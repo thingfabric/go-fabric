@@ -24,7 +24,7 @@ import (
 // resumption records in its database, one per peer, so a controller
 // restarted on the same database resumes with a node instead of running a
 // full CASE (matter.js keeps one persisted record per peer,
-// SessionManager.ts:263, :988-1000 at effbe2151).
+// SessionManager.ts:271, :996-1008 at 2fc8945be).
 func TestControllerResumesAcrossARestart(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: testLogger(t)})

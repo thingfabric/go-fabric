@@ -25,7 +25,7 @@ type scenesRef struct{ sc onoff.Scenes }
 // mounts one, as it does for the OnOff and ColorControl servers. matter.js
 // LevelControlServer reaches ScenesManagementServer through its agent
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:148,
-// :883-886 at effbe2151).
+// :883-886 at 2fc8945be).
 func (s *Server) SetScenes(sc onoff.Scenes) {
 	if sc == nil {
 		s.scenes.Store(nil)
@@ -38,7 +38,7 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 // with a scenes port the server invalidates the current scene itself.
 // Under the engine it does so from the eight commands after the
 // ExecuteIfOff gate, as matter.js does (LevelControlServer.ts:299-306,
-// :323, :420-425, :441, :494-499, :520, :562-567, :578 at effbe2151): a
+// :323, :420-425, :441, :494-499, :520, :562-567, :578 at 2fc8945be): a
 // plain command the gate turns into a no-op leaves the scene valid, a
 // "with On/Off" one always ends it. On the hand-off path the gate of a
 // [NativeSource] is the module's and is honoured the same way; a host's
@@ -48,7 +48,7 @@ func (s *Server) SetScenes(sc onoff.Scenes) {
 func (s *Server) MatterInvalidatesScenes() bool { return s.scenes.Load() != nil }
 
 // invalidateScenes is matter.js #invalidateScenes
-// (LevelControlServer.ts:883-886 at effbe2151):
+// (LevelControlServer.ts:883-886 at 2fc8945be):
 // ScenesManagementServer.makeAllFabricSceneInfoEntriesInvalid, when the
 // endpoint has a ScenesManagement.
 func (s *Server) invalidateScenes() {
@@ -66,7 +66,7 @@ type gatedSource interface {
 
 // gateAllows is the gate [NativeSource] applies to a plain command
 // (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
-// effbe2151).
+// 2fc8945be).
 func (n *NativeSource) gateAllows(mask, override uint8) bool {
 	return n.allowsExecution(n.effective(mask, override))
 }
@@ -89,7 +89,7 @@ func (s *Server) handOffExecutes(withOnOff bool, mask, override uint8) bool {
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier: the
 // recall of a scene's CurrentLevel. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881
-// at effbe2151 (#applySceneValues, registered through
+// at 2fc8945be (#applySceneValues, registered through
 // ScenesManagementServer.implementScenes, :148): a level that is absent or
 // outside MinLevel..MaxLevel is ignored; otherwise moveToLevelLogic(level,
 // transitionTime, false, { executeIfOff: true }) — also at the current

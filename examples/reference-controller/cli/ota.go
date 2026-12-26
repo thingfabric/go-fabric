@@ -78,7 +78,7 @@ func cmdOTAServe(e *env, args []string) error {
 		return fmt.Errorf("%s: %w", imagePath, err)
 	}
 	// The update manager offers an image by its header (matter.js's OTA
-	// store keys it so, DclOtaUpdateService.ts:555-557 at effbe2151).
+	// store keys it so, DclOtaUpdateService.ts:555-557 at 2fc8945be).
 	if (version != 0 && version != uint(h.SoftwareVersion)) || (vendor != 0 && vendor != uint(h.VendorID)) || (product != 0 && product != uint(h.ProductID)) {
 		return fmt.Errorf("--version, --vendor and --product must match the image header (%d, %04X, %04X)", h.SoftwareVersion, h.VendorID, h.ProductID)
 	}
@@ -133,7 +133,7 @@ func cmdOTAServe(e *env, args []string) error {
 // a node on current data only (OtaAnnouncements.ts:208-241) —
 // asks the console unless yes, and hands the consent to the manager, which
 // announces the provider (SoftwareUpdateManager.ts:1562-1567
-// addUpdateConsent, at effbe2151).
+// addUpdateConsent, at 2fc8945be).
 func pushTo(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, arg string, t softwareupdate.Target, versionString string, yes bool) error {
 	n, id, err := s.node(arg)
 	if err != nil {
@@ -171,7 +171,7 @@ func pushTo(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdat
 // offerAll grants the consent for every paired node of the image's vendor
 // and product, after one question unless yes: a node that queries on its
 // own then gets the image (SoftwareUpdateManager.ts:673-700
-// updateExistsFor at effbe2151, a consent held for the version).
+// updateExistsFor at 2fc8945be, a consent held for the version).
 func offerAll(ctx context.Context, e *env, s *stack, mgr *controller.SoftwareUpdates, t softwareupdate.Target, versionString string, yes bool) error {
 	nodes := s.reg.Commissioned()
 	if len(nodes) == 0 {

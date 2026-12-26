@@ -71,7 +71,7 @@
 // command executes while the device is off. That gate reads the OnOff
 // attribute of a different cluster on the same endpoint
 // (matter.js LevelControlServer.ts:861-863 #optionsAllowExecution at
-// effbe2151), which the host owns. The arithmetic that *is* this cluster's —
+// 2fc8945be), which the host owns. The arithmetic that *is* this cluster's —
 // folding OptionsMask and OptionsOverride onto the Options attribute — is
 // [EffectiveOptions], so a host applies the gate without re-deriving the bitmap
 // rule. With the engine the host names its On/Off state in [Transitions.OnOff]
@@ -205,7 +205,7 @@ type source interface {
 //
 // Per bit: a set mask bit takes the bit from override, a clear mask bit
 // keeps the attribute's bit. Mirrors matter.js
-// LevelControlServer.ts:846-859 #calculateEffectiveOptions at effbe2151
+// LevelControlServer.ts:846-859 #calculateEffectiveOptions at 2fc8945be
 //
 //	executeIfOff: optionsMask.executeIfOff ? optionsOverride.executeIfOff : options.executeIfOff
 //
@@ -239,7 +239,7 @@ type PortConfig struct {
 	// [HeldConfig] — matter.js's LevelControlServer drops the features
 	// its base enables and leaves the selection to its consumer
 	// (packages/node/src/behaviors/level-control/LevelControlServer.ts:990-991
-	// at effbe2151, `LevelControlBaseServer.with()`).
+	// at 2fc8945be, `LevelControlBaseServer.with()`).
 	// [lvldef.FeatureFrequency] is not served ([ErrFeatures]). LT is the lighting surface: MinLevel 1,
 	// RemainingTime, StartUpCurrentLevel and the CoupleColorTempToLevel
 	// option (level-control.element.ts:25, :33, :66-69, :127-130). A light
@@ -478,7 +478,7 @@ func (s *Server) setHeldValue(attrID datatype.AttributeID, value any) bool {
 
 // transitionTimeOr is the TransitionTime a MoveToLevel runs with: its own, or
 // OnOffTransitionTime for a null one (matter.js moveToLevelLogic,
-// LevelControlServer.ts:395 at effbe2151); null where neither gives one.
+// LevelControlServer.ts:395 at 2fc8945be); null where neither gives one.
 func (s *Server) transitionTimeOr(given spec.Nullable[uint16]) spec.Nullable[uint16] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -490,7 +490,7 @@ func (s *Server) transitionTimeOr(given spec.Nullable[uint16]) spec.Nullable[uin
 
 // moveRateOr is the Rate a Move runs with: its own, or DefaultMoveRate for a null
 // one (matter.js #assertRateValue, LevelControlServer.ts:335-343 at
-// effbe2151); null where neither gives one.
+// 2fc8945be); null where neither gives one.
 func (s *Server) moveRateOr(given spec.Nullable[uint8]) spec.Nullable[uint8] {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -731,7 +731,7 @@ func (s *Server) writeChanged(ctx context.Context, attrID datatype.AttributeID, 
 			next = uint16(n) //nolint:gosec // a uint16 per ValidateWrite
 		}
 		// A write of the value in effect changes nothing and leaves the
-		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at effbe2151
+		// DataVersion (Datasource.ts:1672-1673, :1692-1696 at 2fc8945be
 		// #noteIfChanged).
 		if held, _ := s.heldValue(attrID); held == next {
 			return false, nil
@@ -808,7 +808,7 @@ func (s *Server) writeOptions(ctx context.Context, options uint8) (changed bool,
 	// reported to the server's listeners, whatever the host's state reads
 	// when the setter returns (Datasource.ts:1672-1673, :1692-1708
 	// #noteIfChanged; LevelControlServer.ts:275-277 reacts to OnOff alone;
-	// both at effbe2151).
+	// both at 2fc8945be).
 	if s.src.Options(ctx) == options {
 		return false, nil
 	}
@@ -920,7 +920,7 @@ func (s *Server) invokeMove(ctx context.Context, cmdID datatype.CommandID, field
 		return nil, err
 	}
 	if !req.Rate.Null && req.Rate.Value == 0 {
-		// matter.js LevelControlServer.ts:335-344 (at effbe2151) #assertRateValue:
+		// matter.js LevelControlServer.ts:335-344 (at 2fc8945be) #assertRateValue:
 		// `Illegal move rate of 0`, Status.InvalidCommand.
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal move rate of 0", name)
 	}
@@ -957,7 +957,7 @@ func (s *Server) invokeStep(ctx context.Context, cmdID datatype.CommandID, field
 	if req.StepSize == 0 {
 		// Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:350-354
-		// (at effbe2151) #assertStepSize, called first in step and
+		// (at 2fc8945be) #assertStepSize, called first in step and
 		// stepWithOnOff (:491, :517): before Options, on every path.
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "levelcontrol: %s carries an illegal step size of 0", name)
 	}
@@ -1035,7 +1035,7 @@ func (s *Server) finish(name string, err error) (any, error) {
 
 // assertCurrentLevelKnown is matter.js #assertCurrentLevelKnown
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:363-370 at
-// effbe2151, called in move, moveWithOnOff, step and stepWithOnOff :418,
+// 2fc8945be, called in move, moveWithOnOff, step and stepWithOnOff :418,
 // :439, :492, :518): FAILURE for a null CurrentLevel, before Options and on
 // every path, the engine's and the hand-off's.
 func (s *Server) assertCurrentLevelKnown(ctx context.Context, name string) error {

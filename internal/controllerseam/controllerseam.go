@@ -12,7 +12,7 @@
 // keeps both in its cert harness, as the provider behavior it installs on
 // the controller's node
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:632-818 at
-// effbe2151, RecordingOtaProviderServer); a Go controller cannot subclass
+// 2fc8945be, RecordingOtaProviderServer); a Go controller cannot subclass
 // its provider, so the harness sets an [OTAScript] through this seam. The
 // production configuration (controller.OTAConfig) carries none of it.
 //
@@ -102,25 +102,25 @@ type OTAScript struct {
 
 // QueryImageScript is a scripted answer to one QueryImage — matter.js
 // OtaScriptedQueryAnswer (packages/testing/src/chip/cert/
-// controller-adapter.ts:560-582 at effbe2151).
+// controller-adapter.ts:560-582 at 2fc8945be).
 type QueryImageScript struct {
 	// Response, when set, goes out unchanged and the provider never hears of
 	// the query. It would otherwise be ready for a transfer that this answer
-	// does not announce (InProcessControllerAdapter.ts:685-698 at effbe2151).
+	// does not announce (InProcessControllerAdapter.ts:685-698 at 2fc8945be).
 	// In an UpdateAvailable the script has to fill every field, for the
 	// provider has no such image (#unheldUpdate,
-	// InProcessControllerAdapter.ts:731-749 at effbe2151).
+	// InProcessControllerAdapter.ts:731-749 at 2fc8945be).
 	Response *provdef.QueryImageResponse
 	// UserConsentNeeded, without Response, is laid over the provider's own
 	// answer (withUserConsent, InProcessControllerAdapter.ts:948-953 at
-	// effbe2151).
+	// 2fc8945be).
 	UserConsentNeeded *bool
 }
 
 // ApplyUpdateScript is a scripted answer to one ApplyUpdateRequest —
 // matter.js OtaScriptedApplyAnswer (controller-adapter.ts:597-610 at
-// effbe2151). Each action reaches the requestor the way matter.js routes it
-// (InProcessControllerAdapter.ts:751-803 at effbe2151):
+// 2fc8945be). Each action reaches the requestor the way matter.js routes it
+// (InProcessControllerAdapter.ts:751-803 at 2fc8945be):
 //
 //   - AwaitNextAction is stated directly, with DelayedActionTime (0 when
 //     nil); the provider is not asked, so the requestor's next request
@@ -141,14 +141,14 @@ type ApplyUpdateScript struct {
 
 // ProviderExchange is one command and the provider's answer to it — one entry
 // of matter.js OtaProviderExchanges (controller-adapter.ts:481-485 at
-// effbe2151). Exactly one of the three exchange fields is set. A command the
+// 2fc8945be). Exactly one of the three exchange fields is set. A command the
 // provider rejected has no answer and is not reported
-// (InProcessControllerAdapter.ts:626-628 at effbe2151).
+// (InProcessControllerAdapter.ts:626-628 at 2fc8945be).
 type ProviderExchange struct {
 	Peer exchange.PeerAddress
 	// At is a reading of the manager's clock when the command arrived; the
 	// difference of two is what the cases check (receivedAtMs,
-	// controller-adapter.ts:420-431 at effbe2151).
+	// controller-adapter.ts:420-431 at 2fc8945be).
 	At                  time.Time
 	QueryImage          *QueryImageExchange
 	ApplyUpdate         *ApplyUpdateExchange

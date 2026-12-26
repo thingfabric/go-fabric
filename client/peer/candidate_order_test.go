@@ -188,7 +188,7 @@ func TestConnectionWithdrawnOperationalAddressBecomesFallback(t *testing.T) {
 // restart cooldown is the process's, so only the first asked restarts, and
 // matter.js asks in the order its attempts registered
 // (packages/general/src/util/Observable.ts:200, :261 and
-// packages/protocol/src/peer/PeerConnection.ts:623-649 at effbe2151).
+// packages/protocol/src/peer/PeerConnection.ts:623-649 at 2fc8945be).
 func TestConnectionKickRestartsEarliestRegisteredAttempt(t *testing.T) {
 	t.Parallel()
 	for round := range 4 { // an order by chance would have to hold each time

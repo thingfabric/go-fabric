@@ -52,7 +52,7 @@ type Message struct {
 
 // of reports whether m is a message of the common protocol. Mirrors matter.js,
 // whose protocol id is the vendor's and the protocol's in one number
-// (packages/protocol/src/codec/MessageCodec.ts:468-469 at effbe2151).
+// (packages/protocol/src/codec/MessageCodec.ts:468-469 at 2fc8945be).
 func (m *Message) of(protocol uint16) bool { return m.vendorID == 0 && m.ProtocolID == protocol }
 
 func (m *Message) isStandaloneAck() bool {
@@ -75,7 +75,7 @@ type Options struct {
 	// exchange with its retransmission number: 0 for a first
 	// transmission (a standalone ack included), n for the n-th
 	// retransmission — matter.js MessageExchange.Options.onSend
-	// (MessageExchange.ts:1343 at effbe2151), a SendNotifier (:1389),
+	// (MessageExchange.ts:1343 at 2fc8945be), a SendNotifier (:1389),
 	// called at :825 and :1017. It runs on the sending
 	// goroutine, for a first transmission with the exchange locked, so it
 	// must not block for long or call back into the exchange.
@@ -84,7 +84,7 @@ type Options struct {
 	// AddressOverride sends the exchange's messages to this route instead
 	// of the session's, leaving the session's route and its other
 	// exchanges alone — matter.js MessageExchange.Options.addressOverride
-	// (MessageExchange.ts:1370 at effbe2151; every transmission takes it,
+	// (MessageExchange.ts:1370 at 2fc8945be; every transmission takes it,
 	// MessageExchange.ts:531, MessageExchange.ts:828-831,
 	// MessageExchange.ts:1027). The zero route sends to the session's route; so
 	// does a route of another transport than the session's, and a session
@@ -98,13 +98,13 @@ type Options struct {
 	// network profile supplies per interaction (PeerExchangeProvider.ts:87-89,
 	// PeerConnection.ts:118-121). The margin applied is the larger of it
 	// and the manager's [Config].LocalAdditionalMrpDelay
-	// (MessageExchange.ts:1281-1284 at effbe2151).
+	// (MessageExchange.ts:1281-1284 at 2fc8945be).
 	PeerAdditionalMrpDelay *time.Duration
 
 	// OnReceive is called with every message the exchange takes, a
 	// duplicate and a standalone ack included, and whether it is a
 	// duplicate — matter.js MessageExchange.Options.onReceive
-	// (MessageExchange.ts:1348 at effbe2151), a ReceiveNotifier (:1394),
+	// (MessageExchange.ts:1348 at 2fc8945be), a ReceiveNotifier (:1394),
 	// stored at :342 and called at :512 after the protocol check with the
 	// duplicate flag onMessageReceived takes (:488). It runs on the
 	// receive goroutine before the acknowledgement bookkeeping, so it must
@@ -150,7 +150,7 @@ type SendOptions struct {
 	// [MaxTransmissions] go out regardless of it. What follows its end is
 	// what follows MaxRetransmissions: the final wait, then the failure.
 	// Mirrors matter.js ExchangeSendOptions.retransmissionTimeLimit
-	// (MessageExchange.ts:148-154 at effbe2151, matter.js #4794).
+	// (MessageExchange.ts:148-154 at 2fc8945be, matter.js #4794).
 	RetransmissionTimeLimit time.Duration
 	// BackoffOffset is the transmission number the MRP backoff of this
 	// send starts at, so a new exchange continues the schedule of one it
@@ -164,7 +164,7 @@ type SendOptions struct {
 	// That one transmission goes out even when AckWaitAbort was closed
 	// before the call; only ctx, matter.js's abort, prevents it. The message stays
 	// unacknowledged for [Exchange.Close]. Mirrors matter.js
-	// ExchangeSendOptions.ackWaitAbort (MessageExchange.ts:125-130 at effbe2151).
+	// ExchangeSendOptions.ackWaitAbort (MessageExchange.ts:125-130 at 2fc8945be).
 	AckWaitAbort <-chan struct{}
 	// OnTransmitted, when set, is called by Send itself between the
 	// transmission and the wait for the acknowledgement: once for a message
@@ -172,14 +172,14 @@ type SendOptions struct {
 	// says, and not at all when the channel refused it or ctx was done
 	// before. A retransmission does not call it. Mirrors matter.js
 	// ExchangeSendOptions.onTransmitted (MessageExchange.ts:132-137 at
-	// effbe2151, called at MessageExchange.ts:830-833); the CASE
+	// 2fc8945be, called at MessageExchange.ts:830-833); the CASE
 	// responder's Success completes its session's establishment with it.
 	// The field makes SendOptions not comparable.
 	OnTransmitted func()
 }
 
 // ReceiveOptions configures [Exchange.Next] — matter.js
-// ExchangeReceiveOptions (MessageExchange.ts:167-181 at effbe2151).
+// ExchangeReceiveOptions (MessageExchange.ts:167-181 at 2fc8945be).
 type ReceiveOptions struct {
 	// Timeout overrides the computed wait; 0 computes it from
 	// [MaxPeerResponseTime].
@@ -278,7 +278,7 @@ type Exchange struct {
 	lastTransmitAt  time.Time // the last transmission of a non-ack message
 	// firstTransmitAt is the first transmission of the reliable message
 	// sent last — matter.js #firstTransmissionAt (MessageExchange.ts:822-824
-	// at effbe2151), which RetransmissionTimeLimit counts from.
+	// at 2fc8945be), which RetransmissionTimeLimit counts from.
 	firstTransmitAt time.Time
 	sendOpts        SendOptions
 	used            bool
@@ -300,7 +300,7 @@ type Exchange struct {
 	lastActive    time.Time
 	// registeredBefore is the manager's registration count when the
 	// exchange was created: the peer loss it reports spares the sessions
-	// registered since (ExchangeManager.ts:623 at effbe2151).
+	// registered since (ExchangeManager.ts:623 at 2fc8945be).
 	registeredBefore uint64
 	// queuedCounted are the queued messages counted as delivered work
 	// (Manager.inflight), held the ones the reader took and has not yet
@@ -374,7 +374,7 @@ func (x *Exchange) ID() datatype.ExchangeID { return x.id }
 // SetQueueNotifier installs fn, called on the receive goroutine with every
 // message the exchange queues for [Exchange.Next], just before it is
 // queued: never a duplicate, a standalone acknowledgement or a message the
-// acknowledgement checks drop (MessageExchange.ts:514-574 at effbe2151,
+// acknowledgement checks drop (MessageExchange.ts:514-574 at 2fc8945be,
 // the queue write at :575), so fn sees exactly the messages Next will
 // return, before Next can return them. Unlike [Options].OnReceive, which matter.js calls for every
 // message before those checks (:512), it is Go only: a protocol that acts
@@ -392,7 +392,7 @@ func (x *Exchange) SetQueueNotifier(fn func(msg *Message)) {
 // none is set — the [Options].OnReceive of an exchange obtained after its
 // creation, such as one the peer opened, which the manager accepts
 // without options. Mirrors matter.js MessageExchange's onReceive setter
-// (MessageExchange.ts:398-402 at effbe2151): a notifier already in place
+// (MessageExchange.ts:398-402 at 2fc8945be): a notifier already in place
 // stays. fn sees the messages that arrive after the call, with the same
 // contract as [Options].OnReceive.
 func (x *Exchange) SetReceiveNotifier(fn func(msg *Message, duplicate bool)) {
@@ -447,7 +447,7 @@ func (x *Exchange) RetransmissionCount() int {
 // BackoffOffset and InitialRetransmissionTime starts with
 // ([Exchange.baseBackoffLocked]). It is never negative, and 0 before the
 // exchange armed a timer. Mirrors matter.js MessageExchange.ts:1321-1335
-// (retransmissionRestartSaving) at effbe2151, which reads the last timer's
+// (retransmissionRestartSaving) at 2fc8945be, which reads the last timer's
 // interval whether or not it still runs.
 func (x *Exchange) RetransmissionRestartSaving() time.Duration {
 	x.mu.Lock()
@@ -508,7 +508,7 @@ func (x *Exchange) notifySentLocked() {
 
 // Send sends one message on the exchange and, when it travels reliably,
 // returns once the peer acknowledged it. Mirrors matter.js
-// MessageExchange.ts:648-880 (send, #send) at effbe2151:
+// MessageExchange.ts:648-880 (send, #send) at 2fc8945be:
 //
 //   - a closed exchange refuses; matter.js's refuses once it closed with a
 //     cause (MessageExchange.ts:649-651);
@@ -683,7 +683,7 @@ func (x *Exchange) transmitLocked(opcode uint8, payload []byte, ackFor *datatype
 	if reliable {
 		// The first transmission's time, taken before the send notifier
 		// runs, as matter.js sets #firstTransmissionAt before #onSend
-		// (MessageExchange.ts:822-825 at effbe2151): RetransmissionTimeLimit
+		// (MessageExchange.ts:822-825 at 2fc8945be): RetransmissionTimeLimit
 		// counts from the moment the notifier reports, whatever happens on
 		// the clock before the retransmission timer is armed.
 		x.firstTransmitAt = x.m.clock.Now()
@@ -752,7 +752,7 @@ func (x *Exchange) awaitAck(ctx context.Context, p *pending, expectAckOnly bool,
 	case <-ctx.Done():
 		// The ack wait ends with the timer: a retransmission already past
 		// its unlock does not re-arm after the caller gave up. Mirrors matter.js
-		// MessageExchange.ts:853-859 at effbe2151 (#endAckWait, then the timer
+		// MessageExchange.ts:853-859 at 2fc8945be (#endAckWait, then the timer
 		// stopped; the message stays pending for close()).
 		x.mu.Lock()
 		x.endAckWaitLocked(p)
@@ -821,7 +821,7 @@ func (x *Exchange) sendPad() Pad {
 // LocalAdditionalMrpDelay or the peer's, which the exchange's
 // PeerAdditionalMrpDelay states and otherwise the session's margins for the
 // exchange's protocol.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:1281-1284 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:1281-1284 at 2fc8945be
 // (#sendAdditionalDelay).
 func (x *Exchange) sendAdditionalDelay() time.Duration {
 	if x.peerAdditional != nil {
@@ -835,7 +835,7 @@ func (x *Exchange) sendAdditionalDelay() time.Duration {
 // interval for the peer's state, plus InitialRetransmissionTime, capped
 // at max(MaxRetransmissionTime, peer idle interval), and on a BDX exchange
 // at [bdxMaxRetransmissionInterval] even below the idle interval — matter.js
-// MessageExchange.ts:1296-1319 (#backOffFor) at effbe2151, the offset
+// MessageExchange.ts:1296-1319 (#backOffFor) at 2fc8945be, the offset
 // added to n.
 func (x *Exchange) backoffLocked(n int) time.Duration {
 	return x.backoffForLocked(n+x.sendOpts.BackoffOffset, x.sendOpts.InitialRetransmissionTime)
@@ -843,13 +843,13 @@ func (x *Exchange) backoffLocked(n int) time.Duration {
 
 // baseBackoffLocked is what [Exchange.backoffLocked] gives transmission 0 of
 // a send whose options change nothing — matter.js #baseBackOff
-// (MessageExchange.ts:1266-1271 at effbe2151).
+// (MessageExchange.ts:1266-1271 at 2fc8945be).
 func (x *Exchange) baseBackoffLocked() time.Duration { return x.backoffForLocked(0, 0) }
 
 // budgetSpentLocked reports whether the send ends before transmission
 // number n: at MaxRetransmissions (negative sets no bound), or at
 // RetransmissionTimeLimit from number [MaxTransmissions] on.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:938-949 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:938-949 at 2fc8945be
 // (#isTransmissionBudgetSpent).
 func (x *Exchange) budgetSpentLocked(n int) bool {
 	if limit := x.sendOpts.MaxRetransmissions; limit >= 0 && n >= cmp.Or(limit, MaxTransmissions) {
@@ -860,12 +860,12 @@ func (x *Exchange) budgetSpentLocked(n int) bool {
 }
 
 // backoffForLocked is #backOffFor (MessageExchange.ts:1296-1322 at
-// effbe2151): the backoff of transmission n plus initial.
+// 2fc8945be): the backoff of transmission n plus initial.
 func (x *Exchange) backoffForLocked(n int, initial time.Duration) time.Duration {
 	iv, active := x.session.timing()
 	d := RetransmissionInterval(n, iv, active, x.m.rand(), x.sendPad())
 	// Saturating: d is MaxInt64 once the unbounded fallback's backoff
-	// saturated; matter.js MessageExchange.ts:1310-1312 at effbe2151.
+	// saturated; matter.js MessageExchange.ts:1310-1312 at 2fc8945be.
 	d = satAdd(d, initial)
 	if x.sendOpts.MaxRetransmissionTime > 0 {
 		d = min(d, max(x.sendOpts.MaxRetransmissionTime, iv.Idle))
@@ -911,7 +911,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	x.retransArmed = false
 	x.retransCount++
 	// Mirrors matter.js MessageExchange.ts:965 with considerClosed
-	// (:419-421) at effbe2151: closed, or an initiator closing — a
+	// (:419-421) at 2fc8945be: closed, or an initiator closing — a
 	// responder exchange keeps retransmitting within its close wait.
 	closing := x.closed || (x.initiator && x.closing)
 	if closing || x.budgetSpentLocked(x.retransCount) {
@@ -983,7 +983,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 // false while a transmission is in flight ([Exchange.retransmit] clears it
 // before the send and arms after it), and during the final wait the
 // counter is put back, so the next transmission is past the budget there.
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:593-646 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:593-646 at 2fc8945be
 // (#kickRetransmissionForLiveness; the doc :578-592).
 func (x *Exchange) kickLocked(dup *Message) *pending {
 	p := x.sentToAck
@@ -1135,7 +1135,7 @@ func (x *Exchange) enqueueLocked(msg *Message) {
 // onDuplicateLocked takes a duplicate with x.mu held and releases it. The
 // peer sent it again for want of an acknowledgement: the pending message,
 // which carries one, goes out again when [Exchange.kickLocked] says so; a
-// standalone ack does when it did not reach the channel, or otherwise (MessageExchange.ts:514-524 at effbe2151).
+// standalone ack does when it did not reach the channel, or otherwise (MessageExchange.ts:514-524 at 2fc8945be).
 func (x *Exchange) onDuplicateLocked(msg *Message) {
 	if msg.RequiresAck {
 		if p := x.kickLocked(msg); p != nil {
@@ -1152,7 +1152,7 @@ func (x *Exchange) onDuplicateLocked(msg *Message) {
 }
 
 // ackTimeout sends the standalone ack for msg when no outbound message
-// carried it within [mrp.DefaultStandaloneAckDelay] (MessageExchange.ts:274-283 at effbe2151).
+// carried it within [mrp.DefaultStandaloneAckDelay] (MessageExchange.ts:274-283 at 2fc8945be).
 func (x *Exchange) ackTimeout(msg *Message) {
 	x.mu.Lock()
 	defer x.mu.Unlock()

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts
-// at effbe2151, its "published behaviors" cases (:194-275) on the device
+// at 2fc8945be, its "published behaviors" cases (:194-275) on the device
 // kit: which features a cluster's default server serves, which elements a
 // selection leaves out, and that a selection breaking the FeatureMap
 // conformance is refused when the device is built. The case "retain
@@ -96,7 +96,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	// INTENTIONALLY_ENABLED table (:28-38): BooleanStateServer enables
 	// ChangeEvent (:30;
 	// packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:11-13
-	// at effbe2151), so a device that declares nothing about BooleanState
+	// at 2fc8945be), so a device that declares nothing about BooleanState
 	// serves the feature and lists StateChange.
 	t.Run("BooleanState serves ChangeEvent by default", func(t *testing.T) {
 		t.Parallel()

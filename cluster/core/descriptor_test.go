@@ -257,7 +257,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 // TestDescriptor_ServerListProvider_Overrides:
 // SetServerListProvider replaces the static list and every MatterRead
 // reflects the provider's current return value. Mirrors matter.js
-// DescriptorServer.#serverList (DescriptorServer.ts:275-284 at effbe2151) — the
+// DescriptorServer.#serverList (DescriptorServer.ts:275-284 at 2fc8945be) — the
 // advertised ServerList is always the set of mounted behaviors, never
 // a hardcoded list that can drift when a cluster is added without
 // updating the list.

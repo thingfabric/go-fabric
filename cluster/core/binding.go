@@ -70,7 +70,7 @@ type Binding struct {
 // BindingKey is the entry's stable identity: fabric index, node, group,
 // endpoint and cluster joined by "/", an absent field empty. Mirrors matter.js
 // BindingManager.entryKey (packages/node/src/behaviors/binding/
-// BindingManager.ts:697-701 at effbe2151), the key BindingServer diffs the list by and
+// BindingManager.ts:697-701 at 2fc8945be), the key BindingServer diffs the list by and
 // the manager tracks entries under.
 func BindingKey(t bindingdef.TargetStruct) string {
 	return strings.Join([]string{
@@ -156,7 +156,7 @@ const (
 // src/lib/core/CHIPConfig.h:1149 and CHIPConfig.h:799 at 043d5633). connectedhomeip's
 // table is the node's; this bound is each endpoint's server's. The
 // definition gives the list no maximum (constraint "desc", matter.js
-// packages/model/src/standard/elements/binding.element.ts:23 at effbe2151).
+// packages/model/src/standard/elements/binding.element.ts:23 at 2fc8945be).
 const bindingMaxEntries = 4 * 16
 
 // bindingMaxEntriesPerFabric bounds one fabric's share of the list, beside
@@ -359,7 +359,7 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // a local writer) — then nothing is committed or told, as matter.js
 // commits and stores nothing for an equal value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
-// :1695 at effbe2151); only a save a fabric's drop still owes is made.
+// :1695 at 2fc8945be); only a save a fabric's drop still owes is made.
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
 		_, err := bindingInst.ValidateWrite(attrID, value, nil)

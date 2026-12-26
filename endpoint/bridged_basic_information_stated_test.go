@@ -72,7 +72,7 @@ func TestBridgedBasicInformationServesWhatTheHostStated(t *testing.T) {
 // served as stated, 0 and the empty string included, where the schema allows
 // them; an attribute it leaves nil is not served. Mirrors matter.js
 // packages/node/src/behavior/cluster/ValidatedElements.ts:252-278 at
-// effbe2151, which lists an attribute whose state is not undefined.
+// 2fc8945be, which lists an attribute whose state is not undefined.
 func TestBridgedBasicInformationServesStatedZeros(t *testing.T) {
 	t.Parallel()
 	empty, desk := "", "Desk"

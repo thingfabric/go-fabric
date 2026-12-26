@@ -8,8 +8,8 @@ package interaction_test
 // client: the client stack's server states whether the session an invoke
 // arrived on carries Large Messages, and the invoke path refuses a Large
 // Message command on one that does not with InvalidTransportType, as
-// matter.js does (Status.InvalidTransportType, CommandInvokeResponse.ts:281-285
-// at effbe2151; no matter.js unit test covers that check at the pin).
+// matter.js does (Status.InvalidTransportType, CommandInvokeResponse.ts:287-291
+// at 2fc8945be; no matter.js unit test covers that check at the pin).
 
 import (
 	"bytes"

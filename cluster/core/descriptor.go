@@ -88,7 +88,7 @@ func (l descriptorLists) equal(o descriptorLists) bool {
 // the read path will not filter on: a controller's DataVersionFilter for it
 // never matched, and the CHIP read cases (TC-IDM-2.2 step 13) fail exactly
 // that. In matter.js every cluster's state has a version that a changing
-// commit advances (Datasource.ts:1672-1673 at effbe2151).
+// commit advances (Datasource.ts:1672-1673 at 2fc8945be).
 func (d *Descriptor) MatterDataVersion() datatype.DataVersion {
 	d.versionMu.Lock()
 	defer d.versionMu.Unlock()
@@ -196,7 +196,7 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 
 // dedupeDeviceTypes returns a copy of deviceTypes in which every device
 // type ID appears once, in the order of its first entry and at that
-// entry's revision. Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// entry's revision. Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
 // nextInput` at :104-108 — the listed revision stays, :86-87). It catches a
@@ -229,7 +229,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 	case descriptorAttrServerList:
 		// A controller takes the served clusters from this list. Mirrors
 		// matter.js DescriptorServer.#serverList
-		// (DescriptorServer.ts:275-284 at effbe2151): always derived from the set of
+		// (DescriptorServer.ts:275-284 at 2fc8945be): always derived from the set of
 		// mounted behaviors, never hardcoded. The provider closure is
 		// the go-fabric equivalent — set after endpoint composition
 		// is complete so the list cannot drift from the actual mounted
@@ -410,7 +410,7 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // cannot drift from it.
 //
 // Mirrors matter.js DescriptorServer.#serverList
-// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at effbe2151):
+// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at 2fc8945be):
 // always derived from `endpoint.behaviors.supported`, never hardcoded.
 //
 // Pass nil to revert to the static list (only used by unit tests that

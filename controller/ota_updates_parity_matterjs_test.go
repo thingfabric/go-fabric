@@ -23,7 +23,7 @@ import (
 )
 
 // The cases of OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at
-// effbe2151) that need a device beside the update manager: a stored image
+// 2fc8945be) that need a device beside the update manager: a stored image
 // that travels, the ways a node leaves, and the device's restart after it
 // applied. The queue's own cases are the manager's
 // (controller/internal/updates).
@@ -188,7 +188,7 @@ func (r *otaRig) step(t *testing.T, d time.Duration) {
 // back from its apply on a session of its own ends the controller's older
 // sessions with it (Mechanism A), and has its subscription replaced only
 // when it does not feed it within the grace that follows (Mechanism B;
-// RebootResubscribeArmer.ts:134-174 at effbe2151). matter.js counts the calls of
+// RebootResubscribeArmer.ts:144-184 at 2fc8945be). matter.js counts the calls of
 // handlePeerShutdown and closeForPeer; here the sessions and the
 // subscription themselves are read.
 func TestOTARebootParity(t *testing.T) {
@@ -248,7 +248,7 @@ func TestOTARebootParity(t *testing.T) {
 // SubscribeRequest goes out on that session and is served there: the
 // priming report and the SubscribeResponse, a later change and the
 // keep-alives all arrive on it. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151
+// packages/node/src/node/server/InteractionServer.ts:240-268 at 2fc8945be
 // (one server takes the request of every session, whoever opened it) and
 // packages/node/src/node/server/ServerSubscription.ts:931-938 (each report
 // opens its exchange on the subscription's session).

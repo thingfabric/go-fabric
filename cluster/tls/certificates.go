@@ -94,7 +94,7 @@ type CertificateManagementConfig struct {
 // (TLSCertificateManagementCluster.cpp:114, :151-155, :170-171 at
 // 043d5633). matter.js
 // has no server logic for the cluster (TlsCertificateManagementServer.ts:14
-// at effbe2151, the empty generated subclass): ADR 0037, by_design
+// at 2fc8945be, the empty generated subclass): ADR 0037, by_design
 // BD-Spec-TlsCertificateManagement-LargeMessageFields. A NULL
 // ClientCertificate (CSR pending) is omitted too, as chip does.
 type CertificateManagement struct {

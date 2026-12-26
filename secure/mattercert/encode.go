@@ -13,7 +13,7 @@ import (
 // the members in the order of their tags, the names and the
 // extensions as they are listed. What [Decode] read is written back as
 // the bytes it was. matter.js: asSignedTlv,
-// packages/protocol/src/certificate/kinds/Noc.ts:58-60 at effbe2151.
+// packages/protocol/src/certificate/kinds/Noc.ts:58-60 at 2fc8945be.
 func Encode(c *Certificate) ([]byte, error) {
 	if c == nil {
 		return nil, fmt.Errorf("%w: nil certificate", ErrMalformed)

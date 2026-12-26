@@ -20,7 +20,7 @@ import (
 
 // The vacuum's map and areas: two of the four areas of matter.js's RVC test
 // node, here on one map, there each on its own
-// (support/chip-testing/src/RvcTestInstance.ts:306-374 at effbe2151, serviceArea:
+// (support/chip-testing/src/RvcTestInstance.ts:306-374 at 2fc8945be, serviceArea:
 // Kitchen 7 and Living Room 1234567, floor 0, with their Common Area
 // namespace tags — packages/node/src/tags/CommonAreaNamespaceTag.ts:112
 // Kitchen 0x2F, :122 LivingRoom 0x34).
@@ -37,7 +37,7 @@ const (
 // MAPS and PROG with CurrentArea, EstimatedEndTime and SkipArea, as
 // matter.js's RVC test node enables it (RvcTestInstance.ts:38, the
 // EstimatedEndTime; TestServiceAreaServer.ts:11-14, the two features, at
-// effbe2151). The device's decisions are that node's
+// 2fc8945be). The device's decisions are that node's
 // (support/chip-testing/src/cluster/TestServiceAreaServer.ts:20-74): no
 // selection while cleaning, no skip while idle, and every Progress entry Skipped when the run mode returns to
 // Idle.

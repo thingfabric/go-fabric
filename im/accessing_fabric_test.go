@@ -82,7 +82,7 @@ var (
 // TestHasAccessingFabric pins the one predicate every gate of this package
 // asks: a fabric index names a fabric from 1 to 254 (matter.js
 // packages/model/src/standard/elements/fabric-index.element.ts:12-15 at
-// effbe2151, constraint "1 to 254"); 0 is a session without one and 255 the
+// 2fc8945be, constraint "1 to 254"); 0 is a session without one and 255 the
 // index of a session whose fabric the bridge could not name
 // (endpoint.FabricIndexUnresolvable).
 func TestHasAccessingFabric(t *testing.T) {
@@ -100,9 +100,9 @@ func TestHasAccessingFabric(t *testing.T) {
 // source behind the gate would grant: the fabric-scoped invoke and write
 // gates, the subject's access check and the group authorizer. matter.js
 // asks `!this.session.fabric` at its fabric-scope checks
-// (limits.fabricScoped, CommandInvokeResponse.ts:287-290 and
-// limits.fabricScoped, CommandInvokeResponse.ts:388;
-// limits.fabricScoped, AttributeWriteResponse.ts:255-258, at effbe2151);
+// (limits.fabricScoped, CommandInvokeResponse.ts:293-296 and
+// limits.fabricScoped, CommandInvokeResponse.ts:394;
+// limits.fabricScoped, AttributeWriteResponse.ts:255-258, at 2fc8945be);
 // no reference
 // models an index it cannot resolve, so reading it as "no fabric" is this
 // module's fail-closed rule.

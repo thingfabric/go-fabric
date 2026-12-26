@@ -25,7 +25,7 @@ type batchResult struct {
 // in one InvokeRequest numbered by CommandRef; the answers are matched by
 // it whatever their order, a response for no command of the batch is
 // dropped, and a command without an answer is NoCommandResponse
-// (ClientInteraction.ts:529-536, :638-668 at effbe2151).
+// (ClientInteraction.ts:529-536, :638-668 at 2fc8945be).
 func TestInvokeBatchOneExchange(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

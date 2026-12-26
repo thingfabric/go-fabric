@@ -38,13 +38,13 @@ const (
 	derSequence        = 0x30
 	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: a TBSCertList's
 	// crlExtensions; an Issuing Distribution Point's distributionPoint, and
-	// the fullName in that (DclCertificateService.ts:278-279).
+	// the fullName in that (DclCertificateService.ts:331-332).
 	derContext0 = 0xa0
 	// derDirectoryName is [4] EXPLICIT Name, GeneralName's directoryName
-	// (DclCertificateService.ts:275-276).
+	// (DclCertificateService.ts:328-329).
 	derDirectoryName = 0xa4
 	// derURIGeneralName is [6] IMPLICIT IA5String, GeneralName's
-	// uniformResourceIdentifier (DclCertificateService.ts:281-282).
+	// uniformResourceIdentifier (DclCertificateService.ts:334-335).
 	derURIGeneralName = 0x86
 	// derKeyIdentifier is [0] IMPLICIT, AuthorityKeyIdentifier's
 	// keyIdentifier.
@@ -52,7 +52,7 @@ const (
 	// derMaxLengthBytes is MAX_LENGTH_BYTES (DerCodec.ts:16).
 	derMaxLengthBytes = 6
 	// derMaxDepth bounds the nesting crlDecoder descends; a CRL nests
-	// four or five levels. matter.js's #decodeRec (DerCodec.ts:429-442) is
+	// four or five levels. matter.js's #decodeRec (DerCodec.ts:465-478) is
 	// unbounded: a nesting deep enough throws a RangeError there, which
 	// #processRevocationPoint's catch turns into a rejected point — in Go
 	// the stack overflow is fatal, so the depth is refused as malformed
@@ -69,7 +69,7 @@ const (
 )
 
 // The extensions parseCrl reads, by OID content as hex — KNOWN_CRL_EXTENSIONS
-// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:249-253).
+// and KNOWN_CRL_ENTRY_EXTENSIONS (DclCertificateService.ts:302-306).
 var (
 	knownCRLExtensions      = []string{"551d23", "551d1c", "551d14"}
 	knownCRLEntryExtensions = []string{"551d15", "551d18", "551d1d"}
@@ -93,8 +93,8 @@ var errDERTruncated = der.ErrTruncated
 // derMaxLengthBytes, the depth and node bounds above.
 var crlDecoder = der.Decoder{Rules: der.Lenient, MaxDepth: derMaxDepth, MaxLengthOctets: derMaxLengthBytes, MaxNodes: derMaxNodes}
 
-// derDecode is DerCodec.decode (DerCodec.ts:276-283, #decodeRec :429-442,
-// #decodeAsn1 :444-463): the first TLV of data, a constructed one decoded
+// derDecode is DerCodec.decode (DerCodec.ts:276-283, #decodeRec :465-478,
+// #decodeAsn1 :480-499): the first TLV of data, a constructed one decoded
 // element by element, trailing bytes ignored.
 func derDecode(data []byte) (derNode, error) {
 	return crlDecoder.Decode(data)
@@ -110,7 +110,7 @@ func bitString(n derNode) (padding byte, bits []byte) {
 }
 
 // content is a node's content as DerCodec's DerNode holds it (_bytes): a
-// BIT STRING's without its unused-bits octet (DerCodec.ts:431-434).
+// BIT STRING's without its unused-bits octet (DerCodec.ts:467-470).
 func content(n derNode) []byte {
 	if n.Tag == derBitString {
 		_, bits := bitString(n)
@@ -129,13 +129,13 @@ func derEncode(n derNode) []byte {
 	return der.Encode(n)
 }
 
-// isCritical is DclCertificateService.ts:257-260.
+// isCritical is DclCertificateService.ts:310-313.
 func isCritical(ext derNode) bool {
 	return len(ext.Elements) > 1 && ext.Elements[1].Tag == derBoolean && len(ext.Elements[1].Bytes) > 0 && ext.Elements[1].Bytes[0] != 0
 }
 
 // issuingDistributionPointURIOf is issuingDistributionPointUriOf
-// (DclCertificateService.ts:141-164): the one URI a critical Issuing
+// (DclCertificateService.ts:142-165): the one URI a critical Issuing
 // Distribution Point extension names in full (Matter Core §6.2.4.1 step 7.b);
 // "" for any other form.
 func issuingDistributionPointURIOf(ext derNode) string {
@@ -162,7 +162,7 @@ func issuingDistributionPointURIOf(ext derNode) string {
 }
 
 // certificateIssuerOf is certificateIssuerOf
-// (DclCertificateService.ts:263-273): the single directoryName of a
+// (DclCertificateService.ts:316-326): the single directoryName of a
 // certificateIssuer entry extension as Name DER, nil unless it names exactly
 // one.
 func certificateIssuerOf(ext derNode) []byte {
@@ -181,11 +181,11 @@ func certificateIssuerOf(ext derNode) []byte {
 }
 
 // directoryStringTags are DIRECTORY_STRING_TAGS
-// (DclCertificateService.ts:191-196).
+// (DclCertificateService.ts:244-249).
 var directoryStringTags = []byte{derUTF8String, derPrintableString, derT16String, derIA5String}
 
 // sameName compares names as RFC 5280 §7.1 asks, since a CRL and its CA need
-// not encode one name alike (sameName, DclCertificateService.ts:202-226).
+// not encode one name alike (sameName, DclCertificateService.ts:255-279).
 func sameName(a, b []byte) bool {
 	if bytes.Equal(a, b) {
 		return true
@@ -290,7 +290,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		}
 	}
 	// RFC 5280 §5.1.1.2: the outer algorithm equals the inner
-	// (DclCertificateService.ts:1932-1939).
+	// (DclCertificateService.ts:2256-2263).
 	outer := derEncode(list[1])
 	if i := slices.IndexFunc(tbs, func(n derNode) bool { return n.Tag == derSequence }); i >= 0 && bytes.Equal(outer, derEncode(tbs[i])) {
 		r.signatureAlgorithm = outer
@@ -317,7 +317,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		return r, err
 	}
 	// revokedCertificates: the first SEQUENCE whose first element is a
-	// SEQUENCE starting with an INTEGER (DclCertificateService.ts:2036-2051).
+	// SEQUENCE starting with an INTEGER (DclCertificateService.ts:2339-2354).
 	var revoked *derNode
 	for i := range tbs {
 		el := &tbs[i]
@@ -336,7 +336,7 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 }
 
 // readExtensions reads the crlExtensions, [0] EXPLICIT
-// (DclCertificateService.ts:1991-2034): the first unsupported critical one,
+// (DclCertificateService.ts:2294-2337): the first unsupported critical one,
 // the Issuing Distribution Point URI and the authority key identifier.
 func (r *crlParseResult) readExtensions(tbs []derNode) error {
 	for _, el := range tbs {
@@ -369,7 +369,7 @@ func (r *crlParseResult) readExtensions(tbs []derNode) error {
 }
 
 // readAuthorityKeyID reads the keyIdentifier, [0], of the value after the
-// critical flag (DclCertificateService.ts:2012-2030).
+// critical flag (DclCertificateService.ts:2315-2333).
 func (r *crlParseResult) readAuthorityKeyID(ext derNode) error {
 	vi := 1
 	if len(ext.Elements) > 2 {

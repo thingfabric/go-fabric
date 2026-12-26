@@ -20,7 +20,7 @@ import (
 //
 // matter.js reserves an endpoint number per endpoint store
 // (packages/node/src/storage/server/ServerEndpointStores.ts:20-22 at
-// effbe2151): a closed endpoint keeps its reservation
+// 2fc8945be): a closed endpoint keeps its reservation
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:67-69), an
 // endpoint that returns gets its stored number back
 // (ServerEndpointStores.ts:117-123), and only an erased store frees it
@@ -106,7 +106,7 @@ func (p persisted) release(ctx context.Context, key string) error {
 	// (packages/node/src/storage/EndpointStore.ts:149-151, erase() →
 	// storage.clearAll(), reached through ServerEndpointStore.ts:114-122)
 	// and a store that loses its number deletes the number key
-	// (ServerEndpointStore.ts:92-95), all at effbe2151 — and a blanked row
+	// (ServerEndpointStore.ts:92-95), all at 2fc8945be — and a blanked row
 	// would stay in the table for every key ever reserved. release also
 	// runs for a returning key (Batch's opRelease), where matter.js has no
 	// counterpart row: the row is this module's own construct
@@ -477,7 +477,7 @@ func (a *Aggregator) eraseScope(ctx context.Context, scope string) error {
 // so the later Add starts from its declaration. It is the counterpart of
 // [Aggregator.Remove], which keeps them — matter.js's `delete()` beside
 // `close()` (endpoint/Endpoint.ts:961-966, `erase()` :953-956, `close()`
-// :998-1007 at effbe2151; ServerEndpointInitializer.ts:59-65
+// :998-1007 at 2fc8945be; ServerEndpointInitializer.ts:59-65
 // eraseDescendant). A key no partition holds and nothing is stored for is
 // no error; a key another partition holds is [ErrUnknownKey], and so is a
 // part key another endpoint, of any partition, serves: the part is that
@@ -539,7 +539,7 @@ func (a *Aggregator) Retained(ctx context.Context) ([]RetainedEndpoint, error) {
 //
 // matter.js has no such listing on its node or endpoint API: its holders
 // map is private (packages/node/src/storage/server/ServerEndpointStores.ts:26
-// at effbe2151). Its storage layer's public visit (ServerEndpointStore.ts:
+// at 2fc8945be). Its storage layer's public visit (ServerEndpointStore.ts:
 // 59-64, reached through ServerNodeStore.endpointStores, ServerNodeStore.ts:
 // 82-84, and storeForEndpoint, ServerEndpointStores.ts:191-197; the classes
 // exported from packages/node/src/storage/index.ts:14-16) can walk the

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/groupcast/GroupcastServerTest.ts
-// at effbe2151: the cases that need a commissioned node, the multicast
+// at 2fc8945be: the cases that need a commissioned node, the multicast
 // model of the network, a second fabric or a restart on one store. The
 // cases on the server alone are in
 // cluster/core/groupcast_parity_matterjs_test.go; the register
@@ -23,7 +23,7 @@
 // (node.close and a new MockServerNode on the same environment) is
 // Device.Restart, fabric.delete() is node.Node.RemoveFabric. The node's
 // Groupcast server always has the Listener, Sender and PerGroup features
-// (GroupcastServer.ts:123-125 at effbe2151 as RootEndpoint installs it); the cases
+// (GroupcastServer.ts:123-125 at 2fc8945be as RootEndpoint installs it); the cases
 // matter.js runs on its IanaOnlyRootEndpoint join with an explicit IanaAddr
 // policy, so the feature set does not change what they assert.
 package node_test
@@ -631,7 +631,7 @@ func TestGroupcastDerivedMembershipReloadParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastPersistenceParityMatterJS ports the describe "persistence"
-// (GroupcastServerTest.ts:2504-2536 at effbe2151): a groupProperties entry written
+// (GroupcastServerTest.ts:2504-2536 at 2fc8945be): a groupProperties entry written
 // locally — groups.Manager.UpdateGroupProperties, the writer of the state
 // matter.js sets — is there after a reload.
 func TestGroupcastPersistenceParityMatterJS(t *testing.T) {

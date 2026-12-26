@@ -15,7 +15,7 @@ import (
 
 // latchLabel sets the node's once-per-start latch of the fabric-label
 // reconciliation; false when it was set already (NetworkClient.ts:429-433
-// at effbe2151).
+// at 2fc8945be).
 func (n *Node) latchLabel() bool {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -34,7 +34,7 @@ func (n *Node) latchLabel() bool {
 // OperationalCredentials in the image, no label of ours, no such entry — is
 // left alone, and a refusal is logged. Mirrors matter.js
 // NetworkClient.#reconcileFabricLabel (NetworkClient.ts:428-467 at
-// effbe2151).
+// 2fc8945be).
 func (r *Registry) reconcileLabel(n *Node) {
 	if err := r.pushLabel(r.ctx, n); err != nil {
 		var se *nocStatusError
@@ -70,7 +70,7 @@ func (e *nocStatusError) Unwrap() error {
 // pushLabel is the reconciliation's work for n: nothing to do is nil; an
 // UpdateFabricLabel that fails is the error — a LabelConflict status
 // commissioner.ErrFabricLabelConflict (CommissioningController.ts:984-988
-// at effbe2151, FabricLabelConflictError), another one a *nocStatusError.
+// at 2fc8945be, FabricLabelConflictError), another one a *nocStatusError.
 func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 	addr, ok := n.commissionedAddress()
 	oc := n.opCreds()
@@ -116,7 +116,7 @@ func (r *Registry) pushLabel(ctx context.Context, n *Node) error {
 // its next start, when the reconciliation runs again on its first
 // SubscriptionAlive — matter.js CommissioningController.updateFabricLabel
 // (packages/matter.js/src/CommissioningController.ts:998-1045 at
-// effbe2151): the fabric's setLabel (MatterController.ts:798-800), then
+// 2fc8945be): the fabric's setLabel (MatterController.ts:798-800), then
 // validateAndUpdateFabricLabel for each connected node
 // (CommissioningController.ts:953-992), an offline node updated on its next
 // connection. matter.js returns after the first connected node it updated

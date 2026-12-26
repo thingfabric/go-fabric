@@ -42,7 +42,7 @@ const maxCounter32 = int64(0xFFFFFFFF)
 //     duplicate, because a secure session must re-establish before its
 //     counter wraps rather than reuse a nonce. A secure unicast session
 //     uses [NewWindowNoRolloverAt] with counter 0, as matter.js
-//     constructs it (packages/protocol/src/session/NodeSession.ts:133
+//     constructs it (packages/protocol/src/session/NodeSession.ts:140
 //     `new MessageReceptionStateEncryptedWithoutRollover(0)`).
 //
 // The variants also seed the bitmap differently when they anchor on
@@ -78,7 +78,7 @@ func NewWindow() *Window { return &Window{rollover: true, initialBitmap: 0} }
 // counter with the full bitmap — matter.js
 // MessageReceptionStateEncryptedWithoutRollover constructed with a
 // counter. A secure unicast session starts it at 0, as both references
-// do (matter.js packages/protocol/src/session/NodeSession.ts:133;
+// do (matter.js packages/protocol/src/session/NodeSession.ts:140;
 // connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50,
 // `SetCounter(Transport::PeerMessageCounter::kInitialSyncValue)`): the
 // peer's first counter, drawn well above 32, then clears the bitmap, so

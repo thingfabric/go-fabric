@@ -17,7 +17,7 @@ import (
 // The scripted provider (script.go) against matter.js's cert harness
 // provider, RecordingOtaProviderServer
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:632-818 at
-// effbe2151): which answers state the script directly, which run the
+// 2fc8945be): which answers state the script directly, which run the
 // provider's own path with the script laid over it, and that every answer
 // is recorded.
 
@@ -162,7 +162,7 @@ func TestScriptedQueryImage(t *testing.T) {
 // withdraws the consent of the token's version and lets the provider
 // answer by its apply table — refused, two minutes, for an offer whose
 // apply right went with the consent, Proceed for an update that applies
-// already (InProcessControllerAdapter.ts:756-794 at effbe2151;
+// already (InProcessControllerAdapter.ts:756-794 at 2fc8945be;
 // OtaSoftwareUpdateProviderServer.ts:359-369).
 func TestScriptedApplyUpdate(t *testing.T) {
 	t.Parallel()
@@ -194,7 +194,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	// A scripted Discontinue under the token of an offer the node does not
 	// apply yet removes the consent of the token's version, and the
 	// provider refuses as its apply table does
-	// (InProcessControllerAdapter.ts:769-776 at effbe2151).
+	// (InProcessControllerAdapter.ts:769-776 at 2fc8945be).
 	offered := deliverOffer(t, s.r, 2)
 	known := provdef.ApplyUpdateRequestRequest{UpdateToken: offered.Token(), NewVersion: 2}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, known, s.ownApply(known))
@@ -216,7 +216,7 @@ func TestScriptedApplyUpdate(t *testing.T) {
 	}
 	// A scripted Discontinue under the token of an update that applies
 	// already proceeds, as a resent ApplyUpdateRequest
-	// does (SoftwareUpdateManager.ts:1922 at effbe2151).
+	// does (SoftwareUpdateManager.ts:1922 at 2fc8945be).
 	s.applies = []controllerseam.ApplyUpdateScript{{Action: provdef.ApplyUpdateActionDiscontinue}}
 	got, err = c.ApplyUpdate(ctx, testOTAPeer, req, s.ownApply(req))
 	if err != nil || got.Action != provdef.ApplyUpdateActionProceed {

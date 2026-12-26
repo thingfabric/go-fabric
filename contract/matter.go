@@ -136,7 +136,7 @@ type ClusterServer interface {
 	// advances no DataVersion and is reported to no subscriber, as matter.js
 	// advances a datasource's version only for a commit that changed a value
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-	// effbe2151), tells no one of a commit that changed none (postCommit,
+	// 2fc8945be), tells no one of a commit that changed none (postCommit,
 	// :1495-1497), holds an equal value as no change (:1695, oldval ===
 	// newval or isDeepEqual) and notes a property in a commit's change list
 	// only when its value differs (:1692-1700). A list written as the list
@@ -207,7 +207,7 @@ type ClusterServer interface {
 //
 // Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:301-308 at
-// effbe2151, which reads cluster.version with every value it reports.
+// 2fc8945be, which reads cluster.version with every value it reports.
 type ClusterDataVersion interface {
 	// MatterDataVersion returns the current per-cluster monotonic counter.
 	// Every value is a version, 0 included: a DataVersionFilter and a
@@ -809,7 +809,7 @@ type ConcentrationReadingsSource interface {
 // Mirrors matter.js's reactor-style observation of
 // `events.<attr>$Changed` (see matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:954-957 at
-// effbe2151 for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
+// 2fc8945be for the canonical `reactTo(...measuredValue$Changed, handler)` pattern).
 // Without this push path the Subscribe engine emits only empty heartbeats and a
 // controller keeps the values of the initial ReportData.
 //
@@ -817,7 +817,7 @@ type ConcentrationReadingsSource interface {
 // `ChangedObservable` observer (an attribute's $Changed event) the
 // change's context
 // (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at
-// effbe2151). The source decides it: a change a controller's request made
+// 2fc8945be). The source decides it: a change a controller's request made
 // is reported with that request's context, one the host made with the
 // context of the host's own work. The module strips its cancellation and
 // deadline before it acts on it ([context.WithoutCancel]): a context the
@@ -853,7 +853,7 @@ type ChangeNotifier interface {
 // every change at once, whoever made it, as the matter.js Datasource
 // queues a notification for each committed change
 // (packages/node/src/behavior/state/managed/Datasource.ts:1703-1708 at
-// effbe2151): the host's OnChanged is subscribed here. The bridge
+// 2fc8945be): the host's OnChanged is subscribed here. The bridge
 // subscribes to it at reassembly for every bridged endpoint — to
 // [AttributeReportNotifier] instead when the server implements that — and
 // on a fire it advances the endpoint-hosted DataVersion of the server's
@@ -877,7 +877,7 @@ type ChangeNotifier interface {
 // cb takes the context of the change, first — matter.js hands every
 // `ChangedObservable` observer (an attribute's $Changed event) the
 // change's context, the session of the transaction that committed it
-// (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at effbe2151;
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:61-64 at 2fc8945be;
 // state/managed/Datasource.ts:1702-1708 queues it as the notification's
 // last parameter) — and runs after the change is committed, as matter.js
 // emits the changed events post-commit in `emitChanged`
@@ -937,11 +937,11 @@ type AttributeChangeNotifier interface {
 // [AttributeChangeNotifier.OnAttributeChange], when the change happens, as
 // matter.js advances it at the commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151). Mirrors matter.js's OnlineEvent.online — the observable of what
+// 2fc8945be). Mirrors matter.js's OnlineEvent.online — the observable of what
 // goes to other nodes, the event itself normally and its QuietObservable for a
 // server-side quieter element
 // (packages/node/src/behavior/Events.ts:231-239, :269-300;
-// internal/ClusterDerivation.ts:211-212, :222 at effbe2151) — which
+// internal/ClusterDerivation.ts:219-220, :230 at 2fc8945be) — which
 // ServerBehaviorBacking subscribes, as the event's `quiet`, for the report
 // of a quieter property (internal/ServerBehaviorBacking.ts:251-259).
 //
@@ -1041,7 +1041,7 @@ const (
 //
 // ctx is the context of the work that emits the event — matter.js
 // declares an event observer's last parameter the emitter's ActionContext
-// (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at effbe2151),
+// (packages/node/src/behavior/cluster/ClusterEvents.ts:149 at 2fc8945be),
 // and a reactor takes it from the emission's last argument and runs in
 // it (packages/node/src/behavior/internal/Reactors.ts:305,312):
 // a controller request's for an event a write raises or a command raises

@@ -14,7 +14,7 @@ import (
 )
 
 // TestTlvStringBoundsInBytesParityMatterJS ports the three cases of
-// packages/types/test/tlv/TlvStringTest.ts at effbe2151 that count a bound
+// packages/types/test/tlv/TlvStringTest.ts at 2fc8945be that count a bound
 // in UTF-8 bytes (matter.js #4995) over
 // [spec.DecodeStringIn], the decoder a generated "max N" field reads with:
 // a character string's minimum and maximum count UTF-8 bytes, also the

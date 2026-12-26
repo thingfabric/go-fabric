@@ -17,7 +17,7 @@ import (
 
 // TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen mirrors matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:82-88
-// at effbe2151 (#armFailSafe): the first arm of a fail-safe over CASE answers
+// at 2fc8945be (#armFailSafe): the first arm of a fail-safe over CASE answers
 // BusyWithOtherAdmin while a commissioning window is open. The bridge's port
 // ([commissioningSessions], attached by attachGeneralCommissioning) hands the
 // window's state to GeneralCommissioning.

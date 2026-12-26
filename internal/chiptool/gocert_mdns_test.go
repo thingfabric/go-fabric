@@ -19,12 +19,12 @@ import (
 
 // The Go TH's mDNS evidence.
 // Mirrors matter.js support/chip-testing/src/cert/mdns-probe.ts (at
-// effbe2151): whether a record is there is judged by what the wire brings from
+// 2fc8945be): whether a record is there is judged by what the wire brings from
 // the check's start on, never by a cache, which may be older than the action
 // the check judges; and that one is gone counts only after a presence check
 // saw it, before the action (MdnsControl mdns-probe.ts:96, assertProbeOptions
 // mdns-probe.ts:372). matter.js recorded how its earlier cache-based checks
-// failed (support/chip-testing/test/cert/AGENTS.md at effbe2151): step 4 of
+// failed (support/chip-testing/test/cert/AGENTS.md at 2fc8945be): step 4 of
 // TC-DD-3.20 found a record from step 1, 35 ms before the device published the
 // new one (AGENTS.md:2241-2244), and recordUnpair's absence check still had an
 // SRV record 30 s later (AGENTS.md:2260-2262). The Go cache path
@@ -160,7 +160,7 @@ func (th *goTH) commissionablePresent(discriminator uint16, port int, instances 
 // commissionableAbsent waits up to d for the daemon on port to stop answering
 // for the discriminator: mdnsSilentProbes probes in a row without its
 // record, after the presence check whose control it takes. The record's name
-// does not matter (matter.js at effbe2151, mdns-check.ts:128-133): any record
+// does not matter (matter.js at 2fc8945be, mdns-check.ts:128-133): any record
 // of the daemon for the discriminator is an answer.
 func (th *goTH) commissionableAbsent(discriminator uint16, port int, control *mdnsControl, d time.Duration) error {
 	if err := assertAbsenceCheck(commissionableTarget(discriminator), control, d); err != nil {

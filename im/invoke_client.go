@@ -26,7 +26,7 @@ func MarshalInvokeRequestTLV(enc *tlv.Encoder, req InvokeRequest, fieldsWriter C
 // MarshalInvokeRequestTLVWith encodes req as an InvokeRequestMessage, each
 // command's fields through fieldsWriter, in matter.js TlvInvokeRequest's
 // field order (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-39
-// at effbe2151): SuppressResponse (0) and TimedRequest (1), each left out
+// at 2fc8945be): SuppressResponse (0) and TimedRequest (1), each left out
 // when it is false and how omits false flags, the DelayReportData (tag 3)
 // when req carries one, both its fields written (TlvDelayReportData.ts,
 // TlvField with a decode fallback only), then req's InteractionModelRevision — this module's
@@ -163,7 +163,7 @@ func readInvokeResponseIBs(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 // response without its mandated payload when commandFields is undefined
 // and the response schema is not TlvVoid
 // (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
-// effbe2151); the command then has no response, which the client reports
+// 2fc8945be); the command then has no response, which the client reports
 // as NoCommandResponse (:638-666).
 func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (ent InvokeResponseEntry, keep bool, err error) {
 	members := 0
@@ -209,7 +209,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			// throws from the response's decodeTlv, whatever the error's
 			// class, and maps none to a per-command status
 			// (packages/protocol/src/action/client/ClientInteraction.ts:580
-			// at effbe2151, no catch in #invokeSingle; #executeBatch rejects
+			// at 2fc8945be, no catch in #invokeSingle; #executeBatch rejects
 			// every pending command of the batch, :1007-1012; R2-C2-wire-0551).
 			if inv.fieldsReject != nil {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: fields: %w",
@@ -235,7 +235,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 
 // readCommandStatusIB reads a CommandStatusIB after its opener. Its path
 // and its status are mandatory (matter.js TlvCommandStatus.ts:16-17 at
-// effbe2151, both TlvField).
+// 2fc8945be, both TlvField).
 func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 	sawPath, sawStatus := false, false
 	for {
@@ -295,7 +295,7 @@ func readCommandStatusIB(dec *tlv.Decoder, ent *InvokeResponseEntry) error {
 }
 
 // readStatusIBFields reads a StatusIB's fields after its opener. Status
-// is mandatory (matter.js TlvStatus.ts:15 at effbe2151), as
+// is mandatory (matter.js TlvStatus.ts:15 at 2fc8945be), as
 // [UnmarshalStatusIBTLV] holds it: a block without it is refused, not
 // read as Success; a member it does not know is skipped whole.
 func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
@@ -343,7 +343,7 @@ func readStatusIBFields(dec *tlv.Decoder, st *StatusIB) error {
 // response with the endpoint optional
 // (packages/types/src/protocol/types/TlvCommandPath.ts:16,
 // packages/protocol/src/interaction/InteractionMessenger.ts:1299 at
-// effbe2151) and copies the path into its result unchecked
+// 2fc8945be) and copies the path into its result unchecked
 // (packages/protocol/src/action/client/ClientInteraction.ts:596-600,
 // ClientInteraction.ts:625-629), the answer matched to its command by position or CommandRef
 // (ClientInteraction.ts:557-558, ClientInteraction.ts:610-611), never by this path. connectedhomeip refuses the

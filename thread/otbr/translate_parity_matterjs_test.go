@@ -15,7 +15,7 @@ import (
 )
 
 // The cases of matter.js packages/thread-br-client/test/TranslationTest.ts
-// at effbe2151 that test the records the client keeps — 13 of 22, ported by
+// at 2fc8945be that test the records the client keeps — 13 of 22, ported by
 // meaning. Left out, as the records are not translated (translate.go):
 // the post-2024 ipv6Addresses field and the six parseIpv6 cases (IPv6
 // addresses), the empty unknown list (thread.DiagnosticResponse keeps no

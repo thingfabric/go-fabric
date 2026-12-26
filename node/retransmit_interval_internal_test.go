@@ -25,7 +25,7 @@ import (
 // answer runs on the 500 ms idle default. Mirrors matter.js
 // MRP.retransmissionIntervalOf, given isPeerActive
 // (MessageChannel.ts:268-275), and its baseInterval (MRP.ts:181) at
-// effbe2151.
+// 2fc8945be.
 func TestRetransmitIntervalFollowsThePeer(t *testing.T) {
 	t.Parallel()
 	cfg := mdnsTestConfig(t)

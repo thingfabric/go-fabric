@@ -4,7 +4,7 @@
 package groups
 
 // The describe "receptionStateFor" of matter.js
-// packages/protocol/test/groups/MessagingStateTest.ts at effbe2151: the
+// packages/protocol/test/groups/MessagingStateTest.ts at 2fc8945be: the
 // reception state of group messages per source node and key. The describes
 // "storage" and "legacy group data counter migration" are not ported.
 //

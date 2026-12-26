@@ -51,7 +51,7 @@ type FailSafeExpirer interface {
 	// ExpireFailSafeOnPASEClosed ends a fail-safe armed over a PASE
 	// session the peer closed with CloseSession, with the rollback its
 	// timeout runs (matter.js
-	// packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151); the
+	// packages/protocol/src/common/FailsafeContext.ts:77-86 at 2fc8945be); the
 	// bridge calls it after it closed that session.
 	ExpireFailSafeOnPASEClosed(ctx context.Context)
 }
@@ -133,7 +133,7 @@ type PaseSessionCloser interface {
 // host makes the acceptor before the window opens
 // ([CommissioningWindow.SetPaseAcceptorSource]). matter.js sets its PASE
 // server and then its window under one mutex
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at effbe2151).
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at 2fc8945be).
 //
 // Every change of the state is told once, after it
 // ([CommissioningWindow.OnTransition]).
@@ -369,7 +369,7 @@ func (w *CommissioningWindow) SetFabricCounter(fn func(context.Context) (int, er
 
 // How long [CommissioningWindow.OpenOwnWindow] opens for without a timeout,
 // before and after the node's first fabric (Matter §5.4.2.3). matter.js:
-// packages/protocol/src/protocol/DeviceCommissioner.ts:344-349 at effbe2151
+// packages/protocol/src/protocol/DeviceCommissioner.ts:344-349 at 2fc8945be
 // (#ownWindowTimeout: MAXIMUM_COMMISSIONING_TIMEOUT,
 // STANDARD_COMMISSIONING_TIMEOUT).
 const (
@@ -490,7 +490,7 @@ func (w *CommissioningWindow) ownWindowTimeout(ctx context.Context) time.Duratio
 // leaves the window that is open as it is, as matter.js builds the PASE server
 // of a verifier before it asks for the window
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:99-106
-// at effbe2151).
+// at 2fc8945be).
 //
 // Opening a window arms no fail-safe: the commissioner's ArmFailSafe or
 // the 60 s arm of its PASE session
@@ -813,7 +813,7 @@ func (w *CommissioningWindow) revokeWindow(ctx context.Context, reason WindowClo
 	// Matter §11.19.8.3 step 1: close any open PASE session before
 	// touching window state. Mirrors matter.js
 	// packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:144-147
-	// at effbe2151 (revokeCommissioning, step 1: getPaseSession() →
+	// at 2fc8945be (revokeCommissioning, step 1: getPaseSession() →
 	// paseSession.initiateClose()).
 	//
 	// The bridge the window is attached to closes each PASE session of
@@ -904,7 +904,7 @@ func (w *CommissioningWindow) closeIf(reason WindowCloseReason, closes func(wind
 // window is removed while it is open, and reports the change. Mirrors
 // matter.js AdministratorCommissioningServer #fabricRemoved
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:265-270
-// at effbe2151); the window itself and AdminVendorId stay (TC-CADMIN-1.25
+// at 2fc8945be); the window itself and AdminVendorId stay (TC-CADMIN-1.25
 // step 29).
 func (w *CommissioningWindow) FabricRemoved(fabricIndex datatype.FabricIndex) {
 	w.mu.Lock()
@@ -936,7 +936,7 @@ const (
 // src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:65,
 // :95 apply it). matter.js caps the command at maximumCommissioningTimeout
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
-// at effbe2151), 15 minutes by default (:286); its 48 h belong to the window
+// at 2fc8945be), 15 minutes by default (:286); its 48 h belong to the window
 // the node opens itself
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:344-349).
 func adminWindowTimeoutMax(uncommissioned bool) time.Duration {
@@ -950,5 +950,5 @@ func adminWindowTimeoutMax(uncommissioned bool) time.Duration {
 // the range of Matter §11.19.8.1: 180 s to 900 s, or to 48 h on a node without
 // a fabric. The Interaction Model answers it InvalidCommand, as matter.js does
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:229-239
-// at effbe2151).
+// at 2fc8945be).
 var ErrCommissioningWindowDurationInvalid error = spec.Errorf(contract.StatusInvalidCommand, "bridge: commissioning window duration out of range")

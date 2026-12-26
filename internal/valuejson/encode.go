@@ -108,7 +108,7 @@ func hasMember(m map[string]any, f *spec.Field) bool {
 
 // mandatoryFallback is the value a mandatory member left out of a
 // command's fields takes, in the form spec.EncodeJSON reads — matter.js
-// MandatoryDefaultValue (SelectDefaultValue.ts:78-137 at effbe2151): the
+// MandatoryDefaultValue (SelectDefaultValue.ts:78-137 at 2fc8945be): the
 // stated default when there is one, else null when nullable, 0 for a
 // number or bitmap, false for a boolean, "" for a string, empty bytes, an
 // empty list, a struct of its mandatory members' fallbacks. An enum has

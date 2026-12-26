@@ -65,19 +65,19 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 		// HostName empty → the advertiser's MAC-derived default (mdns defaultHostName) so the
 		// SRV target resolves via macOS Bonjour / Linux avahi A/AAAA.
 		HostName: "",
-		// T key: matter.js ServerNetworkRuntime.ts:345 at effbe2151 sets
+		// T key: matter.js ServerNetworkRuntime.ts:345 at 2fc8945be sets
 		// supportedTransports {tcpClient: outgoing, tcpServer: incoming}
 		// for the operational advertisement only (MdnsAdvertisement.ts:213-214).
 		TCPClient: b.cfg.TCP.Outgoing,
 		TCPServer: b.cfg.TCP.Incoming,
-		// The node's reported intervals (DeviceAdvertiser.ts:361-364); the
+		// The node's reported intervals (DeviceAdvertiser.ts:368-371); the
 		// record caps them (mdns capAdvertisedIntervals).
 		SessionIdleInterval:    uint32(b.cfg.SessionIntervals.Idle.Milliseconds()),            //nolint:gosec // G115: node bounds it to uint32
 		SessionActiveInterval:  uint32(b.cfg.SessionIntervals.Active.Milliseconds()),          //nolint:gosec // G115: node bounds it to uint32
 		SessionActiveThreshold: uint32(b.cfg.SessionIntervals.ActiveThreshold.Milliseconds()), //nolint:gosec // G115: node bounds it to uint16
 	}
 	// An ICD governs its own advertised intervals: the ICD key, its
-	// threshold as SAT, and no SII while LIT (DeviceAdvertiser.ts:361-364,
+	// threshold as SAT, and no SII while LIT (DeviceAdvertiser.ts:368-371,
 	// IcdManagementServer.ts:482-495).
 	if a, ok := b.icdAdvertisement(); ok {
 		mode := a.Mode
@@ -109,7 +109,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // advertiser re-announces what it still holds, so the stale
 // <compressedID>-<nodeID> instance keeps answering until its TTL and
 // commissioners resolve an identity that no longer exists. Mirrors
-// matter.js DeviceAdvertiser.ts:80-107, :109-112 at effbe2151 (close the fabric's
+// matter.js DeviceAdvertiser.ts:87-114, :116-119 at 2fc8945be (close the fabric's
 // advertisements on update/delete before re-advertising). fabricIndex
 // is the fabric the identity belonged to: the bridge forgets the
 // instance it recorded for it, so no broadcast event reaches it again,
@@ -175,9 +175,9 @@ func (b *Bridge) forgetOperationalInstance(fabricIndex datatype.FabricIndex, ins
 // instance name of fabricIndex's operational service. Index 0 (a session
 // without a fabric) and an index with no announced service report false,
 // and the event does nothing — matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-179 at effbe2151
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:171-186 at 2fc8945be
 // returns when the session has no fabric, and
-// packages/protocol/src/advertisement/Advertiser.ts:69-75 at effbe2151
+// packages/protocol/src/advertisement/Advertiser.ts:69-75 at 2fc8945be
 // (advertisementForFabric) finds no advertisement for a fabric that has
 // none.
 func (b *Bridge) operationalInstanceFor(fabricIndex datatype.FabricIndex) (string, bool) {
@@ -214,7 +214,7 @@ type CommissioningAdvertisement struct {
 	// src/setup_payload/AdditionalDataPayloadGenerator.cpp:81 at
 	// 043d5633; matter.js advertises no RI key,
 	// packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts:85-92
-	// at effbe2151) — 36 uppercase-hex characters when present, empty to
+	// at 2fc8945be) — 36 uppercase-hex characters when present, empty to
 	// suppress the `RI` TXT key. Callers compute it via
 	// [mdns.GenerateRotatingID] from a persisted UniqueID + LifetimeCounter
 	// pair; the bridge merely forwards the precomputed value into the mDNS

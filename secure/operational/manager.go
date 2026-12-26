@@ -50,9 +50,9 @@ type Manager struct {
 	// before the computation under mu until the supersession hooks of that
 	// establishment ran, so the hooks of one establishment all run before
 	// those of the next, as matter.js emits them synchronously on one
-	// thread (packages/protocol/src/session/SessionManager.ts:750-769 at
-	// effbe2151, #sessionEstablished). Released before the per-peer
-	// eviction closes anything — matter.js queues that eviction (:764-768).
+	// thread (packages/protocol/src/session/SessionManager.ts:758-777 at
+	// 2fc8945be, #sessionEstablished). Released before the per-peer
+	// eviction closes anything — matter.js queues that eviction (:772-776).
 	// Lock order: establishMu, then mu; never the reverse.
 	establishMu sync.Mutex
 
@@ -82,7 +82,7 @@ type Manager struct {
 	// one's registration position ([Entry].registration). Incremented
 	// under mu at the install, read without it by
 	// [Manager.RegistrationCount]. Mirrors matter.js
-	// packages/protocol/src/session/SessionManager.ts:1266-1284 at effbe2151
+	// packages/protocol/src/session/SessionManager.ts:1274-1292 at 2fc8945be
 	// (RegisteredSessions.add: #positions.set(session, this.#count++)).
 	registrations atomic.Uint64
 }
@@ -90,9 +90,9 @@ type Manager struct {
 // hasSessionForPeer reports whether any live established session matches
 // the (fabricIndex, peerNodeID) pair. Mirrors the guard matter.js applies
 // before resuming operational broadcast on session deletion
-// (DeviceAdvertiser.ts:138 `fabric.hasSessionForPeer(...)`), which skips a
+// (DeviceAdvertiser.ts:145 `fabric.hasSessionForPeer(...)`), which skips a
 // session still establishing (packages/protocol/src/fabric/Fabric.ts:422-429
-// at effbe2151).
+// at 2fc8945be).
 func (m *Manager) hasSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) bool {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
@@ -115,11 +115,11 @@ func (m *Manager) peerSessionsLocked(fabricIndex datatype.FabricIndex, peerNodeI
 // supersededByLocked returns the established sessions newer supersedes,
 // oldest first. Caller must hold m.mu for writing and must call it only once newer, a
 // CASE session, is installed and established. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:757-763 at effbe2151
-// (the loop over the established sessions) and :1242-1250 (supersedes).
+// packages/protocol/src/session/SessionManager.ts:765-771 at 2fc8945be
+// (the loop over the established sessions) and :1250-1258 (supersedes).
 // Unlike matter.js the PASE check covers older too: this table does not
 // guarantee a PASE session's unspecified peer node id, which matter.js
-// relies on for older (:1239-1241).
+// relies on for older (:1247-1249).
 func (m *Manager) supersededByLocked(newer *Entry) []*Entry {
 	subject, ok := newer.caseSubject()
 	if !ok {
@@ -210,8 +210,8 @@ func (m *Manager) unindexPeerLocked(e *Entry) {
 // the peer index in one step, so no removal leaves the index behind. A
 // keyed session leaves at once, as matter.js drops a closed session
 // from its sets at the end of its close
-// (packages/protocol/src/session/NodeSession.ts:485-504 at effbe2151,
-// registeredSessions.delete :503; SessionManager.ts:333-335). A
+// (packages/protocol/src/session/NodeSession.ts:492-511 at 2fc8945be,
+// registeredSessions.delete :510; SessionManager.ts:341-343). A
 // placeholder's removal ([Manager.ReleaseStake], the reaper's and the
 // allocator's) may delete the id directly: it was never indexed. Caller
 // holds m.mu for writing.
@@ -226,7 +226,7 @@ func (m *Manager) removeLocked(id datatype.SessionID, e *Entry) {
 // (BD-Matter-IdleSessionReaper, notes/parity/by_design.md). It is not
 // matter.js's idleInterval, which is the MRP retry interval towards an
 // idle peer (packages/protocol/src/session/SessionIntervals.ts:12-18 at
-// effbe2151). Five minutes sits above the subscription heartbeat cap
+// 2fc8945be). Five minutes sits above the subscription heartbeat cap
 // (maxSendInterval, im/subscription/subscription.go), so a subscribed
 // session stays active.
 const SessionIdleTimeout = 5 * time.Minute
@@ -238,9 +238,9 @@ const SessionIdleTimeout = 5 * time.Minute
 //
 // matter.js has no equivalent because it stakes nothing:
 // `getNextAvailableSessionId`
-// (packages/protocol/src/session/SessionManager.ts:627-645 at effbe2151)
+// (packages/protocol/src/session/SessionManager.ts:635-653 at 2fc8945be)
 // returns the next id no session holds and moves its cursor on
-// (#takeSessionId, :648-652); a handshake takes its id before its
+// (#takeSessionId, :656-660); a handshake takes its id before its
 // session exists (the CASE responder for Sigma2, case/CaseServer.ts:274,
 // the session created at :324) and nothing records the id until then.
 // Our CASE responder stakes the id it announces in Sigma2, so an aborted
@@ -263,7 +263,7 @@ const PlaceholderIDTTL = 20 * time.Minute
 // SessionIDSpace is the number of session ids the allocator can hand
 // out: [1, 0xFFFF], every id but 0, which Matter reserves for unsecured
 // traffic. Mirrors matter.js packages/protocol/src/session/
-// SessionManager.ts:200 at effbe2151 (ID_SPACE_UPPER_BOUND).
+// SessionManager.ts:208 at 2fc8945be (ID_SPACE_UPPER_BOUND).
 const SessionIDSpace = 0xFFFF
 
 // Entry pairs a [channel.Session] with its operational metadata.
@@ -308,7 +308,7 @@ type Entry struct {
 	// updated only on inbound decrypts — the peer-active determination
 	// for MRP interval selection needs the time the PEER last sent, not
 	// our own transmissions. Mirrors chip GetLastPeerActivityTime and
-	// matter.js NodeSession.ts:130 at effbe2151.
+	// matter.js NodeSession.ts:137 at 2fc8945be.
 	lastPeerActivity time.Time
 	// peerIdleIntervalMs / peerActiveIntervalMs / peerActiveThresholdMs
 	// carry the peer's advertised MRP session parameters (Sigma1 /
@@ -340,12 +340,12 @@ type Entry struct {
 	// marker survives [Manager.AdoptFabricIndex] (the session stays a
 	// PASE session even after AddNOC rewrites its FabricIndex) so
 	// [Manager.ClosePASESessions] can honour Matter §11.10.7.6 step 4.
-	// Mirrors matter.js SessionManager.ts:660-664 (at effbe2151) getPaseSession, which
+	// Mirrors matter.js SessionManager.ts:668-672 (at 2fc8945be) getPaseSession, which
 	// identifies the PASE session by type, not by fabric.
 	isPase bool
 	// isInitiator marks a session this node opened as the CASE initiator. The
 	// peer did not ask for it, so it takes none of the peer's
-	// [MaxSessionsPerPeer] places (matter.js SessionManager.ts:785-786).
+	// [MaxSessionsPerPeer] places (matter.js SessionManager.ts:793-794).
 	isInitiator bool
 	// establishing marks a CASE responder session whose handshake has not
 	// completed: a new session until its Success StatusReport went out for
@@ -355,7 +355,7 @@ type Entry struct {
 	// pickers ([Manager.NewestSessionForPeer], [Manager.SessionIDsForPeer]),
 	// the session listing ([Manager.Sessions]), the peer-presence check
 	// behind the reannounce and the per-peer cap do not. Mirrors matter.js
-	// packages/protocol/src/session/NodeSession.ts:209-231 at effbe2151 (the
+	// packages/protocol/src/session/NodeSession.ts:216-238 at 2fc8945be (the
 	// isEstablishing table). Guarded by the manager's mu, written only
 	// while the entry holds its id.
 	establishing bool
@@ -365,8 +365,8 @@ type Entry struct {
 	// included. Written once under the manager's mu before the entry is
 	// visible, never rewritten, and kept after the session left the table.
 	// 0 and meaningless for a placeholder, which no sweep visits. Mirrors
-	// matter.js packages/protocol/src/session/SessionManager.ts:1258 at
-	// effbe2151 (#positions, a WeakMap nothing deletes from).
+	// matter.js packages/protocol/src/session/SessionManager.ts:1266 at
+	// 2fc8945be (#positions, a WeakMap nothing deletes from).
 	registration uint64
 	// createdAt is when the session was installed with its keys
 	// ([Entry.CreatedAt]).
@@ -381,7 +381,7 @@ type Entry struct {
 	// the per-peer LRU eviction — so a wall-clock step neither ages nor
 	// rejuvenates a session. The wall times above are what the stamps
 	// read as, for [SessionInfo]. matter.js keeps its timestamps on
-	// Time.nowUs, the monotonic reading (Session.ts:142-152 at effbe2151),
+	// Time.nowUs, the monotonic reading (Session.ts:142-152 at 2fc8945be),
 	// and exposes them through the wall-clock offset (:155-163).
 	lastActivityMono, lastPeerActivityMono, createdAtMono time.Duration
 	// clock is the manager's clock when the entry opened; nil (an entry
@@ -428,7 +428,7 @@ func (e *Entry) AttestationChallenge() []byte {
 // bitmap and MaxTCPMessageSize, passed through the Matter 1.5 gate
 // ([sessionparams.Parameters.EffectiveTransports]). A TCP sender bounds
 // its messages to the peer's size, as matter.js keeps
-// `maxTcpMessageSize` on the Session (Session.ts:87, :119 at effbe2151).
+// `maxTcpMessageSize` on the Session (Session.ts:87, :119 at 2fc8945be).
 // A nil p records nothing: the peer stated no parameters.
 func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 	if p == nil {
@@ -457,7 +457,7 @@ func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 // SessionParameters (milliseconds; 0 = not advertised) — the device's
 // record of the controller's intervals, the counterpart of
 // client/exchange.Session.ReportedParameters on the initiator (matter.js
-// NodeSession.ts:146, :193 reportedParameters, ReportedSessionParametersTest.ts).
+// NodeSession.ts:153, :200 reportedParameters, ReportedSessionParametersTest.ts).
 //
 // No lock: the fields are written before the entry is published and never
 // rewritten (see the field comment), as [Entry.SessionID] reads its own.
@@ -482,7 +482,7 @@ type PeerSchedule struct {
 
 // BaseInterval is the base interval of the next (re)transmission to the peer:
 // the active one while the peer is active, the idle one otherwise. matter.js:
-// packages/protocol/src/protocol/MRP.ts:162-190 at effbe2151 (:181), judged
+// packages/protocol/src/protocol/MRP.ts:162-190 at 2fc8945be (:181), judged
 // again for every transmission; the additional delay it adds is the caller's.
 func (s PeerSchedule) BaseInterval() time.Duration {
 	if s.PeerActive {
@@ -613,7 +613,7 @@ func (e *Entry) FabricIndex() datatype.FabricIndex {
 // stamp [im.WithAuthModePASE] onto inbound requests, which keeps the
 // implicit Administer grant matter.js keys on the auth mode
 // (packages/protocol/src/interaction/FabricAccessControl.ts:190 at
-// effbe2151, `authMode === Pase && isCommissioning`; isCommissioning is set
+// 2fc8945be, `authMode === Pase && isCommissioning`; isCommissioning is set
 // only in the PASE branch of #getIsdFromMessage, :320-323, so the auth mode
 // is the whole condition).
 func (e *Entry) IsPASE() bool {
@@ -673,7 +673,7 @@ func NewManager() *Manager {
 
 // randomInitialSessionID picks a random starting point in [1, 0xFFFF]
 // for the session-id allocator. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:306 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:314 at 2fc8945be
 // (`(crypto.randomUint16 % ID_SPACE_UPPER_BOUND) + 1`). Starting at a random
 // slot rather than always at 1 reduces the chance that, after a daemon
 // restart, the bridge re-issues a low session id that a peer still has
@@ -719,8 +719,8 @@ func (m *Manager) AllocateStake() (Stake, error) {
 	// open them for as many node ids as it issues NOCs: a session is
 	// closed and its id reused, as matter.js closes
 	// findOldestInactiveSession's session and takes its id
-	// (packages/protocol/src/session/SessionManager.ts:637-644, :610-618
-	// at effbe2151). Which session is [Manager.leastRecentlyActiveLocked]'s
+	// (packages/protocol/src/session/SessionManager.ts:645-652, :618-626
+	// at 2fc8945be). Which session is [Manager.leastRecentlyActiveLocked]'s
 	// choice: inside the fabric holding the most. Its close runs below,
 	// outside the lock.
 	var evicted []*Entry
@@ -758,15 +758,15 @@ func (m *Manager) AllocateStake() (Stake, error) {
 // and filter it on another.
 //
 // matter.js's findOldestInactiveSession filters by no fabric
-// (SessionManager.ts:610-618, #leastRecentlyUsedSession :599-608 at
-// effbe2151), so one fabric that keeps its sessions busy would push
+// (SessionManager.ts:618-626, #leastRecentlyUsedSession :607-616 at
+// 2fc8945be), so one fabric that keeps its sessions busy would push
 // another fabric's idle ones out. The per-fabric choice is ahead of
 // matter.js: connectedhomeip evicts from the fabric that holds the most sessions first and uses last activity only
 // as the final tie-break (src/transport/SecureSessionTable.cpp:228-337, DefaultEvictionPolicy, Key1
 // SecureSessionTable.cpp:239-244, Key6 SecureSessionTable.cpp:333-335 at 043d5633), in a pool sized for three CASE
 // sessions per fabric (src/lib/core/CHIPConfig.h:808-821); it counts by GetFabricIndex() equality, sessions without
 // a fabric included (SecureSessionTable.cpp:149-151). matter.js bounds sessions per peer only
-// (packages/protocol/src/session/SessionManager.ts:202-206 at effbe2151; MAX_SESSIONS_PER_PEER, :206, is that file's
+// (packages/protocol/src/session/SessionManager.ts:210-214 at 2fc8945be; MAX_SESSIONS_PER_PEER, :214, is that file's
 // only cap). This choice takes chip's first and last key only; Key2 SecureSessionTable.cpp:246-257 (the hint's
 // fabric), Key3 :259-265 (the peer holding the most), Key4 :286-303 (the
 // hinted peer) and Key5 :305-330 (the session state) are not applied.
@@ -871,7 +871,7 @@ type CASESession struct {
 	// of the known ones is read, and [Entry.PeerMRPIntervals] stays what the
 	// peer stated. matter.js lays whole parameter sets over each other
 	// (packages/protocol/src/session/case/CaseClient.ts:252-255, on a
-	// resumption :185-189, at effbe2151), as client/handshake does for the
+	// resumption :185-189, at 2fc8945be), as client/handshake does for the
 	// client's session.
 	PeerParameters, KnownParameters *sessionparams.Parameters
 }
@@ -940,9 +940,9 @@ func (m *Manager) OpenFromSigmaAsInitiator(s Stake, c CASESession) (*Entry, erro
 // establishing force-closes it), :186-199 and :214-220 (a resumption,
 // completed at waitForSuccess, force-closed on any failure), :225-226 and
 // :366-367 (the resumption record saved after the completion); the state
-// table of packages/protocol/src/session/NodeSession.ts:216-217 (an
+// table of packages/protocol/src/session/NodeSession.ts:223-224 (an
 // establishing session is not in SessionManager.sessions, does not count
-// for eviction, neither supersedes nor is superseded) and :223-224 (it
+// for eviction, neither supersedes nor is superseded) and :230-231 (it
 // receives messages in every state).
 func (m *Manager) OpenEstablishing(s Stake, c CASESession) (*Entry, error) {
 	e, err := m.caseEntry(c, false)
@@ -1005,7 +1005,7 @@ func (m *Manager) paseEntry(c PASESession, keys []byte) (*Entry, error) {
 
 // newEntry is the entry of a session on cfg that begins now, with a copy of its
 // attestation challenge. Its peer counts as active, as if it had just sent
-// something (packages/protocol/src/session/NodeSession.ts:130 at effbe2151;
+// something (packages/protocol/src/session/NodeSession.ts:137 at 2fc8945be;
 // connectedhomeip src/transport/SecureSession.h:349 at 043d5633).
 func (m *Manager) newEntry(cfg channel.Config, challenge []byte) (*Entry, error) {
 	sess, err := channel.New(cfg)
@@ -1062,10 +1062,10 @@ func (m *Manager) OpenFromPase(s Stake, c PASESession) (*Entry, error) {
 // CloseSession on the wire. A session this node opened evicts nothing. An
 // establishing one does so when it is established
 // ([Manager.CompleteEstablishment]). Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:757-769 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:765-777 at 2fc8945be
 // (#sessionEstablished, on the established set's `added`,
-// SessionManager.ts:336; RegisteredSessions.add, SessionManager.ts:1281-1283)
-// and SessionManager.ts:779-810 (#evictExcessSessionsFor).
+// SessionManager.ts:344; RegisteredSessions.add, SessionManager.ts:1289-1291)
+// and SessionManager.ts:787-818 (#evictExcessSessionsFor).
 func (m *Manager) install(entry *Entry, id datatype.SessionID, stake *Stake) (*Entry, error) {
 	entry.sessionID = id
 	// Only an establishment takes the establishment order
@@ -1090,8 +1090,8 @@ func (m *Manager) install(entry *Entry, id datatype.SessionID, stake *Stake) (*E
 	}
 	// The id holds the stake's placeholder, or a live session, which ends in
 	// the graceful close cascade: its peer is told before its keys go, as
-	// matter.js emits gracefulClose (session/NodeSession.ts:490-492 at
-	// effbe2151, skipped for a peer-lost session) while the session can still
+	// matter.js emits gracefulClose (session/NodeSession.ts:497-499 at
+	// 2fc8945be, skipped for a peer-lost session) while the session can still
 	// encrypt, and its exchange layer ships the CloseSession
 	// (protocol/ExchangeManager.ts:767, :790-800).
 	occupant := m.installEntryLocked(id, entry)
@@ -1119,7 +1119,7 @@ func (m *Manager) establishedLocked(e *Entry) (superseded, excess []*Entry) {
 
 // tellEstablished tells the supersession and then closes the excess: a
 // subscription that moves has left its session by then (matter.js
-// SessionManager.ts:750-769 at effbe2151, #sessionEstablished). It releases
+// SessionManager.ts:758-777 at 2fc8945be, #sessionEstablished). It releases
 // m.establishMu, which the caller holds, between the two.
 func (m *Manager) tellEstablished(e *Entry, superseded, excess []*Entry) {
 	m.on.tellSuperseded(superseded, e)
@@ -1137,7 +1137,7 @@ func (m *Manager) tellEstablished(e *Entry, superseded, excess []*Entry) {
 // against an id that now belongs to somebody else, so the report pump
 // would keep serving the old peer's subscriptions under the new peer's
 // keys. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:637-644 at effbe2151, where
+// packages/protocol/src/session/SessionManager.ts:645-652 at 2fc8945be, where
 // getNextAvailableSessionId closes a session before reusing its id.
 //
 // The install is the session's registration ([Manager.registerLocked]).
@@ -1163,9 +1163,9 @@ func (m *Manager) installEntryLocked(id datatype.SessionID, entry *Entry) *Entry
 // session registers at its install, as it routes from then on), not the
 // placeholder [Manager.AllocateStake] stakes (it has no keys). The
 // caller must hold m.mu in write mode.
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:1266-1284 at effbe2151
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:1274-1292 at 2fc8945be
 // (RegisteredSessions.add: the position is set before the establishing check),
-// called from packages/protocol/src/session/NodeSession.ts:163-165 at effbe2151
+// called from packages/protocol/src/session/NodeSession.ts:170-172 at 2fc8945be
 // (the NodeSession constructor, once the keys are derived).
 func (m *Manager) registerLocked(entry *Entry) {
 	entry.registration = m.registrations.Add(1) - 1
@@ -1177,9 +1177,9 @@ func (m *Manager) registerLocked(entry *Entry) {
 // [Manager.ClosePeerLostBefore] closes the peer's sessions that existed
 // then, the exchange's own among them, and spares every session that
 // registered since, whatever its creation time. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:408-410 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:416-418 at 2fc8945be
 // (registrationCount), read where an exchange's context is created
-// (packages/protocol/src/protocol/ExchangeManager.ts:623 at effbe2151).
+// (packages/protocol/src/protocol/ExchangeManager.ts:623 at 2fc8945be).
 func (m *Manager) RegistrationCount() uint64 {
 	return m.registrations.Load()
 }
@@ -1197,8 +1197,8 @@ func (m *Manager) RegistrationCount() uint64 {
 // swallowed by the listener's per-datagram recover, so the only symptom
 // is a controller whose messages vanish.
 //
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:654-658
-// (at effbe2151) getSession, whose map holds only constructed sessions — it reserves an
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:662-666
+// (at 2fc8945be) getSession, whose map holds only constructed sessions — it reserves an
 // id by asserting getSession(id) is undefined rather than by staking a
 // stub, so a reserved id resolves to nothing there. The stub is ours
 // alone (it keeps two concurrent allocators apart); keeping it out of
@@ -1264,10 +1264,10 @@ func (m *Manager) AdoptFabricIndex(sessionID datatype.SessionID, newFabricIndex 
 // CloseSession StatusReport) among others, so it deliberately does
 // NOT fire the graceful-close notifier — echoing a CloseSession back
 // at a peer that just closed would be wrong. Mirrors matter.js
-// NodeSession.ts:406-410 handlePeerClose, which marks the peer lost so
+// NodeSession.ts:413-417 handlePeerClose, which marks the peer lost so
 // close() skips the gracefulClose emit. The reannounce trigger still
 // fires when the peer has no remaining session, matching matter.js
-// DeviceAdvertiser.ts:132-149 (every session deletion conditionally
+// DeviceAdvertiser.ts:139-156 (every session deletion conditionally
 // resumes broadcast).
 func (m *Manager) Close(sessionID datatype.SessionID) error {
 	m.mu.Lock()
@@ -1314,16 +1314,16 @@ func (m *Manager) CloseEntry(e *Entry) bool {
 // for it. For a session that was no longer establishing nothing happens, and
 // the result is true, even if it is closed by now.
 //
-// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:241-251
+// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:248-258
 // (completeEstablishment: true if not establishing, false if closing and
 // the session stays establishing, else the flag goes and `established`
-// is emitted), packages/protocol/src/session/SessionManager.ts:1266-1282
+// is emitted), packages/protocol/src/session/SessionManager.ts:1274-1290
 // (RegisteredSessions.add: an establishing session joins the established
 // set on `established` only, and only while it is still registered,
-// :1274-1280) and packages/protocol/src/session/case/CaseServer.ts:382-386
+// :1282-1288) and packages/protocol/src/session/case/CaseServer.ts:382-386
 // (completeEstablishmentOf: false is a closed session); the per-peer cap
 // and the supersession at the established event follow
-// SessionManager.ts:750-769 at effbe2151 (#sessionEstablished). A closed
+// SessionManager.ts:758-777 at 2fc8945be (#sessionEstablished). A closed
 // entry is one no longer holding its id here, as this table has no
 // closing state.
 func (m *Manager) CompleteEstablishment(e *Entry) bool {
@@ -1359,15 +1359,15 @@ func (m *Manager) CompleteEstablishment(e *Entry) bool {
 // daemon shutdown never blocks on the network. The reannounce trigger
 // deliberately does not fire — the caller is shutting the bridge down, and a
 // session that ends would only announce the node once more. matter.js shuts
-// its advertiser down before it removes the sessions (at effbe2151,
+// its advertiser down before it removes the sessions (at 2fc8945be,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:450-453).
 //
-// The CloseSession per session departs from matter.js at effbe2151, whose
+// The CloseSession per session departs from matter.js at 2fc8945be, whose
 // shutdown flushes each session's subscriptions and then force-closes the
-// session without a CloseSession (SessionManager.ts:1189-1205
+// session without a CloseSession (SessionManager.ts:1197-1213
 // closeAllSessions: closeSubscriptionsForShutdown, then
-// initiateForceClose, which marks the peer lost, NodeSession.ts:450-453,
-// so close() skips gracefulClose, :490-496). The flush is mirrored: the
+// initiateForceClose, which marks the peer lost, NodeSession.ts:457-460,
+// so close() skips gracefulClose, :497-503). The flush is mirrored: the
 // bridge's Stop reports what the subscriptions owe before it calls this.
 // The CloseSession is kept by decision (notes/parity/by_design.md,
 // BD-Matter-Shutdown-CloseSessionKept).
@@ -1458,13 +1458,13 @@ func (m *Manager) ClosePASESessions() int {
 // peer's data after the loss and is kept, whatever its creation time. No
 // CloseSession goes on the wire: the peer is lost, so each session is
 // marked peer-lost and force-closed. Returns the number of sessions closed.
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:742-748 at effbe2151
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:750-756 at 2fc8945be
 // (handlePeerLoss with PeerLossContext.registeredBefore),
-// packages/protocol/src/session/SessionManager.ts:812-838 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:820-846 at 2fc8945be
 // (#handlePeerLoss: a session not registered before the cutoff is skipped),
-// packages/protocol/src/session/SessionManager.ts:1295-1298 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:1303-1306 at 2fc8945be
 // (isRegisteredBefore: own position < registeredBefore),
-// packages/protocol/src/session/NodeSession.ts:412-415 at effbe2151
+// packages/protocol/src/session/NodeSession.ts:419-422 at 2fc8945be
 // (handlePeerLoss: #isPeerLost, then initiateForceClose).
 func (m *Manager) ClosePeerLostBefore(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, registeredBefore uint64) int {
 	return m.closePeerLost(fabricIndex, peerNodeID, func(entry *Entry) bool {
@@ -1490,7 +1490,7 @@ func (m *Manager) closePeerLost(fabricIndex datatype.FabricIndex, peerNodeID dat
 // this number does. It is counted per peer: a global bound would let one that
 // keeps coming back push the sessions of all others out. This file ports parts
 // of matter.js packages/protocol/src/session/SessionManager.ts; this one is
-// SessionManager.ts:202-206 (MAX_SESSIONS_PER_PEER).
+// SessionManager.ts:210-214 (MAX_SESSIONS_PER_PEER).
 const MaxSessionsPerPeer = 5
 
 // evictExcessPeerSessionsLocked takes the sessions of added's peer that are
@@ -1508,9 +1508,9 @@ const MaxSessionsPerPeer = 5
 // count by themselves soon, and the sessions this node opened, which end when
 // a loss of the peer is reported on them.
 //
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:779-810 at
-// effbe2151 (#evictExcessSessionsFor), SessionManager.ts:764-768 (the call,
-// for a responder session only) and SessionManager.ts:599-608
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:787-818 at
+// 2fc8945be (#evictExcessSessionsFor), SessionManager.ts:772-776 (the call,
+// for a responder session only) and SessionManager.ts:607-616
 // (#leastRecentlyUsedSession).
 func (m *Manager) evictExcessPeerSessionsLocked(added *Entry) []*Entry {
 	if added.isPase || added.isInitiator || added.establishing {
@@ -1634,8 +1634,8 @@ func (m *Manager) SessionCounts() []SessionCount {
 //
 // Not a mirror: matter.js closes sessions for age only when every
 // session id is taken and when a peer exceeds its per-peer cap
-// (packages/protocol/src/session/SessionManager.ts:610-618, :637-645,
-// :779-810 at effbe2151); the idle reaper is this module's addition,
+// (packages/protocol/src/session/SessionManager.ts:618-626, :645-653,
+// :787-818 at 2fc8945be); the idle reaper is this module's addition,
 // BD-Matter-IdleSessionReaper.
 func (m *Manager) StartReaper(ctx context.Context, idleTimeout, poll time.Duration) {
 	m.reaperMu.Lock()
@@ -1770,7 +1770,7 @@ func GenerateResumptionID() ([]byte, error) {
 // staked for a handshake that never completed — rather than refusing
 // the allocation, so a burst of aborted handshakes cannot lock out
 // every later CASE exchange. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:627-645 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:635-653 at 2fc8945be
 // (`getNextAvailableSessionId` falls back to `findOldestInactiveSession`
 // and reuses its id). We stop at placeholders and never evict a live
 // session here: closing one has to run its graceful-close cascade
@@ -1890,8 +1890,8 @@ func (m *Manager) Occupancy() SessionTableOccupancy {
 // currently bound to (fabricIndex, peerNodeID), ordered by id. Staked ids
 // are excluded: they carry no peer; so are sessions still establishing,
 // which a picker does not hand out (matter.js maybeSessionFor reads the
-// established set, packages/protocol/src/session/SessionManager.ts:683-700
-// at effbe2151).
+// established set, packages/protocol/src/session/SessionManager.ts:691-708
+// at 2fc8945be).
 //
 // Opening a session does not close the peer's earlier ones: only a
 // session the peer establishes beyond [MaxSessionsPerPeer] closes its
@@ -1923,7 +1923,7 @@ func (m *Manager) SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID
 // last call. A caller may so keep what usable found for the id it
 // accepted (bridge livePeerLink does) without comparing ids.
 //
-// Mirrors matter.js packages/protocol/src/peer/Peer.ts:572-592 at effbe2151
+// Mirrors matter.js packages/protocol/src/peer/Peer.ts:572-592 at 2fc8945be
 // (newestSession: the highest activeTimestamp among the sessions neither
 // closing nor peer-lost, optionally of one channel type — here usable's
 // part); activeTimestamp moves only when a message is received
@@ -1931,8 +1931,8 @@ func (m *Manager) SessionIDsForPeer(fabricIndex datatype.FabricIndex, peerNodeID
 // [Entry.MarkActiveRx] moves. A closed session is not in the table, so it
 // is never a candidate, nor is a session still establishing: matter.js's
 // pickers read the established set (maybeSessionFor,
-// packages/protocol/src/session/SessionManager.ts:683-700 at effbe2151; the
-// isEstablishing table, NodeSession.ts:214-217), so a request is not
+// packages/protocol/src/session/SessionManager.ts:691-708 at 2fc8945be; the
+// isEstablishing table, NodeSession.ts:221-224), so a request is not
 // routed onto a session whose handshake has not completed.
 func (m *Manager) NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID, usable func(id datatype.SessionID) bool) (datatype.SessionID, bool) {
 	type candidate struct {
@@ -1975,7 +1975,7 @@ func (m *Manager) NewestSessionForPeer(fabricIndex datatype.FabricIndex, peerNod
 //
 // A session still establishing is not listed: matter.js's
 // getActiveSessionInformation reads the established set
-// (packages/protocol/src/session/SessionManager.ts:1145-1149 at effbe2151).
+// (packages/protocol/src/session/SessionManager.ts:1153-1157 at 2fc8945be).
 func (m *Manager) Sessions() []SessionInfo {
 	m.mu.RLock()
 	out := make([]SessionInfo, 0, len(m.sessions))

@@ -174,7 +174,7 @@ func TestUniqueIDPinned(t *testing.T) {
 // TestLocationCapability: GeneralCommissioning LocationCapability and the
 // RegulatoryConfig the node starts with are the configured value,
 // IndoorOutdoor when unset as matter.js's model default
-// (general-commissioning.element.ts:31-38 at effbe2151); IndoorOnly states
+// (general-commissioning.element.ts:31-38 at 2fc8945be); IndoorOnly states
 // Indoor; an undefined enum value, or IndoorOnly beside another value, is
 // refused.
 func TestLocationCapability(t *testing.T) {
@@ -288,7 +288,7 @@ func TestRemoveFabricFromHost(t *testing.T) {
 // that CASE session — a controller subscribes over CASE only, matter.js
 // ClientInteraction.subscribe refusing a peer without a peer address
 // (packages/protocol/src/action/client/ClientInteraction.ts:1039-1042 at
-// effbe2151).
+// 2fc8945be).
 func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	// Not parallel: its second connection (PASE closed, then Commission over
 	// a fresh discovery) can miss the node under the load of the package's
@@ -316,7 +316,7 @@ func TestSessionAndSubscriptionDiagnostics(t *testing.T) {
 	}
 	pase.Close()
 	// The device accepts the next PBKDFParamRequest once the PASE session
-	// is gone (matter.js PaseServer.ts:82-92 at effbe2151: no new PASE
+	// is gone (matter.js PaseServer.ts:82-92 at 2fc8945be: no new PASE
 	// while one exists and is not closing). Its CloseSession and the
 	// commissioner's next request travel on separate handler goroutines
 	// here, where matter.js handles them in order on one thread; the test

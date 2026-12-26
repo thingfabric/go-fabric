@@ -45,8 +45,8 @@ func (m *closeOrderMetrics) Gauge(_ context.Context, name string, _ int64, _ ...
 // node reports the close to its observers, with no subscription left on the
 // session. matter.js reports the closed session after its subscriptions left it
 // (closeSubscriptions(),
-// packages/protocol/src/session/NodeSession.ts:498 at effbe2151, before
-// registeredSessions.delete, :503) and
+// packages/protocol/src/session/NodeSession.ts:505 at 2fc8945be, before
+// registeredSessions.delete, :510) and
 // counts them then (packages/node/src/behavior/system/sessions/
 // SessionsBehavior.ts:67-74, #sessionClosed).
 func TestSessionCloseRunsSubscriptionsThenBridgeThenEvents(t *testing.T) {

@@ -103,7 +103,7 @@ func TestAckTrackerDueRemovesEntries(t *testing.T) {
 // as a standalone ack, and the new counter becomes the pending one — in
 // either counter order. Mirrors chip ReliableMessageContext.cpp:158-171 at
 // 043d5633 ("forcing tx of solitary ack") and matter.js
-// MessageExchange.ts:568-572 at effbe2151 (sendStandaloneAckForMessage for
+// MessageExchange.ts:568-572 at 2fc8945be (sendStandaloneAckForMessage for
 // the old one before taking the new one).
 func TestAckTrackerOweFlushesTheDisplacedObligation(t *testing.T) {
 	const delay = 50 * time.Millisecond
@@ -241,7 +241,7 @@ func TestAckTrackerSessionScopedExchangeCollision(t *testing.T) {
 // obligation's DueAt to immediately-due without waiting out the piggyback
 // grace delay, and that it reports false for a (session, exchange) pair with
 // no pending obligation. Mirrors matter.js MessageExchange.ts:514-524 at
-// effbe2151, where a duplicate that requires an acknowledgement gets a
+// 2fc8945be, where a duplicate that requires an acknowledgement gets a
 // standalone one without delay, unless a retransmission of the pending
 // message, which carries it, goes out instead.
 func TestAckTrackerExpediteDue(t *testing.T) {
@@ -282,7 +282,7 @@ func TestAckTrackerExpediteDue(t *testing.T) {
 // controller drives its own requests on peer-opened ones — and with the
 // role missing from the key the second Owe overwrites the first, so one
 // peer's reliable message never gets its StandaloneAck and retransmits
-// to its cap. Mirrors matter.js ExchangeManager.ts:171 at effbe2151, which
+// to its cap. Mirrors matter.js ExchangeManager.ts:171 at 2fc8945be, which
 // ORs 0x10000 into the key of an initiated exchange because a received
 // one can carry the same id.
 func TestAckTrackerRoleScopedExchangeCollision(t *testing.T) {

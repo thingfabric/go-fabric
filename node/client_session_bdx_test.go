@@ -149,7 +149,7 @@ func (*heldSink) Close(error) error { return nil }
 // packages/protocol/src/bdx/BdxProtocol.ts:166-187 (a BDX exchange of any
 // secure session) and
 // packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866
-// (admitQuery) at effbe2151.
+// (admitQuery) at 2fc8945be.
 func TestOTAProviderOnAClientSession(t *testing.T) {
 	image, err := otaimage.Create(otaimage.CreateOptions{
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 2, SoftwareVersionString: "2", Payload: bytes.Repeat([]byte{0x5A, 0xA5}, 2500),

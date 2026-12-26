@@ -35,7 +35,7 @@ func (transportOnly) Stop(context.Context, *mpdef.State) (mpdef.PlaybackResponse
 // without the optional commands leaves them out of AcceptedCommandList,
 // and Next answers UNSUPPORTED_COMMAND — matter.js's answer for a command
 // the served cluster does not list (Status.UnsupportedCommand,
-// CommandInvokeResponse.ts:269-271).
+// CommandInvokeResponse.ts:275-277).
 func TestAnOptionalCommandThePortLacksIsUnsupported(t *testing.T) {
 	t.Parallel()
 	playing := mpdef.PlaybackStatePlaying

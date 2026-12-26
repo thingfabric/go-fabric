@@ -130,7 +130,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok b
 //
 // Ahead of both references: matter.js ranks an address by
 // class, health and DNS priority and knows no host
-// (packages/general/src/net/ServerAddressSet.ts:165-184 at effbe2151); chip's lookup scores an
+// (packages/general/src/net/ServerAddressSet.ts:165-184 at 2fc8945be); chip's lookup scores an
 // address by class, IPv6 link-local highest, puts one the host knows no
 // route to last unless the platform installs a scorer of its own
 // (src/lib/dnssd/IPAddressSorter.cpp:30-63, IPAddressSorter.cpp:102-113), and keeps the DNS-SD
@@ -356,7 +356,7 @@ func (c *connection) fallbackSuperseded() bool {
 //
 // Nor is a retained fallback (retainLocked) before its bound. matter.js
 // retires a superseded fallback after addressChangeStabilizationDelay
-// (packages/protocol/src/peer/PeerConnection.ts:285-330 at effbe2151); this
+// (packages/protocol/src/peer/PeerConnection.ts:285-330 at 2fc8945be); this
 // module keeps it: another target's SRV answering for the node's instance is
 // not evidence that the node's address is stale (issue 507: a border router's
 // SRV to its own host), and the stagger still starts the discovered targets
@@ -463,7 +463,7 @@ func (c *connection) maybeAttemptFallbackLocked() {
 // attempt goes on, only no longer as the fallback. Registered first, the new
 // attempt would end it. matter.js has the order
 // (packages/protocol/src/peer/PeerConnection.ts:479-494 before :417 at
-// effbe2151); TestConnectionFallbackKeepsRunningUnmarkedBesideFirstDiscovered
+// 2fc8945be); TestConnectionFallbackKeepsRunningUnmarkedBesideFirstDiscovered
 // holds it.
 func (c *connection) initiateAttemptLocked(t target) {
 	key := t.key()

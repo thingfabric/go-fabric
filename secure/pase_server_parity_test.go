@@ -4,7 +4,7 @@
 // Package secure_test — PASE / SPAKE2+ parity tests against matter.js.
 //
 // Source: matter.js packages/protocol/test/session/secure/PasePairingTest.ts
-// at effbe2151, describe "Test PASE Spake2 process": the w0 and L values of
+// at 2fc8945be, describe "Test PASE Spake2 process": the w0 and L values of
 // its two cases. Their Y and verifier vectors and the describe "random
 // passcode generation" (PasePairingTest.ts:70-104) are not ported in this
 // file. All other tests below are this module's own, on what

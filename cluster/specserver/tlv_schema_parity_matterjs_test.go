@@ -14,7 +14,7 @@ import (
 // nullableCluster carries the nullable values of
 // packages/types/test/tlv/TlvNullableTest.ts:101-156 and
 // ("keeps the bound of a nullable type that states one",
-// TlvOfModelTest.ts:256-268) at effbe2151.
+// TlvOfModelTest.ts:256-268) at 2fc8945be.
 var nullableCluster = func() *spec.Cluster {
 	x := spec.Quality{Nullable: true}
 	map8 := &spec.Bitmap{Name: "Map8", Bits: 8, Members: []spec.BitmapMember{{Name: "Lsb", Bit: 0, Width: 1}, {Name: "Msb", Bit: 7, Width: 1}}}
@@ -34,7 +34,7 @@ var nullableCluster = func() *spec.Cluster {
 }()
 
 // TestTlvNullableParityMatterJS mirrors
-// packages/types/test/tlv/TlvNullableTest.ts:101-156 at effbe2151: a
+// packages/types/test/tlv/TlvNullableTest.ts:101-156 at 2fc8945be: a
 // nullable integer reserves the sentinel of its type whatever its bound
 // (the maximum of uint64, the minimum of int64), a bounded one admits the
 // extremes it states, and a nullable bitmap reserves its most-significant

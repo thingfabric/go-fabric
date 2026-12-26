@@ -96,7 +96,7 @@ type GeneralCommissioning struct {
 	// (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:377-382
 	// at 043d5633); matter.js advances the version when a commit changed the
 	// state (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-	// at effbe2151). go-fabric does it with an explicit DataVersionTracker
+	// at 2fc8945be). go-fabric does it with an explicit DataVersionTracker
 	// (same pattern as OperationalCredentials).
 	dataVersion contract.DataVersionTracker
 
@@ -167,13 +167,13 @@ type GeneralCommissioningConfig struct {
 	// to a commissioner. It does not bound ArmFailSafe, which arms with
 	// the length it is sent. 0 is 60 s, as matter.js seeds the field only
 	// when it is undefined (GeneralCommissioningServer.ts:40-43 at
-	// effbe2151); every other value is served as set.
+	// 2fc8945be); every other value is served as set.
 	FailSafeExpiryLengthSeconds uint16
 	// MaxCumulativeFailsafeSeconds bounds the *total* time a
 	// commissioner may spend across multiple ArmFailSafe calls in
 	// one commissioning attempt, and is BasicCommissioningInfo's
 	// MaxCumulativeFailsafeSeconds. 0 is 900 s
-	// (GeneralCommissioningServer.ts:45-48 at effbe2151). Below
+	// (GeneralCommissioningServer.ts:45-48 at 2fc8945be). Below
 	// FailSafeExpiryLengthSeconds (after both defaults) [NewGeneralCommissioning]
 	// fails, as chip asserts the pair at compile time
 	// (GeneralCommissioningCluster.cpp:186 at 043d5633).
@@ -202,7 +202,7 @@ type GeneralCommissioningConfig struct {
 }
 
 // The BasicCommissioningInfo defaults of [GeneralCommissioningConfig]
-// (GeneralCommissioningServer.ts:40-43, :45-48 at effbe2151).
+// (GeneralCommissioningServer.ts:40-43, :45-48 at 2fc8945be).
 const (
 	defaultFailSafeExpiryLengthSeconds  = 60
 	defaultMaxCumulativeFailsafeSeconds = 900
@@ -223,7 +223,7 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 	}
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
 	// GeneralCommissioningServer.ts:initialize (:40-43, :45-48 at
-	// effbe2151): failSafeExpiryLengthSeconds is 60 and
+	// 2fc8945be): failSafeExpiryLengthSeconds is 60 and
 	// maxCumulativeFailsafeSeconds 900 only where unset (here: 0); no
 	// other value is raised or refused.
 	if cfg.FailSafeExpiryLengthSeconds == 0 {
@@ -341,7 +341,7 @@ var (
 // NotifyAttributeChanged) and matter.js, where a committed change of
 // GeneralCommissioningServer's state advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151).
+// 2fc8945be).
 func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
@@ -414,7 +414,7 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // UpdateBreadcrumb, NetworkCommissioningCluster.cpp:589-593 at 043d5633) —
 // and the bridge's invoke comparison sees only the invoked cluster; in
 // matter.js the commissioning state is one behavior's Datasource, which
-// reports every committed change (Datasource.ts:1494-1530 at effbe2151). Found by
+// reports every committed change (Datasource.ts:1494-1530 at 2fc8945be). Found by
 // TC-CNET-4.4 and 4.9, whose subscription cache missed the Breadcrumb a
 // ScanNetworks wrote.
 //
@@ -513,7 +513,7 @@ func (g *GeneralCommissioning) MatterDescribe() contract.ClusterDescription {
 // fail-safe, 0 ends it with its rollback — the request's Breadcrumb is not
 // taken then, as the end resets it (matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:90-100
-// at effbe2151). The length is not bounded by the one the node advertises:
+// at 2fc8945be). The length is not bounded by the one the node advertises:
 // the cumulative limit alone ends a long one.
 //
 // Only a PASE session or a fabric's CASE session holds a fail-safe
@@ -599,7 +599,7 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 // setBreadcrumbLocked sets the Breadcrumb and reports whether it moved: only
 // then does the DataVersion advance (matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-// :1692-1696 at effbe2151). Caller holds g.mu.
+// :1692-1696 at 2fc8945be). Caller holds g.mu.
 func (g *GeneralCommissioning) setBreadcrumbLocked(v uint64) (changed bool) {
 	changed = g.breadcrumb != v
 	g.breadcrumb = v
@@ -660,7 +660,7 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 // after the commit's hold and this cluster's lock are released.
 func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit func(ctx context.Context) error) (resp any, hooks func(), err error) {
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
-	// GeneralCommissioningServer.ts:219-269 at effbe2151:
+	// GeneralCommissioningServer.ts:219-269 at 2fc8945be:
 	//   1. Reject PASE (and Group) sessions with InvalidAuthentication.
 	//   2. Reject when no fail-safe is armed → NoFailSafe.
 	//   3. Reject when the requesting CASE fabric does not match the
@@ -704,7 +704,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// references compare the two for equality (connectedhomeip
 	// src/app/FailSafeContext.h:95-99 at 043d5633; matter.js
 	// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:240-246
-	// at effbe2151). A first pairing passes too, since AddNOC re-stamps the
+	// at 2fc8945be). A first pairing passes too, since AddNOC re-stamps the
 	// window with the fabric it installed
 	// ([FailSafeControl.SetCurrentFabric]).
 	if armed := g.failSafe.window.fabric; sessFabric != armed {
@@ -764,7 +764,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// (contract.GeneralCommissioningServer).
 		//
 		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
-		// at effbe2151 (completeCommission), which
+		// at 2fc8945be (completeCommission), which
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
 		// awaits before :268 builds the response. Its step 4 at :156-157 (the
 		// PASE sessions left are ended) calls closePaseSession
@@ -817,7 +817,7 @@ func (g *GeneralCommissioning) expireFailSafe(ctx context.Context) {
 // whether or not its AddNOC re-stamped it since; one an administrator
 // armed over CASE is left alone. RevokeCommissioning uses it (Matter
 // §11.19.8.3 step 1). This is the owner's rule, a deliberate divergence: matter.js closes
-// whatever fail-safe context is open (AdministratorCommissioningServer.ts:149-154 at effbe2151,
+// whatever fail-safe context is open (AdministratorCommissioningServer.ts:149-154 at 2fc8945be,
 // under a comment that speaks of the "PASE-held fail-safe"), and connectedhomeip's
 // ExpireFailSafeIfHeldByOpenPASESession
 // (src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:113)
@@ -840,7 +840,7 @@ func (g *GeneralCommissioning) expireFailSafeOfPASESession(ctx context.Context, 
 // once the peer closed that session with CloseSession, with the rollback
 // its timeout runs. matter.js ends the fail-safe context when the session
 // it was armed over is closed by the peer, unless the fail-safe completed
-// (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151) —
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at 2fc8945be) —
 // for an administrator's CASE session too (:54, :85). The exemption of a
 // fail-safe armed over CASE follows connectedhomeip, whose
 // CommissioningWindowManager::OnSessionReleased → ExpireFailSafeIfArmed is
@@ -958,7 +958,7 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // and one armed over PASE before is re-armed to 60 s from now, as
 // matter.js's GeneralCommissioningServer does on every new PASE session
 // (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-67,
-// #armFailSafe → failsafeContext.extend when armed, :90-95, at effbe2151).
+// #armFailSafe → failsafeContext.extend when armed, :90-95, at 2fc8945be).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
 // refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
 // The check and the arm are one step (armFailSafe). Opening a

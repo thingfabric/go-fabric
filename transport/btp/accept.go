@@ -43,7 +43,7 @@ var ErrNoConnection = errors.New("btp: nil GATT connection or open function")
 
 // Accept serves the peripheral's side of the Matter GATT service on c —
 // matter.js BlenoBleServer (packages/nodejs-ble/src/BlenoBleServer.ts at
-// effbe2151), with the platform cut away. It registers its handlers on c
+// 2fc8945be), with the platform cut away. It registers its handlers on c
 // and returns at once:
 //
 //   - The accept starts the handshake timer of [ConnRspTimeout]: a central

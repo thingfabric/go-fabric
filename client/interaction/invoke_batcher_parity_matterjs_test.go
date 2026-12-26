@@ -3,7 +3,7 @@
 
 package interaction_test
 
-// Ports of matter.js at effbe2151, by meaning, of the cases about the
+// Ports of matter.js at 2fc8945be, by meaning, of the cases about the
 // batcher of single commands (ClientInteraction.#invokeWithBatching,
 // packages/protocol/src/action/client/ClientInteraction.ts:754-1016):
 // packages/node/test/node/ClientInvokeTest.ts (the batcher, its bypasses,
@@ -342,12 +342,12 @@ func TestInvokeBatcherParity(t *testing.T) {
 			{"batchDuration false", interaction.InvokeOptions{NoBatch: true, ExpectedProcessingTime: 90 * time.Second}},
 			{"interactionModelRevision", interaction.InvokeOptions{InteractionModelRevision: im.MatterInteractionModelRevision - 1}},
 			{"delayReportData", interaction.InvokeOptions{DelayReportData: &im.DelayReportData{}}},
-			// ClientInvokeTest.ts:559 at effbe2151 (matter.js #4928); the rig's provider
+			// ClientInvokeTest.ts:559 at 2fc8945be (matter.js #4928); the rig's provider
 			// is bound to its session, which the option does not change.
 			{"requireExistingSession", interaction.InvokeOptions{ClientRequest: interaction.ClientRequest{RequireExistingSession: true}}},
 			// Go only: ResponseArrived has no matter.js counterpart (issue 464).
 			{"responseArrived", interaction.InvokeOptions{ResponseArrived: func(context.Context, interaction.Result) {}}},
-			// ClientInvokeTest.ts:553 at effbe2151 (matter.js #5069): omitFalseFlags is a
+			// ClientInvokeTest.ts:553 at 2fc8945be (matter.js #5069): omitFalseFlags is a
 			// blocking key of isBatchable (ClientInteraction.ts:204-235, the key :223).
 			{"omitFalseFlags", interaction.InvokeOptions{OmitFalseFlags: true}},
 		}
@@ -753,7 +753,7 @@ func TestInvokeBatcherCloseParity(t *testing.T) {
 }
 
 // TestInvokeNetworkParity covers ClientInvokeTest.ts's network propagation
-// cases (ClientInvokeTest.ts:417-541 at effbe2151): the network of an invoke reaches the
+// cases (ClientInvokeTest.ts:417-541 at 2fc8945be): the network of an invoke reaches the
 // exchange on the direct, the batched and the split path. matter.js spies
 // NetworkProfiles.select (ClientInvokeTest.ts:422-436); the provider here records the network
 // of every exchange it initiates (interaction.RecordNetworks), the

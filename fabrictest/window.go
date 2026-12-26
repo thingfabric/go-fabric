@@ -15,7 +15,7 @@ import (
 // for timeout (0 is the node's default) — matter.js's
 // DeviceCommissioner.allowBasicCommissioning
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at
-// effbe2151). A test calls it to commission a device a second time onto
+// 2fc8945be). A test calls it to commission a device a second time onto
 // another controller's fabric. It is a local action ([Device.Act],
 // node.Node.OpenBasicWindow); the window a controller opens over the wire is
 // AdministratorCommissioning's.

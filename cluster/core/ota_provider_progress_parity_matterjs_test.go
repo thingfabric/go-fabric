@@ -14,7 +14,7 @@ import (
 )
 
 // TestParityMatterJS_OTAProviderTransferKeepsEntryAlive ports
-// packages/node/test/behaviors/ota/OtaTest.ts:2778 at effbe2151 (a running
+// packages/node/test/behaviors/ota/OtaTest.ts:2778 at 2fc8945be (a running
 // BDX transfer, or the one of a retry, keeps the attempt from going stale)
 // on the provider: the blocks of a running BDX transfer touch
 // the update's attempt (progressInfo → attempt.touch(),

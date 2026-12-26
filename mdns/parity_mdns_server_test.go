@@ -30,7 +30,7 @@ import (
 // matter.js writes D, CM, DT and PH always and VP unless the record is
 // privacy masked
 // (packages/protocol/src/advertisement/mdns/CommissionableMdnsAdvertisement.ts:73-99
-// at effbe2151), and SII, SAI and SAT only off their defaults
+// at 2fc8945be), and SII, SAI and SAT only off their defaults
 // (MdnsAdvertisement.ts:187-208, an ICD apart); the builder writes those
 // three always (BD-mDNS-SAT-AlwaysEmitted). connectedhomeip knows the same
 // key names (txtFieldInfo, src/lib/dnssd/TxtFields.h:96-109 at 043d5633).
@@ -84,7 +84,7 @@ func TestParityMdnsServer_CommissionableTXTSchemaLock(t *testing.T) {
 //
 // The values are matter.js's SessionIntervals.defaults, 500 ms idle and
 // 300 ms active (packages/protocol/src/session/SessionIntervals.ts:45-49 at
-// effbe2151). matter.js leaves a key at its default out of the record
+// 2fc8945be). matter.js leaves a key at its default out of the record
 // (MdnsAdvertisement.ts:192-208); the builder writes it
 // (BD-mDNS-SAT-AlwaysEmitted).
 func TestParityMdnsServer_OperationalSIIFloor500ms(t *testing.T) {

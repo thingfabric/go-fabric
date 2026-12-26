@@ -14,7 +14,7 @@ package mattercert
 // hashes that. Hashing the raw TLV (our previous approach) only works
 // for our own self-issued test certs; the certificates of Apple, Google, Amazon
 // and SmartThings in matter.js's fixtures
-// (packages/protocol/test/certificate/TestCertificates.ts:48-128 at effbe2151)
+// (packages/protocol/test/certificate/TestCertificates.ts:48-128 at 2fc8945be)
 // are signed over the DER form, so their signatures do not validate against a
 // TLV-derived hash.
 //
@@ -69,7 +69,7 @@ var (
 	oidMatterCASEAuthTag = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 6}
 	oidMatterVVSID       = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 7}
 	// oidMatterFirmwareSigningID is matter-firmware-signing-id (matter.js
-	// definitions/asn.ts:98-99 at effbe2151).
+	// definitions/asn.ts:98-99 at 2fc8945be).
 	oidMatterFirmwareSigningID = asn1.ObjectIdentifier{1, 3, 6, 1, 4, 1, 37244, 1, 2}
 	// oidDomainComponent is domainComponent (0.9.2342.19200300.100.1.25),
 	// an IA5String — matter.js X520.DomainComponent.
@@ -84,7 +84,7 @@ var (
 // a CHIP-SDK node hashes to check c's signature. The TLV serial is copied
 // verbatim into the INTEGER, as connectedhomeip converts it
 // (CHIPCertToX509.cpp:503-506); matter.js instead re-encodes it as an
-// unsigned value (DerCodec.ts:385-398), which differs only for a serial
+// unsigned value (DerCodec.ts:421-434), which differs only for a serial
 // that is not canonical ([SerialNumberIsCanonical]) and which the
 // signature check also accepts, once ([VerifySignature]). For canonical
 // serials — every certificate a conformant issuer writes — both are the
@@ -124,7 +124,7 @@ type rdnAttribute struct {
 // localityName, stateOrProvinceName, organizationName,
 // organizationalUnitName, title, name, givenName, initials,
 // generationQualifier, dnQualifier, pseudonym. Mirrors matter.js
-// packages/general/src/crypto/X520.ts:46-75 at effbe2151.
+// packages/general/src/crypto/X520.ts:46-75 at 2fc8945be.
 var x520AttributeTypes = [...]int{3, 4, 5, 6, 7, 8, 10, 11, 12, 41, 42, 43, 44, 46, 65}
 
 // standardDNAttribute maps a standard X.520 DN TLV tag to its OID and its
@@ -132,7 +132,7 @@ var x520AttributeTypes = [...]int{3, 4, 5, 6, 7, 8, 10, 11, 12, 41, 42, 43, 44, 
 // as IA5String, 129-143 are the attributes 1-15 as PrintableString; ok is
 // false for any other tag. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 at
-// effbe2151 (distinguishedNameToAsn1 and rdnToAsn1 with the X520 encoders,
+// 2fc8945be (distinguishedNameToAsn1 and rdnToAsn1 with the X520 encoders,
 // packages/general/src/crypto/X520.ts:28-79).
 func standardDNAttribute(tag DNTag) (oid asn1.ObjectIdentifier, asn1Tag int, ok bool) {
 	switch {

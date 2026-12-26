@@ -21,7 +21,7 @@ import (
 )
 
 // The cases of matter.js packages/node/test/behaviors/general-diagnostics/
-// GeneralDiagnosticsNetworkInterfacesTest.ts at effbe2151 (matter.js #4842), ported by
+// GeneralDiagnosticsNetworkInterfacesTest.ts at 2fc8945be (matter.js #4842), ported by
 // meaning: matter.js's server follows the Network's interface changes while
 // the network runtime exists, between the node's start and stop
 // (GeneralDiagnosticsServer.ts:168-171, :447-451); the Go server compares
@@ -83,7 +83,7 @@ func ipv6Count(t *testing.T, g *GeneralDiagnostics) int {
 
 // TestGeneralDiagnosticsNetworkInterfaces: an address change reaches a
 // subscriber of NetworkInterfaces within one interface check
-// (GeneralDiagnosticsServer.ts #interfacesChanged :447-457 at effbe2151),
+// (GeneralDiagnosticsServer.ts #interfacesChanged :447-457 at 2fc8945be),
 // and the DataVersion advances; while nobody observes, no
 // check runs, and the attribute reads the current interfaces when read.
 func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
@@ -166,7 +166,7 @@ func TestGeneralDiagnosticsNetworkInterfaces(t *testing.T) {
 // TestGeneralDiagnosticsNetworkInterfacesSelection: matter.js filters the
 // unassigned MAC, puts the operational interfaces first, serves at most 8
 // and adds no entry of its own (GeneralDiagnosticsServer.ts:505-518 at
-// effbe2151; the model's "max 8", general-diagnostics.element.ts:27).
+// 2fc8945be; the model's "max 8", general-diagnostics.element.ts:27).
 func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 	t.Parallel()
 
@@ -268,7 +268,7 @@ func TestGeneralDiagnosticsNetworkInterfacesSelection(t *testing.T) {
 // matter.js GeneralDiagnosticsServer.ts #updateNetworkList (:477-494 the
 // type from the root's NetworkCommissioning feature, :496-503 the
 // operational test against mdnsService.limitedToNetInterface, :521 and
-// :527) at effbe2151: the root's type is :527's fallback for an interface
+// :527) at 2fc8945be: the root's type is :527's fallback for an interface
 // the platform gives no type, which every entry takes here, the module
 // having no platform mapping (matter.js's Node.js platform types every
 // interface Ethernet unless configured, NodeJsNetwork.ts:195-202). Read

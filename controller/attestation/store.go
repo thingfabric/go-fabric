@@ -25,7 +25,7 @@ type PAA struct {
 	Production bool
 	// FetchedAt is when the store obtained the root; the zero time is
 	// unknown and skips the PaaTrustStoreTimeMismatch check
-	// (DeviceAttestationValidator.ts:388-401 at effbe2151).
+	// (DeviceAttestationValidator.ts:388-401 at 2fc8945be).
 	FetchedAt time.Time
 }
 
@@ -41,7 +41,7 @@ type PAAStore interface {
 	PAA(ctx context.Context, skid []byte) (PAA, bool)
 	// AcceptsTestCertificates reports whether a test root is trusted as
 	// one; when false a test root is an error finding
-	// (DeviceAttestationValidator.ts:378-386 at effbe2151).
+	// (DeviceAttestationValidator.ts:378-386 at 2fc8945be).
 	AcceptsTestCertificates() bool
 	// CDSigner returns the public key of the Certification Declaration
 	// signer whose subject key identifier is skid. [Validate] asks only

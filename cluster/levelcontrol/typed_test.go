@@ -258,7 +258,7 @@ func TestPortServerDoesNotHoldCurrentLevel(t *testing.T) {
 // changed none; an attribute set to the value it holds is not reported.
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-// effbe2151 (#noteIfChanged notes nothing for an equal value).
+// 2fc8945be (#noteIfChanged notes nothing for an equal value).
 func TestSetAttributesReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	for _, managed := range []bool{false, true} {

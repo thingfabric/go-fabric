@@ -55,7 +55,7 @@ func (a Address) UDPAddr() *net.UDPAddr { return net.UDPAddrFromAddrPort(a.AddrP
 // String formats the address as host:port, IPv6 in brackets.
 func (a Address) String() string { return a.AddrPort().String() }
 
-// Selection preferences, lower first. Mirrors matter.js effbe2151
+// Selection preferences, lower first. Mirrors matter.js 2fc8945be
 // packages/general/src/net/ServerAddress.ts:170-176
 // (ServerAddress.SelectionPreference).
 const (
@@ -69,7 +69,7 @@ const (
 // link-local, then ULA (fc00::/7), then other IPv6, then IPv4. It
 // classifies the address text as matter.js does — ULA by /^f[cd]/i,
 // link-local by /^fe[89ab]/i, IPv6 by a ":" — so an IPv4-mapped IPv6
-// address counts as IPv6. Mirrors matter.js effbe2151
+// address counts as IPv6. Mirrors matter.js 2fc8945be
 // packages/general/src/net/ServerAddress.ts:178-209
 // (selectionPreferenceOfIp).
 func SelectionPreference(ip netip.Addr) int {
@@ -88,7 +88,7 @@ func SelectionPreference(ip netip.Addr) int {
 // CompareDesirability orders two addresses for communication, negative
 // when a is preferred: selection preference first, then health, then —
 // when both are known — the higher DNS priority value. Mirrors matter.js
-// effbe2151 packages/general/src/net/ServerAddressSet.ts:165-184
+// 2fc8945be packages/general/src/net/ServerAddressSet.ts:165-184
 // (compareDesirability).
 func CompareDesirability(a, b Address) int {
 	if v := SelectionPreference(a.IP) - SelectionPreference(b.IP); v != 0 {
@@ -104,7 +104,7 @@ func CompareDesirability(a, b Address) int {
 }
 
 // healthOf drops an UnhealthyAt older than HealthyAt. Mirrors matter.js
-// effbe2151 ServerAddress.ts:149-161.
+// 2fc8945be ServerAddress.ts:149-161.
 func healthOf(a Address) (healthyAt, unhealthyAt time.Time) {
 	if a.UnhealthyAt.IsZero() {
 		return a.HealthyAt, time.Time{}
@@ -117,7 +117,7 @@ func healthOf(a Address) (healthyAt, unhealthyAt time.Time) {
 
 // compareHealth: an unhealthy address after any other (the earlier
 // failure first among two), then the most recently healthy first, then an
-// unused one. Mirrors matter.js effbe2151 ServerAddressSet.ts:191-229.
+// unused one. Mirrors matter.js 2fc8945be ServerAddressSet.ts:191-229.
 func compareHealth(a, b Address) int {
 	ha, ua := healthOf(a)
 	hb, ub := healthOf(b)
@@ -214,7 +214,7 @@ func NewService(names *Names, qname string) *Service {
 	return s
 }
 
-// newService. Mirrors matter.js effbe2151 IpService.ts:36-52. resolves
+// newService. Mirrors matter.js 2fc8945be IpService.ts:36-52. resolves
 // marks a caller's resolution (NewService): the cache evicts the records
 // of its names last; a browse's or a scanner's services do not.
 func newService(names *Names, qname string, resolves bool) *Service {
@@ -261,7 +261,7 @@ func (s *Service) Parameters() Parameters {
 
 // HasTXTRecord distinguishes a service without parameters from one that has
 // not answered yet; false on a closed cache. Mirrors matter.js
-// IpService.ts:103-110 at effbe2151.
+// IpService.ts:103-110 at 2fc8945be.
 func (s *Service) HasTXTRecord() bool {
 	if !s.names.open() {
 		return false
@@ -306,7 +306,7 @@ func (s *Service) Close() {
 // address as an add, then — whenever the set changes — deletions first,
 // then additions in desirability order. The channel closes when ctx ends,
 // the service closes or the cache closes, also while an element waits for
-// its reader. Mirrors matter.js effbe2151
+// its reader. Mirrors matter.js 2fc8945be
 // IpService.ts:137-200 (addressChanges), including its restart: when the
 // set changes while changes are being delivered, the set is read again
 // and an address already counted as known in the interrupted round is
@@ -472,7 +472,7 @@ func (s *Service) close() {
 }
 
 // onServiceChanged follows the service name's SRV records and detects a
-// TXT change by its parameter signature. Mirrors matter.js effbe2151
+// TXT change by its parameter signature. Mirrors matter.js 2fc8945be
 // IpService.ts:202-238.
 func (s *Service) onServiceChanged(c Changes) {
 	before := s.targets()
@@ -512,7 +512,7 @@ func (s *Service) onServiceChanged(c Changes) {
 	}
 }
 
-// isSuperseded. Mirrors matter.js effbe2151 IpService.ts:240-247.
+// isSuperseded. Mirrors matter.js 2fc8945be IpService.ts:240-247.
 func (s *Service) isSuperseded(deleted *Record) bool {
 	for _, r := range s.name.records.values() {
 		if r.Type == mdns.DNSTypeTXT && r.InstalledAt.After(deleted.InstalledAt) {
@@ -546,7 +546,7 @@ func (s *Service) targets() string {
 	return strings.Join(hosts, ",")
 }
 
-// updateService tracks one SRV target. Mirrors matter.js effbe2151
+// updateService tracks one SRV target. Mirrors matter.js 2fc8945be
 // IpService.ts:249-277; a new target past maxServiceTargets first
 // displaces the one discovered or refreshed longest ago (this module's
 // own bound).
@@ -574,7 +574,7 @@ func (s *Service) updateService(ttl time.Duration, target string, port, priority
 	s.services.set(key, e)
 }
 
-// deleteService. Mirrors matter.js effbe2151 IpService.ts:279-294.
+// deleteService. Mirrors matter.js 2fc8945be IpService.ts:279-294.
 func (s *Service) deleteService(target string, port uint16) {
 	key := hostKey(target, port)
 	e, ok := s.services.get(key)
@@ -608,7 +608,7 @@ func (s *Service) deleteOldestService() {
 	s.onAddressChanged(oldest, Changes{Name: oldest.name, Deleted: oldest.name.records.values()})
 }
 
-// onAddressChanged. Mirrors matter.js effbe2151 IpService.ts:296-313.
+// onAddressChanged. Mirrors matter.js 2fc8945be IpService.ts:296-313.
 func (s *Service) onAddressChanged(e *srvEntry, c Changes) {
 	for _, r := range c.Updated {
 		if ip, ok := ipOf(r); ok {
@@ -623,7 +623,7 @@ func (s *Service) onAddressChanged(e *srvEntry, c Changes) {
 }
 
 // ipOf gives an A record's address and an AAAA record's, an fe80::/10 one
-// zoned to the interface it arrived on. Mirrors matter.js effbe2151
+// zoned to the interface it arrived on. Mirrors matter.js 2fc8945be
 // IpService.ts:392-408.
 func ipOf(r *Record) (netip.Addr, bool) {
 	if r.Type == mdns.DNSTypeA {
@@ -639,7 +639,7 @@ func ipOf(r *Record) (netip.Addr, bool) {
 }
 
 // updateAddress adds {ip, port}; a new address marks the service
-// reachable. Mirrors matter.js effbe2151 IpService.ts:315-328.
+// reachable. Mirrors matter.js 2fc8945be IpService.ts:315-328.
 func (s *Service) updateAddress(e *srvEntry, ip netip.Addr) {
 	a := Address{IP: ip, Port: e.port, Host: e.host}
 	k := a.AddrPort()
@@ -651,12 +651,12 @@ func (s *Service) updateAddress(e *srvEntry, ip netip.Addr) {
 	s.notify()
 }
 
-// deleteAddress. Mirrors matter.js effbe2151 IpService.ts:330-340, and
+// deleteAddress. Mirrors matter.js 2fc8945be IpService.ts:330-340, and
 // goes beyond it for a link-local address (BD-Matter-LinkLocalZoneVariants):
 // every variant of the IP at the entry's port that the entry's target owns
 // leaves, whatever its zone, not only the one of the record's last
 // interface; another target's variant of the same IP stays. A cached AAAA record is
-// keyed by its address (DnssdName.ts:348 at effbe2151) and keeps the
+// keyed by its address (DnssdName.ts:348 at 2fc8945be) and keeps the
 // interface of its last arrival, which ipOf zones it to
 // (IpService.ts:392-408); an arrival on a second interface added a second
 // variant (:315-328), which matter.js keeps until the service closes
@@ -681,7 +681,7 @@ func (s *Service) deleteAddress(e *srvEntry, ip netip.Addr) {
 }
 
 // notify has the service's observers told once, after every name of the
-// turn has reacted. Mirrors matter.js effbe2151 IpService.ts:342-355.
+// turn has reacted. Mirrors matter.js 2fc8945be IpService.ts:342-355.
 func (s *Service) notify() {
 	if s.notified {
 		return

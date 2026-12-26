@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
-// at effbe2151: the schema defaults, ThermostatRunningMode, the startup
+// at 2fc8945be: the schema defaults, ThermostatRunningMode, the startup
 // reconciliation of setpoints and limits, the startup limit validation, the
 // runtime limit validation and the AutoMode limit deadband. Not here: the six
 // cases of "ControlSequenceOfOperation" (:259-349), whose sequences the Go
@@ -145,7 +145,7 @@ func TestParityMatterJS_ThermostatBehaviorTest(t *testing.T) {
 		}
 	})
 
-	// ThermostatBehaviorTest.ts:67-82 at effbe2151 (matter.js #5057): the optional
+	// ThermostatBehaviorTest.ts:67-82 at 2fc8945be (matter.js #5057): the optional
 	// ThermostatRunningMode, served with AutoMode and Events.
 	t.Run("ThermostatRunningMode", func(t *testing.T) {
 		t.Run("is not exposed with AutoMode and without Events", func(t *testing.T) {

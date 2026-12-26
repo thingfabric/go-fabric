@@ -154,7 +154,7 @@ func TestTimeFormatConfig(t *testing.T) {
 
 // TestTimeFormatConfigStoredParityMatterJS ports "falls back to the
 // first supported calendar when the stored and the detected calendar are
-// not listed" (TimeFormatLocalizationServerTest.ts:262-279 at effbe2151),
+// not listed" (TimeFormatLocalizationServerTest.ts:262-279 at 2fc8945be),
 // which needs a configured calendar list: the
 // first run lists [Gregorian, Buddhist] and a controller writes Buddhist;
 // the second lists [Chinese, Coptic] and starts at Chinese. matter.js

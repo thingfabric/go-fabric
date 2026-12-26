@@ -307,7 +307,7 @@ func newOnOffServer(b defaultBuild) (contract.ClusterServer, error) {
 // OnOff, OnOff turning on moves to OnLevel, and the CoupleColorTempToLevel
 // option moves the colour temperature — matter.js LevelControlServer's
 // couplings (LevelControlServer.ts:144-146, :661-757, :786-797 at
-// effbe2151). The level changes at once, matter.js's default
+// 2fc8945be). The level changes at once, matter.js's default
 // (managedTransitionTimeHandling false, :917), unless the declaration asks for Transitions. A
 // declared LevelSource (levelcontroldef.Declare) is the device's level:
 // the server drives it instead of holding one. A declared Ramp is a device
@@ -352,7 +352,7 @@ func newLevelControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // levelcontrol.HeldConfig are: every device the kit builds is added under
 // the Aggregator, where matter.js does not apply
 // StartUpColorTemperatureMireds (ColorControlServer.ts:427-431 at
-// effbe2151, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+// 2fc8945be, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 func newColorControlServer(b defaultBuild) (contract.ClusterServer, error) {
 	cfg := light.Config{Features: ccdef.Feature(b.opts.Features), Clock: b.clock, ManageTransitions: b.transitions, Bridged: true, Logger: b.logger}
 	if srv := b.sibling(onoffdef.ClusterID); srv != nil {
@@ -483,7 +483,7 @@ func newWindowCoveringServer(b defaultBuild) (contract.ClusterServer, error) {
 	// Type and EndProductType are the configuration's; the position the
 	// covering starts at is the current and the target position. Without
 	// one the position is unknown and reads null, matter.js's default
-	// (window-covering-cluster.element.ts:71-72, :75-76 at effbe2151).
+	// (window-covering-cluster.element.ts:71-72, :75-76 at 2fc8945be).
 	fillCoverConfig(&cfg, b.initial)
 	if v, ok := consumeMax(b.initial, wcdef.AttrCurrentPositionLiftPercent100ths, math.MaxUint16); ok {
 		cfg.InitialPositionPercent100ths = uint16(v) //nolint:gosec // consumeMax held it to 0xFFFF
@@ -605,7 +605,7 @@ func newSwitchServer(b defaultBuild) (contract.ClusterServer, error) {
 // LevelControl or ColorControl server couples to: read through its
 // attribute, switched through its On and Off commands (matter.js's
 // coupling calls OnOffServer.on() / off(), LevelControlServer.ts:715, :756
-// at effbe2151), and followed through its change notification. It works
+// at 2fc8945be), and followed through its change notification. It works
 // over any OnOff server the host mounts.
 type onOffPort struct{ srv contract.ClusterServer }
 
@@ -621,14 +621,14 @@ func (p onOffPort) OnOff() bool {
 // SetOnOff implements [levelcontrol.OnOff]: the On/Off cluster's On or Off
 // command logic, as matter.js's coupling calls OnOffServer.on() / off()
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:715,
-// :756 at effbe2151, #5123) — the server's sink and a host's handler for
+// :756 at 2fc8945be, #5123) — the server's sink and a host's handler for
 // the command run, GlobalSceneControl, OnTime and OffWaitTime follow, a
 // change to on or off ends the current scene, and the change is reported
 // as [contract.OriginCommand]. It is called only from a "with On/Off"
 // command and the transition that command started. A server whose
 // features disable the command (On with OFFONLY answers
 // UNSUPPORTED_COMMAND) is switched through its [switcher], as matter.js's
-// methods run whatever the features (OnOffServer.ts:26 at effbe2151).
+// methods run whatever the features (OnOffServer.ts:26 at 2fc8945be).
 func (p onOffPort) SetOnOff(ctx context.Context, on bool) error {
 	cmd := onoffdef.CmdOff
 	if on {

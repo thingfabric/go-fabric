@@ -7,7 +7,7 @@ package bridge
 // resetPaseFailures, and paseMaxErrors. Lives in package bridge (not
 // bridge_test) so it can call the unexported counter methods directly
 // instead of driving them indirectly through dispatchSecureChannel.
-// Mirrors matter.js DeviceCommissioner.ts:44, :181-199 at effbe2151
+// Mirrors matter.js DeviceCommissioner.ts:44, :181-199 at 2fc8945be
 // (MAX_FAILED_COMMISSIONING_ATTEMPTS, #countFailedAttempt) — see
 // recordFailedAttempt's doc comment (commissioning_attempts.go) for the
 // full citation.
@@ -173,7 +173,7 @@ func (e *countingFailSafeExpirer) ExpireFailSafeOnPASEClosed(context.Context) {}
 // so failed handshakes of another party cannot roll its fabric back.
 // Mirrors matter.js DeviceCommissioner.ts:181-199 (#countFailedAttempt
 // closes the window at MAX_FAILED_COMMISSIONING_ATTEMPTS) and :318-334
-// (#closeWindow: no fail-safe, no session close) at effbe2151.
+// (#closeWindow: no fail-safe, no session close) at 2fc8945be.
 func TestBridge_PaseLockoutClosesOnlyTheWindow(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
@@ -409,7 +409,7 @@ func TestBridge_PaseLockoutBacksOffOnRepeatedCaps(t *testing.T) {
 
 // TestBridge_PaseAbortedByPeerStatusReport pins matter.js
 // PaseServer.onNewExchange's ChannelStatusResponseError path
-// (PaseServer.ts:102-108 at effbe2151): the commissioner's failure
+// (PaseServer.ts:102-108 at 2fc8945be): the commissioner's failure
 // StatusReport on the PASE exchange — connectedhomeip's answer to a Pake2
 // whose key confirmation fails, i.e. a wrong passcode (KeyConfirm,
 // PASESession.cpp:771, and SendStatusReport, PASESession.cpp:799, at

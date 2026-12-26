@@ -22,7 +22,7 @@ import (
 // the device — is stored beside the record and the settings, on endpoint 0
 // under a cluster id no cluster has. It is this module's: matter.js keeps
 // no pairing code (CommissioningClient.State,
-// behavior/system/commissioning/CommissioningClient.ts:1067-1236 at effbe2151,
+// behavior/system/commissioning/CommissioningClient.ts:1067-1236 at 2fc8945be,
 // has no such field; the passcode is only handed to the commissioner,
 // :304). It is not a field of [Record] because a record is rendered by
 // diagnostics, and the code is a secret: with it and physical access to
@@ -36,7 +36,7 @@ const (
 
 // The commissionable advertisement's commissioning mode — matter.js
 // CommissioningMode (packages/protocol/src/advertisement/CommissioningMode.ts:7-11
-// at effbe2151). Basic is the device's own passcode and discriminator.
+// at 2fc8945be). Basic is the device's own passcode and discriminator.
 // Enhanced is a window an administrator opened: its passcode and its
 // discriminator are the window's and gone when it closes. A record whose
 // mode is neither saw no such advertisement — a node paired by address

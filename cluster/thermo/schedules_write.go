@@ -27,7 +27,7 @@ import (
 // The write rules of Schedules (MSCH) — the atomic write of a controller,
 // the host's SetSchedules and the configured schedules alike — as
 // matter.js's ThermostatServer implements them
-// (packages/node/src/behaviors/thermostat/ThermostatServer.ts at effbe2151:
+// (packages/node/src/behaviors/thermostat/ThermostatServer.ts at 2fc8945be:
 // #validateScheduleWriteRequest :2666-2780,
 // #validateScheduleTransitions :2798-2975, #normalizeSchedules :3001-3022,
 // #validateScheduleCommit :3029-3059), on the atomic-write state of
@@ -35,16 +35,16 @@ import (
 
 // scheduleHandleLength is the length of a handle the server issues to a
 // new schedule — matter.js entropy.randomBytes(16)
-// (ThermostatServer.ts:3009-3013 at effbe2151) — and the schema's "max 16"
+// (ThermostatServer.ts:3009-3013 at 2fc8945be) — and the schema's "max 16"
 // (thermostat-cluster.element.ts:621).
 const scheduleHandleLength = 16
 
 // scheduleNameLength is the longest schedule name, the schema's "max 64"
-// (thermostat-cluster.element.ts:623 at effbe2151).
+// (thermostat-cluster.element.ts:623 at 2fc8945be).
 const scheduleNameLength = 64
 
 // validScheduleDays are the weekday bits a transition may carry: Sunday to
-// Saturday, not Away (ThermostatServer.ts:2809-2818 at effbe2151).
+// Saturday, not Away (ThermostatServer.ts:2809-2818 at 2fc8945be).
 const validScheduleDays = tdef.ScheduleDayOfWeekSunday | tdef.ScheduleDayOfWeekMonday | tdef.ScheduleDayOfWeekTuesday |
 	tdef.ScheduleDayOfWeekWednesday | tdef.ScheduleDayOfWeekThursday | tdef.ScheduleDayOfWeekFriday |
 	tdef.ScheduleDayOfWeekSaturday
@@ -62,7 +62,7 @@ type scheduleRules struct {
 	st             setpointState
 	// presets are the presets a preset handle names: the writing peer's
 	// own pending Presets, else the stored ones — matter.js's presets
-	// getter (ThermostatServer.ts:3169-3195 at effbe2151), which consults
+	// getter (ThermostatServer.ts:3169-3195 at 2fc8945be), which consults
 	// AtomicWriteHandler.pendingValueForAttributeAndPeer
 	// (AtomicWriteHandler.ts:433-458: another peer's staged value is never
 	// seen, :449-452). Without PRES no handle is present.
@@ -110,7 +110,7 @@ func (r scheduleRules) scheduleType(mode tdef.SystemModeEnum) (tdef.ScheduleType
 
 // heatLimits and coolLimits are the bounds of a transition's setpoints —
 // matter.js heatSetpointMinimum … coolSetpointMaximum
-// (ThermostatServer.ts:1291-1305 at effbe2151): the user limit clipped to
+// (ThermostatServer.ts:1291-1305 at 2fc8945be): the user limit clipped to
 // the absolute one, with no deadband term (the deadband between a
 // transition's two setpoints is a check of its own, :2956-2964).
 func (r scheduleRules) heatLimits() (lo, hi int) {
@@ -123,7 +123,7 @@ func (r scheduleRules) coolLimits() (lo, hi int) {
 
 // validateSchedules validates list against the schedules it replaces and
 // returns it normalised (a null BuiltIn resolved) — matter.js
-// #validateScheduleWriteRequest (ThermostatServer.ts:2666-2780 at effbe2151):
+// #validateScheduleWriteRequest (ThermostatServer.ts:2666-2780 at 2fc8945be):
 // per schedule the handle rules, the schedule type, the transition count, the
 // name, the preset and the transitions; the count limits come last
 // (:2766-2779). A whole-list write and a controller's per-entry ADD come to
@@ -203,7 +203,7 @@ func (r scheduleRules) validateSchedules(stored, list []tdef.ScheduleStruct) ([]
 
 // checkScheduleSizes holds a schedule to the schema's sizes: the handle,
 // the name, the preset handle and each transition's preset handle
-// (thermostat-cluster.element.ts:621-644 at effbe2151).
+// (thermostat-cluster.element.ts:621-644 at 2fc8945be).
 func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 	constraint := func(format string, args ...any) error {
 		return spec.Errorf(contract.StatusConstraintError, "thermo: schedule: "+format, args...)
@@ -226,7 +226,7 @@ func checkScheduleSizes(sc tdef.ScheduleStruct) error {
 }
 
 // resolveBuiltIn is the handle rules of #validateScheduleWriteRequest
-// (ThermostatServer.ts:2691-2721 at effbe2151) and the BuiltIn
+// (ThermostatServer.ts:2691-2721 at 2fc8945be) and the BuiltIn
 // #normalizeSchedules settles on (:3014-3020): a handle twice in the list
 // is CONSTRAINT_ERROR; for a Matter write a handle the stored schedules
 // lack is NOT_FOUND, and a new schedule claiming to be built in and a
@@ -273,7 +273,7 @@ func scheduleHandleIn(list []tdef.ScheduleStruct, h []byte) bool {
 }
 
 // validateTransitions is matter.js #validateScheduleTransitions
-// (ThermostatServer.ts:2798-2975 at effbe2151), every refusal
+// (ThermostatServer.ts:2798-2975 at 2fc8945be), every refusal
 // CONSTRAINT_ERROR. Where two rules hit one transition the order is
 // ours (no wire difference, every one answers CONSTRAINT_ERROR). The
 // feature a transition's SystemMode needs is matter.js's SystemModeEnum
@@ -382,7 +382,7 @@ func (r scheduleRules) validateTransitions(sc tdef.ScheduleStruct, feats tdef.Sc
 
 // validateTransitionsPerDay is the per-day count of
 // #validateScheduleTransitions (ThermostatServer.ts:2967-2975 at
-// effbe2151), after every transition passed: with a
+// 2fc8945be), after every transition passed: with a
 // NumberOfScheduleTransitionPerDay, no day carries more transitions; null
 // is no limit.
 func (r scheduleRules) validateTransitionsPerDay(sc tdef.ScheduleStruct) error {
@@ -405,7 +405,7 @@ func (r scheduleRules) validateTransitionsPerDay(sc tdef.ScheduleStruct) error {
 }
 
 // validateScheduleCommit is matter.js #validateScheduleCommit
-// (ThermostatServer.ts:3029-3059 at effbe2151): a built-in schedule the new
+// (ThermostatServer.ts:3029-3059 at 2fc8945be): a built-in schedule the new
 // list drops is CONSTRAINT_ERROR, the active schedule it drops
 // INVALID_IN_STATE — only if the active handle names a stored schedule
 // (:3046-3058, the clause :3050-3053). A handle that names no stored
@@ -429,7 +429,7 @@ func validateScheduleCommit(stored, next []tdef.ScheduleStruct, active []byte) e
 
 // issueScheduleHandles gives every schedule without a handle a new one,
 // 16 random bytes — matter.js #normalizeSchedules
-// (ThermostatServer.ts:3001-3013 at effbe2151).
+// (ThermostatServer.ts:3001-3013 at 2fc8945be).
 func issueScheduleHandles(list []tdef.ScheduleStruct) error {
 	for i := range list {
 		if !list[i].ScheduleHandle.Null {
@@ -448,7 +448,7 @@ func issueScheduleHandles(list []tdef.ScheduleStruct) error {
 // the BuiltIn of the stored schedule with its handle, false without one.
 // Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:3014-3020 at
-// effbe2151 (#normalizeSchedules), after the handles are issued.
+// 2fc8945be (#normalizeSchedules), after the handles are issued.
 func resolveScheduleBuiltIns(stored, list []tdef.ScheduleStruct) {
 	for i := range list {
 		if !list[i].BuiltIn.Null {
@@ -467,11 +467,11 @@ func resolveScheduleBuiltIns(stored, list []tdef.ScheduleStruct) {
 // writeSchedules is a controller's write of Schedules: only the peer
 // holding an atomic write of it may write, another peer's write is
 // INVALID_IN_STATE where Presets answers BUSY (AtomicWriteHandler.ts:54-56,
-// :474-479 at effbe2151); no atomic write is INVALID_IN_STATE (:467-469).
+// :474-479 at 2fc8945be); no atomic write is INVALID_IN_STATE (:467-469).
 // The list is validated against the stored schedules and the peer's own
 // pending Presets — schedules$AtomicChanging (ThermostatServer.ts:2554-2564)
 // — and staged as written, a null BuiltIn kept null: matter.js keeps the
-// written value pending unchanged (AtomicWriteHandler.ts:272 at effbe2151),
+// written value pending unchanged (AtomicWriteHandler.ts:272 at 2fc8945be),
 // checked, not normalized (ThermostatServer.ts:2977-2980), and resolves
 // it when it stores the value ([ThermostatServer.commitSchedules]).
 func (s *ThermostatServer) writeSchedules(ctx context.Context, v any) error {
@@ -518,7 +518,7 @@ func listTLVEqual[T spec.Encodable](a, b []T) bool {
 // ([issueScheduleHandles]) and a null BuiltIn is resolved against the
 // stored schedules ([resolveScheduleBuiltIns]) — matter.js
 // #normalizeSchedules at pre-commit (ThermostatServer.ts:3001-3022 at
-// effbe2151) —, the [tdef.SchedulePort] stores the list — its error fails the
+// 2fc8945be) —, the [tdef.SchedulePort] stores the list — its error fails the
 // commit — and the list is stored and reported. The port may confirm the
 // list through [ThermostatServer.SetSchedules], the host's replace. An
 // active handle the stored list no longer holds is cleared at the store,
@@ -561,7 +561,7 @@ func (s *ThermostatServer) commitSchedules(ctx context.Context, staged []tdef.Sc
 
 // presetsInUseBySchedules is the schedules half of matter.js
 // #validatePresetCommit (ThermostatServer.ts:2016-2064, its schedules half
-// :2032-2049, at effbe2151): with MSCH, a preset the new list drops that a
+// :2032-2049, at 2fc8945be): with MSCH, a preset the new list drops that a
 // schedule or a schedule transition of schedules names is INVALID_IN_STATE.
 // schedules are the ones of the change's own transaction: the Schedules the
 // same commit staged when they passed, the stored ones otherwise (:2035

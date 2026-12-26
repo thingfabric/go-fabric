@@ -23,7 +23,7 @@ import (
 )
 
 // The node's BLE radio follows matter.js's uncommissioned mode
-// (ServerNetworkRuntime.ts:255-275, :294-308 at effbe2151): BLE while the
+// (ServerNetworkRuntime.ts:255-275, :294-308 at 2fc8945be): BLE while the
 // node has no fabric, off once it has one — at start, and for any window
 // an administrator or the host opens — and back with the own window when
 // the last fabric is removed.
@@ -127,7 +127,7 @@ func TestNodeBLEFollowsCommissioning(t *testing.T) {
 }
 
 // TestNodeSetupPayloadBLEBit: the QR code names BLE discovery beside the
-// IP network only for a node with a radio (matter.js NetworkServer.ts:36-51,
+// IP network only for a node with a radio (matter.js NetworkServer.ts:42-57,
 // CommissioningServer.ts:430-443).
 func TestNodeSetupPayloadBLEBit(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{Logger: slog.New(slog.DiscardHandler)})
@@ -235,7 +235,7 @@ func (h *closeWindowAfterPASE) progress(s commissioner.Step) {
 }
 
 // TestNodeBLEWindowCloseKeepsTheLink: the window's end stops only the
-// advertisement (matter.js BleAdvertisement.ts:69-71 at effbe2151); the
+// advertisement (matter.js BleAdvertisement.ts:69-71 at 2fc8945be); the
 // GATT service and the central stay, so a commissioning over BLE whose
 // window closed after PASE completes over the same link, and only its
 // commit takes the node off the radio (ServerNetworkRuntime.ts:294-308,
@@ -296,7 +296,7 @@ func TestNodeBLEReopenedWindowAdvertisesAgain(t *testing.T) {
 // fails after the window closed rolls its fabric back; the node stays
 // uncommissioned with the window closed, the service registered and
 // nothing advertised over BLE — matter.js reopens nothing for a fabric only
-// the fail-safe added (CommissioningServer.ts:118-165 at effbe2151) — until
+// the fail-safe added (CommissioningServer.ts:118-165 at 2fc8945be) — until
 // a window opens.
 func TestNodeBLEFailSafeExpiryAfterWindowClose(t *testing.T) {
 	site, dev, c := bleSite(t, joinWiFi{fail: true})
@@ -324,7 +324,7 @@ func TestNodeBLEFailSafeExpiryAfterWindowClose(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The rollback decommissions nothing (CommissioningServer.ts:148-152 at
-	// effbe2151): no reopen follows once the node is idle. Time moves well
+	// 2fc8945be): no reopen follows once the node is idle. Time moves well
 	// past the node's idle poll before the state is read.
 	// Occupancy counts a session still establishing too, which
 	// SessionDiagnostics does not list.

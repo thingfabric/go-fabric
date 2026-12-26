@@ -375,8 +375,8 @@ func TestStatusCodeIsSuccess(t *testing.T) {
 //
 // matter.js ref:
 //
-//	packages/protocol/src/action/server/CommandInvokeResponse.ts:77-97,
-//	:496-507, :545 at effbe2151 — the answer takes the CommandRef of the
+//	packages/protocol/src/action/server/CommandInvokeResponse.ts:83-103,
+//	:502-513, :551 at 2fc8945be — the answer takes the CommandRef of the
 //	request's command, undefined when it had none; absent tag → absent
 //	echo.
 //

@@ -43,7 +43,7 @@ func (c *paseClose) stop() {
 
 // begin makes each of ids a closing session, one whose close waits for it to
 // become idle with waits, and returns those that were not closing already: a
-// closing session is not closed again (Session.ts:305-307 at effbe2151).
+// closing session is not closed again (Session.ts:305-307 at 2fc8945be).
 func (p *paseCloses) begin(ids []datatype.SessionID, waits bool) []datatype.SessionID {
 	p.mu.Lock()
 	defer p.mu.Unlock()

@@ -24,7 +24,7 @@ import (
 
 // The HTTPS download of the requestor: matter.js #handleDownload and
 // #handleHttpsDownload (OtaSoftwareUpdateRequestorServer.ts:1032-1159 at
-// effbe2151). matter.js tests its size cap alone (OtaTest.ts:2713-2745,
+// 2fc8945be). matter.js tests its size cap alone (OtaTest.ts:2713-2745,
 // ported by TestOTARequestorHTTPS_SizeCap and
 // TestOTARequestorHTTPS_ImageOfExactlyMaxDownloadSize), so the others hold
 // the Go branch to its code, plus the timeout BD-Matter-OTARequestor-HTTPS
@@ -291,7 +291,7 @@ func TestOTARequestorHTTPS_TruncatedBody(t *testing.T) {
 // packages/node/test/behaviors/ota/OtaTest.ts "ends an HTTPS download whose
 // Content-Length exceeds maxDownloadSize before reading it" and "ends an
 // HTTPS download without Content-Length once its chunks exceed
-// maxDownloadSize" by meaning (at effbe2151).
+// maxDownloadSize" by meaning (at 2fc8945be).
 func TestOTARequestorHTTPS_SizeCap(t *testing.T) {
 	t.Parallel()
 	const limit = 2000

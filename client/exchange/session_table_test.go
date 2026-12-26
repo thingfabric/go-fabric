@@ -145,8 +145,8 @@ func TestSessionTable(t *testing.T) {
 			t.Fatalf("calls %q, want the close announced before the id goes back", got)
 		}
 	})
-	// matter.js packages/protocol/src/session/NodeSession.ts:476-481 at
-	// effbe2151: the counter's rollover ends the session's subscriptions
+	// matter.js packages/protocol/src/session/NodeSession.ts:483-488 at
+	// 2fc8945be: the counter's rollover ends the session's subscriptions
 	// with a flush.
 	t.Run("the counter's rollover", func(t *testing.T) {
 		t.Parallel()

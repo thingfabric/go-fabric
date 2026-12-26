@@ -8,7 +8,7 @@ import "testing"
 // TestRegisterRefusesAReleasedRegistration holds the window between admit
 // and register shut: a registration released after admit read it is
 // answered as an unknown scope, never started under (BdxProtocol.ts:185-226,
-// :286 at effbe2151 has no await between the lookup and the registration).
+// :286 at 2fc8945be has no await between the lookup and the registration).
 func TestRegisterRefusesAReleasedRegistration(t *testing.T) {
 	t.Parallel()
 	r := NewResponder(nil)

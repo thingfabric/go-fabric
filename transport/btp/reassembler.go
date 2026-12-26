@@ -18,7 +18,7 @@ import (
 // (src/ble/BtpEngine.cpp:305, src/ble/BtpEngine.cpp:312-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:337, :346-354 at
-// effbe2151). The controller's channel holds the same bound
+// 2fc8945be). The controller's channel holds the same bound
 // (controller/ble Channel.deliver).
 const maxInboundMessage = udp.MaxDatagramSize
 

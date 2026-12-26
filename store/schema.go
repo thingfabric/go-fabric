@@ -127,7 +127,7 @@ var ErrForeignKeysOff = errors.New("store: the database handle has PRAGMA foreig
 //   - matter_group_key_map loses the foreign key from
 //     (fabric_index, group_key_set_id) to matter_group_keys. A GroupKeyMap
 //     entry may name a key set that does not exist yet — matter.js accepts
-//     the write (GroupKeyManagementServer.ts:384-391 at effbe2151,
+//     the write (GroupKeyManagementServer.ts:384-391 at 2fc8945be,
 //     #validateGroupKeyMap: the key-set check is commented out, since
 //     the specification does not ask for it and tests write the map first)
 //     — and the constraint turned that write into a Failure.

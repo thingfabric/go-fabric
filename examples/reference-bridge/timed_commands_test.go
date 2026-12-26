@@ -23,7 +23,7 @@ import (
 // ClosureControl.MoveTo) answers NEEDS_TIMED_INTERACTION outside a timed
 // interaction and passes the gate inside one, as matter.js reads
 // `limits.timed` from the command's model
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295).
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301).
 // Each server answers the question itself (contract.ClusterDescription); the
 // untimed ClosureControl.Stop stays ungated.
 func TestTimedCommandsFromTheModel(t *testing.T) {

@@ -16,11 +16,11 @@ type UpdateEventKind uint8
 // The kinds of an [UpdateEvent]. Available, Applying, Done and Failed are
 // matter.js's SoftwareUpdateManager events updateAvailable, updateApplying,
 // updateDone and updateFailed (packages/node/src/behavior/system/
-// software-update/SoftwareUpdateManager.ts:2296-2325 at effbe2151), emitted
+// software-update/SoftwareUpdateManager.ts:2296-2325 at 2fc8945be), emitted
 // where matter.js emits them (requestConsentForUpdate,
-// SoftwareUpdateManager.ts:1257-1259 at effbe2151; #reportAttemptStatus,
-// SoftwareUpdateManager.ts:2037-2066 at effbe2151; #dequeue,
-// SoftwareUpdateManager.ts:529-537 at effbe2151, from #completeUpdate,
+// SoftwareUpdateManager.ts:1257-1259 at 2fc8945be; #reportAttemptStatus,
+// SoftwareUpdateManager.ts:2037-2066 at 2fc8945be; #dequeue,
+// SoftwareUpdateManager.ts:529-537 at 2fc8945be, from #completeUpdate,
 // #retarget, #failUpdate and removeConsent). ConsentChanged,
 // CheckFinished, Queued, TransferStarted, Status, TransferProgress and
 // Withdrawn are this module's own: matter.js emits nothing when a consent
@@ -48,7 +48,7 @@ const (
 	// CheckForUpdates and the periodic check); Updates are the nodes it
 	// found an update for, Err the errors of the products whose check
 	// failed and was passed over (QueryUpdates itself goes on, as
-	// queryUpdates does, SoftwareUpdateManager.ts:810-870 at effbe2151).
+	// queryUpdates does, SoftwareUpdateManager.ts:810-870 at 2fc8945be).
 	// Peer is the node of a check of one
 	// node, zero otherwise. Go-only.
 	UpdateCheckFinished
@@ -62,7 +62,7 @@ const (
 	// sees one per consent, and can still see UpdateDone after it, as a node
 	// may repeat the update by itself while the consent lasts. What ends
 	// without a listener's concern, the node's deletion or an expired consent,
-	// has no event (SoftwareUpdateManager.ts:2319-2325 at effbe2151).
+	// has no event (SoftwareUpdateManager.ts:2319-2325 at 2fc8945be).
 	UpdateFailed
 	// UpdateQueued: an update entered the queue (#queueUpdate)
 	// — a consent that queues, ForceUpdate, or a check that found an
@@ -163,7 +163,7 @@ func (k UpdateEventKind) String() string {
 // node came back from its restart, resubscribed or queried again below
 // the target version after it applied, or its query found no image for
 // the update (#failUpdate, SoftwareUpdateManager.ts:1142-1174 at
-// effbe2151).
+// 2fc8945be).
 var ErrNotApplied = errors.New("softwareupdate: the node did not apply the update")
 
 // ErrConsentNotStored is RemoveConsent's error for a consent that is removed, as
@@ -173,8 +173,8 @@ var ErrConsentNotStored = errors.New("softwareupdate: the consent is removed, bu
 
 // ErrUpdateCancelled is the Err of an [UpdateFailed] whose update was
 // cancelled before it applied — its consent removed (removeConsent,
-// SoftwareUpdateManager.ts:1694-1713 at effbe2151) — or that ended without a
-// consent left (#retarget, SoftwareUpdateManager.ts:487-496 at effbe2151).
+// SoftwareUpdateManager.ts:1694-1713 at 2fc8945be) — or that ended without a
+// consent left (#retarget, SoftwareUpdateManager.ts:487-496 at 2fc8945be).
 var ErrUpdateCancelled = errors.New("softwareupdate: the update was cancelled")
 
 // UpdateEvent is one report of the update manager's Observe

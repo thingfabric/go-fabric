@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The LIT ICD part of the port of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151 (:217-243):
+// packages/node/test/node/ServerSubscriptionTest.ts at 2fc8945be (:217-243):
 // a LIT-capable ICD publisher grants its IdleModeDuration as the
 // subscription's MaxInterval, above or below the ceiling the controller
 // requests (ServerSubscription.ts:305-315). The device is a fabrictest node

@@ -20,7 +20,7 @@ import (
 // exchange where this node's previous reliable message still waits for its
 // acknowledgement, and which carries no acknowledgement itself, is refused on
 // receive — never processed — as matter.js refuses it
-// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at effbe2151,
+// (packages/protocol/src/protocol/MessageExchange.ts:534-538 at 2fc8945be,
 // "Previous message ack is missing", thrown before the message reaches the
 // exchange's queue). A check made only at the send (TrackOnExchange) would
 // refuse the WriteResponse of a Write that already took effect.

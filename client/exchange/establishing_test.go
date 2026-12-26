@@ -169,10 +169,10 @@ func (c *gateConn) Send(*net.UDPAddr, []byte) error {
 // a CASE responder session the close reaches while it still establishes is
 // never established in between — not handed over, not counted for the
 // per-peer cap, its record not saved. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:304-320 at effbe2151
+// packages/protocol/src/session/Session.ts:304-320 at 2fc8945be
 // (initiateClose: closing first, then the close) with
-// NodeSession.ts:490-492 (only the close emits gracefulClose, which sends
-// the CloseSession) and NodeSession.ts:241-251 (completeEstablishment
+// NodeSession.ts:497-499 (only the close emits gracefulClose, which sends
+// the CloseSession) and NodeSession.ts:248-258 (completeEstablishment
 // declines a session that is closing).
 func TestCloseSessionMarksClosingBeforeItsCloseSession(t *testing.T) {
 	t.Parallel()

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("OperatingMode") (:1510-1562) inside
+// at 2fc8945be: describe("OperatingMode") (:1510-1562) inside
 // "authorization of lock operations" — SupportedOperatingModes and the
 // writes it admits, on setUpScheduledLock (doorlockserver_harness_test.go).
 // matter.js writes through the controller's client endpoint (setStateOf);

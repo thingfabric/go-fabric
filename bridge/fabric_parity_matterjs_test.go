@@ -4,7 +4,7 @@
 package bridge
 
 // A port of "removes all sessions when removing fabric", matter.js
-// packages/protocol/test/fabric/FabricTest.ts:148-210 at effbe2151.
+// packages/protocol/test/fabric/FabricTest.ts:148-210 at 2fc8945be.
 //
 // matter.js calls Fabric.delete(currentExchange); the Go removal inside the
 // RemoveFabric command is Bridge.EmitFabricRemoved, the session

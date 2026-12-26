@@ -21,7 +21,7 @@ import (
 // StatusResponse goes out before the image, the store and the host hooks see
 // the report, so a blocking OnChanged does not hold it. Mirrors matter.js
 // mutate (ClientStructure.ts:417-513) and readDataReports
-// (InteractionMessenger.ts:1038-1075) at effbe2151.
+// (InteractionMessenger.ts:1038-1075) at 2fc8945be.
 func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool

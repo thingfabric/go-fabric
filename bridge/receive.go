@@ -102,7 +102,7 @@ type SessionLookup interface {
 	// notifyActivity(messageReceived) — `timestamp` refreshes in both
 	// directions, `activeTimestamp` (peer activity) only on receive —
 	// invoked from ExchangeManager.ts:363 (receive, duplicates included) and
-	// MessageExchange.ts:430 (sends) at effbe2151.
+	// MessageExchange.ts:430 (sends) at 2fc8945be.
 	MarkActiveRx(sessionID datatype.SessionID)
 	MarkActiveTx(sessionID datatype.SessionID)
 }
@@ -219,7 +219,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 	// sets the peer address only inside `if (isDuplicate ==
 	// SessionMessageDelegate::DuplicateMessage::No)`; matter.js
 	// packages/protocol/src/protocol/ExchangeManager.ts:456-480 at
-	// effbe2151 adopts the address ("the new message wins") only for a
+	// 2fc8945be adopts the address ("the new message wins") only for a
 	// non-duplicate initiator message that opens a new exchange. This
 	// follows connectedhomeip's rule — every new message — so a peer
 	// whose address changed is reached again by its next message on any
@@ -294,7 +294,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 	// Expedite it to due-now, flush the pump, drop processing — unless
 	// the liveness kick retransmitted the exchange's outstanding message,
 	// which acknowledges the duplicate itself ([Bridge.kickForLiveness]).
-	// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:514-523 at effbe2151
+	// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:514-523 at 2fc8945be
 	// (duplicate + requiresAck: sendStandaloneAckForMessage without delay
 	// unless #kickRetransmissionForLiveness re-sent the pending message).
 	if duplicate {
@@ -359,7 +359,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 	// vendor-specific protocol the bridge does not implement — even if its
 	// low 16-bit protocol id collides with IM/SC. matter.js keys dispatch on
 	// the full 32-bit id (vendorId*0x10000 + protocolId,
-	// MessageCodec.ts:468-469 at effbe2151), so a vendor-qualified protocol
+	// MessageCodec.ts:468-469 at 2fc8945be), so a vendor-qualified protocol
 	// never routes into the common handlers; reject it before the switch
 	// rather than feeding a forged frame into the PASE/IM machinery.
 	if proto.HasVendorID && proto.VendorID != 0 {
@@ -406,7 +406,7 @@ func (b *Bridge) dispatch(ctx context.Context, buf []byte, src peerRoute) error 
 // exchange a PASE or CASE handshake holds on it, or at once when the message
 // started none
 // (packages/protocol/src/protocol/ExchangeManager.ts:244-255,
-// packages/protocol/src/session/UnsecuredSession.ts:94-102 at effbe2151).
+// packages/protocol/src/session/UnsecuredSession.ts:94-102 at 2fc8945be).
 //
 // Here a window is bound to the exchanges of its source's new messages and
 // is dropped at the end of a message once none of them holds handshake
@@ -729,7 +729,7 @@ func (b *Bridge) decryptIfNeeded(hdr *message.Header, body []byte) (plaintext []
 	// refreshes the session's Rx activity so the idle reaper never
 	// evicts a session whose peer is demonstrably alive. Mirrors
 	// matter.js packages/protocol/src/protocol/ExchangeManager.ts:361-363 at
-	// effbe2151, where session.notifyActivity(true) runs after the duplicate
+	// 2fc8945be, where session.notifyActivity(true) runs after the duplicate
 	// check, for a duplicate too.
 	b.notifySessionActivity(hdr.SessionID, true)
 	return plain, duplicate, nil
@@ -791,7 +791,7 @@ func (b *Bridge) handleIMOpcode(ctx context.Context, rx inbound, payload []byte)
 		// two from diverging). matter.js throws InvalidAction and sends
 		// the status only `if (!isGroupSession)`
 		// (packages/protocol/src/interaction/InteractionMessenger.ts
-		// :368-372, :472-474 at effbe2151); chip returns without one
+		// :368-372, :472-474 at 2fc8945be); chip returns without one
 		// (src/app/InteractionModelEngine.cpp:1085-1092 at 043d5633).
 		b.logger.DebugContext(ctx, "matter.rx.im.group_reject",
 			slog.String("src", srcString(rx.src)),
@@ -911,7 +911,7 @@ func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte,
 // exchange this node did not open ([Bridge.deliverInitiatedSecure] claims
 // the others): it is acknowledged at once — the ack owed since receipt
 // ([Bridge.ackUnansweredRequest]) — and not served. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:456-461 at effbe2151 (an
+// packages/protocol/src/protocol/ExchangeManager.ts:456-461 at 2fc8945be (an
 // exchange for a protocol handler only for
 // `message.payloadHeader.isInitiatorMessage`) and :490-500 (an unsolicited
 // message that requires an ack is acknowledged and ignored; :497 sends the
@@ -943,7 +943,7 @@ func (b *Bridge) unsolicitedRequest(rx inbound) bool {
 //   - otherwise                          → proceed.
 //
 // Mirrors matter.js packages/node/src/node/server/InteractionServer.ts at
-// effbe2151: `exchange.hasExpiredTimedInteraction()` → Status.Timeout
+// 2fc8945be: `exchange.hasExpiredTimedInteraction()` → Status.Timeout
 // first (:431-434 write, :999-1002 invoke), then `timedRequest !==
 // exchange.hasTimedInteraction()` → Status.TimedRequestMismatch in both
 // directions (:436-441, :1004-1009); connectedhomeip
@@ -970,7 +970,7 @@ func (b *Bridge) checkTimedGateLate(timedFlag bool, sessionID datatype.SessionID
 // timedWindowRunning reports whether the exchange has a timed window that
 // has not expired, without consuming it — matter.js
 // exchange.hasActiveTimedInteraction()
-// (packages/protocol/src/protocol/MessageExchange.ts:1123-1125 at effbe2151).
+// (packages/protocol/src/protocol/MessageExchange.ts:1123-1125 at 2fc8945be).
 func (b *Bridge) timedWindowRunning(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) bool {
 	deadline, ok := b.routing.timedDeadlines.Load(mrp.ExchangeKey{SessionID: sessionID, ExchangeID: exchangeID})
 	return ok && !b.clk().Now().After(deadline)
@@ -1033,7 +1033,7 @@ func (b *Bridge) bridgedEndpoint(endpointID datatype.EndpointNumber) *endpoint.E
 // SuppressResponse. Then the transaction ends silently: only the owed MRP
 // acknowledgement goes out. Mirrors matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:325-356 at
-// effbe2151 (InteractionServerMessenger): #decodeRequest records the
+// 2fc8945be (InteractionServerMessenger): #decodeRequest records the
 // request's SuppressResponse and the sendStatus override sends nothing while
 // it is set, so every error status handleRequest's catch raises (:439-474)
 // for a suppressed Write or Invoke — timed mismatch or timeout, a chunked or
@@ -1067,7 +1067,7 @@ func (b *Bridge) suppressStatus(rx inbound, stage string, status contract.Status
 // whose exchange ends without a reply to carry it — a Write or Invoke whose
 // SuppressResponse elides the answer. Mirrors matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:476 at
-// effbe2151 (the exchange closed after the handler) and
+// 2fc8945be (the exchange closed after the handler) and
 // packages/protocol/src/protocol/MessageExchange.ts:1172-1178 (close sends
 // the standalone acknowledgement of the message still owed one, at once).
 // Left to the pump's grace window instead, the peer retransmits first;
@@ -1168,7 +1168,7 @@ var ErrUnknownDevice = errors.New("bridge: no bridged endpoint has the device ke
 // anything is raised. Mirrors matter.js
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
 // standalone: not enabled is an error before the change
-// (BridgedDeviceBasicInformationServer.ts:65-70 at effbe2151), and the
+// (BridgedDeviceBasicInformationServer.ts:65-70 at 2fc8945be), and the
 // bridge's version is raised too (:79-88) — TC-BRBINFO-3.2. ctx is the
 // host's, entered as every host setter enters it (not abortable, module
 // request values masked); the changes' listeners see it.
@@ -1195,7 +1195,7 @@ type ConfigurationChange struct {
 // node's, and returns the endpoints it raised with their new versions. It
 // refuses as [Bridge.IncreaseConfigurationVersion] does, before anything is
 // raised. Mirrors matter.js BridgedDeviceBasicInformationServer.ts:72-79
-// at effbe2151 (the change first, one increment; no root increment under a
+// at 2fc8945be (the change first, one increment; no root increment under a
 // shared context). ctx is the host's, entered as every host setter
 // enters it; the changes' listeners see it.
 func (c *ConfigurationChange) IncreaseConfigurationVersion(ctx context.Context, device endpoint.DeviceKey) (map[datatype.EndpointNumber]uint32, error) {
@@ -1235,7 +1235,7 @@ func (c *ConfigurationChange) IncreaseConfigurationVersion(ctx context.Context, 
 // version not at all; the versions it raised before are returned with the
 // error. A nil change raises the node's version alone. Mirrors matter.js
 // BasicInformationServer.increaseConfigurationVersion
-// (BasicInformationServer.ts:132-138 at effbe2151: the callback first, the
+// (BasicInformationServer.ts:132-138 at 2fc8945be: the callback first, the
 // increment afterwards). ctx is the host's, entered as every host setter
 // enters it (not abortable, module request values masked): the node's
 // raise and its listeners see it; change raises the devices' versions
@@ -1329,7 +1329,7 @@ func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error 
 //     which passes on and clears nothing ([outboundReliableTracker.AckOnExchange]).
 //
 // Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:534-547
-// at effbe2151 (onMessageReceived: with #sentMessageToAck set, no
+// at 2fc8945be (onMessageReceived: with #sentMessageToAck set, no
 // ackedMessageId throws "Previous message ack is missing", :536-538;
 // another ackedMessageId throws "Incorrect ack received", :539-546, except
 // for a standalone ack, :541-542). The rules sit after the duplicate check

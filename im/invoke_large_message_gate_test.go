@@ -7,8 +7,8 @@ package im
 // Message quality ("L") on a session that carries no large messages answers
 // InvalidTransportType for its concrete path and is left out of a wildcard
 // path's targets — matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285 and
-// :378-386 at effbe2151, connectedhomeip CheckCommandFlags
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:287-291 and
+// :384-392 at 2fc8945be, connectedhomeip CheckCommandFlags
 // (src/app/InteractionModelEngine.cpp:1886-1895 at 043d5633). No matter.js
 // unit test of the server gate exists at the pin; the table is this
 // module's.
@@ -144,9 +144,9 @@ func TestInvokeLargeMessageGate(t *testing.T) {
 // TestInvokeLargeMessageGateOrder pins where the gate sits among the other
 // checks of a concrete path: after the existence check (UnsupportedCommand)
 // and the command's privilege (UnsupportedAccess), before the timed quality
-// (NeedsTimedInteraction) — CommandInvokeResponse.ts:263-295 at effbe2151.
+// (NeedsTimedInteraction) — CommandInvokeResponse.ts:269-301 at 2fc8945be.
 // The fabric-scope check sits between the gate and the timed one there
-// (:287-290); its place is not tested here: every session of this test has a
+// (:293-296); its place is not tested here: every session of this test has a
 // fabric.
 func TestInvokeLargeMessageGateOrder(t *testing.T) {
 	t.Parallel()
@@ -181,8 +181,8 @@ func TestInvokeLargeMessageGateOrder(t *testing.T) {
 // large messages, so a group invoke of a Large Message command runs on no
 // member endpoint, after the authority check; a command without the
 // quality runs on every member (matter.js runs a group invoke through the
-// wildcard expansion, CommandInvokeResponse.ts :136-160 at effbe2151, and
-// #wildcardTargetOf leaves it out, :384-386).
+// wildcard expansion, CommandInvokeResponse.ts :142-166 at 2fc8945be, and
+// #wildcardTargetOf leaves it out, :390-392).
 func TestGroupInvokeLeavesALargeMessageCommandOut(t *testing.T) {
 	t.Parallel()
 	d := &lmGateDispatcher{}

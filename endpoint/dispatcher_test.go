@@ -378,7 +378,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	// Five global attributes the wildcard expansion advertises:
 	// GeneratedCommandList, AcceptedCommandList, AttributeList,
 	// FeatureMap, ClusterRevision. EventList (0xFFFA) is left out: it is
-	// deprecated (matter.js event-list.element.ts:12 at effbe2151,
+	// deprecated (matter.js event-list.element.ts:12 at 2fc8945be,
 	// `EventList = Attribute(…)` with conformance "D").
 	if len(results) != 5 {
 		t.Fatalf("want 5 results (Matter 1.3 global-attribute set, EventList suppressed), got %d", len(results))
@@ -422,7 +422,7 @@ func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 // builds every cluster's attribute list in Scope.membersOf order, a
 // globals-only cluster's included
 // (packages/node/src/node/integration/ProtocolService.ts:450-524 at
-// effbe2151); DiagnosticLogs (0x0032) is one, OnOff served without a lister
+// 2fc8945be); DiagnosticLogs (0x0032) is one, OnOff served without a lister
 // another.
 func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 	t.Parallel()
@@ -561,7 +561,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 	// In matter.js's order of OnOff's members (im.CompareAttributeIDs):
 	// ClusterRevision, FeatureMap, the cluster's own attributes, then the
 	// global lists. matter.js builds a cluster's attribute list in the order
-	// of `supervisor.membersOf` (ProtocolService.ts:450-524 at effbe2151).
+	// of `supervisor.membersOf` (ProtocolService.ts:450-524 at 2fc8945be).
 	want := []uint32{
 		uint32(spec.AttrClusterRevision),
 		uint32(spec.AttrFeatureMap),
@@ -1309,7 +1309,7 @@ func TestCurrentDataVersion_ClusterNotFound(t *testing.T) {
 // bridged endpoint's DataVersion comes from the endpoint-hosted
 // tracker: non-zero, ok=true, and IDENTICAL across calls — regardless
 // of what the (per-dispatch throwaway) server instance reports.
-// Mirrors matter.js Datasource.ts:763 at effbe2151
+// Mirrors matter.js Datasource.ts:763 at 2fc8945be
 // (`options.entropy.randomUint32`, drawn when the datasource is built).
 func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 	t.Parallel()
@@ -1601,7 +1601,7 @@ func (u unsortedCommands) MatterDescribe() contract.ClusterDescription {
 // server lists them in, and the server's own slice is left as it is.
 // Mirrors matter.js
 // packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140 at
-// effbe2151 (acceptedIds.sort, [...generatedIds].sort, ascending).
+// 2fc8945be (acceptedIds.sort, [...generatedIds].sort, ascending).
 func TestCommandListsReadAscending(t *testing.T) {
 	t.Parallel()
 	own := []datatype.CommandID{0x40, 0x00, 0x02}

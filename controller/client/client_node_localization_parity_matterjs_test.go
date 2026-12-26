@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of three cases of matter.js packages/node/test/node/ClientNodeTest.ts
-// at effbe2151: a client write the local model would refuse, or could not
+// at 2fc8945be: a client write the local model would refuse, or could not
 // judge, still goes to the device, and the device's answer decides. The Go
 // node has one write surface,
 // client.Node.Write, with no model validation on the way out and no
@@ -32,7 +32,7 @@ import (
 
 // TestClientNodeTemperatureUnitWithoutSupportedListParity ports the
 // describe "writes TemperatureUnit to a peer without
-// SupportedTemperatureUnits" (ClientNodeTest.ts:1281-1305 at effbe2151).
+// SupportedTemperatureUnits" (ClientNodeTest.ts:1281-1305 at 2fc8945be).
 // matter.js's device is a root with UnitLocalizationServer's defaults
 // (Celsius of [Celsius, Fahrenheit]), the Go device root's own
 // UnitLocalization (node/root.go buildRootOptional). matter.js seeds the
@@ -56,7 +56,7 @@ func TestClientNodeTemperatureUnitWithoutSupportedListParity(t *testing.T) {
 
 // TestClientNodeSendsConstraintBreakingWriteParity ports the cases of the
 // describe "sends a write that breaks a model constraint to the device"
-// (ClientNodeTest.ts:1465-1558 at effbe2151) whose subject is the device's
+// (ClientNodeTest.ts:1465-1558 at 2fc8945be) whose subject is the device's
 // answer; the direct assignment is a write surface the Go node does not
 // have. matter.js's device carries a ContactSensor whose
 // BooleanStateConfiguration has SensitivityLevel with three levels, at

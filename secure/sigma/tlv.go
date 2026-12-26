@@ -54,7 +54,7 @@ func opt(m member) member {
 // is read twice.
 //
 // matter.js refuses the same: another top-level type
-// (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), a missing member
+// (packages/types/src/tlv/TlvObject.ts:205-207 at 2fc8945be), a missing member
 // (:257-261), another type or length
 // (packages/types/src/tlv/TlvString.ts:67, :92-100). connectedhomeip does for
 // the sealed structures (src/protocols/secure_channel/CASESession.cpp:1751-1792,

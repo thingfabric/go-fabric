@@ -55,7 +55,7 @@ type CaseInitiation struct {
 	// peer's session parameters — the node's resumption record of the
 	// peer, set whether or not the record is offered for resumption. It
 	// stands in for matter.js's PeerDescriptor.reportedSessionParameters
-	// (packages/protocol/src/peer/PeerDescriptor.ts:60): its intervals come
+	// (packages/protocol/src/peer/PeerDescriptor.ts:66): its intervals come
 	// first when the bridge composes the peer's timing
 	// ([Bridge.initiateCASE]).
 	KnownPeerParameters *sessionparams.Parameters
@@ -291,7 +291,7 @@ func (b *Bridge) beginInitiation(ctx context.Context, fabricIndex datatype.Fabri
 // :454-464 at 043d5633); matter.js's initiator has no such abort: the
 // fabric is read once per attempt and the handshake's only abort is the
 // caller's signal (packages/protocol/src/peer/PeerConnection.ts:612,
-// packages/protocol/src/session/case/CaseClient.ts:67 at effbe2151). The
+// packages/protocol/src/session/case/CaseClient.ts:67 at 2fc8945be). The
 // session admission's identity compare stays the backstop for a handshake
 // that completes before its abort is seen. Returns how many it ended.
 func (b *Bridge) abortFabricInitiations(fabricIndex datatype.FabricIndex) int {
@@ -333,7 +333,7 @@ func (b *Bridge) existingPeerSession(fabricIndex datatype.FabricIndex, peerNodeI
 // whose route is known, the one the peer sent on last — matter.js
 // newestSession, the highest activeTimestamp among the sessions neither
 // closing nor peer-lost, optionally of one channel type
-// (packages/protocol/src/peer/Peer.ts:572-592 at effbe2151), the
+// (packages/protocol/src/peer/Peer.ts:572-592 at 2fc8945be), the
 // requirement being that channel type: a required transport is the only
 // one considered (:374-381, :430-438). A registry without the activity
 // order falls back to the highest live id.
@@ -405,7 +405,7 @@ type initiatedExchange struct {
 // names as its destination. A message on the exchange id that names another
 // initiator is not this handshake's — matter.js finds the unsecured session
 // of a response by that destination node id
-// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151) and
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at 2fc8945be) and
 // the exchange inside it (:397-400), as the responder side does here.
 func (b *Bridge) deliverInitiatedSecureChannel(hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	op := mrp.SCOpcode(proto.Opcode)

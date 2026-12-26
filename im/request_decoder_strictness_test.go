@@ -160,7 +160,7 @@ func TestRequestDecodersRefuseWrongTypes(t *testing.T) {
 			t.Errorf("%s as a list: err = %v, want %v", m.name, err, m.sentinel)
 		}
 		// A member without a context tag refuses the structure, as
-		// matter.js TlvObject (TlvObject.ts:212-213 at effbe2151) — it is never
+		// matter.js TlvObject (TlvObject.ts:212-213 at 2fc8945be) — it is never
 		// read as the field of its number.
 		if err := m.decode(encodeWithProfileShadows(t, m.fields)); !errors.Is(err, m.sentinel) || !errors.Is(err, errNonContextMember) {
 			t.Errorf("%s with profile-tagged members numbered like its fields: err = %v, want %v (a non-context member)", m.name, err, m.sentinel)

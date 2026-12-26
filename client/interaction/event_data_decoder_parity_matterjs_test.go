@@ -4,7 +4,7 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/protocol/interaction/EventDataDecoderTest.ts
-// at effbe2151: decoding the events of a report, known and unknown. The Go
+// at 2fc8945be: decoding the events of a report, known and unknown. The Go
 // report is InputChunk's flat event stream, so the two cases "… with all
 // paths given for multiple events", which expect several events grouped by
 // path, are not ported; a case with one event per path is that grouping

@@ -13,8 +13,8 @@ import (
 
 // TestMemoryResumptionStore_DeleteForgetsThePeer: DeleteResumptionRecord
 // removes a peer's record and reports whether there was one (matter.js
-// SessionManager.deleteResumptionRecord, session/SessionManager.ts:565-577
-// at effbe2151); the record handed out is a copy.
+// SessionManager.deleteResumptionRecord, session/SessionManager.ts:573-585
+// at 2fc8945be); the record handed out is a copy.
 func TestMemoryResumptionStore_DeleteForgetsThePeer(t *testing.T) {
 	t.Parallel()
 	store := &handshake.MemoryResumptionStore{}

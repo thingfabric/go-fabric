@@ -1,10 +1,10 @@
 # UC-01: The commissionable scanner can leave an earlier `IpService` unclosed when a name was pending twice
 
-**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`. Back to the [register](README.md).
+**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`. Back to the [register](README.md).
 
 File: `packages/protocol/src/mdns/CommissionableMdnsScanner.ts`.
 
-- **Verdict:** still present at `effbe2151` and HEAD (file unchanged).
+- **Verdict:** still present at `2fc8945be` and HEAD (file unchanged).
 - **Evidence:** `#onDiscovered` guards only on the cache (`:343-345`), creates
   an `IpService` (`:347`) and, while the TXT lacks `D`/`CM`, registers a
   pending observer (`:363-375`); it runs for the announcement (`:105`) and

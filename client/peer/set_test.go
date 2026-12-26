@@ -80,7 +80,7 @@ func TestSetForGetAndUnknownFabric(t *testing.T) {
 // fills what the peer lacks, reported parameters only when unknown; the
 // CATs matter.js replaces too have no field in a Descriptor — and one save
 // per burst of changes (`isSaving`, packages/protocol/src/peer/Peer.ts:99-106
-// at effbe2151).
+// at 2fc8945be).
 func TestAddKnownPeerMergeAndCoalescedSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -158,7 +158,7 @@ func TestServiceChangeUpdatesDiscoveryData(t *testing.T) {
 		}
 		// The replacement arrives later on the bubble's clock, as matter.js's
 		// test advances MockTime before it (DnssdNamesTest.ts:1203-1216 at
-		// effbe2151): the old record's eviction changes the parameters only
+		// 2fc8945be): the old record's eviction changes the parameters only
 		// when a TXT record installed strictly after it remains
 		// (IpService.ts:240-247, Service.isSuperseded). Without the advance
 		// both records may carry one InstalledAt; the eviction is then no
@@ -332,7 +332,7 @@ func TestCloseSweepsSessionsAfterWorkers(t *testing.T) {
 }
 
 // TestNewestSessionActivityParityMatterJS ports two SessionManagerTest.ts
-// cases of matter.js's maybeSessionFor (effbe2151), whose Go twin is
+// cases of matter.js's maybeSessionFor (2fc8945be), whose Go twin is
 // Peer.NewestSession: "returns session with most recent activeTimestamp,
 // not timestamp" (:267-305 — a session's own sends move its timestamp,
 // only a message from the peer moves the active stamp the order sorts by)

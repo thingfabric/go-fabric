@@ -21,7 +21,7 @@ import (
 // The responder's tests run it over a fake transport and the fake clock —
 // matter.js's MdnsServerTest drives MdnsServer through a simulated
 // UdpMulticastServer under MockTime (packages/protocol/test/mdns/
-// MdnsServerTest.ts:50-102 at effbe2151). No socket, no sleep.
+// MdnsServerTest.ts:50-102 at 2fc8945be). No socket, no sleep.
 
 // sentPacket is one packet the responder sent.
 type sentPacket struct {
@@ -224,7 +224,7 @@ func newWiredResponder(addrsByLink map[int][]string) (*Responder, *fakeWire, *cl
 }
 
 // setRecords installs a record-generator fixture under key, as matter.js
-// MdnsServer.register does (MdnsServer.ts:142-162 at effbe2151).
+// MdnsServer.register does (MdnsServer.ts:142-162 at 2fc8945be).
 func setRecords(r *Responder, key string, rrs ...dns.RR) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -361,7 +361,7 @@ func expectSent(t *testing.T, got []sentPacket, n int) {
 }
 
 // goodbyeRecords is rrs, each anew, with TTL 0 and its cache-flush bit as it
-// was — the goodbye of a whole record set (MdnsTest.ts:361 at effbe2151).
+// was — the goodbye of a whole record set (MdnsTest.ts:361 at 2fc8945be).
 func goodbyeRecords(rrs []dns.RR) []dns.RR {
 	out := make([]dns.RR, len(rrs))
 	for i, rr := range rrs {
@@ -374,7 +374,7 @@ func goodbyeRecords(rrs []dns.RR) []dns.RR {
 
 // goodbyeOf is the goodbye the responder sends for rrs once no published
 // record is left of their sets: TTL 0, the cache-flush bit on the unique
-// types only (InterfaceResponder.ts:503-507 at effbe2151).
+// types only (InterfaceResponder.ts:503-507 at 2fc8945be).
 func goodbyeOf(rrs []dns.RR) []dns.RR {
 	out := goodbyeRecords(rrs)
 	for _, rr := range out {

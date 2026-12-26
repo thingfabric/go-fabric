@@ -14,7 +14,7 @@ import (
 // tracker holds "installed" beside the value, so Bump wraps from
 // 0xFFFFFFFF to 0, and a tracker whose version is 0 keeps it, as
 // matter.js's datasource version, which starts at a random uint32 and
-// wraps to 0 (Datasource.ts:763, :861-864 at effbe2151).
+// wraps to 0 (Datasource.ts:763, :861-864 at 2fc8945be).
 func TestDataVersionTracker_Bump_WrapsToZero(t *testing.T) {
 	t.Parallel()
 	var dv DataVersionTracker

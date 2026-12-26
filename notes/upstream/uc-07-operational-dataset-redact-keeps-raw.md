@@ -1,6 +1,6 @@
 # UC-07: `OperationalDataset.redact` keeps `raw`, which holds the keys
 
-**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`. Back to the [register](README.md).
+**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`. Back to the [register](README.md).
 
 File: `packages/protocol/src/thread/OperationalDataset.ts`.
 

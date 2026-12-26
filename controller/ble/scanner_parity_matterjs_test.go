@@ -4,7 +4,7 @@
 package ble
 
 // A port of matter.js packages/protocol/test/common/BleScannerTest.ts at
-// effbe2151: the parser vectors (SERVICE_DATA_A and SERVICE_DATA_B,
+// 2fc8945be: the parser vectors (SERVICE_DATA_A and SERVICE_DATA_B,
 // BleScannerTest.ts:13-14) and the cases of the record store and of the
 // discoveries — deduplication and aging, a commissioned device forgotten,
 // reachability, overlapping discoveries, discoveries for one identifier,
@@ -471,7 +471,7 @@ func TestBleScannerForgetsAfter15MinutesOfListening(t *testing.T) {
 }
 
 func TestBleScannerOneShotRecordDoesNotAgeWhileScanning(t *testing.T) {
-	// BleScannerTest.ts:426-442 at effbe2151
+	// BleScannerTest.ts:426-442 at 2fc8945be
 	clock := newFakeClock()
 	c := &mockClient{}
 	s := NewScanner(c, ScannerOptions{Clock: clock})

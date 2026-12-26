@@ -67,7 +67,7 @@ func (s *observedOccupancy) set(value, observed bool) {
 // changes Occupancy from occupied and emits OccupancyChanged like any other
 // change. matter.js emits on occupancy$Changed
 // (packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:67-69,
-// :88-90 at effbe2151).
+// :88-90 at 2fc8945be).
 func TestOccupancyChangedEventFollowsTheAttribute(t *testing.T) {
 	t.Parallel()
 	for _, reverse := range []bool{false, true} {

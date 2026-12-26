@@ -30,7 +30,7 @@ import (
 )
 
 // A test that holds the Go requestor to a rule of matter.js names the
-// OtaSoftwareUpdateRequestorServer.ts lines of it, at effbe2151.
+// OtaSoftwareUpdateRequestorServer.ts lines of it, at 2fc8945be.
 
 // --- fakes -----------------------------------------------------------------
 
@@ -912,7 +912,7 @@ func TestOTARequestor_Consent(t *testing.T) {
 
 // TestOTARequestor_DownloadFailure: three BDX attempts (OtaSoftwareUpdateRequestorServer.ts:974-1028), then a
 // DownloadError whose platform code is the protocol status of the peer's
-// StatusReport (OtaSoftwareUpdateRequestorServer.ts:1011-1018 at effbe2151) and no bytes counted, Idle
+// StatusReport (OtaSoftwareUpdateRequestorServer.ts:1011-1018 at 2fc8945be) and no bytes counted, Idle
 // (Failure), the partial file deleted (OtaSoftwareUpdateRequestorServer.ts:940-945).
 func TestOTARequestor_DownloadFailure(t *testing.T) {
 	t.Parallel()
@@ -1036,7 +1036,7 @@ func TestOTARequestor_ApplyFailure(t *testing.T) {
 // TestOTARequestor_FileAlreadyDownloaded: a file left in the download
 // location is never applied without the provider's Proceed. matter.js
 // applies a valid newer file without asking a provider (OtaSoftwareUpdateRequestorServer.ts:600-618 at
-// effbe2151); this requestor drops it and asks again
+// 2fc8945be); this requestor drops it and asks again
 // (BD-Matter-OTARequestor-NoApplyWithoutProceed): with an update available
 // it is downloaded anew and applied after Proceed, and with none the file
 // is gone and nothing is applied. An invalid file is deleted either way.
@@ -1335,7 +1335,7 @@ func TestOTARequestor_AnnouncementDuringQuery(t *testing.T) {
 // OriginControllerWrite, once, and a write of the same list reports
 // nothing and advances no DataVersion (matter.js reacts to
 // defaultOtaProviders$Changed, OtaSoftwareUpdateRequestorServer.ts:197 at
-// effbe2151).
+// 2fc8945be).
 func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)
@@ -1361,7 +1361,7 @@ func TestOTARequestor_DefaultProvidersWriteReportsAChange(t *testing.T) {
 // TestOTAUpdateApplied: the persisted record of an update in progress names
 // the version that now runs — #handlePreviousUpdateOnStart's condition for
 // VersionApplied (OtaSoftwareUpdateRequestorServer.ts:267, :289 at
-// effbe2151); no record, another version or an unreadable record is not.
+// 2fc8945be); no record, another version or an unreadable record is not.
 func TestOTAUpdateApplied(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -1387,7 +1387,7 @@ func TestOTAUpdateApplied(t *testing.T) {
 // TestQueryReportsAnIdleProgressOnce: a query that starts with
 // UpdateStateProgress null reports nothing about it, as matter.js, whose
 // write of an equal value is no change (OtaSoftwareUpdateRequestorServer.ts:622
-// at effbe2151).
+// at 2fc8945be).
 func TestQueryReportsAnIdleProgressOnce(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, nil)

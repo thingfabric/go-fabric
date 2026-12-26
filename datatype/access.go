@@ -6,7 +6,7 @@ package datatype
 // Privilege is a Matter access privilege, numbered as the wire enum
 // AccessControlEntryPrivilegeEnum and matter.js's AccessLevel: View 1,
 // ProxyView 2, Operate 3, Manage 4, Administer 5 (Mirrors matter.js
-// packages/model/src/aspects/Access.ts:14-26 at effbe2151).
+// packages/model/src/aspects/Access.ts:14-26 at 2fc8945be).
 //
 // What an entry grants is a set, not a rank by number: Administer brings
 // Manage, Operate and View, Manage brings Operate and View, Operate brings
@@ -63,7 +63,7 @@ func (p Privilege) IsRequirement() bool {
 // AuthMode is how a subject was authenticated. PASE 1, CASE 2 and Group 3
 // are the wire enum AccessControlEntryAuthModeEnum (Mirrors matter.js
 // packages/model/src/standard/elements/access-control.element.ts:159-164 at
-// effbe2151); 0 is no authentication, as matter.js's AuthModeNone
+// 2fc8945be); 0 is no authentication, as matter.js's AuthModeNone
 // (packages/protocol/src/interaction/FabricAccessControl.ts:48-50).
 // AuthModeInternal has no matter.js value: there the local actor is a
 // session without a subject
@@ -95,7 +95,7 @@ const (
 	// the Interaction Model gates, which serve peers, refuse it. It is
 	// matter.js's LocalActorSession, which carries no subject and bypasses
 	// access control (packages/protocol/src/action/server/AccessControl.ts:203-209
-	// at effbe2151), and connectedhomeip's kInternalDeviceAccess
+	// at 2fc8945be), and connectedhomeip's kInternalDeviceAccess
 	// (src/access/AuthMode.h:28-35 at 043d5633).
 	//
 	// It is no wire value: 0xFF is the top of the enum's eight bits, the

@@ -40,7 +40,7 @@ import (
 // applyUpdates write it). A late echo of a value written earlier is
 // therefore stored and then overwritten by the next step. matter.js also
 // finishes a transition when an external write equals its target
-// (Transitions.ts:926-957 #instrumentProperty at effbe2151); that is not mirrored,
+// (Transitions.ts:926-957 #instrumentProperty at 2fc8945be); that is not mirrored,
 // because finishing needs the engine lock the writers run under, and Set
 // may be called from inside a writer.
 //
@@ -76,7 +76,7 @@ func (s *ColorControlServer) Set(ctx context.Context, c ccdef.Color) {
 	}
 	// An unchanged value is no change (matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
-	// at effbe2151, #noteIfChanged, skips a deep-equal value on commit).
+	// at 2fc8945be, #noteIfChanged, skips a deep-equal value on commit).
 	if next == prev {
 		s.mu.Unlock()
 		return

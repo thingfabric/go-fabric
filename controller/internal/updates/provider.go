@@ -26,13 +26,13 @@ import (
 // (cluster/core.OTAProvider) — what matter.js's
 // OtaSoftwareUpdateProviderServer asks its SoftwareUpdateManager
 // (packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts
-// at effbe2151): checkUpdateAvailable → updateExistsFor
+// at 2fc8945be): checkUpdateAvailable → updateExistsFor
 // (OtaSoftwareUpdateProviderServer.ts:402-421), the consent
 // hook (OtaSoftwareUpdateProviderServer.ts:390-400) and the
 // update attempts (beginQuery … updateApplied,
 // OtaSoftwareUpdateProviderServer.ts:153-386), which the
 // manager owns under its lock with its queue
-// (SoftwareUpdateManager.ts:1733-2105 at effbe2151).
+// (SoftwareUpdateManager.ts:1733-2105 at 2fc8945be).
 
 // ProviderConfig is what the OTA provider that serves the manager's
 // updates runs with: the ports and hooks of node/'s provider
@@ -105,7 +105,7 @@ var (
 // not.
 //
 // Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:402-421
-// at effbe2151 (checkUpdateAvailable).
+// at 2fc8945be (checkUpdateAvailable).
 func (s providerPorts) QueryImage(ctx context.Context, p mattercore.OTAPeer, req provdef.QueryImageRequest) (mattercore.OTAImage, bool, error) {
 	d, ok := s.m.UpdateExistsFor(ctx, peerOf(p), req)
 	if !ok {
@@ -125,7 +125,7 @@ func (s providerPorts) Open(ctx context.Context, file string) (bdx.Blob, error) 
 
 // RequestConsent implements mattercore.OTAConsent:
 // requestUserConsentForUpdate (OtaSoftwareUpdateProviderServer.ts:390-400
-// at effbe2151), Unknown without a hook.
+// at 2fc8945be), Unknown without a hook.
 func (s providerPorts) RequestConsent(ctx context.Context, p mattercore.OTAPeer, req provdef.QueryImageRequest, img mattercore.OTAImage) (mattercore.OTAConsentState, time.Duration, error) {
 	if s.m.cfg.RequestConsent == nil {
 		return mattercore.OTAConsentUnknown, 0, nil
@@ -139,7 +139,7 @@ func (s providerPorts) RequestConsent(ctx context.Context, p mattercore.OTAPeer,
 }
 
 // BeginQuery implements mattercore.OTAUpdateManager (beginQuery,
-// SoftwareUpdateManager.ts:1733-1741 at effbe2151).
+// SoftwareUpdateManager.ts:1733-1741 at 2fc8945be).
 func (s providerPorts) BeginQuery(_ context.Context, p mattercore.OTAPeer) *mattercore.OTAUpdateAttempt {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -148,7 +148,7 @@ func (s providerPorts) BeginQuery(_ context.Context, p mattercore.OTAPeer) *matt
 }
 
 // EndQuery implements mattercore.OTAUpdateManager (endQuery,
-// SoftwareUpdateManager.ts:1782-1791 at effbe2151).
+// SoftwareUpdateManager.ts:1782-1791 at 2fc8945be).
 func (s providerPorts) EndQuery(_ context.Context, a *mattercore.OTAUpdateAttempt) {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -163,7 +163,7 @@ func (s providerPorts) EndQuery(_ context.Context, a *mattercore.OTAUpdateAttemp
 // session while the node has a queued update, read again after the cancel.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1849-1859, :1887-1895
-// at effbe2151 (admitQuery, the queue's part).
+// at 2fc8945be (admitQuery, the queue's part).
 func (s providerPorts) AdmitQuery(_ context.Context, op mattercore.OTAPeer, sessionID datatype.SessionID, reportedVersion uint32) bool {
 	m := s.m
 	p := peerOf(op)
@@ -218,7 +218,7 @@ func (s providerPorts) MayDelegateConsentTo(_ context.Context, p mattercore.OTAP
 }
 
 // ReportAttemptStatus implements mattercore.OTAUpdateManager
-// (reportAttemptStatus, SoftwareUpdateManager.ts:2022-2035 at effbe2151).
+// (reportAttemptStatus, SoftwareUpdateManager.ts:2022-2035 at 2fc8945be).
 func (s providerPorts) ReportAttemptStatus(_ context.Context, a *mattercore.OTAUpdateAttempt, status mattercore.OTAUpdateStatus, unless ...mattercore.OTAUpdateStatus) bool {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -230,7 +230,7 @@ func (s providerPorts) ReportAttemptStatus(_ context.Context, a *mattercore.OTAU
 }
 
 // OfferUpdate implements mattercore.OTAUpdateManager (offerUpdate,
-// SoftwareUpdateManager.ts:1743-1761 at effbe2151).
+// SoftwareUpdateManager.ts:1743-1761 at 2fc8945be).
 func (s providerPorts) OfferUpdate(_ context.Context, a *mattercore.OTAUpdateAttempt, token []byte, version uint32) bool {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -242,7 +242,7 @@ func (s providerPorts) OfferUpdate(_ context.Context, a *mattercore.OTAUpdateAtt
 // queued version.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1763-1780
-// at effbe2151 (offerAnswered).
+// at 2fc8945be (offerAnswered).
 func (s providerPorts) OfferAnswered(_ context.Context, a *mattercore.OTAUpdateAttempt) {
 	m := s.m
 	m.mu.Lock()
@@ -257,7 +257,7 @@ func (s providerPorts) OfferAnswered(_ context.Context, a *mattercore.OTAUpdateA
 }
 
 // AttemptFor implements mattercore.OTAUpdateManager (attemptFor,
-// SoftwareUpdateManager.ts:1793-1800 at effbe2151).
+// SoftwareUpdateManager.ts:1793-1800 at 2fc8945be).
 func (s providerPorts) AttemptFor(_ context.Context, p mattercore.OTAPeer, token []byte) *mattercore.OTAUpdateAttempt {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -269,7 +269,7 @@ func (s providerPorts) AttemptFor(_ context.Context, p mattercore.OTAPeer, token
 // the queued update linked to the attempt. A scripted Proceed's delay
 // (script.go) arrives in ctx and replaces the provider's.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1937-1959 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1937-1959 at 2fc8945be
 // (applyUpdate).
 func (s providerPorts) ApplyUpdate(ctx context.Context, p mattercore.OTAPeer, token []byte, newVersion uint32, applyDelay time.Duration) bool {
 	m := s.m
@@ -293,7 +293,7 @@ func (s providerPorts) ApplyUpdate(ctx context.Context, p mattercore.OTAPeer, to
 }
 
 // UpdateApplied implements mattercore.OTAUpdateManager (updateApplied,
-// SoftwareUpdateManager.ts:1974-1984 at effbe2151).
+// SoftwareUpdateManager.ts:1974-1984 at 2fc8945be).
 func (s providerPorts) UpdateApplied(_ context.Context, p mattercore.OTAPeer, token []byte, softwareVersion uint32) {
 	s.m.mu.Lock()
 	defer s.m.unlock()
@@ -302,7 +302,7 @@ func (s providerPorts) UpdateApplied(_ context.Context, p mattercore.OTAPeer, to
 
 // BDXTransferOptionsFor implements mattercore.OTAUpdateManager: the
 // options [Manager.TransferOptionsFor] names (bdxTransferOptionsFor,
-// SoftwareUpdateManager.ts:1526-1536 at effbe2151).
+// SoftwareUpdateManager.ts:1526-1536 at 2fc8945be).
 func (s providerPorts) BDXTransferOptionsFor(_ context.Context, p mattercore.OTAPeer) bdx.ScopeConfig {
 	o := s.m.TransferOptionsFor(peerOf(p))
 	out := bdx.ScopeConfig{AdditionalMrpDelay: o.AdditionalMrpDelay}

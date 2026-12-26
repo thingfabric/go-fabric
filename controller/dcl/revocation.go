@@ -37,7 +37,7 @@ import (
 
 // The CRL revocation check of DclCertificateService.isRevoked
 // (DclCertificateService.ts:709-748) and its lazy, hour-long cache
-// (DclCertificateService.ts:317, DclCertificateService.ts:362-367,
+// (DclCertificateService.ts:390, DclCertificateService.ts:362-367,
 // DclCertificateService.ts:1548-1862), Matter Core §6.2.4.1.
 
 // revocationCacheExpiry is the cache's expiration, Hours(1)
@@ -50,7 +50,7 @@ import (
 const revocationCacheExpiry = time.Hour
 
 // revocationTimeout bounds each request of a revocation lookup, Seconds(3)
-// (DclCertificateService.ts:1550).
+// (DclCertificateService.ts:1666).
 const revocationTimeout = 3 * time.Second
 
 // maxConcurrentCRLDownloads bounds the CRL downloads one lookup holds
@@ -58,7 +58,7 @@ const revocationTimeout = 3 * time.Second
 // lists an issuer's distribution points without a bound of its own, and
 // each download costs a connection and up to maxCRLSize. matter.js starts
 // them all at once (Promise.allSettled over crlPoints,
-// DclCertificateService.ts:1587-1593 at effbe2151) under no total bound.
+// DclCertificateService.ts:1708-1714 at 2fc8945be) under no total bound.
 // A lookup the bound cuts short is incomplete: not cached, its CRLs that
 // did arrive still count.
 const (
@@ -90,7 +90,7 @@ func (s serialSet) has(serial []byte) bool {
 }
 
 // revocationEntry is DclCertificateService.RevocationEntry
-// (DclCertificateService.ts:2234-2237): one authority's revoked serials
+// (DclCertificateService.ts:2543-2546): one authority's revoked serials
 // and the DER of its Name: nil for an installed entry that
 // names no issuer, empty for one that states a blank name.
 type revocationEntry struct {
@@ -99,7 +99,7 @@ type revocationEntry struct {
 }
 
 // lists reports whether the entry is for the issuer and names the serial
-// (matchRevocation, DclCertificateService.ts:229-247 at effbe2151). With no name
+// (matchRevocation, DclCertificateService.ts:282-300 at 2fc8945be). With no name
 // stated on one side, nil, the issuer is not compared. What is stated and is no
 // Name, a blank one among them, is no other's.
 func (e *revocationEntry) lists(serial, issuer []byte) bool {
@@ -176,7 +176,7 @@ type revocationCache struct {
 	mu       sync.Mutex
 	values   map[string]*cachedLookup
 	inflight map[string]*inflightLookup
-	// installed is #installedRevocations (DclCertificateService.ts:319-320):
+	// installed is #installedRevocations (DclCertificateService.ts:392-393):
 	// revocation information supplied out of band, by normalized AKID, for
 	// the life of the store and never persisted.
 	installed map[string][]revocationEntry
@@ -252,8 +252,8 @@ func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial, issuer [
 		return false, err
 	}
 	// The lookup was cut short by Close, so its false means nothing.
-	// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:714-717
-	// at effbe2151.
+	// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:795-798
+	// at 2fc8945be.
 	if s.isClosed() {
 		return false, ErrStoreClosed
 	}
@@ -265,7 +265,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	id := hexUpper(akid)
 	// An installed set answers first, offline too; it can only add
 	// revocations. Mirrors matter.js
-	// packages/protocol/src/dcl/DclCertificateService.ts:726-728 at effbe2151.
+	// packages/protocol/src/dcl/DclCertificateService.ts:807-809 at 2fc8945be.
 	if c.installedLists(id, serialValue(serial), issuer) {
 		return true, nil
 	}
@@ -437,14 +437,14 @@ func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.Revo
 // the vendor's statement and must not raise the bound.
 const maxCRLSize = 1 << 20
 
-// downloadCRL fetches dataUrl (DclCertificateService.ts:1639-1647 at
-// effbe2151): a client error is a rejection; statuses of 500 and above, 408
+// downloadCRL fetches dataUrl (DclCertificateService.ts:1828-1836 at
+// 2fc8945be): a client error is a rejection; statuses of 500 and above, 408
 // and 429 are transient. The point's URL may be http or https: matter.js
-// fetches it without a scheme check (DclCertificateService.ts:1639-1641), and
+// fetches it without a scheme check (DclCertificateService.ts:1828-1830), and
 // the schema text it carries allows both schemes for the URL
 // (Core §11.23.11.8;
 // packages/types/src/dcl/device-attestation-revocation.ts:98-101 at
-// effbe2151); either way the destination is guarded
+// 2fc8945be); either way the destination is guarded
 // ([dcl.Client].AllowPrivateDestinations) and the CRL is authenticated by its
 // signature. The body is read up to the point's DataFileSize plus one byte — a
 // longer body then fails processRevocationPoint's size check — and, without a
@@ -569,7 +569,7 @@ func verifyCRLSignature(signer *x509.Certificate, tbs, algorithm, value []byte) 
 	return nil
 }
 
-// anchorCRLSigner is #anchorCrlSigner (DclCertificateService.ts:1746-1828):
+// anchorCRLSigner is #anchorCrlSigner (DclCertificateService.ts:2066-2148):
 // who signs the CRL of a distribution point, and for which authority (Matter
 // Core §6.2.4.1 steps 2-5 and 9, §11.23.11.6).
 func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, error) {
@@ -579,8 +579,8 @@ func (c *revocationCache) anchorCRLSigner(p dcl.RevocationPoint) (crlAuthority, 
 	// PAI that signs for itself. A signer of a PAA entry, or one with a
 	// delegator, may be a delegate, which is no CA: it needs its key usage
 	// and key identifiers alone, and without basic constraints it reads as no
-	// CA (acceptProfileViolation, DclCertificateService.ts:1749-1756 at
-	// effbe2151).
+	// CA (acceptProfileViolation, DclCertificateService.ts:2069-2076 at
+	// 2fc8945be).
 	var delegator *attestcert.Cert
 	if p.CRLSignerDelegator != "" {
 		der, err := pemToDER(p.CRLSignerDelegator)
@@ -652,7 +652,7 @@ func checkSignerForm(p dcl.RevocationPoint, signer, delegator *attestcert.Cert, 
 }
 
 // crlAuthorityOf finds whose certificates the CRL may revoke (§6.2.4.1 steps 5
-// and 9; DclCertificateService.ts:1787-1820). A PAA signing for itself must be
+// and 9; DclCertificateService.ts:2107-2140). A PAA signing for itself must be
 // the approved one byte for byte.
 func (c *revocationCache) crlAuthorityOf(p dcl.RevocationPoint, signer *attestcert.Cert, signerDER []byte, delegator *attestcert.Cert, selfSigned bool) (*attestcert.Cert, error) {
 	switch {
@@ -716,13 +716,13 @@ func idText(id *datatype.VendorID) string {
 	return strconv.FormatUint(uint64(*id), 10)
 }
 
-// signsItself is #signsItself (DclCertificateService.ts:1831-1838).
+// signsItself is #signsItself (DclCertificateService.ts:2151-2158).
 func signsItself(c *attestcert.Cert) bool {
 	key, err := attestation.P256Key(c.X509)
 	return err == nil && attestation.VerifySignedBy(c.X509, key) == nil
 }
 
-// trustedPAADER is #trustedPaaDer (DclCertificateService.ts:1840-1846): the
+// trustedPAADER is #trustedPaaDer (DclCertificateService.ts:2160-2166): the
 // stored PAA with that key identifier, test PAAs honoured; an entry of another
 // kind is a rejection, an absent one an error.
 func (c *revocationCache) trustedPAADER(skid string) ([]byte, error) {
@@ -738,7 +738,7 @@ func (c *revocationCache) trustedPAADER(skid string) ([]byte, error) {
 
 // assertIssuedBy rejects a pair of certificates that does not chain: by key
 // usage, by name or by signature (#assertIssuedBy,
-// DclCertificateService.ts:1849-1862).
+// DclCertificateService.ts:2169-2182).
 func assertIssuedBy(subject, issuer *attestcert.Cert) error {
 	// RFC 5280 §6.1.4(n).
 	if issuer.X509.KeyUsage&x509.KeyUsageCertSign == 0 {
@@ -759,12 +759,12 @@ func assertIssuedBy(subject, issuer *attestcert.Cert) error {
 
 // Revocations of the host's own: matter.js's installRevocations and
 // installedRevocations
-// (packages/protocol/src/dcl/DclCertificateService.ts:648-695) and
-// parseRevocationSet (DclCertificateService.ts:1864-1897).
+// (packages/protocol/src/dcl/DclCertificateService.ts:725-772) and
+// parseRevocationSet (DclCertificateService.ts:2184-2217).
 
 // RevocationSetEntry is what InstallRevocations takes per authority
 // (DclCertificateService.RevocationSetEntry,
-// DclCertificateService.ts:2191-2203).
+// DclCertificateService.ts:2500-2512).
 type RevocationSetEntry struct {
 	// IssuerSubjectKeyID names the authority; colons between the bytes are
 	// allowed.
@@ -777,7 +777,7 @@ type RevocationSetEntry struct {
 }
 
 // InstalledRevocation is DclCertificateService.InstalledRevocation
-// (DclCertificateService.ts:2228-2231), as
+// (DclCertificateService.ts:2537-2540), as
 // [CertificateStore.InstalledRevocations] reports it.
 type InstalledRevocation struct {
 	// Serials are the revoked serial numbers, big-endian without leading zero
@@ -793,7 +793,7 @@ type InstalledRevocation struct {
 var ErrInvalidRevocationSet = errors.New("dcl: invalid revocation set")
 
 // ErrStoreClosed is IsRevoked's answer on a store that is closing or
-// closed — matter.js's ClosedError (DclCertificateService.ts:706-710) — and
+// closed — matter.js's ClosedError (DclCertificateService.ts:787-791) — and
 // that of a [CertificateStore.Update] Close cut short.
 var ErrStoreClosed = errors.New("dcl: certificate store closed")
 
@@ -803,7 +803,7 @@ func revocationSetErrorf(format string, args ...any) error {
 
 // serialValue is a serial number without its leading zero bytes, one zero byte
 // for zero, so a certificate's DER INTEGER content (00E1…) and a set's number
-// (E1…) agree (canonicalSerial, DclCertificateService.ts:292-296).
+// (E1…) agree (canonicalSerial, DclCertificateService.ts:345-349).
 func serialValue(serial []byte) []byte {
 	if v := bytes.TrimLeft(serial, "\x00"); len(v) > 0 {
 		return v
@@ -811,7 +811,7 @@ func serialValue(serial []byte) []byte {
 	return []byte{0}
 }
 
-// statedHex is statedHex (DclCertificateService.ts:82-90): a field without
+// statedHex is statedHex (DclCertificateService.ts:83-91): a field without
 // colons, refused unless it is a non-empty, even number of hex digits.
 func statedHex(value, field string, index int) ([]byte, error) {
 	stated := strings.ReplaceAll(value, ":", "")
@@ -823,7 +823,7 @@ func statedHex(value, field string, index int) ([]byte, error) {
 }
 
 // statedIssuerName is statedIssuerName and issuerDnOf
-// (DclCertificateService.ts:105-135): the Name DER an entry states as base64,
+// (DclCertificateService.ts:106-136): the Name DER an entry states as base64,
 // nil when it states none, empty when it states only whitespace.
 func statedIssuerName(value string, index int) ([]byte, error) {
 	if value == "" {
@@ -854,7 +854,7 @@ func forgivingBase64(s string) ([]byte, error) {
 
 // InstallRevocations makes isRevoked answer true for the serials of entries,
 // before it asks the ledger (installRevocations,
-// DclCertificateService.ts:648-681). It is for a host with a source of its
+// DclCertificateService.ts:725-758). It is for a host with a source of its
 // own, which it has to trust: nothing here is signed. Entries live in memory,
 // until the store closes; a host installs them again at each start. All or
 // none are installed; an entry already there changes nothing. IssuerName is
@@ -913,7 +913,7 @@ func (s *CertificateStore) InstallRevocations(entries []RevocationSetEntry) erro
 
 // InstalledRevocations returns a copy of what InstallRevocations holds, the
 // serial numbers by the key identifier of their authority
-// (installedRevocations, DclCertificateService.ts:688-695).
+// (installedRevocations, DclCertificateService.ts:765-772).
 func (s *CertificateStore) InstalledRevocations() map[string][]InstalledRevocation {
 	c := s.revocations
 	c.mu.Lock()
@@ -942,7 +942,7 @@ func (c *revocationCache) installedLists(akid string, serial, issuer []byte) boo
 // ParseRevocationSet reads the JSON of connectedhomeip's
 // generate_revocation_set.py for InstallRevocations: a host that runs the
 // script itself needs no ledger for revocations (parseRevocationSet,
-// DclCertificateService.ts:1870-1897). Members it has no use for do no harm;
+// DclCertificateService.ts:2190-2217). Members it has no use for do no harm;
 // member names must match in case.
 func ParseRevocationSet(data []byte) ([]RevocationSetEntry, error) {
 	if !json.Valid(data) {

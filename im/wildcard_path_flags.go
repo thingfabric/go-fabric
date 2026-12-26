@@ -72,7 +72,7 @@ type ElementQualities interface {
 // (:404-406), and the flags each level carries from
 // packages/node/src/node/integration/ProtocolService.ts:249 (endpoint 0),
 // :429-432 (Diagnostics cluster, custom cluster) and :475-500 (the global
-// lists, custom, Fixed and Changes Omitted attributes), all at effbe2151.
+// lists, custom, Fixed and Changes Omitted attributes), all at 2fc8945be.
 func ApplyWildcardPathFlags(ctx context.Context, d Dispatcher, subject contract.Subject, path ConcreteAttributePath, results []ReadResult) []ReadResult {
 	filter := wildcardFilterOf(ctx, d, subject, path)
 	if filter.flags == 0 {
@@ -146,7 +146,7 @@ type wildcardSkip struct {
 
 // wildcardSkips are the classes of the flags. The global attributes' flag means
 // the three lists, not FeatureMap and ClusterRevision, as matter.js gives it
-// (packages/node/src/node/integration/ProtocolService.ts:477-486 at effbe2151).
+// (packages/node/src/node/integration/ProtocolService.ts:477-486 at 2fc8945be).
 var wildcardSkips = []wildcardSkip{
 	{WildcardSkipRootNode, func(_ ElementQualities, p ConcreteAttributePath) bool { return p.Endpoint == 0 }},
 	{WildcardSkipGlobalAttributes, func(_ ElementQualities, p ConcreteAttributePath) bool {

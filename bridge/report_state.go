@@ -22,7 +22,7 @@ import (
 // nothing is left to release.
 //
 // matter.js keeps the same as fields of its ServerSubscription
-// (packages/node/src/node/server/ServerSubscription.ts:129-162 at effbe2151).
+// (packages/node/src/node/server/ServerSubscription.ts:129-162 at 2fc8945be).
 type reportState struct {
 	b *Bridge
 	// m is the manager that admitted the subscription.
@@ -112,7 +112,7 @@ func (s *reportState) live() (target subTarget, ok bool) {
 // the one that follows last finds the last session, not the one it moved sub
 // onto. The count starts at zero because it measures one session's
 // reachability (matter.js
-// packages/node/src/node/server/ServerSubscription.ts:830-831 at effbe2151).
+// packages/node/src/node/server/ServerSubscription.ts:830-831 at 2fc8945be).
 func (s *reportState) follow(sub *subscription.Subscription) bool {
 	if s == nil {
 		return false
@@ -131,7 +131,7 @@ func (s *reportState) follow(sub *subscription.Subscription) bool {
 // left reports whether the reports have moved off sessionID, the session one of
 // them went out on, since it was sent: a failure there says nothing about the
 // session the subscription reports on now. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:569-577 at effbe2151
+// packages/node/src/node/server/ServerSubscription.ts:569-577 at 2fc8945be
 // (sentOn !== this.session).
 func (s *reportState) left(sessionID datatype.SessionID) bool {
 	s.mu.Lock()
@@ -235,10 +235,10 @@ func (s *reportState) leaveExchangeLocked() {
 // no announced service left and starts none either; a refused flush starts none
 // ([Bridge.closeRefusedFlush]).
 //
-// Mirrors matter.js at effbe2151: a terminated subscription is forgotten, one
+// Mirrors matter.js at 2fc8945be: a terminated subscription is forgotten, one
 // closed with its session stays recorded for the re-establishment after a
 // restart (SubscriptionsServer.ts:168-187), and a terminated one's fabric is
-// advertised again (packages/protocol/src/protocol/DeviceAdvertiser.ts:174-179:
+// advertised again (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
 // #advertiseFabric(session.fabric, "reconnect"), whose Advertiser.advertise
 // starts the fabric's advertisement, Advertiser.ts:32-43, without resetting a
 // running schedule, Advertisement.ts:78-91).

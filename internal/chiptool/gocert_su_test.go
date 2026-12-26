@@ -84,7 +84,7 @@ func otaTestPayload(size int) []byte {
 // itself, the answers a case scripts per requestor, and the
 // record of what the provider answered and what its BDX transfers carried
 // — matter.js's RecordingOtaProviderServer and OtaExchangeRecording
-// (InProcessControllerAdapter.ts:632-942 at effbe2151).
+// (InProcessControllerAdapter.ts:632-942 at 2fc8945be).
 type otaTH struct {
 	th       *goTH
 	ctrl     *gocontroller.Controller
@@ -402,7 +402,7 @@ func (o *otaTH) identity(n *client.Node) (otaIdentity, error) {
 // and waits for the transfer, the apply decision and the notification —
 // serveOtaUpdate and #serveStagedImage (InProcessControllerAdapter.ts:
 // 2035-2145), stageOtaImage (:1022-1065) and #runOtaTransfer (:2205-2290
-// at effbe2151).
+// at 2fc8945be).
 func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*otaServed, error) {
 	id, err := o.identity(n)
 	if err != nil {
@@ -451,7 +451,7 @@ func (o *otaTH) serve(n *client.Node, p exchange.PeerAddress, opts serveOpts) (*
 	})
 	if !done || t == nil {
 		// The queued update would stay, and keep a later one from starting
-		// (InProcessControllerAdapter.ts:2261-2288 at effbe2151): the consent
+		// (InProcessControllerAdapter.ts:2261-2288 at 2fc8945be): the consent
 		// goes.
 		mgr.RemoveConsent(p, version)
 		if t == nil {

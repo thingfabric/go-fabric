@@ -288,7 +288,7 @@ var ports = map[string]portSet{
 			"OnOff reflects what the device did. matter.js has no counterpart — it",
 			"couples On/Off and the transition in one transaction against local",
 			"state (LevelControlServer.ts:611-645 transition, :703-716",
-			"#turnOnForLevel at effbe2151) — so the interface is a bridged host's",
+			"#turnOnForLevel at 2fc8945be) — so the interface is a bridged host's",
 			"affordance; a device without it gets both in Ramp. A",
 			"[NativeMover] still takes Move and",
 			"MoveWithOnOff.",

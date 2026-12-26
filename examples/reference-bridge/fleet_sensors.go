@@ -47,7 +47,7 @@ import (
 // reading reaches the cluster through the device's typed Set, which
 // reports it — a matter.js host setting the measurement behavior's state
 // (packages/node/src/endpoint/Endpoint.ts:329-345, setStateOf, at
-// effbe2151). The cluster's units are the host's to convert to; the helpers
+// 2fc8945be). The cluster's units are the host's to convert to; the helpers
 // below convert as the module's measurement servers do for a host that hands
 // over a live reading instead (cluster/measurement).
 
@@ -393,7 +393,7 @@ func (b *demoButton) simulateMultiPress(ctx context.Context, position uint8, n i
 
 // simulateIdle returns the button to its idle position, then resets the
 // server's press state. Mirrors matter.js support/chip-testing/src/
-// AllClustersTestInstance.ts:188-194 at effbe2151 (simulateSwitchIdle).
+// AllClustersTestInstance.ts:188-194 at 2fc8945be (simulateSwitchIdle).
 func (b *demoButton) simulateIdle(ctx context.Context) error {
 	if err := b.execute(ctx, nil, []switchAction{{position: 0}}); err != nil {
 		return err

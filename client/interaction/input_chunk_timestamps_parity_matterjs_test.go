@@ -4,7 +4,7 @@
 package interaction
 
 // A port of the "resolved timestamps" describe matter.js #4832 added to
-// packages/protocol/test/action/client/InputChunkTest.ts at effbe2151
+// packages/protocol/test/action/client/InputChunkTest.ts at 2fc8945be
 // (InputChunkTest.ts:721-848): a delta timestamp counts from its predecessor
 // within one ReportData, and only when both are on one clock
 // (InputChunk.ts:368-415 EventTimestampChain); the next message starts
@@ -148,7 +148,7 @@ func TestInputChunkResolvedTimestampsParity(t *testing.T) {
 
 // TestInputChunkTimestampsSkipEmptyEntry: an EventReportIB with neither
 // data nor a status is skipped without touching the chain, as matter.js
-// yields nothing for it (InputChunk.ts:350-360 at effbe2151).
+// yields nothing for it (InputChunk.ts:350-360 at 2fc8945be).
 func TestInputChunkTimestampsSkipEmptyEntry(t *testing.T) {
 	t.Parallel()
 	p := icEventPath(0, icBasic, icStartUp)

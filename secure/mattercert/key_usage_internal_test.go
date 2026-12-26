@@ -41,7 +41,7 @@ func TestKeyUsageDER(t *testing.T) {
 // TestDERKeyUsageWithoutBits: a key usage whose BIT STRING has no octet is a
 // missing extension, one with an octet and no bit set is a key usage without a
 // flag (packages/protocol/src/certificate/kinds/Certificate.ts:515-535 and
-// Certificate.ts:589-593 at effbe2151).
+// Certificate.ts:589-593 at 2fc8945be).
 func TestDERKeyUsageWithoutBits(t *testing.T) {
 	t.Parallel()
 	id := bytes.Repeat([]byte{1}, 20)

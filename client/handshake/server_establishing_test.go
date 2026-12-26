@@ -33,7 +33,7 @@ func isSuccess(d []byte) bool {
 // TestCASEServerResponderSessionEstablishing: the CASE responder's session
 // is registered establishing and established when its Success first went
 // out (full handshake) or the initiator's Success arrived (resumption) —
-// matter.js CaseServer.ts:186-220, :317-367 at effbe2151.
+// matter.js CaseServer.ts:186-220, :317-367 at 2fc8945be.
 func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 	t.Parallel()
 	t.Run("is listed but not handed over while the Success goes out", func(t *testing.T) {
@@ -41,7 +41,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// SessionsFor (routing, peer loss, close) sees the session while
 		// it establishes; OnSession, which feeds the peer set — the
 		// established view — runs only after the establishment
-		// (SessionManager.ts:702-705, PeerSet.ts:104-110 at effbe2151).
+		// (SessionManager.ts:710-713, PeerSet.ts:104-110 at 2fc8945be).
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
@@ -68,8 +68,8 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		t.Parallel()
 		// The session joins the established view — where the peer set
 		// adopts it — on its established event, at the Success's first
-		// transmission (CaseServer.ts:341, SessionManager.ts:1274-1280,
-		// PeerSet.ts:104-110 at effbe2151). The node's acknowledgements are
+		// transmission (CaseServer.ts:341, SessionManager.ts:1282-1288,
+		// PeerSet.ts:104-110 at 2fc8945be). The node's acknowledgements are
 		// lost, so the responder retransmits its Success: at the retransmission
 		// the session is handed over, while the send still waits for the
 		// acknowledgement.
@@ -107,7 +107,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// The initiator may be using the session already when the
 		// acknowledgement of our Success stays out: it is not closed for that
 		// (packages/protocol/src/session/case/CaseServer.ts:342-353 at
-		// effbe2151). The send fails in its ack wait: the node's
+		// 2fc8945be). The send fails in its ack wait: the node's
 		// acknowledgements are lost and the responder is closed, which ends the
 		// wait.
 		r := newResponderRig(t)
@@ -186,7 +186,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		// initiator's Success: the session is never established, not
 		// handed over, its record not moved, and the handshake answered
 		// with InvalidParam — CaseServer.ts:213-220, :377-386, :84-96 at
-		// effbe2151 with Fabric.ts:493-497.
+		// 2fc8945be with Fabric.ts:493-497.
 		r := newResponderRig(t)
 		ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 		defer cancel()
@@ -196,7 +196,7 @@ func TestCASEServerResponderSessionEstablishing(t *testing.T) {
 		first := r.accepted(t)
 		// The session is handed over at its Success's first transmission,
 		// before the responder saves its record (CaseServer.ts:341, :367 at
-		// effbe2151): the record's id is read off the initiator's, which it
+		// 2fc8945be): the record's id is read off the initiator's, which it
 		// saved on that Success, before its CASE returned.
 		before, ok, _ := r.nodeStore.FindResumptionRecord(context.Background(), exchange.PeerAddress{FabricIndex: 3, NodeID: controllerNodeID})
 		if !ok {

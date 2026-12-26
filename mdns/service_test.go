@@ -592,7 +592,7 @@ func hasTXTKey(svc mdns.Service, key string) bool {
 // TXT record never carries `SII=0` or `SAI=0`, the MRP retry intervals of
 // Matter §4.3.4; an interval left zero goes out at its default, 500 ms idle
 // and 300 ms active, as matter.js has them (SessionIntervals.defaults,
-// packages/protocol/src/session/SessionIntervals.ts:45-49 at effbe2151).
+// packages/protocol/src/session/SessionIntervals.ts:45-49 at 2fc8945be).
 func TestBuildOperationalService_SII_SAI_Floor(t *testing.T) {
 	t.Parallel()
 	cfg := operationalCfg()
@@ -673,7 +673,7 @@ func TestBuildCommissionableService_RotatingID_Empty_NoRI(t *testing.T) {
 
 // TestBuildCommissionableService_ICD_Emitted verifies that a non-nil ICD
 // pointer emits the `ICD` TXT key.
-// Mirrors matter.js MdnsAdvertisement.ts:218 at effbe2151.
+// Mirrors matter.js MdnsAdvertisement.ts:218 at 2fc8945be.
 func TestBuildCommissionableService_ICD_Emitted(t *testing.T) {
 	t.Parallel()
 	cfg := commissionableCfg()

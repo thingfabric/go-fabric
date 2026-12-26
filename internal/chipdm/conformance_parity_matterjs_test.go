@@ -6,7 +6,7 @@ package chipdm
 import "testing"
 
 // TestConformanceTextParityMatterJS mirrors TEST_DEFINITIONS and
-// TEST_DEFINITIONS2, ConformanceTest.ts:20-87 at effbe2151, each text with
+// TEST_DEFINITIONS2, ConformanceTest.ts:20-87 at 2fc8945be, each text with
 // testOne's "parses" and "serializes" (testOne, ConformanceTest.ts:89-100):
 // every text of the two lists, parsed by the module's conformance parser
 // (the one the CHIP data model cross-check reads the snapshot's device-type
@@ -49,7 +49,7 @@ func TestConformanceTextParityMatterJS(t *testing.T) {
 }
 
 // TestConformanceInvalidParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:106-155 at effbe2151: a
+// packages/model/test/aspects/ConformanceTest.ts:106-155 at 2fc8945be: a
 // text that is not conformance, a range-form choice, mixed choice
 // modifiers and partial optionality are refused. matter.js records the
 // error and keeps the "CC" of "[AA] & BB, CC"; the module's parser refuses
@@ -64,7 +64,7 @@ func TestConformanceInvalidParityMatterJS(t *testing.T) {
 }
 
 // TestConformanceRevisionParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:676-698 at effbe2151:
+// packages/model/test/aspects/ConformanceTest.ts:676-698 at 2fc8945be:
 // "Rev >= vN" is one revision node, "[Rev >= vN]" an optional group of it,
 // "Rev >= vN, [Rev >= vM]" a list, each serialized with its "v".
 func TestConformanceRevisionParityMatterJS(t *testing.T) {
@@ -78,7 +78,7 @@ func TestConformanceRevisionParityMatterJS(t *testing.T) {
 }
 
 // TestConformancePrecedenceParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:339-398 at effbe2151
+// packages/model/test/aspects/ConformanceTest.ts:339-398 at 2fc8945be
 // (describe "operator precedence") and :180-182 ("Z.Foo" a qualified
 // name): == binds tighter than |, a comparison tighter than ==, and a
 // range check is the & of two comparisons. matter.js reports "Z.Foo" as
@@ -111,7 +111,7 @@ func TestConformancePrecedenceParityMatterJS(t *testing.T) {
 }
 
 // TestConformanceSecondOrIsRefused: matter.js reads the first " or " as "|"
-// (Conformance.ts:554 at effbe2151) and that one only; the module's parser
+// (Conformance.ts:554 at 2fc8945be) and that one only; the module's parser
 // does the same, and a second "or" is an error instead of a name that makes
 // the text an otherwise list.
 func TestConformanceSecondOrIsRefused(t *testing.T) {

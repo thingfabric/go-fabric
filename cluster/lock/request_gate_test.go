@@ -62,7 +62,7 @@ func TestRefusedRequestNeverReachesTheHostHandler(t *testing.T) {
 // GetWeekDaySchedule, GetYearDaySchedule, GetHolidaySchedule,
 // ClearCredential and GetCredentialStatus answer a validation error with
 // INVALID_COMMAND too ("getWeekDaySchedule" to "getCredentialStatus",
-// DoorLockServer.ts:1509-1513 at effbe2151): a CredentialType
+// DoorLockServer.ts:1509-1513 at 2fc8945be): a CredentialType
 // the enum does not define and a request without fields (validated as {},
 // validateCommandPayload, ProtocolService.ts:617-618) are refused before
 // the host's handler runs.

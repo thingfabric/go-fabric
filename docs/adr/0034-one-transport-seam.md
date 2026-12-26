@@ -69,8 +69,8 @@ bare `uint16` and `uint32` side by side in one signature — the bridge's
    the two facades' names, are aliases of it, and the bridge names it
    directly. The active threshold is
    bounded at 65535 ms as matter.js bounds it (`:63`;
-   `session/SessionManager.ts:63-69`); the idle and active intervals are
-   unbounded there (`:59-62`). The module's own refusals — a negative
+   `session/SessionManager.ts:71-77`); the idle and active intervals are
+   unbounded there (`:67-70`). The module's own refusals — a negative
    value, one that is not whole milliseconds, one over `uint32` — say so.
 4. **One resolver.** `mdns.OperationalResolver` and its retry loop are
    gone. `client/discovery.Names.ResolveOperational` implements the

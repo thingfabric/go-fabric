@@ -3,7 +3,7 @@
 
 // ZoneManagement: a port of matter.js
 // packages/node/test/behaviors/zone-management/ZoneManagementServerTest.ts
-// at effbe2151, by meaning. Its 46 `it` cases (67 with the polygon table,
+// at 2fc8945be, by meaning. Its 46 `it` cases (67 with the polygon table,
 // the refused updates, the durations and the sensitivities expanded) are
 // the subtests below, named as the `it`s. matter.js's MockEndpoint with
 // UserZoneServer.set(ATTRIBUTES) (:87-117) is camera.NewZones with the
@@ -626,7 +626,7 @@ func TestParityMatterJS_ZoneManagementServerTestInteraction(t *testing.T) {
 // TestZonesLastZoneIDNilContinuesAfterTheHighest is the host that kept the
 // zones but not LastZoneID (ZonesConfig.LastZoneID nil): the server continues
 // after the highest ID in use, as matter.js before its first assignment
-// (ZoneManagementServer.ts:245 at effbe2151) — so the ID of a removed highest
+// (ZoneManagementServer.ts:245 at 2fc8945be) — so the ID of a removed highest
 // zone comes back, which LastZoneID set prevents.
 func TestZonesLastZoneIDNilContinuesAfterTheHighest(t *testing.T) {
 	z, _ := createEndpoint(t)
@@ -640,7 +640,7 @@ func TestZonesLastZoneIDNilContinuesAfterTheHighest(t *testing.T) {
 
 // TestZonesRefusedCreateKeepsTheLastID: a create the port refuses does not
 // advance the ID sequence, also after IDs were assigned (matter.js
-// ZoneManagementServer.ts:61-63 at effbe2151: the state super wrote is
+// ZoneManagementServer.ts:61-63 at 2fc8945be: the state super wrote is
 // discarded).
 func TestZonesRefusedCreateKeepsTheLastID(t *testing.T) {
 	z, m := createEndpoint(t)
@@ -669,7 +669,7 @@ func (k keepingZones) LastZoneID() (uint16, bool) { return k.last, k.known }
 
 // TestZonesLastZoneIDFromThePort: a server whose ZonesConfig carries no
 // LastZoneID takes the port's and continues after it, as matter.js after a
-// restart (ZoneManagementServerTest.ts:272-292 at effbe2151); an explicit
+// restart (ZoneManagementServerTest.ts:272-292 at 2fc8945be); an explicit
 // LastZoneID wins over the port's; a port that knows none continues after the
 // highest ID in use.
 func TestZonesLastZoneIDFromThePort(t *testing.T) {

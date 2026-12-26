@@ -18,7 +18,7 @@ import (
 // addresses, and may be two nodes. matter.js identifies an address the same
 // way, by its text with the zone
 // (packages/general/src/net/ServerAddress.ts:98-103, :131-134 at
-// effbe2151). The zone names an interface, and the two sources of an
+// 2fc8945be). The zone names an interface, and the two sources of an
 // address have to name it alike: discovery takes the name of the interface
 // a record arrived on (in matter.js
 // packages/general/src/net/dns-sd/IpService.ts:392-404, the name from

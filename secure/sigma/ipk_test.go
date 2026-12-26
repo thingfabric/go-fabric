@@ -22,7 +22,7 @@ func mustHex(t *testing.T, s string) []byte {
 }
 
 // The group-key derivation vector matter.js asserts on in
-// packages/nodejs/test/crypto/NodeJsCryptoTest.ts:164-172 at effbe2151
+// packages/nodejs/test/crypto/NodeJsCryptoTest.ts:164-172 at 2fc8945be
 // ("validate group key derivation"): createHkdfKey(ikm, salt, "GroupKey v1.0") with the
 // default 16-byte length. connectedhomeip publishes the vector in
 // src/crypto/tests/TestChipCryptoPAL.cpp:3756-3761 at 043d5633.

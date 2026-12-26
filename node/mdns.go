@@ -103,7 +103,7 @@ type MDNSService = mdns.Service
 // service — the subtype PTRs a `_L<discriminator>._sub` browse asks for
 // included — and binds its sockets on the first Publish, so New starts nothing.
 //
-// Mirrors matter.js packages/node/src/behavior/system/network/NetworkServer.ts:207-209
+// Mirrors matter.js packages/node/src/behavior/system/network/NetworkServer.ts:213-215
 // (discoveryCapabilities defaults to onIpNetwork) and
 // packages/node/src/node/server/ServerEnvironment.ts:155 with
 // ServerNetworkRuntime.ts:88-97: a ServerNode loads the MdnsService and

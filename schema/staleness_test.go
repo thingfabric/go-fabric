@@ -63,7 +63,7 @@ var (
 
 // parseLiveClusterRevisions reads every *.element.ts in dir and returns the
 // live ClusterRevision default per cluster ID. Type-inheriting clusters that
-// declare no inline ClusterRevision (at effbe2151 the concentration
+// declare no inline ClusterRevision (at 2fc8945be the concentration
 // measurement and resource monitoring clusters and UserLabel) are skipped:
 // their revision cannot be read from the element source, so the diff covers
 // the clusters that state one.

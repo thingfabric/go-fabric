@@ -66,7 +66,7 @@ type ServerConfig struct {
 // endpoints of its own — matter.js's one InteractionServer on a node that
 // is also a controller. There Peers installs a ClientSubscriptionHandler
 // through the server's clientHandler setter (Peers.ts:594-595,
-// InteractionServer.ts:302-304 at effbe2151). Its onNewExchange hands a
+// InteractionServer.ts:302-304 at 2fc8945be). Its onNewExchange hands a
 // first ReportData to that client handler when one is installed and
 // keeps every other first message (InteractionServer.ts:246-250). Here
 // the client handler is the [Subscriptions] the server is built over,
@@ -152,7 +152,7 @@ func (s *Server) serves(opcode uint8) bool {
 
 // HandleExchange handles an IM exchange a peer opened with first. A first
 // ReportData goes to the client handler, the server's [Subscriptions]
-// (InteractionServer.ts:246-250 at effbe2151). So does a first message the
+// (InteractionServer.ts:246-250 at 2fc8945be). So does a first message the
 // server does not serve — go-fabric's own cut, matter.js's server keeps
 // those — which the registry answers InvalidAction. A request the server
 // serves is served.
@@ -164,7 +164,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 	r := s.reports
 	ctx := r.readingCtx
 	// Once new activity is blocked, matter.js's InteractionServer ignores
-	// anything newly incoming (InteractionServer.ts:241-244 at effbe2151),
+	// anything newly incoming (InteractionServer.ts:241-244 at 2fc8945be),
 	// and an exchange it serves is tracked as node activity (:257-260), so
 	// the request is closed unanswered here and counted with the report
 	// reads BlockNewActivity waits for.
@@ -192,7 +192,7 @@ func (s *Server) HandleExchange(x *exchange.Exchange, first *exchange.Message) {
 // dispatched by type, and a request that fails is answered with the status
 // its error carries, FAILURE otherwise
 // (packages/protocol/src/interaction/InteractionMessenger.ts:358, :445-449 at
-// effbe2151), sent unless the request asked to suppress its response
+// 2fc8945be), sent unless the request asked to suppress its response
 // (:472-474, :331-336; the flag read from a request whose other fields do
 // not decode, :347-356, :167-176); the exchange is closed afterwards. The
 // bridge answers an undecodable request the same way
@@ -358,7 +358,7 @@ func decodeFailureOf(payload []byte, err error) contract.Status {
 // path that names another node is answered as the device side answers it:
 // nothing for a wildcard, whose nodeId matter.js compares and leaves
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:160-162 at
-// effbe2151), and UnsupportedNode for a concrete path (:205-208 there).
+// 2fc8945be), and UnsupportedNode for a concrete path (:205-208 there).
 func requestSubject(x *exchange.Exchange) contract.Subject {
 	sess := x.Session()
 	return aclrule.SubjectOfSession(aclrule.Session{
@@ -385,7 +385,7 @@ func (s *Server) requestContext(ctx context.Context, x *exchange.Exchange) conte
 // read is InteractionServer.handleReadRequest (InteractionServer.ts:335-390):
 // the paths validated (a wildcard cluster is InvalidAction, :133), the
 // report generated and sent as sendDataReport sends it
-// (InteractionMessenger.ts:484-811 at effbe2151): chunk by chunk in the session's
+// (InteractionMessenger.ts:484-811 at 2fc8945be): chunk by chunk in the session's
 // payload size, every chunk but the last answered by the peer's
 // StatusResponse before the next is generated — the reports pulled from
 // [im.NewReadReports] through the chunker the device side uses
@@ -429,7 +429,7 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 
 // awaitChunkStatus reads the StatusResponse a peer owes for a chunk that
 // announced more (`sendAndResetReport`, InteractionMessenger.ts:523-530 at
-// effbe2151: each chunk goes out through `sendDataReportMessage`, which
+// 2fc8945be: each chunk goes out through `sendDataReportMessage`, which
 // reads the status, :813-860); a status other than Success, or anything
 // else, ends the report.
 func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) bool {
@@ -442,7 +442,7 @@ func (s *Server) awaitChunkStatus(ctx context.Context, x *exchange.Exchange) boo
 }
 
 // write is InteractionServer.handleWriteRequest (InteractionServer.ts:392-611
-// at effbe2151): the timed flag must match the exchange's timed interaction
+// at 2fc8945be): the timed flag must match the exchange's timed interaction
 // (TimedRequestMismatch, :436-441), then the writes run and the response goes
 // back unless suppressed. An interaction that ended at a data element
 // ([im.WriteResponse.Status]) is answered with that status in a
@@ -553,7 +553,7 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 }
 
 // timedInteraction is handleTimedRequest as the messenger runs it
-// (InteractionMessenger.ts:414-428 at effbe2151): the request is answered
+// (InteractionMessenger.ts:414-428 at 2fc8945be): the request is answered
 // Success and the exchange waits for the write or invoke it announces, which
 // must arrive before the timeout — a message after it is answered Timeout, as
 // an expired timed interaction is (InteractionServer.ts:999-1002) — and

@@ -17,7 +17,7 @@ type KeypadConfig struct {
 	// Port carries out SendKey; required.
 	Port keypaddef.Keypad
 	// Features is the FeatureMap (NV, LK, NK;
-	// keypad-input.element.ts:22-27 at effbe2151): the key groups the
+	// keypad-input.element.ts:22-27 at 2fc8945be): the key groups the
 	// device takes.
 	Features keypaddef.Feature
 }

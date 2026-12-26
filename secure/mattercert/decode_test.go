@@ -495,7 +495,7 @@ func TestDecode_PublicKeyAbsentOrEmptyRejected(t *testing.T) {
 
 // A validity time beyond 32 bits is refused: the TLV schema carries
 // notBefore and notAfter as TlvUInt32 (operational.ts:138-139 at
-// effbe2151), which matter.js's Schema.decode validates.
+// 2fc8945be), which matter.js's Schema.decode validates.
 func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -522,7 +522,7 @@ func TestDecode_ValidityBeyond32BitsRejected(t *testing.T) {
 }
 
 // A basic-constraints pathLen that does not fit its TlvUInt8 is refused,
-// not cut to its low byte (operational.ts:42 at effbe2151, as
+// not cut to its low byte (operational.ts:42 at 2fc8945be, as
 // TestDecode_ValidityBeyond32BitsRejected).
 func TestDecode_PathLenBeyond8BitsRejected(t *testing.T) {
 	t.Parallel()

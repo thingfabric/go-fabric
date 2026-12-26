@@ -36,7 +36,7 @@ const (
 )
 
 // What the harness image carries for the SU cases, per matter.js's
-// support/chip/Dockerfile at effbe2151: chip's OTA image tool (line 242
+// support/chip/Dockerfile at 2fc8945be: chip's OTA image tool (line 242
 // copies it to this path) and the provider app (line 159 builds it), which
 // the runner locates with `which`. Whether the pinned image digest already
 // carries both is what prepareOta finds out in the container.

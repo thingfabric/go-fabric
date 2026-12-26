@@ -13,7 +13,7 @@ import (
 
 // TestUnitLocalizationRefusesADuplicateUnit: SupportedTemperatureUnits holds
 // each unit once, by the model's text (matter.js
-// unit-localization.resource.ts:43-45 at effbe2151) — so a configuration with a
+// unit-localization.resource.ts:43-45 at 2fc8945be) — so a configuration with a
 // duplicate is refused at construction.
 func TestUnitLocalizationRefusesADuplicateUnit(t *testing.T) {
 	t.Parallel()

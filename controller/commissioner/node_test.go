@@ -299,8 +299,8 @@ func TestCommissionTheNode(t *testing.T) {
 }
 
 // TestFinalizeCommissioning: FinalizeCommissioning replaces the CASE
-// connection and the flow stops there (ControllerCommissioner.ts:742-746,
-// ControllerCommissioningFlow.ts:2149-2155 at effbe2151): no
+// connection and the flow stops there (ControllerCommissioner.ts:747-751,
+// ControllerCommissioningFlow.ts:2149-2155 at 2fc8945be): no
 // CommissioningComplete, so the failsafe stays armed; the parameters the
 // PASE session reported are handed over.
 func TestFinalizeCommissioning(t *testing.T) {
@@ -349,7 +349,7 @@ func TestRejectedAttestation(t *testing.T) {
 		t.Fatal("the failsafe was not disarmed")
 	}
 	// matter.js closes the PASE session without CloseSession
-	// (ControllerCommissioner.ts:322-325, :331-337 at effbe2151),
+	// (ControllerCommissioner.ts:327-330, :336-342 at 2fc8945be),
 	// so the next case runs against a node of its own.
 	_, other := startNode(t, nil, "127.0.0.1:0")
 	_, err = c.com.Commission(ctx, Options{Fabric: c.fabric, Passcode: nodePasscode, Addresses: []*net.UDPAddr{other}, OnAttestationFailure: attestation.Policy{
@@ -384,7 +384,7 @@ func TestEstablishPASE(t *testing.T) {
 		t.Fatalf("ContinueAfterPASE false: %v (%v)", err, errors.Unwrap(err))
 	}
 	// Nothing answers here: PeerCommunicationError
-	// (ControllerCommissioner.ts:419-427 at effbe2151).
+	// (ControllerCommissioner.ts:424-432 at 2fc8945be).
 	dead := &net.UDPAddr{IP: net.ParseIP("127.0.0.1"), Port: 9}
 	_, _, err = c.com.EstablishPASE(ctx, PASEOptions{Addresses: []*net.UDPAddr{dead}, Passcode: nodePasscode, Timeout: 2 * time.Second})
 	var pce *PeerCommunicationError
@@ -395,7 +395,7 @@ func TestEstablishPASE(t *testing.T) {
 
 // TestAcceptedFailedAttestation: a hard attestation failure the policy
 // accepts goes on with the DAC key read from the DAC itself
-// (ControllerCommissioningFlow.ts:1438-1451 at effbe2151);
+// (ControllerCommissioningFlow.ts:1438-1451 at 2fc8945be);
 // the CSR signature is still checked against it.
 func TestAcceptedFailedAttestation(t *testing.T) {
 	t.Parallel()
@@ -443,8 +443,8 @@ func (r *forgetRecorder) ForgetCommissioned(addresses []string, identity *discov
 // TestCommissionForgetsTheDevice: once commissioned, every scanner forgets
 // the device by its identity — D and VP of its discovery data — and no
 // BLE address, the device having been reached over UDP; a failed
-// commissioning forgets nothing (ControllerCommissioner.ts:339-359,
-// :778-780 at effbe2151).
+// commissioning forgets nothing (ControllerCommissioner.ts:344-364,
+// :783-785 at 2fc8945be).
 func TestCommissionForgetsTheDevice(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t, nil, "127.0.0.1:0")

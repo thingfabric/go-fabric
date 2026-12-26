@@ -258,7 +258,7 @@ func TestDefaultSubscription(t *testing.T) {
 		// event arrives after the image changed, and SubscriptionAlive after
 		// the report's own hooks, the event among them
 		// (client_alive_order_parity_matterjs_test.go; matter.js
-		// NetworkClient.ts:179-190 at effbe2151 emits subscriptionAlive once
+		// NetworkClient.ts:179-190 at 2fc8945be emits subscriptionAlive once
 		// the whole update is read) — the wait is for both (issue 467).
 		waitUntil(t, "the priming report's event and the alive hook", func() bool {
 			hl.mu.Lock()

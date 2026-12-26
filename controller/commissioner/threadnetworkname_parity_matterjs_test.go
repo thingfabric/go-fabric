@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/ThreadNetworkNameResolutionTest.ts at
-// effbe2151: resolving the Thread network name from the supplied name and the
+// 2fc8945be: resolving the Thread network name from the supplied name and the
 // operational dataset.
 
 import (

@@ -277,8 +277,8 @@ func TestCommandFieldsReader_CommissioningComplete(t *testing.T) {
 // with TransitionTime null, its fallback (bridge/fields_definition.go
 // requestFallbacks) — a deliberate divergence recorded as
 // BD-Matter-LevelControl-LenientDecoders: matter.js refuses the absent
-// mandatory field (requestTlv.validate, CommandInvokeResponse.ts:486,
-// answered INVALID_COMMAND at :529-535 at effbe2151), connectedhomeip reads
+// mandatory field (requestTlv.validate, CommandInvokeResponse.ts:492,
+// answered INVALID_COMMAND at :535-541 at 2fc8945be), connectedhomeip reads
 // it as null (LevelControlCluster.cpp:371 at 043d5633).
 func TestCommandFieldsReader_MoveToLevelVariants_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()
@@ -547,7 +547,7 @@ func TestDecodeMoveToLevelRequest_OverflowReturnsError(t *testing.T) {
 // MoveToLevelRequest field (Level, TransitionTime, OptionsMask,
 // OptionsOverride) is decoded from its context tag. The Options bitmaps
 // must reach the LevelControl server intact for the ExecuteIfOff
-// gate (matter.js LevelControlServer.ts:852, :861-863 at effbe2151), so the
+// gate (matter.js LevelControlServer.ts:852, :861-863 at 2fc8945be), so the
 // decoder needs to carry the full struct, not just the bare Level byte.
 func TestDecodeMoveToLevelRequest_AllFields(t *testing.T) {
 	t.Parallel()
@@ -602,7 +602,7 @@ func TestDecodeMoveToLevelRequest_NullTransitionTime(t *testing.T) {
 // TLV Null) decodes successfully on the dispatch path and leaves
 // TransitionTime null — BD-Matter-LevelControl-LenientDecoders, a
 // divergence from matter.js, which refuses the absent mandatory field
-// (CommandInvokeResponse.ts:486, :529-535 at effbe2151); connectedhomeip
+// (CommandInvokeResponse.ts:492, :535-541 at 2fc8945be); connectedhomeip
 // reads it as null (LevelControlCluster.cpp:371 at 043d5633).
 func TestDecodeMoveToLevelRequest_AbsentTransitionTime(t *testing.T) {
 	t.Parallel()
@@ -685,7 +685,7 @@ func TestCommandFieldsReader_OpenCommissioningWindow(t *testing.T) {
 
 	// A 13-bit discriminator decodes: it is the handler's INVALID_COMMAND
 	// after the Busy checks, not a constraint error here (matter.js
-	// AdministratorCommissioningServer.ts:42, :92-97 at effbe2151).
+	// AdministratorCommissioningServer.ts:42, :92-97 at 2fc8945be).
 	enc = tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(0), 600)

@@ -27,7 +27,7 @@ import (
 // Timing of the scanner. Mirrors matter.js
 // packages/protocol/src/common/BleScanner.ts:93-115 (STALE_ENTRY_AGE,
 // RECORD_MAX_AGE) and the default discovery timeout of
-// findCommissionableDevices (:543-546) at effbe2151.
+// findCommissionableDevices (:543-546) at 2fc8945be.
 const (
 	// StaleEntryAge separates two devices with the same service data from one
 	// that changed its address: after this much silence the new address takes
@@ -130,7 +130,7 @@ type ScannerOptions struct {
 
 // Scanner finds commissionable devices by their BLE advertisements — matter.js
 // BleScanner (packages/protocol/src/common/BleScanner.ts:124-674) at
-// effbe2151. Discoveries may overlap; the last one to end stops the radio. It
+// 2fc8945be. Discoveries may overlap; the last one to end stops the radio. It
 // is safe for concurrent use.
 type Scanner struct {
 	client Central

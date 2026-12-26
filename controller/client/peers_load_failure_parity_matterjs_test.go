@@ -19,10 +19,10 @@ import (
 )
 
 // TestPeersLoadFailureParity ports matter.js's PeersLoadFailureTest
-// (packages/node/test/node/client/PeersLoadFailureTest.ts at effbe2151): the
+// (packages/node/test/node/client/PeersLoadFailureTest.ts at 2fc8945be): the
 // controller has no fabric for the address of a stored node, as after a
 // restore of half the data. The node is kept, unavailable with the cause
-// (Peers.ts:150-167 at effbe2151), and the warning is logged once; the
+// (Peers.ts:150-167 at 2fc8945be), and the warning is logged once; the
 // fabric's other node loads and is the one commissioned node.
 func TestPeersLoadFailureParity(t *testing.T) {
 	t.Parallel()
@@ -75,8 +75,8 @@ func TestPeersLoadFailureParity(t *testing.T) {
 	}
 }
 
-// TestPeersLoadFailureByAddressParity ports PeersLoadFailureTest.ts:147-169
-// at effbe2151, "finds a peer that cannot load and the peers
+// TestPeersLoadFailureByAddressParity ports PeersLoadFailureTest.ts:156-178
+// at 2fc8945be, "finds a peer that cannot load and the peers
 // after it by address": peer1's stored commissionedAt is not a timestamp,
 // so it loads unavailable; its stored peer address still finds it
 // (ClientNode.peerAddress reads storage when the commissioning state did
@@ -121,8 +121,8 @@ func TestPeersLoadFailureByAddressParity(t *testing.T) {
 		t.Fatalf("ForAddress(address2): %v, %v; want the healthy node", got, err)
 	}
 	// Peers.commissioned lists the healthy node alone, as the first case
-	// asserts for an orphaned fabric (PeersLoadFailureTest.ts:123-125 at
-	// effbe2151). The case ported here asserts nothing about it: for this
+	// asserts for an orphaned fabric (PeersLoadFailureTest.ts:132-134 at
+	// 2fc8945be). The case ported here asserts nothing about it: for this
 	// corruption the assertion is Go's own.
 	if c := sr.reg.Commissioned(); len(c) != 1 || c[0] != healthy {
 		t.Fatalf("commissioned %v, want the healthy node alone", c)
@@ -159,7 +159,7 @@ func expectFailedNodeKept(t *testing.T, sr *scriptedRegistry, broken *client.Nod
 
 // TestCompleteCommissioningOnNodeThatFailedToLoad: CompleteCommissioning
 // on the address of a stored node that failed to load fails with its load
-// error and erases nothing. Mirrors matter.js at effbe2151, read, not a
+// error and erases nothing. Mirrors matter.js at 2fc8945be, read, not a
 // ported case: the already-commissioned check passes (Peers.ts:269-272),
 // forAddress returns the failed node through its stored peerAddress
 // (Peers.ts:468-470). #runFabricOperation rejects it before the operation
@@ -180,7 +180,7 @@ func TestCompleteCommissioningOnNodeThatFailedToLoad(t *testing.T) {
 
 // TestDecommissionOfNodeThatFailedToLoad: Decommission of a node that
 // failed to load fails with its load error and erases nothing — matter.js
-// ClientNode.decommission (ClientNode.ts:200-210 at effbe2151) rejects in
+// ClientNode.decommission (ClientNode.ts:200-210 at 2fc8945be) rejects in
 // its #peers getter (:175-178, assertNotGone) before runDecommissioning,
 // and runDecommissioning itself asserts the same (Peers.ts:619-621,
 // :641). Forget stays the way to drop it.

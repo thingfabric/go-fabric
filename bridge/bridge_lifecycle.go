@@ -159,7 +159,7 @@ func (b *Bridge) unattachedRootGeneralCommissioning(topo *endpoint.Topology, att
 // first message taking the next: matter.js
 // packages/protocol/src/protocol/MessageCounter.ts:60
 // `this.messageCounter = (crypto.randomUint32 >>> 4) + 1;`, the global
-// unencrypted counter of SessionManager.ts:307 at effbe2151; connectedhomeip
+// unencrypted counter of SessionManager.ts:315 at 2fc8945be; connectedhomeip
 // src/transport/MessageCounter.h:57, :65 at 043d5633 (a random 28-bit initial
 // value). The exchange ids start at a random 16-bit value: matter.js
 // ExchangeManager.ts:803-808 (`ExchangeCounter`, seeded with
@@ -554,9 +554,9 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// Session farewell FIRST, while the listener can still ship the
 	// CloseSession StatusReports — without it controllers keep stale
 	// CASE sessions and show the bridge unresponsive for minutes after
-	// a restart. The order is matter.js's at effbe2151: the runtime's
+	// a restart. The order is matter.js's at 2fc8945be: the runtime's
 	// stop() (ServerNetworkRuntime.ts:427-498) ends the sessions
-	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1189-1205
+	// (:456-459 prepareRuntimeShutdown → SessionManager.ts:1197-1213
 	// closeAllSessions) before the exchanges and the transports close
 	// (ServerNetworkRuntime.ts:475-490). The CloseSession is this module's: closeAllSessions
 	// force-closes each session without one (the comment of
@@ -667,7 +667,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// A timer still running — a transition stepping a device, an Identify
 	// countdown — acts for a node nobody can reach any more; end it. Stop
 	// is terminal, so its matter.js counterpart is Node.close
-	// (packages/node/src/node/Node.ts:237-258 at effbe2151), which destroys
+	// (packages/node/src/node/Node.ts:237-258 at 2fc8945be), which destroys
 	// every endpoint's behaviors and so runs each one's [Symbol.asyncDispose]
 	// (LevelControlServer.ts:888-894, ColorControlServer.ts:2073-2079,
 	// IdentifyServer.ts:134-138) — not Node.stop (Node.ts:193-196), which
@@ -748,10 +748,10 @@ func (b *Bridge) closeAdvertiser() {
 // still flushes; without a subscription manager or its flush reporter, or
 // on a bridge that is not started, nothing is sent.
 //
-// Mirrors the flush of matter.js's shutdown at effbe2151:
-// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1189-1205
+// Mirrors the flush of matter.js's shutdown at 2fc8945be:
+// ServerNode.ts:152-155 prepareRuntimeShutdown → SessionManager.ts:1197-1213
 // closeAllSessions, which runs each session's closeSubscriptionsForShutdown
-// (NodeSession.ts:397-400, a flush through the session; the subscription
+// (NodeSession.ts:404-407, a flush through the session; the subscription
 // is closed without being terminated, ServerSubscription.ts:792-794) before
 // the session ends.
 func (b *Bridge) flushSubscriptionsForShutdown(ctx context.Context) {

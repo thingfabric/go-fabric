@@ -23,7 +23,7 @@ import (
 // DelayBeforeNextAddress staggers the PASE attempts over a device's addresses:
 // the next begins this long after the latest one, or as soon as that failed.
 // Mirrors matter.js packages/protocol/src/peer/CommissioningConnection.ts:36
-// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at effbe2151.
+// (DELAY_BEFORE_NEXT_ADDRESS = 10 s) at 2fc8945be.
 const DelayBeforeNextAddress = 10 * time.Second
 
 // errBudget is the cause the connection's own timeout aborts with —
@@ -53,13 +53,13 @@ type connectionConfig struct {
 	timeout time.Duration
 	// delay is delayBeforeNextAddress: nil is DelayBeforeNextAddress, and
 	// zero launches every address at once. Mirrors matter.js
-	// packages/protocol/src/peer/CommissioningConnection.ts:65 at effbe2151
+	// packages/protocol/src/peer/CommissioningConnection.ts:65 at 2fc8945be
 	// (options.delayBeforeNextAddress ?? DELAY_BEFORE_NEXT_ADDRESS).
 	delay     *time.Duration
 	establish establishFunc
 	// giveUp ends a session established after the run was decided, where
 	// matter.js force-closes it (CommissioningConnection.ts:141-159 at
-	// effbe2151); the commissioner disarms it first. nil force-closes it
+	// 2fc8945be); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
 	clock  clock.Clock
@@ -110,7 +110,7 @@ type connection struct {
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
 // packages/protocol/src/peer/CommissioningConnection.ts:61-255 at
-// effbe2151:
+// 2fc8945be:
 //
 //   - one Abort holds the budget (cfg.timeout) and the caller's ctx (CommissioningConnection.ts:64);
 //   - the candidates are the devices' addresses in order (:87); one
@@ -137,7 +137,7 @@ type connection struct {
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
 // next address after any PASE failure (src/controller/SetUpCodePairer.cpp:982-989
 // at 043d5633). matter.js drops every address of the device
-// (CommissioningConnection.ts:169-172 at effbe2151), so a responder at any
+// (CommissioningConnection.ts:169-172 at 2fc8945be), so a responder at any
 // address of the device — one a party on the link added to its host
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next
@@ -178,7 +178,7 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	// others with errWon under it, so a look at the winner before and at the
 	// abort after that instant read the winner's own abort as the run's
 	// failure (the errWon flake) — matter.js reads both in one turn of its
-	// event loop (CommissioningConnection.ts:212-216 at effbe2151).
+	// event loop (CommissioningConnection.ts:212-216 at 2fc8945be).
 	for {
 		c.mu.Lock()
 		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil
@@ -349,11 +349,11 @@ func (c *connection) classify(q queued, err error) {
 
 // isRetryable is whether another address may still reach the device after err:
 // it did not answer, or answered with a StatusReport (the exchange layer's
-// transient class; ControllerCommissioner.ts:506-510 has the StatusReport as
+// transient class; ControllerCommissioner.ts:511-515 has the StatusReport as
 // NoResponseTimeoutError), the network failed, or the BLE link is gone.
 // matter.js's classes are NoResponseTimeoutError,
 // TransientPeerCommunicationError, NetworkError and BleError
-// (CommissioningConnection.ts:180-182 at effbe2151). A UDP address fails with
+// (CommissioningConnection.ts:180-182 at 2fc8945be). A UDP address fails with
 // none of the BLE errors; a commissioning channel does (channelFailure).
 func isRetryable(err error) bool {
 	return errors.Is(err, exchange.ErrTransient) || errors.Is(err, exchange.ErrNetwork) ||

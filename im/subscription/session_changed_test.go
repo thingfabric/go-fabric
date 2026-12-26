@@ -17,10 +17,10 @@ import (
 // TestSessionSubscriptionsChangedHook: the hook fires with the session id
 // when a subscription is added on it and when one is closed on it, until it is
 // stopped (matter.js SessionManager subscriptionsChanged,
-// SessionManager.ts:315-325 at effbe2151; observed in
+// SessionManager.ts:323-333 at 2fc8945be; observed in
 // SessionsBehavior's #subscriptionsChanged, SessionsBehavior.ts:76-95), and says
 // nothing for the session's own close: matter.js stays silent for a session that is closing
-// (session.isClosing, SessionManager.ts:317-319).
+// (session.isClosing, SessionManager.ts:325-327).
 func TestSessionSubscriptionsChangedHook(t *testing.T) {
 	t.Parallel()
 	m := newTestManager(Config{})
@@ -80,8 +80,8 @@ func TestSessionSubscriptionsChangedHookOnRestore(t *testing.T) {
 // failed report of its session's farewell flush ends is not told either.
 // matter.js marks the session closing before the flush (`#closing.emit`,
 // packages/protocol/src/session/Session.ts:311, before `shutdownLogic`, :313, at
-// effbe2151), and a closing session's changes are silent (`isClosing`,
-// SessionManager.ts:317-319; the `subscriptionsChanged` observers go, :327-330).
+// 2fc8945be), and a closing session's changes are silent (`isClosing`,
+// SessionManager.ts:325-327; the `subscriptionsChanged` observers go, :335-338).
 // So is a subscription that begins and ends on the session meanwhile, and one
 // that leaves it for a newer session, which is told of what it took over and
 // of its end.

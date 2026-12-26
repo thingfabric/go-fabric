@@ -43,7 +43,7 @@ func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 	}
 	// A null to a non-nullable scalar is undecodable too: matter.js decodes
 	// a write with the attribute's TLV schema (#decodeWithSchema,
-	// AttributeWriteResponse.ts:436 at effbe2151, and for a list entry
+	// AttributeWriteResponse.ts:436 at 2fc8945be, and for a list entry
 	// #decodeWithSchema, AttributeWriteResponse.ts:455), which is
 	// nullable only when the attribute is (TlvNullable,
 	// TlvOfModel.ts:242-244), and its TlvNumber throws on the null before

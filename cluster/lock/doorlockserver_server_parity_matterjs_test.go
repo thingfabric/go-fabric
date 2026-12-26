@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: the `it` cases directly in describe("DoorLockServer")
+// at 2fc8945be: the `it` cases directly in describe("DoorLockServer")
 // (DoorLockServerTest.ts:315-845) — ClearCredential's undefined type,
 // SetCredential's statuses, the next credential index, the use cases of
 // § 5.2.10.20 and the programming PIN — on createLock
@@ -35,7 +35,7 @@ const (
 )
 
 func TestDoorLockServerParity(t *testing.T) {
-	// DoorLockServerTest.ts:315-338 at effbe2151: ClearCredential's
+	// DoorLockServerTest.ts:315-338 at 2fc8945be: ClearCredential's
 	// onValidationError (DoorLockServer.ts:1512) answers a CredentialType
 	// that is none of the enum's, nested in the Credential struct, with
 	// INVALID_COMMAND.
@@ -282,7 +282,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		// matter.js calls the local agent, whose request skips the command's
 		// constraint, and refuses the user type 99 where the user is stored
 		// (packages/node/test/behaviors/door-lock/DoorLockServerTest.ts:823-845
-		// at effbe2151, its comment :829, the message :843).
+		// at 2fc8945be, its comment :829, the message :843).
 		req := addPin(1, "1234", noUser)
 		req.UserType = spec.ValueOf(lockdef.UserTypeEnum(99))
 		_, err := f.srv.MatterInvoke(withPairFabric(), lockdef.CmdSetCredential, req)
@@ -306,7 +306,7 @@ func TestDoorLockServerParity(t *testing.T) {
 		}
 		// A peer's request is refused by the command's constraint ahead of
 		// the server (endpoint.TopologyDispatcher, as matter.js's
-		// onValidationError, ProtocolService.ts:664-687 at effbe2151): INVALID_COMMAND, the
+		// onValidationError, ProtocolService.ts:664-687 at 2fc8945be): INVALID_COMMAND, the
 		// command's stated refusal.
 		if se := f.refused(lockdef.CmdSetCredential, req); se.Status != contract.StatusInvalidCommand {
 			t.Errorf("over the wire 0x%02X, want INVALID_COMMAND", se.Status)

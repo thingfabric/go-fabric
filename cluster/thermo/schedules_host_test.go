@@ -23,7 +23,7 @@ import (
 // stored by SetSchedules — are the host's authoritative replace
 // (BD-Thermostat-HostSchedules): held to matter.js's content rules
 // (#validateScheduleWriteRequest and #validateScheduleTransitions,
-// ThermostatServer.ts:2666-2975 at effbe2151) and normalised — a null
+// ThermostatServer.ts:2666-2975 at 2fc8945be) and normalised — a null
 // handle gets one, a null BuiltIn takes the stored schedule's or false
 // (:3001-3022) — while matter.js's lifecycle rules of a Matter write do
 // not apply: a handle the device never issued is a new schedule, a
@@ -97,7 +97,7 @@ func TestSchedulesFromTheDevice(t *testing.T) {
 
 // TestHostReplaceOfSchedules: the host's replace takes a new schedule
 // with a fixed handle of its own, refuses one naming a preset no preset
-// carries (a content rule, ThermostatServer.ts:2745-2761 at effbe2151)
+// carries (a content rule, ThermostatServer.ts:2745-2761 at 2fc8945be)
 // and leaves the stored list as it was, and clears the active handle when
 // it drops the active schedule.
 func TestHostReplaceOfSchedules(t *testing.T) {

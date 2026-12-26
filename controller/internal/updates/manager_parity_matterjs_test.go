@@ -23,7 +23,7 @@ import (
 )
 
 // The manager's queue cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that report an
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) that report an
 // attempt's status to the manager themselves (reportStatus,
 // OtaTest.ts:123-134) rather than have a device download the image. Here the
 // startUp and the resubscription, for which matter.js restarts or resubscribes
@@ -105,7 +105,7 @@ func (r *managerRig) setNode(gone bool, edit func(*basicinfo.State)) {
 }
 
 // queue adds the consent and the queued entry #storeConsent leaves for
-// an applicable node (SoftwareUpdateManager.ts:1590-1625 at effbe2151),
+// an applicable node (SoftwareUpdateManager.ts:1590-1625 at 2fc8945be),
 // without the queue run; with status, the entry is in progress following
 // an answered attempt that offers target and reports status at the current
 // time, as after reportStatus (OtaTest.ts:123-134).
@@ -139,7 +139,7 @@ func statusPtr(s mattercore.OTAUpdateStatus) *mattercore.OTAUpdateStatus { retur
 // TestManagerCancelledResetsForRetryParity: a Cancelled status (a BDX
 // interruption) resets the entry for a retry and reports no failure —
 // OtaTest.ts:1566-1619, #reportAttemptStatus
-// (SoftwareUpdateManager.ts:2037-2066 at effbe2151).
+// (SoftwareUpdateManager.ts:2037-2066 at 2fc8945be).
 func TestManagerCancelledResetsForRetryParity(t *testing.T) {
 	t.Parallel()
 	r := newManagerRig(t, nil)
@@ -205,7 +205,7 @@ func TestManagerApplyFailureOnStartUpParity(t *testing.T) {
 // session is not; the suppression is consumed either way —
 // OtaTest.ts:3286-3373 and :3375-3456, #suppressNextStartUp
 // (SoftwareUpdateManager.ts:1729-1731) and #onSoftwareVersionChanged
-// (:1035-1089), at effbe2151. The suppression is recorded as the
+// (:1035-1089), at 2fc8945be. The suppression is recorded as the
 // admission of a restart query records it (provider.go AdmitQuery); that
 // half is TestManagerRestartQuerySuppressesOnlyAQueuedUpdateParity.
 func TestManagerSuppressNextStartUpParity(t *testing.T) {

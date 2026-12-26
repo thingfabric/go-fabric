@@ -617,7 +617,7 @@ func (g *generator) resolveObject(v *value, anonName string, t typeInfo) (typeIn
 		// A struct another cluster declares ("ContentLauncher.AdditionalInfoStruct")
 		// is declared here under its own name, as matter.js's model
 		// resolves the reference into the other cluster's datatype
-		// (channel.element.ts ExternalIdList at effbe2151).
+		// (channel.element.ts ExternalIdList at 2fc8945be).
 		if xd := g.crossClusterStruct(v.Type); xd != nil {
 			di, err := g.declare(xd)
 			if err != nil {
@@ -1881,7 +1881,7 @@ func constraintLiteral(c *constraint, typeName, metatype string) string {
 // percentage stated with its unit restated in the encoding units of the
 // carrying type — matter.js restates a constraint before it validates
 // (packages/model/src/logic/EncodedConstraint.ts:30-32, convertValue
-// :252-258 → EncodedValue at effbe2151, applied at
+// :252-258 → EncodedValue at 2fc8945be, applied at
 // packages/node/src/behavior/state/validation/constraint.ts:83) — and any
 // other expression as a tree the runtime computes
 // (cluster/specserver/bound_expr.go). A unit the type does not scale is
@@ -2067,7 +2067,7 @@ func referenceOf(raw json.RawMessage) string {
 // untyped element is no numeric type and stays as it was: DoorLock
 // SecurityLevel's "0", a string in matter.js
 // packages/model/src/standard/elements/door-lock-cluster.element.ts:123
-// at effbe2151.
+// at 2fc8945be.
 func typedDefault(t typeInfo, v *value) string {
 	if numericKinds[t.kind] && bytes.HasPrefix(bytes.TrimSpace(v.Default), []byte(`"`)) {
 		panic(renderError{fmt.Errorf("default %s on numeric type %q: a string where a number is due, as the extractor writes a bigint", compactJSON(v.Default), t.name)})
@@ -2084,7 +2084,7 @@ var numericKinds = map[kind]bool{
 // and a temperature or percentage stated with its unit
 // ({"type":"celsius","value":26}) in the encoding units of the type that
 // carries it, as matter.js restates it (packages/model/src/logic/
-// DefaultValue.ts:37-59 castValue → EncodedValue.ts:21-43 at effbe2151; the
+// DefaultValue.ts:37-59 castValue → EncodedValue.ts:21-43 at 2fc8945be; the
 // scale per type name is FieldValue.ts:227-256 numericValue); the empty
 // list as spec.EmptyListDefault; a reference as spec.ReferenceDefault; an
 // octet string or a non-empty list as spec.UnresolvedDefault. It returns "" only when no
@@ -2097,7 +2097,7 @@ var numericKinds = map[kind]bool{
 // on a struct attribute "no default" would let structDefault build a
 // different one from the fields' own. "none" is matter.js's "no default"
 // — FieldValue.cast answers undefined for it, so an override can remove a
-// default the specification states (FieldValue.ts:458-462 at effbe2151) —
+// default the specification states (FieldValue.ts:458-462 at 2fc8945be) —
 // and its rendering is then no default (""); none occurs at the pin, so
 // it is refused until one does and that rendering is decided with it.
 func defaultLiteral(raw json.RawMessage, typeName, metatype string) string {
@@ -2156,7 +2156,7 @@ func compactJSON(raw json.RawMessage) string {
 
 // encodedUnit is a celsius or percent field value in the encoding units of
 // typeName — matter.js FieldValue.numericValue (FieldValue.ts:227-256 at
-// effbe2151) — rounded to a whole unit for an integer encoding. matter.js
+// 2fc8945be) — rounded to a whole unit for an integer encoding. matter.js
 // rounds only a value next to a whole unit (EncodedValue.ts:27-40), which
 // every such value of the snapshot is.
 func encodedUnit(fv map[string]any, typeName, metatype string) (float64, bool) {
@@ -2668,8 +2668,8 @@ func sortedClusterNames(s *snapshot) []string {
 // structDefault is the default of a struct-typed element that states none
 // of its own, built from the defaults its fields state. matter.js builds an
 // object's default from every conformant child that has one
-// (packages/model/src/logic/DefaultValue.ts:153-179 at effbe2151, reached
-// through ClusterDerivation.ts:178 and SelectDefaultValue.ts:143, the
+// (packages/model/src/logic/DefaultValue.ts:153-179 at 2fc8945be, reached
+// through ClusterDerivation.ts:186 and SelectDefaultValue.ts:143, the
 // DefaultValue call :155); for OperationalError, whose
 // ErrorStateStruct.ErrorStateId has `default: 0`
 // (operational-state.element.ts:110-111), that is {errorStateId: 0}. This

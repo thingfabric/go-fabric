@@ -4,20 +4,20 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// :1128-1240 at effbe2151, describe "peer loss by registration order", on the
+// :1128-1240 at 2fc8945be, describe "peer loss by registration order", on the
 // device side's session table. matter.js's handlePeerShutdown(peer, keep)
 // and sessionsRegisteredSince(session) have no device-side subject (the
 // device never shuts a peer down by a session it keeps); their cases run by
 // meaning on ClosePeerLostBefore with the kept session's registration
 // position as the cutoff, the cutoff handlePeerShutdown derives
-// (SessionManager.ts:733-734). The controller's port is
+// (SessionManager.ts:741-742). The controller's port is
 // client/exchange:TestSessionManagerPeerLossByRegistrationOrder.
 //
 // SessionManagerTest.ts:1208, "keeps the sessions created at or after a deprecated timestamp
 // given to peer shutdown", is not ported: the module does not offer
 // matter.js's deprecated asOf form
-// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at effbe2151;
-// matter.js still implements it, SessionManager.ts:832-834). See
+// (packages/protocol/src/peer/PeerLossContext.ts:42-48 at 2fc8945be;
+// matter.js still implements it, SessionManager.ts:840-842). See
 // notes/parity/by_design.md.
 
 import (
@@ -133,7 +133,7 @@ func TestSessionManagerPeerLossByRegistrationOrder(t *testing.T) {
 		t.Parallel()
 		// A session that never registered gives no cutoff; the caller's
 		// fallback is the registration count now, as handlePeerShutdown's
-		// (SessionManager.ts:733-734): every registered session goes. A
+		// (SessionManager.ts:741-742): every registered session goes. A
 		// placeholder the allocator staked is the device side's session
 		// that never registered, and the sweep passes it by.
 		m, _ := newEstablishingManager(t)

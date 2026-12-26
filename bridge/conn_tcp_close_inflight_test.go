@@ -18,7 +18,7 @@ import (
 // session it bound is evicted once the handler returned. matter.js
 // delivers nothing on a closed channel and evicts every session whose
 // transport channel is the closed one (TcpChannel.ts:196-198;
-// ExchangeManager.ts:707-722, :724-740 at effbe2151).
+// ExchangeManager.ts:707-722, :724-740 at 2fc8945be).
 //
 // The listener is the test's own, so the handler can be parked across the
 // close; behind the park run the bridge's own receive steps (routeFor,

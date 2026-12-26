@@ -107,7 +107,7 @@ func devCamera(t *testing.T, port *devPort, key string) *device.Camera {
 			Initial: csdef.Patch{
 				SupportedStreamUsages: &usages, StreamUsagePriorities: &usages, AllocatedVideoStreams: &streams,
 				// The state device.New requires, matter.js's corpus values
-				// (StandardDeviceTypeCorpusTest.ts:132-143, :162, :166 at effbe2151).
+				// (StandardDeviceTypeCorpusTest.ts:132-143, :162, :166 at 2fc8945be).
 				MicrophoneCapabilities: &csdef.AudioCapabilitiesStruct{
 					MaxNumberOfChannels: 1, SupportedCodecs: []csdef.AudioCodecEnum{csdef.AudioCodecOpus},
 					SupportedSampleRates: []uint32{48000}, SupportedBitDepths: []uint8{16},

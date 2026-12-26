@@ -74,8 +74,8 @@ func newThermostatHost(t *testing.T, key string, features thermostatdef.Feature,
 // server's Host. The threshold decides which change of LocalTemperature
 // the LocalTemperatureChange event reports; with the event (TEVT without
 // LTNE) 0 is refused, without it accepted. Mirrors matter.js
-// ThermostatServer.ts:2179-2180 at effbe2151 (the threshold checked on
-// every change) and ThermostatServer.ts:2186-2192 at effbe2151
+// ThermostatServer.ts:2179-2180 at 2fc8945be (the threshold checked on
+// every change) and ThermostatServer.ts:2186-2192 at 2fc8945be
 // (#assertLocalTemperatureChangeThreshold).
 func TestThermostatHostLocalTemperatureChangeThreshold(t *testing.T) {
 	t.Parallel()

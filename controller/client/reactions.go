@@ -16,7 +16,7 @@ import (
 )
 
 // The registry's reactions to a peer's BasicInformation events —
-// node/client/Peers.ts:772-948 at effbe2151. They hang on each node's
+// node/client/Peers.ts:772-948 at 2fc8945be. They hang on each node's
 // Event hook: matter.js registers them once per node when the
 // BasicInformation client is installed (:772-774); the Go hook exists from
 // the node's creation, so that guard has nothing to guard. Each runs on a
@@ -35,7 +35,7 @@ import (
 
 // onEvent runs the registry's reaction to a node's event as background
 // work (goWork). A Leave first reaches a decommission's latch
-// (CommissioningClient.ts:426-437 at effbe2151). live is whether the
+// (CommissioningClient.ts:426-437 at 2fc8945be). live is whether the
 // default subscription was active when the report carrying the event
 // arrived (RecordedEvent.live).
 func (r *Registry) onEvent(n *Node, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, value any, live bool) {
@@ -124,7 +124,7 @@ func (r *Registry) fabricForDescriptor(f fabricDescriptor) *commissioner.Fabric 
 // onLeave decommissions and deletes a node whose device says that it left our
 // fabric ([Registry.peerLeft]), unless the node is closing or a decommission
 // has it. The observers hear of it, then the sessions go, then the node.
-// Mirrors matter.js Peers.#onLeave (Peers.ts:842-892 at effbe2151).
+// Mirrors matter.js Peers.#onLeave (Peers.ts:842-892 at 2fc8945be).
 //
 // live is whether the subscription was active when the event's report
 // arrived. The reaction runs on a goroutine of its own, after the report's
@@ -210,11 +210,11 @@ func (r *Registry) peerLeft(h *held, fabricIndex datatype.FabricIndex, live bool
 	return true
 }
 
-// onShutdown is Peers.#onShutdown (Peers.ts:894-915 at effbe2151): a node
+// onShutdown is Peers.#onShutdown (Peers.ts:894-915 at 2fc8945be): a node
 // that is closing or not started is left alone, a shutdown without an
 // active subscription ignored; the device reboots, so every session with
 // it is given up — SessionManager.handlePeerShutdown without a session to
-// keep (Peers.ts:913, SessionManager.ts:722-735), every session registered
+// keep (Peers.ts:913, SessionManager.ts:730-743), every session registered
 // now. live is onLeave's: the shutdown counts only when the subscription
 // was active when its report arrived and is active now.
 func (r *Registry) onShutdown(n *Node, live bool) {
@@ -230,12 +230,12 @@ func (r *Registry) onShutdown(n *Node, live bool) {
 	}
 }
 
-// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at effbe2151): with the
+// onStartUp is Peers.#onStartUp (Peers.ts:921-948 at 2fc8945be): with the
 // same guards and a peer address, the sessions registered before the
 // peer's most recently active one are given up — that one and every
 // session registered after it are kept, whatever their creation times
 // (:945-947, SessionManager.handlePeerShutdown with that session,
-// SessionManager.ts:722-735; SessionManager.maybeSessionFor :683-700 is
+// SessionManager.ts:730-743; SessionManager.maybeSessionFor :691-708 is
 // peer.Peer.NewestSession). Without a session every session registered
 // now is given up. live is onLeave's, as for onShutdown.
 func (r *Registry) onStartUp(n *Node, live bool) {

@@ -78,7 +78,7 @@ func TestGenDiag_ReadRebootCount(t *testing.T) {
 		t.Fatal("RebootCount: ok=false")
 	}
 	// Unseeded, RebootCount is 0, as matter.js starts an unset count
-	// (GeneralDiagnosticsServer.ts:159-163 at effbe2151).
+	// (GeneralDiagnosticsServer.ts:159-163 at 2fc8945be).
 	if v.(uint16) != 0 {
 		t.Fatalf("RebootCount = %v, want 0", v)
 	}
@@ -106,7 +106,7 @@ func TestGenDiag_ReadUpTimeNonNegative(t *testing.T) {
 func TestGenDiag_BootReasonAttributeUnimplemented(t *testing.T) {
 	t.Parallel()
 	// BootReason (0x0004) is optional (matter.js
-	// general-diagnostics.element.ts:33 at effbe2151) and not served; the
+	// general-diagnostics.element.ts:33 at 2fc8945be) and not served; the
 	// value goes out with the BootReason event of §11.12.8.4, which
 	// EmitBootReason fires (by_design L1-D06).
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
@@ -199,7 +199,7 @@ type genDiagStatusCoder interface {
 // [im.StatusCodeError] carrying [contract.StatusConstraintError] — the server
 // has no test-event enable key configured, so every invocation is rejected as
 // matter.js's #assertEnableKey rejects one while the triggers are disabled
-// (GeneralDiagnosticsServer.ts:213-216 at effbe2151).
+// (GeneralDiagnosticsServer.ts:213-216 at 2fc8945be).
 func TestGenDiag_TestEventTrigger_ReturnsConstraintError(t *testing.T) {
 	t.Parallel()
 	g := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
@@ -585,7 +585,7 @@ func TestGenDiag_TestEventTriggersEnabled(t *testing.T) {
 		t.Errorf("handler status: %v, want the handler's UnsupportedCommand", s)
 	}
 	// An all-zero key is matter.js's "not enabled" (GeneralDiagnosticsServer.ts
-	// initialize, :144-154 at effbe2151).
+	// initialize, :144-154 at 2fc8945be).
 	g, err := core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{
 		BootReason: gendiagdef.BootReasonPowerOnReboot, TestEnableKey: make([]byte, 16),
 		TestEventTriggers: triggerFunc(func(context.Context, uint64) error { return nil }),

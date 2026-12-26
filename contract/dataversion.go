@@ -31,7 +31,7 @@ import (
 //
 // Mirrors matter.js's per-cluster datasource version
 // (packages/node/src/behavior/state/managed/Datasource.ts:763,
-// `entropy.randomUint32`, advanced at :856-865, at effbe2151). The
+// `entropy.randomUint32`, advanced at :856-865, at 2fc8945be). The
 // initial value is a uniformly random uint32, 0 included, chosen at first
 // access.
 // Random init makes each (endpoint, cluster) carry a distinct DataVersion
@@ -43,7 +43,7 @@ import (
 // 0 is a version like any other: neither the generator nor the wrap
 // skips it, as matter.js's entropy.randomUint32
 // (packages/general/src/util/Entropy.ts:26-28) and advanceVersion
-// (Datasource.ts:862-864) do not, at effbe2151.
+// (Datasource.ts:862-864) do not, at 2fc8945be.
 //
 // Usage:
 //
@@ -65,7 +65,7 @@ type DataVersionTracker struct {
 	// installed yet" state. matter.js's datasource version starts at a random
 	// uint32 and wraps to 0, and is compared by `!== undefined`, never by
 	// truthiness (packages/node/src/behavior/state/managed/Datasource.ts:763,
-	// :856-865 at effbe2151; AttributeWriteResponse.ts:261-264,
+	// :856-865 at 2fc8945be; AttributeWriteResponse.ts:261-264,
 	// AttributeReadResponse.ts:276-281).
 	v atomic.Uint64
 }
@@ -75,7 +75,7 @@ const installedVersion = uint64(1) << 32
 
 // initialDataVersion returns a uniformly-random uint32, the first
 // DataVersion of every tracker — 0 included, as matter.js's
-// entropy.randomUint32 (Datasource.ts:763 at effbe2151). Unexported: a host that
+// entropy.randomUint32 (Datasource.ts:763 at 2fc8945be). Unexported: a host that
 // replaced it changed every server's first DataVersion process-wide.
 func initialDataVersion() datatype.DataVersion {
 	var b [4]byte
@@ -108,7 +108,7 @@ func (d *DataVersionTracker) Current() datatype.DataVersion {
 // Wrap-around past 0xFFFFFFFF to 0 is intentional and fine — the IM
 // filter comparison uses == so any increment signals "cluster changed",
 // and 0 is a version like any other (matter.js advanceVersion wraps to
-// 0, Datasource.ts:856-865 at effbe2151).
+// 0, Datasource.ts:856-865 at 2fc8945be).
 func (d *DataVersionTracker) Bump() datatype.DataVersion {
 	// Ensure the random initial value is installed before incrementing.
 	_ = d.Current()

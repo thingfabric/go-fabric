@@ -256,7 +256,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		resp, st := invokeZones(z, zmdef.CmdCreateTwoDCartesianZone, createZoneRequest("Zone One", triangle(0)))
 		wantCode(t, "create", st, contract.StatusSuccess)
 		// chip's delegate answers 1; the server assigns 0 to the first
-		// zone (ZoneManagementServer.ts:243-250 at effbe2151).
+		// zone (ZoneManagementServer.ts:243-250 at 2fc8945be).
 		if r, _ := resp.(zmdef.CreateTwoDCartesianZoneResponse); r.ZoneId != 0 || m.created != 1 || !slices.Equal(m.ids, []uint16{0}) {
 			t.Fatalf("response %+v, created %d", resp, m.created)
 		}

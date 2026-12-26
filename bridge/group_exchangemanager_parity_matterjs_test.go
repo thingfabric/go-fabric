@@ -4,7 +4,7 @@
 package bridge
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151, describe "inbound group messages": the cases on the source
+// at 2fc8945be, describe "inbound group messages": the cases on the source
 // address of a datagram ("gives each message the address of its own
 // datagram", ExchangeManagerTest.ts:323), an unsupported protocol ("drops a
 // group message for an unsupported protocol at debug level",
@@ -126,7 +126,7 @@ func TestExchangeManagerGroupReceive(t *testing.T) {
 		})
 	})
 
-	// ExchangeManagerTest.ts:728-758 at effbe2151 through the receive
+	// ExchangeManagerTest.ts:728-758 at 2fc8945be through the receive
 	// path: a group Toggle with the R or A flag runs nothing and is not
 	// reported to Groupcast testing; a clean Toggle under its counter runs.
 	for _, tc := range []struct {

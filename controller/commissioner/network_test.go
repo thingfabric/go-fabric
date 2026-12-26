@@ -5,7 +5,7 @@ package commissioner
 
 // The network steps against a scripted Wi-Fi or Thread device — the
 // behaviour of matter.js ControllerCommissioningFlow.ts:1638-2104 at
-// effbe2151, and the device expectations of
+// 2fc8945be, and the device expectations of
 // packages/node/test/node/ScanNetworksRejectionCommissioningTest.ts
 // (a rejected scan is a hint, not a failure; a failed add is).
 

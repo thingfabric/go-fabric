@@ -47,7 +47,7 @@ func (c *completions) snapshot() []completion {
 // session once its Success went out for the first time, before the
 // initiator acknowledged it; a resumed one once the initiator's Success
 // arrived, a failure report instead ending it (CaseServer.ts:213-219,
-// :339-354 at effbe2151).
+// :339-354 at 2fc8945be).
 func TestCASEResponderEstablishment(t *testing.T) {
 	t.Parallel()
 	t.Run("full handshake, provider", func(t *testing.T) {
@@ -164,7 +164,7 @@ func setResumeCompletion(t *testing.T, rr *resumeRig, rec *completions) {
 // Another message than a StatusReport on the exchange fails it at once; so
 // does the Sigma2_Resume's give-up. matter.js
 // packages/protocol/src/session/case/CaseServer.ts:213-219,
-// MessageExchange.ts:894-920, SecureChannelMessenger.ts:94-98 at effbe2151.
+// MessageExchange.ts:894-920, SecureChannelMessenger.ts:94-98 at 2fc8945be.
 func TestCASEResumeWaitsForSuccessUntilItsDeadline(t *testing.T) {
 	t.Parallel()
 	acked := func(t *testing.T, hooked bool) (*resumeRig, *completions) {
@@ -270,7 +270,7 @@ const sessionIdleTimeoutForTest = 5 * time.Minute
 // neither when the give-up itself ends the wait nor when the wait was ended
 // by entry earlier, its Sigma2_Resume still unacknowledged. matter.js closes the session object, never an id
 // (packages/protocol/src/session/case/CaseServer.ts:186-199, :201-220 at
-// effbe2151).
+// 2fc8945be).
 func TestCASEResumeGiveUpClosesByEntryOnly(t *testing.T) {
 	t.Parallel()
 	t.Run("the give-up ends the wait", func(t *testing.T) {

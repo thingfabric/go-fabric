@@ -28,7 +28,7 @@ func TestRanges(t *testing.T) {
 		t.Error("IntRange 64")
 	}
 	// UTF-8 bytes as encoded (matter.js
-	// packages/general/src/util/Bytes.ts:138 at effbe2151, utf8Length):
+	// packages/general/src/util/Bytes.ts:138 at 2fc8945be, utf8Length):
 	// "😀" is four bytes (two UTF-16 code units), "é" two, and an
 	// ill-formed byte the three of the U+FFFD the encoder writes.
 	// An ill-formed string that also holds an IS1 counts whole, not up to

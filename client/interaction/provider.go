@@ -18,7 +18,7 @@ import (
 
 // The paths a peer is taken to accept in one request when it does not state
 // them in its CapabilityMinima, whose minimums these are. The values are matter.js's
-// (packages/protocol/src/protocol/ExchangeProvider.ts:86-91 at effbe2151).
+// (packages/protocol/src/protocol/ExchangeProvider.ts:86-91 at 2fc8945be).
 const (
 	DefaultReadPathsSupported      = 9
 	DefaultSubscribePathsSupported = 3
@@ -26,7 +26,7 @@ const (
 
 // ClientRequest is what every interaction request carries for its
 // exchange — matter.js ClientRequest (action/client/ClientRequest.ts:13-102
-// at effbe2151): the network profile, the MRP margin override and the
+// at 2fc8945be): the network profile, the MRP margin override and the
 // address override. It is embedded in [ReadRequest], [SubscribeRequest],
 // [WriteOptions] and [InvokeOptions].
 type ClientRequest struct {
@@ -38,7 +38,7 @@ type ClientRequest struct {
 	// AddressOverride is where this interaction's messages go in place of
 	// the session's address, which stays what it is for every other exchange
 	// — matter.js ClientRequest.addressOverride (ClientRequest.ts:34-40 at
-	// effbe2151), passed to the exchange at ClientInteraction.ts:1279; it is
+	// 2fc8945be), passed to the exchange at ClientInteraction.ts:1279; it is
 	// [peer.ExchangeOptions].AddressOverride. An invoke that carries one goes on
 	// its own (ClientInteraction.ts:229).
 	// The zero route is the session's.
@@ -49,7 +49,7 @@ type ClientRequest struct {
 	// as a mere preference does. peer.ErrTCPUnsupported says that the peer
 	// announced TCP and refused it. nil and false are no requirement; an
 	// invoke infers one from its commands for nil only
-	// (ClientRequest.ts:84-101, ClientInteraction.ts:726-729 at effbe2151).
+	// (ClientRequest.ts:84-101, ClientInteraction.ts:726-729 at 2fc8945be).
 	LargeMessage *bool
 	// RequireExistingSession runs the interaction only on a session that
 	// exists when it starts: a peer without an active session fails it with
@@ -61,7 +61,7 @@ type ClientRequest struct {
 	// with Sustain ([ErrMalformedRequest]), whose loop connects again after
 	// each loss. Mirrors matter.js ClientRequest.requireExistingSession
 	// (packages/protocol/src/action/client/ClientRequest.ts:42-55 at
-	// effbe2151), passed to the exchange at ClientInteraction.ts:1280.
+	// 2fc8945be), passed to the exchange at ClientInteraction.ts:1280.
 	RequireExistingSession bool
 }
 
@@ -93,7 +93,7 @@ type Provider interface {
 	// when that is done or opts wants an existing session. The interaction
 	// calls it before it queues a command for a batch, as matter.js does
 	// (packages/protocol/src/action/client/ClientInteraction.ts:765-770 at
-	// effbe2151).
+	// 2fc8945be).
 	Connect(ctx context.Context, opts peer.ExchangeOptions) error
 	// VerifyReachability reports whether the peer answers, and has it
 	// recovered when it does not.
@@ -184,9 +184,9 @@ func (p *sessionProvider) Limits() PeerLimits {
 }
 
 // PeerAddress mirrors matter.js packages/protocol/src/protocol/
-// ExchangeProvider.ts:160-164 at effbe2151 (DedicatedChannelExchangeProvider.
+// ExchangeProvider.ts:160-164 at 2fc8945be (DedicatedChannelExchangeProvider.
 // peerAddress): the address of every secure session, of a PASE session with no
-// fabric (packages/protocol/src/session/NodeSession.ts:509-514, peerAddress).
+// fabric (packages/protocol/src/session/NodeSession.ts:516-521, peerAddress).
 func (p *sessionProvider) PeerAddress() (exchange.PeerAddress, bool) {
 	if !p.s.IsSecure() {
 		return exchange.PeerAddress{}, false
@@ -225,7 +225,7 @@ func (p peerProvider) VerifyReachability(ctx context.Context) bool {
 
 // Limits counts the peer as active, whatever its session says, as matter.js
 // does (packages/protocol/src/peer/PeerExchangeProvider.ts:146-156 at
-// effbe2151).
+// 2fc8945be).
 func (p peerProvider) Limits() PeerLimits {
 	l := limitsOf(p.p.Exchanges(), p.p.NewestSession(), p.p.SessionParameters(), true)
 	paths := p.p.PathLimits()

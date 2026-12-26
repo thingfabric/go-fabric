@@ -4,7 +4,7 @@
 package channel_test
 
 // A port of matter.js packages/protocol/test/codec/MessagePrivacyTest.ts at
-// effbe2151: the privacy nonce, key derivation and header obfuscation
+// 2fc8945be: the privacy nonce, key derivation and header obfuscation
 // against connectedhomeip's vectors at 043d5633: the nonce of
 // src/transport/tests/TestCryptoContext.cpp:42-44, the keys and the header of
 // src/transport/tests/TestSessionManagerDispatch.cpp:261-262 and TestSessionManagerDispatch.cpp:314-318.

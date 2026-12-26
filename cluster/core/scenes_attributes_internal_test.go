@@ -13,7 +13,7 @@ import (
 )
 
 // TestSceneableAttributesParityMatterJS pins the scene-able attributes and
-// how each travels, as matter.js at effbe2151 derives them from its model: a
+// how each travels, as matter.js at 2fc8945be derives them from its model: a
 // regenerated schema that moves one shows here.
 func TestSceneableAttributesParityMatterJS(t *testing.T) {
 	t.Parallel()

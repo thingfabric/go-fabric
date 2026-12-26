@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts
-// at effbe2151: UpTime and TotalOperationalHours across clock steps and a
+// at 2fc8945be: UpTime and TotalOperationalHours across clock steps and a
 // restart (GeneralDiagnosticsServer.ts elapsedSince :87-95, #online
 // :414-438, #updateTotalOperationalHoursCounter :459-467, the upTime and
 // totalOperationalHours getters :597-616, upTime over systemTime :73-85).

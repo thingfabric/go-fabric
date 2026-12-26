@@ -173,7 +173,7 @@ func caseCADMIN117() goCertCase {
 				}
 				// The absence check of step 10 needs TH_CR2's instance seen
 				// here first (cr2Live, tc-cadmin-support.ts:864-870 at
-				// effbe2151).
+				// 2fc8945be).
 				var err error
 				if cr2Live, err = th.operationalPresent(cr[1].inst, 20*time.Second); err != nil {
 					return fmt.Errorf("TH_CR2's operational record before the removal: %w", err)
@@ -442,7 +442,7 @@ func caseG32() goCertCase {
 	}
 }
 
-// caseDGSW32 mirrors TC-DGSW-3.2 (read at effbe2151): the DUT sends
+// caseDGSW32 mirrors TC-DGSW-3.2 (read at 2fc8945be): the DUT sends
 // ResetWatermarks to the TH's root SoftwareDiagnostics (ENDPOINT 0,
 // TC-DGSW-3.2.test.ts:14-15) — sendCommand with no fields (:33-40), which must
 // succeed. Read mirrored, the Go TH sends it to the daemon's root, whose
@@ -702,7 +702,7 @@ const (
 // caseSWTCH32 mirrors TC-SWTCH-3.2: the TH observes the daemon's momentary
 // switch by reads and events while the switch is operated through the
 // app pipe — matter.js's backchannel (packages/testing/src/device/
-// backchannel.ts:10-30 at effbe2151) is the daemon's --app-pipe here.
+// backchannel.ts:10-30 at 2fc8945be) is the daemon's --app-pipe here.
 func caseSWTCH32() goCertCase {
 	var (
 		n  *client.Node

@@ -5,7 +5,7 @@
 // against matter.js FabricManager HEAD.
 //
 // Each case is annotated with the matter.js source line it mirrors. The cases
-// of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at effbe2151
+// of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at 2fc8945be
 // that add, persist, remove and number fabrics are ported on the fabric table,
 // store/fabric_manager_parity_matterjs_test.go.
 
@@ -161,7 +161,7 @@ func TestParityFabricManager_OpcredsRemoveFabricMissReturnsInvalidFabricIndex(t 
 // dangling pending fabric in the store.
 //
 // Source-Origin: derived from matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:225 at effbe2151
+// operational-credentials/OperationalCredentialsServer.ts:225 at 2fc8945be
 // (addNoc reads #failsafeContext before it looks at the CSR) and chip
 // src/app/clusters/operational-credentials-server/OperationalCredentialsCluster.cpp:472
 // at 043d5633 (IsFailSafeArmed, else FailsafeRequired).
@@ -201,7 +201,7 @@ func TestParityOpcreds_FailSafeRequiredForAddNOC(t *testing.T) {
 // the fabric-authentication guard on UpdateNOC.
 //
 // Source-Origin: matter.js packages/node/src/behaviors/
-// operational-credentials/OperationalCredentialsServer.ts:248-253 at effbe2151 — the
+// operational-credentials/OperationalCredentialsServer.ts:248-253 at 2fc8945be — the
 // addNoc path raises StatusResponseError("AddNoc is illegal after CsrRequest
 // for UpdateNOC in same failsafe context", Status.ConstraintError).
 func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
@@ -262,7 +262,7 @@ func TestParityOpcreds_CSRForUpdateNOCRejectedByAddNOC(t *testing.T) {
 //
 // The pending root is the last entry, after the installed fabrics' roots.
 //
-// Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:472-474 —
 // `fabrics.map(fabric => fabric.rootCert)`, then
 // `trustedRootCertificates.push(rootCaCertificate)`. Mirrors chip
@@ -322,7 +322,7 @@ func TestParityOpcreds_PendingRootAppearsInTrustedRoots(t *testing.T) {
 // handler, the fail-safe included, and that the test vendor IDs
 // 0xFFF1..0xFFF4 pass the guard.
 //
-// Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:218-223 (`if
 // (!VendorId.isOperational(adminVendorId)) throw new
 // StatusResponseError(…, Status.InvalidCommand)`), with isOperational at
@@ -373,7 +373,7 @@ func TestParityOpcreds_AddNOCReservedAdminVendorIDIsInvalidCommand(t *testing.T)
 // the operational range 0x0000_0000_0000_0001..0xFFFF_FFEF_FFFF_FFFF with
 // NOCResponse InvalidNodeOpId, and that AddNOC stores no fabric.
 //
-// Mirrors matter.js effbe2151 packages/protocol/src/certificate/kinds/
+// Mirrors matter.js 2fc8945be packages/protocol/src/certificate/kinds/
 // Noc.ts:86-88 (`if (!NodeId.isOperationalNodeId(nodeId)) throw new
 // OperationalNodeIdError(…)`), mapped by packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:180-184
@@ -530,7 +530,7 @@ func TestParityOpcreds_UpdateNOCFailSafeFabricAndRoot(t *testing.T) {
 // leaving hook runs while the store still holds the fabric, before the
 // removed hook, and not for an index the store does not hold — matter.js
 // Fabric.leave: the leaving event, the flush, then delete
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151).
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at 2fc8945be).
 func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -577,7 +577,7 @@ func TestParityFabricLeave_OpcredsLeavingHookRunsBeforeTheRowsGo(t *testing.T) {
 // fabric whose label another fabric already carries — every fabric starts
 // with "" — is answered LabelConflict.
 //
-// Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:397-403
 // (`fabrics.find(f => f.label === label && f.fabricIndex !==
 // currentFabricIndex)`, no exception for ""); connectedhomeip 043d5633
@@ -651,7 +651,7 @@ func TestParityOpcreds_CSRRequestKeepsTheFailSafeKeyPair(t *testing.T) {
 // missing CSR and before the CSR for UpdateNOC, the full table before the
 // CaseAdminSubject, the tags before the key, the key before the chain.
 //
-// Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // operational-credentials/OperationalCredentialsServer.ts:234-261 (addNoc),
 // packages/protocol/src/common/FailsafeContext.ts:240-244 (buildFabric's
 // CaseAdminSubject check before setOperationalCert) and
@@ -808,7 +808,7 @@ func withCATs(t *testing.T, noc []byte, cats []uint32) []byte {
 // fabric id. A NOC whose CASE Authenticated Tags break the NOC rules is
 // InvalidNOC before its key is compared.
 //
-// Mirrors matter.js effbe2151 packages/protocol/src/fabric/Fabric.ts:588-594
+// Mirrors matter.js 2fc8945be packages/protocol/src/fabric/Fabric.ts:588-594
 // (updateOperationalCert: #verifyOperationalCert, then the fabric id) and
 // :611-633 (#verifyOperationalCert judges the CATs, :619-621, compares the
 // public key, :623-625, before it verifies the chain; the node id is

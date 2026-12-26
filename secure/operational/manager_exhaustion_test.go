@@ -16,9 +16,9 @@ import (
 // live sessions hold every id — one fabric's administrator can open them for
 // as many node ids as it issues NOCs — a handshake still gets an id: the
 // least recently active session is closed and its id reused, as matter.js
-// does (packages/protocol/src/session/SessionManager.ts:637-644,
-// findOldestInactiveSession :610-618, #leastRecentlyUsedSession :599-608
-// at effbe2151). Every session here is one fabric's; among several
+// does (packages/protocol/src/session/SessionManager.ts:645-652,
+// findOldestInactiveSession :618-626, #leastRecentlyUsedSession :607-616
+// at 2fc8945be). Every session here is one fabric's; among several
 // fabrics the choice is BD-chip-SessionEvictionFabricFirst's (next test).
 func TestAllocateIDAtAFullTableOfLiveSessionsClosesTheLeastRecentlyActive(t *testing.T) {
 	t.Parallel()

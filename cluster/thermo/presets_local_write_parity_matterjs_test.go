@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsLocalWriteTest.ts
-// at effbe2151 (#4979 added the check-order cases): local writes of the
+// at 2fc8945be (#4979 added the check-order cases): local writes of the
 // presets — handles, the announcement, persistence across a restart, the
 // write rules, the active preset and the built-in presets.
 //

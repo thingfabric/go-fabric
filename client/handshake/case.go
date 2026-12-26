@@ -39,7 +39,7 @@ type Fabric struct {
 }
 
 // CASEOptions configures [CASE]. matter.js has the same options in
-// packages/protocol/src/session/case/CaseClient.ts:396-417 at effbe2151, with
+// packages/protocol/src/session/case/CaseClient.ts:396-417 at 2fc8945be, with
 // a validator of the session parameters beside them; here the connection
 // process judges the parameters of the finished session.
 type CASEOptions struct {
@@ -93,7 +93,7 @@ type CASEOptions struct {
 // learn of it ([reportsFailureToPeer]). A cancelled ctx reports nothing.
 //
 // The steps, their order and what is reported are matter.js's
-// (packages/protocol/src/session/case/CaseClient.ts:54-385 at effbe2151);
+// (packages/protocol/src/session/case/CaseClient.ts:54-385 at 2fc8945be);
 // the cryptography is secure/sigma's initiator.
 //
 // With a tracer on mgr the handshake is a matter.case span, failed when
@@ -252,7 +252,7 @@ func (c *caseClient) pair(ctx context.Context) (*exchange.Session, ResumptionRec
 // offered, and the answer is an error. The new session's salt comes from the
 // resumption id that was offered; the record takes the one the peer sent for
 // the next time (packages/protocol/src/session/case/CaseClient.ts:169-234 at
-// effbe2151).
+// 2fc8945be).
 func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *ResumptionRecord, sessionID *reservedID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	if record == nil {
 		return nil, ResumptionRecord{}, sigma.ErrUnexpectedSigma2Resume
@@ -301,7 +301,7 @@ func (c *caseClient) resume(ctx context.Context, init *sigma.Initiator, record *
 
 // full takes the peer's Sigma2, answers with Sigma3 and waits for the peer's
 // Success (packages/protocol/src/session/case/CaseClient.ts:235-370 at
-// effbe2151). secure/sigma holds the peer's certificate to the node, the
+// 2fc8945be). secure/sigma holds the peer's certificate to the node, the
 // fabric and the root.
 func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID *reservedID, raw []byte) (*exchange.Session, ResumptionRecord, error) {
 	sigma2, err := sigma.UnmarshalSigma2(raw)
@@ -326,12 +326,12 @@ func (c *caseClient) full(ctx context.Context, init *sigma.Initiator, sessionID 
 	// The session is registered before Sigma3 goes out, establishing: a
 	// responder can send on its session as soon as its Success is out
 	// (matter.js registers it before the Success goes out,
-	// packages/protocol/src/session/case/CaseServer.ts:324-341 at effbe2151;
+	// packages/protocol/src/session/case/CaseServer.ts:324-341 at 2fc8945be;
 	// connectedhomeip activates right after,
 	// src/protocols/secure_channel/CASESession.cpp:2260-2274 at 043d5633), and
 	// this manager reads that message on its listener goroutine while this one
 	// still waits for the Success — registered after the Success, as matter.js
-	// does (CaseClient.ts:336-369 at effbe2151), the message met no session and
+	// does (CaseClient.ts:336-369 at 2fc8945be), the message met no session and
 	// was dropped, for good over TCP. Until the Success activates it the
 	// session delivers nothing it receives (it holds it) and is not listed
 	// among the peer's sessions; a Sigma3 that cannot be sent, a failure

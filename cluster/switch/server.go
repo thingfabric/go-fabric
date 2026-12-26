@@ -5,7 +5,7 @@
 
 // Package switchserver is the Matter Switch cluster server (0x003B), with
 // the behaviour of matter.js SwitchBaseServer
-// (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the
+// (packages/node/src/behaviors/switch/SwitchServer.ts at 2fc8945be), the
 // server that derives every Switch event from one stream of switch
 // positions. The directory is cluster/switch; `switch` is a Go keyword, so
 // the package is named switchserver.
@@ -564,7 +564,7 @@ func (s *Server) ResetState(ctx context.Context) {
 // long-press and multi-press timers, so none fires an event or a position
 // write after the bridge let the server go. The server stays usable; the
 // next input arms them again. Mirrors matter.js
-// packages/node/src/behaviors/switch/SwitchServer.ts:379-384 at effbe2151
+// packages/node/src/behaviors/switch/SwitchServer.ts:379-384 at 2fc8945be
 // ([Symbol.asyncDispose] stops the three timers and nothing else).
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.mu.Lock()

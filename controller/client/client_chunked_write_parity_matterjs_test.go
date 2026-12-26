@@ -101,7 +101,7 @@ func expectWritten(t *testing.T, statuses interaction.WriteStatuses, got, want [
 }
 
 // TestClientChunkedWriteParity ports matter.js's ClientChunkedWriteTest
-// (packages/node/test/node/ClientChunkedWriteTest.ts at effbe2151) on
+// (packages/node/test/node/ClientChunkedWriteTest.ts at 2fc8945be) on
 // fabrictest: the write chunking of sendWriteCommand
 // (InteractionMessenger.ts:1344-1551) against the module's device.
 func TestClientChunkedWriteParity(t *testing.T) {
@@ -148,7 +148,7 @@ func TestClientChunkedWriteParity(t *testing.T) {
 	})
 
 	// "ends a chunked list write whose REPLACE failed, so the next write of the
-	// list is not busy" (ClientChunkedWriteTest.ts:134-148 at effbe2151): the
+	// list is not busy" (ClientChunkedWriteTest.ts:134-148 at 2fc8945be): the
 	// ADDs of a chunked list write whose REPLACE failed are not sent, the
 	// write ends with an empty last message, and the next write of the list
 	// is not answered BUSY.

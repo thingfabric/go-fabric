@@ -24,7 +24,7 @@ import (
 )
 
 // The node's own commands against the queue: OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) where a device
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) where a device
 // queries and applies, here the provider the controller builds over the
 // manager, given the device's requests. The download itself is the
 // controller's (TestOTATransfersAStoredLocalImageParity).
@@ -390,7 +390,7 @@ func (m *modelLedger) requested() []string {
 }
 
 // TestManagerLocalImageOverTheLedgerParity ports OtaTest.ts:3892 at
-// effbe2151: a newer stored local image wins over the production ledger's
+// 2fc8945be: a newer stored local image wins over the production ledger's
 // version, whose image is not even downloaded.
 func TestManagerLocalImageOverTheLedgerParity(t *testing.T) {
 	t.Parallel()
@@ -436,7 +436,7 @@ func ledgerFinds(t *testing.T, r *managerRig) uint32 {
 
 // TestManagerListenerParity: the manager's events reach a listener after
 // the change, and what a listener does or fails at leaves the update alone
-// (#mutate, SoftwareUpdateManager.ts:539-583 at effbe2151). The Go listener
+// (#mutate, SoftwareUpdateManager.ts:539-583 at 2fc8945be). The Go listener
 // is a [Manager.Observe] callback, told on a goroutine of its own.
 func TestManagerListenerParity(t *testing.T) {
 	t.Parallel()
@@ -559,7 +559,7 @@ func receive[T any](t *testing.T, ch <-chan T) T {
 
 // TestManagerAfterAControllerRestartParity ports what follows an update
 // whose attempt ended because the controller went offline (OtaTest.ts:5341-5430
-// at effbe2151). matter.js's manager keeps the queue entry and its ended
+// at 2fc8945be). matter.js's manager keeps the queue entry and its ended
 // attempt while it is offline; here the next manager restores the consents
 // of the closed one and queues the update from them
 // (BD-Matter-OTAManager-ConsentsPersist), so the update waits as queued, or

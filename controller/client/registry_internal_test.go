@@ -191,7 +191,7 @@ type idsFailingStore struct{ MemoryStore }
 func (*idsFailingStore) NodeIDs(context.Context) ([]string, error) { return nil, errors.New("down") }
 
 // TestRegistryRestore: every stored node is restored (the restore loop of
-// Peers.ts:150-167 at effbe2151), here in id order, where matter.js takes
+// Peers.ts:150-167 at 2fc8945be), here in id order, where matter.js takes
 // the order of its stores (knownIds, ClientNodeStores.ts:117-121); a
 // commissioned one is bound to its protocol peer from its record (#bindPeer,
 // CommissioningClient.ts:810-839); a node that cannot load is logged and
@@ -318,7 +318,7 @@ func TestRegistryAutoStart(t *testing.T) {
 }
 
 // TestRegistryErase: erase deletes every node (Peers.ts:513-532 at
-// effbe2151): store, registry and protocol peer. The node whose deletion
+// 2fc8945be): store, registry and protocol peer. The node whose deletion
 // fails is not covered here.
 func TestRegistryErase(t *testing.T) {
 	t.Parallel()

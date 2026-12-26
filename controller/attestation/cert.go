@@ -18,7 +18,7 @@ import (
 )
 
 // MatterIDs reads the vendor and product id of the subject DN by
-// matter.js's rule for a parse without acceptMalformedVidPid (effbe2151;
+// matter.js's rule for a parse without acceptMalformedVidPid (2fc8945be;
 // the rule is attestcert.MatterIDsOfRaw's).
 func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
 	return attestcert.MatterIDsOfRaw(c.RawSubject)
@@ -26,7 +26,7 @@ func MatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err er
 
 // IssuerMatterIDs reads the vendor and product id of the issuer DN the
 // same way — matter.js parses the issuer with parseSubjectOrIssuer too
-// (Certificate.ts:729 at effbe2151), so a DAC whose PAI carries its vendor
+// (Certificate.ts:707 at 2fc8945be), so a DAC whose PAI carries its vendor
 // id only in a `Mvid:` commonName still names its issuer's vendor
 // (CertificatesTest.ts:345-350, the Nuki DAC).
 func IssuerMatterIDs(c *x509.Certificate) (vid *datatype.VendorID, pid *uint16, err error) {
@@ -40,7 +40,7 @@ func P256Key(c *x509.Certificate) (*ecdsa.PublicKey, error) { return attestcert.
 // VerifySignedBy reports whether the certificate's ecdsa-with-SHA256
 // signature over its TBS DER verifies with key. Mirrors matter.js
 // verifyCertificateSignature for an ECDSA P-256 signer
-// (kinds/CertificateSignature.ts:101-120 at effbe2151).
+// (kinds/CertificateSignature.ts:101-120 at 2fc8945be).
 func VerifySignedBy(c *x509.Certificate, key *ecdsa.PublicKey) error {
 	if c.SignatureAlgorithm != x509.ECDSAWithSHA256 {
 		return fmt.Errorf("attestation: signed with %v, want ecdsa-with-SHA256", c.SignatureAlgorithm)

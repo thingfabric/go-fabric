@@ -35,12 +35,12 @@ func (c dialCentral) Connect(ctx context.Context, _ ble.Peripheral) (ble.Connect
 // fails as a device not reached, as one whose PASE got no answer does.
 //
 // In matter.js opening the channel is part of the attempt
-// (ControllerCommissioner.ts:459-466 at effbe2151). A connection that fails,
+// (ControllerCommissioner.ts:464-471 at 2fc8945be). A connection that fails,
 // a radio that refuses it included, is tried three times, as ble.Dial does, and
 // is a BleError then (NobleBleChannel.ts:152-160, NobleBleChannel.ts:294), without a BLE interface the
 // attempt ends with PairRetransmissionLimitReachedError at once; either way
 // commission rejects with PeerCommunicationError
-// (ControllerCommissioner.ts:419-427). An abort is an AbortedError
+// (ControllerCommissioner.ts:424-432). An abort is an AbortedError
 // (NobleBleChannel.ts:148-151, :246-255) and keeps the caller's reason.
 func TestPairBLEDialFailureClass(t *testing.T) {
 	t.Parallel()

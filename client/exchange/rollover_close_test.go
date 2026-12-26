@@ -17,7 +17,7 @@ import (
 // TestSessionClosedWhenItsCounterNearsExhaustion — a send that takes a
 // secure session's outbound counter to within 100 000 of the maximum ends
 // the session with a CloseSession, as matter.js winds it down
-// (packages/protocol/src/session/NodeSession.ts:469-483 at effbe2151, the bridge's
+// (packages/protocol/src/session/NodeSession.ts:476-490 at 2fc8945be, the bridge's
 // endSessionAtRollover for the device side); a session whose counter is
 // used up is ended by the send that fails. Either closes once the exchange
 // that sent ended (TestRolloverCloseWaitsForTheExchangesInFlight). A
@@ -103,10 +103,10 @@ func rolloverSession(t *testing.T, m *Manager, initial uint32) (*Session, *secur
 // declines an exchange the peer opens, but the exchange in flight, the one
 // that sent, still takes its response. The CloseSession goes out, and the
 // session closes, once that exchange ended. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:438-448 (initiateClose
-// defers the close while exchanges are active), :455-462 (the last
-// exchange's end closes it) and :490-495 (close emits the graceful close),
-// with Session.ts:304-320 at effbe2151.
+// packages/protocol/src/session/NodeSession.ts:445-455 (initiateClose
+// defers the close while exchanges are active), :462-469 (the last
+// exchange's end closes it) and :497-502 (close emits the graceful close),
+// with Session.ts:304-320 at 2fc8945be.
 func TestRolloverCloseWaitsForTheExchangesInFlight(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

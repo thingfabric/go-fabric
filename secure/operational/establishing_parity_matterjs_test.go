@@ -3,7 +3,7 @@
 
 package operational
 
-// Ports of matter.js at effbe2151 for the CASE responder's establishing
+// Ports of matter.js at 2fc8945be for the CASE responder's establishing
 // session on the device side (matter.js #4882): the establishing cases of
 // packages/protocol/test/session/SessionManagerTest.ts (describe "session
 // supersession", the rows without supersession) and the device-side rows of
@@ -145,7 +145,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		}
 		// sessions.deleted never fires for it: DeviceAdvertiser does not
 		// react (its observer, the one with the hasSessionForPeer check,
-		// DeviceAdvertiser.ts:132-162 at effbe2151).
+		// DeviceAdvertiser.ts:139-169 at 2fc8945be).
 		if reannounced != 0 {
 			t.Fatalf("the close of a session that never established reannounced %d times", reannounced)
 		}
@@ -180,7 +180,7 @@ func TestSessionManagerEstablishing(t *testing.T) {
 		}
 	})
 	// The per-peer cap runs when a session becomes established, not when it
-	// is registered (SessionManager.ts:757-769 at effbe2151).
+	// is registered (SessionManager.ts:765-777 at 2fc8945be).
 	t.Run("evicts the least recently used session when an establishing session is established", func(t *testing.T) {
 		t.Parallel()
 		m, clk := newEstablishingManager(t)
@@ -226,7 +226,7 @@ func sessionViews(t *testing.T) (m *Manager, clk *clocktest.Fake, establishing, 
 }
 
 // TestSessionViews ports the device-side rows of SessionViewsTest.ts at
-// effbe2151 that this table answers: which consumer sees the establishing
+// 2fc8945be that this table answers: which consumer sees the establishing
 // session, the established one or both.
 func TestSessionViews(t *testing.T) {
 	t.Parallel()

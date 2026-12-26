@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/node/test/node/ClientRequireExistingSessionTest.ts
-// at effbe2151 (matter.js #4928): ClientRequest.requireExistingSession on the
+// at 2fc8945be (matter.js #4928): ClientRequest.requireExistingSession on the
 // controller's interaction with a commissioned peer — a read over the
 // session that exists, a read that fails instead of connecting when the
 // peer has none, and the refusal for a sustained subscription.
@@ -62,7 +62,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 			return err
 		})
 		// matter.js's SessionClosedError "No existing session to <address>"
-		// (PeerExchangeProvider.ts:116-118 at effbe2151) is ErrNoSession.
+		// (PeerExchangeProvider.ts:116-118 at 2fc8945be) is ErrNoSession.
 		if !errors.Is(err, peer.ErrNoSession) {
 			t.Fatalf("read without a session: %v, want ErrNoSession", err)
 		}
@@ -75,7 +75,7 @@ func TestClientRequireExistingSession(t *testing.T) {
 		lv := newLive(t)
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
-		// ImplementationError (ClientInteraction.ts:1028-1032 at effbe2151) is
+		// ImplementationError (ClientInteraction.ts:1028-1032 at 2fc8945be) is
 		// ErrMalformedRequest, as the subscription's other request checks.
 		sub, err := lv.c.Subscribe(ctx, interaction.SubscribeRequest{
 			Attributes:    []im.ConcreteAttributePath{{Endpoint: 0, HasEndpoint: true}},

@@ -12,7 +12,7 @@ import (
 
 // TestRecordsWithoutASchemaVersion: a record that states no schema version
 // is of none the client reads. One record asked for is refused
-// (`schemaVersion !== 0`, DclClient.ts:171-184 at effbe2151), a record of a
+// (`schemaVersion !== 0`, DclClient.ts:171-184 at 2fc8945be), a record of a
 // list is left out (`supportedRecords`, DclClient.ts:305-313). Each case
 // answers the same body with the version stated first, which is accepted.
 func TestRecordsWithoutASchemaVersion(t *testing.T) {

@@ -17,8 +17,8 @@ import (
 // must be replaced, never wrapped — reusing a counter value under the
 // same key reuses an AES-CCM nonce. matter.js schedules the
 // session's close 100,000 messages before the rollover
-// (NodeSession.ts:132, :469-483, MessageCounter.ts:13, :71-76 at
-// effbe2151).
+// (NodeSession.ts:139, :476-490, MessageCounter.ts:13, :71-76 at
+// 2fc8945be).
 var ErrCounterExhausted = errors.New("mrp: message counter exhausted")
 
 // Counter is a Matter MRP message counter — a 32-bit monotonic value.
@@ -62,7 +62,7 @@ func NewCounterFromSeed(seed datatype.MessageCounter) *Counter {
 // global unencrypted and the group counters
 // (packages/protocol/src/protocol/MessageCounter.ts:16-32), but its
 // unencrypted one, made without a rollover callback, throws at the end
-// (:65-70, packages/protocol/src/session/SessionManager.ts:307).
+// (:65-70, packages/protocol/src/session/SessionManager.ts:315).
 // BD-chip-UnencryptedCounterWraps.
 func (c *Counter) Next() datatype.MessageCounter {
 	// atomic.Add returns the *new* value, so subtract 1 to retrieve
@@ -76,7 +76,7 @@ func (c *Counter) Next() datatype.MessageCounter {
 // — a wrapped counter reuses an AES-CCM nonce under the same session
 // key (Matter §4.6.6 forbids rollover for encrypted sessions).
 // matter.js ends the session ahead of the rollover instead
-// (NodeSession.ts:132, MessageCounter.ts:71-76 at effbe2151).
+// (NodeSession.ts:139, MessageCounter.ts:71-76 at 2fc8945be).
 func (c *Counter) NextNoRollover() (datatype.MessageCounter, error) {
 	for {
 		cur := c.v.Load()

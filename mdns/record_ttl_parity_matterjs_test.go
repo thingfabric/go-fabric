@@ -12,7 +12,7 @@ import (
 
 // TestSubtypePTRTTLParity pins the TTL of one published record of each
 // kind: 120 s, matter.js DEFAULT_MDNS_TTL
-// (packages/general/src/codec/DnsCodec.ts:20 at effbe2151) — the service's
+// (packages/general/src/codec/DnsCodec.ts:20 at 2fc8945be) — the service's
 // PTR, SRV, TXT, A, AAAA and one subtype PTR, the TXT record included where
 // chip keeps 4500 s (src/lib/dnssd/wire/records/Txt.h:30 at 043d5633;
 // matter.js first) — in the announcement and, but for the service's PTR, in

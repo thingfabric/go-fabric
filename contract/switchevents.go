@@ -59,7 +59,7 @@ type SwitchEventEmitter interface {
 // [SwitchGestureSource] its [SwitchEventEmitter].
 //
 // Mirrors matter.js packages/node/src/behaviors/switch/SwitchServer.ts at
-// effbe2151: SetRawPosition is the `rawPosition` state (debounced by the
+// 2fc8945be: SetRawPosition is the `rawPosition` state (debounced by the
 // server's debounce delay, :128-151), SetCurrentPosition a write of
 // `currentPosition` by an application that debounced the position itself
 // (:177-190). Report positions through one of the two, not both (:63-64).

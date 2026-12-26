@@ -36,7 +36,7 @@ func silenceAfterPASE(site *fabrictest.Site) func(context.Context, controller.Pa
 // the bound passed: the flow returns the cancel's reason, here
 // context.DeadlineExceeded (commissioner flow.go, cancelError; matter.js
 // rejects with the cancel's reason, ControllerCommissioningFlow.ts:486 at
-// effbe2151). Without the bound the step ends when its exchange gives up,
+// 2fc8945be). Without the bound the step ends when its exchange gives up,
 // "peer is no longer responding", which is not it.
 // The end's time on the site's clock is no measure: the failed step is
 // reported after the fail-safe's expiry (expireFailsafe before the

@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/GroupsTest.ts at
-// effbe2151: a fabric's group state — the per-group multicast address, the
+// 2fc8945be: a fabric's group state — the per-group multicast address, the
 // replacement of the GroupKeyMap, the subject a group message is evaluated
 // under and the current key of a group.
 //
@@ -166,8 +166,8 @@ func TestGroupsSubjectForGroup(t *testing.T) {
 	}
 	// subjectFor decodes a message to group gid authenticated under the
 	// shared key: nil when GroupKeyMap does not allow the key for gid,
-	// which Decode refuses as matter.js does (GroupSession.ts:432-434 at
-	// effbe2151).
+	// which Decode refuses as matter.js does (GroupSession.ts:439-441 at
+	// 2fc8945be).
 	subjectFor := func(t *testing.T, gid uint16) *Message {
 		t.Helper()
 		opKey, err := OperationalKey(shared, compressed)

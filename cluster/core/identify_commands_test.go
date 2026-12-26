@@ -420,7 +420,7 @@ func (r *effectRecorder) MatterTriggerEffect(_ context.Context, effect, variant 
 }
 
 // TestIdentifyTriggerEffectUndefinedValuesParityMatterJS ports
-// ProtocolServiceTest.ts:505-514 and :516-538 at effbe2151
+// ProtocolServiceTest.ts:505-514 and :516-538 at 2fc8945be
 // ("with cluster-specific handling of invalid requests"): TriggerEffect's
 // fields are not validated (IdentifyServer.ts:212-216, validate = false),
 // so an EffectIdentifier the enum does not define is answered SUCCESS and

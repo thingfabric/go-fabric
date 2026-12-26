@@ -24,7 +24,7 @@ import (
 // controller no longer answering, it returns once the clock has moved
 // 500 ms, never the MRP-derived bound of a report (issue 473). Mirrors
 // matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151) → one
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at 2fc8945be) → one
 // #flush per subscription (ServerSubscription.ts:773-783), its DataReport
 // sent with waitForAck false (:972) and answered within Millis(500)
 // (InteractionMessenger.ts:858).

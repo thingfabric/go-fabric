@@ -271,14 +271,14 @@ func TestPqcAttestationChains(t *testing.T) {
 	defer forward.Enable(forward.PQCPhase1)()
 	pqcIssuerKeyCases(t, attestation.PQCExample)
 	t.Run("rejects an ML-DSA key in a DAC", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:154-156: a DAC with an ML-DSA key is unparseable.
+		// PqcAttestationCertificatesTest.ts:153-155: a DAC with an ML-DSA key is unparseable.
 		f := pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA65, nil)
 		f.data.DAC = f.data.PAI
 		davReject(t, f, attestation.CertificateUnparseable, "EC P-256")
 	})
 	t.Run("accepts a chain under an ML-DSA PAA and PAI", func(t *testing.T) {
 		// "accepts a chain under an ML-DSA PAA and PAI",
-		// PqcAttestationCertificatesTest.ts:582-592, has the layout ML-DSA-65
+		// PqcAttestationCertificatesTest.ts:581-591, has the layout ML-DSA-65
 		// over ML-DSA-44; the other four are this module's.
 		for _, l := range []struct{ paa, pai attestation.KeyAlgorithm }{
 			{attestation.KeyMLDSA65, attestation.KeyMLDSA65},
@@ -295,19 +295,19 @@ func TestPqcAttestationChains(t *testing.T) {
 		{attestation.KeyECDSAP256, attestation.KeyMLDSA44},
 	} {
 		t.Run("rejects a "+string(l.pai)+" PAI under a "+string(l.paa)+" PAA", func(t *testing.T) {
-			// PqcAttestationCertificatesTest.ts:598-603: the PAI stronger than its PAA
+			// PqcAttestationCertificatesTest.ts:597-602: the PAI stronger than its PAA
 			// (mayIssue).
 			davReject(t, pqcFixture(t, l.paa, l.pai, nil), attestation.CertificateChainInvalid, "can vouch for")
 		})
 	}
 	t.Run("rejects a PAI the trusted ML-DSA PAA did not sign", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:606-616.
+		// PqcAttestationCertificatesTest.ts:605-615.
 		davReject(t, pqcFixture(t, attestation.KeyMLDSA65, attestation.KeyMLDSA65, pqcKey(t, attestation.KeyMLDSA65)),
 			attestation.CertificateChainInvalid, "PAI signature verification failed")
 	})
 	t.Run("keeps a traditional certificate bound to 600 bytes", func(t *testing.T) {
 		// "rejects a traditional attestation certificate larger than 600
-		// bytes" (PqcAttestationCertificatesTest.ts:343-360), PQC Phase 1 on: an ECDSA
+		// bytes" (PqcAttestationCertificatesTest.ts:342-359), PQC Phase 1 on: an ECDSA
 		// PAI above 600 bytes.
 		f := pqcFixture(t, attestation.KeyECDSAP256, attestation.KeyECDSAP256, nil)
 		key := pqcKey(t, attestation.KeyECDSAP256)
@@ -332,7 +332,7 @@ func TestPqcAttestationChains(t *testing.T) {
 func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
 	t.Helper()
 	t.Run("verifies a PAA's self-signature", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:116-119.
+		// PqcAttestationCertificatesTest.ts:115-118.
 		for _, n := range []string{"paaMlDsa44", "paaMlDsa65"} {
 			if err := attestation.VerifyIssuedBy(certs(t, n), certs(t, n)); err != nil {
 				t.Fatalf("%s: %v", n, err)
@@ -340,14 +340,14 @@ func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
 		}
 	})
 	t.Run("rejects an ML-DSA issuer key for an ECDSA signature", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:136-144: an ECDSA-signed certificate checked with an ML-DSA key.
+		// PqcAttestationCertificatesTest.ts:135-143: an ECDSA-signed certificate checked with an ML-DSA key.
 		ecPAA := pqcCert(t, "PAA", nil, pqcKey(t, attestation.KeyECDSAP256))
 		if err := attestation.VerifyIssuedBy(ecPAA, certs(t, "paaMlDsa65")); err == nil {
 			t.Fatal("an ECDSA signature verified with an ML-DSA key")
 		}
 	})
 	t.Run("rejects an issuer key of another algorithm", func(t *testing.T) {
-		// PqcAttestationCertificatesTest.ts:121-134: an ML-DSA signature checked with an EC key.
+		// PqcAttestationCertificatesTest.ts:120-133: an ML-DSA signature checked with an EC key.
 		if err := attestation.VerifyIssuedBy(certs(t, "paiEcdsaByPaaMlDsa65"), certs(t, "paiEcdsaByPaaMlDsa65")); err == nil {
 			t.Fatal("an ML-DSA signature verified with an EC key")
 		}
@@ -356,10 +356,10 @@ func pqcIssuerKeyCases(t *testing.T, certs pqcCerts) {
 
 // TestPqcAttestationFeatureOff covers, of the describe "PQC Phase 1
 // attestation certificates while forward Matter features are off"
-// (PqcAttestationCertificatesTest.ts:618), the example certificates and the
+// (PqcAttestationCertificatesTest.ts:617), the example certificates and the
 // chain with the layout ML-DSA-65 over ML-DSA-44: they are refused. The
 // chain with an ECDSA PAI and the describe "trust store" in it
-// (PqcAttestationCertificatesTest.ts:672) have no case here.
+// (PqcAttestationCertificatesTest.ts:671) have no case here.
 func TestPqcAttestationFeatureOff(t *testing.T) {
 	if forward.Enabled(forward.PQCPhase1) {
 		t.Fatal("PQC Phase 1 is on outside the tests that enable it")

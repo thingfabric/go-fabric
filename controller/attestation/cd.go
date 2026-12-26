@@ -8,9 +8,9 @@ package attestation
 // The Certification Declaration as the validator reads it: the CMS
 // SignedData walk with its encoding rules of matter.js
 // packages/protocol/src/certificate/kinds/CertificationDeclaration.ts:
-// 58-206 (CertificationDeclaration.parse) at effbe2151 and the TLV content
+// 58-206 (CertificationDeclaration.parse) at 2fc8945be and the TLV content
 // of kinds/definitions/certification-declaration.ts:31-48 (TlvDc) at
-// effbe2151. secure/attestation/cd.go:62-135 is the device's encoder of the
+// 2fc8945be. secure/attestation/cd.go:62-135 is the device's encoder of the
 // same structure.
 
 import (
@@ -72,19 +72,19 @@ type derNode = der.Node
 // The validator reports the first as CertificationDeclarationFormatInvalid,
 // the second as CertificationDeclarationUnparseable. Mirrors matter.js
 // CertificationDeclarationFormatError (CertificationDeclaration.ts:58-59,
-// DeviceAttestationValidator.ts:153-173 at effbe2151).
+// DeviceAttestationValidator.ts:153-173 at 2fc8945be).
 type cdFormatError struct{ msg string }
 
 func (e *cdFormatError) Error() string { return e.msg }
 
 // The CMS constants of a CD (CertificationDeclaration.ts:61-64 at
-// effbe2151) and the algorithm OIDs it requires: sha256
+// 2fc8945be) and the algorithm OIDs it requires: sha256
 // (2.16.840.1.101.3.4.2.1) and ecdsa-with-SHA256 (1.2.840.10045.4.3.2).
 const (
 	cmsVersion        = 3
 	signerInfoVersion = 3
 	// signerSubjectKeyIDLength is SIGNER_SUBJECT_KEY_ID_LENGTH
-	// (CertificationDeclaration.ts:261-266 at effbe2151).
+	// (CertificationDeclaration.ts:261-266 at 2fc8945be).
 	signerSubjectKeyIDLength = 20
 )
 
@@ -104,7 +104,7 @@ const (
 	derSetTag         = 0x31
 )
 
-// requireOID is requireOid (CertificationDeclaration.ts:66-71 at effbe2151).
+// requireOID is requireOid (CertificationDeclaration.ts:66-71 at 2fc8945be).
 func requireOID(n *derNode, want []byte, rule string) error {
 	if n == nil || n.Tag != derOIDTag || !bytes.Equal(n.Bytes, want) {
 		found := "none"
@@ -116,7 +116,7 @@ func requireOID(n *derNode, want []byte, rule string) error {
 	return nil
 }
 
-// requireAlgorithm is CertificationDeclaration.ts:73-76 at effbe2151; what
+// requireAlgorithm is CertificationDeclaration.ts:73-76 at 2fc8945be; what
 // follows the OID in the SEQUENCE makes no difference.
 func requireAlgorithm(n *derNode, want []byte, rule string) error {
 	var oid *derNode
@@ -126,7 +126,7 @@ func requireAlgorithm(n *derNode, want []byte, rule string) error {
 	return requireOID(oid, want, rule)
 }
 
-// requireVersion is requireVersion (CertificationDeclaration.ts:78-83 at effbe2151): an INTEGER whose
+// requireVersion is requireVersion (CertificationDeclaration.ts:78-83 at 2fc8945be): an INTEGER whose
 // content is the one byte want.
 func requireVersion(n *derNode, want byte, rule string) error {
 	if n.Tag != derIntegerTag || !bytes.Equal(n.Bytes, []byte{want}) {
@@ -148,7 +148,7 @@ func requireVersion(n *derNode, want byte, rule string) error {
 // sha256, the signature algorithm and the key identifier's 20 bytes. Another
 // value is a [*cdFormatError]. The signature is not verified here. Mirrors
 // CertificationDeclaration.parse (CertificationDeclaration.ts:108-206 at
-// effbe2151).
+// 2fc8945be).
 func parseDeclaration(b []byte) (*declaration, error) {
 	contentInfo, err := attestcert.DecodeDER(b)
 	if err != nil {

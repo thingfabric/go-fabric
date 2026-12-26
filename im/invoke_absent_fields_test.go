@@ -31,9 +31,9 @@ func absentFieldsRequest(t *testing.T) []byte {
 // and empty take one decode path: a reader's typed refusal is the command's DecodeStatus,
 // its value the command's fields. Without a reader nothing is read. Mirrors matter.js's
 // reading of an absent request as {}
-// (packages/node/src/node/integration/ProtocolService.ts:617-618 at effbe2151) and its
+// (packages/node/src/node/integration/ProtocolService.ts:617-618 at 2fc8945be) and its
 // answer to an explicit {} lacking a mandatory field, INVALID_COMMAND
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535).
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:535-541).
 func TestAbsentCommandFieldsReadAsAnEmptyStructure(t *testing.T) {
 	t.Parallel()
 	wire := absentFieldsRequest(t)

@@ -24,8 +24,8 @@ import (
 // endpoint that does not serve Thermostat and on one that does not exist.
 // The path owes UNSUPPORTED_CLUSTER / UNSUPPORTED_ENDPOINT, not the decode
 // status: matter.js answers UnsupportedEndpoint, UnsupportedCluster and
-// UnsupportedCommand (CommandInvokeResponse.ts:263-271) before it decodes
-// the request (#decodeWithSchema, CommandInvokeResponse.ts:484).
+// UnsupportedCommand (CommandInvokeResponse.ts:269-277) before it decodes
+// the request (#decodeWithSchema, CommandInvokeResponse.ts:490).
 // connectedhomeip's TC-IDM-1.2 sends the first command of an unsupported
 // cluster and asserts UnsupportedCluster.
 func TestDispatchInvoke_ExistenceBeforePayload(t *testing.T) {

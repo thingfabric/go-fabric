@@ -127,7 +127,7 @@ func conformanceProbeDefinition() *spec.Cluster {
 // refused on every path into the state. matter.js runs every field's
 // validator on each validate of a struct (validateStruct,
 // packages/node/src/behavior/state/validation/ValueValidator.ts:389-427 at
-// effbe2151) and the assignment calls it unless acceptInvalid is set
+// 2fc8945be) and the assignment calls it unless acceptInvalid is set
 // (StructManager.ts:278-293).
 func TestHostValuesAreHeldToFieldConformance(t *testing.T) {
 	t.Parallel()

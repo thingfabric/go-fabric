@@ -21,7 +21,7 @@ import (
 // neither with a CommandRef, and each result comes back for its command;
 // a stray CommandDataIB for no sent command is discarded
 // (packages/protocol/test/action/client/ClientInteractionInvokeTest.ts:159-184,
-// :394-434 at effbe2151; ClientInteraction.ts:529-536, :676-710).
+// :394-434 at 2fc8945be; ClientInteraction.ts:529-536, :676-710).
 func TestInvokeBatchSplitsRefLessParity(t *testing.T) {
 	t.Parallel()
 	s := newScripted(t)

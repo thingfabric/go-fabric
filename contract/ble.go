@@ -10,8 +10,8 @@ import (
 
 // GATTPeripheral is the host port of a node commissioned over Bluetooth
 // LE: the radio's peripheral role, which the module cannot open itself —
-// matter.js BlePeripheralInterface (packages/protocol/src/ble/Ble.ts:31-34
-// at effbe2151) and the GATT server of its BLE transport
+// matter.js BlePeripheralInterface (packages/protocol/src/ble/Ble.ts:39-42
+// at 2fc8945be) and the GATT server of its BLE transport
 // (packages/nodejs-ble/src/BlenoBleServer.ts).
 // What goes on the air stays in the module — the advertisement's bytes and
 // its schedule, the BTP session over the GATT characteristics
@@ -63,7 +63,7 @@ type BLEAdvertisement struct {
 	// Data is the complete advertising payload, AD structures included:
 	// the flags and the service data of the Matter service — what
 	// matter.js hands its peripheral (BtpCodec.encodeBleAdvertisementData,
-	// packages/protocol/src/codec/BtpCodec.ts:296-316 at effbe2151). A
+	// packages/protocol/src/codec/BtpCodec.ts:296-316 at 2fc8945be). A
 	// platform that builds the payload itself from fields takes them from
 	// these structures.
 	Data []byte

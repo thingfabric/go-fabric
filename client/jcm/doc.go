@@ -9,7 +9,7 @@
 // ([Run]), and the Vendor ID Verification of the other's administrator fabric
 // ([VerifyVendorID]). Its behaviour is that of connectedhomeip's src/credentials/jcm
 // (TrustVerification.{h,cpp}, VendorIdVerificationClient.{h,cpp}) at 043d5633.
-// matter.js has no Joint Fabric logic at effbe2151
+// matter.js has no Joint Fabric logic at 2fc8945be
 // (JointFabricAdministratorServer.ts:14 is the empty subclass).
 //
 // Each role brings its stages as a list of [Step]: controller/commissioner the

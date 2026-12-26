@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 // Withdraw and Close of an [mdns.Advertiser], beside matter.js's
-// packages/protocol/src/mdns/MdnsServer.ts at effbe2151: the withdrawal of a
+// packages/protocol/src/mdns/MdnsServer.ts at 2fc8945be: the withdrawal of a
 // service takes it out of the registrations and has every interface say goodbye
 // to it (#withdraw, MdnsServer.ts:172-185); its end stops the answers and closes
 // the interfaces, without a goodbye for what is still registered (#close,

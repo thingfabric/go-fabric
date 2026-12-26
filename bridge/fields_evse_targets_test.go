@@ -8,7 +8,7 @@ package bridge
 // model's `max 10`, so the EnergyEvse server's own check answers, as
 // chip's handler does (EnergyEvseCluster.cpp:633-634, ResourceExhausted)
 // — a deliberate divergence from matter.js, which validates the request
-// first (CommandInvokeResponse.ts:484-487) and answers ConstraintError
+// first (CommandInvokeResponse.ts:490-493) and answers ConstraintError
 // (notes/parity/by_design.md BD-chip-EVSE-TargetsServerHeld).
 
 import (

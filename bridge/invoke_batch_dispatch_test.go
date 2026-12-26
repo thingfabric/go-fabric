@@ -7,10 +7,10 @@
 //   - a malformed batch invoke (concrete paths in a batch that omit their
 //     CommandRef) is rejected up front with StatusResponse(InvalidAction)
 //     instead of dispatching any command — mirrors matter.js
-//     CommandInvokeResponse.ts:68-99, :196-212 at effbe2151
+//     CommandInvokeResponse.ts:74-105, :202-218 at 2fc8945be
 //     (process/#processConcrete);
 //   - a SuppressResponse invoke sends nothing — mirrors matter.js
-//     InteractionServer.ts:1114-1119 at effbe2151 (the suppressResponse branch runs
+//     InteractionServer.ts:1114-1119 at 2fc8945be (the suppressResponse branch runs
 //     the commands and returns); the case with a CommandDataIB is
 //     TestInteractionProtocolBridgeParityMatterJS.
 //
@@ -113,7 +113,7 @@ func dispatchInvokeCapture(t *testing.T, b *Bridge, nw *memnet.Network, buf []by
 // two-command InvokeRequest whose concrete paths omit their CommandRef and
 // asserts the wire reply is a top-level StatusResponse(InvalidAction), proving
 // dispatchInvokeRequest runs the batch guard before dispatching any command.
-// Mirrors matter.js CommandInvokeResponse.ts:91-96 ("The CommandRef field must
+// Mirrors matter.js CommandInvokeResponse.ts:97-102 ("The CommandRef field must
 // be specified for all commands in a batch invoke").
 func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
@@ -147,7 +147,7 @@ func TestDispatchInvokeRequest_BatchMissingCommandRef_RejectsInvalidAction(t *te
 // CommandRef — and asserts the wire reply is a top-level
 // StatusResponse(InvalidAction), proving dispatchInvokeRequest's batch
 // guard rejects an over-sized batch before dispatching any command in
-// it. Mirrors matter.js InteractionServer.ts:1022-1027 at effbe2151
+// it. Mirrors matter.js InteractionServer.ts:1022-1027 at 2fc8945be
 // (`if (invokeRequests.length > this.#maxPathsPerInvoke) throw new
 // StatusResponseError(..., Status.InvalidAction)`).
 func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *testing.T) {
@@ -183,7 +183,7 @@ func TestDispatchInvokeRequest_BatchExceedsMaxPaths_RejectsInvalidAction(t *test
 // SuppressResponse invoke of a single command that resolves to a status-only
 // result (UnsupportedEndpoint on an endpoint absent from the topology) and
 // asserts NO datagram is emitted. Mirrors matter.js
-// InteractionServer.ts:1114-1119 at effbe2151 — a suppress-response invoke
+// InteractionServer.ts:1114-1119 at 2fc8945be — a suppress-response invoke
 // sends nothing. The paired positive control (suppressResponse=false →
 // InvokeResponse) is TestDispatchInvokeRequest_ReplyIsMRPReliable in
 // reply_reliability_test.go.

@@ -13,7 +13,7 @@ import (
 // replacement of the session's subscriptions in Subscribe — ends the
 // peer's established subscriptions, not one still priming. matter.js adds
 // a subscription to its session only when it activates, after its
-// SubscribeResponse (ServerSubscription.ts:414-425 at effbe2151), and the
+// SubscribeResponse (ServerSubscription.ts:414-425 at 2fc8945be), and the
 // teardown walks the sessions' subscriptions (InteractionServer.ts:657-672):
 // a controller that subscribes twice at once keeps the first.
 func TestKeepSubscriptionsFalseLeavesAPrimingSubscription(t *testing.T) {

@@ -112,7 +112,7 @@ func enableKeyBytes(arg string) ([]byte, error) {
 // node.PBKDFSaltMax bytes drawn at random at each start rather than a
 // constant every copy of the daemon shares: matter.js draws its salt at
 // random (packages/protocol/src/protocol/DeviceCommissioner.ts:133 at
-// db91886c), and the salt reaches a commissioner inside PASE only, so
+// 2fc8945be), and the salt reaches a commissioner inside PASE only, so
 // nothing needs it kept.
 func pbkdfSalt(arg string) []byte {
 	if arg != "" {

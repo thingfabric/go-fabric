@@ -40,9 +40,9 @@ func commandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) 
 // could not read as a tree. An array with a tagged element is a payload
 // the command's schema does not decode — INVALID_COMMAND for this command
 // alone, as matter.js answers a payload its schema refuses
-// (packages/types/src/tlv/TlvArray.ts:77-78 throws,
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:549-563 at
-// effbe2151 turns it into InvalidCommandError); the container has been read
+// (packages/types/src/tlv/TlvArray.ts:84-85 throws,
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:555-569 at
+// 2fc8945be turns it into InvalidCommandError); the container has been read
 // through, which the [spec.FieldError] says. Any other failure is a
 // malformed request and passes without a status.
 func fieldsReadError(what string, err error) error {
@@ -82,7 +82,7 @@ func decodeByDefinition(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (
 		// A command without fields hands no payload on, whether its
 		// CommandFields arrived empty or absent (read as an empty
 		// structure, im.UnmarshalInvokeRequestTLV). Mirrors matter.js
-		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at effbe2151 (the
+		// packages/types/src/tlv/TlvVoid.ts:20-22, :28-29 at 2fc8945be (the
 		// request schema of a command without fields, TlvNoArguments,
 		// decodes to nothing and validates only undefined).
 		return nil, true, nil
@@ -99,7 +99,7 @@ type fallback struct {
 
 // requestFallbacks are the mandatory request fields a controller in the
 // field omits, with the value each decodes as. Mirrors matter.js
-// packages/types/src/tlv/TlvObject.ts:236-249 at effbe2151 (a mandatory field's
+// packages/types/src/tlv/TlvObject.ts:236-249 at 2fc8945be (a mandatory field's
 // fallback populates it when the payload omits it) and :398-404 (TlvField
 // takes the fallback "when devices omit" the field); matter.js declares
 // none for LevelControl, so the entries are the module's interop list

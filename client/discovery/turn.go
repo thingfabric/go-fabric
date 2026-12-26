@@ -99,7 +99,7 @@ type recordReaction struct {
 // The query comes last because in matter.js the service's pause begins
 // before the solicitor's, so what a service's change leads to joins the
 // pending query (packages/general/src/net/dns-sd/IpService.ts:342-355 and
-// DnssdSolicitor.ts:213-230 at effbe2151).
+// DnssdSolicitor.ts:213-230 at 2fc8945be).
 //
 // It ends: what a service's observers do — asking for a host, delivering a
 // device — changes no record, so each service speaks once, and the query

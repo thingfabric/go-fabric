@@ -82,7 +82,7 @@ func sinkStatus(t *testing.T, err error) contract.Status {
 // TestSinkRefusalKeepsTheStoredSetpoint: a refused occupied-setpoint write
 // answers FAILURE and stores nothing — matter.js refuses in
 // occupied*Setpoint$Changing, before the state changes
-// (ThermostatServer.ts:1068-1073 at effbe2151).
+// (ThermostatServer.ts:1068-1073 at 2fc8945be).
 func TestSinkRefusalKeepsTheStoredSetpoint(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{err: errors.New("radio timeout")}
@@ -178,7 +178,7 @@ func TestSinkNotCalledForLimitsOrRefusedWrites(t *testing.T) {
 // TestSetpointRaiseLowerGoesThroughTheSink: Both on a HEAT+COOL thermostat
 // is one Sink call — the cooling setpoint as the primary, the heating
 // setpoint its companion (matter.js ThermostatServer.ts:437-438 at
-// effbe2151 assigns cooling first); a single-mode command is one call with
+// 2fc8945be assigns cooling first); a single-mode command is one call with
 // no companions; a refusal stores neither.
 func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 	t.Parallel()
@@ -225,7 +225,7 @@ func TestSetpointRaiseLowerGoesThroughTheSink(t *testing.T) {
 // or setpoint, and a SetpointRaiseLower that moves nothing, answer SUCCESS
 // without the Sink — matter.js Datasource.ts:1692-1697 notes no change for
 // an equal value on commit and :1399-1409 with :1614-1617 fires $Changing
-// only for changed fields (effbe2151).
+// only for changed fields (2fc8945be).
 // A cooling-only Both moves one setpoint, which travels alone.
 func TestUnchangedValueDoesNotCallTheSink(t *testing.T) {
 	t.Parallel()
@@ -326,7 +326,7 @@ func TestInboundSystemModeTheSelectionCannotServe(t *testing.T) {
 // violated — one Sink call, cooling primary, heating companion — and
 // leaves it alone otherwise. The setpoints move as in the
 // branches of matter.js for SetpointRaiseLowerMode.Cool and .Heat
-// (ThermostatServer.ts:447-489 at effbe2151); the Sink call is this module's.
+// (ThermostatServer.ts:447-489 at 2fc8945be); the Sink call is this module's.
 func TestSetpointRaiseLowerKeepsTheDeadband(t *testing.T) {
 	t.Parallel()
 	sink := &recordingThermoSink{}

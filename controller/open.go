@@ -33,7 +33,7 @@ import (
 // it (packages/matter.js/src/MatterController.ts:177), and the node's
 // store opens its own there with a "nodes" context
 // (packages/node/src/storage/server/ServerNodeStore.ts:183-188), at
-// effbe2151; the Go controller keeps them in the SQL database the host
+// 2fc8945be; the Go controller keeps them in the SQL database the host
 // owns, so the opener is a convenience over database/sql with no matter.js
 // counterpart of its own.
 func OpenDB(path string) (*sql.DB, error) {
@@ -80,10 +80,10 @@ func ProductionTrust() (PAAStore, error) {
 // attestation.ParseTrustMode and hands the mode here.
 //
 // It mirrors the trust of matter.js's DclCertificateService
-// (packages/protocol/src/dcl/DclCertificateService.ts at effbe2151):
+// (packages/protocol/src/dcl/DclCertificateService.ts at 2fc8945be):
 // #fetchCertificates always loads the production ledger's set and adds the
-// test ledger's on top with fetchTestCertificates (:1095-1104), and
-// acceptsTestCertificates follows that option (:433-434), as
+// test ledger's on top with fetchTestCertificates (:1209-1218), and
+// acceptsTestCertificates follows that option (:510-511), as
 // attestation.Trust documents.
 func Trust(mode TrustMode) (PAAStore, error) {
 	return trustFrom(mode, snapshot.Embedded)

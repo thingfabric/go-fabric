@@ -23,7 +23,7 @@ import (
 // and the first to read it reports it — one change, one DataVersion
 // advance, as one matter.js commit advances a cluster's version once
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151). A quieter attribute has its own, which outlives the wiring with
+// 2fc8945be). A quieter attribute has its own, which outlives the wiring with
 // the attribute's throttle ([quietPath]).
 //
 // The host's servers are read under mu, on purpose: of two notifications that

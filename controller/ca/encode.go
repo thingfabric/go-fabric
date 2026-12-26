@@ -30,7 +30,7 @@ const yearSeconds int64 = 365 * 24 * 60 * 60
 
 // matterDate is the certificate time of t moved by years. Mirrors matter.js
 // packages/protocol/src/certificate/kinds/definitions/asn.ts:18-22
-// (jsToMatterDate) at effbe2151: Unix seconds, floored, minus the Matter
+// (jsToMatterDate) at 2fc8945be: Unix seconds, floored, minus the Matter
 // epoch offset, plus the years; the X.520 non-well-defined date (a zero
 // time here) encodes as 0. A result outside the 32-bit field is an error.
 func matterDate(t time.Time, years int64) (uint32, error) {
@@ -90,7 +90,7 @@ func (c *CA) issueCert(a authority, id uint64, subject mattercert.DistinguishedN
 	} else {
 		// The purposes in the order matter.js's CA lists them
 		// (packages/protocol/src/certificate/CertificateAuthority.ts:313 at
-		// effbe2151).
+		// 2fc8945be).
 		cert.Extensions = append(cert.Extensions, mattercert.KeyUsageDigitalSignature,
 			mattercert.ExtendedKeyUsage{mattercert.KeyPurposeClientAuth, mattercert.KeyPurposeServerAuth})
 	}

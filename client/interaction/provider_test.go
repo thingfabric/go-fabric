@@ -33,7 +33,7 @@ import (
 // reachable and the maximum response time of the session; an exchange on a
 // closed session fails. Every secure session has a peer address (peerAddress,
 // ExchangeProvider.ts:160-164), a PASE session one without a fabric
-// (NodeSession.ts:509-514, FabricIndex.NO_FABRIC); a handshake's unsecured
+// (NodeSession.ts:516-521, FabricIndex.NO_FABRIC); a handshake's unsecured
 // session has none.
 func TestSessionProvider(t *testing.T) {
 	t.Parallel()
@@ -212,7 +212,7 @@ func TestMaximumPeerResponseTimeCarriesLocalPad(t *testing.T) {
 // the network of an exchange whose request names none, on the direct path
 // as on the batched one, and a request's own network wins — matter.js
 // `request.network ?? this.#network` (ClientInteraction.ts:1275 at
-// effbe2151).
+// 2fc8945be).
 func TestConfigNetworkIsTheExchangeDefault(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -341,7 +341,7 @@ func until(t *testing.T, cond func() bool) {
 // TestPathLimitsOfThePeer: a read or a subscription with more paths than the
 // peer is known to take says so in the log; what the peer states goes before
 // the default (PeerExchangeProvider.ts:35-41, ClientInteraction.ts:334-337,
-// :1033-1036 at effbe2151).
+// :1033-1036 at 2fc8945be).
 func TestPathLimitsOfThePeer(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

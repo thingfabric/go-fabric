@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js
-// packages/node/test/node/CommissioningClosedSessionReArmTest.ts at effbe2151:
+// packages/node/test/node/CommissioningClosedSessionReArmTest.ts at 2fc8945be:
 // between two steps, no ArmFailSafe goes to a session that is closed
 // (ControllerCommissioningFlow.ts:868-881).
 //

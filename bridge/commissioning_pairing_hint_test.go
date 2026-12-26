@@ -16,7 +16,7 @@ import (
 // pairing hint and a pairing instruction that do not belong together are
 // refused before anything is published — matter.js throws in the
 // advertisement's constructor (#validatePairingInstructions,
-// CommissionableMdnsAdvertisement.ts:40, :106-135 at effbe2151). The cases
+// CommissionableMdnsAdvertisement.ts:40, :106-135 at 2fc8945be). The cases
 // themselves are in mdns/pairing_instructions_parity_matterjs_test.go.
 func TestAnnounceCommissioningRefusesInconsistentPairingInstructions(t *testing.T) {
 	t.Parallel()

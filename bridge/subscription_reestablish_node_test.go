@@ -81,7 +81,7 @@ func TestReestablishedRecordAnswersForThisNodeOnly(t *testing.T) {
 // suppresses an attribute path's — the subscription is simulated as one
 // that never went away. matter.js suppresses both with one flag
 // (packages/node/src/node/server/ServerSubscription.ts:701-704 beside
-// :667-670 at effbe2151).
+// :667-670 at 2fc8945be).
 func TestReestablishedPrimingSuppressesEventPathStatuses(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

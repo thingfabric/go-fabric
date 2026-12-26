@@ -29,7 +29,7 @@ import (
 //
 // One ticker serves all subscriptions, where matter.js gives each its own
 // timers (packages/node/src/node/server/ServerSubscription.ts:197-202 at
-// effbe2151): one goroutine and one timer whatever their number. A report goes
+// 2fc8945be): one goroutine and one timer whatever their number. A report goes
 // at its due instant or up to one TickInterval, 250 ms by default, after it,
 // never before; the distance of the send interval to the granted MaxInterval
 // covers it (notes/parity/by_design.md, L10-D11).
@@ -150,7 +150,7 @@ func (m *Manager) tick(ctx context.Context, now time.Time) *sync.WaitGroup {
 // process.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :530-532 at effbe2151: #triggerSendUpdate ends #sendUpdate's promise in
+// :530-532 at 2fc8945be: #triggerSendUpdate ends #sendUpdate's promise in
 // `.catch(error => logger.warn("Sending subscription update failed:",
 // error))` — whatever an update throws ends there and the subscription is
 // not closed. Its #flush sends through the same call (:777) and awaits
@@ -182,7 +182,7 @@ func (m *Manager) recoverReport(sub *Subscription) {
 //
 // One pass, one report: the attribute changes and the events that are due
 // together leave in one ReportData, as matter.js ServerSubscription.ts
-// :543-560 at effbe2151 (#sendUpdate takes both and calls
+// :543-560 at 2fc8945be (#sendUpdate takes both and calls
 // #sendUpdateMessage once). When to send is [Subscription.drainDue]'s.
 // The keep-alive, when the send interval has elapsed, rides in the same
 // [Report]. The send interval is the matter.js-style cadence of
@@ -203,7 +203,7 @@ func (m *Manager) dueReport(ctx context.Context, sub *Subscription, now time.Tim
 			send(ctx, sub, Report{Paths: work.paths, Events: work.events, KeepAlive: work.keepAlive, Links: work.links})
 			// A report that failed on a session the subscription left
 			// meanwhile is resent at once on the new one (matter.js
-			// ServerSubscription.ts:569-577, :612-624 at effbe2151).
+			// ServerSubscription.ts:569-577, :612-624 at 2fc8945be).
 			if work, due = sub.takeLeftSessionResend(work, m.cfg.Clock.Now(), m.eventSourceOf()); !due {
 				return
 			}

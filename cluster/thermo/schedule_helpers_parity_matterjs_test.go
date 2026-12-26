@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The port of matter.js packages/node/test/behaviors/thermostat/schedule-helpers.ts
-// at effbe2151 and the fabrictest scaffolding the three Schedules ports
+// at 2fc8945be and the fabrictest scaffolding the three Schedules ports
 // share. matter.js serves MatterScheduleConfiguration without a forward gate:
 // ThermostatBaseServer.initialize gates the Events feature alone
-// ("thermostat-events", ThermostatServer.ts:262 at effbe2151).
+// ("thermostat-events", ThermostatServer.ts:262 at 2fc8945be).
 // thermo.NewThermostat has no gate either.
 package thermo_test
 
@@ -186,7 +186,7 @@ func schedulesThermostatPair(t *testing.T, cfg thermo.ThermostatConfig) *thermos
 	return commissionedThermostat(t, func(*fabrictest.Site) thermo.ThermostatConfig { return cfg })
 }
 
-// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81 at effbe2151: the
+// writeSchedulesUnchecked is SchedulesAtomicWriteTest.ts:67-81 at 2fc8945be: the
 // controller's whole-list write of Schedules from q — REPLACE-ALL and one
 // append per schedule — and the status of each write request.
 func (p *thermostatPair) writeSchedulesUnchecked(t *testing.T, q *fabrictest.Pair, schedules []tdef.ScheduleStruct) []contract.Status {

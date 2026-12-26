@@ -40,7 +40,7 @@ import (
 // TC-CNET-4.20 client cases, read mirrored (the daemon is the DUT, the Go
 // controllers play the TS file's controllers), and TC-DD-1.9, 2.2 and 3.5 in
 // matter.js's own direction (the Go controller is the DUT commissioner, the
-// daemon the TH). The TS lines cited in comments are those of effbe2151, a
+// daemon the TH). The TS lines cited in comments are those of 2fc8945be, a
 // step's own line (goStep.line) is that of [goCertReadAt]: the CADMIN cases'
 // steps are defined in tc-cadmin-support.ts and tc-cadmin-window-support.ts,
 // and each step names that file.
@@ -66,7 +66,7 @@ const (
 	cadminWindowSupport = "tc-cadmin-window-support.ts"
 )
 
-// The budgets and constants of the CADMIN support files, at effbe2151.
+// The budgets and constants of the CADMIN support files, at 2fc8945be.
 const (
 	cwDuration          = 180 * time.Second           // CW_DURATION_SECONDS, tc-cadmin-support.ts:83
 	cwClockAllowance    = 1800 * time.Millisecond     // CW_CLOCK_ALLOWANCE tc-cadmin-support.ts:89, 1 % of the window
@@ -224,14 +224,14 @@ type cadminWindow struct {
 	openLine      string
 	openedAt      time.Time
 	// advertised is OpenedWindow.advertised (tc-cadmin-support.ts:352-356
-	// at effbe2151): what checkWindowAdvertised proved after the window
+	// at 2fc8945be): what checkWindowAdvertised proved after the window
 	// opened, the control of a later absence check for its record; nil
 	// when no such check ran or it failed.
 	advertised *mdnsControl
 }
 
 // checkWindowAdvertised is checkWindowAdvertised (tc-cadmin-support.ts:364-378
-// at effbe2151): the open window is found by its discriminator, under an
+// at 2fc8945be): the open window is found by its discriminator, under an
 // instance name the daemon logged. The window keeps the check, without which a
 // later absence proves nothing. matter.js scopes to the instances named from
 // the mark on; the daemon's log is read from its start
@@ -563,7 +563,7 @@ func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) 
 }
 
 // noRecordOrNoPase is noRecordOrNoPase with eitherNoRecordOrNoPase
-// (tc-cadmin-support.ts:262-318 at effbe2151). It takes either sign of a shut
+// (tc-cadmin-support.ts:262-318 at 2fc8945be). It takes either sign of a shut
 // window: no PASE in the TH's log since the mark, or no record on DNS-SD,
 // provided checkWindowAdvertised saw one before. The error has both
 // observations.
@@ -778,7 +778,7 @@ func administratorBehaviorCase(tc string, basic bool) goCertCase {
 				return err
 			}
 			pending = &w
-			// checkWindowAdvertised (tc-cadmin-support.ts:1335 at effbe2151): the control of
+			// checkWindowAdvertised (tc-cadmin-support.ts:1335 at 2fc8945be): the control of
 			// step 11's absence check.
 			return checkWindowAdvertised(th, pending, advertisementWait)
 		}),
@@ -1116,7 +1116,7 @@ func caseCADMIN118() goCertCase {
 				cr2Instance = cr2.instance()
 				// The absence check of step 10 needs TH_CR2's instance seen
 				// here first (cr2Live, tc-cadmin-support.ts:864-870 at
-				// effbe2151).
+				// 2fc8945be).
 				var err error
 				if cr2Live, err = th.operationalPresent(cr2Instance, 20*time.Second); err != nil {
 					return fmt.Errorf("TH_CR2's operational record before the removal: %w", err)
@@ -1642,7 +1642,7 @@ func caseDD35() goCertCase {
 			}},
 			// matter.js matches /SecureSession +Created secure CASE session/ on its TH
 			// (TC-DD-3.5.test.ts:63-67), logged when the session is created
-			// (NodeSession.ts:157-158); case.session_established is the same event.
+			// (NodeSession.ts:164-165); case.session_established is the same event.
 			{n: "13", line: 245, title: "Commissioner opens a CASE session with TH", run: stage("case", "the TH established CASE")},
 			{n: "14", line: 251, title: "Commissioner sends CommissioningComplete", run: func(th *goTH) error {
 				if err := stage("commissioningComplete", "the TH received CommissioningComplete")(th); err != nil {

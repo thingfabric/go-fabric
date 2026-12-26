@@ -58,7 +58,7 @@ func readGlobal(inst *specserver.Elements, d contract.ClusterDescription, attrID
 // for a served read-only attribute, UNSUPPORTED_ATTRIBUTE otherwise, as
 // matter.js answers them,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:234-241 at
-// effbe2151) with the server's own sentinel wrapped. A refusal the definition
+// 2fc8945be) with the server's own sentinel wrapped. A refusal the definition
 // does not judge (no status) is the server's "read-only": UNSUPPORTED_WRITE,
 // never FAILURE.
 func refusedWrite(sentinel, status error) error {

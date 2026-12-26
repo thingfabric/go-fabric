@@ -151,7 +151,7 @@ func uintList(v bridgetest.TLV) []uint64 {
 // subscription manager, Reassemble). The subscription rides
 // CASE because a controller subscribes only to a commissioned peer
 // (matter.js packages/protocol/src/action/client/ClientInteraction.ts:1039-1042
-// at effbe2151).
+// at 2fc8945be).
 func TestNodeServesPASEReadAndSubscription(t *testing.T) {
 	t.Parallel()
 	n := newNode(t, minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db"))))
@@ -306,7 +306,7 @@ func TestRunStopsWithTheContext(t *testing.T) {
 // across the restart and gets its number back, as a closed matter.js
 // endpoint does (deactivateDescendant,
 // packages/node/src/node/server/ServerEndpointInitializer.ts:67-69 at
-// effbe2151); one forgotten and added again gets a fresh one, as
+// 2fc8945be); one forgotten and added again gets a fresh one, as
 // the allocator never reissues a released number
 // (BD-Matter-EndpointNumber-Monotonic).
 //
@@ -540,7 +540,7 @@ func TestConfigValidate(t *testing.T) {
 
 // TestEmptyNodeLabelIsTheProductName: a node configured without a
 // NodeLabel starts and serves its ProductName as the NodeLabel. Mirrors
-// matter.js BasicInformationServer.ts:68 at effbe2151 —
+// matter.js BasicInformationServer.ts:68 at 2fc8945be —
 // setDefault("nodeLabel", state.productName).
 func TestEmptyNodeLabelIsTheProductName(t *testing.T) {
 	t.Parallel()
@@ -579,7 +579,7 @@ func TestOTARequestorMounted(t *testing.T) {
 // running node's set keeps its number, however many assemblies run
 // without it, as matter.js keeps every stored number until the store is
 // erased (packages/node/src/storage/server/ServerEndpointStores.ts:33-61
-// load, :109-130 assignNumber at effbe2151).
+// load, :109-130 assignNumber at 2fc8945be).
 func TestStoredNumbersSurviveAbsence(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -617,7 +617,7 @@ func TestStoredNumbersSurviveAbsence(t *testing.T) {
 
 // TestBootReason: the node reports the configured BootReason, Unspecified
 // when unset as matter.js's (GeneralDiagnosticsServer.ts:417-420 at
-// effbe2151); a start into the version the node's OTA requestor recorded as
+// 2fc8945be); a start into the version the node's OTA requestor recorded as
 // the update in progress is SoftwareUpdateCompleted, which keeps a lighting
 // OnOff server from applying StartUpOnOff (OnOffServer.ts:33-39, :325-330).
 func TestBootReason(t *testing.T) {
@@ -753,7 +753,7 @@ func TestAggregatorConcurrentAdds(t *testing.T) {
 
 // TestStartFailureLeavesTheNodeStartable: a Start that fails — its UDP
 // port held by another socket — leaves the node startable, as matter.js's
-// Node.start does (packages/node/src/node/Node.ts:114-130 at effbe2151:
+// Node.start does (packages/node/src/node/Node.ts:114-130 at 2fc8945be:
 // the target state back to "offline", the error rethrown): the store New
 // opened stays usable, the Aggregator takes a device, and once the port
 // is free the second Start succeeds; an explicit Stop then makes a later
@@ -836,7 +836,7 @@ func TestAggregatorAfterStop(t *testing.T) {
 // GeneralDiagnostics NetworkInterfaces carries the root's network type —
 // Ethernet, WiFi for a Wi-Fi node: matter.js's fallback for an interface
 // the platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// effbe2151), which every entry takes here, the module having no platform
+// 2fc8945be), which every entry takes here, the module having no platform
 // mapping (matter.js's Node.js platform types every interface Ethernet
 // unless configured, NodeJsNetwork.ts:195-202) — and IsOperational holds
 // for the interfaces the node's advertiser is restricted to, every

@@ -3,7 +3,7 @@
 
 package discovery
 
-// Parity with matter.js effbe2151: the discovery rules the controller's
+// Parity with matter.js 2fc8945be: the discovery rules the controller's
 // browser mirrors, each case citing the lines it pins.
 
 import (
@@ -175,7 +175,7 @@ func TestParityDiscovery_TXTParameters(t *testing.T) {
 // :25-27, :107-112), and the border routers' ._meshcop._udp.local and
 // ._trel._udp.local (matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// effbe2151), case-insensitively; the bare service-type name is not one of
+// 2fc8945be), case-insensitively; the bare service-type name is not one of
 // them (a scanner adds its own filter for that).
 func TestParityDiscovery_IngressFilter(t *testing.T) {
 	t.Parallel()
@@ -476,7 +476,7 @@ func paramsOf(kvs ...string) Parameters {
 // queries for PTRs: always _matterc._udp.local, plus the instance name or
 // the subtype the identifier selects by — _CM for a product and for "any".
 // matter.js packages/protocol/src/mdns/CommissionableMdnsScanner.ts
-// :573-592 at effbe2151, with MdnsConsts.ts:38-45.
+// :573-592 at 2fc8945be, with MdnsConsts.ts:38-45.
 func TestParityDiscovery_QueryNames(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

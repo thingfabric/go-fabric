@@ -36,7 +36,7 @@ type FabricRecord struct {
 	RootPublicKey []byte
 	// RootCert is the full Matter Certificate TLV envelope received via
 	// AddTrustedRootCertificate (Matter §11.18.6.13). Mirrors matter.js
-	// `Fabric.rootCert` (Fabric.ts:70 at effbe2151); served verbatim as
+	// `Fabric.rootCert` (Fabric.ts:70 at 2fc8945be); served verbatim as
 	// each entry of OperationalCredentials.TrustedRootCertificates
 	// (matter.js OperationalCredentialsServer.ts:472-474).
 	//
@@ -161,7 +161,7 @@ func (p FabricPending) String() string {
 //
 // Index allocation follows the matter.js FabricManager #nextFabricIndex
 // monotonic-counter strategy (FabricManager.ts:207-208, :223-228 at
-// effbe2151): a persisted counter advances after each successful AddFabric so
+// 2fc8945be): a persisted counter advances after each successful AddFabric so
 // a freshly-removed index is not immediately reused: a controller may still
 // hold data under the old one. Falls back to the lowest-free-slot scan when the
 // counter cannot be read. The matter_metadata table itself is required: the
@@ -307,7 +307,7 @@ WHERE fabric_index = ?`, label, fabricIndex)
 // (controller/groups.go). An UpdateNOC writes the new NOC's node id together
 // with the credentials ([Store.UpdateFabricCredentials]), where matter.js's
 // updateOperationalCert takes nodeId from the verified NOC into the fabric
-// (Fabric.ts:588-605 and #installOperationalCert, :638-646, at effbe2151). Returns [ErrFabricNotFound] when
+// (Fabric.ts:588-605 and #installOperationalCert, :638-646, at 2fc8945be). Returns [ErrFabricNotFound] when
 // no row exists.
 func (s *Store) UpdateFabricNodeID(ctx context.Context, fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) error {
 	res, err := s.db.ExecContext(ctx, `
@@ -798,7 +798,7 @@ func occupiedFabricIndices(ctx context.Context, tx *sql.Tx) (map[datatype.Fabric
 // from matter_metadata and verifies the candidate is actually free. If the
 // counter points at an occupied slot it advances until it finds a free one.
 // Returns [ErrFabricExhausted] when all 254 slots are taken or held.
-// Mirrors matter.js FabricManager.ts:207-208 at effbe2151 — allocate from
+// Mirrors matter.js FabricManager.ts:207-208 at 2fc8945be — allocate from
 // #nextFabricIndex then bump.
 func nextFabricIndexFromCounter(ctx context.Context, tx *sql.Tx, held []datatype.FabricIndex) (datatype.FabricIndex, error) {
 	candidate, err := getNextFabricIndexFromMetadata(ctx, tx)

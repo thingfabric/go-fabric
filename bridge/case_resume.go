@@ -16,7 +16,7 @@ import (
 // (general and protocol code Success) establishes it, any other report
 // fails its handshake and closes it. A report on an exchange no resumed
 // session waits on, or whose record is gone, changes nothing. Mirrors matter.js
-// packages/protocol/src/session/case/CaseServer.ts:213-219 at effbe2151
+// packages/protocol/src/session/case/CaseServer.ts:213-219 at 2fc8945be
 // (waitForSuccess, then completeEstablishmentOf; a failure force-closes the
 // session) and SecureChannelMessenger.ts:251-276 (what counts as Success).
 func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
@@ -42,7 +42,7 @@ func (b *Bridge) settleAwaitedResume(key HandshakeKey, payload []byte) {
 // Sigma1, which its own case judges — a copy of the Sigma1 that began the
 // resumption (same bytes, [Bridge.markSigma1Replied]) leaves the wait, as
 // matter.js never reads a duplicate (ExchangeManager.ts:353-359,
-// MessageExchange.ts:514-524 at effbe2151), and any other Sigma1 ends it.
+// MessageExchange.ts:514-524 at 2fc8945be), and any other Sigma1 ends it.
 func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 	switch opcode {
 	case mrp.SCOpcodeStatusReport, mrp.StandaloneAckOpcode, mrp.SCOpcodeSigma1:
@@ -61,7 +61,7 @@ func endsAwaitedResume(opcode mrp.SCOpcode) bool {
 // starts once its Sigma2_Resume's send returned — acknowledged over MRP,
 // written over a connection — and on its expiry force-closes the session
 // (packages/protocol/src/session/case/CaseServer.ts:213-219,
-// MessageExchange.ts:894-917 at effbe2151), the timeout the responder's wait
+// MessageExchange.ts:894-917 at 2fc8945be), the timeout the responder's wait
 // for Sigma3 has too ([Bridge.caseSigma3Wait]). Over a connection (overConn) it
 // runs from the send. Over UDP it runs from the acknowledgement
 // ([Bridge.resumeAcknowledged]); from the send it first covers the reply's
@@ -126,7 +126,7 @@ func (b *Bridge) endAwaitedResume(key HandshakeKey) datatype.SessionID {
 // fail closes the resumed session, whose handshake failed
 // before it was established: through its adapter's host hook, which closes the
 // installed session itself and not whatever holds its id by then — a force
-// close, no CloseSession (matter.js CaseServer.ts:216-219 at effbe2151). A nil
+// close, no CloseSession (matter.js CaseServer.ts:216-219 at 2fc8945be). A nil
 // wait has none.
 func (w *resumeWait) fail() {
 	if w != nil {
@@ -141,11 +141,11 @@ func (w *resumeWait) fail() {
 // its handshake was ended ([Bridge.abandonHandshakeReplies]). That is
 // matter.js's outcome: its send returns only once the message is
 // acknowledged (packages/protocol/src/protocol/MessageExchange.ts:844-852
-// at effbe2151), and a send that fails — its acknowledgement missing
+// at 2fc8945be), and a send that fails — its acknowledgement missing
 // included — force-closes the session, which was registered before the
 // send and is not yet established
 // (packages/protocol/src/session/case/CaseServer.ts:186-199, :206-219 at
-// effbe2151). A session a host installed establishing was closed by entry,
+// 2fc8945be). A session a host installed establishing was closed by entry,
 // where the handshake key is known ([Bridge.endAwaitedResume]),
 // and never reaches here: its retransmit entry names no session
 // ([Bridge.answerResume]). The controller's CASE responder closes such a

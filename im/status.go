@@ -124,7 +124,7 @@ func (s StatusIB) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // src/lib/core/TLVReader.cpp:207-217 at 043d5633,
 // CHIP_ERROR_INVALID_INTEGER_VALUE); matter.js reads both as a 32-bit enum
 // (packages/types/src/protocol/types/TlvStatus.ts:15-16,
-// packages/types/src/tlv/TlvNumber.ts:303 at effbe2151) and keeps the
+// packages/types/src/tlv/TlvNumber.ts:303 at 2fc8945be) and keeps the
 // number, which the 8-bit [contract.Status] cannot.
 func statusIBField(el tlv.Element) (uint8, error) {
 	return uint8Field(el)

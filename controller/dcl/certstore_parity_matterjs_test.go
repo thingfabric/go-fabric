@@ -45,7 +45,7 @@ import (
 // The test PAAs of connectedhomeip
 // (credentials/test/attestation/Chip-Test-PAA-*-Cert.pem at 043d5633) and their
 // ledger records (mockDclRootCertificateList to mockDclCertificateFFF1,
-// DclCertificateServiceTest.ts:39-99).
+// DclCertificateServiceTest.ts:42-102).
 const (
 	dclCertSvcNoVIDSKID      = "785CE705B86B8F4E6FC793AA60CB43EA696882D5"
 	dclCertSvcFFF1SKID       = "6AFD22771F511FECBF1641976710DCDC31A1717E"
@@ -64,7 +64,7 @@ const (
 )
 
 // dclCertSvcCDSigner is TestCMS_SignerCertificate
-// (CertificationDeclaration.ts:54-56 at effbe2151), connectedhomeip's
+// (CertificationDeclaration.ts:54-56 at 2fc8945be), connectedhomeip's
 // Chip-Test-CD-Cert.der (credentials/development/cd-certs at 043d5633).
 var dclCertSvcCDSigner, _ = hex.DecodeString("308201b33082015aa003020102020845daf39de47aa08f300a06082a8648ce3d040302302b3129302706035504030c204d61747465722054657374204344205369676e696e6720417574686f726974793020170d3231303632383134323334335a180f39393939313233313233353935395a302b3129302706035504030c204d61747465722054657374204344205369676e696e6720417574686f726974793059301306072a8648ce3d020106082a8648ce3d030107034200043c398922452b55caf389c25bd1bca4656952ccb90e8869249ad8474653014cbf95d687965e036b521c51037e6b8cedefca1eb44046694fa08882eed6519decbaa366306430120603551d130101ff040830060101ff020101300e0603551d0f0101ff040403020106301d0603551d0e0416041462fa823359acfaa9963e1cfa140addf504f37160301f0603551d2304183016801462fa823359acfaa9963e1cfa140addf504f37160300a06082a8648ce3d040302034700304402202c545ce4e457d8a6f0d9d9bbebd6ece1ddfe7f8c6d9a6cf375321fc6fac713840220540778e8743972527eedebaf58686220b54078f2cd4e62a76ae7cbb92ff54c8b")
 
@@ -81,7 +81,7 @@ func dclCertSvcRootList(refs ...[2]string) map[string]any {
 }
 
 // dclCertSvcMockList is mockDclRootCertificateList
-// (DclCertificateServiceTest.ts:39-53 at effbe2151).
+// (DclCertificateServiceTest.ts:42-56 at 2fc8945be).
 func dclCertSvcMockList() map[string]any {
 	return dclCertSvcRootList([2]string{dclCertSvcNoVIDSubject, dclCertSvcNoVIDColons}, [2]string{dclCertSvcFFF1Subject, dclCertSvcFFF1Colons})
 }
@@ -103,9 +103,9 @@ func dclCertSvcApproved(subject, skid string, certs ...map[string]any) map[strin
 }
 
 // dclCertSvcNoVIDRecord and dclCertSvcFFF1Record are the records of
-// mockDclCertificateNoVID (DclCertificateServiceTest.ts:55-76 at effbe2151)
-// and mockDclCertificateFFF1 (DclCertificateServiceTest.ts:78-99 at
-// effbe2151).
+// mockDclCertificateNoVID (DclCertificateServiceTest.ts:58-79 at 2fc8945be)
+// and mockDclCertificateFFF1 (DclCertificateServiceTest.ts:81-102 at
+// 2fc8945be).
 func dclCertSvcNoVIDRecord() map[string]any {
 	return dclCertSvcRecord(secattestation.TestPAANoVIDCert, "0B8FBAA8DD86EE", dclCertSvcNoVIDSubject, "CN=Matter Test PAA", dclCertSvcNoVIDColons, 0)
 }
@@ -123,7 +123,7 @@ func dclCertSvcFFF1() map[string]any {
 }
 
 // dclCertSvcGitHubFiles is mockGitHubFileList
-// (DclCertificateServiceTest.ts:102-107 at effbe2151).
+// (DclCertificateServiceTest.ts:105-110 at 2fc8945be).
 var dclCertSvcGitHubFiles = []any{
 	map[string]any{"name": "Chip-Test-PAA-NoVID-Cert.der", "type": "file"},
 	map[string]any{"name": "Chip-Test-PAA-FFF1-Cert.der", "type": "file"},
@@ -134,7 +134,7 @@ var dclCertSvcGitHubFiles = []any{
 // dclCertSvcFetch is matter.js MockFetch as an http.RoundTripper: a request is
 // answered by the most recently added mock whose URL contains the mock's
 // string; none is a transport error. gate is gateFetch
-// (DclCertificateServiceTest.ts:127-142 at effbe2151).
+// (DclCertificateServiceTest.ts:113-128 at 2fc8945be).
 type dclCertSvcFetch struct {
 	mu    sync.Mutex
 	mocks []dclCertSvcMock
@@ -351,7 +351,7 @@ func dclCertSvcOpenChecking(t *testing.T, f *dclCertSvcFetch, opts CertificateOp
 }
 
 // dclCertSvcCorrupt is corruptStoredCertificate
-// (DclCertificateServiceTest.ts:701-704 at effbe2151): the stored DER of skid
+// (DclCertificateServiceTest.ts:687-690 at 2fc8945be): the stored DER of skid
 // becomes 30 03 01 02 03. The live store keeps the DER in its index.
 func dclCertSvcCorrupt(s *CertificateStore, skid string) []byte {
 	corrupt := []byte{0x30, 0x03, 0x01, 0x02, 0x03}
@@ -1083,14 +1083,14 @@ func TestDclCertificateServiceAddCertificate(t *testing.T) {
 
 // TestDclCertificateServiceLookupCdSigner ports describe("lookupCdSigner")
 // and "addCertificate as CD signer"
-// (DclCertificateServiceTest.ts:1580-1886 at effbe2151) on CDSigner and
+// (DclCertificateServiceTest.ts:1566-1872 at 2fc8945be) on CDSigner and
 // AddCertificate. The Matter test CD signer, which lookupCdSigner returns
 // marked, is the validator's here (attestation.KnownCDSigner): CDSigner
 // has no isTestSigner to carry, so it leaves that key identifier alone. The
 // stored-DER-unreadable and seed cases have no counterpart here: the Go store
 // keeps the DER in its index, and a seed is controller/dcl/snapshot's. The
 // case of describe("getOrFetchCdSigner"),
-// DclCertificateServiceTest.ts:1888-1903, has no subtest and no method of
+// DclCertificateServiceTest.ts:1874-1889, has no subtest and no method of
 // its own: its lookups of a built-in key and of an unknown one are the
 // first and fourth subtests', on a store with a ledger.
 func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
@@ -1241,7 +1241,7 @@ func TestDclCertificateServiceLookupCdSigner(t *testing.T) {
 	})
 }
 
-// dclCertSvcTestCRL is buildTestCrl (TestHelpers.ts:140-148, crlTbs
+// dclCertSvcTestCRL is buildTestCrl (TestHelpers.ts:144-152, crlTbs
 // :250-296): an unsigned CRL of the given raw serials by "Test Issuer".
 func dclCertSvcTestCRL(t *testing.T, serials ...string) []byte {
 	t.Helper()
@@ -1282,8 +1282,8 @@ func dclCertSvcTestCRL(t *testing.T, serials ...string) []byte {
 	return der
 }
 
-// dclCertSvcChipPAA is chipTestPaaCrlSigner (TestHelpers.ts:164-170 at
-// effbe2151): connectedhomeip's test PAA that names no vendor, and its key.
+// dclCertSvcChipPAA is chipTestPaaCrlSigner (TestHelpers.ts:168-174 at
+// 2fc8945be): connectedhomeip's test PAA that names no vendor, and its key.
 func dclCertSvcChipPAA(t *testing.T) testCert {
 	t.Helper()
 	c, err := x509.ParseCertificate(secattestation.TestPAANoVIDCert)
@@ -1294,7 +1294,7 @@ func dclCertSvcChipPAA(t *testing.T) testCert {
 }
 
 // dclCertSvcPoints is the by-issuer answer of one distribution point
-// (DclCertificateServiceTest.ts:2013-2035 at effbe2151).
+// (DclCertificateServiceTest.ts:1999-2021 at 2fc8945be).
 func dclCertSvcPoints(skid, dataURL string, revocationType int) map[string]any {
 	return map[string]any{"pkiRevocationDistributionPointsByIssuerSubjectKeyID": map[string]any{
 		"issuerSubjectKeyID": skid, "schemaVersion": 0,
@@ -1326,7 +1326,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 			runtime.Gosched()
 		}
 		// "isRevoked rejects instead of answering not revoked while and after the
-		// service closes", DclCertificateServiceTest.ts:1975-1995: while the close
+		// service closes", DclCertificateServiceTest.ts:1961-1981: while the close
 		// waits for the running update, and after it.
 		if _, err := s.IsRevoked(context.Background(), []byte{0xAA, 0xBB, 0xCC, 0xDD}, []byte{0x01, 0xAB}, nil); !errors.Is(err, ErrStoreClosed) {
 			t.Fatalf("IsRevoked while closing: %v, want ErrStoreClosed", err)
@@ -1461,8 +1461,8 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	// seed is seedStorageWithTestPaas (DclCertificateServiceTest.ts:2221-2243
-	// at effbe2151): a store holding both test PAAs from a
+	// seed is seedStorageWithTestPaas (DclCertificateServiceTest.ts:2207-2229
+	// at 2fc8945be): a store holding both test PAAs from a
 	// fetchTestCertificates run.
 	seed := func(t *testing.T) dcl.Store {
 		t.Helper()
@@ -1480,8 +1480,8 @@ func TestDclCertificateServiceTestCertificateVisibility(t *testing.T) {
 		s.Close()
 		return store
 	}
-	// open is openServiceAfterSeed (DclCertificateServiceTest.ts:2248-2262 at
-	// effbe2151): empty ledgers.
+	// open is openServiceAfterSeed (DclCertificateServiceTest.ts:2234-2248 at
+	// 2fc8945be): empty ledgers.
 	open := func(t *testing.T, store dcl.Store, fetchTest bool, accept TestCertificates) *CertificateStore {
 		t.Helper()
 		f := &dclCertSvcFetch{}
@@ -1665,7 +1665,7 @@ func TestDclCertificateServiceGitHubRateLimitLogging(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	// open is mockDclWithGithubRateLimited
-	// (DclCertificateServiceTest.ts:2430-2436 at effbe2151) and the service.
+	// (DclCertificateServiceTest.ts:2416-2422 at 2fc8945be) and the service.
 	open := func(t *testing.T) (*CertificateStore, *dclCertSvcFetch, *dclCertSvcLogs) {
 		t.Helper()
 		f := &dclCertSvcFetch{}

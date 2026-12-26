@@ -60,7 +60,7 @@ const (
 	// short interactive command bursts can ride a single packet. Drop
 	// to 0 in tests for deterministic timing. It is matter.js's
 	// STANDALONE_ACK_TIMEOUT (packages/protocol/src/protocol/MRP.ts:48,
-	// 200 ms, at effbe2151) and the one name of that delay: client/exchange
+	// 200 ms, at 2fc8945be) and the one name of that delay: client/exchange
 	// waits it for a piggyback too (#722).
 	DefaultStandaloneAckDelay = 200 * time.Millisecond
 )
@@ -108,11 +108,11 @@ type AckObligation struct {
 // session of the same controller) can carry the same 16-bit exchange ID
 // — matter.js keeps one exchange map per session and looks an exchange up
 // inside the map of its message's session (ExchangeManager.ts:397-400 at
-// effbe2151).
+// 2fc8945be).
 //
 // Initiator is the same distinction matter.js encodes by ORing 0x10000
 // into its exchange-index key (ExchangeManager.ts:171, :397-399 at
-// effbe2151): an exchange we initiated and one we received can share an id.
+// 2fc8945be): an exchange we initiated and one we received can share an id.
 // Both kinds are live at once here: an ongoing subscription report runs
 // on a bridge-opened exchange while the controller drives its own
 // requests on peer-opened ones, and without the role in the key the two
@@ -163,12 +163,12 @@ func NewAckTracker(delay time.Duration) *AckTracker {
 // kept with its DueAt, so a duplicate does not slide the deadline. One
 // pending for a different counter is not covered by the new ack — an MRP
 // ack names a single counter (chip ReliableMessageMgr.cpp:339-342
-// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at effbe2151
+// CheckAndRemRetransTable, matter.js MessageExchange.ts:534-539 at 2fc8945be
 // compares `ackedMessageId !== sentMessageIdToAck`) — so it is made due at
 // once for the next [AckTracker.Due] to emit as a standalone ack, and the
 // new counter becomes the pending one. Mirrors chip
 // ReliableMessageContext.cpp:158-171 ("forcing tx of solitary ack") and
-// matter.js MessageExchange.ts:568-572 at effbe2151, which send the
+// matter.js MessageExchange.ts:568-572 at 2fc8945be, which send the
 // pending ack standalone before taking the new one.
 func (t *AckTracker) Owe(key ExchangeKey, ackCounter datatype.MessageCounter, now time.Time) {
 	t.mu.Lock()
@@ -225,7 +225,7 @@ func (t *AckTracker) Discharge(key ExchangeKey) (datatype.MessageCounter, bool) 
 // duplicates: the peer is retransmitting precisely because it never
 // saw an ack, so delaying the fresh ack by the grace window invites
 // further retransmits. Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:514-523 at effbe2151
+// packages/protocol/src/protocol/MessageExchange.ts:514-523 at 2fc8945be
 // (duplicate + requiresAck → sendStandaloneAckForMessage without delay,
 // :520, unless #kickRetransmissionForLiveness re-sent the pending
 // message, :519 — the caller's part, Bridge.kickForLiveness in bridge).

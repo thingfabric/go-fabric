@@ -278,7 +278,7 @@ func signedWithSerial(t *testing.T, serial, signedSerial []byte) (*Certificate, 
 // TestVerifySignature_SerialForms: a certificate verifies over the
 // verbatim TBS (connectedhomeip's form, also for a negative or
 // non-minimal serial) and, for a serial that is not canonical, over the
-// TBS matter.js builds (DerCodec.ts:385-398: TLV 80 → INTEGER 02 02 00 80,
+// TBS matter.js builds (DerCodec.ts:421-434: TLV 80 → INTEGER 02 02 00 80,
 // ff → 02 02 00 ff, 00 01 → 02 01 01). A canonical serial gets no second
 // form, and a signature over neither form fails.
 // BD-Matter-CertSerialIsDERIntegerContent.

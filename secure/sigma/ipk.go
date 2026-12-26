@@ -13,7 +13,7 @@ import (
 // derivation runs under, the fabric IPK included.
 //
 // The value is matter.js's GROUP_SECURITY_INFO
-// (packages/protocol/src/groups/FabricGroups.ts:14 at effbe2151).
+// (packages/protocol/src/groups/FabricGroups.ts:22 at 2fc8945be).
 const GroupSecurityInfo = "GroupKey v1.0"
 
 // OperationalIPKSize is the length of a derived operational IPK in bytes.
@@ -38,7 +38,7 @@ const OperationalIPKSize = 16
 //	    L    = 16,
 //	)
 //
-// Every input is taken from matter.js at effbe2151, not from the
+// Every input is taken from matter.js at 2fc8945be, not from the
 // specification prose:
 //
 //   - the algorithm, ikm and salt from `Fabric.create`

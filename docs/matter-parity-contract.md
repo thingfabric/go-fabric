@@ -10,7 +10,7 @@ reference implementation: the behaviour is mirrored, the data model
 extracted, the tests ported, and some packages are ports of named matter.js
 files ([why go-fabric](why-go-fabric.md)). The reason is that matter.js is
 tested with Apple Home, Google Home, Alexa and other ecosystems (its
-[README](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/README.md#compatibility-with-popular-ecosystems)), and what it learned there is what this
+[README](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/README.md#compatibility-with-popular-ecosystems)), and what it learned there is what this
 module adopts. matter.js is our executable specification: where its
 behaviour departs from the spec text, we follow matter.js and record the
 departure. The spec still defines what is mandatory. The
@@ -68,7 +68,7 @@ each instance a row of the *Spec over matter.js* register in `by_design.md`.
 
 A change that "looks right" but was never checked against matter.js is not
 acceptable, no matter how reasonable it seems. matter.js names the ecosystems
-it was tested with ([README](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/README.md#compatibility-with-popular-ecosystems)); we mirror its
+it was tested with ([README](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/README.md#compatibility-with-popular-ecosystems)); we mirror its
 behaviour rather than re-deriving it.
 
 ## 2. Why matter.js / chip, and why *behaviour*

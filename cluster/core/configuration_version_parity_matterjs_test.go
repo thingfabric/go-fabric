@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/basic-information/ConfigurationVersionTest.ts
-// at effbe2151: the root's ConfigurationVersion raised after a change, never
+// at 2fc8945be: the root's ConfigurationVersion raised after a change, never
 // lowered, and raised once for a change grouping several bridged nodes.
 //
 // matter.js runs the node as a MockServerNode (createBridge with bridged
@@ -175,7 +175,7 @@ func TestConfigurationVersionGroupsBridgedChanges(t *testing.T) {
 // BridgedDeviceBasicInformationServer.increaseConfigurationVersion called
 // standalone: one increment of the device, and the bridge's version
 // with it (BridgedDeviceBasicInformationServer.ts:72-76, :79-88 at
-// effbe2151).
+// 2fc8945be).
 func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {
 	t.Parallel()
 	d := configVersionDevice(t, "lightA", "lightB")
@@ -196,7 +196,7 @@ func TestConfigurationVersionStandaloneRaisesTheBridge(t *testing.T) {
 }
 
 // TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange pins
-// BridgedDeviceBasicInformationServer.ts:65-70 at effbe2151: a bridged
+// BridgedDeviceBasicInformationServer.ts:65-70 at 2fc8945be: a bridged
 // device whose ConfigurationVersion is not enabled refuses the increase
 // with an error and raises nothing; the attribute is not served. A
 // ConfigurationVersion is enabled by an initial value (:22-23).
@@ -225,7 +225,7 @@ func TestBridgedConfigurationVersionNotEnabledRefusesBeforeTheChange(t *testing.
 
 // TestBridgedConfigurationVersionOverflowsToOne pins
 // BasicInformationServer.nextConfigurationVersion (BasicInformationServer.ts:144-146
-// at effbe2151), which the bridged server's increase calls
+// at 2fc8945be), which the bridged server's increase calls
 // (BridgedDeviceBasicInformationServer.ts:74-76): past 0xffffffff the
 // version goes to 1, never 0, and every raise is reported once.
 func TestBridgedConfigurationVersionOverflowsToOne(t *testing.T) {

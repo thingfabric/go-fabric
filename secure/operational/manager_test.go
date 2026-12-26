@@ -216,8 +216,8 @@ func TestManager_Get_AfterClose_Miss(t *testing.T) {
 // TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap: MaxSessionsPerPeer
 // sessions of one (fabricIndex, peerNodeID) pair are open side by side; one
 // more costs the least recently active its place.
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:202-206
-// and SessionManager.ts:779-810 (#evictExcessSessionsFor) at effbe2151.
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:210-214
+// and SessionManager.ts:787-818 (#evictExcessSessionsFor) at 2fc8945be.
 func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -272,7 +272,7 @@ func TestManager_OpenFromSigma_RetainsPeerSessionsUpToCap(t *testing.T) {
 
 // TestManager_PeerCap_InitiatorSessionsNeverClaimASlot: a session this node
 // opened as the CASE initiator is not counted for the peer and not evicted for
-// it (SessionManager.ts:785-786).
+// it (SessionManager.ts:793-794).
 func TestManager_PeerCap_InitiatorSessionsNeverClaimASlot(t *testing.T) {
 	t.Parallel()
 	m := operational.NewManager()
@@ -1117,8 +1117,8 @@ func TestEntry_FabricIndex_RaceAgainstAdopt(t *testing.T) {
 // CASE session's Entry.AttestationChallenge comes from
 // keys.AttestationChallenge, matching the pattern in OpenFromPase.
 //
-// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:98 at
-// effbe2151 — `const attestationKey = keys.slice(32, 48)` — and chip
+// Mirrors matter.js packages/protocol/src/session/NodeSession.ts:105 at
+// 2fc8945be — `const attestationKey = keys.slice(32, 48)` — and chip
 // CASESession.cpp:648-650 at 043d5633, where one derivation provides the
 // session keys and the attestation challenge.
 func TestOpenFromSigmaWithID_StampsAttestationChallenge(t *testing.T) {

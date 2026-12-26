@@ -275,7 +275,7 @@ type sigma2Outcome struct {
 // certificate chain is verified first, so nothing else of the certificate is
 // used before the fabric vouches for it; matter.js makes the same checks with
 // the chain last
-// (packages/protocol/src/session/case/CaseClient.ts:290-314 at effbe2151).
+// (packages/protocol/src/session/case/CaseClient.ts:290-314 at 2fc8945be).
 func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (out *sigma2Outcome, err error) { //nolint:funlen // one linear handshake step; splitting it scatters the transcript
 	// S2K, S3K, the salts that carry the IPK and the session-key material
 	// end with this step on every way out; one without an outcome, a panic of
@@ -350,7 +350,7 @@ func (i *Initiator) judgeSigma2(sigma2Bytes []byte, ephPriv *ecdh.PrivateKey) (o
 	// the subject CATs of requests it sends over this session
 	// (Matter §6.6.2.1.2; chip CASESession::HandleSigma2 extracts them
 	// the same way, and matter.js does since #4884:
-	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at effbe2151).
+	// packages/protocol/src/session/case/CaseClient.ts:285, :355 at 2fc8945be).
 	var peerCATs []uint32
 	if len(peer.CATs) > 0 {
 		peerCATs = append([]uint32(nil), peer.CATs...)
@@ -547,7 +547,7 @@ func (i *Initiator) Result() (InitiatorResult, bool) {
 
 // UnmarshalSigma2 decodes a Sigma2; a refusal is [ErrSessionState]. The members
 // are matter.js's
-// (packages/protocol/src/session/case/CaseMessages.ts:41-47 at effbe2151).
+// (packages/protocol/src/session/case/CaseMessages.ts:41-47 at 2fc8945be).
 func UnmarshalSigma2(b []byte) (Sigma2, error) {
 	var s Sigma2
 	if err := decodeStruct(b,
@@ -564,7 +564,7 @@ func UnmarshalSigma2(b []byte) (Sigma2, error) {
 
 // UnmarshalSigma2Resume decodes a Sigma2_Resume; a refusal is
 // [ErrSessionState]. The members are matter.js's
-// (packages/protocol/src/session/case/CaseMessages.ts:51-56 at effbe2151).
+// (packages/protocol/src/session/case/CaseMessages.ts:51-56 at 2fc8945be).
 func UnmarshalSigma2Resume(b []byte) (Sigma2Resume, error) {
 	var s Sigma2Resume
 	if err := decodeStruct(b,

@@ -34,8 +34,8 @@ func MatchDataVersionFilter(filters []DataVersionFilter, endpoint datatype.Endpo
 // errFilterElement is an element of the EventFilters or DataVersionFilters
 // array that is not an anonymous structure. Both references refuse the
 // request for it: matter.js decodes either array as a TlvArray, which
-// throws on a tagged element (packages/types/src/tlv/TlvArray.ts:77-78 at
-// effbe2151) and on one that is not a structure
+// throws on a tagged element (packages/types/src/tlv/TlvArray.ts:84-85 at
+// 2fc8945be) and on one that is not a structure
 // (packages/types/src/tlv/TlvObject.ts:205-207); connectedhomeip's
 // ReadHandler returns CHIP_ERROR_INVALID_TLV_TAG for a tagged one
 // (src/app/ReadHandler.cpp:543-545, ReadHandler.cpp:597-599 at 043d5633) and fails a

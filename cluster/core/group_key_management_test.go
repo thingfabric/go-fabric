@@ -65,7 +65,7 @@ func TestGKM_NewGroupKeyManagement_NilStore(t *testing.T) {
 func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 22
-	// (GroupKeyManagementServer.ts:789 at effbe2151, override maxGroupsPerFabric = 22).
+	// (GroupKeyManagementServer.ts:789 at 2fc8945be, override maxGroupsPerFabric = 22).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -82,7 +82,7 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 20
-	// (GroupKeyManagementServer.ts:788 at effbe2151, override maxGroupKeysPerFabric = 20).
+	// (GroupKeyManagementServer.ts:788 at 2fc8945be, override maxGroupKeysPerFabric = 20).
 	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
@@ -214,7 +214,7 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
 	_, err := gkm.MatterInvoke(fabricCtx(1), 0x01, gkmdef.KeySetReadRequest{GroupKeySetId: 9999})
-	// matter.js GroupKeyManagementServer.ts:524-538 at effbe2151: NotFound.
+	// matter.js GroupKeyManagementServer.ts:524-538 at 2fc8945be: NotFound.
 	if got := statusOf(err); got != contract.StatusNotFound {
 		t.Fatalf("KeySetRead miss: %v (status 0x%02X), want NOT_FOUND", err, got)
 	}
@@ -223,8 +223,8 @@ func TestGKM_KeySetRead_Miss(t *testing.T) {
 // TestGKM_KeySetRead_IPKWithoutARow: on a store that holds no row for key
 // set 0 (a fabric added before AddNOC wrote one) the key set
 // KeySetReadAllIndices lists can be read, as matter.js answers it from the
-// fabric (GroupKeyManagementServer.ts:531-537 at effbe2151, the values of
-// FabricGroups.ts:37-52).
+// fabric (GroupKeyManagementServer.ts:531-537 at 2fc8945be, the values of
+// FabricGroups.ts:45-60).
 func TestGKM_KeySetRead_IPKWithoutARow(t *testing.T) {
 	t.Parallel()
 	gkm := newGKM(t)
@@ -372,7 +372,7 @@ func TestGKM_WriteGroupKeyMap(t *testing.T) {
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484,
 // unconditionally on a write, overwriting via
 // packages/types/src/tlv/TlvObject.ts:309-313), and
-// GroupKeyManagementServer.ts:344-399 at effbe2151 #validateGroupKeyMap never
+// GroupKeyManagementServer.ts:344-399 at 2fc8945be #validateGroupKeyMap never
 // compares an entry's fabricIndex with the session. AccessControl in this
 // package stamps the writer's fabric for the same reason
 // (access_control.go MatterWrite). connectedhomeip's generated structs
@@ -651,7 +651,7 @@ func mustBeResourceExhausted(t *testing.T, err error) {
 // write which would push the fabric over the cap fails with a typed
 // [im.StatusCodeError] mapping to ResourceExhausted (0x89), not a
 // generic error. Mirrors matter.js
-// GroupKeyManagementServer.ts:510-521 at effbe2151, which counts the fabric's
+// GroupKeyManagementServer.ts:510-521 at 2fc8945be, which counts the fabric's
 // persisted key sets (state entries + 1 for the implicit IPK key set
 // 0) and rejects once that count reaches maxGroupKeysPerFabric.
 func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
@@ -682,7 +682,7 @@ func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 // an already-existing key set id is always allowed, even when the
 // fabric is already at its MaxGroupKeysPerFabric cap — only ADDing a
 // new id is budget-limited. Mirrors matter.js
-// GroupKeyManagementServer.ts:503-509 at effbe2151 (existingIndex !== -1 branch
+// GroupKeyManagementServer.ts:503-509 at 2fc8945be (existingIndex !== -1 branch
 // updates in place, bypassing the budget check entirely).
 func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 	t.Parallel()
@@ -764,9 +764,9 @@ func containsStr(s, sub string) bool {
 //
 // Mirrors matter.js's fabric-filtered read of a fabric-scoped list
 // (createProxy,
-// packages/node/src/behavior/state/managed/values/ListManager.ts:608-627; the
-// entries of the session's fabric, #isVisible, ListManager.ts:491-497, at
-// effbe2151).
+// packages/node/src/behavior/state/managed/values/ListManager.ts:615-634; the
+// entries of the session's fabric, #isVisible, ListManager.ts:498-504, at
+// 2fc8945be).
 func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	t.Parallel()
 
@@ -868,7 +868,7 @@ func TestGroupKeyMgmt_MatterReportable(t *testing.T) {
 		t.Errorf("description Reportable = %v, missing GroupTable (0x0001)", list)
 	}
 	// GroupKeyMap carries quality "N C" (group-key-management.element.ts:30
-	// at effbe2151): changesOmitted, so matter.js does not report its
+	// at 2fc8945be): changesOmitted, so matter.js does not report its
 	// changes (#configureEventSuppression, ServerBehaviorBacking.ts:228-245).
 	if slices.Contains(list, datatype.AttributeID(0x0000)) {
 		t.Errorf("description Reportable = %v, lists GroupKeyMap (0x0000), a changesOmitted attribute", list)
@@ -954,11 +954,11 @@ func TestGKM_WriteGroupKeyMapRemovesDroppedBindings(t *testing.T) {
 
 // TestGKM_StoredMappingToKeySet0_DroppedAtConstruction: a GroupKeyMap entry
 // that maps a group to key set 0 — the fabric's IPK, outside the entry's
-// "1 to 65535" (group-key-management.element.ts:109 at effbe2151) — that
+// "1 to 65535" (group-key-management.element.ts:109 at 2fc8945be) — that
 // the store holds when the server is constructed is removed and logged:
 // it is not served, and an appended entry is judged with the fabric's
 // valid entries only. matter.js validates a behavior's state as it
-// initialises (ServerBehaviorBacking.ts:64-67 at effbe2151), so it serves
+// initialises (ServerBehaviorBacking.ts:64-67 at 2fc8945be), so it serves
 // no such entry either.
 func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 	t.Parallel()

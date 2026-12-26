@@ -20,7 +20,7 @@ import (
 // it — the order matter.js walks its tables in
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:166
 // and packages/protocol/src/action/client/ClientInteraction.ts:294-299
-// at effbe2151). Of those that time out together the test holds only that each
+// at 2fc8945be). Of those that time out together the test holds only that each
 // closes, once: each has a timer of its own, and on the system clock their
 // order is open.
 func TestSubscriptionsCloseInRegistrationOrder(t *testing.T) {

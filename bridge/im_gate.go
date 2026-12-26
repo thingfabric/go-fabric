@@ -31,7 +31,7 @@ const (
 // without a reply.
 //
 // Mirrors matter.js packages/protocol/src/interaction/
-// InteractionMessenger.ts:368-372, :397-401, :415-419 at effbe2151 —
+// InteractionMessenger.ts:368-372, :397-401, :415-419 at 2fc8945be —
 // ReadRequest / SubscribeRequest / TimedRequest each throw a
 // StatusResponseError(InvalidAction, "<op> is not supported in
 // group sessions"), and the status is sent only `if (!isGroupSession)`
@@ -44,7 +44,7 @@ const (
 // the MRP standalone ack. Mirrors matter.js
 // packages/node/src/node/server/InteractionServer.ts:161
 // (`requiresSecureSession = true`) and
-// packages/protocol/src/protocol/ExchangeManager.ts at effbe2151, which logs
+// packages/protocol/src/protocol/ExchangeManager.ts at 2fc8945be, which logs
 // "Ignore … not matching the security requirements" for a handler whose
 // requiresSecureSession differs from session.isSecure (:442-454) and hands it
 // to no handler: it opens an exchange only to acknowledge it when it asks for

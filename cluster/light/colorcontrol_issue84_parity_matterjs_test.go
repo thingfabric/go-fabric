@@ -19,7 +19,7 @@ import (
 // committed state sees both at once (moveToColorLogic,
 // ColorControlServer.ts:857-861; Transitions.start and
 // transitionImmediately, Transitions.ts:150-173, :274, :377-380, at
-// effbe2151). A writer called once per attribute would see the target x
+// 2fc8945be). A writer called once per attribute would see the target x
 // with the old y first (#84).
 func TestIssue84_OneWritePerCommand(t *testing.T) {
 	t.Parallel()

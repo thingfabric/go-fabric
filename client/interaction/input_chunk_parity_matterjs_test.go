@@ -4,7 +4,7 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/action/client/InputChunkTest.ts at
-// effbe2151: the controller's parsing of report chunks (path order, tag
+// 2fc8945be: the controller's parsing of report chunks (path order, tag
 // compression, chunked-array tails, events).
 //
 // matter.js InputChunk yields one chunk per value or status in wire order;
@@ -326,7 +326,7 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 }
 
 // TestInputChunkSuccessStatusDropped ports the three InputChunkTest.ts
-// cases matter.js 902e4bdc7 added (at effbe2151): a SUCCESS attribute
+// cases matter.js 902e4bdc7 added (at 2fc8945be): a SUCCESS attribute
 // status in a report is dropped after its path took part in tag
 // compression and before the open data group is flushed
 // (InputChunk.ts:224-229).

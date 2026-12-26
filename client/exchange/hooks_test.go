@@ -63,7 +63,7 @@ func (r *hookRecorder) snapshot() (sends []int, receipts int) {
 // (#onSend, MessageExchange.ts:825) and the retransmission number after
 // (#onSend, MessageExchange.ts:1017); OnReceive sees the report that
 // carries the acknowledgement (#onReceive, MessageExchange.ts:512 at
-// effbe2151).
+// 2fc8945be).
 func TestOnSendAndOnReceive(t *testing.T) {
 	t.Parallel()
 	m, conn, clock := newTestManager(t, Config{})
@@ -92,7 +92,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 // TestReceiveNotifierSeesEveryMessage: the receive notifier is called with
 // every message the exchange takes — a standalone ack, a reliable message
 // and its duplicate — with the duplicate flag onMessageReceived takes
-// (MessageExchange.ts:488 at effbe2151), on the receive path: it has run
+// (MessageExchange.ts:488 at 2fc8945be), on the receive path: it has run
 // when the datagram's delivery returns (the call at :512 precedes the
 // acknowledgement bookkeeping).
 func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
@@ -132,7 +132,7 @@ func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 // is accepted without options; SetReceiveNotifier installs its notifier,
 // which sees the messages that follow, and a second call leaves the first
 // notifier in place — matter.js MessageExchange's onReceive setter
-// (MessageExchange.ts:398-402 at effbe2151).
+// (MessageExchange.ts:398-402 at 2fc8945be).
 func TestSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, testSetReceiveNotifierOnAPeerOpenedExchange)
@@ -169,7 +169,7 @@ func testSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 // TestQueueNotifierSeesOnlyQueuedMessages: the queue notifier hears of a
 // message only when the exchange queues it for Next — a BDX BlockAckEof
 // whose piggybacked acknowledgement names the wrong counter is dropped by
-// the acknowledgement checks (MessageExchange.ts:535-547 at effbe2151) and
+// the acknowledgement checks (MessageExchange.ts:535-547 at 2fc8945be) and
 // never reaches it, a standalone ack and a duplicate neither; the
 // BlockAckEof with the right acknowledgement does, before Next returns it.
 // The receive notifier, matter.js's (:512), sees all of them.

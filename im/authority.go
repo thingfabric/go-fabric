@@ -52,7 +52,7 @@ func AuthorityAt(ctx context.Context, endpoint datatype.EndpointNumber, clusterI
 // denial. [NewReadReports] stamps
 // the subject's read check, so a dispatcher authorises a location before
 // it reads the server there, as matter.js authorises a location before it
-// reads the value (AttributeReadResponse.ts:250, :272 at effbe2151).
+// reads the value (AttributeReadResponse.ts:250, :272 at 2fc8945be).
 func LookupAuthority(ctx context.Context) (AuthorityFunc, bool) {
 	fn, ok := ctx.Value(authorityCtxKey{}).(AuthorityFunc)
 	return fn, ok && fn != nil
@@ -71,7 +71,7 @@ func (commandPathCtxKey) ModuleRequestKey() {}
 //
 // Mirrors the location matter.js builds from the invoking endpoint for
 // `context.authorityAt(writeLevel, location)` (packages/node/src/behaviors/
-// thermostat/AtomicWriteHandler.ts:195-201 at effbe2151).
+// thermostat/AtomicWriteHandler.ts:195-201 at 2fc8945be).
 func WithCommandPath(ctx context.Context, path ConcreteCommandPath) context.Context {
 	return context.WithValue(ctx, commandPathCtxKey{}, path)
 }

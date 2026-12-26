@@ -544,7 +544,7 @@ func (s *readCountingStore) GetSetting(ctx context.Context, key store.SettingKey
 // ConfigurationVersion and the surface stored under the key are erased — and
 // the erasure reads none of the keys it deletes: of the forgotten key's settings Forget reads only the
 // endpoint-number reservation that names its parts. matter.js erases the persisted data of an endpoint
-// it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at effbe2151).
+// it deletes (packages/node/src/endpoint/Endpoint.ts:958-966 at 2fc8945be).
 func TestForgetErasesEveryKeyedRoot(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
@@ -647,7 +647,7 @@ func TestNonVolatileWriteOfTheStoredValueStoresNothing(t *testing.T) {
 // TestNonVolatileWriteOfTheHeldValueStoresNothing: a controller's write
 // of the value the server holds, under a key the store never held, stores
 // nothing — matter.js notes and stores no unchanged field
-// (Datasource.ts:1662-1668, :1692-1697 at effbe2151); a write that
+// (Datasource.ts:1662-1668, :1692-1697 at 2fc8945be); a write that
 // changes the value is stored.
 func TestNonVolatileWriteOfTheHeldValueStoresNothing(t *testing.T) {
 	t.Parallel()

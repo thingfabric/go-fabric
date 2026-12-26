@@ -9,7 +9,7 @@ import (
 )
 
 // The first case of matter.js
-// packages/nodejs-ble/test/BlenoBleServerTest.ts at effbe2151, run against
+// packages/nodejs-ble/test/BlenoBleServerTest.ts at 2fc8945be, run against
 // Accept (the peripheral's GATT server; the fakes of
 // accept_parity_matterjs_test.go stand in for Bleno). Its second case,
 // "stays open and reports the error when writing the handshake response

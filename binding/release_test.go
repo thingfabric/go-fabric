@@ -28,7 +28,7 @@ import (
 // stopped, the peer left in the set — once the last entry naming that
 // node goes; a peer the set already held is left alone. matter.js keeps
 // the peer it created (BindingManager.ts:584-585 with :613-627 at
-// effbe2151); the rule is this module's.
+// 2fc8945be); the rule is this module's.
 func TestPeerCreatedForAnEntryIsReleasedWithItsLastEntry(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

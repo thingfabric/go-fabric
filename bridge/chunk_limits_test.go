@@ -42,7 +42,7 @@ func (s stubTransports) TransportParametersFor(sessionID datatype.SessionID) (tr
 // the peer's stated MaxTcpMessageSize, 64000 when it states none, never
 // below 1232 — matter.js MessageChannel.maxPayloadSize and
 // Session.peerMaxTcpMessageSize (MessageChannel.ts:86-92, Session.ts:237-239
-// at effbe2151).
+// at 2fc8945be).
 func TestChunkLimitsForRoute(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
@@ -96,7 +96,7 @@ func TestChunkLimitsForRoute(t *testing.T) {
 // one within it is sent; over UDP the check does not apply. matter.js
 // MessageChannel.send throws MessageTooLargeError on a TCP channel before
 // the write (packages/protocol/src/protocol/MessageChannel.ts:104-112 at
-// effbe2151).
+// 2fc8945be).
 func TestTCPSendAboveThePeerLimitIsRefused(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

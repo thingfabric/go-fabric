@@ -29,8 +29,8 @@ func (l u8List) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // TestSenderWriteListChunked: a group write of a list value is the unicast
 // write's list chunking in one message — REPLACE-ALL with the empty list, then
 // one append per element (matter.js ClientGroupInteraction.write →
-// ClientInteraction.write → Write(), Write.ts:162-184 at effbe2151);
-// AccessControl's ACL is not chunked (Write.ts:26-29, :164-169), nor a write
+// ClientInteraction.write → Write(), Write.ts:169-191 at 2fc8945be);
+// AccessControl's ACL is not chunked (Write.ts:33-36, :171-176), nor a write
 // with DisableListChunking.
 func TestSenderWriteListChunked(t *testing.T) {
 	t.Parallel()

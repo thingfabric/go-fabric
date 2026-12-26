@@ -63,14 +63,14 @@ func TestMandatoryFieldParity(t *testing.T) {
 // TestMandatoryWriteInvokeFieldParity: the mandatory fields of the Write
 // and Invoke request messages and of their AttributeDataIB and
 // CommandDataIB — TlvWriteRequest.ts:32 writeRequests and
-// TlvInvokeRequest.ts:33 invokeRequests at effbe2151;
+// TlvInvokeRequest.ts:33 invokeRequests at 2fc8945be;
 // TlvAttributeData.ts:18 path, :19 data and TlvCommandData.ts:17
-// commandPath at effbe2151. Each is a TlvField, so a message without it
+// commandPath at 2fc8945be. Each is a TlvField, so a message without it
 // fails validation with ValidationMandatoryFieldMissingError
-// (packages/types/src/tlv/TlvObject.ts:255-262 at effbe2151), answered
+// (packages/types/src/tlv/TlvObject.ts:255-262 at 2fc8945be), answered
 // InvalidAction. SuppressResponse and TimedRequest of both requests are
 // TlvOptionalField (TlvWriteRequest.ts:22, :29, TlvInvokeRequest.ts:23,
-// :30 at effbe2151) and may be left out: the request decodes (the
+// :30 at 2fc8945be) and may be left out: the request decodes (the
 // controls).
 func TestMandatoryWriteInvokeFieldParity(t *testing.T) {
 	t.Parallel()

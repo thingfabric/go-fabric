@@ -3,10 +3,10 @@
 
 // A port of matter.js
 // packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts at
-// effbe2151: describe("SetpointRaiseLower through the interaction layer")
+// 2fc8945be: describe("SetpointRaiseLower through the interaction layer")
 // (:511-551) — the request gate before the handler
 // (packages/node/src/node/integration/ProtocolService.ts:664-697 at
-// effbe2151): a member its conformance disallows only gets a warning and the
+// 2fc8945be): a member its conformance disallows only gets a warning and the
 // handler refuses it, a value that is none of the enum's does not reach the
 // handler. matter.js invokes over the wire of a MockServerNode; the port
 // calls the endpoint dispatcher's gate (specserver.CheckRequest) and, when

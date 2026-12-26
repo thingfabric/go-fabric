@@ -90,7 +90,7 @@ func (s *requestorACLSite) holding() (out []uint8) {
 // TestWebRTCRequestorACLNotWrittenUnasked: without
 // WebRTCRequestorConfig.GrantFabric no fabric's ACL gets the requestor's
 // entry. matter.js writes it only into the first fabric its own controller
-// administers (WebRtcTransportRequestorServer.ts:142-180 at effbe2151,
+// administers (WebRtcTransportRequestorServer.ts:142-180 at 2fc8945be,
 // fabricAuthority.fabrics[0] at :144; FabricAuthority.ts:112-114,
 // :126-128), and a node has no controller of its own.
 func TestWebRTCRequestorACLNotWrittenUnasked(t *testing.T) {
@@ -155,7 +155,7 @@ func TestWebRTCRequestorACLWithdrawnGrantKeepsTheEntry(t *testing.T) {
 // Start or CommissioningComplete. matter.js's initialize runs
 // #nodeOnline at once for a requestor endpoint added to a node that is
 // online (WebRtcTransportRequestorServer.ts:125-127 → :142-180 at
-// effbe2151; its test WebRtcTransportRequestorServerTest.ts:1484-1503).
+// 2fc8945be; its test WebRtcTransportRequestorServerTest.ts:1484-1503).
 func TestWebRTCRequestorACLOnEndpointAddedAfterStart(t *testing.T) {
 	ctx := context.Background()
 	s := newRequestorACLSite(t)

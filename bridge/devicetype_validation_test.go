@@ -187,7 +187,7 @@ func (lightSource) MatterClusterServers() []contract.ClusterServer { return nil 
 // bare test root leaves Groupcast so) are logged at debug, each a
 // root-asserted violation the verdict holds, and none of them as a
 // warning — matter.js splits them by assertedAtRoot
-// (DeviceTypeConformanceService.ts:433-442 at effbe2151).
+// (DeviceTypeConformanceService.ts:440-449 at 2fc8945be).
 func TestDeviceTypeValidationLogsRootAssertedAtDebug(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -4,7 +4,7 @@
 package mdns
 
 // A port of matter.js packages/protocol/test/mdns/MdnsServerTest.ts at
-// effbe2151 against the responder's answer engine: the same record
+// 2fc8945be against the responder's answer engine: the same record
 // fixtures, the same queries, the same responses, the same unicast,
 // suppression and splitting decisions. The "Host name" group runs against
 // the module's own host-name choice (hostNameChooser), the rule
@@ -255,7 +255,7 @@ func TestMdnsServerHandleDuplicateMessages(t *testing.T) {
 		expectSent(t, w.take(), 0)
 	})
 	// "server defers an additional record multicast less than a second
-	// ago" (MdnsServerTest.ts:841-922 at effbe2151): the ANY answer leaves
+	// ago" (MdnsServerTest.ts:841-922 at 2fc8945be): the ANY answer leaves
 	// the A record out while its second runs and sends it alone, as the
 	// deferred answer, once the second has passed.
 	t.Run("server defers an additional record multicast less than a second ago", func(t *testing.T) {
@@ -330,7 +330,7 @@ func TestMdnsServerRespondsAsUnicast(t *testing.T) {
 }
 
 // twelve or sixteen distinct "foo" quadruples, as MdnsServerTest.ts at
-// effbe2151 builds them (:1054-1071, :1110-1127): PTR to abcd<i+10>, SRV
+// 2fc8945be builds them (:1054-1071, :1110-1127): PTR to abcd<i+10>, SRV
 // on port 1234+i, TXT A=<i+10>, A 1.2.3.<i+10> — distinct records, since
 // an answer carries each record once.
 func quadruples(n int) (records, answers, additional []dns.RR) {
@@ -449,7 +449,7 @@ func TestMdnsServerUnknownNameQueryRejection(t *testing.T) {
 		expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
 	})
 	// The two cases of the wait for a truncated query with further parts
-	// (MdnsServerTest.ts:1506-1556 at effbe2151): it waits 400–500 ms after
+	// (MdnsServerTest.ts:1506-1556 at 2fc8945be): it waits 400–500 ms after
 	// each of its parts, and no longer than 2 s in all
 	// (TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37; delay,
 	// MdnsServer.ts:548-557).
@@ -576,7 +576,7 @@ func TestMdnsServerClose(t *testing.T) {
 		}
 		// The goodbye of "foo": its records with TTL 0, the cache-flush
 		// bit on the unique ones whose set is left empty
-		// (InterfaceResponder.ts:503-507 at effbe2151).
+		// (InterfaceResponder.ts:503-507 at 2fc8945be).
 		got := w.take()
 		expectSent(t, got, 1)
 		expectResponse(t, got[0], 1, nil, goodbyeOf([]dns.RR{fooPTR(), fooSRV(), fooTXT(), fooA()}), nil)

@@ -28,7 +28,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// effbe2151, cases of the describes "cache fabric filter" (:349-809) and
+// 2fc8945be, cases of the describes "cache fabric filter" (:349-809) and
 // "default subscription ownership" (:811-1114) and the two cases of
 // "cancelled while being established" whose updated callback fails
 // (:1276-1332): the default subscription changed at run time

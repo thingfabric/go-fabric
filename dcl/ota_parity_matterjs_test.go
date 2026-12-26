@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclOtaUpdateServiceTest.ts
-// at effbe2151: the ledger lookup of an applicable update, its compliance
+// at 2fc8945be: the ledger lookup of an applicable update, its compliance
 // record's specification version, the download and the image's
 // verification. The service's image storage is
 // controller/softwareupdate.Images in Go, and the cases about stored images

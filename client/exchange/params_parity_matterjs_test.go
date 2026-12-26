@@ -4,7 +4,7 @@
 package exchange_test
 
 // A port of matter.js packages/protocol/test/session/SessionParametersTest.ts
-// at effbe2151: the SessionParameters factory (exchange.PeerParameters) — its
+// at 2fc8945be: the SessionParameters factory (exchange.PeerParameters) — its
 // intervals, maxPathsPerInvoke fallback and TCP spec-version gate — and
 // SessionParameters.reported, whose Go counterpart is the decoded
 // sessionparams.Parameters itself (a zero field is "not sent"). The

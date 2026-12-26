@@ -17,12 +17,12 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientEventNotificationTest.ts
-// at effbe2151, the subscriptions a host opens itself (:807-860): their
+// at 2fc8945be, the subscriptions a host opens itself (:807-860): their
 // events reach the host's own Updated only — never the node's Event hook
 // nor its stored event number (ClientNodeInteraction.ts:116-117 at
-// effbe2151, a host's subscription leaves emitEvents unset) — and a
+// 2fc8945be, a host's subscription leaves emitEvents unset) — and a
 // sustained one resubscribes above the last event it delivered
-// (SustainedSubscription.ts:379-384 at effbe2151).
+// (SustainedSubscription.ts:379-384 at 2fc8945be).
 
 // eventNumbers records the event numbers of a subscription's reports.
 type eventNumbers struct {

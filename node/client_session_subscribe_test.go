@@ -97,7 +97,7 @@ func onClientStack(d *fabrictest.Device, addr exchange.PeerAddress, id datatype.
 // TestSubscribeOnAClientSession: the controller's subscription on the
 // session the device opened reports there; the ShutDown event of a stopping
 // device still reaches it (matter.js
-// packages/protocol/src/session/SessionManager.ts:1189-1205 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:1197-1213 at 2fc8945be
 // flushes the subscriptions of every session, whoever opened it).
 func TestSubscribeOnAClientSession(t *testing.T) {
 	site, p, ctlAddr := controllerOnClientSession(t)
@@ -123,8 +123,8 @@ func TestSubscribeOnAClientSession(t *testing.T) {
 // controller opened to one the device opens, and back to one the controller
 // opens after — keeps its id and reports on, and the end of the session it
 // left does not reach it (matter.js
-// packages/protocol/src/session/SessionManager.ts:750-769, :1233-1250 and
-// packages/node/src/node/server/ServerSubscription.ts:819-834 at effbe2151).
+// packages/protocol/src/session/SessionManager.ts:758-777, :1241-1258 and
+// packages/node/src/node/server/ServerSubscription.ts:819-834 at 2fc8945be).
 func TestSubscriptionFollowsAcrossStacks(t *testing.T) {
 	ctx := parityCtx(t)
 	site := tcpSite(t)

@@ -11,14 +11,14 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Parity with matter.js packages/model/test/aspects at effbe2151 — the
+// Parity with matter.js packages/model/test/aspects at 2fc8945be — the
 // runtime half of the model aspects. matter.js parses an aspect's text
 // (Access, Conformance, Constraint, Quality) into its model; the module
 // receives the parsed form in parity/schema.json and evaluates it in
 // schema (Conformance) and cluster/spec (Access).
 
 // TestConformanceApplicabilityParityMatterJS mirrors
-// packages/model/test/aspects/ConformanceTest.ts:701-804 at effbe2151
+// packages/model/test/aspects/ConformanceTest.ts:701-804 at 2fc8945be
 // (describe "applicability", features AA and BB defined) and :807-827
 // (describe "provisionality", isMandatory).
 func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
@@ -112,7 +112,7 @@ func TestConformanceApplicabilityParityMatterJS(t *testing.T) {
 }
 
 // TestAccessParityMatterJS mirrors
-// packages/model/test/aspects/AccessTest.ts:64-84 at effbe2151 (describe
+// packages/model/test/aspects/AccessTest.ts:64-84 at 2fc8945be (describe
 // "readable" and "writable"): R makes an element readable and W
 // writable, whatever fabric and privilege flags stand beside them.
 func TestAccessParityMatterJS(t *testing.T) {
@@ -139,7 +139,7 @@ func TestAccessParityMatterJS(t *testing.T) {
 
 // TestRequirementApplicabilityParityMatterJS mirrors
 // packages/model/test/logic/RequirementApplicabilityTest.ts:11-47 at
-// effbe2151: a requirement's conformance judged by the names that hold
+// 2fc8945be: a requirement's conformance judged by the names that hold
 // (Sit) among the names known (Sit, Lit, Cooler); a name not known is
 // left conditional.
 func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
@@ -173,7 +173,7 @@ func TestRequirementApplicabilityParityMatterJS(t *testing.T) {
 }
 
 // TestEffectiveAccessParityMatterJS mirrors
-// packages/model/test/logic/EffectiveAccessTest.ts:34-54 at effbe2151 on
+// packages/model/test/logic/EffectiveAccessTest.ts:34-54 at 2fc8945be on
 // the access matter.js computes: the extractor writes each element's
 // effective access into parity/schema.json and script/clustergen into the
 // definition, and cluster/spec reads it. An attribute stating only "A" is

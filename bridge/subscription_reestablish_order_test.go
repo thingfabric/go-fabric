@@ -122,7 +122,7 @@ func subscribeAgainOverCASE(t *testing.T, ctrl *fakeController) uint32 {
 // re-established newest first, so an older row the peer no longer knows —
 // left by a session that closed while the node ran — cannot end the
 // peer's loop before its live subscription was tried. Mirrors matter.js
-// SubscriptionsServer.ts:323-325 at effbe2151 (`peerSubscriptions.reverse()`)
+// SubscriptionsServer.ts:323-325 at 2fc8945be (`peerSubscriptions.reverse()`)
 // and :356-360 (InvalidSubscription ends the peer's loop).
 func TestReestablishTriesTheNewestFirst(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -180,7 +180,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 // put back into creation order afterwards, which the next restart's
 // newest-first walk depends on. Mirrors matter.js
 // SubscriptionsServer.#restoreCreationOrder (SubscriptionsServer.ts:193-204,
-// called at :371, at effbe2151).
+// called at :371, at 2fc8945be).
 func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -254,7 +254,7 @@ func (h *parkFirstSubscribe) WithGroup(string) slog.Handler      { return h }
 // re-establishment rests on. Mirrors matter.js, which appends on
 // ServerSubscription.activate in emission order
 // (ServerSubscription.ts:425, SubscriptionsServer.ts:55, :134-166,
-// Reactors.ts:173-175, :276-289, :359-371 at effbe2151).
+// Reactors.ts:173-175, :276-289, :359-371 at 2fc8945be).
 func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

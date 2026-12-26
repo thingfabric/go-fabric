@@ -35,7 +35,7 @@ var (
 	// only) commissioning passcode lives at PasscodeId 0
 	// (DEFAULT_PASSCODE_ID per Matter §4.14.1.2); a non-zero id addresses
 	// a multi-passcode onboarding slot the bridge does not implement.
-	// Mirrors matter.js PaseServer.ts:151-153 at effbe2151
+	// Mirrors matter.js PaseServer.ts:151-153 at 2fc8945be
 	// (throw UnexpectedDataError when passcodeId !== DEFAULT_PASSCODE_ID).
 	ErrUnsupportedPasscodeID = errors.New("bridge: unsupported PASE passcode id")
 )
@@ -65,7 +65,7 @@ type PaseAdapter struct {
 	// to it over the session carries it.
 	peerSessionID datatype.SessionID
 	// peerParams are the SessionParameters the commissioner stated, nil for
-	// none (matter.js PaseServer.ts:160-163, :201 at effbe2151).
+	// none (matter.js PaseServer.ts:160-163, :201 at 2fc8945be).
 	peerParams *sessionparams.Parameters
 	// staked is set while the id of [PaseConfig.SessionID] is the pairing's: a
 	// session takes it, or it goes back to the host.
@@ -91,7 +91,7 @@ type PaseConfig struct {
 	SessionID datatype.SessionID
 	// SessionParameters are the node's own, which every PBKDFParamResponse
 	// states. Nil states [DefaultSessionParameters], an empty value none
-	// (matter.js PaseServer.ts:158, :165-171 at effbe2151).
+	// (matter.js PaseServer.ts:158, :165-171 at 2fc8945be).
 	SessionParameters *sessionparams.Parameters
 	// OnEstablished installs the session of a confirmed Pake3; nil installs
 	// none.
@@ -100,7 +100,7 @@ type PaseConfig struct {
 	// lets it go without a session — the pairing's minute ran out, Forget,
 	// Reset — so the host gives the staked id back (operational
 	// Manager.ReleaseStake). matter.js reserves no id ahead of the session
-	// (packages/protocol/src/session/SessionManager.ts:627-644 at effbe2151).
+	// (packages/protocol/src/session/SessionManager.ts:635-652 at 2fc8945be).
 	OnUnfinished func(sessionID datatype.SessionID)
 }
 
@@ -108,7 +108,7 @@ type PaseConfig struct {
 // message once and in order: matter.js reads them one after the other, each
 // read naming the one type it takes
 // (packages/protocol/src/session/pase/PaseServer.ts:150, :179, :185 at
-// effbe2151), and connectedhomeip compares each with mNextExpectedMsg
+// 2fc8945be), and connectedhomeip compares each with mNextExpectedMsg
 // (src/protocols/secure_channel/PASESession.cpp:929-931 at 043d5633).
 //
 // The bridge keeps the order of a pairing it runs, for every handler
@@ -199,7 +199,7 @@ func (a *PaseAdapter) releaseStakedID() {
 // PeerSessionParams returns the commissioner's SessionParameters from
 // the most recent PBKDFParamRequest, or nil when it sent none. The PASE
 // session opener stamps them onto the operational entry (matter.js
-// PaseServer.ts:201 at effbe2151).
+// PaseServer.ts:201 at 2fc8945be).
 func (a *PaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -229,7 +229,7 @@ func (a *PaseAdapter) peerParamsLocked() *sessionparams.Parameters {
 // A request the adapter refuses is an error, which the bridge answers with
 // one failure report and counts as a failed attempt: a malformed one, one
 // that names a PasscodeId other than 0 ([ErrUnsupportedPasscodeID]; matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:151-153 at effbe2151), and
+// packages/protocol/src/session/pase/PaseServer.ts:151-153 at 2fc8945be), and
 // any request while the host set no PBKDF parameters
 // ([ErrPBKDFParamsMissing]).
 func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.HandshakeReply, err error) {
@@ -279,7 +279,7 @@ func (a *PaseAdapter) ProcessPBKDFParamRequest(payload []byte) (reply mrp.Handsh
 // the pairing; the bridge answers with one failure report and counts a failed
 // attempt, as matter.js counts whatever ends a pairing before its session is
 // established (packages/protocol/src/session/pase/PaseServer.ts:179-181 at
-// effbe2151, PaseServer.ts:102-103 and PaseServer.ts:118-120).
+// 2fc8945be, PaseServer.ts:102-103 and PaseServer.ts:118-120).
 func (a *PaseAdapter) ProcessPake1(payload []byte) (reply mrp.HandshakeReply, err error) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -362,7 +362,7 @@ func (a *PaseAdapter) paseContextLocked() []byte {
 // a session the host refuses are errors that end the pairing; the bridge
 // answers with one failure report and counts a failed attempt. Mirrors
 // matter.js packages/protocol/src/session/pase/PaseServer.ts:185-203 at
-// effbe2151, with :102-108 and :118-120 for the failure, counted by
+// 2fc8945be, with :102-108 and :118-120 for the failure, counted by
 // packages/protocol/src/protocol/DeviceCommissioner.ts:251.
 func (a *PaseAdapter) ProcessPake3(payload []byte) (reply mrp.HandshakeReply, err error) {
 	res, err := a.processPake3(payload)
@@ -458,7 +458,7 @@ type CaseAdapter struct {
 	// ended handshake keeps it: its id is not returned to the host. A
 	// resumption that announces another id is another session, whose keys
 	// are installed too: the responder takes a fresh id for one on a
-	// finished handshake (matter.js CaseServer.ts:184 at effbe2151).
+	// finished handshake (matter.js CaseServer.ts:184 at 2fc8945be).
 	session datatype.SessionID
 	// last is the step that established last, nil when a Sigma1 began
 	// another handshake since ([CaseAdapter.establishLocked]).
@@ -484,7 +484,7 @@ type CaseAdapter struct {
 type CaseConfig struct {
 	// Responder builds the adapter's responder. Without SessionParameters it
 	// states [DefaultSessionParameters]: matter.js states its own in every
-	// Sigma2 (CaseServer.ts:275-281 at effbe2151), and a controller that
+	// Sigma2 (CaseServer.ts:275-281 at 2fc8945be), and a controller that
 	// finds none assumes a MaxPathsPerInvoke of 1.
 	Responder sigma.ResponderConfig
 	// OnEstablished installs every session a handshake establishes
@@ -511,7 +511,7 @@ type CaseConfig struct {
 	//
 	// Mirrors matter.js
 	// packages/protocol/src/session/case/CaseServer.ts:341 and :342-346 at
-	// effbe2151 (a new session), :214-220 (a resumption), :354 and :382-386
+	// 2fc8945be (a new session), :214-220 (a resumption), :354 and :382-386
 	// (completeEstablishmentOf), :225-226 and :366-367 (the record saved
 	// after it).
 	OnCompletion func(sessionID datatype.SessionID, completed bool) bool
@@ -543,7 +543,7 @@ type caseResponder interface {
 // while establishing, or the handshake failed. Without a host hook the
 // session was installed established, and the report is completed.
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:213-219
-// and :339-354 at effbe2151 (completeEstablishmentOf, and the force close of
+// and :339-354 at 2fc8945be (completeEstablishmentOf, and the force close of
 // a session whose handshake failed while it was establishing).
 func (a *CaseAdapter) completeEstablishment(sessionID datatype.SessionID, completed bool) bool {
 	if a.cfg.OnCompletion == nil {
@@ -732,7 +732,7 @@ const defaultDataModelRevision uint16 = 21
 // PeerSessionParams returns the SessionParameters the initiator stated in the
 // Sigma1 of the adapter's handshake, or nil when it stated none or there was
 // none yet. The bridge paces the Sigma2 / Sigma2_Resume retransmissions by them
-// (matter.js CaseServer.ts:145-155 at effbe2151, #adoptPeerTimingParameters).
+// (matter.js CaseServer.ts:145-155 at 2fc8945be, #adoptPeerTimingParameters).
 func (a *CaseAdapter) PeerSessionParams() *sessionparams.Parameters {
 	a.mu.RLock()
 	defer a.mu.RUnlock()
@@ -789,7 +789,7 @@ func (a *CaseAdapter) step(stage caseStage, payload []byte) (res stepResult, err
 // The initiator's SessionParameters are the ones this Sigma1 states, and
 // only once the responder accepted it: a refused Sigma1's report is paced by
 // the defaults, as in matter.js, whose #adoptPeerTimingParameters
-// (packages/protocol/src/session/case/CaseServer.ts:145-155 at effbe2151) runs
+// (packages/protocol/src/session/case/CaseServer.ts:145-155 at 2fc8945be) runs
 // after the resume MIC verified (CaseServer.ts:181) and after the destination
 // id named a fabric (CaseServer.ts:246-247).
 func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
@@ -800,7 +800,7 @@ func (a *CaseAdapter) processSigma1(payload []byte) (stepResult, error) {
 		// rejected and stops retransmitting instead of waiting for its own
 		// timeout. A Sigma1 addressing a fabric this node does not hold earns
 		// NoSharedTrustRoots; everything else is InvalidParameter — matter.js
-		// CaseServer.ts:90-96 at effbe2151 (FabricNotFoundError →
+		// CaseServer.ts:90-96 at 2fc8945be (FabricNotFoundError →
 		// NoSharedTrustRoots, else InvalidParam).
 		body := secureChannelReport(mrp.GeneralStatusFailure, caseFailureProtocolCode(err))
 		// A refused Sigma1 changes nothing of the responder
@@ -956,7 +956,7 @@ func (a *CaseAdapter) pendingOnFabric(fabricIndex datatype.FabricIndex) bool {
 // caseFailureProtocolCode maps a CASE handshake failure to the
 // Secure-Channel protocol code the StatusReport carries: a Sigma1 that
 // addresses no fabric this node holds is NoSharedTrustRoots, any other
-// failure InvalidParameter (matter.js CaseServer.ts:90-96 at effbe2151).
+// failure InvalidParameter (matter.js CaseServer.ts:90-96 at 2fc8945be).
 func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 	if errors.Is(err, sigma.ErrNoSharedTrustRoots) {
 		return mrp.SecureChannelStatusNoSharedTrustRoots
@@ -971,7 +971,7 @@ func caseFailureProtocolCode(err error) mrp.SecureChannelStatusCode {
 // initiator's session is established only by this report (connectedhomeip
 // src/protocols/secure_channel/CASESession.cpp:2449-2462 at 043d5633; matter.js
 // sends it at packages/protocol/src/session/case/CaseServer.ts:341 at
-// effbe2151). Without it the initiator sends nothing on the CASE session.
+// 2fc8945be). Without it the initiator sends nothing on the CASE session.
 //
 // Once the handshake established its session, a Sigma3 — the bytes that
 // established it included — is not answered: it is acknowledged, as the
@@ -1010,7 +1010,7 @@ func (a *CaseAdapter) processSigma3(payload []byte) (stepResult, error) {
 	// establishing here, before the Success is sent; it is established at
 	// the Success's first transmission ([Bridge.answerEstablished],
 	// [CaseAdapter.completeEstablishment]). Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts:324-341 at effbe2151.
+	// packages/protocol/src/session/case/CaseServer.ts:324-341 at 2fc8945be.
 	if _, err := a.install(est); err != nil {
 		// The adapter no longer reads established — a later Sigma3 is not
 		// taken for one of a completed handshake — and it ends as a failed
@@ -1048,7 +1048,7 @@ func (a *CaseAdapter) takeSigma3(payload []byte) (res stepResult, est *sigma.Est
 		// Every Sigma3 after establishment is acknowledged and not
 		// answered, the bytes that established the session included: matter.js's
 		// CASE server reads one Sigma3 per handshake
-		// (packages/protocol/src/session/case/CaseServer.ts:283-287 at effbe2151),
+		// (packages/protocol/src/session/case/CaseServer.ts:283-287 at 2fc8945be),
 		// and a repeat on its exchange is a duplicate that does not reach it
 		// (packages/protocol/src/protocol/MessageExchange.ts:514-524). So the host
 		// installs a session once.

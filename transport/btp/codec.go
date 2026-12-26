@@ -49,7 +49,7 @@ var ErrInvalidAdvertisement = errors.New("btp: Invalid BLE advertisement data") 
 
 // Header bits of a data packet and the handshake's management opcode.
 // Mirrors matter.js BtpCodec.ts:53-69 (BtpHeaderBits, BtpOpcode,
-// HANDSHAKE_HEADER, HANDSHAKE_RESPONSE_LENGTH) at effbe2151.
+// HANDSHAKE_HEADER, HANDSHAKE_RESPONSE_LENGTH) at 2fc8945be.
 const (
 	headerHandshakeBit         = 0b01000000
 	headerManagementMsg        = 0b00100000

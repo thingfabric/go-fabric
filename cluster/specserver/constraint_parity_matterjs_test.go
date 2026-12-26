@@ -16,7 +16,7 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/state/validation/constraintTest.ts at
-// effbe2151, a part of its table groups. Not here: the plain bounds and
+// 2fc8945be, a part of its table groups. Not here: the plain bounds and
 // "max with reference (sibling keyed by id)", the compound constraints, and
 // the groups over named enum values, bitmaps, durations, a struct, and the
 // entries of a list of bitmaps, structs or durations or after a null entry.
@@ -187,7 +187,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:540-562 at effbe2151: "max 2" bounds the length in UTF-8 bytes
+	// state/validation/constraintTest.ts:540-562 at 2fc8945be: "max 2" bounds the length in UTF-8 bytes
 	// (matter.js #4995), so "éa", two characters, is three bytes and over.
 	t.Run("string length", func(t *testing.T) {
 		t.Parallel()
@@ -199,7 +199,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:564-568 at effbe2151: "min 3" is reached by "éa" in bytes.
+	// state/validation/constraintTest.ts:564-568 at 2fc8945be: "min 3" is reached by "éa" in bytes.
 	t.Run("string minimum length", func(t *testing.T) {
 		t.Parallel()
 		c := spec.Constraint{Text: "min 3", Min: &spec.Bound{Int: 3}}
@@ -208,7 +208,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// state/validation/constraintTest.ts:570-584 at effbe2151: "max 8{1}", one codepoint at most; the length
+	// state/validation/constraintTest.ts:570-584 at 2fc8945be: "max 8{1}", one codepoint at most; the length
 	// stays in bytes ("𩸽" is four), the codepoints a second bound.
 	t.Run("string length with codepoints", func(t *testing.T) {
 		t.Parallel()

@@ -39,7 +39,7 @@ type sceneAttr struct {
 // the clusters whose servers take part in scenes, read from the generated
 // definitions. In matter.js these are the servers that call implementScenes
 // (OnOffServer.ts:62, LevelControlServer.ts:148, ColorControlServer.ts:417
-// at effbe2151), and it reads the quality from its model too
+// at 2fc8945be), and it reads the quality from its model too
 // (ScenesManagementServer.ts:836-839).
 var sceneableAttributes = sceneAttributesOf(onoffdef.Definition, lvldef.Definition, ccdef.Definition)
 
@@ -58,7 +58,7 @@ func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr
 
 // sceneAttrOf is a's place in an AttributeValuePairStruct: a boolean and an 8-bit
 // number in ValueUnsigned8, a 16-bit one in ValueUnsigned16, as matter.js
-// maps the types (ScenesManagementServer.ts:114-135 at effbe2151); no
+// maps the types (ScenesManagementServer.ts:114-135 at 2fc8945be); no
 // scene-able attribute has another type. The largest value is the
 // constraint's when it is a number, else the type's, less the one a
 // nullable number gives up for its null; a bound named by another attribute
@@ -163,7 +163,7 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 // that does not carry exactly one value of the attribute's type rejects the
 // whole command (false → INVALID_COMMAND). A value that decodes to null is
 // stored as null here; matter.js rejects the command for it too
-// (ScenesManagementServer.ts:622-625 at effbe2151).
+// (ScenesManagementServer.ts:622-625 at 2fc8945be).
 func (s *ScenesManagement) decodeExtensionFieldSets(sets []scenesdef.ExtensionFieldSetStruct) ([]SceneClusterValues, bool) {
 	siblings := s.sceneSiblings()
 	var out []SceneClusterValues
@@ -333,7 +333,7 @@ func sceneNumber(raw any) (n uint64, null, ok bool) {
 //
 // The error is the apply's failure — matter.js's applyFunc returns a
 // promise that can reject (Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:908-911
-// at effbe2151). The recall logs it and goes on ([ScenesManagement]'s
+// at 2fc8945be). The recall logs it and goes on ([ScenesManagement]'s
 // applyValues).
 type SceneValuesApplier interface {
 	MatterApplySceneValues(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error
@@ -342,7 +342,7 @@ type SceneValuesApplier interface {
 // SceneInvalidator is the optional capability of a scene-able cluster
 // server that invalidates the current scene from its own command logic, as
 // matter.js's OnOffServer does only when OnOff actually changes
-// (OnOffServer.ts:98-101, :120-123 at effbe2151) and its LevelControlServer and
+// (OnOffServer.ts:98-101, :120-123 at 2fc8945be) and its LevelControlServer and
 // ColorControlServer only past the ExecuteIfOff gate.
 // MatterInvalidatesScenes reports whether it does so now; the endpoint
 // then leaves the invalidation after that server's commands to it.
@@ -371,7 +371,7 @@ func presentValues(cv SceneClusterValues) map[datatype.AttributeID]uint64 {
 //
 // A cluster whose apply fails is logged at Warn and the others are still
 // applied; the recall stays a success and its scene becomes current.
-// Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:918-922 at 2fc8945be
 // (Promise.all(...).then(..., error => logger.warn(...))) and :461-462
 // (recallScene marks the scene active after the apply), not chip's
 // fail-fast SceneApplyEFS.
@@ -431,7 +431,7 @@ func recallOnAtLevel(ctx context.Context, servers map[datatype.ClusterID]contrac
 // MoveToHueAndSaturation for the stored color mode, each with ExecuteIfOff.
 // A refused command changes nothing. It is this module's own: matter.js
 // ignores the values of a cluster without an apply function and logs it
-// (ScenesManagementServer.ts:912-915 at effbe2151;
+// (ScenesManagementServer.ts:912-915 at 2fc8945be;
 // BD-Matter-Scenes-RecallByCommand).
 func recallByCommand(ctx context.Context, srv contract.ClusterServer, cluster datatype.ClusterID, values map[datatype.AttributeID]uint64, transitionMs uint32) {
 	const executeIfOff = 1

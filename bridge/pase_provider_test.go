@@ -139,7 +139,7 @@ func TestPerExchangePaseProvider_ResetClearsAll(t *testing.T) {
 // the minute the bridge's claim runs for ran out, counted from its first
 // Resolve, and gives its staked id back. The minute is matter.js's
 // PASE_PAIRING_TIMEOUT (packages/protocol/src/session/pase/PaseServer.ts:35 at
-// effbe2151).
+// 2fc8945be).
 func TestPerExchangePaseProviderEndsWithThePairingsMinute(t *testing.T) {
 	t.Parallel()
 	if pasePairingTimeout != time.Minute {

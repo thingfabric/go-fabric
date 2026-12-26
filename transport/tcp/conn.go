@@ -128,7 +128,7 @@ func newConn(nc net.Conn, maxPayloadSize int, incoming bool, logger *slog.Logger
 // Send frames msg with its 4-byte little-endian length and writes it.
 // Returns [ErrMessageTooLarge] above [Conn.MaxMessageSize] and
 // [ErrConnClosed] after the connection closed. Mirrors matter.js
-// TcpChannel.ts:110-126 send at effbe2151.
+// TcpChannel.ts:110-126 send at 2fc8945be.
 //
 // The write is bounded by an absolute deadline: a frame not handed to the
 // socket within 30 s of the Send (a peer that stopped reading, its receive
@@ -249,12 +249,12 @@ func (c *Conn) sessionSince() (time.Duration, bool) {
 func (c *Conn) Remote() net.Addr { return c.remote }
 
 // Reliable is true: TCP guarantees delivery, so MRP is not used over
-// it (TcpChannel.ts:44, Session.ts:368-370 at effbe2151).
+// it (TcpChannel.ts:44, Session.ts:368-370 at 2fc8945be).
 func (c *Conn) Reliable() bool { return true }
 
 // Transport is [route.TransportTCP]: the connection names its transport
 // itself, as matter.js's MessageChannel names its type
-// (packages/protocol/src/protocol/MessageChannel.ts:74 at effbe2151).
+// (packages/protocol/src/protocol/MessageChannel.ts:74 at 2fc8945be).
 func (c *Conn) Transport() route.Transport { return route.TransportTCP }
 
 // Incoming reports whether the peer opened the connection.
@@ -262,7 +262,7 @@ func (c *Conn) Incoming() bool { return c.incoming }
 
 // MaxMessageSize is the largest message [Conn.Send] accepts and the
 // largest the connection receives: the maximum payload size, the length
-// prefix not counted (TcpChannel.ts:37-41, :47 at effbe2151).
+// prefix not counted (TcpChannel.ts:37-41, :47 at 2fc8945be).
 func (c *Conn) MaxMessageSize() int { return c.maxPayloadSize }
 
 // Closed is closed once the connection is.
@@ -452,7 +452,7 @@ func (c *Conn) serve(handler Handler) {
 // follows the last chunk's #handleData) and :263-282 (a completed
 // message is delivered within #extractMessages, before the bad
 // header's close); the iterator drains its queue first (:176-178 at
-// effbe2151).
+// 2fc8945be).
 func (c *Conn) awaitDelivery(last <-chan struct{}) {
 	select {
 	case <-last:

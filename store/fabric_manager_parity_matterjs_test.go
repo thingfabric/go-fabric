@@ -4,7 +4,7 @@
 package store_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at
-// effbe2151: adding, persisting and removing a fabric, and the next fabric
+// 2fc8945be: adding, persisting and removing a fabric, and the next fabric
 // index the fabric table allocates.
 //
 // matter.js FabricManager.allocateFabricIndex hands out the index and

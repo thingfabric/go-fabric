@@ -372,7 +372,7 @@ func download(t *testing.T, responder *bdx.Responder, sessionID datatype.Session
 // failed begins a new update, which reports queued, transfer_started and
 // its progress again — to a new version (#retarget) and to the failed version
 // itself (the consent carries no failedAt, SoftwareUpdateManager.ts:1604-1611 at
-// effbe2151, so its failure is reported again).
+// 2fc8945be, so its failure is reported again).
 func TestTransferProgressNewUpdateAfterFail(t *testing.T) {
 	t.Parallel()
 	for name, version := range map[string]uint32{"new version": 3, "same version": 2} {

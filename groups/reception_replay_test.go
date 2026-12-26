@@ -5,7 +5,7 @@ package groups
 
 // The reception state of group messages is one replay window per
 // operational key and source node id, as matter.js keeps it
-// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at effbe2151:
+// (packages/protocol/src/groups/MessagingState.ts:19, :80-90 at 2fc8945be:
 // a Map per operational key, one entry set per source node id, removed by
 // forgetReceptionState :97-99 alone), bounded per key without eviction
 // (maxGroupSendersPerKey). These cases pin what that buys, which a bounded
@@ -233,8 +233,8 @@ func TestOnlyAnAuthenticatedGroupMessageCreatesReceptionState(t *testing.T) {
 	})
 
 	// A mapped key that opens a message for a group GroupKeyMap does not
-	// map to it fails as a candidate (matter.js GroupSession.ts:432-434 at
-	// effbe2151) before the reception state is touched.
+	// map to it fails as a candidate (matter.js GroupSession.ts:439-441 at
+	// 2fc8945be) before the reception state is touched.
 	t.Run("a mapped key for a group it is not mapped to", func(t *testing.T) {
 		t.Parallel()
 		m, _ := newTestManager(t)

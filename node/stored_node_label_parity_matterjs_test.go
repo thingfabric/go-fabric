@@ -22,7 +22,7 @@ import (
 
 // TestStoredNodeLabelParityMatterJS ports
 // packages/node/test/behaviors/basic-information/StoredNodeLabelTest.ts at
-// effbe2151 (matter.js #4995): a NodeLabel stored while the bound counted UTF-16 code
+// 2fc8945be (matter.js #4995): a NodeLabel stored while the bound counted UTF-16 code
 // units — 11 × "日", 33 bytes — starts the node, is served cut to the 32
 // bytes it may hold, and is stored cut with the next write.
 func TestStoredNodeLabelParityMatterJS(t *testing.T) {
@@ -55,7 +55,7 @@ func TestStoredNodeLabelParityMatterJS(t *testing.T) {
 // bytes) do not stop node.New — the restore cuts the Label to its 16
 // bytes, as matter.js's datasource cuts a stored string at load
 // (packages/node/src/behavior/state/managed/Datasource.ts:149-165 at
-// effbe2151, #4995) — and the list is served cut.
+// 2fc8945be, #4995) — and the list is served cut.
 func TestStoredOverlongUserLabelStartsShortened(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()

@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/GroupsMulticastPolicyTest.ts
-// at effbe2151: the Groupcast multicast address policy of a group — per-group
+// at 2fc8945be: the Groupcast multicast address policy of a group — per-group
 // by default, the shared IANA address under IanaAddr, per group and
 // reversible.
 //

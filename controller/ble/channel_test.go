@@ -194,7 +194,7 @@ func TestChannelClosesWhenPeripheralDrops(t *testing.T) {
 
 // TestRenegotiationBoundsItsGATTCalls covers the bounds matter.js puts on
 // the renegotiation's GATT calls (packages/nodejs-ble/src/NobleBleChannel.ts:581,
-// :604-608 at effbe2151): a peripheral that vanished without a disconnect
+// :604-608 at 2fc8945be): a peripheral that vanished without a disconnect
 // event leaves the unsubscribe or the handshake write pending, and the
 // renegotiation fails within the bound, closing the channel.
 func TestRenegotiationBoundsItsGATTCalls(t *testing.T) {
@@ -322,7 +322,7 @@ func TestCloseWaitsForTheRenegotiation(t *testing.T) {
 
 // TestCloseDetachesTheC2Handler: data on C2 after Close reaches no
 // session — matter.js's close detaches the handler
-// (packages/nodejs-ble/src/NobleBleChannel.ts:1012 at effbe2151).
+// (packages/nodejs-ble/src/NobleBleChannel.ts:1012 at 2fc8945be).
 func TestCloseDetachesTheC2Handler(t *testing.T) {
 	conn := &answering{silent: silent{gone: make(chan struct{})}}
 	rec := &recorder{}
@@ -346,7 +346,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 // ends the channel at once, while the C2 unsubscribe still waits on the
 // dead link — matter.js's disconnect callback starts the unsubscribe and
 // the disconnect without awaiting them
-// (packages/nodejs-ble/src/NobleBleChannel.ts:790-807 at effbe2151), so
+// (packages/nodejs-ble/src/NobleBleChannel.ts:790-807 at 2fc8945be), so
 // the channel reports its loss and a send in that window reads as
 // channel loss, not as a bare BTP flow error.
 func TestSessionCloseEndsTheChannelBeforeTheGATTRelease(t *testing.T) {

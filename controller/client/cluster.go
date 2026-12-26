@@ -27,7 +27,7 @@ var (
 
 // Cluster is one cluster of an endpoint of the image: its values, its
 // DataVersion and its shape — the analysis matter.js's PeerBehavior makes
-// of a discovered cluster (node/client/PeerBehavior.ts:403-467 at effbe2151)
+// of a discovered cluster (node/client/PeerBehavior.ts:403-467 at 2fc8945be)
 // from the cluster's global attributes (ClientStructure.ts:890-973). Its
 // methods are safe for concurrent use.
 type Cluster struct {
@@ -230,7 +230,7 @@ func (c *Cluster) Ready() bool { return c.exposed() != nil }
 // Revision is the peer's ClusterRevision; when it reported none or one
 // below 1 the model's — the snapshot's revision of the cluster, 1 for a
 // cluster the snapshot does not know (PeerBehavior.ts:426-434 at
-// effbe2151: the revision override only for a valid, differing one;
+// 2fc8945be: the revision override only for a valid, differing one;
 // PeerBehaviorTest "tolerates a peer that does not report a revision").
 // 0 while the cluster has no shape.
 func (c *Cluster) Revision() uint16 {
@@ -305,7 +305,7 @@ func (c *Cluster) GeneratedCommands() []datatype.CommandID {
 // revision: listed though deprecated it is optional, disallowed or excluded
 // by the features it is not there at all. Mirrors matter.js
 // packages/node/src/node/client/PeerBehavior.ts:386-397 and
-// PeerBehavior.ts:478-507 at effbe2151; the cases are in
+// PeerBehavior.ts:478-507 at 2fc8945be; the cases are in
 // PeerBehaviorTest.ts:275-351.
 func (c *Cluster) Supports(attr datatype.AttributeID) bool {
 	if isGlobal(attr) {

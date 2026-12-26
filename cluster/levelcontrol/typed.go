@@ -39,7 +39,7 @@ var (
 // from the port, so it is not the server's to set: [specserver.ErrNotHeld]); a
 // running transition is not stopped — its next step overwrites the value,
 // as matter.js's next step overwrites a state write
-// (packages/node/src/behavior/Transitions.ts:657-749, :755-803 at effbe2151); matter.js
+// (packages/node/src/behavior/Transitions.ts:657-749, :755-803 at 2fc8945be); matter.js
 // ends the transition only when the written value equals its target
 // (:926-957 #instrumentProperty), which the engine does not mirror. OnLevel
 // and Options go to the port (the held state of [New]) first — a write the
@@ -85,7 +85,7 @@ func (s *Server) SetAttributes(ctx context.Context, patch specserver.Patch) erro
 	// differs from before, as the controller's write does
 	// ([Server.MatterWrite]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:1692-1697 at
-	// effbe2151 (#noteIfChanged notes nothing for an equal value).
+	// 2fc8945be (#noteIfChanged notes nothing for an equal value).
 	changed, err := s.setOnPort(ctx, checked)
 	if err != nil {
 		return err

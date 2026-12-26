@@ -65,7 +65,7 @@ func (th *goTH) names() (*discovery.Names, error) {
 //
 // It counts only answers received on the wire while it runs: a DNS-SD
 // cache opened for the check alone ([goTH.probeNames], gocert_mdns_test.go),
-// as matter.js's probes do (mdns-probe.ts at effbe2151).
+// as matter.js's probes do (mdns-probe.ts at 2fc8945be).
 func (th *goTH) commissionable(d uint16, port int, timeout time.Duration) (*discovery.Device, error) {
 	return th.commissionableAmong(d, port, timeout, nil)
 }
@@ -316,7 +316,7 @@ func caseSC48() goCertCase {
 			first := d.cfid
 			addr, _ := d.node.PeerAddress()
 			inst := operationalInstance(ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
-			// recordUnpair (tc-dd-support.ts:1620-1666 at effbe2151): the
+			// recordUnpair (tc-dd-support.ts:1620-1666 at 2fc8945be): the
 			// instance answers before the removal, the control of the
 			// absence check after it.
 			live, err := th.operationalPresent(inst, 30*time.Second)
@@ -572,7 +572,7 @@ func (g *groupPlan) joinGroup(th *goTH) error {
 // caseSC53 mirrors TC-SC-5.3: the group is provisioned on the daemon, and a
 // command sent as a group message reaches the endpoint that joined.
 // The TS also reads the group send off its controller's log (ianaSentCheck,
-// TC-SC-5.3.test.ts:309-321 at effbe2151); this port does not carry that check.
+// TC-SC-5.3.test.ts:309-321 at 2fc8945be); this port does not carry that check.
 func caseSC53() goCertCase {
 	g := &groupPlan{}
 	return goCertCase{

@@ -12,7 +12,7 @@ import (
 
 // Fallbacks for session parameters a peer did not report. Mirrors matter.js
 // packages/protocol/src/session/SessionIntervals.ts:45-49 (the intervals)
-// and SessionParameters.ts:147-188 (the rest) at effbe2151.
+// and SessionParameters.ts:147-188 (the rest) at 2fc8945be.
 const (
 	FallbackIdleInterval             uint32 = 500  // ms, SessionIntervals.ts:46
 	FallbackActiveInterval           uint32 = 300  // ms, SessionIntervals.ts:47
@@ -26,10 +26,10 @@ const (
 // (SessionParameters.ts:193-199) takes from packages/model/src/common/Specification.ts.
 const (
 	// localDataModelRevision is Specification.ts:118 DATA_MODEL_REVISION
-	// (at effbe2151).
+	// (at 2fc8945be).
 	localDataModelRevision uint16 = 21
 	// localSpecificationVersion is Specification.ts:113 SPECIFICATION_VERSION
-	// (at effbe2151).
+	// (at 2fc8945be).
 	localSpecificationVersion uint32 = 0x01060100
 )
 

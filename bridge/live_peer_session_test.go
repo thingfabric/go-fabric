@@ -14,7 +14,7 @@ import (
 // TestLivePeerSessionNewestByPeerActivity: of two live sessions with the
 // peer, the one the peer sent on last is reused, whatever its id — not the
 // highest id (matter.js newestSession,
-// packages/protocol/src/peer/Peer.ts:572-592 at effbe2151). A Large
+// packages/protocol/src/peer/Peer.ts:572-592 at 2fc8945be). A Large
 // Message requirement takes only a session bound to a TCP connection, and
 // finding none starts no handshake.
 func TestLivePeerSessionNewestByPeerActivity(t *testing.T) {

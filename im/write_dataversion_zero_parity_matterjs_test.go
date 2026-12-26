@@ -40,7 +40,7 @@ func (d *versionedRecorder) CurrentDataVersion(context.Context, datatype.Endpoin
 
 // TestWriteParity_DataVersionZeroIsCompared: a DataVersion that is present is compared whatever its
 // value, 0 included — matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at effbe2151 (`if (version
+// packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at 2fc8945be (`if (version
 // !== undefined && version !== cluster.version) … DataVersionMismatch`), connectedhomeip
 // src/app/WriteHandler.cpp:817-825 at 043d5633 (`if (aPath.mDataVersion.HasValue())`). A cluster
 // whose version is 0 accepts a write that names 0.

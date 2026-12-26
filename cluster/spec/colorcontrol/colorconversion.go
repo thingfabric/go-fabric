@@ -32,7 +32,7 @@ import (
 // The formulas and matrices of RGBToXY and XYToRGB matter.js takes from
 // cie-rgb-converter cie_rgb_converter.js (MIT, Copyright (c) 2017
 // www.usolved.net; ColorConversionUtils.ts:162, ColorConversionUtils.ts:189 at
-// effbe2151).
+// 2fc8945be).
 
 // HSVToXY is matter.js hsvToXy: hue (0..360) and saturation (0..1) at full
 // value to CIE x/y, each cropped to 0..1.

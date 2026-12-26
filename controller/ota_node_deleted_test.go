@@ -20,7 +20,7 @@ import (
 // forgotten by the update manager at once — its queued update leaves the
 // queue without an event, as matter.js's #forgetPeer and #dequeueIfGone
 // end it (SoftwareUpdateManager.ts:312-341, :1342-1353, the contract
-// :2319-2324 at effbe2151). Erase deletes the node inside the registry's
+// :2319-2324 at 2fc8945be). Erase deletes the node inside the registry's
 // fabric operation; the manager reaches no host callback from there, so a
 // host callback that starts a registry operation (here ForDevice, which
 // takes the operation lock) could not hang it either.

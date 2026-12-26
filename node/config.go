@@ -49,16 +49,16 @@ type Groups = groups.Manager
 // Config is the node's configuration, code-first (ADR 0018 decision 5).
 // Its groups are the behaviour ids matter.js's ServerNode.create takes its
 // options by (Node.Configuration, packages/node/src/node/ServerNode.ts:118-121
-// at effbe2151; the root's behaviours, :284-291) — `network`,
+// at 2fc8945be; the root's behaviours, :284-291) — `network`,
 // `commissioning`, `productDescription`, `basicInformation` — for
 // the subset the reference daemon uses; the rest is what the daemon's
 // bring-up needs beyond them (examples/reference-bridge/main.go:76-500 at b4ea1f96^).
 type Config struct {
-	// Network mirrors matter.js `network` (NetworkServer.ts:202-223 at
-	// effbe2151).
+	// Network mirrors matter.js `network` (NetworkServer.ts:208-229 at
+	// 2fc8945be).
 	Network Network
 	// Commissioning mirrors matter.js `commissioning`
-	// (CommissioningServer.ts:409-419 at effbe2151). An uncommissioned
+	// (CommissioningServer.ts:409-419 at 2fc8945be). An uncommissioned
 	// node's own window closes after 48 h and nothing reopens it: the node
 	// is then not commissionable until the host calls [Node.OpenOwnWindow]
 	// ([Observers].OnWindowTransition reports the close).
@@ -113,13 +113,13 @@ type Config struct {
 	// (the BootReason event [Node.Start] emits, [Node.BootReason]): a
 	// generated BootReasonEnum value (gendiagdef.BootReasonUnspecified …
 	// BootReasonSoftwareReset). The zero value is Unspecified, matter.js's
-	// default (GeneralDiagnosticsServer.ts:417-420 at effbe2151, `bootReason
+	// default (GeneralDiagnosticsServer.ts:417-420 at 2fc8945be, `bootReason
 	// ?? BootReason.Unspecified`). A start into the version an update of
 	// the node's own OTA requestor installed is SoftwareUpdateCompleted
 	// whatever this states: the requestor's record of the update in
 	// progress names the version that now runs, the record the requestor
 	// reports VersionApplied on (OtaSoftwareUpdateRequestorServer.ts:264-289
-	// at effbe2151).
+	// at 2fc8945be).
 	BootReason gendiagdef.BootReasonEnum
 	// ICD makes the node an intermittently connected device: ICD
 	// Management on the root, Check-Ins to its registered clients, the
@@ -164,7 +164,7 @@ type Config struct {
 	// nil starts at 24-hour and Gregorian, Gregorian the only calendar
 	// listed. matter.js detects the hour format and the calendar when the
 	// host states neither (TimeFormatLocalizationServer.ts:17-42 at
-	// effbe2151, initialize); detection is the host's here, so a host that
+	// 2fc8945be, initialize); detection is the host's here, so a host that
 	// knows its user's formats states them. A configuration the server
 	// refuses fails [New] with [mattercore.ErrLocalizationConfig]. A value
 	// a controller wrote and the node stored is restored over the start,
@@ -208,12 +208,12 @@ type Config struct {
 	// IdentifyTime write ([contract.IdentifyHandler]), as a bridged
 	// device states both (device.New, endpoint.Spec.IdentifyType). The
 	// zero value serves None and runs no handler, matter.js's default
-	// (IdentifyServer.ts:36-39 at effbe2151).
+	// (IdentifyServer.ts:36-39 at 2fc8945be).
 	AggregatorIdentify AggregatorIdentify
 	// RootServers are mounted on the root endpoint after the root's own
 	// servers — a PowerSource on a battery node's root, say: matter.js's
 	// ServerNode.RootEndpoint.with(...) (ClientNodeTest.ts:3373-3386 at
-	// effbe2151 puts PowerSourceServer.with("Battery") there). A cluster
+	// 2fc8945be puts PowerSourceServer.with("Battery") there). A cluster
 	// the root already serves is refused.
 	RootServers []contract.ClusterServer
 	// specificationVersion is the SpecificationVersion the node reports,
@@ -249,7 +249,7 @@ type Config struct {
 	// from it and emits HardwareFaultChange, RadioFaultChange and
 	// NetworkFaultChange with the current and the previous list when one
 	// changes, as matter.js GeneralDiagnosticsServer's register…Fault and
-	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at db91886c).
+	// clear…Fault do (GeneralDiagnosticsServer.ts:296-411 at 2fc8945be).
 	// nil serves neither the lists nor the events.
 	Faults contract.FaultSource
 	// HeapWatermarks serves the root SoftwareDiagnostics' Watermarks
@@ -360,7 +360,7 @@ type Config struct {
 }
 
 // Network is matter.js `network` for the keys the daemon uses
-// (NetworkServer.ts:202-223 at effbe2151: listening address, ipv4, tcp;
+// (NetworkServer.ts:208-229 at 2fc8945be: listening address, ipv4, tcp;
 // NetworkBehavior.ts:44: port).
 type Network struct {
 	// Listen is the UDP listen address; empty is ":5540".
@@ -378,14 +378,14 @@ type Network struct {
 	// in their session parameters (SupportedTransports: tcpServer for
 	// Incoming, tcpClient for Outgoing), so a peer learns it during the
 	// handshake and may open TCP to us — matter.js
-	// ServerNetworkRuntime.ts:204-210 at effbe2151.
+	// ServerNetworkRuntime.ts:204-210 at 2fc8945be.
 	TCP TCPConfig
 	// GATT is the host's Bluetooth LE radio in the peripheral role
 	// ([contract.GATTPeripheral]): with
 	// it an uncommissioned node is commissionable over BLE, and the
 	// onboarding payload says so (the QR code's BLE discovery bit) —
 	// matter.js `network.ble` and `discoveryCapabilities.ble`
-	// (NetworkServer.ts:28-51 at effbe2151). While the node has no fabric,
+	// (NetworkServer.ts:34-57 at 2fc8945be). While the node has no fabric,
 	// its own window (and a [Node.OpenBasicWindow] window) advertises over
 	// BLE as well as over DNS-SD and serves PASE over BTP. The window's end
 	// (its timeout, [Node.CloseWindow]) stops only the BLE advertisement
@@ -420,7 +420,7 @@ type Network struct {
 	// a lost address and announce the current ones, and GeneralDiagnostics
 	// while NetworkInterfaces is observed, to report the change. Zero is
 	// matter.js's 60 s (INTERFACE_CHECK_INTERVAL, Network.ts:91-95 at
-	// effbe2151); negative disables the periodic check — a host that
+	// 2fc8945be); negative disables the periodic check — a host that
 	// learns of changes itself calls [Node.TriggerReannounce], which
 	// re-announces the mDNS records; GeneralDiagnostics' NetworkInterfaces
 	// is then current on each read and reports no change of its own.
@@ -457,7 +457,7 @@ type TimeSynchronization interface {
 // alone and PosixTimeMs null, as matter.js
 // GeneralDiagnosticsServer.timeSnapshot does without a
 // TimeSynchronizationBehavior (GeneralDiagnosticsServer.ts:235-251 at
-// effbe2151).
+// 2fc8945be).
 type TimeSynchronizationOff struct{}
 
 // TimeSynchronizationFeatures mounts the cluster with the features TZ,
@@ -506,7 +506,7 @@ type WiFi struct {
 	// After a successful ConnectNetwork command the node re-announces its
 	// DNS-SD records at once ([Node.TriggerReannounce]), as matter.js's
 	// example does after its connect
-	// (DummyWifiNetworkCommissioningServer.ts:132-133 at effbe2151); after
+	// (DummyWifiNetworkCommissioningServer.ts:132-133 at 2fc8945be); after
 	// the rejoin at Start the trigger finds nothing published yet, and the
 	// start sequence publishes the records right after it.
 	// wifi/wpasupplicant is the Linux driver; nil mounts the Ethernet
@@ -555,7 +555,7 @@ func (c *Config) rootDeviceConditions() []string {
 }
 
 // Commissioning is matter.js `commissioning` (the State of
-// CommissioningServer.ts:409-419 at effbe2151: passcode, discriminator)
+// CommissioningServer.ts:409-419 at 2fc8945be: passcode, discriminator)
 // plus the SPAKE2+ PBKDF parameters the daemon configures
 // (main.go:84-85 at b4ea1f96^).
 type Commissioning struct {
@@ -579,7 +579,7 @@ type Commissioning struct {
 	// and the RegulatoryConfig the node starts with: [RegulatoryOutdoor] or
 	// [RegulatoryIndoorOutdoor]. The zero value is IndoorOutdoor, matter.js's
 	// default (packages/model/src/standard/elements/
-	// general-commissioning.element.ts:31-38 at effbe2151, LocationCapability
+	// general-commissioning.element.ts:31-38 at 2fc8945be, LocationCapability
 	// `default: 2`, RegulatoryConfig defaulting to it) — so
 	// [RegulatoryIndoor], which is 0, reads as the default here; a node
 	// that supports indoor operation alone sets [Commissioning].IndoorOnly.
@@ -593,7 +593,7 @@ type Commissioning struct {
 	// WindowStatus BasicWindowOpen, where the enhanced command carries its
 	// own verifier. Off by default, as matter.js serves the feature only
 	// through AdministratorCommissioningServer.with("Basic")
-	// (AdministratorCommissioningServer.ts:55-61, :115-127 at effbe2151);
+	// (AdministratorCommissioningServer.ts:55-61, :115-127 at 2fc8945be);
 	// a host that turns it on offers the weaker method knowingly (the
 	// window's PASE runs against the fixed setup passcode).
 	BasicCommissioning bool
@@ -602,7 +602,7 @@ type Commissioning struct {
 	// SetTCAcknowledgements before CommissioningComplete succeeds, after
 	// connectedhomeip (register row
 	// BD-chip-GeneralCommissioning-TermsAndConditions; matter.js serves no
-	// terms, GeneralCommissioningServer.ts:32 at effbe2151). nil leaves the
+	// terms, GeneralCommissioningServer.ts:32 at 2fc8945be). nil leaves the
 	// feature off. The node keeps the acceptance in its store, reverts a
 	// tentative one with the fail-safe and resets it with the last fabric.
 	// The row is served behind [Config].Surface's Extensions (ADR 0030).
@@ -618,7 +618,7 @@ type Commissioning struct {
 	// product (a button opens the window). The zero value opens the
 	// window as before. Mirrors matter.js `commissioning.enabled: false`
 	// (packages/node/src/behavior/system/commissioning/
-	// CommissioningServer.ts:266-273, the field :410 at effbe2151).
+	// CommissioningServer.ts:266-273, the field :410 at 2fc8945be).
 	WindowOnDemand bool
 	// RotatingDeviceID advertises the Rotating Device Identifier (TXT key
 	// RI) in the commissionable record: a random 16-byte unique id the
@@ -630,7 +630,7 @@ type Commissioning struct {
 	// (src/setup_payload/BUILD.gn:19-22 at 043d5633,
 	// chip_enable_rotating_device_id = false); matter.js emits no RI
 	// (packages/protocol/src/advertisement/mdns/
-	// CommissionableMdnsAdvertisement.ts:85-97 at effbe2151). A store
+	// CommissionableMdnsAdvertisement.ts:85-97 at 2fc8945be). A store
 	// failure leaves RI out of that window's record rather than advertise
 	// a value that does not rotate.
 	RotatingDeviceID bool
@@ -641,7 +641,7 @@ type Commissioning struct {
 	// [Node.PairingCodesFor]). It states the flow only; whether the node
 	// opens its window by itself is WindowOnDemand. Mirrors matter.js
 	// `commissioning.flowType` (CommissioningServer.ts:415, the QR code
-	// :438, the manual code :446-454 at effbe2151).
+	// :438, the manual code :446-454 at 2fc8945be).
 	Flow CommissioningFlow
 	// PairingHints is the commissionable record's pairing hint (the `PH`
 	// key): how a user puts the device into commissioning mode, every
@@ -679,7 +679,7 @@ const (
 // locationCapability is the LocationCapability the root's
 // GeneralCommissioning serves: Indoor with IndoorOnly, IndoorOutdoor for the
 // zero value (matter.js's model default,
-// general-commissioning.element.ts:35-38 at effbe2151), else the value set.
+// general-commissioning.element.ts:35-38 at 2fc8945be), else the value set.
 func (c Commissioning) locationCapability() gencommdef.RegulatoryLocationTypeEnum {
 	switch {
 	case c.IndoorOnly:
@@ -759,7 +759,7 @@ type ProductDescription struct {
 	// carries (the DT key and the _T<id> subtype). 0 infers it from the
 	// endpoints the node serves when it advertises, as matter.js's
 	// ProductDescriptionServer does (ProductDescriptionServer.ts:43-63,
-	// :93-126 at effbe2151): the first device type of the first endpoint of
+	// :93-126 at 2fc8945be): the first device type of the first endpoint of
 	// a simple device type below the root and the Aggregator — a bridged
 	// device's type. The first type found stays for the node's lifetime;
 	// while no such endpoint is served the node advertises RootNode
@@ -779,7 +779,7 @@ type BasicInformation struct {
 	ProductLabel string
 	// NodeLabel is the label the node serves on its first boot; empty is
 	// the ProductName, as matter.js's BasicInformationServer.ts:68 at
-	// effbe2151 (setDefault("nodeLabel", state.productName)).
+	// 2fc8945be (setDefault("nodeLabel", state.productName)).
 	NodeLabel    string
 	SerialNumber string
 	// UniqueID pins BasicInformation.UniqueID (quality F, Matter
@@ -859,7 +859,7 @@ func (b BasicInformation) constraintErrors() []error {
 // advertises it when ProductDescription.Name is empty, and the first
 // boot derives UniqueID from it. Mirrors matter.js
 // packages/node/src/behaviors/basic-information/BasicInformationServer.ts:68
-// at effbe2151 — setDefault("nodeLabel", state.productName).
+// at 2fc8945be — setDefault("nodeLabel", state.productName).
 func (b *BasicInformation) defaultNodeLabel() {
 	if b.NodeLabel == "" {
 		b.NodeLabel = b.ProductName
@@ -1039,7 +1039,7 @@ type AttestationMaterial struct {
 // OperationalCredentialsServer.State.certification, which takes an async
 // provider (packages/protocol/src/certificate/DeviceCertification.ts:185,
 // built on first use by OperationalCredentialsServer.ts:561-573 at
-// effbe2151).
+// 2fc8945be).
 type AttestationProvider func(ctx context.Context) (chain *AttestationChain, certificationDeclaration []byte, err error)
 
 func (AttestationFromFiles) isAttestation() {}
@@ -1055,7 +1055,7 @@ type OTAConfig struct {
 	// image and restart into it. matter.js has no installing default
 	// either — its applyUpdate and requestUserConsent throw until a product
 	// overrides them (OtaSoftwareUpdateRequestorServer.ts:1337-1339,
-	// :1341-1348 at effbe2151). The reference daemon's (examples/reference-bridge/ota.go)
+	// :1341-1348 at 2fc8945be). The reference daemon's (examples/reference-bridge/ota.go)
 	// validates the image and keeps it under Dir/applied.
 	Applier OTAApplier
 	// CanConsent declares that the node can ask its user for consent
@@ -1065,11 +1065,11 @@ type OTAConfig struct {
 	// marks the provider as having none. Mirrors matter.js's canConsent,
 	// false by default (OtaSoftwareUpdateRequestorServer.ts:1420-1425;
 	// :748-754 ignores the update, :864 sends requestorCanConsent only
-	// with it; at effbe2151).
+	// with it; at 2fc8945be).
 	CanConsent bool
 	// AnnouncedUpdateQueryDelay is the wait between an UpdateAvailable or Urgent
 	// announcement and the query it schedules; 0 is a random 1-600 s
-	// (OtaSoftwareUpdateRequestorServer.ts:419, :1358-1367 at effbe2151).
+	// (OtaSoftwareUpdateRequestorServer.ts:419, :1358-1367 at 2fc8945be).
 	AnnouncedUpdateQueryDelay time.Duration
 	// TransferProtocols are the download protocols the requestor announces
 	// (mattercore.OTARequestorConfig.TransferProtocols); empty is BDX
@@ -1105,7 +1105,7 @@ const setupPasscodeMax = 99999998
 const defaultSupportedFabrics = 5
 
 // supportedFabricsRange is the constraint of SupportedFabrics, 5 to 254 (Core
-// §11.18.5; operational-credentials.element.ts:38-41 at effbe2151).
+// §11.18.5; operational-credentials.element.ts:38-41 at 2fc8945be).
 var supportedFabricsRange = opcredsdef.Definition.Attribute(opcredsdef.AttrSupportedFabrics).Constraint
 
 // maxDeviceNameBytes bounds the commissionable record's `DN` key, the
@@ -1206,8 +1206,8 @@ func (c *Config) Validate() error {
 	}
 	// A mode that is none of warn, strict and off fails the node's
 	// construction. Mirrors matter.js
-	// packages/node/src/node/server/DeviceTypeConformanceService.ts:674-685
-	// at effbe2151 (modeOf: an unknown endpoint.validation value throws).
+	// packages/node/src/node/server/DeviceTypeConformanceService.ts:681-692
+	// at 2fc8945be (modeOf: an unknown endpoint.validation value throws).
 	switch c.DeviceTypeValidation {
 	case endpoint.DeviceTypeValidationWarn, endpoint.DeviceTypeValidationStrict, endpoint.DeviceTypeValidationOff:
 	default:

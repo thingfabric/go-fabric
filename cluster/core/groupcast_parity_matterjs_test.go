@@ -270,7 +270,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	})
 
 	// An empty endpoint list is legal with the feature Sender
-	// (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender): the
+	// (GroupcastServer.ts:265-268 at 2fc8945be refuses it only without Sender): the
 	// group joins sender-only — a Membership entry from groupProperties
 	// alone, no group table entry, no multicast membership to receive on
 	// (ServerGroupNetworking joins groups with endpoints) and no
@@ -309,7 +309,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 	})
 
 	// ReplaceEndpoints with an empty list empties the group and keeps it
-	// sender-only (GroupcastServer.ts:318-319, :339-342 at effbe2151, retainedSenderOnly).
+	// sender-only (GroupcastServer.ts:318-319, :339-342 at 2fc8945be, retainedSenderOnly).
 	t.Run("replacing the endpoints with none keeps the group sender-only", func(t *testing.T) {
 		t.Parallel()
 		f := newGCFixture(t, 1)
@@ -344,7 +344,7 @@ func TestGroupcastJoinGroupParityMatterJS(t *testing.T) {
 			t.Errorf("key at Manage: %v, want UnsupportedAccess", st)
 		}
 		// Before the endpoints are looked at, as in matter.js
-		// (#requireAdmin, GroupcastServer.ts:253-263 at effbe2151).
+		// (#requireAdmin, GroupcastServer.ts:253-263 at 2fc8945be).
 		if _, st := f.invoke(manage, 0x00, groupcastdef.JoinGroupRequest{GroupId: 1, Endpoints: twentyOneEndpoints(), KeySetId: 1, Key: new(testKey)}); st != contract.StatusUnsupportedAccess {
 			t.Errorf("21 endpoints and a key at Manage: %v, want UnsupportedAccess", st)
 		}
@@ -443,7 +443,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 
 	// With the Sender feature the group losing its last listed endpoint
 	// stays a sender-only member, binding and properties included
-	// (keepsSenderOnly, GroupcastServer.ts:393-408 at effbe2151; connectedhomeip's
+	// (keepsSenderOnly, GroupcastServer.ts:393-408 at 2fc8945be; connectedhomeip's
 	// kKeepGroupIfEmpty, src/credentials/GroupDataProvider.h:263); a
 	// LeaveGroup without endpoints then removes it
 	// (entryRemoved, GroupcastServer.ts:390-392, :413-416).
@@ -490,7 +490,7 @@ func TestGroupcastLeaveGroupParityMatterJS(t *testing.T) {
 	})
 
 	// A group the Groups cluster created keeps its policy when LeaveGroup
-	// keeps it sender-only (GroupcastServer.ts:404-408 at effbe2151 writes
+	// keeps it sender-only (GroupcastServer.ts:404-408 at 2fc8945be writes
 	// its properties with entry.mcastAddrPolicy).
 	t.Run("a Groups-cluster group kept sender-only keeps its policy", func(t *testing.T) {
 		t.Parallel()
@@ -640,7 +640,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 	}
 
 	// Testing ends after 60 s when the request omits the duration
-	// (GroupcastServer.ts:83, :458 at effbe2151).
+	// (GroupcastServer.ts:83, :458 at 2fc8945be).
 	if _, st := f.invoke(admin, 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(1)}); st != contract.StatusSuccess {
 		t.Fatal(st)
 	}
@@ -710,7 +710,7 @@ func TestGroupcastTestingParityMatterJS(t *testing.T) {
 
 	// EnableSenderTesting (conformance SD) is accepted like
 	// EnableListenerTesting: FabricUnderTest is the accessing fabric for
-	// 60 s by default (GroupcastServer.ts:455-476, :83 at effbe2151).
+	// 60 s by default (GroupcastServer.ts:455-476, :83 at 2fc8945be).
 	if _, st := f.invoke(as(2, 5), 0x05, groupcastdef.GroupcastTestingRequest{TestOperation: groupcastdef.GroupcastTestingEnum(2)}); st != contract.StatusSuccess {
 		t.Fatalf("EnableSenderTesting: %v", st)
 	}
@@ -803,7 +803,7 @@ func TestGroupcastAuxiliaryACLParityMatterJS(t *testing.T) {
 	}
 
 	// A controller may not write an AuxiliaryType: Failure, as matter.js
-	// (AccessControlServer.ts:149-152 at effbe2151).
+	// (AccessControlServer.ts:149-152 at 2fc8945be).
 	auxType := acldef.AccessControlAuxiliaryTypeGroupcast
 	_, err := f.acl.MatterWrite(admin, 0, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{uint64(gcAdminNode)}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct](), AuxiliaryType: &auxType}})
 	if statusOf(err) != contract.StatusFailure {
@@ -989,7 +989,7 @@ func surfaceFromSchema(t *testing.T, clusterID datatype.ClusterID, features ...s
 
 // TestGroupcastAndAuxiliarySurfaceMatchSchema pins the attribute, command
 // and event lists and FeatureMap of Groupcast (Listener + Sender + PerGroup,
-// GroupcastBase, GroupcastServer.ts:125 at effbe2151), and the attribute and
+// GroupcastBase, GroupcastServer.ts:125 at 2fc8945be), and the attribute and
 // event lists and FeatureMap of AccessControl (Extension + Auxiliary), to
 // parity/schema.json, the matter.js pin.
 func TestGroupcastAndAuxiliarySurfaceMatchSchema(t *testing.T) {
@@ -1617,7 +1617,7 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 }
 
 // TestGroupcastMaxMcastAddrCountParityMatterJS ports the describe
-// "MaxMcastAddrCount" (GroupcastServerTest.ts:1628-1675 at effbe2151) on a server
+// "MaxMcastAddrCount" (GroupcastServerTest.ts:1628-1675 at 2fc8945be) on a server
 // configured with MaxMcastAddrCount 4, as matter.js's
 // `groupcast: { maxMcastAddrCount: 4 }`.
 func TestGroupcastMaxMcastAddrCountParityMatterJS(t *testing.T) {
@@ -1804,20 +1804,20 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// The cases of GroupcastServerTest.ts:1955-2191 at effbe2151 on two
+	// The cases of GroupcastServerTest.ts:1955-2191 at 2fc8945be on two
 	// fabrics, the first under test (twoFabricTestingNode,
 	// :1910-1936). A message no candidate key passed names no fabric; the
 	// one under test gets the event, with the result
 	// GroupMessageRejection.resultFor gives it, without its group id, from
 	// the address of the fabric that owns the group id
-	// (GroupcastServer.ts:530-538, :565-571 at effbe2151).
+	// (GroupcastServer.ts:530-538, :565-571 at 2fc8945be).
 	twoFabrics := func(t *testing.T) *gcFixture {
 		t.Helper()
 		f := newGCFixture(t, 2)
 		enable(t, f, 1)
 		return f
 	}
-	// joinOn is joinGroup (GroupcastServerTest.ts:1938-1953 at effbe2151): endpoint 1,
+	// joinOn is joinGroup (GroupcastServerTest.ts:1938-1953 at 2fc8945be): endpoint 1,
 	// key set 1, TEST_KEY, the given policy.
 	joinOn := func(t *testing.T, f *gcFixture, fabric datatype.FabricIndex, group datatype.GroupID, policy groupcastdef.MulticastAddrPolicyEnum) {
 		t.Helper()
@@ -1979,7 +1979,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 	// The group's own address only when the group table holds endpoints
 	// for it — the address the node joined; a sender-only PerGroup group
 	// was never joined, so its message most likely arrived on the IANA
-	// address. Mirrors matter.js GroupcastServer.ts:565-571 at effbe2151
+	// address. Mirrors matter.js GroupcastServer.ts:565-571 at 2fc8945be
 	// (#arrivalAddress, `!groups.endpoints.has(groupId)`).
 	t.Run("a sender-only group's message arrives on the IANA address", func(t *testing.T) {
 		t.Parallel()
@@ -2002,7 +2002,7 @@ func TestGroupcastTestingEventsParityMatterJS(t *testing.T) {
 }
 
 // gcSealGroup is groupDatagram of matter.js packages/protocol/test/session/
-// group-datagrams.ts:37-89 at effbe2151 for fabric's key epochKey: a
+// group-datagrams.ts:37-89 at 2fc8945be for fabric's key epochKey: a
 // privacy group message to groupID from source with counter, an initiator
 // payload header (exchange 0x1234, protocol 1, opcode 8) and no payload,
 // as GroupcastServerTest.ts:2114-2149 encodes it.

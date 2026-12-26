@@ -1,10 +1,10 @@
 # UC-18: UpdateTwoDCartesianZone can leave a trigger on a zone that is no Motion zone
 
-**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`. Back to the [register](README.md).
+**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`. Back to the [register](README.md).
 
 File: `packages/node/src/behaviors/zone-management/ZoneManagementServer.ts`.
 
-- **Verdict:** still present at `effbe2151` and HEAD (file unchanged).
+- **Verdict:** still present at `2fc8945be` and HEAD (file unchanged).
 - **Evidence:** `createOrUpdateTrigger` takes Motion zones only
   (`:158-161`). `updateTwoDCartesianZone` (`:109-121`) checks the zone's owner,
   its type, the Focus feature and the vertices, then replaces the zone, its use

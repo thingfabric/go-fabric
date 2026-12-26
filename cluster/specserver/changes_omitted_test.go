@@ -22,7 +22,7 @@ import (
 // with it is reported. matter.js filters the suppressed names out before
 // broadcastChanges
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:167-172 at
-// effbe2151).
+// 2fc8945be).
 func TestChangesOmittedIsNotReported(t *testing.T) {
 	t.Parallel()
 	srv, err := specserver.New(eth.Definition, specserver.Selection{

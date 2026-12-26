@@ -12,7 +12,7 @@ import (
 )
 
 // TestPolicyTable: matter.js #resolveAttestationFindings
-// (ControllerCommissioningFlow.ts:1461-1488 at effbe2151).
+// (ControllerCommissioningFlow.ts:1461-1488 at 2fc8945be).
 func TestPolicyTable(t *testing.T) {
 	t.Parallel()
 	findings := []attestation.Finding{{Level: attestation.LevelWarning, Check: attestation.CertificationTypeProvisional, Message: "m"}}

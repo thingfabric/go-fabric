@@ -22,7 +22,7 @@ import (
 // and the next PASE is accepted at once; the device
 // accepts no new PASE exchange while a PASE session exists that is not
 // closing (matter.js packages/protocol/src/session/pase/PaseServer.ts:86-88
-// at effbe2151).
+// at 2fc8945be).
 func TestCommissionGivenUpBeforeTheFlowFreesThePASESession(t *testing.T) {
 	t.Parallel()
 	n, addr := startNode(t, nil, "127.0.0.1:0")

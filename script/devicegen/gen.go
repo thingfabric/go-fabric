@@ -104,8 +104,8 @@ type typeModel struct {
 // cluster requirement but the Descriptor (VideoDoorbell, FloodlightCamera;
 // matter.js generates their files with no behaviours of their own,
 // packages/node/src/devices/video-doorbell.ts:28-33,
-// packages/node/src/devices/floodlight-camera.ts:31-36 at effbe2151).
-// matter.js places a component on an endpoint below the composite (DeviceTypeConformance.ts:596-613: only a
+// packages/node/src/devices/floodlight-camera.ts:31-36 at 2fc8945be).
+// matter.js places a component on an endpoint below the composite (DeviceTypeConformance.ts:602-619: only a
 // utility device type counts on the composing endpoint itself), and its
 // StandardDeviceTypeCorpusTest pins the missing components as "component
 // endpoints are the developer's to add"
@@ -378,7 +378,7 @@ func (g *generator) ingestElement(dt *deviceType, cr *clusterReq, n *requirement
 	if c := n.Constraint; c != nil {
 		// Mirrors matter.js ClusterRequirements.ingestElement
 		// (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-		// effbe2151): only a numeric value is taken, and min / max are tried
+		// 2fc8945be): only a numeric value is taken, and min / max are tried
 		// when the value gives none — MeterReferencePoint's TariffUnit "kWh |
 		// kVAh" is such a non-numeric value at the pin. Other forms are refused
 		// here (requirementBound) where matter.js reads them: a boolean

@@ -17,7 +17,7 @@ import (
 // sessionEvents turns the session table's and the subscription engine's
 // changes into the Observers' session hooks, as matter.js's
 // SessionsBehavior turns its SessionManager's (packages/node/src/behavior/
-// system/sessions/SessionsBehavior.ts:50-95 at effbe2151): a CASE session
+// system/sessions/SessionsBehavior.ts:50-95 at 2fc8945be): a CASE session
 // is announced when it opens and remembered, so its close and its
 // subscription changes are reported only for a session that was
 // announced; a PASE session is never.
@@ -125,8 +125,8 @@ func (e *sessionEvents) inTable(id datatype.SessionID) bool {
 // reports no change of its own).
 // matter.js converts the closed session at that moment too, after its
 // subscriptions left it (#convertToExposedSession, SessionsBehavior.ts:73;
-// closeSubscriptions(), NodeSession.ts:498, before the session leaves the
-// manager's registeredSessions, NodeSession.ts:503, at effbe2151).
+// closeSubscriptions(), NodeSession.ts:505, before the session leaves the
+// manager's registeredSessions, NodeSession.ts:510, at 2fc8945be).
 func (e *sessionEvents) recounted(info SessionInfo) SessionInfo {
 	if n := e.n; n != nil && n.sec != nil && n.sec.subs != nil {
 		ids := n.subscriptionIDs()[info.ID]

@@ -20,7 +20,7 @@ import (
 )
 
 // TestPresetWriteRules holds the remaining rules of matter.js
-// #validatePresetWriteRequest (ThermostatServer.ts:1834-1960 at effbe2151),
+// #validatePresetWriteRequest (ThermostatServer.ts:1834-1960 at 2fc8945be),
 // #normalizePresets (ThermostatServer.ts:1985-2009) and
 // #validatePresetCommit (ThermostatServer.ts:2016-2064) to their statuses,
 // on local writes; the texts of the refusals are this module's own.

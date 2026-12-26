@@ -16,23 +16,23 @@ import (
 // The send half of a group session: the AEAD seal of a group message and
 // the privacy obfuscation of its header — the counterparts of the
 // candidate decrypt and deobfuscation groups.Manager.Decode runs. Mirrors
-// matter.js packages/protocol/src/session/GroupSession.ts:298-326 (encode)
-// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at effbe2151.
+// matter.js packages/protocol/src/session/GroupSession.ts:305-333 (encode)
+// and packages/protocol/src/codec/MessagePrivacy.ts:38-56 at 2fc8945be.
 
 // ErrNotGroupHeader is returned by [EncryptGroup] for a header that is not
 // a group-session header carrying a destination group id. Mirrors the
-// UnexpectedDataError of GroupSession.ts:301-304 at effbe2151 ("Group ID
+// UnexpectedDataError of GroupSession.ts:308-311 at 2fc8945be ("Group ID
 // and source node ID are required for GroupSession encode").
 var ErrNotGroupHeader = errors.New("channel: group encode needs a group-session header with a destination group id")
 
 // ErrSourceNodeMismatch is returned by [EncryptGroup] for a sender node id
 // the header's Source Node ID disagrees with: the nonce is the header's
-// (GroupSession.ts:308-309), so the two must name the same node.
+// (GroupSession.ts:315-316), so the two must name the same node.
 var ErrSourceNodeMismatch = errors.New("channel: group encode sender node id differs from the header's source node id")
 
 // privacyHeaderOffset is where the obfuscated header region starts: the
 // Message Flags byte, the Session ID and the Security Flags stay in the
-// clear (GroupSession.ts:322, :324 — `headerBytes.slice(4)` /
+// clear (GroupSession.ts:329, :331 — `headerBytes.slice(4)` /
 // `headerBytes.slice(0, 4)`).
 const privacyHeaderOffset = 4
 
@@ -49,8 +49,8 @@ const privacyHeaderOffset = 4
 // it. sourceNodeID, the sender's own id, is therefore only compared with the
 // header's ([ErrSourceNodeMismatch]): with another one in the nonce nobody
 // could open the message.
-// Mirrors matter.js packages/protocol/src/session/GroupSession.ts:298-326 at
-// effbe2151 (GroupSession.encode).
+// Mirrors matter.js packages/protocol/src/session/GroupSession.ts:305-333 at
+// 2fc8945be (GroupSession.encode).
 func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header message.Header, payload []byte) (headerBytes, ciphertext []byte, err error) {
 	if header.SessionType != message.SessionGroup || header.DestSize != message.DestGroup {
 		return nil, nil, ErrNotGroupHeader
@@ -80,7 +80,7 @@ func EncryptGroup(operationalKey []byte, sourceNodeID datatype.NodeID, header me
 // readable. The rest is XORed with the keystream of [PrivacyKeystream], the
 // one the receive path removes, whose nonce ([PrivacyNonce]) is of sessionID
 // and of the MIC, the last 16 bytes of ciphertext. headerBytes and ciphertext
-// are not modified. Mirrors matter.js GroupSession.ts:320-325 at effbe2151
+// are not modified. Mirrors matter.js GroupSession.ts:327-332 at 2fc8945be
 // (GroupSession.encode).
 func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, headerBytes, ciphertext []byte) ([]byte, error) {
 	if len(headerBytes) < privacyHeaderOffset {
@@ -103,7 +103,7 @@ func ObfuscateGroupHeader(privacyKey []byte, sessionID datatype.SessionID, heade
 // receiver can read before it has the header, the session id (2 bytes,
 // big-endian) and the end of the MIC (11 bytes). A MIC that is not 16 bytes
 // long is an error. Mirrors matter.js MessagePrivacy.buildNonce
-// (MessagePrivacy.ts:38-47 at effbe2151).
+// (MessagePrivacy.ts:38-47 at 2fc8945be).
 func PrivacyNonce(sessionID datatype.SessionID, mic []byte) ([]byte, error) {
 	if len(mic) != privacyMICLength {
 		return nil, fmt.Errorf("%w: want %d bytes for the privacy nonce, got %d", ErrPrivacyMICShort, privacyMICLength, len(mic))

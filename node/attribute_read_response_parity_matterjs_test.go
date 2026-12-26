@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/AttributeReadResponseTest.ts at
-// effbe2151: attribute reads against a server node — concrete, wildcard,
+// 2fc8945be: attribute reads against a server node — concrete, wildcard,
 // version-filtered, non-existent, and the full wildcards with and without a
 // device endpoint.
 //
@@ -57,7 +57,7 @@ var lightClusterCounts = map[uint32]int{3: 7, 4: 6, 6: 10, 29: 9, 98: 7}
 
 // goRootExtra is what the Go root serves beyond the mock's counts:
 // BasicInformation.SerialNumber and Reachable (both default ProductLabel to
-// the ProductName, BasicInformationServer.ts:67 at effbe2151).
+// the ProductName, BasicInformationServer.ts:67 at 2fc8945be).
 const goRootExtra = 2
 
 func TestAttributeReadResponseParity(t *testing.T) {

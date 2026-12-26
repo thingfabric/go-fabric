@@ -4,7 +4,7 @@
 package attestation_test
 
 // A port of matter.js packages/protocol/test/certificate/DeviceAttestationValidatorTest.ts at
-// effbe2151: DeviceAttestationValidator.validate, check for check, on a PAI/DAC/CD fixture.
+// 2fc8945be: DeviceAttestationValidator.validate, check for check, on a PAI/DAC/CD fixture.
 //
 // The Go surface differs in three places, the behaviour does not: the
 // chain is minted by this package's buildChain under the CSA test PAA
@@ -227,7 +227,7 @@ func TestDeviceAttestationValidatorMalformedElements(t *testing.T) {
 	t.Run("refuses elements of 901 bytes before decoding them, but decodes 900 bytes", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.Elements = make([]byte, 901) // DeviceAttestationValidatorTest.ts:321-336 at effbe2151
+		f.data.Elements = make([]byte, 901) // DeviceAttestationValidatorTest.ts:321-336 at 2fc8945be
 		davReject(t, f, attestation.AttestationElementsTooLong, `901 bytes, RESP_MAX is 900`)
 		f.data.Elements = make([]byte, 900)
 		davReject(t, f, attestation.AttestationElementsUnparseable, `AttestationElements does not decode`)
@@ -400,19 +400,19 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		t.Parallel()
 		davPass(t, davFixture(t))
 	})
-	// The BasicInformation cases at effbe2151 (#4939, #4940): a mismatch,
+	// The BasicInformation cases at 2fc8945be (#4939, #4940): a mismatch,
 	// or a value the device did not report, is the error finding
 	// CertificationDeclarationFieldMismatch, and validation goes on.
 	t.Run("reports CertificationDeclarationFieldMismatch when CD vendorId does not match BasicInformation", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // DeviceAttestationValidatorTest.ts:597 at effbe2151
+		f.data.VendorID = new(datatype.VendorID(0xFFF2)) // DeviceAttestationValidatorTest.ts:597 at 2fc8945be
 		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD is for vendor_id .*, BasicInformation has VendorID 0xfff2`)
 	})
 	t.Run("reports CertificationDeclarationFieldMismatch when productId not in CD product_id_array", func(t *testing.T) {
 		t.Parallel()
 		f := davFixture(t)
-		f.data.ProductID = new(uint16(0x9999)) // DeviceAttestationValidatorTest.ts:612 at effbe2151
+		f.data.ProductID = new(uint16(0x9999)) // DeviceAttestationValidatorTest.ts:612 at 2fc8945be
 		davOnlyFieldMismatch(t, davPass(t, f).Findings, `(?i)CD's product_id_array is .*, without BasicInformation's ProductID 0x9999`)
 	})
 	t.Run("throws CertificationDeclarationFieldMismatch when CD vendorId does not match DAC vendorId", func(t *testing.T) {
@@ -440,7 +440,7 @@ func TestDeviceAttestationValidatorCDFields(t *testing.T) {
 		t.Parallel()
 		f, key := davFixtureWithKey(t)
 		cd := defaultCD()
-		cd.vid = 0xFFF2 // DeviceAttestationValidatorTest.ts:677 at effbe2151
+		cd.vid = 0xFFF2 // DeviceAttestationValidatorTest.ts:677 at 2fc8945be
 		f = davWithCD(t, f, key, buildCD(t, cd))
 		f.data.VendorID = nil
 		_, err := attestation.Validate(context.Background(), f.ctx, f.data)
@@ -636,7 +636,7 @@ func TestDeviceAttestationValidatorPAAFetchTime(t *testing.T) {
 
 // davTestOnly is a store whose PAA FFF1 has Production as given (false is
 // addCertificate's isProduction: false); acceptTest is the service's
-// acceptsTestCertificates (DclCertificateService.ts:433-435).
+// acceptsTestCertificates (DclCertificateService.ts:510-512).
 func davTestOnly(production, acceptTest bool) *attestation.StaticStore {
 	return roots(acceptTest, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: production})
 }

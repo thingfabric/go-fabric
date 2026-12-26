@@ -189,14 +189,14 @@ func invokeResponses(t *testing.T, payload []byte) []tlvNode {
 
 // TestInteractionProtocolBridgeParityMatterJS ports invoke cases of
 // matter.js packages/node/test/endpoint/server/InteractionProtocolTest.ts
-// at effbe2151 that need a scripted command server or a group message;
+// at 2fc8945be that need a scripted command server or a group message;
 // each subtest names its case.
 // matter.js scripts EventedOnOffServer through its onCalled/onOff$Changing
 // events; scriptedOnOff answers the same way through its extra commands.
 func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	t.Parallel()
 
-	// InteractionProtocolTest.ts:2242-2254 at effbe2151: a CommandDataIB
+	// InteractionProtocolTest.ts:2242-2254 at 2fc8945be: a CommandDataIB
 	// without CommandFields runs the command.
 	t.Run("invoke command with no args", func(t *testing.T) {
 		t.Parallel()
@@ -213,7 +213,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2433-2450 at effbe2151: under
+	// InteractionProtocolTest.ts:2433-2450 at 2fc8945be: under
 	// SuppressResponse a command that fails sends nothing and changes
 	// nothing.
 	t.Run("sends no response under SuppressResponse when a command throws", func(t *testing.T) {
@@ -229,7 +229,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2452-2465 at effbe2151: a command
+	// InteractionProtocolTest.ts:2452-2465 at 2fc8945be: a command
 	// without a response payload runs, and nothing is sent.
 	t.Run("sends no response under SuppressResponse when only a status is generated", func(t *testing.T) {
 		t.Parallel()
@@ -244,7 +244,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2467-2481 at effbe2151 (#5011, matter.js
+	// InteractionProtocolTest.ts:2467-2481 at 2fc8945be (#5011, matter.js
 	// 8addfb158): a batch of a status-only command (ref 0) and one that
 	// generates a CommandDataIB (ref 1) runs both and sends nothing.
 	t.Run("sends no response under SuppressResponse when a CommandDataIB is generated", func(t *testing.T) {
@@ -262,7 +262,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 		})
 	})
 
-	// InteractionProtocolTest.ts:2496-2511 at effbe2151: a
+	// InteractionProtocolTest.ts:2496-2511 at 2fc8945be: a
 	// StatusResponseError(Busy) is the command's BUSY status.
 	t.Run("handles StatusResponseError gracefully", func(t *testing.T) {
 		t.Parallel()
@@ -280,7 +280,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 	})
 
 	// InteractionProtocolTest.ts:2665-2692 and
-	// InteractionProtocolTest.ts:2694-2713 at effbe2151: a group invoke that
+	// InteractionProtocolTest.ts:2694-2713 at 2fc8945be: a group invoke that
 	// ran but whose command answered a non-success status reports AccessAllowed true, and the
 	// source address of its own message (Groupcast §11.27.7.6.3).
 	t.Run("group invoke reports accessAllowed:true when the dispatched command returns a non-Success status", func(t *testing.T) {
@@ -303,7 +303,7 @@ func TestInteractionProtocolBridgeParityMatterJS(t *testing.T) {
 
 // TestChunkedWriteAcrossMessagesParityMatterJS ports matter.js
 // packages/node/test/endpoint/server/InteractionProtocolTest.ts:1495-1617
-// at effbe2151 ("write chunked array values across multiple messages"): the
+// at 2fc8945be ("write chunked array values across multiple messages"): the
 // REPLACE-ALL of an empty ACL in the first WriteRequest (MoreChunkedMessages)
 // and two appends (ListIndex null) in the second, on one exchange, are
 // answered by one WriteResponse each — one status, then two — and leave
@@ -399,7 +399,7 @@ func TestChunkedWriteAcrossMessagesParityMatterJS(t *testing.T) {
 
 // TestEmptyWriteRequestAnsweredFailureParityMatterJS ports matter.js
 // packages/node/test/endpoint/server/InteractionProtocolTest.ts:1747-1788 at
-// effbe2151 ("answers a write request without AttributeDataIBs with FAILURE
+// 2fc8945be ("answers a write request without AttributeDataIBs with FAILURE
 // and releases the held attribute"): a WriteRequest without
 // AttributeDataIBs is answered with a StatusResponse FAILURE, the last
 // message of a chunked write included, and the attribute the write's first

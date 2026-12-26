@@ -5,7 +5,7 @@
 // CurrentPosition…Percent100ths and the deprecated CurrentPosition…Percentage
 // — until the host reports a position. Its target starts null too and stays
 // null after such a report, until a command or a reported target sets it.
-// Mirrors matter.js at effbe2151:
+// Mirrors matter.js at 2fc8945be:
 //
 //   - the model's defaults: CurrentPositionLiftPercentage and
 //     CurrentPositionLiftPercent100ths are "X N", default null

@@ -20,8 +20,8 @@ import (
 
 // TCPConfig selects the controller's Matter TCP roles — matter.js
 // NetworkServer.State.tcp resolved by resolveTcpConfig
-// (packages/node/src/behavior/system/network/NetworkServer.ts:276-291 at
-// effbe2151; the state :212-223, its TcpConfig :264-268). The zero value is
+// (packages/node/src/behavior/system/network/NetworkServer.ts:282-297 at
+// 2fc8945be; the state :218-229, its TcpConfig :270-274). The zero value is
 // TCP off.
 type TCPConfig struct {
 	// Incoming accepts TCP connections on the controller's UDP port (the
@@ -47,16 +47,16 @@ type TCPConfig struct {
 	// [ErrConfiguration]; without one it is not used. Mirrors matter.js
 	// NetworkServer.resolveTcpConfig and
 	// SessionParameters.assertMaxTcpMessageSize
-	// (packages/node/src/behavior/system/network/NetworkServer.ts:276-291,
+	// (packages/node/src/behavior/system/network/NetworkServer.ts:282-297,
 	// packages/protocol/src/session/SessionParameters.ts:128-137 at
-	// effbe2151), except that matter.js defaults an absent value and
+	// 2fc8945be), except that matter.js defaults an absent value and
 	// refuses an explicit 0 (:131); here zero is the absent value.
 	MaxMessageSize int
 }
 
 // maxMessageSize is the TCP message bound t selects: the configured one,
 // sessionparams.DefaultMaxTCPMessageSize for zero or without a TCP role
-// (resolveTcpConfig, NetworkServer.ts:277-288 at effbe2151).
+// (resolveTcpConfig, NetworkServer.ts:283-294 at 2fc8945be).
 func (t TCPConfig) maxMessageSize() int {
 	if t.MaxMessageSize == 0 || (!t.Incoming && !t.Outgoing) {
 		return int(sessionparams.DefaultMaxTCPMessageSize)
@@ -67,7 +67,7 @@ func (t TCPConfig) maxMessageSize() int {
 // validMessageSize reports whether t's MaxMessageSize is one its roles
 // may use: anything without a TCP role, else zero or a whole number from
 // exchange.MaxUDPMessageSize to the uint32 maximum
-// (SessionParameters.ts:128-137 at effbe2151).
+// (SessionParameters.ts:128-137 at 2fc8945be).
 func (t TCPConfig) validMessageSize() bool {
 	if (!t.Incoming && !t.Outgoing) || t.MaxMessageSize == 0 {
 		return true
@@ -91,8 +91,8 @@ func (t TCPConfig) maxInboundConnections() int {
 }
 
 // localParameters go into PASE and CASE. The TCP roles are in them besides
-// DNS-SD (ServerNetworkRuntime.ts:204-210 at effbe2151), and only a TCP role
-// adds MAX_TCP_MESSAGE_SIZE (SessionManager.ts:438-444 at effbe2151).
+// DNS-SD (ServerNetworkRuntime.ts:204-210 at 2fc8945be), and only a TCP role
+// adds MAX_TCP_MESSAGE_SIZE (SessionManager.ts:446-452 at 2fc8945be).
 func localParameters(t TCPConfig, s *SessionIntervals) *sessionparams.Parameters {
 	if !t.Incoming && !t.Outgoing && s == nil {
 		return nil
@@ -134,7 +134,7 @@ func (c *Controller) dialTCP() func(ctx context.Context, addr *net.UDPAddr) (exc
 // maxPortAssignmentRetries bounds the attempts to find a port free for
 // both UDP and TCP when the port is auto-assigned. Mirrors matter.js
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:54
-// (MAX_PORT_ASSIGNMENT_RETRIES = 10) at effbe2151, applied only to an
+// (MAX_PORT_ASSIGNMENT_RETRIES = 10) at 2fc8945be, applied only to an
 // auto-assigned port (:165); the bridge's openTransports
 // (bridge/tcp_listen.go) applies the same bound.
 const maxPortAssignmentRetries = 10
@@ -149,7 +149,7 @@ var retryAddr = portbind.RetryAddr
 
 // bindTransports binds the UDP socket — the one given, or one per listen —
 // and the TCP listener on its port. Mirrors matter.js
-// ServerNetworkRuntime.ts:212-231 at effbe2151 (MatterController.ts:349
+// ServerNetworkRuntime.ts:212-231 at 2fc8945be (MatterController.ts:349
 // runs the controller as a ServerNode, whose runtime it is,
 // ServerNode.ts:130-132): the TCP transport listens on the UDP
 // interface's port, and when that port is taken for TCP and was

@@ -22,7 +22,7 @@ func (unhandled) UnimplementedMandatoryCommands() []datatype.CommandID { return 
 
 // TestCheckServerReportsAnUnhandledCommand: a server lists only commands
 // it handles, as matter.js adds a command to the accepted ones only when it
-// is not Behavior.unimplemented (ValidatedElements.ts:341-343 at effbe2151);
+// is not Behavior.unimplemented (ValidatedElements.ts:341-343 at 2fc8945be);
 // CheckServer reports a listed command without a handler.
 func TestCheckServerReportsAnUnhandledCommand(t *testing.T) {
 	t.Parallel()

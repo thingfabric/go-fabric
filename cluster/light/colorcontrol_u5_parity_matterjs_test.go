@@ -16,7 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// Cases of matter.js's ColorControlServerTest.ts (at effbe2151), ported by
+// Cases of matter.js's ColorControlServerTest.ts (at 2fc8945be), ported by
 // meaning; each subtest carries the it name. The light is
 // matter.js's colorLightState (lightIn): every colour feature, physical
 // colour temperature 153..370, On, ExecuteIfOff set, transitions managed.

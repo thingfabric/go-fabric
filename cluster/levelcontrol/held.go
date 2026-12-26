@@ -25,7 +25,7 @@ import (
 // that holds its level itself ([New]). It is the device layer's default for
 // LevelControl. matter.js's server keeps its attributes in its behavior
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:909-950
-// at effbe2151, the State class with managedTransitionTimeHandling, :917).
+// at 2fc8945be, the State class with managedTransitionTimeHandling, :917).
 type HeldConfig struct {
 	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a
@@ -47,7 +47,7 @@ type HeldConfig struct {
 	// two optional attributes start with; nil leaves the attribute out. The
 	// first, in tenths of a second, is the TransitionTime of a MoveToLevel that
 	// gives none, the second the Rate of a Move that gives none
-	// (LevelControlServer.ts:395, :340 at effbe2151); a controller may write
+	// (LevelControlServer.ts:395, :340 at 2fc8945be); a controller may write
 	// both, and neither is kept over a restart.
 	OnOffTransitionTime *uint16
 	DefaultMoveRate     *spec.Nullable[uint8]
@@ -77,7 +77,7 @@ type HeldConfig struct {
 	// server follows it ([Server.followOnOff]): OnOff turning on moves
 	// CurrentLevel to a non-null OnLevel, turning off stops a running
 	// transition (matter.js initializeOnOff and handleOnOffChange,
-	// LevelControlServer.ts:144-146, :786-797 at effbe2151).
+	// LevelControlServer.ts:144-146, :786-797 at 2fc8945be).
 	OnOff OnOff
 	// ColorTemperature is the ColorControl cluster on the same endpoint,
 	// as [Transitions.ColorTemperature].
@@ -108,7 +108,7 @@ func newHeldServer(cfg HeldConfig) (*Server, error) {
 		s.startUp = clonePtr(cfg.StartUpCurrentLevel)
 		// Mirrors matter.js
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:209-246
-		// at effbe2151 (initializeLighting): not after a software update,
+		// at 2fc8945be (initializeLighting): not after a software update,
 		// not under an Aggregator.
 		if !cfg.Bridged && cfg.BootReason != bootReasonSoftwareUpdateCompleted {
 			s.startUpRule = true
@@ -147,7 +147,7 @@ func (s *Server) RestoreAttributes(ctx context.Context, patch specserver.Patch) 
 
 // limitCurrentLevelToRange is matter.js #limitCurrentLevelToRange
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:255-268,
-// called in initialize :141, at effbe2151): on every start-up — also for a
+// called in initialize :141, at 2fc8945be): on every start-up — also for a
 // retained CurrentLevel and after a software update, where
 // StartUpCurrentLevel is not applied — CurrentLevel is limited to
 // MinLevel..MaxLevel; a null one stays null. The held level is not
@@ -311,7 +311,7 @@ var _ source = (*heldLevel)(nil)
 
 // followOnOff is matter.js initializeOnOff and #reactToOnOffChange
 // (packages/node/src/behaviors/level-control/LevelControlServer.ts:279-285,
-// handleOnOffChange :786-797 at effbe2151): with the OO feature the server
+// handleOnOffChange :786-797 at 2fc8945be): with the OO feature the server
 // reacts to every change of OnOff that no level command of its own made — an
 // On/Off command, a host's set, a scene recall, an On/Off timer. Off stops a
 // running level transition, as the Stop command's logic does (a cancel: the

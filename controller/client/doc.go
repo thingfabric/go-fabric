@@ -5,7 +5,7 @@
 // stage 4, first half): what the node reports, kept as endpoints and
 // clusters, cached and persisted, and kept live by one sustained
 // subscription. Its behaviour is that of the client nodes of matter.js's
-// ServerNode (packages/node/src/ at effbe2151: node/ClientNode.ts,
+// ServerNode (packages/node/src/ at 2fc8945be: node/ClientNode.ts,
 // node/client/, behavior/system/network/NetworkClient.ts,
 // behavior/system/commissioning/CommissioningClient.ts,
 // behavior/system/icd/IcdClient.ts and storage/client/); each file says what

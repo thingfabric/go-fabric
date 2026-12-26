@@ -29,7 +29,7 @@ type InvokeOptions struct {
 	// ExtendedFailSafeTimeout is useExtendedFailSafeMessageResponseTimeout:
 	// without an ExpectedProcessingTime the command's processing time is
 	// [DefaultMinimumResponseTimeoutWithFailsafe]
-	// (ClientInteraction.ts:538-546 at effbe2151).
+	// (ClientInteraction.ts:538-546 at 2fc8945be).
 	ExtendedFailSafeTimeout bool
 	// Timed sends a TimedRequest first (ClientInteraction.ts:510-512) and marks the invoke as
 	// timed. A command [schema.IsTimedInvoke] names is timed without it
@@ -57,12 +57,12 @@ type InvokeOptions struct {
 	// on its own, never in a batch. Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// effbe2151) on ClientInvoke (Invoke.ts:65) and its batch key
+	// 2fc8945be) on ClientInvoke (Invoke.ts:65) and its batch key
 	// (ClientInteraction.ts:223).
 	OmitFalseFlags bool
 	// BatchDuration is how long a single command waits for others to
 	// share its InvokeRequest — matter.js Invoke.batchDuration
-	// (packages/protocol/src/action/request/Invoke.ts:51 at effbe2151);
+	// (packages/protocol/src/action/request/Invoke.ts:51 at 2fc8945be);
 	// 0 is matter.js's default, Instant (ClientInteraction.ts:806): the
 	// commands invoked concurrently. A queued batch flushes at the
 	// earliest deadline of its commands. Only [Interaction.Invoke] batches.
@@ -73,7 +73,7 @@ type InvokeOptions struct {
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
 	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
-	// at effbe2151); 0 is this module's [im.MatterInteractionModelRevision].
+	// at 2fc8945be); 0 is this module's [im.MatterInteractionModelRevision].
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:215-217).
 	InteractionModelRevision uint8
@@ -128,7 +128,7 @@ type Result struct {
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
 	// (src/app/CommandSender.cpp:526-530 at 043d5633), as matter.js copies
-	// it into its result (ClientInteraction.ts:596-600 at effbe2151).
+	// it into its result (ClientInteraction.ts:596-600 at 2fc8945be).
 	Path im.ConcreteCommandPath
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
 	// went in a batch that failed: the batch's error, and no answer — its
@@ -146,7 +146,7 @@ type Result struct {
 // Mirrors matter.js ClientInteraction.#invokeSingle
 // (ClientInteraction.ts:506-672) with InteractionClientMessenger
 // .sendInvokeCommand (interaction/InteractionMessenger.ts:1275-1323) at
-// effbe2151:
+// 2fc8945be:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
 //     StatusResponse (ClientInteraction.ts:510-512,
@@ -227,7 +227,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // stay as they were.
 //
 // Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:726-729
-// at effbe2151, which copies the request too) with inferLargeMessage
+// at 2fc8945be, which copies the request too) with inferLargeMessage
 // (ClientInteraction.ts:130-146), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
@@ -273,7 +273,7 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 // for a suppressed response. It is the exchange of [Interaction.Invoke]
 // and of each batch of [Interaction.InvokeBatch]: matter.js
 // ClientInteraction.#invokeSingle (ClientInteraction.ts:506-672 at
-// effbe2151) up to the decoding of its entries.
+// 2fc8945be) up to the decoding of its entries.
 //
 // sp is the span of the request the exchange serves alone, which takes
 // the exchange's attributes and the timed flag; the zero Span for an
@@ -328,7 +328,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	}
 	enc := tlv.NewEncoder()
 	// The flags go as the sender's rule says, decided before the send
-	// (requestFlagsForSending, InteractionMessenger.ts:1279 at effbe2151).
+	// (requestFlagsForSending, InteractionMessenger.ts:1279 at 2fc8945be).
 	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{
 		SuppressResponse: opts.SuppressResponse, TimedRequest: timed, Invokes: invokes,
 		DelayReportData: opts.DelayReportData, InteractionModelRevision: opts.InteractionModelRevision,

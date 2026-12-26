@@ -146,7 +146,7 @@ func (o *opState) setError(v variant, e ErrorState) error {
 // setPhases replaces PhaseList and CurrentPhase together. A derivation with
 // a closed set of phases takes no other: matter.js holds
 // OvenCavityOperationalState's list to it when the server starts
-// (OvenCavityOperationalStateServer.ts:24, :35-46 at effbe2151), this module
+// (OvenCavityOperationalStateServer.ts:24, :35-46 at 2fc8945be), this module
 // on every host change too (BD-Matter-OperationalStateRulesInServer).
 func (o *opState) setPhases(v variant, phases []string, current *uint8) error {
 	if err := checkPhases(phases, current); err != nil {
@@ -223,7 +223,7 @@ func (s *Server) SetCurrentPhase(ctx context.Context, current *uint8) error {
 // reported as matter.js reports its "Q" quality: at once from or to null,
 // otherwise at most once a second, with the latest value (see
 // [cluster.Quieter]; the throttle is the QuietEvent's `online` view only,
-// Events.ts:269-296 at effbe2151). The server applies matter.js's throttle, not
+// Events.ts:269-296 at 2fc8945be). The server applies matter.js's throttle, not
 // the specification's fuller list of when a countdown change is reportable —
 // matter.js's RvcOperationalStateServer notes the same gap. ctx is the host's,
 // entered as [Server.SetOperationalState] enters it; a report the throttle

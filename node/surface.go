@@ -332,7 +332,7 @@ func (n *Node) uniqueIDOf(entries []surfaceEntry) string {
 // parts — is refused with [ErrDuplicateKey]: its assembly, and every later one, would
 // fail on two Specs under one key, as matter.js refuses an inserted tree whose
 // endpoints claim one number (packages/node/src/endpoint/properties/Parts.ts:195-203 at
-// effbe2151, #validateInsertion; on a ready owner, :54-57). An entry whose key renders
+// 2fc8945be, #validateInsertion; on a ready owner, :54-57). An entry whose key renders
 // empty — a nil part key, or a key whose String is "" — is refused first with
 // [ErrNoStableKey]: the assembly refuses a Spec without a StableKey, so such a tree
 // would fail the node's start or every later reassembly. A stated UniqueID that is the

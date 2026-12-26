@@ -113,7 +113,7 @@ func TestPrimingReport_SortOrder(t *testing.T) {
 // reports would be zero then, handleSubscribeRequest would answer
 // StatusResponse(InvalidAction), and the press would never be reported.
 // matter.js counts the existent event paths too (validEvents =
-// eventReader.counts.existent, ServerSubscription.ts:724 at effbe2151); see
+// eventReader.counts.existent, ServerSubscription.ts:724 at 2fc8945be); see
 // [Bridge.primingEventPaths].
 func TestPrimingReport_EventOnlyEmptyLog_Establishes(t *testing.T) {
 	t.Parallel()
@@ -183,7 +183,7 @@ func TestRegisterSubscription_NoManager_ReturnsZeroSubID(t *testing.T) {
 // TestRegisterSubscription_KeepSubscriptionsTrue_BothSurvive: two
 // SubscribeRequests arriving on the same CASE session, both with
 // KeepSubscriptions=true — the default of matter.js's InteractionClient
-// (keepSubscriptions = true, InteractionClient.ts:842 at effbe2151) — must
+// (keepSubscriptions = true, InteractionClient.ts:842 at 2fc8945be) — must
 // both remain active, a wildcard subscription beside a narrow one, say.
 // matter.js only tears down a peer's existing subscriptions when
 // KeepSubscriptions=false

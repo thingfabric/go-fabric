@@ -43,7 +43,7 @@ func (s *namingServer) MatterWrite(_ context.Context, a datatype.AttributeID, v 
 // for an empty one — matter.js advances a datasource's version once per
 // commit, only when a field was noted
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151).
+// 2fc8945be).
 func TestWriteResultCarriesTheCommit(t *testing.T) {
 	t.Parallel()
 	srv := &namingServer{gateServer: gateServer{id: 0xFFF1FC02, attrs: []datatype.AttributeID{0x0000, 0x0001, 0x0002}, vals: map[datatype.AttributeID]any{0x0000: uint16(0), 0x0001: uint16(0), 0x0002: uint16(0)}}}
@@ -119,7 +119,7 @@ func TestAttributePathStatusAnswersAsReadDoes(t *testing.T) {
 // two attribute data change two attributes of one cluster advances its
 // DataVersion twice — one commit per attribute data, each advancing once
 // for what it changed (matter.js AttributeWriteResponse.ts:443-445;
-// Datasource.ts:1672-1673 at effbe2151).
+// Datasource.ts:1672-1673 at 2fc8945be).
 func TestTwoAttributeDataOfOneClusterAdvanceTwice(t *testing.T) {
 	t.Parallel()
 	light, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})

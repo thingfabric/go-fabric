@@ -28,20 +28,20 @@ import (
 )
 
 // The image store: the storage half of matter.js's DclOtaUpdateService
-// (packages/protocol/src/dcl/DclOtaUpdateService.ts at effbe2151) over the
+// (packages/protocol/src/dcl/DclOtaUpdateService.ts at 2fc8945be) over the
 // ledger lookups of package dcl (dcl.OTAVersions) — stored images by
 // vendor, product, mode and version, the update check over stored images
 // and the ledgers, and the download of a ledger's image into the store.
 
 // ErrOTA is an update check, store or download that failed — matter.js
-// OtaUpdateError (DclOtaUpdateService.ts:33-37 at effbe2151).
+// OtaUpdateError (DclOtaUpdateService.ts:33-37 at 2fc8945be).
 var ErrOTA = errors.New("softwareupdate: OTA update failed")
 
 // StoredImage is a stored image's entry — DclOtaUpdateService.OtaUpdateListEntry
-// (DclOtaUpdateService.ts:1319-1331 at effbe2151).
+// (DclOtaUpdateService.ts:1319-1331 at 2fc8945be).
 type StoredImage struct {
 	// Filename is "<vendor hex>.<product hex>.<mode>.<version>"
-	// (DclOtaUpdateService.ts:555-557 at effbe2151).
+	// (DclOtaUpdateService.ts:555-557 at 2fc8945be).
 	Filename              string
 	VendorID              datatype.VendorID
 	ProductID             uint16
@@ -59,14 +59,14 @@ type StoredImage struct {
 
 // AppliesTo reports whether a node at version current is inside the
 // image's applicable range (#checkEntry, DclOtaUpdateService.ts:1147-1163
-// at effbe2151); a bound the header left out holds every version.
+// at 2fc8945be); a bound the header left out holds every version.
 func (s StoredImage) AppliesTo(current uint32) bool {
 	return (s.MinApplicable == nil || current >= *s.MinApplicable) && (s.MaxApplicable == nil || current <= *s.MaxApplicable)
 }
 
 // FindOptions select what [Images.Find] lists; the zero value selects
 // every stored image. DclOtaUpdateService.FindOptions
-// (DclOtaUpdateService.ts:1333-1339 at effbe2151) says the same with
+// (DclOtaUpdateService.ts:1333-1339 at 2fc8945be) says the same with
 // optional fields; its currentVersion is [StoredImage.AppliesTo].
 type FindOptions struct {
 	Products Products
@@ -76,7 +76,7 @@ type FindOptions struct {
 
 // UpdateInfo is an applicable update — matter.js
 // DeviceSoftwareVersionModelDclSchemaWithSource (DclOtaUpdateService.ts:43-45
-// at effbe2151): a ledger record or a stored image, with the source it came
+// at 2fc8945be): a ledger record or a stored image, with the source it came
 // from.
 type UpdateInfo struct {
 	VendorID                     datatype.VendorID
@@ -227,7 +227,7 @@ func (m *MemoryBlobs) List(context.Context) ([]string, error) {
 }
 
 // metaSuffix names an image's recorded specification version (the
-// "meta" context of DclOtaUpdateService.ts:63-67 at effbe2151).
+// "meta" context of DclOtaUpdateService.ts:63-67 at 2fc8945be).
 const metaSuffix = ".meta"
 
 // originSuffix names a stored image's provenance record, written when the
@@ -323,7 +323,7 @@ type ImagesConfig struct {
 	Blobs Blobs
 	// Ledger asks the production and test-net ledgers; nil asks none, as
 	// the service's offline option (DclOtaUpdateService.ts:1305-1316 at
-	// effbe2151): only stored images are found, and nothing is downloaded. Its MaxImageSize bounds every
+	// 2fc8945be): only stored images are found, and nothing is downloaded. Its MaxImageSize bounds every
 	// download of the store ([Images.DownloadUpdate],
 	// [Images.UpdateInfoFromURL]) at [dcl.DefaultMaxImageSize] when it
 	// sets none. DownloadUpdate holds the image in memory until it is
@@ -506,7 +506,7 @@ func (i *Images) servable(ctx context.Context, name string) bool {
 }
 
 // Store stores an image — DclOtaUpdateService.store
-// (DclOtaUpdateService.ts:562-616 at effbe2151): it is written under its vendor, product, mode and version, read back and
+// (DclOtaUpdateService.ts:562-616 at 2fc8945be): it is written under its vendor, product, mode and version, read back and
 // checked against its header (and against info's vendor, product and
 // version when given), the specification version recorded; a failed check
 // removes it. Store and [Images.DownloadUpdate] of one file name run one
@@ -542,7 +542,7 @@ func (i *Images) Store(ctx context.Context, image []byte, mode Mode, info *Updat
 // and calls Store.
 //
 // matter.js stores from a stream too (store(stream, updateInfo, mode),
-// DclOtaUpdateService.ts:562-567 at effbe2151), writes the file first and
+// DclOtaUpdateService.ts:562-567 at 2fc8945be), writes the file first and
 // checks it read back (:590-614); here, as in Store, the check comes
 // before the file is visible (BD-Matter-OtaImageDigestAtStore).
 func (i *Images) StoreFrom(ctx context.Context, r io.Reader, mode Mode, info *UpdateInfo) (StoredImage, error) {
@@ -689,14 +689,14 @@ func (i *Images) store(ctx context.Context, name string, image []byte, info *Upd
 // storeValidation is how Store verifies the whole file before it is kept:
 // the ledger's checksum and file size when the record carries them, as
 // matter.js #verifyUpdate passes them to OtaImageReader.file
-// (#verifyUpdate, DclOtaUpdateService.ts:409-429 at effbe2151, called
-// from store at DclOtaUpdateService.ts:594-595 at effbe2151;
-// OtaImageReader.file, OtaImageReader.ts:65-110 at effbe2151); otherwise
-// the payload size (OtaImageReader.ts:246-260 at effbe2151) and, ahead of
+// (#verifyUpdate, DclOtaUpdateService.ts:409-429 at 2fc8945be, called
+// from store at DclOtaUpdateService.ts:594-595 at 2fc8945be;
+// OtaImageReader.file, OtaImageReader.ts:65-110 at 2fc8945be); otherwise
+// the payload size (OtaImageReader.ts:246-260 at 2fc8945be) and, ahead of
 // matter.js, the header's payload digest, which matter.js's store check
-// leaves to the extraction (OtaImageReader.ts:246-249 at effbe2151;
-// extractPayload, OtaImageReader.ts:116-127 at effbe2151, checks it in
-// #extractAndValidatePayload, OtaImageReader.ts:282-332 at effbe2151),
+// leaves to the extraction (OtaImageReader.ts:246-249 at 2fc8945be;
+// extractPayload, OtaImageReader.ts:116-127 at 2fc8945be, checks it in
+// #extractAndValidatePayload, OtaImageReader.ts:282-332 at 2fc8945be),
 // so a truncated or corrupted local image is refused before it is offered
 // over BDX (BD-Matter-OtaImageDigestAtStore).
 func storeValidation(info *UpdateInfo) otaimage.FileOptions {
@@ -719,9 +719,9 @@ func storeValidation(info *UpdateInfo) otaimage.FileOptions {
 
 // recordMeta writes the record beside the stored image name, or removes it for
 // the version 0, which stands for matter.js's unset value
-// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at effbe2151). It
+// (isSpecificationVersion, DclOtaUpdateService.ts:73-75 at 2fc8945be). It
 // returns no error: the callers have a usable image either way. Mirrors
-// matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at effbe2151).
+// matter.js #recordMetadata (DclOtaUpdateService.ts:489-512 at 2fc8945be).
 func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 	var err error
 	if spec == 0 {
@@ -737,7 +737,7 @@ func (i *Images) recordMeta(ctx context.Context, name string, spec uint32) {
 // readMeta is the recorded specification version of the stored image
 // name, 0 when none is recorded. A record that cannot be read or holds no
 // valid version is removed, so it is reported once. Mirrors matter.js
-// #readMetadata (DclOtaUpdateService.ts:514-545 at effbe2151).
+// #readMetadata (DclOtaUpdateService.ts:514-545 at 2fc8945be).
 func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 	m, err := i.blobs.Get(ctx, name+metaSuffix)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -759,7 +759,7 @@ func (i *Images) readMeta(ctx context.Context, name string) uint32 {
 }
 
 // verifyHeader is #verifyUpdate's header check (DclOtaUpdateService.ts:409-445
-// at effbe2151).
+// at 2fc8945be).
 func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 	switch {
 	case h.VendorID != info.VendorID:
@@ -773,7 +773,7 @@ func verifyHeader(h otaimage.Header, info UpdateInfo) error {
 }
 
 // entry reads a stored image's entry from its header
-// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at effbe2151).
+// (#checkEntry, DclOtaUpdateService.ts:1138-1174 at 2fc8945be).
 func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
 	n, ok := parseImageName(name)
 	if !ok {
@@ -800,7 +800,7 @@ func (i *Images) entry(ctx context.Context, name string) (StoredImage, bool) {
 
 // Find lists the stored images opts selects, ordered by mode (prod, test,
 // local), vendor, product and version — DclOtaUpdateService.find
-// (DclOtaUpdateService.ts:1017-1174 at effbe2151). The products are the
+// (DclOtaUpdateService.ts:1017-1174 at 2fc8945be). The products are the
 // ones the images' headers state.
 func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
 	files, err := i.blobs.List(ctx)
@@ -827,7 +827,7 @@ func (i *Images) Find(ctx context.Context, opts FindOptions) []StoredImage {
 }
 
 // DeleteOptions select the stored images [Images.Delete] removes —
-// delete's options (DclOtaUpdateService.ts:1208-1215 at effbe2151).
+// delete's options (DclOtaUpdateService.ts:1208-1215 at 2fc8945be).
 type DeleteOptions struct {
 	// Filename names one stored image ("fff1.8000.prod.3"); the other
 	// fields are then not read.
@@ -844,10 +844,10 @@ type DeleteOptions struct {
 // Delete removes the stored images opts selects, each with its recorded
 // specification version, and returns how many it removed — matter.js
 // DclOtaUpdateService.delete (DclOtaUpdateService.ts:1208-1295 at
-// effbe2151). A filename that is not an OTA filename is refused; one that
+// 2fc8945be). A filename that is not an OTA filename is refused; one that
 // names no stored image removes nothing and is no error
-// (DclOtaUpdateService.ts:1229-1242 at effbe2151). Without a filename the
-// vendor is required (DclOtaUpdateService.ts:1266-1268 at effbe2151). A product narrows the selection with or without
+// (DclOtaUpdateService.ts:1229-1242 at 2fc8945be). Without a filename the
+// vendor is required (DclOtaUpdateService.ts:1266-1268 at 2fc8945be). A product narrows the selection with or without
 // a mode, where matter.js narrows by product only together with a mode
 // (BD-Matter-OtaImages-DeleteProductWithoutMode).
 func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
@@ -883,7 +883,7 @@ func (i *Images) Delete(ctx context.Context, opts DeleteOptions) (int, error) {
 }
 
 // Open opens the stored image named filename for a BDX transfer
-// (fileDesignatorForUpdate, DclOtaUpdateService.ts:1177-1192 at effbe2151).
+// (fileDesignatorForUpdate, DclOtaUpdateService.ts:1177-1192 at 2fc8945be).
 // A name that is not an OTA filename is refused as matter.js refuses it and, as no stored image has
 // it, wraps fs.ErrNotExist; a missing image wraps the Blobs error.
 func (i *Images) Open(ctx context.Context, filename string) (bdx.Blob, error) {
@@ -918,7 +918,7 @@ type CheckOptions struct {
 	// Ledgers are the ledgers asked. They do not choose the stored images:
 	// matter.js's one isProduction does both, and leaves test and local
 	// images out when it is true (DclOtaUpdateService.ts:318-324 at
-	// effbe2151).
+	// 2fc8945be).
 	Ledgers Ledgers
 }
 
@@ -930,10 +930,10 @@ type CheckOptions struct {
 // when nothing else was found, and is no error beside a stored image
 // found.
 //
-// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at effbe2151
+// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:299-383 at 2fc8945be
 // (checkForUpdate); the stored images are selected as
 // [Images.applicable] selects them, called as at
-// DclOtaUpdateService.ts:318-324 at effbe2151.
+// DclOtaUpdateService.ts:318-324 at 2fc8945be.
 func (i *Images) CheckForUpdate(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, opts CheckOptions) (UpdateInfo, error) {
 	// The highest version first.
 	stored := i.applicable(ctx, vid, pid, current, opts.Stored)
@@ -1015,9 +1015,9 @@ func storedUpdate(st StoredImage) UpdateInfo {
 // the image (ImagesConfig.AllowUnverifiedLedgerImages) is Go's own
 // condition.
 //
-// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at effbe2151
+// Mirrors matter.js packages/protocol/src/dcl/DclOtaUpdateService.ts:394-407 at 2fc8945be
 // (findApplicable; STORED_MODE_PRECEDENCE at
-// DclOtaUpdateService.ts:59 at effbe2151).
+// DclOtaUpdateService.ts:59 at 2fc8945be).
 func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint16, current uint32, modes ModeSet) []StoredImage {
 	if modes == 0 {
 		return nil
@@ -1041,7 +1041,7 @@ func (i *Images) applicable(ctx context.Context, vid datatype.VendorID, pid uint
 }
 
 // storedModePrecedence is STORED_MODE_PRECEDENCE: local 0, test 1, prod 2
-// (DclOtaUpdateService.ts:59 at effbe2151).
+// (DclOtaUpdateService.ts:59 at 2fc8945be).
 func storedModePrecedence(mode Mode) int {
 	switch mode {
 	case ModeLocal:
@@ -1076,7 +1076,7 @@ func modeOf(source dcl.Source) Mode {
 }
 
 // storedCheck is what the check of a stored image found —
-// #checkStoredImage's verdict (DclOtaUpdateService.ts:450-472 at effbe2151).
+// #checkStoredImage's verdict (DclOtaUpdateService.ts:450-472 at 2fc8945be).
 type storedCheck int
 
 const (
@@ -1093,7 +1093,7 @@ const (
 
 // checkStored validates the stored image name against info as Store
 // validates a new one — #checkStoredImage over #verifyUpdate
-// (DclOtaUpdateService.ts:409-472 at effbe2151): the ledger's whole-file
+// (DclOtaUpdateService.ts:409-472 at 2fc8945be): the ledger's whole-file
 // checksum and size when info carries them, the header's ids and version.
 // With replace it only looks whether there is one. The error is why the
 // image cannot be read.
@@ -1125,7 +1125,7 @@ func (i *Images) checkStored(ctx context.Context, name string, info UpdateInfo, 
 // DownloadUpdate returns the store's filename of a checked image for info, so
 // the caller can serve it: the image already stored if it validates, else, and
 // always with force, one fetched from info's URL (downloadUpdate,
-// DclOtaUpdateService.ts:636-731 at effbe2151). The stored image it cannot use
+// DclOtaUpdateService.ts:636-731 at 2fc8945be). The stored image it cannot use
 // gives way to the fetched one. The specification version in info is recorded
 // beside the image.
 //
@@ -1197,7 +1197,7 @@ func (i *Images) downloadUpdate(ctx context.Context, name string, info UpdateInf
 		}
 		return name, nil
 	}
-	// Offline: see DclOtaUpdateService.ts:667-672 at effbe2151.
+	// Offline: see DclOtaUpdateService.ts:667-672 at 2fc8945be.
 	keep := i.offline() && (check == storedUnchecked || check == storedUnreadable)
 	if check != storedMissing && !keep {
 		i.discard(ctx, name)
@@ -1359,7 +1359,7 @@ func UpTo(version uint32) VersionBound { return VersionBound{version: version, n
 
 // LocalImageOptions are the fields of a local image's [UpdateInfo] its
 // header may not carry — updateInfoFromStream's options
-// (DclOtaUpdateService.ts:862-884 at effbe2151).
+// (DclOtaUpdateService.ts:862-884 at 2fc8945be).
 type LocalImageOptions struct {
 	// MinApplicable is used when the header states none.
 	MinApplicable uint32
@@ -1373,7 +1373,7 @@ type LocalImageOptions struct {
 
 // UpdateInfoFromImage reads the header of the OTA image r and returns its
 // update, of [dcl.SourceLocal], for [Images.Store] with [ModeLocal] — matter.js
-// updateInfoFromStream (DclOtaUpdateService.ts:862-922 at effbe2151): the
+// updateInfoFromStream (DclOtaUpdateService.ts:862-922 at 2fc8945be): the
 // header's ids, version and applicable range, opts where the header states
 // none.
 func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error) {
@@ -1404,7 +1404,7 @@ func UpdateInfoFromImage(r io.Reader, opts LocalImageOptions) (UpdateInfo, error
 // UpdateInfoFromURL reads the header of the OTA image at the HTTP(S) URL
 // fileURL and returns its update, of [dcl.SourceLocal]; [Images.DownloadUpdate]
 // then downloads it from that URL into [ModeLocal] — matter.js
-// createUpdateInfoFromFile (DclOtaUpdateService.ts:945-1002 at effbe2151).
+// createUpdateInfoFromFile (DclOtaUpdateService.ts:945-1002 at 2fc8945be).
 // The download ends once the header's bytes are in (at most
 // [otaimage.MaxHeaderSize] and the 16-byte prefix); the rest of the image
 // is not fetched.

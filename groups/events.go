@@ -35,11 +35,11 @@ type GroupMessageEvent struct {
 	HasHeaderGroupID bool
 	// HeaderGroupFabricIndex is [DecodeError].GroupFabricIndex
 	// (GroupMessageRejection.Group.fabricIndex,
-	// packages/protocol/src/session/GroupSession.ts:58-66 at effbe2151).
+	// packages/protocol/src/session/GroupSession.ts:65-73 at 2fc8945be).
 	HeaderGroupFabricIndex datatype.FabricIndex
 	// CandidateFabrics is [DecodeError].CandidateFabrics, for a rejected
-	// message (GroupMessageRejection.candidateFabrics, GroupSession.ts:43-47
-	// at effbe2151).
+	// message (GroupMessageRejection.candidateFabrics, GroupSession.ts:50-54
+	// at 2fc8945be).
 	CandidateFabrics []datatype.FabricIndex
 	// SourceIP is the sender's address, when known.
 	SourceIP net.IP
@@ -60,7 +60,7 @@ type GroupMessageEvent struct {
 // event. Only a rejected message differs by fabric: one of the fabric's own
 // keys was tried in vain, FailedAuth, or it had none, NoAvailableKey. Mirrors
 // matter.js GroupMessageRejection.resultFor (packages/protocol/src/session/
-// GroupSession.ts:74-81 at effbe2151).
+// GroupSession.ts:81-88 at 2fc8945be).
 func (ev GroupMessageEvent) ResultFor(fabricIndex datatype.FabricIndex) groupcastdef.GroupcastTestResultEnum {
 	if ev.FabricIndex != 0 {
 		return ev.Result

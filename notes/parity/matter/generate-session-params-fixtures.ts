@@ -3,7 +3,7 @@
 // for go-fabric's secure/sessionparams parity test: what a node states in its
 // PBKDFParamResponse and Sigma2 with each TCP role. The objects are the shape
 // SessionManager's getter hands the PASE and CASE servers at db021da0
-// (packages/protocol/src/session/SessionManager.ts:391-400): the
+// (packages/protocol/src/session/SessionManager.ts:399-408): the
 // supportedTransports bitmap always, maxTcpMessageSize only with a TCP role;
 // ServerNetworkRuntime assigns supportedTransports from the TCP config
 // whether or not a TCP role is set

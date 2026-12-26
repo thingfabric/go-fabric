@@ -44,7 +44,7 @@ import (
 // record its role and counts as Initiator false.
 //
 // The counterpart in matter.js is ResumptionRecord
-// (packages/protocol/src/session/SessionManager.ts:85-98 at effbe2151).
+// (packages/protocol/src/session/SessionManager.ts:93-106 at 2fc8945be).
 type ResumptionRecord struct {
 	FabricIndex       datatype.FabricIndex
 	PeerNodeID        datatype.NodeID

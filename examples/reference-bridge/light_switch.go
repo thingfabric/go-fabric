@@ -29,7 +29,7 @@ import (
 // --light-switch (TESTING ONLY): an On/Off Light Switch for the binding
 // certification cases (TC-BIND-2.1, TC-BIND-2.3), after matter.js's cert
 // light switch (support/chip-testing/src/LightSwitchTestInstance.ts at
-// effbe2151): the device type with its Binding server and OnOff client,
+// 2fc8945be): the device type with its Binding server and OnOff client,
 // whose entries the node's binding manager resolves (node.Node.Bindings),
 // and the app-pipe command SendOnOffToBindings that has it send OnOff On or
 // Off to every target its Binding attribute names — matter.js's

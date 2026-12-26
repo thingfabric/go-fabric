@@ -53,7 +53,7 @@ import (
 //
 // It is the composition of [Site.AddController] for the role's own
 // composition root — matter.js's MockSite builds its controller as a
-// ServerNode in the same environment (mock-site.ts:112 at effbe2151).
+// ServerNode in the same environment (mock-site.ts:112 at 2fc8945be).
 func (s *Site) ControllerConfig(opts ControllerOptions) controller.Config {
 	s.tb.Helper()
 	if opts.Registry != nil || opts.Observe != nil {

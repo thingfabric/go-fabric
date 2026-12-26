@@ -3,7 +3,7 @@
 
 package bdx_test
 
-// A port of matter.js packages/protocol/test/bdx/BdxTest.ts at effbe2151:
+// A port of matter.js packages/protocol/test/bdx/BdxTest.ts at 2fc8945be:
 // whole transfers between an initiator (Send / Receive, matter.js
 // BdxClient.asSender / asReceiver) and a [bdx.Responder] serving the "ota"
 // scope (BdxProtocol.onNewExchange), every message both sides sent
@@ -32,7 +32,7 @@ import (
 )
 
 // bdxTestPayload is the mock exchange's payload size: ProtocolMocks'
-// channel of 1024 bytes (bdx-helpers.ts:297 at effbe2151) less MATTER_MESSAGE_OVERHEAD,
+// channel of 1024 bytes (bdx-helpers.ts:297 at 2fc8945be) less MATTER_MESSAGE_OVERHEAD,
 // 54 bytes (MessageExchange.ts:189, :478-482) — blocks of 966 bytes.
 const bdxTestPayload = 970
 
@@ -221,7 +221,7 @@ type bdxCase struct {
 	observe             func(*bdx.ServerSession)
 	// scope, when set, is the server's registration (serverLimits); else
 	// the peer may send and receive, as bdx-helpers.ts:178-183 (at
-	// effbe2151) registers "most transfers here".
+	// 2fc8945be) registers "most transfers here".
 	scope *bdx.ScopeConfig
 	// clientMaxTransferSize is the receiving client's MaxTransferSize.
 	clientMaxTransferSize uint64
@@ -605,14 +605,14 @@ func TestBdxSuccessfulTransfers(t *testing.T) {
 // return copies, so an observer altering its own cannot reach the
 // session's.
 func TestBdxPerBlockDebugLogging(t *testing.T) {
-	const blockSize, tailSize = 500, 116 // BdxTest.ts:1431-1432 at effbe2151
+	const blockSize, tailSize = 500, 116 // BdxTest.ts:1437-1438 at 2fc8945be
 
 	t.Run("a responder reports what it received and granted, and an observer cannot alter either", func(t *testing.T) {
 		var responder *bdx.ServerSession
 		var announced bdx.Init
 		runBdxTransfer(t, bdxCase{
 			sender: true, data: bdxRandom(2*blockSize + tailSize), maxBlockSize: blockSize,
-			// Announced before it negotiates (BdxTest.ts:1499-1502).
+			// Announced before it negotiates (BdxTest.ts:1505-1508).
 			observe: func(s *bdx.ServerSession) {
 				responder = s
 				announced = s.Init()
@@ -631,7 +631,7 @@ func TestBdxPerBlockDebugLogging(t *testing.T) {
 			t.Fatalf("the session's Init changed with the observer's copy: %+v", in)
 		}
 
-		// Result carries no file designator (BdxTest.ts:1515).
+		// Result carries no file designator (BdxTest.ts:1521).
 		negotiated, ok := responder.Negotiated()
 		if !ok || negotiated.Mode != bdx.SenderDrive || negotiated.BlockSize != blockSize || negotiated.StartOffset != 0 {
 			t.Fatalf("negotiated %+v (%v)", negotiated, ok)

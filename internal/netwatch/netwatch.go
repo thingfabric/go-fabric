@@ -4,7 +4,7 @@
 // Package netwatch notices changes of the host's network interfaces by
 // comparing a snapshot of them at an interval — matter.js
 // Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at
-// effbe2151). The mDNS responder and the GeneralDiagnostics server each run
+// 2fc8945be). The mDNS responder and the GeneralDiagnostics server each run
 // one while somebody depends on the interfaces: the responder while
 // services are published, GeneralDiagnostics while its attribute changes
 // are observed.
@@ -22,14 +22,14 @@ import (
 // DefaultInterval is how often a running [Watcher] compares the interfaces. An
 // address that is gone stays in peers' caches for its mDNS TTL, 120 s; looking
 // twice in that time keeps the delay small beside it (matter.js
-// INTERFACE_CHECK_INTERVAL, Network.ts:91-95 at effbe2151).
+// INTERFACE_CHECK_INTERVAL, Network.ts:91-95 at 2fc8945be).
 const DefaultInterval = 60 * time.Second
 
 // Watcher compares snapshots of the interfaces every interval while it
 // runs — between [Watcher.Start] and [Watcher.Stop], matter.js's "while
 // observed" — and reports the names whose description changed. The first
 // snapshot after [Watcher.Start] only records the state (Network.ts:197-206
-// at effbe2151); a name that appeared, disappeared or whose description
+// at 2fc8945be); a name that appeared, disappeared or whose description
 // changed is reported, sorted (:208-213).
 //
 // Checks never overlap, so changed never runs concurrently with itself. A
@@ -91,7 +91,7 @@ func (w *Watcher) SetInterval(d time.Duration) {
 
 // Start begins the observation, unless it runs: it records the current
 // snapshot and, unless the interval is disabled, compares again after each
-// interval (Network.ts:163-171 at effbe2151).
+// interval (Network.ts:163-171 at 2fc8945be).
 func (w *Watcher) Start() {
 	w.mu.Lock()
 	if w.running {
@@ -119,7 +119,7 @@ func (w *Watcher) Start() {
 }
 
 // Stop ends the observation and forgets the snapshot, so a later Start
-// records afresh (Network.ts:163-171 at effbe2151).
+// records afresh (Network.ts:163-171 at 2fc8945be).
 func (w *Watcher) Stop() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -145,7 +145,7 @@ func (w *Watcher) Running() bool {
 // Check is for a host that hears of network changes from the operating system
 // and need not wait for the interval. The result has the changed names, which
 // changed gets too; it is nil while the Watcher is stopped (matter.js
-// Network.checkInterfaces, Network.ts:174-186 at effbe2151).
+// Network.checkInterfaces, Network.ts:174-186 at 2fc8945be).
 func (w *Watcher) Check() []string {
 	w.checkMu.Lock()
 	defer w.checkMu.Unlock()
@@ -211,7 +211,7 @@ func (w *Watcher) tick(gen, tickGen uint64) {
 
 // Diff returns the sorted names whose description differs between prev and
 // next, those present in only one of them included (Network.ts:208-210 at
-// effbe2151).
+// 2fc8945be).
 func Diff(prev, next map[string]string) []string {
 	var names []string
 	for name, d := range prev {
@@ -231,7 +231,7 @@ func Diff(prev, next map[string]string) []string {
 // Describe is an interface's description for the comparison: its MAC and
 // its addresses, each address family sorted and without duplicates, so
 // neither the order nor a repeat of an address counts as a change —
-// matter.js describeDetails (Network.ts:251-254 at effbe2151).
+// matter.js describeDetails (Network.ts:251-254 at 2fc8945be).
 func Describe(mac string, families ...[]string) string {
 	parts := make([]string, 0, 1+len(families))
 	parts = append(parts, mac)

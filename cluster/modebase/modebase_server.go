@@ -670,7 +670,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	// drop a mode the store still holds. checkModes has refused an empty
 	// SupportedModes, matter.js's ImplementationError. Mirrors matter.js
 	// packages/node/src/behaviors/mode-base/ModeUtils.ts:supportedModeOrFirst
-	// (:52-62, the warning :90-92 at effbe2151), called by every ModeBase
+	// (:52-62, the warning :90-92 at 2fc8945be), called by every ModeBase
 	// server's initialize (e.g.
 	// dishwasher-mode/DishwasherModeServer.ts:17-24).
 	if !s.supports(cfg.CurrentMode) {
@@ -887,7 +887,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // a change to or from an Idle mode stays the host's. matter.js's
 // RvcRunModeServer.changeToMode does not check it
 // (packages/node/src/behaviors/rvc-run-mode/RvcRunModeServer.ts:75-81 at
-// effbe2151); this is the rule of connectedhomeip's robotic vacuum, the
+// 2fc8945be); this is the rule of connectedhomeip's robotic vacuum, the
 // device the CSA case TC_RVCRUNM_2_2 (steps 6-7) runs against
 // (SimulatedRoboticVacuumCleaner.cpp:702-707, :721-726), and its
 // all-clusters app, which asks for the feature too (rvc-modes.cpp:45-54),

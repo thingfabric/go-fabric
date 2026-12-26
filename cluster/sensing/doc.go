@@ -13,7 +13,7 @@
 // come from there. matter.js serves the cluster with the generated behaviour
 // only
 // (packages/node/src/behaviors/ambient-context-sensing/AmbientContextSensingServer.ts:14
-// at effbe2151 is the empty subclass), so the rules are connectedhomeip's at
+// at 2fc8945be is the empty subclass), so the rules are connectedhomeip's at
 // the harness commit
 // (src/app/clusters/ambient-context-sensing-server/AmbientContextSensingCluster.cpp),
 // cited by line; the Ahead-of-matter.js register in notes/parity/by_design.md

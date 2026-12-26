@@ -32,7 +32,7 @@ func (s answeringServer) MatterInvoke(context.Context, datatype.CommandID, any) 
 // dispatcher with the request gate, after the server ([responseHeld]), so
 // it reaches the hand-written cluster/core servers as every other: an
 // absent response of a command whose response has a mandatory field is
-// FAILURE (matter.js ProtocolService.ts:617-618, :710-726 at effbe2151), the
+// FAILURE (matter.js ProtocolService.ts:617-618, :710-726 at 2fc8945be), the
 // generated form of a response is judged, a handler's deliberate NoResponse
 // is not, and — with no response writer set (a host's own dispatcher) — a
 // hand-written response form is not judged; the bridge sets its writer.

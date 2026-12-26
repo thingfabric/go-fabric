@@ -226,7 +226,7 @@ func (s *commandLevel) MatterInvoke(_ context.Context, cmd datatype.CommandID, f
 // the scene's transition in tenths, as the OnOff and ColorControl
 // fallbacks drive theirs through their commands. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881 at
-// effbe2151 (#applySceneValues recalls the level through moveToLevelLogic
+// 2fc8945be (#applySceneValues recalls the level through moveToLevelLogic
 // with executeIfOff and the scene's transition).
 func TestScenesRecallDrivesAForeignLevelControlThroughMoveToLevel(t *testing.T) {
 	t.Parallel()
@@ -433,7 +433,7 @@ func (s *sceneApplier) MatterApplySceneValues(_ context.Context, values map[data
 }
 
 // TestScenesRecallGoesOnPastARefusedApply, as matter.js
-// ScenesManagementServer.ts:918-922 and :461-462 at effbe2151 do it, not
+// ScenesManagementServer.ts:918-922 and :461-462 at 2fc8945be do it, not
 // chip's fail-fast SceneApplyEFS: a cluster whose apply fails is logged at
 // Warn, the other clusters are still applied, and the recall answers
 // Success with the scene current.
@@ -499,7 +499,7 @@ func TestScenesRecallThroughTheServersApplier(t *testing.T) {
 
 // TestScenesGroupZeroIsRefusedInAGroupSession holds every scene command to
 // matter.js packages/node/src/behaviors/scenes-management/
-// ScenesManagementServer.ts:234-243 at effbe2151
+// ScenesManagementServer.ts:234-243 at 2fc8945be
 // (#assertSceneCommandParameter, which all eight commands call): a group
 // message whose GroupID is 0 fails with INVALID_COMMAND and changes
 // nothing — CopyScene for either of its groups (:497-505); a unicast

@@ -10,7 +10,7 @@ import (
 )
 
 // TestMarshalPacketGroupConstraint: [ErrGroupHeader], which matter.js
-// encodePacketHeader has too (MessageCodec.ts:492-499 at effbe2151).
+// encodePacketHeader has too (MessageCodec.ts:492-499 at 2fc8945be).
 func TestMarshalPacketGroupConstraint(t *testing.T) {
 	t.Parallel()
 	good := Header{

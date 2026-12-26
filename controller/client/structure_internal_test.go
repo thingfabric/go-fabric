@@ -263,7 +263,7 @@ func TestStructureBridge(t *testing.T) {
 // TestStructureTree: a tree-composed endpoint owns the parts it names; of
 // several ordinary claimants one wins with a warning; a full-family claim
 // yields to an ordinary one (ClientStructure.ts:1412-1460,
-// ClientStructure.ts:1591-1631 at effbe2151).
+// ClientStructure.ts:1591-1631 at 2fc8945be).
 func TestStructureTree(t *testing.T) {
 	t.Parallel()
 	n, _, logs := testNode(t, &MemoryStore{})
@@ -318,7 +318,7 @@ func TestStructureInstallsInTheOrderTheListsArrived(t *testing.T) {
 
 // TestStructureUnknownCompositionWaits: a part whose claimant has not
 // reported its device types waits until it does (ClientStructure.ts:1601-1606
-// at effbe2151).
+// at 2fc8945be).
 func TestStructureUnknownCompositionWaits(t *testing.T) {
 	t.Parallel()
 	n, rec, _ := testNode(t, &MemoryStore{})
@@ -342,7 +342,7 @@ func TestStructureUnknownCompositionWaits(t *testing.T) {
 
 // TestStructureRootListErases: an endpoint the root no longer names is erased
 // with its store; one that still holds a named endpoint is kept with a
-// warning (ClientStructure.ts:1533-1566 at effbe2151).
+// warning (ClientStructure.ts:1533-1566 at 2fc8945be).
 func TestStructureRootListErases(t *testing.T) {
 	t.Parallel()
 	st := &MemoryStore{}
@@ -380,7 +380,7 @@ func TestStructureRootListErases(t *testing.T) {
 
 // TestStructureServerList: a cluster the ServerList drops is deleted with its
 // store (ClientStructure.ts:1065-1097, ClientStructure.ts:1276-1327 at
-// effbe2151) — unless the peer sends data for it in the same report
+// 2fc8945be) — unless the peer sends data for it in the same report
 // (ClientStructure.ts:678-688).
 func TestStructureServerList(t *testing.T) {
 	t.Parallel()
@@ -418,7 +418,7 @@ func TestStructureServerList(t *testing.T) {
 }
 
 // TestStructureAttributeListAndFeatures: a shrinking AttributeList prunes the
-// stored values (ClientStructure.ts:804-817 at effbe2151) and, with a changed
+// stored values (ClientStructure.ts:804-817 at 2fc8945be) and, with a changed
 // FeatureMap, rebuilds the shape (ClientStructure.ts:768-795).
 func TestStructureAttributeListAndFeatures(t *testing.T) {
 	t.Parallel()
@@ -453,7 +453,7 @@ func TestStructureAttributeListAndFeatures(t *testing.T) {
 }
 
 // TestStructureVersionAndFabricFilter: the version is taken only from a read
-// covering the whole cluster (ClientStructure.ts:614-617 at effbe2151); an
+// covering the whole cluster (ClientStructure.ts:614-617 at 2fc8945be); an
 // interaction with another fabric filter than the subscription's stores
 // nothing (ClientStructure.ts:588-591).
 func TestStructureVersionAndFabricFilter(t *testing.T) {
@@ -480,7 +480,7 @@ func TestStructureVersionAndFabricFilter(t *testing.T) {
 }
 
 // TestStructureReload: a node on the same store loads the same tree and emits
-// its events once (ClientStructure.ts:223-276 at effbe2151); a cached cluster
+// its events once (ClientStructure.ts:223-276 at 2fc8945be); a cached cluster
 // whose values its cached AttributeList omits forgets its version
 // (ClientStructure.ts:857-880).
 func TestStructureReload(t *testing.T) {
@@ -558,7 +558,7 @@ const switchClusterID = 0x003B
 
 // TestStructureEvents: an event is delivered before the structure events
 // unless matter.js's #emitEvent delays it to after them
-// (ClientStructure.ts:626-651, :637-646, :505-512 at effbe2151): an
+// (ClientStructure.ts:626-651, :637-646, :505-512 at 2fc8945be): an
 // endpoint with data in the report or an unknown one delays it, and once
 // one event of the report is delayed every later one is too, so the
 // device's order is kept (:638-639): event 3, of an installed endpoint
@@ -588,7 +588,7 @@ func TestStructureEvents(t *testing.T) {
 }
 
 // TestParityMatterJS_ClientEventNotificationDelayed ports two cases of
-// ClientEventNotificationTest.ts at effbe2151 (matter.js #5030), on two of the
+// ClientEventNotificationTest.ts at 2fc8945be (matter.js #5030), on two of the
 // conditions under which #emitEvent delays an event: an earlier one in
 // delayedEvents (ClientStructure.ts:638-639) and a cluster without a
 // behavior (`endpoint.clusters.get`, ClientStructure.ts:642-643);
@@ -688,7 +688,7 @@ func TestStructureHookPanics(t *testing.T) {
 // TestStructureVersionFilters: one filter per covered cluster with a known
 // version; with refreshChangesOmitted none where a changes-omitted attribute
 // could hide behind it (ClientStructure.ts:300-338,
-// ClientStructure.ts:1970-1988 at effbe2151).
+// ClientStructure.ts:1970-1988 at 2fc8945be).
 func TestStructureVersionFilters(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})
@@ -739,7 +739,7 @@ func TestStructureVersionFilters(t *testing.T) {
 const powerSource = 0x002F
 
 // TestStructureRetractedClaim: a part a list stops naming loses that claimant
-// and goes to the remaining one (ClientStructure.ts:1412-1428 at effbe2151).
+// and goes to the remaining one (ClientStructure.ts:1412-1428 at 2fc8945be).
 func TestStructureRetractedClaim(t *testing.T) {
 	t.Parallel()
 	n, _, _ := testNode(t, &MemoryStore{})

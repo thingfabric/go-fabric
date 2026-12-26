@@ -22,7 +22,7 @@ import (
 // declare them; the type's own list does not name them.
 //
 // Mirrors matter.js packages/model/src/standard/elements/base.element.ts:46-47
-// at effbe2151 (`Requirement({ name: "FixedLabel", id: 0x40, conformance:
+// at 2fc8945be (`Requirement({ name: "FixedLabel", id: 0x40, conformance:
 // "O", element: "serverCluster" })`, UserLabel likewise): the Base
 // requirements hold wherever a device type of any kind is listed
 // (ModelLookups.baseDeviceTypes; schema.BaseDeviceTypes). Read from the
@@ -71,7 +71,7 @@ func withBaseOptional(t *Type, s *settings) *Type {
 // ConditionBridgedPowerSourceInfo is the Base device type's condition a
 // bridged device states when it carries power-source information
 // (matter.js packages/model/src/standard/elements/base.element.ts:40 at
-// effbe2151, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
+// 2fc8945be, `Condition({ name: "BridgedPowerSourceInfo" })`). The kit
 // states it for a device whose declarations mount PowerSource through the
 // BridgedNode rule ([withBridgedPowerSource]).
 const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
@@ -85,11 +85,11 @@ const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
 // them; the type's own list does not name them. Under the condition both
 // are mandatory: the "D" at the end only announces a deprecation and does not
 // count (matter.js packages/model/src/aspects/Conformance.ts:937-940 at
-// effbe2151), so the device-type validator demands PowerSourceConfiguration
+// 2fc8945be), so the device-type validator demands PowerSourceConfiguration
 // wherever the condition holds.
 //
 // Mirrors matter.js packages/model/src/standard/elements/bridged-node.element.ts:22-23
-// at effbe2151. Read from the generated BridgedNode type, not hand-coded.
+// at 2fc8945be. Read from the generated BridgedNode type, not hand-coded.
 var bridgedPowerSourceServers = sync.OnceValue(func() []ClusterRequirement {
 	var out []ClusterRequirement
 	for _, r := range typeBridgedNode.Servers {

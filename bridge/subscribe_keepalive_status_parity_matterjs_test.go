@@ -4,7 +4,7 @@
 package bridge
 
 // Ports matter.js packages/node/test/node/ServerSubscriptionTest.ts
-// describe("keep-alive status") at effbe2151 by meaning: a keep-alive — an
+// describe("keep-alive status") at 2fc8945be by meaning: a keep-alive — an
 // ongoing report without data — asks the peer for its status
 // (suppressResponse false, ServerSubscription.ts:947-958, :951-952), and
 // the peer's INVALID_SUBSCRIPTION answer ends the subscription

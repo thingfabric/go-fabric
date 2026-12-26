@@ -21,7 +21,7 @@ import (
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
 // serves its Descriptor TagList as a list of semtag structs (matter.js
 // packages/model/src/standard/elements/descriptor.element.ts:48-51 at
-// effbe2151: list, entry semtag), and a controller's read stores the entries in
+// 2fc8945be: list, entry semtag), and a controller's read stores the entries in
 // its image. A value writer without the rule for slices of Encodables would
 // send a TLV null for []Semtag (issue #388). The
 // FixedLabel LabelList on the same endpoint takes the same path.

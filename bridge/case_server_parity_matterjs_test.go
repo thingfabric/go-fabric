@@ -17,7 +17,7 @@ import (
 
 // TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1 ports
 // matter.js packages/protocol/test/session/secure/CaseServerTest.ts
-// "keeps the default timing for a Sigma1 it rejects" (at effbe2151): a
+// "keeps the default timing for a Sigma1 it rejects" (at 2fc8945be): a
 // Sigma1 stating idle/active 0xffffffff whose destination names no fabric
 // of this node is refused with a StatusReport, and the StatusReport
 // refusing it is paced by the default MRP timing, not by the intervals the
@@ -81,7 +81,7 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 // TestParity_PasePairingTimeout_FreesThePairingWhenNeverAcknowledged ports
 // matter.js packages/node/test/node/PasePairingTimeoutTest.ts "frees the
 // pairing after the timeout when the initiator never acknowledges the
-// response" (at effbe2151), whose first PBKDFParamRequest states
+// response" (at 2fc8945be), whose first PBKDFParamRequest states
 // idle/active 0xffffffff; the request here states no intervals. A
 // pairing whose initiator goes silent holds the PASE slot no
 // longer than the pairing timeout (60 s), and the lifetime of an

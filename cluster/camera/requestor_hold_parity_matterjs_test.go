@@ -5,7 +5,7 @@
 // groups "holdUnknownSignals" (WebRtcTransportRequestorServerTest.ts:712-1038) and "signals invoked through the
 // interaction server" (WebRtcTransportRequestorServerTest.ts:1040-1446) of matter.js
 // packages/node/test/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServerTest.ts at effbe2151, by meaning. Left out,
+// WebRtcTransportRequestorServerTest.ts at 2fc8945be, by meaning. Left out,
 // with the reasons in notes/parity/matterjs_tests.md: "throws
 // ImplementationError for an endpoint without the requestor"
 // (WebRtcTransportRequestorServerTest.ts:1035), "delivers the signals of one
@@ -382,7 +382,7 @@ func (*offerProbe) End(context.Context, wrdef.WebRTCSessionStruct, wrdef.WebRTCE
 // WebRtcTransportRequestorServerTest.ts:1314-1335). A change listener does
 // not stand for it: matter.js
 // calls its change handlers after the transaction released its locks
-// (packages/general/src/transaction/Tx.ts at effbe2151: #executeCommit
+// (packages/general/src/transaction/Tx.ts at 2fc8945be: #executeCommit
 // finalizes (#finalize, Tx.ts:768), #reset releases the locks Tx.ts:592-597, then succeeded runs
 // the post-commit executor Tx.ts:738-743). entered is closed when the change
 // waits.

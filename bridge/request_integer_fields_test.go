@@ -36,7 +36,7 @@ func integerFieldRequest(t *testing.T, body func(enc *tlv.Encoder, end func())) 
 // field — a path, filter or header integer — carries another TLV type, a
 // signed integer included, is answered with a StatusResponse FAILURE and
 // not processed; an unsigned value out of the field's range stays
-// CONSTRAINT_ERROR. Mirrors matter.js at effbe2151: TlvNumber.ts:124-131
+// CONSTRAINT_ERROR. Mirrors matter.js at 2fc8945be: TlvNumber.ts:124-131
 // throws UnexpectedDataError for a wrong type (no StatusResponseError,
 // packages/general/src/MatterError.ts:188), which
 // InteractionMessenger.handleRequest answers with Status.Failure

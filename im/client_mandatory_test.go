@@ -17,7 +17,7 @@ import (
 // TlvStatus.ts:15 (status is a TlvField), TlvCommandStatus.ts:16-17 and
 // TlvAttributeStatus.ts:16-17 (both members TlvField), and validate
 // throws ValidationMandatoryFieldMissingError (TlvObject.ts:253-262),
-// at effbe2151.
+// at 2fc8945be.
 func TestClientDecodersRefuseMissingMandatoryMembers(t *testing.T) {
 	t.Parallel()
 	ctx := tlv.ContextTag

@@ -4,7 +4,7 @@
 package thread
 
 // A port of matter.js packages/protocol/test/thread/BasicTlvCodecTest.ts at
-// effbe2151: walking and encoding the MeshCoP TLV stream, extended length
+// 2fc8945be: walking and encoding the MeshCoP TLV stream, extended length
 // included.
 
 import (

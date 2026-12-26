@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The port of matter.js packages/node/test/behaviors/thermostat/preset-helpers.ts
-// at effbe2151 and the fabrictest scaffolding the thermostat ports share.
+// at 2fc8945be and the fabrictest scaffolding the thermostat ports share.
 // The ports on fabrictest run one after the other (no t.Parallel): a fake
 // site clock moves only while the whole test process is quiet.
 package thermo_test
@@ -211,7 +211,7 @@ const (
 	rollbackWrite = tdef.AtomicRequestTypeRollbackWrite
 )
 
-// decodeAtomicResponse is AtomicWriteHandlerTest.ts:131-137: the
+// decodeAtomicResponse is AtomicWriteHandlerTest.ts:138-144: the
 // AtomicResponse of a command result.
 func decodeAtomicResponse(t *testing.T, r interaction.Result) tdef.AtomicResponse {
 	t.Helper()

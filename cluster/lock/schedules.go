@@ -61,7 +61,7 @@ func matchesYearDay(y store.DoorLockYearDaySchedule, now LocalInstant) bool {
 // day or a year day user without a schedule of its kind that is open now, a
 // schedule-restricted one unless it has schedules and one is open now of each
 // kind it has. matter.js decides the same table
-// (packages/node/src/behaviors/door-lock/LockSchedule.ts:135-167 at effbe2151).
+// (packages/node/src/behaviors/door-lock/LockSchedule.ts:135-167 at 2fc8945be).
 func IsAccessGranted(userType lockdef.UserTypeEnum, userIndex uint16, weekDay []store.DoorLockWeekDaySchedule,
 	yearDay []store.DoorLockYearDaySchedule, now LocalInstant,
 ) bool {
@@ -104,7 +104,7 @@ type scheduleSlot struct {
 // The order of the checks, a Get that answers its status in the response, and a
 // replaced schedule that moves to the end of the list are matter.js's
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:653-931 at
-// effbe2151).
+// 2fc8945be).
 type scheduleKind[R any] struct {
 	dataType lockdef.LockDataTypeEnum
 	// count is the attribute with the number of slots, of each user when
@@ -141,7 +141,7 @@ var (
 // another fabric with the command's privilege sets a user's schedules, as in
 // matter.js, where it clears them too
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1365-1373 and
-// DoorLockServer.ts:734-757 at effbe2151), and in connectedhomeip's set
+// DoorLockServer.ts:734-757 at 2fc8945be), and in connectedhomeip's set
 // handler (src/app/clusters/door-lock-server/CodegenIntegration.cpp:1059-1143
 // at 043d5633).
 func (k *scheduleKind[R]) setLocked(ctx context.Context, s *DoorLockServer, r R, ordered bool) error {

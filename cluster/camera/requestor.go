@@ -322,7 +322,7 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // it wakes, reads through Sessions() the table it is told about. keep runs
 // under the spec server's lock, so it takes only mu, and no holder of mu
 // calls the spec server: the lock order is pub, then the server's, then
-// mu. Mirrors matter.js Datasource.ts at effbe2151: commit2 makes the
+// mu. Mirrors matter.js Datasource.ts at 2fc8945be: commit2 makes the
 // committed values canonical (:1475-1489, the assignment :1488) before
 // postCommit emits the change events (:1520), and a refused commit's
 // values never become canonical (rollback, :1539-1540). The table is
@@ -357,7 +357,7 @@ func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit fun
 // sessionsChangedLocked marks the held signals whose session the table now
 // tracks and wakes them all (matter.js #sessionsChanged,
 // packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:230-231
-// at effbe2151); the caller holds mu.
+// at 2fc8945be); the caller holds mu.
 func (r *Requestor) sessionsChangedLocked() {
 	for w := range r.waiters {
 		if !w.registered && slices.ContainsFunc(r.sessions, func(s wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(s) == w.key }) {
@@ -421,7 +421,7 @@ func (r *Requestor) readPlain(attrID datatype.AttributeID) (any, bool) {
 // CurrentSessions is a fabric-sensitive list ("R S A"): a peer's read sees
 // the sessions of its own fabric only, whether or not it filters, and a
 // session without a fabric sees none. Mirrors matter.js
-// packages/node/src/behavior/state/managed/values/ListManager.ts:608-627 at effbe2151
+// packages/node/src/behavior/state/managed/values/ListManager.ts:615-634 at 2fc8945be
 // (createProxy: a fabric-sensitive list is filtered for every read of a
 // remote actor).
 func (r *Requestor) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {

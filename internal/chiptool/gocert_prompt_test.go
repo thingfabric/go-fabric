@@ -28,7 +28,7 @@ import (
 )
 
 // The cases matter.js runs through chip's own Python script with its
-// controller as the DUT (prompt-driven-python-test.ts:47 at effbe2151): the script starts its device
+// controller as the DUT (prompt-driven-python-test.ts:47 at 2fc8945be): the script starts its device
 // (TH_SERVER) in the harness container, prompts for what the DUT is to do and
 // judges the result. Here the DUT is the Go controller in this process; the
 // prompts are answered by the rules of prompts_test.go. They belong to the
@@ -237,7 +237,7 @@ const (
 	sc35Discriminator = 1234
 	// sc35Prompts: one for each commissioning, of which 4c depends on an ICAC in
 	// the chain the DUT issues (matter.js MINIMUM_PROMPTS,
-	// TC-SC-3.5.test.ts:36-37 at effbe2151). Ours has one, so that the DUT also
+	// TC-SC-3.5.test.ts:36-37 at 2fc8945be). Ours has one, so that the DUT also
 	// meets the Sigma2 with the corrupt ICAC.
 	sc35Prompts = 5
 	// sc35Search ends the search for a TH_SERVER that is not there before the
@@ -256,7 +256,7 @@ var (
 // handshake with INVALID_PARAMETER and that the window is still open. Each
 // attempt runs on a controller of its own, closed before the next, so that no
 // earlier one retries into a later step (tc-sc-3.5-support.ts
-// CommissioningAttempts at effbe2151).
+// CommissioningAttempts at 2fc8945be).
 func caseSC35() goCertCase {
 	r := &sc35Run{}
 	return goCertCase{
@@ -361,7 +361,7 @@ const (
 	// others were refused for their revocation.
 	da19Vectors = 7
 	// da19CommissionTimeout bounds one vector (COMMISSION_TIMEOUT,
-	// TC-DA-1.9.test.ts:80 at effbe2151).
+	// TC-DA-1.9.test.ts:80 at 2fc8945be).
 	da19CommissionTimeout = time.Minute
 	revokedCertificates   = "/credentials/test/revoked-attestation-certificates"
 )

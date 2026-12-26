@@ -131,7 +131,7 @@ func (s *DoorLockServer) setUserLocked(ctx context.Context, req lockdef.SetUserR
 
 // modifyUserLocked is the Modify branch of setUserLocked: mirrors matter.js
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:293-335 at
-// effbe2151 (setUser, DataOperationType.Modify).
+// 2fc8945be (setUser, DataOperationType.Modify).
 func (s *DoorLockServer) modifyUserLocked(ctx context.Context, req lockdef.SetUserRequest, existing *store.DoorLockUser, fabricIndex datatype.FabricIndex) error {
 	userIndex := req.UserIndex
 	if existing == nil {
@@ -286,7 +286,7 @@ func (s *DoorLockServer) clearUserLocked(ctx context.Context, userIndex uint16) 
 	}
 	if s.findUser(userIndex) == nil {
 		// matter.js clears a user that does not exist without an error and
-		// without an event (DoorLockServer.ts:403-407 at effbe2151);
+		// without an event (DoorLockServer.ts:403-407 at 2fc8945be);
 		// connectedhomeip answers SUCCESS too (CodegenIntegration.cpp:627-637
 		// at 043d5633), and tells its subscribers of the removal
 		// (sendRemoteLockUserChange, CodegenIntegration.cpp:2173-2187).
@@ -457,35 +457,35 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/StructManager.ts:278-297
-// at effbe2151 (a managed property set is validated; a throw undoes the
+// at 2fc8945be (a managed property set is validated; a throw undoes the
 // set and reaches the caller) and
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-// at effbe2151 (createEnumValidator: UnknownEnumValueError, status
+// at 2fc8945be (createEnumValidator: UnknownEnumValueError, status
 // CONSTRAINT_ERROR). The state lists are
 // packages/node/src/behaviors/door-lock/DoorLockServer.ts:1547-1554 at
-// effbe2151 (State.users, State.credentials). A credential reference's
+// 2fc8945be (State.users, State.credentials). A credential reference's
 // type is
-// packages/node/src/behaviors/door-lock/LockAuth.ts:34-35 at effbe2151
+// packages/node/src/behaviors/door-lock/LockAuth.ts:34-35 at 2fc8945be
 // (CredentialRef). The user's enum fields are
-// packages/node/src/behaviors/door-lock/LockAuth.ts:55-62 at effbe2151
+// packages/node/src/behaviors/door-lock/LockAuth.ts:55-62 at 2fc8945be
 // (userStatus, userType, credentialRule). A stored credential's type is
-// packages/node/src/behaviors/door-lock/LockAuth.ts:88-89 at effbe2151
+// packages/node/src/behaviors/door-lock/LockAuth.ts:88-89 at 2fc8945be
 // (Credential). Users are stored by
-// packages/node/src/behaviors/door-lock/LockAuth.ts:173-179 at effbe2151
+// packages/node/src/behaviors/door-lock/LockAuth.ts:173-179 at 2fc8945be
 // (addUser, replaceUser). Credentials are stored by
-// packages/node/src/behaviors/door-lock/LockAuth.ts:229-238 at effbe2151
+// packages/node/src/behaviors/door-lock/LockAuth.ts:229-238 at 2fc8945be
 // (addCredential).
 //
 // matter.js refuses inside the assignment and leaves the rest of the
 // transaction to its caller: an error that leaves the act rolls back the
 // credential setCredential added before the user
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:60-65
-// at effbe2151, act: a thrown actor rejects the transaction;
-// packages/general/src/transaction/Tx.ts:399-451 at effbe2151, reject:
+// at 2fc8945be, act: a thrown actor rejects the transaction;
+// packages/general/src/transaction/Tx.ts:399-451 at 2fc8945be, reject:
 // rollback), one a local caller catches inside the act is committed with
 // the act
 // (packages/node/src/behavior/context/server/LocalActorContext.ts:84 at
-// effbe2151, resolve). Here every invoke is one commit, so a refused user
+// 2fc8945be, resolve). Here every invoke is one commit, so a refused user
 // always takes the credential added before it with it — this module's
 // transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
@@ -515,18 +515,18 @@ func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
-// at effbe2151 (createEnumValidator: definesValues, the valid ids and the
+// at 2fc8945be (createEnumValidator: definesValues, the valid ids and the
 // range members; the message's stem). The member conformance follows
 // packages/node/src/behavior/state/validation/ValueValidator.ts:137 at
-// effbe2151 (every validator wrapped by the conformance validator) and
+// 2fc8945be (every validator wrapped by the conformance validator) and
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:215-217
-// at effbe2151 (an enum's members get member validation), and
+// at 2fc8945be (an enum's members get member validation), and
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:762-862
-// at effbe2151 (addEnumMemberValidation: a Nonconformant or Disallowed
+// at 2fc8945be (addEnumMemberValidation: a Nonconformant or Disallowed
 // member is refused), with the message of
 // packages/node/src/behavior/state/validation/conformance-compiler.ts:734-746
-// at effbe2151 (disallowEnumValue) and the status of
-// packages/protocol/src/action/errors.ts:108-123 at effbe2151
+// at 2fc8945be (disallowEnumValue) and the status of
+// packages/protocol/src/action/errors.ts:108-123 at 2fc8945be
 // (EnumValueConformanceError: CONSTRAINT_ERROR).
 func (s *DoorLockServer) checkEnumValue(field string, e *spec.Enum, v uint8) error {
 	if len(e.Values) == 0 && len(e.Ranges) == 0 {

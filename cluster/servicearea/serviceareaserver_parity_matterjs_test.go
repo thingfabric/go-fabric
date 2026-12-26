@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023-2026 Project CHIP Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/service-area/ServiceAreaServerTest.ts
-// at effbe2151: a robotic vacuum cleaner whose ServiceArea starts with or
+// at 2fc8945be: a robotic vacuum cleaner whose ServiceArea starts with or
 // without EstimatedEndTime, without the Maps feature, and with supported
 // areas that pass or break #assertSupportedAreas.
 //
@@ -45,7 +45,7 @@ import (
 )
 
 // Common Area Namespace tags (packages/node/src/tags/CommonAreaNamespaceTag.ts
-// at effbe2151: Bathroom :31, Bedroom :33, Kitchen :112, LivingRoom :122).
+// at 2fc8945be: Bathroom :31, Bedroom :33, Kitchen :112, LivingRoom :122).
 const (
 	tagBathroom   uint8 = 0x06
 	tagBedroom    uint8 = 0x07
@@ -70,7 +70,7 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 	rvc, err := devicelayer.NewRoboticVacuumCleaner(context.Background(), devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
 		sadef.Declare{HostServer: srv},
 		// createNode's run mode and operational state
-		// (ServiceAreaServerTest.ts:27-49 at effbe2151), which device.New
+		// (ServiceAreaServerTest.ts:27-49 at 2fc8945be), which device.New
 		// requires.
 		rvcrundef.Declare{Initial: rvcrundef.Patch{SupportedModes: &[]rvcrundef.ModeOptionStruct{
 			{Label: "Idle", Mode: 0, ModeTags: []rvcrundef.ModeTagStruct{{Value: rvcrundef.ModeTagIdle}}},

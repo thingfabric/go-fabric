@@ -15,7 +15,7 @@ package bridge
 //     handleInitialStatusReport — an inbound CloseSession closes the
 //     session ("Closed by peer"); any other initial StatusReport is
 //     ignored with a debug log.
-//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 at effbe2151 —
+//   - packages/protocol/src/protocol/ExchangeManager.ts:767/:790-800 at 2fc8945be —
 //     gracefulClose observer ships the report on a fresh exchange.
 //   - packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:458-489
 //     — prepareRuntimeShutdown closes the sessions before the exchanges
@@ -158,7 +158,7 @@ func closeSessionStatusReportBody() []byte {
 
 // TestAttachSessionRegistry_OwnsTheRegistry: the attach gives the registry
 // everything the bridge does for its sessions. It
-// mirrors matter.js ExchangeManager.ts:767 at effbe2151 observing
+// mirrors matter.js ExchangeManager.ts:767 at 2fc8945be observing
 // session.gracefulClose at session-add time.
 func TestAttachSessionRegistry_OwnsTheRegistry(t *testing.T) {
 	t.Parallel()
@@ -219,9 +219,9 @@ func TestInboundCloseSessionStatusReport_ClosesSession(t *testing.T) {
 
 // TestSendCloseSessionReport_WireShapeMatchesMatterJS decrypts the
 // farewell datagram with the peer's half of the session and pins the
-// wire shape to matter.js SecureChannelMessenger.ts:199-204 at effbe2151 (sendCloseSession
+// wire shape to matter.js SecureChannelMessenger.ts:199-204 at 2fc8945be (sendCloseSession
 // → #sendStatusReport(Success, CloseSession, suppressAck: true)) on a
-// fresh bridge-initiated exchange (ExchangeManager.ts:790-800 at effbe2151).
+// fresh bridge-initiated exchange (ExchangeManager.ts:790-800 at 2fc8945be).
 func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -327,7 +327,7 @@ func TestSendCloseSessionReport_WireShapeMatchesMatterJS(t *testing.T) {
 // table; an unknown
 // session resolves to nil (the sender skips — best-effort like the
 // try/catch in matter.js #sendCloseSession, ExchangeManager.ts:790-800
-// at effbe2151).
+// at 2fc8945be).
 func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -367,7 +367,7 @@ func TestResolveSessionPeerAddr_FallbackChain(t *testing.T) {
 // CloseSession StatusReport to the peer BEFORE the listener goes away
 // and leave the session table empty. Mirrors matter.js's shutdown
 // ordering (prepareRuntimeShutdown closes the sessions before the
-// TransportSet, ServerNetworkRuntime.ts:458-489 at effbe2151).
+// TransportSet, ServerNetworkRuntime.ts:458-489 at 2fc8945be).
 func TestStop_DrainsSessionsGracefully(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -489,7 +489,7 @@ func TestStop_SessionCloseBudgetCapsShutdown(t *testing.T) {
 }
 
 // TestTriggerSessionReannounce_NoEventAfterStop: once the bridge stopped
-// the trigger is a no-op (ServerNetworkRuntime.ts:450-453 at effbe2151 —
+// the trigger is a no-op (ServerNetworkRuntime.ts:450-453 at 2fc8945be —
 // no re-announces during teardown).
 func TestTriggerSessionReannounce_NoEventAfterStop(t *testing.T) {
 	t.Parallel()
@@ -644,8 +644,8 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 // TestTriggerSessionReannounce_ReconnectEvent: on an advertiser with the
 // broadcast events (mdns.Responder) the session-teardown trigger is
 // matter.js's "reconnect" event for the session's fabric's operational
-// service only — packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150
-// at effbe2151, advertisementForFabric(fabric).serviceDisconnected()
+// service only — packages/protocol/src/protocol/DeviceAdvertiser.ts:138-157
+// at 2fc8945be, advertisementForFabric(fabric).serviceDisconnected()
 // (Advertiser.ts:69-75). Index 0 (no fabric) and a fabric without an
 // announced service reach nothing.
 func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
@@ -673,8 +673,8 @@ func TestTriggerSessionReannounce_ReconnectEvent(t *testing.T) {
 // secure session with a fabric starts matter.js's "retransmit" event for
 // that fabric's operational service; a session without a resolvable
 // fabric starts none (the sessions.retry observer,
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172 at
-// effbe2151, which runs at every retry). The bridge starts it once per
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:171-179 at
+// 2fc8945be, which runs at every retry). The bridge starts it once per
 // fabric and tick, however many of its sessions retransmitted.
 func TestTickOutboundReliable_RetransmitEvent(t *testing.T) {
 	t.Parallel()

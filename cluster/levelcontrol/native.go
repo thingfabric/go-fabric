@@ -102,7 +102,7 @@ var (
 // ExecuteIfOff gate reads it and the "with On/Off" commands drive it; nil
 // means the endpoint has none: every command executes and none couples
 // (matter.js `!this.agent.has(OnOffServer)`, #optionsAllowExecution and
-// #couplesOnOff, LevelControlServer.ts:862 and :834 at effbe2151). Its
+// #couplesOnOff, LevelControlServer.ts:862 and :834 at 2fc8945be). Its
 // SetOnOff is the level command's own switch, as [OnOff] says: matter.js
 // applies no OnLevel to it (#reactToOnOffChange :279-282), so the ramp
 // starts from the level the device has.
@@ -276,7 +276,7 @@ func (n *NativeSource) deliver() {
 // moveToLevelDriven is MoveToLevel as the server drives it: gated by ExecuteIfOff, the level
 // cropped to MinLevel..MaxLevel, over TransitionTime. Mirrors matter.js
 // LevelControlServer.ts:293-308 moveToLevel (gate :299-302, crop :304) and
-// moveToLevelLogic :389-406 at effbe2151 — the rate (level - current) / TransitionTime
+// moveToLevelLogic :389-406 at 2fc8945be — the rate (level - current) / TransitionTime
 // * 10 covers any distance in TransitionTime tenths, which is the duration
 // handed to the device; a null TransitionTime is at once, for the server
 // fills in OnOffTransitionTime before it hands the command over.
@@ -290,7 +290,7 @@ func (n *NativeSource) moveToLevelDriven(ctx context.Context, req lvldef.MoveToL
 
 // moveToLevelWithOnOffDriven is MoveToLevelWithOnOff as the server drives it: as MoveToLevel without
 // the gate, coupled to On/Off. Mirrors matter.js
-// LevelControlServer.ts:315-330 moveToLevelWithOnOff at effbe2151.
+// LevelControlServer.ts:315-330 moveToLevelWithOnOff at 2fc8945be.
 func (n *NativeSource) moveToLevelWithOnOffDriven(ctx context.Context, req lvldef.MoveToLevelRequest) error {
 	d := TransitionDuration(pointerOf(req.TransitionTime))
 	return n.ramp(ctx, CropLevel(req.Level, n.minLevel), func(uint8) time.Duration { return d }, true)
@@ -298,7 +298,7 @@ func (n *NativeSource) moveToLevelWithOnOffDriven(ctx context.Context, req lvlde
 
 // moveDriven is Move as the server drives it: gated by ExecuteIfOff, towards MaxLevel or
 // MinLevel at Rate per second. Mirrors matter.js LevelControlServer.ts
-// :416-427 move (gate :420-423) and moveLogic :456-473 at effbe2151.
+// :416-427 move (gate :420-423) and moveLogic :456-473 at 2fc8945be.
 func (n *NativeSource) moveDriven(ctx context.Context, req lvldef.MoveRequest) error {
 	if !n.allowsExecution(n.effective(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
@@ -308,7 +308,7 @@ func (n *NativeSource) moveDriven(ctx context.Context, req lvldef.MoveRequest) e
 
 // moveWithOnOffDriven is MoveWithOnOff as the server drives it: as Move without the gate,
 // coupled to On/Off. Mirrors matter.js LevelControlServer.ts:437-443
-// moveWithOnOff at effbe2151.
+// moveWithOnOff at 2fc8945be.
 func (n *NativeSource) moveWithOnOffDriven(ctx context.Context, req lvldef.MoveRequest) error {
 	return n.move(ctx, req, true)
 }
@@ -320,7 +320,7 @@ func (n *NativeSource) moveWithOnOffDriven(ctx context.Context, req lvldef.MoveR
 // LevelControlServer.ts:617-625). A null Rate is at once: the server fills in
 // DefaultMoveRate before it hands the command over. A zero Rate and an unknown CurrentLevel were refused by the
 // server before Options (#assertRateValue, #assertCurrentLevelKnown,
-// LevelControlServer.ts:335-344, :363-370 at effbe2151).
+// LevelControlServer.ts:335-344, :363-370 at 2fc8945be).
 func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnOff bool) error {
 	if m, ok := n.dev.(lvldef.NativeMover); ok {
 		n.cancelOff()
@@ -342,7 +342,7 @@ func (n *NativeSource) move(ctx context.Context, req lvldef.MoveRequest, withOnO
 // stepDriven is Step as the server drives it: gated by ExecuteIfOff, StepSize from the
 // current level, over TransitionTime. Mirrors matter.js
 // LevelControlServer.ts:484-501 step (gate :494-497) and stepLogic
-// :544-559 at effbe2151.
+// :544-559 at 2fc8945be.
 func (n *NativeSource) stepDriven(ctx context.Context, req lvldef.StepRequest) error {
 	if !n.allowsExecution(n.effective(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
 		return nil
@@ -352,19 +352,19 @@ func (n *NativeSource) stepDriven(ctx context.Context, req lvldef.StepRequest) e
 
 // stepWithOnOffDriven is StepWithOnOff as the server drives it: as Step without the gate,
 // coupled to On/Off. Mirrors matter.js LevelControlServer.ts:510-529
-// stepWithOnOff at effbe2151.
+// stepWithOnOff at 2fc8945be.
 func (n *NativeSource) stepWithOnOffDriven(ctx context.Context, req lvldef.StepRequest) error {
 	return n.step(ctx, req, true)
 }
 
 // step is matter.js stepLogic (LevelControlServer.ts:544-559 at
-// effbe2151): the target
+// 2fc8945be): the target
 // current ± StepSize, cropped to MinLevel..MaxLevel by the transition's
 // bounds, at the rate StepSize / TransitionTime * 10 — so a step the crop
 // shortens arrives sooner, and one the coupling moved the level for
 // covers the distance it has left. A null TransitionTime and a zero one
 // (whose rate is infinite) are at once (Transitions.ts #begin :260 at
-// effbe2151); a zero StepSize and an unknown CurrentLevel were refused by
+// 2fc8945be); a zero StepSize and an unknown CurrentLevel were refused by
 // the server before Options (#assertStepSize, #assertCurrentLevelKnown,
 // LevelControlServer.ts:350-370).
 func (n *NativeSource) step(ctx context.Context, req lvldef.StepRequest, withOnOff bool) error {
@@ -385,7 +385,7 @@ func (n *NativeSource) step(ctx context.Context, req lvldef.StepRequest, withOnO
 
 // stopDriven is Stop as the server drives it: gated by ExecuteIfOff, the ramp halts
 // where it is. Mirrors matter.js LevelControlServer.ts:561-569 stop (gate
-// :562-565) and stopLogic :585-599 at effbe2151, which cancels the
+// :562-565) and stopLogic :585-599 at 2fc8945be, which cancels the
 // transition.
 func (n *NativeSource) stopDriven(ctx context.Context, req lvldef.StopRequest) error {
 	if !n.allowsExecution(n.effective(uint8(req.OptionsMask), uint8(req.OptionsOverride))) {
@@ -395,7 +395,7 @@ func (n *NativeSource) stopDriven(ctx context.Context, req lvldef.StopRequest) e
 }
 
 // stopWithOnOffDriven is [NativeSource.stopDriven] without the gate. Mirrors
-// matter.js stopWithOnOff (LevelControlServer.ts:571-580 at effbe2151).
+// matter.js stopWithOnOff (LevelControlServer.ts:571-580 at 2fc8945be).
 func (n *NativeSource) stopWithOnOffDriven(ctx context.Context, _ lvldef.StopRequest) error {
 	return n.stop(ctx)
 }
@@ -410,13 +410,13 @@ func (n *NativeSource) stop(ctx context.Context) error {
 
 // effective is [EffectiveOptions] over the stored Options attribute
 // (matter.js LevelControlServer.ts:846-859 #calculateEffectiveOptions at
-// effbe2151).
+// 2fc8945be).
 func (n *NativeSource) effective(mask, override uint8) uint8 {
 	return EffectiveOptions(n.optionsDriven(), mask, override)
 }
 
 // allowsExecution is matter.js LevelControlServer.ts:861-863
-// #optionsAllowExecution at effbe2151: ExecuteIfOff in effect, no On/Off cluster, or
+// #optionsAllowExecution at 2fc8945be: ExecuteIfOff in effect, no On/Off cluster, or
 // the device on.
 func (n *NativeSource) allowsExecution(options uint8) bool {
 	return options&OptionExecuteIfOff != 0 || n.onOff == nil || n.onOff.OnOff()
@@ -433,7 +433,7 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 }
 
 // ramp drives the device to target, the end of matter.js's
-// LevelControlServer.transition (LevelControlServer.ts:611-645 at effbe2151)
+// LevelControlServer.transition (LevelControlServer.ts:611-645 at 2fc8945be)
 // on a device that ramps by itself. duration is asked with the level the ramp
 // starts from; a device that is there already is not ramped, unless the call
 // has to switch it.
@@ -457,7 +457,7 @@ func (n *NativeSource) currentLevel(ctx context.Context) (uint8, error) {
 // sees, so the switch-off is owed from the ramp on and settled when the level
 // is at the minimum: at once, on the device's change notification, or when the
 // ramp is due to end. A later command that replaces the ramp cancels it, as a
-// new transition stops the running one (Transitions.ts:153-154 at effbe2151).
+// new transition stops the running one (Transitions.ts:153-154 at 2fc8945be).
 func (n *NativeSource) ramp(ctx context.Context, target uint8, duration func(current uint8) time.Duration, withOnOff bool) error {
 	n.cancelOff()
 	coupled := withOnOff && n.onOff != nil
@@ -546,10 +546,10 @@ func (n *NativeSource) offAfter(ctx context.Context, d time.Duration) error {
 	if d == 0 {
 		// At once, the target is the level: matter.js writes it into state
 		// on the immediate path (Transitions.ts:274; transitionImmediately,
-		// Transitions.ts:377-380 at effbe2151) and switches off in the same
+		// Transitions.ts:377-380 at 2fc8945be) and switches off in the same
 		// transaction's preCommit once currentLevel is the minimum
 		// (#turnOffAtMinLevel, LevelControlServer.ts:744-757; preCommit,
-		// LevelControlServer.ts:820 at effbe2151), so OnOff is false when the
+		// LevelControlServer.ts:820 at 2fc8945be), so OnOff is false when the
 		// command returns. The device's later report still corrects the level;
 		// it is not waited for.
 		return n.switchOff(ctx)
@@ -562,7 +562,7 @@ func (n *NativeSource) offAfter(ctx context.Context, d time.Duration) error {
 		// When the ramp is due to end the target is the level, reported or
 		// not: matter.js's transition steps to targetValue and couples off
 		// on that commit (Transitions.ts, LevelControlServer.ts:744-757 at
-		// effbe2151).
+		// 2fc8945be).
 		p.deadline = n.clock.AfterFunc(d, func() { _ = n.pay(p) })
 	}
 	n.mu.Unlock()
@@ -608,11 +608,11 @@ func (n *NativeSource) settleOff(ctx context.Context) {
 }
 
 // settle is matter.js #coupleOnCommit's On/Off half, #turnOffAtMinLevel
-// (LevelControlServer.ts:744-757 at effbe2151): once the level is at the minimum, the
+// (LevelControlServer.ts:744-757 at 2fc8945be): once the level is at the minimum, the
 // switch-off p owes is paid — off, if the device is still on.
 func (n *NativeSource) settle(ctx context.Context, p *pendingOff) error {
 	// At or below the minimum: matter.js compares for equality
-	// (#turnOffAtMinLevel, LevelControlServer.ts:745 at effbe2151) on a
+	// (#turnOffAtMinLevel, LevelControlServer.ts:745 at 2fc8945be) on a
 	// currentLevel it cropped itself (cropValueRange(), :261-264); this is the
 	// device's own report, and a dimmer whose only knob is its level reports 0
 	// for "off", below a Lighting server's MinLevel of 1.
@@ -659,7 +659,7 @@ const maxTransitionTenths = 0xFFFE
 // cropped to minLevel..[LevelMax]. Mirrors matter.js LevelControlServer.ts
 // :551 and :558 stepLogic (`this.currentLevel + stepSize * direction`)
 // with the transition's bounds minLevel..maxLevel (:190-200, applied by
-// Transitions.ts:265-270 and :886-898 at effbe2151). minLevel is
+// Transitions.ts:265-270 and :886-898 at 2fc8945be). minLevel is
 // [LightingLevelMin] under the Lighting feature and [LevelMin] otherwise (:89-92).
 func StepLevel(current, mode, size, minLevel uint8) uint8 {
 	v := int(current) - int(size)
@@ -678,7 +678,7 @@ func CropLevel(level, minLevel uint8) uint8 { return min(max(level, minLevel), l
 // duration; a null or zero one is at once. Mirrors matter.js
 // LevelControlServer.ts:395-402 moveToLevelLogic (a falsy transition time
 // sets no rate, which Transitions.ts:260 applies at once) and the tenths
-// of transitionTimeOf (LevelControlServer.ts:994-996), at effbe2151.
+// of transitionTimeOf (LevelControlServer.ts:994-996), at 2fc8945be.
 func TransitionDuration(tenths *uint16) time.Duration {
 	if tenths == nil {
 		return 0
@@ -690,7 +690,7 @@ func TransitionDuration(tenths *uint16) time.Duration {
 // rate units per second takes over distance: Math.round(distance * 10 /
 // rate), capped at 0xFFFE; a zero rate is at once (0). Mirrors matter.js
 // Transitions.ts:628 (`distanceLeft / changePerMs`) in tenths
-// (:911-913 #externalTimeOf, Math.round), and :260 for the zero rate, at effbe2151.
+// (:911-913 #externalTimeOf, Math.round), and :260 for the zero rate, at 2fc8945be.
 func MoveTransition(distance, rate uint8) uint16 {
 	if rate == 0 {
 		return 0

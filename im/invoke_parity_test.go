@@ -90,8 +90,8 @@ func TestInvokeParity_HandlerEncodeSimpleStatusCode(t *testing.T) {
 // TestInvokeParity_HandlerNotExistCommand: a dispatcher that answers
 // UnsupportedCommand yields CommandStatusIB(UnsupportedCommand), the status
 // matter.js gives a missing command
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:269-271 at
-// effbe2151, `Status.UnsupportedCommand`). The path is the one of chip
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:275-277 at
+// 2fc8945be, `Status.UnsupportedCommand`). The path is the one of chip
 // src/app/tests/TestCommandInteraction.cpp:1579
 // (TestCommandHandler_WithOnInvokeReceivedNotExistCommand); chip's case
 // expects Status::InvalidAction for the whole message and no response.

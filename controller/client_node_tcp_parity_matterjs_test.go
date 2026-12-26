@@ -4,7 +4,7 @@
 package controller_test
 
 // A port of matter.js packages/node/test/node/ClientNodeTcpTest.ts at
-// effbe2151: the TCP roles of controller and device, the transport
+// 2fc8945be: the TCP roles of controller and device, the transport
 // preference, commissioning and default traffic over UDP, the soft TCP
 // preference, the session-parameter gate and the tcp-unsupported flag, on
 // a loopback site (TCP runs over kernel sockets). The gate cases that set
@@ -251,7 +251,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 		t.Run("subscribes and receives updates over UDP when TCP is enabled but not preferred", func(t *testing.T) {
 			t.Parallel()
 			tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: both, TransportPreference: route.TransportUDP}, true)
-			// subscribedPeer (ClientNodeTcpTest.ts:278 at effbe2151): the
+			// subscribedPeer (ClientNodeTcpTest.ts:278 at 2fc8945be): the
 			// node's default subscription is up first — it replaces the peer's
 			// other subscriptions when it starts.
 			wctx, wcancel := context.WithTimeout(context.Background(), 2*time.Minute)
@@ -375,7 +375,7 @@ func TestClientNodeTcpParity(t *testing.T) {
 // TestLargeMessageReadOverTCP: a large-message read (largeMessage,
 // ClientRequest.ts:84-101) establishes a TCP session and is answered on it —
 // the end-to-end path matter.js's mock cannot run (ClientNodeTcpTest.ts:32-33
-// at effbe2151).
+// at 2fc8945be).
 func TestLargeMessageReadOverTCP(t *testing.T) {
 	t.Parallel()
 	tp := newTCPPair(t, fabrictest.ControllerOptions{TCP: controller.TCPConfig{Outgoing: true}}, true)

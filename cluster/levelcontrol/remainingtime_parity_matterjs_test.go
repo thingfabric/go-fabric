@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/RemainingTimeTest.ts
-// at effbe2151: RemainingTime part-way through a managed transition and
+// at 2fc8945be: RemainingTime part-way through a managed transition and
 // after it completed, and with an application-supplied initial
 // RemainingTime of 0. The two cases of a stop without an application-stated
 // time are ported in cluster/transition (TestCancelReportsZero).

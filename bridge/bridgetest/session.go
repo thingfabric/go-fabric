@@ -77,7 +77,7 @@ func (s *Session) Close() {
 // lost to its peer while its close waits for a last exchange. It is the
 // rule matter.js applies in choosing a session for a peer: one closing or
 // peer-lost is skipped (packages/protocol/src/peer/Peer.ts:578-580 at
-// effbe2151).
+// 2fc8945be).
 func (s *Session) closed() bool { return s.s.IsClosing() || s.s.IsPeerLost() }
 
 // failure maps an error of client/interaction onto this package's:
@@ -129,7 +129,7 @@ type Subscription struct {
 // PASE session has the same peer, one without a fabric, so a subscription on
 // one closes the subscriptions of the others, as in matter.js
 // (packages/protocol/src/action/client/ClientInteraction.ts:1044-1057 at
-// effbe2151, subscribe without keepSubscriptions).
+// 2fc8945be, subscribe without keepSubscriptions).
 func (s *Session) Subscribe(ctx context.Context, minInterval, maxInterval uint16, paths ...im.ConcreteAttributePath) (*Subscription, error) {
 	if s.closed() {
 		return nil, ErrSessionClosed

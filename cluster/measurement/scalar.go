@@ -64,7 +64,7 @@ func (r *readOnly) MatterDescribe() contract.ClusterDescription {
 // MaxMeasuredValue, with Tolerance 0. matter.js adds nothing to the
 // generated behavior of these clusters (packages/node/src/behaviors/
 // flow-measurement/FlowMeasurementServer.ts and its siblings at
-// effbe2151): every attribute is host state. Nothing is cached here; the
+// 2fc8945be): every attribute is host state. Nothing is cached here; the
 // source is asked on every read.
 //
 // It keeps no [contract.DataVersionTracker], as no server of this package
@@ -177,7 +177,7 @@ func boundedUint16(v float64, lo, hi uint16) uint16 {
 // Pressure: 0 hPa, the vacuum, rather than int16's bottom, which misleads
 // a strict controller; 32766, within MaxMeasuredValue's
 // "minMeasuredValue + 1 to 32767" (matter.js
-// pressure-measurement.element.ts:31-33 at effbe2151). chip holds the
+// pressure-measurement.element.ts:31-33 at 2fc8945be). chip holds the
 // minimum to 32766 (PressureMeasurementCluster.cpp:26 at 043d5633).
 const (
 	temperatureMin int16  = -27315
@@ -287,7 +287,7 @@ func NewIlluminance(cfg IlluminanceConfig) (*IlluminanceServer, error) {
 //
 // The value is held to the range the server advertises: MeasuredValue is
 // "minMeasuredValue to maxMeasuredValue" (pressure-measurement.element.ts
-// :24-25 at effbe2151), and a value below it used to reach the wire —
+// :24-25 at 2fc8945be), and a value below it used to reach the wire —
 // -32768 is a nullable int16's null. Typical atmospheric pressure
 // (950-1050 hPa) maps to 950-1050 wire units.
 type PressureServer struct{ scalarServer }

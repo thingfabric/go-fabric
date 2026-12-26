@@ -114,7 +114,7 @@ type RootClusters struct {
 // which the requestor reports as VersionApplied (mattercore.OTAUpdateApplied)
 // — else the configured one ([Config].BootReason). matter.js leaves the
 // value to the application after an update
-// (OtaSoftwareUpdateRequestorServer.ts:155-157 at effbe2151); the node has
+// (OtaSoftwareUpdateRequestorServer.ts:155-157 at 2fc8945be); the node has
 // the record and states it. A record that cannot be read is logged and
 // leaves the configured value.
 func startBootReason(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer) gendiagdef.BootReasonEnum {
@@ -458,7 +458,7 @@ func withAttestation(cfg *Config, opcredsCfg *mattercore.OpcredsConfig) error {
 // the product description, as resolveAttestation holds the one
 // AttestationFromFiles loads: matter.js validates every certification against the product,
 // whether configured or supplied by a function (DeviceCertification.ts:45,
-// :76-77 at effbe2151). A nil chain is the test chain built for the
+// :76-77 at 2fc8945be). A nil chain is the test chain built for the
 // product, and a product description without ids checks nothing.
 func checkProduct(cfg *Config, chain *attestation.Chain) error {
 	pd := cfg.ProductDescription
@@ -776,7 +776,7 @@ func (d rootDeps) networkCommissioning(cfg *Config, r *RootClusters) (contract.C
 // (wiring.go:119-129 at b4ea1f96^). NetworkInterfaces types every entry
 // with the root's network — matter.js's fallback for an interface the
 // platform gives no type (GeneralDiagnosticsServer.ts:527, :477-494 at
-// effbe2151), which every entry takes here because the module has no
+// 2fc8945be), which every entry takes here because the module has no
 // platform mapping; matter.js's Node.js platform types every interface
 // Ethernet unless configured (cluster/core enumerateNetworkInterfaces) —
 // and calls the interfaces the node's own advertiser is restricted to the

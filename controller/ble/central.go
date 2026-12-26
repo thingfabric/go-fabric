@@ -35,7 +35,7 @@ type Central interface {
 	// after a failure, unless the error is marked with [NotRetried]: for the
 	// central's own time-outs, a peripheral without C1 and C2, and one that
 	// is connected or being connected already (NobleBleChannel.ts:166-179,
-	// NobleBleChannel.ts:203-232, NobleBleChannel.ts:437-440 at effbe2151).
+	// NobleBleChannel.ts:203-232, NobleBleChannel.ts:437-440 at 2fc8945be).
 	Connect(ctx context.Context, p Peripheral) (Connection, error)
 }
 
@@ -57,7 +57,7 @@ type ListeningClock interface {
 // MTUExchange is a [Connection] whose platform reports the ATT_MTU
 // exchange after the connection opens — noble leaves the MTU unknown
 // until its "mtu" event (matter.js NobleBleChannel.ts:522-528 at
-// effbe2151). ATTMTUExchanged is closed once the exchange landed and
+// 2fc8945be). ATTMTUExchanged is closed once the exchange landed and
 // [Connection.ATTMTU] reports it; [Dial] waits for it up to
 // [ATTMTUSettleTimeout] instead of sizing the BTP segment at the minimum.
 // A Connection without it that reports 0 gets the minimum at once.

@@ -25,8 +25,8 @@ import (
 // answered CONSTRAINT_ERROR: matter.js's ConformanceError,
 // EnumValueConformanceError and UnknownEnumValueError all carry
 // Status.ConstraintError (packages/protocol/src/action/errors.ts:99-123 at
-// effbe2151; UnknownEnumValueError is
-// packages/protocol/src/action/errors.ts:99-103 at effbe2151).
+// 2fc8945be; UnknownEnumValueError is
+// packages/protocol/src/action/errors.ts:99-103 at 2fc8945be).
 var (
 	// ErrConformance: a field the conformance requires is absent, one it
 	// does not allow is present, or a choice group holds too few or too
@@ -122,7 +122,7 @@ type confRecord struct {
 // is prepared or kept between two values.
 //
 // The outcomes mirror matter.js packages/node/src/behavior/state/validation/
-// conformance-compiler.ts:86-756 and conformance-util.ts at effbe2151, which
+// conformance-compiler.ts:86-756 and conformance-util.ts at 2fc8945be, which
 // compiles an expression once per schema: conditions on features and the
 // revision are decided by the definition, every other name by the record.
 type conformanceJudge struct {
@@ -215,7 +215,7 @@ func (j *conformanceJudge) valueOf(name string) judgement {
 	if j.members != nil {
 		// matter.js finds the member by its camelized name
 		// (conformance-compiler.ts:690, packages/model/src/models/ValueModel.ts:233-238
-		// at effbe2151): "TwoDCARTZone" is the member "TwoDcartZone".
+		// at 2fc8945be): "TwoDCARTZone" is the member "TwoDcartZone".
 		for n := range j.members.Values {
 			if m := &j.members.Values[n]; sameName(m.Name, name) {
 				return value(m.Value, true)
@@ -382,7 +382,7 @@ func (j *conformanceJudge) otherwise(terms []schema.Conformance) judgement {
 // sets ([Elements.CheckValue], [Elements.CheckSet], a [Server]'s initial
 // values) is held to it, a controller's write ([Elements.ValidateWrite])
 // is not. matter.js draws the same line by who acts: hasLocalActor
-// (state/validation/ValueValidator.ts:289-304 at effbe2151).
+// (state/validation/ValueValidator.ts:289-304 at 2fc8945be).
 //
 // written marks a controller's written value ([CheckWrite]): the
 // FabricIndex field of its structs is the accessing fabric's, assigned
@@ -392,7 +392,7 @@ func (j *conformanceJudge) otherwise(terms []schema.Conformance) judgement {
 // first ([nameScope.reject]); nil stops at the first. Only the request
 // gate collects ([Elements.admitRequest]). Mirrors matter.js
 // packages/node/src/behavior/state/validation/location.ts:64-80 at
-// effbe2151 (ValidationLocation.errors, ValidationLocation.reject).
+// 2fc8945be (ValidationLocation.errors, ValidationLocation.reject).
 type nameScope struct {
 	written     bool
 	peers       Siblings
@@ -540,7 +540,7 @@ func literalOf(text string) confValue {
 // value own, may and must be there, and, for an enum, whether its
 // conformance allows the member own names. A relaxed field
 // ([spec.Field.Relaxed]) has no member check: matter.js switches a field's
-// whole validation off (conformance.ts:36-40 at effbe2151).
+// whole validation off (conformance.ts:36-40 at 2fc8945be).
 func (i *Elements) checkFieldPresence(where string, f *spec.Field, own confValue, rec *confRecord) error {
 	j := conformanceJudge{elements: i, record: rec, own: own}
 	v := j.read(f.Conformance)
@@ -561,7 +561,7 @@ func (i *Elements) checkFieldPresence(where string, f *spec.Field, own confValue
 // it no room beside the record. A value without a member passes: the
 // check of the datatype refuses it ([ErrUnknownEnumValue],
 // [Elements.checkValueIn]). Mirrors matter.js conformance-compiler.ts:762-862
-// at effbe2151.
+// at 2fc8945be.
 func (i *Elements) checkEnumMember(where string, f *spec.Field, own any, rec *confRecord) error {
 	n, ok := numberOf(own)
 	if !ok || n < 0 {
@@ -603,7 +603,7 @@ func (i *Elements) checkFieldConformance(where string, s *spec.Struct, rv reflec
 // collects them.
 //
 // The order is matter.js's (packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
-// at effbe2151). It throws the error of a choice group, so its first failing
+// at 2fc8945be). It throws the error of a choice group, so its first failing
 // group ends the struct's check even where errors are collected; a
 // collecting scope here gets every group's. The status is the same, since
 // the first error decides it.
@@ -650,7 +650,7 @@ func (i *Elements) checkFields(where string, s *spec.Struct, rv reflect.Value, s
 //
 // Mirrors matter.js packages/node/src/behavior/state/validation/ValueValidator.ts:162-185
 // (enum values) and packages/node/src/behavior/state/validation/ValueValidator.ts:375-453
-// (struct members) at effbe2151.
+// (struct members) at 2fc8945be.
 func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peers Siblings) error {
 	a := i.def.Attribute(attrID)
 	if a == nil || value == nil {
@@ -667,14 +667,14 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // the response does not have is an attribute's. No response — nil, or a nil
 // pointer — is one without fields. Mirrors matter.js
 // packages/node/src/node/integration/ProtocolService.ts:603-624 and
-// packages/node/src/node/integration/ProtocolService.ts:700-726 at effbe2151.
+// packages/node/src/node/integration/ProtocolService.ts:700-726 at 2fc8945be.
 //
 // The fields' types, constraints and enum values, and the structs nested in
 // the response, are not judged: the module's servers answer what matter.js's
 // behaviors answer, and the response schema refuses some of it — DoorLock
 // echoes an index out of range (packages/node/src/behaviors/door-lock/DoorLockServer.ts:704-707)
 // and puts a cluster status code into the global status enum
-// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:441, at effbe2151). A
+// (packages/node/src/behaviors/door-lock/DoorLockServer.ts:441, at 2fc8945be). A
 // payload in neither the definition's generated form nor a declared one
 // ([payloadValue]) is not judged.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {

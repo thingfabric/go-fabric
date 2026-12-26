@@ -271,7 +271,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 }
 
 // TestParityMatterJS_Thermostat_StartupReconciliation mirrors matter.js
-// effbe2151 packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
+// 2fc8945be packages/node/test/behaviors/thermostat/ThermostatBehaviorTest.ts
 // "startup reconciliation" (:84-169) over ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints): New repairs a configuration that violates
 // the setpoint rules, preferring the heating side, and refuses one it

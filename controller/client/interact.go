@@ -34,7 +34,7 @@ var (
 )
 
 // Read reads from the peer and applies the report to the image —
-// ClientNodeInteraction.read (ClientNodeInteraction.ts:80-99 at effbe2151):
+// ClientNodeInteraction.read (ClientNodeInteraction.ts:80-99 at 2fc8945be):
 // unless IncludeKnownVersions (:92-94), and when the read has the fabric
 // filter of the cached data (injectVersionFilters,
 // ClientStructure.ts:302-304), the cached versions go along as filters,
@@ -62,7 +62,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 		r.DataVersionFilters = n.s.withKnownVersions(sc, r.DataVersionFilters, true)
 	}
 	// The versions of the answer count for this epoch only
-	// (ClientStructure.ts:349-355 at effbe2151).
+	// (ClientStructure.ts:349-355 at 2fc8945be).
 	in := n.s.epoch
 	n.mu.RUnlock()
 	ia, err := n.interaction()
@@ -88,7 +88,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 // a reused request does not carry the network along after a SIT⇄LIT flip.
 // Mirrors matter.js ClientNodeInteraction.#awaitModeIcdRouting
 // (packages/node/src/node/client/ClientNodeInteraction.ts:321-324 at
-// effbe2151). An invoke takes routeInvoke instead.
+// 2fc8945be). An invoke takes routeInvoke instead.
 func (n *Node) routeICD(r *interaction.ClientRequest) {
 	if n.icd == nil || r.Network != "" {
 		return
@@ -109,7 +109,7 @@ func (n *Node) holdICD(ctx context.Context) error {
 	return n.icd.hold(ctx)
 }
 
-// noteICDActive records the peer's answer (NodeSession.ts:367-372).
+// noteICDActive records the peer's answer (NodeSession.ts:374-379).
 func (n *Node) noteICDActive() {
 	if n.icd != nil {
 		n.icd.noteActive()
@@ -117,7 +117,7 @@ func (n *Node) noteICDActive() {
 }
 
 // Subscribe subscribes through the node — ClientNodeInteraction.subscribe
-// (ClientNodeInteraction.ts:119-182 at effbe2151): the cached versions go
+// (ClientNodeInteraction.ts:119-182 at 2fc8945be): the cached versions go
 // along as filters (:123-124, :136, no changes-omitted refresh), as for a
 // read none for a cluster the caller filters and none with the other
 // fabric filter than the cache's ([structure.withKnownVersions]); the
@@ -135,7 +135,7 @@ func (n *Node) noteICDActive() {
 // versions, and its reports are applied by the scope of the request that
 // produced them. Mirrors matter.js
 // packages/node/src/node/client/ClientNodeInteraction.ts:119-182 at
-// effbe2151 (callerRefresh :125, sent :129-132, refreshRequest :162-168).
+// 2fc8945be (callerRefresh :125, sent :129-132, refreshRequest :162-168).
 // With IncludeKnownVersions no version goes along, in the first request
 // nor in a re-subscription's (withKnownVersions, :123-124).
 //
@@ -158,7 +158,7 @@ func (n *Node) subscribe(ctx context.Context, sr SubscribeRequest, emitEvents fu
 	callerFilters := slices.Clone(req.DataVersionFilters)
 	// sentMu guards sent and sentIn, the scope and the cache epoch the next
 	// report is applied by, which a re-subscription's RefreshRequest
-	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at effbe2151).
+	// replaces (ClientNodeInteraction.ts:128-132, :162-168 at 2fc8945be).
 	var sentMu sync.Mutex
 	sent := newScope(req.Attributes, req.NoFabricFilter)
 	r := req
@@ -245,7 +245,7 @@ func (peerRequests) removeFabric(ctx context.Context, n *Node, fabricIndex datat
 // cases, as with ErrNotCommissioned, the request was never sent.
 
 // Write writes to the peer — ClientNodeInteraction.write
-// (ClientNodeInteraction.ts:188-199 at effbe2151). The image changes when the peer
+// (ClientNodeInteraction.ts:188-199 at 2fc8945be). The image changes when the peer
 // reports the new value, not through the write (matter.js's RemoteWriter
 // settles the values the peer accepts in the cache, and a declined
 // attribute rolls the transaction back, RemoteWriteParticipant.ts:59-110;
@@ -272,7 +272,7 @@ func (n *Node) Write(ctx context.Context, writes []WriteRequest, opts WriteOptio
 // icdLit routing a read or write takes. Mirrors matter.js
 // ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts:213-216 at
-// effbe2151: `if (request.network === undefined) request = { ...request,
+// 2fc8945be: `if (request.network === undefined) request = { ...request,
 // network: "unlimited" }`), where #awaitModeIcdRouting is applied to read
 // (:81-84) and write (:189-192) only. A caller that named a network keeps
 // it. Applied to the caller's copy.
@@ -284,7 +284,7 @@ func routeInvoke(r *interaction.ClientRequest) {
 
 // Invoke invokes the command req names on endpoint ep of the peer —
 // ClientNodeInteraction.invoke (ClientNodeInteraction.ts:212-225 at
-// effbe2151). req is a generated <Command>Request or a
+// 2fc8945be). req is a generated <Command>Request or a
 // [spec.CustomRequest]; the path is derived from ep and req
 // ([interaction.Interaction.Invoke]).
 func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts InvokeOptions) (Result, error) {
@@ -312,7 +312,7 @@ func (n *Node) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.
 // go in batches of the peer's [Node.MaxPathsPerInvoke], each batch on an
 // exchange of its own, in parallel — matter.js ClientInteraction.invoke
 // with #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:676-747
-// at effbe2151) behind ClientNodeInteraction.invoke
+// at 2fc8945be) behind ClientNodeInteraction.invoke
 // (packages/node/src/node/client/ClientNodeInteraction.ts). A batch's
 // exchange failure is the error and the Err of each of its commands'
 // Results; the Results of the other batches stand.
@@ -344,9 +344,9 @@ func (n *Node) InvokeBatch(ctx context.Context, cmds []CommandRequest, opts Invo
 // InvokeRequest: the MaxPathsPerInvoke of its session parameters, 1 when
 // it reported none or the node has no peer — matter.js
 // PeerExchangeProvider.maxPathsPerInvoke
-// (packages/protocol/src/peer/PeerExchangeProvider.ts:31-33 at effbe2151)
+// (packages/protocol/src/peer/PeerExchangeProvider.ts:31-33 at 2fc8945be)
 // and ClientInteraction's fallback of 1 (ClientInteraction.ts:731 at
-// effbe2151).
+// 2fc8945be).
 func (n *Node) MaxPathsPerInvoke() int {
 	p := n.peer()
 	if p == nil {

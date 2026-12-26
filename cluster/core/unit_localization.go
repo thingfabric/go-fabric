@@ -36,7 +36,7 @@ type UnitLocalizationConfig struct {
 // TemperatureUnit feature.
 //
 // Mirrors matter.js packages/node/src/behaviors/unit-localization/
-// UnitLocalizationServer.ts at effbe2151: the behavior
+// UnitLocalizationServer.ts at 2fc8945be: the behavior
 // .with("TemperatureUnit") (:16); initialize (:17-38) seeds
 // SupportedTemperatureUnits with [Celsius, Fahrenheit] when it is empty or
 // unset (:18-23), keeps a TemperatureUnit that is set and supported
@@ -52,9 +52,9 @@ type UnitLocalizationConfig struct {
 // A written TemperatureUnit that SupportedTemperatureUnits does not hold
 // is CONSTRAINT_ERROR: the model constraint is "in
 // supportedTemperatureUnits" (matter.js packages/model/src/standard/
-// elements/unit-localization.element.ts:24-27 at effbe2151), enforced by
+// elements/unit-localization.element.ts:24-27 at 2fc8945be), enforced by
 // matter.js's validator (packages/node/src/behavior/state/validation/
-// constraint.ts:157-168 at effbe2151) and by the generated runtime before
+// constraint.ts:157-168 at 2fc8945be) and by the generated runtime before
 // the sink sees the value (specserver.Elements.ValidateWrite).
 func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error) {
 	supported := slices.Clone(cfg.SupportedTemperatureUnits)
@@ -62,8 +62,8 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 		supported = []unitdef.TempUnitEnum{unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit}
 	}
 	// Each unit once, as the model's text for the attribute has it (matter.js unit-localization.resource.ts:43-45
-	// at effbe2151); neither matter.js's constraint ("2 to 3",
-	// unit-localization.element.ts:29-35 at effbe2151) nor connectedhomeip
+	// at 2fc8945be); neither matter.js's constraint ("2 to 3",
+	// unit-localization.element.ts:29-35 at 2fc8945be) nor connectedhomeip
 	// (UnitLocalizationCluster.cpp:52-66 at 043d5633, the size alone)
 	// checks it.
 	if sorted := slices.Sorted(slices.Values(supported)); len(slices.Compact(sorted)) != len(supported) {

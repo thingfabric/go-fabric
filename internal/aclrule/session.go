@@ -36,7 +36,7 @@ type Session struct {
 //
 // matter.js refuses a node subject without a fabric
 // (packages/protocol/src/interaction/FabricAccessControl.ts:337-341 at
-// effbe2151), and connectedhomeip leaves such a descriptor at kNone
+// 2fc8945be), and connectedhomeip leaves such a descriptor at kNone
 // (src/access/SubjectDescriptor.h:35-36 at 043d5633). A peer node id of 0 is
 // matter.js's PASE branch (FabricAccessControl.ts:320-327), which the session's
 // auth mode answers here; refusing it on a session that is not PASE is this

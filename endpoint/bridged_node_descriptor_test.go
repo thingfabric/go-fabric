@@ -18,7 +18,7 @@ import (
 // spec carries no FriendlyName (a device.Options without Name) serves its
 // Descriptor and a BridgedDeviceBasicInformation without NodeLabel, which
 // the host did not state. matter.js's model has NodeLabel optional there
-// (NodeLabel, bridged-device-basic-information.element.ts:30 at effbe2151).
+// (NodeLabel, bridged-device-basic-information.element.ts:30 at 2fc8945be).
 // It fails when an endpoint without a name loses its Descriptor.
 func TestBridgedEndpointWithoutNameServesDescriptor(t *testing.T) {
 	t.Parallel()

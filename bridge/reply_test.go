@@ -633,7 +633,7 @@ func bigOctets(endpoint datatype.EndpointNumber, n int) im.AttributeReport {
 }
 
 // TestChunkReportData_SplitsOversizedList pins the list chunking of matter.js
-// (chunkAttributePayload, AttributeDataEncoder.ts:167 at effbe2151) and
+// (chunkAttributePayload, AttributeDataEncoder.ts:167 at 2fc8945be) and
 // connectedhomeip (EncodeList, src/app/AttributeValueEncoder.h:216 at
 // 043d5633): a list too large for one chunk travels as a REPLACE-ALL with the
 // leading members followed by ListIndex=null appends, every chunk within
@@ -914,7 +914,7 @@ func TestDefaultAttrWriter_AccessControlExtensionStruct_EmptyList(t *testing.T) 
 // that a populated AccessControl.Extension list round-trips its Data
 // (context tag 1) and FabricIndex (context tag 254) fields — the shape
 // matter.js declares (AccessControlExtensionStruct,
-// access-control.element.ts:205-207 at effbe2151).
+// access-control.element.ts:205-207 at 2fc8945be).
 func TestDefaultAttrWriter_AccessControlExtensionStruct_PopulatedList(t *testing.T) {
 	t.Parallel()
 	entries := []acldef.AccessControlExtensionStruct{

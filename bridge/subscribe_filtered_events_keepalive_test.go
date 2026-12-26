@@ -9,7 +9,7 @@ package bridge
 // changes are all filtered does: one rule. The keep-alive follows a send
 // interval after it.
 //
-// matter.js at effbe2151 sends a DataReport in that pass, an empty one:
+// matter.js at 2fc8945be sends a DataReport in that pass, an empty one:
 // #sendUpdateMessage takes the data branch whenever an attribute filter or
 // an event number is outstanding
 // (packages/node/src/node/server/ServerSubscription.ts:947, :959-974),

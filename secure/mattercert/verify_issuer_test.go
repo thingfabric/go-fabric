@@ -15,7 +15,7 @@ import (
 
 // TestVerifyBindsTheICACIssuerToTheRoot: an ICAC the root signed but whose
 // issuer names another matter-rcac-id is refused once the root
-// certificate is known, as matter.js Icac.ts:110-117 at effbe2151 refuses
+// certificate is known, as matter.js Icac.ts:110-117 at 2fc8945be refuses
 // it. A verifier that holds the root's public key alone cannot compare.
 func TestVerifyBindsTheICACIssuerToTheRoot(t *testing.T) {
 	t.Parallel()

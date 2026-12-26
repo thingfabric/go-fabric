@@ -46,7 +46,7 @@ var ErrUnbalanced = errors.New("spec: TLV container not closed")
 // ErrArrayElementTag is returned for an array that holds an element with a
 // tag: the elements of a TLV array are anonymous. Both references refuse
 // such an array when they read it — matter.js packages/types/src/tlv/
-// TlvArray.ts:77-78 at effbe2151 ("Array element tags should be
+// TlvArray.ts:84-85 at 2fc8945be ("Array element tags should be
 // anonymous."), connectedhomeip src/lib/core/TLVReader.cpp:865-867 at
 // 043d5633 (CHIP_ERROR_INVALID_TLV_TAG).
 var ErrArrayElementTag = errors.New("spec: TLV array element with a tag")
@@ -103,7 +103,7 @@ func ReadElement(dec *tlv.Decoder) (Node, error) {
 // a structure belongs, a TLV list where an array belongs. A write path
 // tells it apart from a value of the right type that fails its constraint
 // with errors.Is: matter.js throws UnexpectedDataError for it, not a
-// status error (TlvNumber.ts:124-131, TlvObject.ts:205-207 at effbe2151).
+// status error (TlvNumber.ts:124-131, TlvObject.ts:205-207 at 2fc8945be).
 var ErrWrongType = errors.New("spec: value of another type than its field's")
 
 // FieldError rejects a payload with an IM status. The payload's container
@@ -238,7 +238,7 @@ func DecodeString(n Node) (string, error) { return DecodeStringIn(0, math.MaxInt
 
 // DecodeStringIn decodes a UTF-8 string whose length in UTF-8 bytes
 // ([StringLength]) lies in lo..hi, as matter.js's TlvString bounds it
-// (packages/types/src/tlv/TlvString.ts:92-100 at effbe2151, #4995).
+// (packages/types/src/tlv/TlvString.ts:92-100 at 2fc8945be, #4995).
 func DecodeStringIn(lo, hi int) Decoder[string] {
 	return func(n Node) (string, error) {
 		if n.El.Type < tlv.TypeUTF8Str1 || n.El.Type > tlv.TypeUTF8Str8 {
@@ -249,7 +249,7 @@ func DecodeStringIn(lo, hi int) Decoder[string] {
 		}
 		// A string the decoder cut at an IS1 is bounded by the length it
 		// arrived with first, in bytes, as matter.js TlvString.ts:69-77 at
-		// effbe2151 checks `byteLengthOf(value) > maxLength` before it slices.
+		// 2fc8945be checks `byteLengthOf(value) > maxLength` before it slices.
 		if int64(n.El.RawLength) > int64(hi) {
 			return "", outOfRange("string length %d bytes before its IS1 exceeds %d", n.El.RawLength, hi)
 		}
@@ -294,7 +294,7 @@ func DecodeListIn[T any](entry Decoder[T], lo, hi int) Decoder[[]T] {
 	return func(n Node) ([]T, error) {
 		// A list is a TLV array: a TLV list (0x17) is another type, as
 		// matter.js's TlvArray refuses every type but an array
-		// (packages/types/src/tlv/TlvArray.ts:73-74 at effbe2151).
+		// (packages/types/src/tlv/TlvArray.ts:80-81 at 2fc8945be).
 		if n.El.Type != tlv.TypeArray {
 			return nil, wrongType("value is not a list (type 0x%02X)", n.El.Type)
 		}
@@ -409,8 +409,8 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 // Mirrors matter.js, whose struct encoder leaves the field out by its id for
 // every written attribute (forWriteInteraction,
 // packages/types/src/tlv/TlvObject.ts:123-127, which encodeAsChunkedArray,
-// packages/protocol/src/action/request/Write.ts:174, and encodeTlv, :192, are
-// given at effbe2151).
+// packages/protocol/src/action/request/Write.ts:181, and encodeTlv, :199, are
+// given at 2fc8945be).
 //
 // A value whose EncodeTLV writes no element, or more than one, is
 // [im.ErrUnencodableValue] and nothing is written, so a write never sends
@@ -418,7 +418,7 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 // the error names, and a character string that holds U+001F (IS1), which the
 // device would end there, or that was read cut at one. matter.js refuses that
 // character, its INFORMATION_SEPARATOR_1, in the schema's validate
-// (packages/types/src/tlv/TlvString.ts:88-91 at effbe2151), which its command
+// (packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be), which its command
 // builder and its legacy attribute client run; its Write() request builder
 // encodes without validating (BD-Matter-ClientWriteRefusesIS1).
 func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
@@ -611,7 +611,7 @@ func RequireFabricIndex(entry Node) error {
 // mandatory field that is absent rejected. A field whose tag occurs twice
 // is decoded twice and the last one wins, as matter.js's TlvObject decodes
 // it (a repeat throws only with preserveDataOrdering,
-// packages/types/src/tlv/TlvObject.ts:229-232 at effbe2151).
+// packages/types/src/tlv/TlvObject.ts:229-232 at 2fc8945be).
 func DecodeFields(n Node, what string, fields ...FieldSpec) error {
 	if n.El.Type != tlv.TypeStructure {
 		return wrongType("%s: payload is not a structure (type 0x%02X)", what, n.El.Type)

@@ -17,7 +17,7 @@ import (
 // What a [Sender] can carry of the Interaction Model: Invoke and Write,
 // without an endpoint and without an answer. The rest needs one node to
 // answer, and matter.js ClientGroupInteraction refuses it
-// (packages/node/src/node/client/ClientGroupInteraction.ts at effbe2151).
+// (packages/node/src/node/client/ClientGroupInteraction.ts at 2fc8945be).
 
 // RequestOptions configures [Sender.Invoke] and [Sender.Write].
 type RequestOptions struct {
@@ -28,7 +28,7 @@ type RequestOptions struct {
 	// DisableListChunking writes a list value as one AttributeDataIB; by
 	// default a group write lists a list value REPLACE-ALL with the empty
 	// list and one append per element, as a unicast write does (matter.js
-	// Write.ts chunkLists = true, :67, :162-184 at effbe2151).
+	// Write.ts chunkLists = true, :74, :169-191 at 2fc8945be).
 	DisableListChunking bool
 	// OmitFalseFlags leaves the false TimedRequest out of the request (the
 	// SuppressResponse a group request carries is true and stays). Without
@@ -36,7 +36,7 @@ type RequestOptions struct {
 	// unknown ([im.RequestFlagsForSending] with group set). Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// effbe2151), which a group request carries through ClientInteraction
+	// 2fc8945be), which a group request carries through ClientInteraction
 	// (ClientGroupInteraction.ts:79) to the same rule
 	// (InteractionMessenger.ts:1647-1651).
 	OmitFalseFlags bool
@@ -78,7 +78,7 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 
 // logInvoke logs a group invoke as it leaves, naming the group and the
 // multicast address it goes to. Mirrors matter.js packages/protocol/src/
-// action/client/ClientInteraction.ts:514-527 at effbe2151, which logs every
+// action/client/ClientInteraction.ts:514-527 at 2fc8945be, which logs every
 // invoke at info, and peerAddressDiagnostic (:105-114), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
@@ -101,8 +101,8 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 // one append per element — unless the attribute is AccessControl's ACL or
 // Extension or opts.DisableListChunking is set: ClientGroupInteraction.write
 // hands the request to ClientInteraction.write
-// (ClientGroupInteraction.ts:44-68 at effbe2151), whose Write() builder
-// chunks a list as a unicast write does (Write.ts:162-184). The encoding is
+// (ClientGroupInteraction.ts:44-68 at 2fc8945be), whose Write() builder
+// chunks a list as a unicast write does (Write.ts:169-191). The encoding is
 // im.WriteRequest.MarshalTLV's.
 func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value spec.Encodable, opts RequestOptions) error {
 	if opts.Timed {

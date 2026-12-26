@@ -2,13 +2,13 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/CommandInvokeResponseTest.ts at
-// effbe2151: command invokes against a server node — concrete and wildcard,
+// 2fc8945be: command invokes against a server node — concrete and wildcard,
 // absent elements, client clusters, the access passes, handler errors, the
 // batch, unimplemented and malformed commands, fabric-scoped commands over
 // PASE, and the endpoints an invoke dispatches to.
 //
 // matter.js runs CommandInvokeResponse on a MockServerNode at the mock's
-// default access level, Operate (invokeCmdRaw, CommandInvokeResponseTest.ts:834-836 at effbe2151); the port invokes
+// default access level, Operate (invokeCmdRaw, CommandInvokeResponseTest.ts:834-836 at 2fc8945be); the port invokes
 // over the wire from a commissioned fabrictest pair granted Operate
 // (Pair.Grant), or over a PASE session (Controller.PASE) where matter.js
 // builds a session without fabric. A batch, a wildcard path, a
@@ -563,7 +563,7 @@ func TestCommandInvokeResponseDispatchEndpointsParity(t *testing.T) {
 	}
 	// pase opens a PASE session from a second controller to the
 	// commissioned device — matter.js paseExchange
-	// (CommandInvokeResponseTest.ts:677-687 at effbe2151).
+	// (CommandInvokeResponseTest.ts:677-687 at 2fc8945be).
 	pase := func(t *testing.T, d *deferHost) *fabrictest.Pair {
 		t.Helper()
 		ctx := parityCtx(t)

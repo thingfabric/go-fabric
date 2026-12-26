@@ -35,7 +35,7 @@ func TestSigma1OnAResponderWithoutIdentity(t *testing.T) {
 }
 
 // TestEncryptedMembersMustBeOctetStrings: the encrypted member of a Sigma2
-// and of a Sigma3 (TlvByteString in matter.js CaseMessages.ts at effbe2151)
+// and of a Sigma3 (TlvByteString in matter.js CaseMessages.ts at 2fc8945be)
 // refuses an element of another type. Read leniently, a structure there
 // would be an empty value and its members would be members of the message.
 func TestEncryptedMembersMustBeOctetStrings(t *testing.T) {

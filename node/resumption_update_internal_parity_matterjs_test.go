@@ -22,7 +22,7 @@ import (
 // fabric-updated hook deletes the fabric's resumption records, so no peer
 // resumes a session established under the replaced NOC. Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:171-174 (replaceFabric →
-// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:583).
+// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:591).
 // The node here holds only the store, an empty CASE identity table, a groups
 // manager and an unstarted bridge, so the hook ends the fabric's (no) sessions
 // after the drop and announces nothing (the identity reload fails).

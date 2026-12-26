@@ -47,7 +47,7 @@ func (r *recordingIdentify) seen() []uint16 {
 // identifyTime$Changed from the attribute and the command alike and its
 // tick drives the same reactor to stopIdentifying
 // (packages/node/src/behaviors/identify/IdentifyServer.ts:65-66,
-// :111-143 at effbe2151).
+// :111-143 at 2fc8945be).
 func TestParityMatterJS_IdentifyTimeReachesTheHost(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -156,7 +156,7 @@ func (h *tickingIdentify) MatterIdentify(ctx context.Context, t uint16) error {
 // and a request that sets a new IdentifyTime are one after the other, never
 // interleaved — matter.js's tick is a callback under the behaviour's lock
 // and its handler a reactor of the value the tick and a request both set
-// (IdentifyServer.ts:62, :66, :125-132, :140-143 at effbe2151), so the
+// (IdentifyServer.ts:62, :66, :125-132, :140-143 at 2fc8945be), so the
 // host is told to stop either before the new time arrives or not at all.
 // Here the tick fires while the host handles the write of 10: the host's
 // last instruction must not be "stop" while IdentifyTime counts from 10.

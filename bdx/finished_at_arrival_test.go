@@ -174,7 +174,7 @@ func awaitDone(t *testing.T, done <-chan error) error {
 // the delivery queue Receive reads (chip TransferFacilitator.cpp:61 at
 // 043d5633, the state step on receive) — after the final progress, as
 // matter.js's processTransfer orders them (flow/Flow.ts:136, :140-142 at
-// effbe2151). The flow then takes the queued ack and returns; finished
+// 2fc8945be). The flow then takes the queued ack and returns; finished
 // fires once.
 func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 	t.Parallel()
@@ -212,7 +212,7 @@ func TestBlockAckEOFFinishesAtArrival(t *testing.T) {
 // or reading the BlockAckEof — ends the transfer cancelled, never
 // finished. matter.js's processTransfer emits progressCancelled for a flow
 // it finds closed after the last chunk (`this.isClosed`,
-// flow/Flow.ts:138-139 at effbe2151) and for one whose final read fails
+// flow/Flow.ts:138-139 at 2fc8945be) and for one whose final read fails
 // (`catch`, flow/Flow.ts:144-147).
 func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 	t.Parallel()
@@ -279,7 +279,7 @@ func TestScopeDisabledDuringTheEOFWaitIsCancelled(t *testing.T) {
 // does not finish the transfer at its arrival; the read refuses it with
 // BadBlockCounter, as matter.js's `finalizeTransfer` does through
 // `validateCounter` (flow/OutboundFlow.ts:115-119, flow/Flow.ts:104-112 at
-// effbe2151), and the transfer is cancelled.
+// 2fc8945be), and the transfer is cancelled.
 func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -311,7 +311,7 @@ func TestWrongBlockAckEOFCounterIsRefused(t *testing.T) {
 // ack: SessionFor finds none and a non-forced DisablePeerForScope — an OTA
 // provider's ApplyUpdateRequest for a transfer it knows as completed —
 // succeeds. matter.js closes the session in processTransfer's finally
-// (`this.close`, BdxSession.ts:204-205 at effbe2151), and its closed
+// (`this.close`, BdxSession.ts:204-205 at 2fc8945be), and its closed
 // observer removes it from the active sessions
 // (`#activeBdxSessions.delete`, BdxProtocol.ts:288-290). The session
 // is ended before the finished observers run, so one served meanwhile —

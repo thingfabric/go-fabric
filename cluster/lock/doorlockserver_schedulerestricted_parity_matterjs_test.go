@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("schedule-restricted access (spec § 5.2.6.18.2, .3,
+// at 2fc8945be: describe("schedule-restricted access (spec § 5.2.6.18.2, .3,
 // .9)") (:847-1060, without its nested "week day window bounds") — users
 // whose WeekDay and YearDay schedules decide an unlock, on
 // setUpScheduledLock (doorlockserver_harness_test.go). The schedules are
@@ -21,7 +21,7 @@ import (
 
 func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 	// `denies a ${UserType[userType]} with no schedules configured`
-	// (DoorLockServerTest.ts:853-856 at effbe2151).
+	// (DoorLockServerTest.ts:853-856 at 2fc8945be).
 	for _, userType := range []lockdef.UserTypeEnum{
 		lockdef.UserTypeWeekDayScheduleUser, lockdef.UserTypeYearDayScheduleUser, lockdef.UserTypeScheduleRestrictedUser,
 	} {
@@ -94,7 +94,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 		f.expectScheduledDenial(lockdef.OperationErrorRestricted)
 	})
 
-	// DoorLockServerTest.ts:859-894 at effbe2151: GetWeekDaySchedule's index
+	// DoorLockServerTest.ts:859-894 at 2fc8945be: GetWeekDaySchedule's index
 	// fields are not held to their constraint (constraint = false,
 	// DoorLockServer.ts:1520-1522), so the handler answers index 0 in its
 	// response; the response echoes the index, so its Status is read raw, as
@@ -107,7 +107,7 @@ func TestDoorLockServerScheduleRestrictedAccessParity(t *testing.T) {
 		}
 	})
 
-	// DoorLockServerTest.ts:896-919 at effbe2151: a request without command
+	// DoorLockServerTest.ts:896-919 at 2fc8945be: a request without command
 	// fields is validated as {} (ProtocolService.ts:617-618), its mandatory
 	// fields missing, and the command's onValidationError answers
 	// INVALID_COMMAND (DoorLockServer.ts:1515).

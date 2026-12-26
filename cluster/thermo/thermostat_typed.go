@@ -51,7 +51,7 @@ var (
 // are applied before the setpoints, so a lower limit and a setpoint inside
 // it may come together. A combination the reconcile cannot fit is refused and nothing is stored. A changed occupied
 // (unoccupied) setpoint ends the active preset in effect, as a local direct change does (ThermostatServer.ts:753-773 at
-// effbe2151).
+// 2fc8945be).
 //
 // Presets and ActivePresetHandle, which the host owns too, go through
 // [ThermostatServer.SetPresets] and [ThermostatServer.SetActivePresetHandle]
@@ -80,7 +80,7 @@ var (
 // and re-evaluated, after the call's setpoints, so a setpoint of the
 // occupancy in effect the same call writes overrides the entry it makes
 // current. Mirrors matter.js ThermostatServer.ts:2274, :2280-2291 at
-// effbe2151 (#reevaluateOnSuggestionsChange: a local write re-evaluates and
+// 2fc8945be (#reevaluateOnSuggestionsChange: a local write re-evaluates and
 // checks nothing; the schema's constraint, thermostat-cluster.element.ts:
 // 271-272 and the struct's :660-666, is the datasource's).
 // MaxThermostatSuggestions is the configuration's, CurrentThermostatSuggestion
@@ -215,7 +215,7 @@ func directSetpointWrites(st setpointState, checked map[datatype.AttributeID]any
 // the occupancy in effect: the occupied pair when occupied, the unoccupied
 // pair otherwise. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:787-792 at
-// effbe2151 (#setpointChangedInTransaction looks only at the two setpoints
+// 2fc8945be (#setpointChangedInTransaction looks only at the two setpoints
 // of the current occupancy). The caller holds s.mu.
 func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.AttributeID) bool {
 	unoccupied := !s.occupiedLocked()
@@ -226,7 +226,7 @@ func (s *ThermostatServer) currentOccupancyWrittenLocked(direct []datatype.Attri
 // direct, those a SetAttributes named, and only for one of the occupancy in
 // effect; what the reconcile moved beside them is not among them. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
-// effbe2151 (#leavePresetOnSetpointWrite skips a value
+// 2fc8945be (#leavePresetOnSetpointWrite skips a value
 // #noteReconciledSetpoints recorded, :1431-1466).
 func (s *ThermostatServer) clearActivePresetAfterSet(ctx context.Context, tx *changetx.Tx, direct []datatype.AttributeID) {
 	reevaluate := false
@@ -335,7 +335,7 @@ func suggestionsValue(v any) ([]tdef.ThermostatSuggestionStruct, error) {
 // is left to the re-evaluation, which announces it once with its final
 // value, as matter.js evaluates in the writing transaction and its
 // observers see only that value (ThermostatServer.ts:2280-2291 at
-// effbe2151); until it runs a read of an entry that left the list is null.
+// 2fc8945be); until it runs a read of an entry that left the list is null.
 // The caller holds s.mu and re-evaluates when it changed.
 func (s *ThermostatServer) setSuggestionsLocked(list []tdef.ThermostatSuggestionStruct, note func(id datatype.AttributeID, moved bool)) bool {
 	if bytes.Equal(encodeSuggestions(list), encodeSuggestions(s.suggest.list)) {

@@ -208,7 +208,7 @@ func TestColorControlStopMoveStepWithoutFields(t *testing.T) {
 // writes nothing on a light without managed transitions, so such a command
 // succeeds and the mode switches; MoveSaturation and MoveColor move to
 // their bound, which such a light takes at once (ColorControlServer.ts
-// :714-722, :909-918 at effbe2151).
+// :714-722, :909-918 at 2fc8945be).
 func TestColorControlRefusedModeSwitch(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

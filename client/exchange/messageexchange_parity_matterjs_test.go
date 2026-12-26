@@ -4,7 +4,7 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/MessageExchangeTest.ts
-// at effbe2151: peer-loss declaration, the unacked state, the BDX liveness
+// at 2fc8945be: peer-loss declaration, the unacked state, the BDX liveness
 // kick and retransmission cap, timers that outlive their message, activity,
 // close, cross-protocol StatusReports, the ack-wait abort and the
 // onTransmitted hook of a send (TestMessageExchangeOnTransmitted). The
@@ -360,7 +360,7 @@ func TestMessageExchangeLivenessKickOnDuplicate(t *testing.T) {
 
 // TestMessageExchangeResentReplyCountsAsATransmission: the reply sent again
 // because the peer repeated the message it acknowledges is the exchange's last
-// transmission (MessageExchange.ts:529-530 at effbe2151), so a duplicate right
+// transmission (MessageExchange.ts:529-530 at 2fc8945be), so a duplicate right
 // after it kicks no retransmission; and the resend marks no activity of the
 // session.
 func TestMessageExchangeResentReplyCountsAsATransmission(t *testing.T) {
@@ -687,7 +687,7 @@ func TestMessageExchangeAckWaitAbort(t *testing.T) {
 }
 
 // TestMessageExchangeOnTransmitted ports describe "onTransmitted"
-// (MessageExchangeTest.ts:1005-1070 at effbe2151): SendOptions.OnTransmitted.
+// (MessageExchangeTest.ts:1005-1070 at 2fc8945be): SendOptions.OnTransmitted.
 func TestMessageExchangeOnTransmitted(t *testing.T) {
 	t.Parallel()
 	t.Run("runs once, after the first transmission and before the ack, not for retransmissions or acks", func(t *testing.T) {

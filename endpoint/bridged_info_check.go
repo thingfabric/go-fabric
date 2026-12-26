@@ -20,7 +20,7 @@ import (
 // to the generated definition's constraint, the check a controller's write
 // of the attribute meets (specserver.CheckWrite: a string's length in UTF-8
 // bytes, spec.StringLength, as matter.js's constraint.ts:203-206 at
-// effbe2151, and its codepoints against cpMax). A value
+// 2fc8945be, and its codepoints against cpMax). A value
 // beyond it refuses the assembly, naming the endpoint and the attribute:
 // the assembler serves a stated value as stated, never cut. device.New refuses
 // the same values earlier, so a device of package device never reaches this
@@ -71,7 +71,7 @@ func checkBridgedInfo(s *Spec, part bool) error {
 // names the endpoint, which it does where the host gave the endpoint no id
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:86-98,
 // packages/node/src/endpoint/properties/EndpointContainer.ts:150-155 at
-// effbe2151).
+// 2fc8945be).
 var ErrUniqueIDShared = errors.New("endpoint: two bridged endpoints share a UniqueID")
 
 // uniqueIDHolder is the bridged endpoint that serves a UniqueID: its key,

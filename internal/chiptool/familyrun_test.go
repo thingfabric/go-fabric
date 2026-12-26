@@ -716,7 +716,7 @@ func runPythonCase(ctx context.Context, t *testing.T, h *harness, fam family, c 
 	// A case the descriptor marks StartUncommissioned commissions in its
 	// setup_class and is handed the setup code alone; a runner commissioning
 	// first would close the window it opens PASE on (matter.js
-	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151;
+	// packages/testing/src/chip/python-test.ts:296-301 at 2fc8945be;
 	// chip's runner commissions first only for --commissioning-method,
 	// matter/testing/runner.py:467-468 at 043d5633).
 	hasSetupCode := slices.Contains(args, "--qr-code") || slices.Contains(args, "--manual-code")

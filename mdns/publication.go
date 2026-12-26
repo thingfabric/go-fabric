@@ -21,7 +21,7 @@ import (
 // The publication path: what peers on an interface may cache, and the one
 // message that announces services and says goodbye to the records that
 // left. It mirrors matter.js packages/protocol/src/mdns/
-// InterfaceResponder.ts at effbe2151:
+// InterfaceResponder.ts at 2fc8945be:
 //
 //   - every record sent on an interface is noted with the time its TTL ends,
 //     as far as the message reached (#transmit,
@@ -44,17 +44,17 @@ import (
 const (
 	// goodbyeRetryFirst is the first wait before a goodbye that did not
 	// leave is sent again: matter.js doubles MULTICAST_INTERVAL / 2
-	// (InterfaceResponder.ts:34-35, :523-526 at effbe2151).
+	// (InterfaceResponder.ts:34-35, :523-526 at 2fc8945be).
 	goodbyeRetryFirst = time.Second
 	// goodbyeRetryMax is the longest wait between two attempts,
 	// GOODBYE_RETRY_MAXIMUM_INTERVAL (InterfaceResponder.ts:46-47 at
-	// effbe2151).
+	// 2fc8945be).
 	goodbyeRetryMax = time.Minute
 )
 
 // Reach is how far a send reached — the combined result of matter.js's
 // MdnsSocket.send (packages/general/src/net/dns-sd/MdnsSocket.ts:121-147 at
-// effbe2151).
+// 2fc8945be).
 type Reach string
 
 // The reaches.
@@ -89,7 +89,7 @@ func reachOf(tried, ok int) Reach {
 // combine sums the datagrams of a message up in one reach. If only some
 // arrived somewhere, or only on some families, the message reached some, and
 // each of its records is taken to have arrived (InterfaceResponder.ts:734-737
-// at effbe2151); failed and none together are failed, a message no peer got.
+// at 2fc8945be); failed and none together are failed, a message no peer got.
 func (a Reach) combine(b Reach) Reach {
 	switch {
 	case a == b:
@@ -112,7 +112,7 @@ type peerEntry struct {
 	// lastMulticast is when a multicast last carried the record as an
 	// answer to a query or as its goodbye, zero when none did;
 	// lastIsGoodbye says it was the goodbye (InterfaceResponder.ts
-	// PeerCacheEntry lastMulticastAt, lastMulticastIsGoodbye at effbe2151).
+	// PeerCacheEntry lastMulticastAt, lastMulticastIsGoodbye at 2fc8945be).
 	lastMulticast time.Time
 	lastIsGoodbye bool
 }
@@ -134,7 +134,7 @@ type linkState struct {
 	deferredGen   uint64
 	// usedAt is when the interface last answered or published: its state
 	// goes only after recordCacheLifetime unused (InterfaceResponder.ts
-	// #usedAt, :100, :142-160 at effbe2151).
+	// #usedAt, :100, :142-160 at 2fc8945be).
 	usedAt time.Time
 	// outage is multicastMissedLocked's: true between the first multicast that
 	// did not get everywhere and the next that did (#isMulticastOutage,
@@ -147,7 +147,7 @@ type linkState struct {
 }
 
 // goodbyeRetry is one interface's retry schedule (InterfaceResponder.ts
-// #goodbyeRetry, :99 at effbe2151).
+// #goodbyeRetry, :99 at 2fc8945be).
 type goodbyeRetry struct {
 	timer    clock.Timer
 	interval time.Duration
@@ -171,7 +171,7 @@ func (r *Responder) linkStateLocked(ifIndex int) *linkState {
 // there and has to be withdrawn again. A message that got nowhere changes
 // nothing. answered are the records sent in answer to a query: these and
 // goodbyes start the one-second rule's clock (hold.go), other records do not
-// (#transmit, InterfaceResponder.ts:700-789 at effbe2151). Caller holds r.mu.
+// (#transmit, InterfaceResponder.ts:700-789 at 2fc8945be). Caller holds r.mu.
 func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc Reach, now time.Time, multicast bool, answered []dns.RR) {
 	if !rc.left() {
 		return
@@ -207,7 +207,7 @@ func (r *Responder) noteSentLocked(ifIndex int, msgs []*dns.Msg, rc Reach, now t
 // goodbyesLocked compares the peers' caches on the interface with lr and makes
 // a goodbye of every record too many. One with the cache-flush bit would drop
 // the whole set, so it has the bit only if lr has nothing of a unique type
-// (#goodbyesFor, InterfaceResponder.ts:497-510 at effbe2151). Caller holds
+// (#goodbyesFor, InterfaceResponder.ts:497-510 at 2fc8945be). Caller holds
 // r.mu.
 func (r *Responder) goodbyesLocked(st *linkState, lr *linkRecords, now time.Time) []dns.RR {
 	var out []dns.RR
@@ -231,7 +231,7 @@ func (r *Responder) goodbyesLocked(st *linkState, lr *linkRecords, now time.Time
 // goodbye clears is added, or it would be missing until the next query. An
 // interface no longer listed gets goodbyes alone. What did not arrive
 // everywhere is left to the goodbye retry (InterfaceResponder.publish and
-// #sendPublication, InterfaceResponder.ts:271-302, :445-490 at effbe2151).
+// #sendPublication, InterfaceResponder.ts:271-302, :445-490 at 2fc8945be).
 // Caller holds r.mu.
 func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 	if r.wire == nil {
@@ -267,7 +267,7 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 	}
 	// RFC 6762 §8.3: every record in the answer section. Goodbyes first,
 	// so a resolver that applies the TXT records of a packet in order ends
-	// on the new one (InterfaceResponder.ts:478-483 at effbe2151).
+	// on the new one (InterfaceResponder.ts:478-483 at 2fc8945be).
 	answers := make([]dns.RR, 0, len(goodbye)+len(announced))
 	answers = append(answers, goodbye...)
 	answers = append(answers, sendable(announced, complete, false)...)
@@ -281,7 +281,7 @@ func (r *Responder) publishLocked(l link, services map[string]bool, all bool) {
 
 // settleGoodbyesLocked retries the goodbyes peers may still need on the
 // interface, or ends the retry when none remain (InterfaceResponder.ts
-// #settleGoodbyes, :534-542 at effbe2151). Caller holds r.mu.
+// #settleGoodbyes, :534-542 at 2fc8945be). Caller holds r.mu.
 func (r *Responder) settleGoodbyesLocked(l link, st *linkState) {
 	if len(r.goodbyesLocked(st, r.recordsForLocked(l.index, l.addrsFunc()), r.clock.Load().Now())) > 0 {
 		r.retryGoodbyesLocked(l.index, st)
@@ -293,7 +293,7 @@ func (r *Responder) settleGoodbyesLocked(l link, st *linkState) {
 // retryGoodbyesLocked arms the next goodbye retry unless one waits: first
 // a second, then twice the last interval up to a minute; a retry sends
 // only the goodbyes and the services that replace them
-// (InterfaceResponder.ts #retryGoodbyes, :512-532 at effbe2151). Caller
+// (InterfaceResponder.ts #retryGoodbyes, :512-532 at 2fc8945be). Caller
 // holds r.mu.
 func (r *Responder) retryGoodbyesLocked(ifIndex int, st *linkState) {
 	if r.closed || (st.retry != nil && st.retry.waiting) {
@@ -328,7 +328,7 @@ func (r *Responder) stopGoodbyeRetryLocked(st *linkState) {
 // publishEverywhereLocked publishes on every listed interface and on every
 // interface peers may still cache records on — matter.js's withdrawal,
 // which publishes nothing but the goodbyes on each responder
-// (MdnsServer.ts #withdraw, :172-185 at effbe2151). Caller holds r.mu.
+// (MdnsServer.ts #withdraw, :172-185 at 2fc8945be). Caller holds r.mu.
 func (r *Responder) publishEverywhereLocked(services map[string]bool, all bool) {
 	if r.wire == nil {
 		return
@@ -342,7 +342,7 @@ func (r *Responder) publishEverywhereLocked(services map[string]bool, all bool) 
 // listLocked lists the interfaces once and prunes the interface states,
 // as matter.js prunes its responders on every interface listing
 // (MdnsServer.ts #listInterfaces and #currentResponders, :412-428 at
-// effbe2151), so a record whose TTL ended without a goodbye leaves the
+// 2fc8945be), so a record whose TTL ended without a goodbye leaves the
 // cache on a long-running node. Caller holds r.mu.
 func (r *Responder) listLocked() []link {
 	ls := r.wire.links()
@@ -380,7 +380,7 @@ func (r *Responder) knownLinksLocked(ls []link) []link {
 // record is needed while a peer may have it or the one-second rule asks for
 // it, an interface while it has a record or work left, and for
 // recordCacheLifetime after its last use (InterfaceResponder.prune,
-// InterfaceResponder.ts:142-160 at effbe2151). Caller holds r.mu.
+// InterfaceResponder.ts:142-160 at 2fc8945be). Caller holds r.mu.
 func (r *Responder) pruneLinkStatesLocked() {
 	now := r.clock.Load().Now()
 	for i, st := range r.linkStates {
@@ -408,7 +408,7 @@ func (r *Responder) stopAllGoodbyeRetriesLocked() {
 
 // isUniqueType reports a record type whose set the cache-flush bit may
 // claim: SRV, TXT, A and AAAA (matter.js DnsRecordType.isUnique, used at
-// InterfaceResponder.ts:456, :506 at effbe2151).
+// InterfaceResponder.ts:456, :506 at 2fc8945be).
 func isUniqueType(t uint16) bool {
 	switch t {
 	case dns.TypeSRV, dns.TypeTXT, dns.TypeA, dns.TypeAAAA:
@@ -419,7 +419,7 @@ func isUniqueType(t uint16) bool {
 
 // setKeyOf identifies the record set rr belongs to: name, type and class,
 // the scope of the cache-flush bit (InterfaceResponder.ts setKeyOf,
-// :964-967 at effbe2151).
+// :964-967 at 2fc8945be).
 func setKeyOf(rr dns.RR) string {
 	hdr := rr.Header()
 	return strconv.Itoa(int(hdr.Rrtype)) + "-" + strconv.Itoa(int(hdr.Class&^classCacheFlush)) + "-" + strings.ToLower(hdr.Name)
@@ -428,7 +428,7 @@ func setKeyOf(rr dns.RR) string {
 // recordIdentity is the key under which a record is remembered, so that its
 // goodbye or a known answer is matched to it (RFC 6762 §10.1). TTL and
 // cache-flush bit are not in it, and letter case makes no difference in names
-// (recordKeyOf, InterfaceResponder.ts:991-1027 at effbe2151).
+// (recordKeyOf, InterfaceResponder.ts:991-1027 at 2fc8945be).
 func recordIdentity(rr dns.RR) string {
 	c := dns.Copy(rr)
 	hdr := c.Header()
@@ -445,7 +445,7 @@ func recordIdentity(rr dns.RR) string {
 }
 
 // uniqueRecords drops repetitions and keeps the order
-// (InterfaceResponder.ts:979-989 at effbe2151).
+// (InterfaceResponder.ts:979-989 at 2fc8945be).
 func uniqueRecords(rrs []dns.RR) []dns.RR {
 	seen := map[string]bool{}
 	out := make([]dns.RR, 0, len(rrs))

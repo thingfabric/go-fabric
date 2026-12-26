@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/ota/OtaTest.ts at
-// effbe2151: the requestor's cases, on two devices of one site.
+// 2fc8945be: the requestor's cases, on two devices of one site.
 //
 // matter.js hosts the OTA provider endpoint and its SoftwareUpdateManager
 // on the controller and the requestor on the device (initOtaSite,
@@ -230,7 +230,7 @@ func newOTASite(t *testing.T, o otaSiteOptions) *otaSite {
 			ImageSource: s.src, Consent: s.consent,
 			// matter.js's provider sits on the controller, whose own fabric
 			// gets the provider's ACL entry (OtaSoftwareUpdateProviderServer.ts
-			// :100-142 at effbe2151); the site's one fabric stands for it.
+			// :100-142 at 2fc8945be); the site's one fabric stands for it.
 			GrantFabric: func(node.FabricInfo) bool { return true },
 		}
 	}})
@@ -406,7 +406,7 @@ func TestOtaParityMatterJS(t *testing.T) {
 
 	// matter.js's canConsent is false by default
 	// (OtaSoftwareUpdateRequestorServer.ts:1420-1425), and requestorCanConsent
-	// goes into the QueryImage only with it (:864 at effbe2151): the site's requestor
+	// goes into the QueryImage only with it (:864 at 2fc8945be): the site's requestor
 	// configures no CanConsent and queries without the field.
 	t.Run("CanConsent false is the default", func(t *testing.T) {
 		if (node.OTAConfig{}).CanConsent {

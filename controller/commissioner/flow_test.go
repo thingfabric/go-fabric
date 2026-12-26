@@ -246,7 +246,7 @@ func TestFlowCumulativeTimeout(t *testing.T) {
 // TestFlowErrorClasses: a CommissioningError disarms and is returned as
 // is; an IM status error disarms and is repacked as a CommissioningError;
 // any other error disarms and is returned as is (ControllerCommissioningFlow.ts:468-493
-// at effbe2151, #4928); a recoverable error is logged and the next step
+// at 2fc8945be, #4928); a recoverable error is logged and the next step
 // runs (:459-466); Stop ends the loop (:425-427).
 func TestFlowErrorClasses(t *testing.T) {
 	t.Parallel()
@@ -308,12 +308,12 @@ func TestFlowErrorClasses(t *testing.T) {
 // TestFlowResetsFailsafeAfterContextEnded: a step that fails because the
 // caller's context ended still expires the fail-safe on the device —
 // matter.js's expiry is sent with a signal of its own, not the caller's
-// (expiryWait, ControllerCommissioningFlow.ts:1164, :1188 at effbe2151).
+// (expiryWait, ControllerCommissioningFlow.ts:1164, :1188 at 2fc8945be).
 // Sent on the caller's context the reset would fail with "context
 // canceled" and the device would keep its fail-safe. Such a step is the
 // caller's cancel: the expiry is still sent, and the cancel is what returns
 // (`throw asError(cancel.reason)`, ControllerCommissioningFlow.ts:477-487
-// at effbe2151).
+// at 2fc8945be).
 func TestFlowResetsFailsafeAfterContextEnded(t *testing.T) {
 	t.Parallel()
 	dev := &failsafeDevice{info: gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}}
@@ -347,7 +347,7 @@ func abortStep(n uint8, end context.CancelFunc) step {
 // TestFlowDisarmsFailsafeWhenCallerAborts: a commissioning whose context
 // ends — cancelled or past its deadline — expires the fail-safe it armed,
 // on a context of its own, and returns the cancel's reason — matter.js
-// ControllerCommissioningFlow.ts:477-487 at effbe2151; the expiry is
+// ControllerCommissioningFlow.ts:477-487 at 2fc8945be; the expiry is
 // bounded by canceledExpiryWait from the cancel (:1166-1173) and a failure
 // of it is only logged (:1192-1197).
 func TestFlowDisarmsFailsafeWhenCallerAborts(t *testing.T) {
@@ -511,7 +511,7 @@ func armRequest(req imRequest) (uint16, bool) {
 // ControllerCommissioningFlow.ts:354-355). A device without a fail-safe
 // answers ArmFailSafe(0) with success and no effect (matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:97-99
-// at effbe2151).
+// at 2fc8945be).
 func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 	t.Parallel()
 	info := gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}
@@ -655,7 +655,7 @@ func TestFlowDisarmsFailsafeStartedNotAnswered(t *testing.T) {
 // transition's error in ErrOperativeConnectionFailed: the expiry is bounded
 // by canceledExpiryWait from the cancel, skipped on a closed session, and
 // the cancel's reason is returned, not the step's error
-// (ControllerCommissioningFlow.ts:477-487 at effbe2151). An error that only
+// (ControllerCommissioningFlow.ts:477-487 at 2fc8945be). An error that only
 // looks like the context's, on a context that has not ended, stays the
 // step's failure.
 func TestFlowReconnectAbort(t *testing.T) {

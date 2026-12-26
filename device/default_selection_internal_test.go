@@ -23,7 +23,7 @@ import (
 
 // intentionallyEnabled are the clusters of matter.js's INTENTIONALLY_ENABLED
 // table (packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38
-// at effbe2151); node's TestIntentionallyEnabledFeaturesParityMatterJS
+// at 2fc8945be); node's TestIntentionallyEnabledFeaturesParityMatterJS
 // holds each row's features.
 var intentionallyEnabled = map[uint32]bool{
 	uint32(accesscontroldef.ClusterID): true, uint32(booleanstatedef.ClusterID): true, uint32(generaldiagnosticsdef.ClusterID): true,
@@ -32,7 +32,7 @@ var intentionallyEnabled = map[uint32]bool{
 }
 
 // TestBareDevicesServeTheDefaultSelection (the second half of
-// ClusterBehaviorFeaturesTest.ts:310-340 at effbe2151): every generated type built
+// ClusterBehaviorFeaturesTest.ts:310-340 at 2fc8945be): every generated type built
 // with its defaults serves, on each kit server its type lists, exactly the
 // default selection — the type's mandated features, the cluster's "M" ones
 // and the features a default server enables of its own — and each cluster with

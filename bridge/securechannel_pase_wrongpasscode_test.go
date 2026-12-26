@@ -9,7 +9,7 @@ package bridge
 // as matter.js counts every PASE pairing failure that established no session
 // toward the cap of the window (asError, PaseServer.ts:102-103;
 // pairingFailed.emit, PaseServer.ts:118-120; Bytes.areEqual,
-// PaseServer.ts:185-188 at effbe2151). An adapter that swallowed the
+// PaseServer.ts:185-188 at 2fc8945be). An adapter that swallowed the
 // confirmation error into its own StatusReport and returned a nil Go error
 // would keep paseFailed's recordFailedAttempt from running — leaving an
 // open commissioning window open to unlimited passcode guessing.
@@ -175,7 +175,7 @@ func TestDispatchSecureChannel_WrongPasscodePake3_CountsAndRevokesWindowAtCap(t 
 // captures the StatusReport the bridge ships on a wrong-passcode Pake3
 // and asserts it carries FAILURE + InvalidParameter. matter.js answers such a
 // failure with SecureChannelStatusCode.InvalidParam (PaseServer.ts:215-220 at
-// effbe2151, cancelPairing → sendError); NoSharedTrustRoots
+// 2fc8945be, cancelPairing → sendError); NoSharedTrustRoots
 // is a CASE-only code and must not ride a PASE failure.
 func TestDispatchSecureChannel_WrongPasscodePake3_StatusReportUsesInvalidParameter(t *testing.T) {
 	inBubble(t, func(t *testing.T) {

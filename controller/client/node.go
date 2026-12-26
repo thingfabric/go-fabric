@@ -27,7 +27,7 @@ import (
 )
 
 // Node is the image of one remote node — matter.js ClientNode
-// (node/ClientNode.ts:59-455 at effbe2151) with the subscription and
+// (node/ClientNode.ts:59-455 at 2fc8945be) with the subscription and
 // connection-state half of NetworkClient. It is safe for concurrent use.
 type Node struct {
 	cfg nodeSpec
@@ -52,12 +52,12 @@ type Node struct {
 	s          *structure
 	// subSync serialises the default subscription's synchronisation
 	// ([Node.syncAutoSubscribe]) — matter.js's subscriptionChanges queue
-	// (NetworkClient.ts:114-116 at effbe2151) — so Start and
+	// (NetworkClient.ts:114-116 at 2fc8945be) — so Start and
 	// SetAutoSubscribe do not both establish one.
 	subSync sync.Mutex
 	// adoptMu runs the cache's fabric filter adoptions one after the
 	// other (ClientStructure.#adoptions, ClientStructure.ts:129, :371-372
-	// at effbe2151).
+	// at 2fc8945be).
 	adoptMu sync.Mutex
 
 	// mu guards the node's mutable state, every field below it, and the
@@ -113,7 +113,7 @@ type Node struct {
 	// status, each added under mu with the change it tells: they are told
 	// in the order the status changed, whichever goroutine changed it.
 	statuses outbox.Queue
-	// likelyOffline is the latch of NetworkClient.ts:404-407 at effbe2151, set
+	// likelyOffline is the latch of NetworkClient.ts:404-407 at 2fc8945be, set
 	// by an unresponsive establishment and by a missed Check-In.
 	likelyOffline bool
 	// sessionsAdded counts the sessions the bound peer took, each before it
@@ -148,9 +148,9 @@ type Node struct {
 // its Peers, a replaceable seam (ClientNodeFactory.ts:13-22; Peers
 // installs it only when none is present, Peers.ts:111-113), which sets the
 // owner and, where the options carry no id, the id the owner's client
-// stores allocate (Peers.ts:974-978 at effbe2151). Like
+// stores allocate (Peers.ts:974-978 at 2fc8945be). Like
 // ClientNode.initialize (packages/node/src/node/ClientNode.ts:128-157 at
-// effbe2151), synchronous; here nothing is installed but the image. An
+// 2fc8945be), synchronous; here nothing is installed but the image. An
 // uncommissioned node is built unbound and bound when it is commissioned.
 func newNode(ctx context.Context, cfg nodeSpec) (*Node, error) {
 	n := unloadedNode(ctx, cfg)
@@ -215,7 +215,7 @@ func (n *Node) load(ctx context.Context) error {
 // applyIn applies a report of an interaction that started in the epoch
 // in to the image under the lock and delivers what it produced after —
 // ClientStructure.mutate with options.epoch (ClientStructure.ts:423, :441 at
-// effbe2151); nil is the current epoch. emitEvents is mutate's
+// 2fc8945be); nil is the current epoch. emitEvents is mutate's
 // options.emitEvents (ClientStructure.ts:426): the report's events reach
 // OnEvent and the cursor only when it is set. A read applies after its
 // exchange ended, so it writes and delivers on the caller's goroutine —
@@ -320,7 +320,7 @@ func (n *Node) configurationVersionsLocked() map[datatype.EndpointNumber]uint64 
 // matter.js Peers #instrumentBasicInformation and
 // #instrumentBridgedConfigurationVersion, configurationVersion$Changed
 // emitting the endpoint's lifecycle.configurationVersionChanged
-// (packages/node/src/node/client/Peers.ts:775, :822-832 at effbe2151).
+// (packages/node/src/node/client/Peers.ts:775, :822-832 at 2fc8945be).
 // The caller holds the lock.
 func (n *Node) changedConfigurationVersionsLocked(before map[datatype.EndpointNumber]uint64) []*Endpoint {
 	var out []*Endpoint
@@ -543,9 +543,9 @@ func (n *Node) start(ctx context.Context) (started bool, err error) {
 	}
 	// The cache adopts the default subscription's fabric filter before
 	// the default subscription syncs, one reaction at a time
-	// (NetworkClient.ts:93-98 at effbe2151). matter.js binds the peer's
+	// (NetworkClient.ts:93-98 at 2fc8945be). matter.js binds the peer's
 	// signals before that reaction and awaits it without a deadline
-	// (NetworkClient.ts:85-88, :93-98 at effbe2151); here the adoption,
+	// (NetworkClient.ts:85-88, :93-98 at 2fc8945be); here the adoption,
 	// whose drain ends with ctx, comes before the node goes online, so a
 	// Start that returns ctx's error has started nothing it would have to
 	// take back.
@@ -619,7 +619,7 @@ func (n *Node) Stop(ctx context.Context) error {
 	// when the node goes offline. matter.js announces it through the
 	// subscription's own active observer
 	// (packages/node/src/behavior/system/network/NetworkClient.ts:227-231
-	// at effbe2151), fed by the sustained subscription going not live
+	// at 2fc8945be), fed by the sustained subscription going not live
 	// (packages/protocol/src/action/client/subscription/
 	// SustainedSubscription.ts:329-331, :422-431) when ClientNode's
 	// cancelWithMutex closes the interaction
@@ -718,7 +718,7 @@ func (n *Node) icdModeLocked() int64 {
 // when newly commissioned) or closes it; a stopped one follows the choice
 // at its next start — matter.js NetworkClient's autoSubscribe state, whose
 // change runs #syncAutoSubscribe (NetworkClient.ts:46, :114-116, :131-238
-// at effbe2151). An unchanged choice is nothing. A choice that could not be
+// at 2fc8945be). An unchanged choice is nothing. A choice that could not be
 // saved takes effect all the same and returns [ErrNotPersisted].
 func (n *Node) SetAutoSubscribe(ctx context.Context, on bool) error {
 	n.mu.Lock()
@@ -748,7 +748,7 @@ func (n *Node) AutoSubscribe() bool {
 }
 
 // Disable takes the node offline and keeps it so, persisted —
-// ClientNode.disable (ClientNode.ts:274-288 at effbe2151).
+// ClientNode.disable (ClientNode.ts:274-288 at 2fc8945be).
 //
 // The mark is set and saved once the node is stopped. While the stop is under
 // way the node is disabling: a Start that runs then — the registry's
@@ -776,7 +776,7 @@ func (n *Node) Disable(ctx context.Context) error {
 	// Every subscription of the node goes, not only the default one:
 	// ClientNode.disable cancels the node's interaction, which closes the
 	// subscriptions it established (packages/node/src/node/ClientNode.ts:274-288,
-	// :326-340, ClientInteraction.ts:294-299 at effbe2151; ClientConnectivityTest
+	// :326-340, ClientInteraction.ts:294-299 at 2fc8945be; ClientConnectivityTest
 	// "closes a non-sustained subscription when the node is disabled").
 	if ia, err := n.interaction(); err == nil {
 		ia.CloseSubscriptions()
@@ -792,7 +792,7 @@ func (n *Node) Disable(ctx context.Context) error {
 }
 
 // Enable lifts Disable and starts the node — ClientNode.enable
-// (ClientNode.ts:295-302 at effbe2151). A lift that could not be saved
+// (ClientNode.ts:295-302 at 2fc8945be). A lift that could not be saved
 // starts the node all the same and returns [ErrNotPersisted] with the
 // start's error.
 func (n *Node) Enable(ctx context.Context) error {
@@ -810,7 +810,7 @@ func (n *Node) Enable(ctx context.Context) error {
 
 // LoadError is why a stored node failed to load ([ErrLoadFailed] with the
 // cause), nil for a node that loaded — matter.js's construction error of
-// a peer kept unavailable (Peers.ts:150-167 at effbe2151).
+// a peer kept unavailable (Peers.ts:150-167 at 2fc8945be).
 func (n *Node) LoadError() error {
 	n.mu.RLock()
 	defer n.mu.RUnlock()
@@ -825,7 +825,7 @@ func (n *Node) Disabled() bool {
 }
 
 // Erase stops the node and forgets its image, its store included —
-// ClientNode.erase (ClientNode.ts:265-267, :304-309 at effbe2151). A store
+// ClientNode.erase (ClientNode.ts:265-267, :304-309 at 2fc8945be). A store
 // that fails to erase the node's rows is returned: the image is gone, the
 // rows stay, and an Erase again retries them.
 func (n *Node) Erase(ctx context.Context) error {

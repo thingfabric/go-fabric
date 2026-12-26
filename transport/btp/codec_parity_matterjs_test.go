@@ -4,7 +4,7 @@
 package btp
 
 // A port of matter.js packages/protocol/test/codec/BtpCodecTest.ts at
-// effbe2151: every vector and every refusal, the refusals with this
+// 2fc8945be: every vector and every refusal, the refusals with this
 // module's own messages ("No valid version provided." is matter.js's too).
 
 import (
@@ -206,7 +206,7 @@ func TestBtpCodecTruncated(t *testing.T) {
 }
 
 // The service data vectors of matter.js
-// packages/protocol/test/common/BleScannerTest.ts:13-14 at effbe2151, and
+// packages/protocol/test/common/BleScannerTest.ts:13-14 at 2fc8945be, and
 // the advertisement encoder of BtpCodec.ts:296-316 round-tripped.
 func TestBtpCodecAdvertisement(t *testing.T) {
 	cases := []struct {

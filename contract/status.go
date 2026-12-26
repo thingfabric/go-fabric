@@ -38,7 +38,7 @@ const (
 	StatusUnsupportedEvent      Status = 0xc7
 
 	// Matter 1.4–1.5 additions per matter.js
-	// packages/types/src/globals/Status.ts:147-256 at effbe2151.
+	// packages/types/src/globals/Status.ts:147-256 at 2fc8945be.
 	StatusUnsupportedNode           Status = 0x9b
 	StatusAccessRestricted          Status = 0x9d
 	StatusPathsExhausted            Status = 0xc8
@@ -101,7 +101,7 @@ func (s Status) IsSuccess() bool { return s == StatusSuccess }
 // receives Status — and ClusterStatus when set — in place of FAILURE,
 // which any other error answers. matter.js's StatusResponseError, which a
 // behaviour throws to answer with a status of its own choice
-// (packages/types/src/common/StatusResponseError.ts:18-25 at effbe2151,
+// (packages/types/src/common/StatusResponseError.ts:18-25 at 2fc8945be,
 // code and clusterCode).
 //
 // Status is the IM status code ([Status], Matter Core §8.10.1):

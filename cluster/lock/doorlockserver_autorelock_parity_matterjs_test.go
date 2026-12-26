@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("auto relock (spec § 5.2.9.22)") (:1062-1082) and
+// at 2fc8945be: describe("auto relock (spec § 5.2.9.22)") (:1062-1082) and
 // describe("auto relock with the largest AutoRelockTime") (:1084-1097), on
 // setUpScheduledLock (doorlockserver_harness_test.go).
 

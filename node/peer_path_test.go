@@ -219,7 +219,7 @@ func TestPeerPathConcurrentSignalsShareOneHandshake(t *testing.T) {
 // not cover (GeneralCommissioning.ArmFailSafe, Administer) is refused
 // UnsupportedAccess on that session as on the server stack (matter.js
 // serves every session of the node whoever opened it,
-// ExchangeManager.ts:330, :440, :457-461 at effbe2151).
+// ExchangeManager.ts:330, :440, :457-461 at 2fc8945be).
 func TestPeerPathServedOnTheRequestorsOwnSession(t *testing.T) {
 	ctx := parityCtx(t)
 	cp := newCameraPeers(ctx, t, bothTCPRoles, bothTCPRoles)

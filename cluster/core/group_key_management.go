@@ -55,7 +55,7 @@ type GroupKeyManagement struct {
 	// never leave a mixture of both lists (matter.js holds the datasource
 	// across a write's change and the commit's comparison,
 	// packages/node/src/behavior/state/managed/Datasource.ts:1554-1559 and
-	// :1662-1673 at effbe2151). Groupcast's binding changes take it too
+	// :1662-1673 at 2fc8945be). Groupcast's binding changes take it too
 	// (setGroupKeyMapping, removeGroupKeyMapping). It is taken before mu,
 	// never under it, and the store is called under it.
 	writeMu sync.Mutex
@@ -186,7 +186,7 @@ var errGroupKeyMgmtInvalidArg error = spec.Errorf(contract.StatusInvalidCommand,
 var errGroupKeyMgmtInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "core: GroupKeyManagement invalid value")
 
 // GroupKeyMgmtConfig drives [NewGroupKeyManagement]. Defaults mirror
-// matter.js GroupKeyManagementServer.ts:788-789 at effbe2151
+// matter.js GroupKeyManagementServer.ts:788-789 at 2fc8945be
 // (maxGroupKeysPerFabric = 20, maxGroupsPerFabric = 22). Spec floors
 // per Matter §11.2.4 are maxGroupKeysPerFabric ≥ 3 and
 // maxGroupsPerFabric ≥ 4.
@@ -218,7 +218,7 @@ const (
 	staleRetryMax   = time.Minute
 )
 
-// matter.js defaults — see GroupKeyManagementServer.ts:788-789 at effbe2151 (the
+// matter.js defaults — see GroupKeyManagementServer.ts:788-789 at 2fc8945be (the
 // server overrides the schema minimums: maxGroupKeysPerFabric = 20,
 // maxGroupsPerFabric = 22, "aligned with Groupcast quota=floor(44/2)").
 const (
@@ -409,7 +409,7 @@ func (g *GroupKeyManagement) MatterHeldFabrics() []datatype.FabricIndex {
 // be served, and every list append of its fabric, judged with the
 // fabric's whole list, would fail on it. matter.js holds a behavior's
 // stored state to the model as it initialises (packages/node/src/behavior/
-// internal/ServerBehaviorBacking.ts:64-67 at effbe2151) and so never serves
+// internal/ServerBehaviorBacking.ts:64-67 at 2fc8945be) and so never serves
 // such an entry. The node removes a removed fabric's state at start the
 // same way (node/fabric_state.go, reconcileFabricState). Best-effort: a
 // store error is logged, and the entry stays for the next start.
@@ -461,7 +461,7 @@ func (g *GroupKeyManagement) dropMappingsToKeySet0(ctx context.Context) {
 // The group state follows the committed state, as matter.js's does since
 // 8f562cda9: it syncs the fabric's groups in a transaction conclusion
 // hook, only for a transaction that did not roll back
-// (GroupKeyManagementServer.ts:239-241, :309-320 at effbe2151). Here the
+// (GroupKeyManagementServer.ts:239-241, :309-320 at 2fc8945be). Here the
 // store write is the commit: the state is reloaded from the store after
 // the store took the write, so a write the store refused changes no group
 // state. A reload that fails after the store took the write has no
@@ -743,8 +743,8 @@ func (g *GroupKeyManagement) read(ctx context.Context, attrID datatype.Attribute
 // field (group-key-management.element.ts: GroupKeyMapStruct and
 // GroupInfoMapStruct carry access "F" only), so the other fabrics' entries
 // go out whole, as OperationalCredentials.Fabrics and NOCs are read here.
-// Mirrors matter.js ListManager createProxy (ListManager.ts:608-618 at
-// effbe2151), which filters a fabric-scoped list for a remote actor only when
+// Mirrors matter.js ListManager createProxy (ListManager.ts:615-625 at
+// 2fc8945be), which filters a fabric-scoped list for a remote actor only when
 // `session.fabricFiltered || (config.fabricSensitive && !session.command)`: a
 // fabric-sensitive list is filtered for reads and writes, not for a command
 // handler.
@@ -752,8 +752,8 @@ func (g *GroupKeyManagement) read(ctx context.Context, attrID datatype.Attribute
 // A read with no request behind it — [GroupKeyManagement.readPlain], or
 // the node facade's read through MatterRead — is a local actor's
 // and covers every fabric. Mirrors matter.js
-// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
-// at effbe2151 (createProxy filters a fabric-scoped list only for a remote
+// packages/node/src/behavior/state/managed/values/ListManager.ts:615-625
+// at 2fc8945be (createProxy filters a fabric-scoped list only for a remote
 // actor). A fabric-filtered request from a session that has no fabric yet
 // (PASE before AddNOC, FabricIndex 0) covers no fabric at all: matter.js
 // ListManager's FabricFilteredListProxyHandler shows a fabric-filtered
@@ -788,7 +788,7 @@ func (g *GroupKeyManagement) readFabrics(ctx context.Context) ([]datatype.Fabric
 // there. Mirrors chip src/app/WriteHandler.cpp:804-810 at
 // 043d5633 (UNSUPPORTED_ACCESS for a fabric-scoped list without an accessing
 // fabric, Core §8.7.3.2) and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:363-365 at effbe2151
+// packages/protocol/src/action/server/AccessControl.ts:363-365 at 2fc8945be
 // (authorizeWrite: "Permission denied: No accessing fabric",
 // Status.UnsupportedAccess). A write by the node itself, which :359-361 of
 // authorizeWrite lets through, does not come here
@@ -819,7 +819,7 @@ func (g *GroupKeyManagement) writeFabric(ctx context.Context) (datatype.FabricIn
 // It names the written attribute when it stored the
 // list — the fabric's bindings differed from the written ones. Bindings
 // equal to the held ones are not stored and leave the server's own
-// version (matter.js Datasource.ts:1672-1673, :1692-1708 at effbe2151: an
+// version (matter.js Datasource.ts:1672-1673, :1692-1708 at 2fc8945be: an
 // equal value is no change); the read, the comparison and the store hold
 // writeMu. The written order counts: the same bindings in another order
 // are a change (sameGroupKeyMap).
@@ -852,7 +852,7 @@ func (g *GroupKeyManagement) MatterWrite(ctx context.Context, attrID datatype.At
 	// behaviour sees it (packages/protocol/src/action/server/
 	// AttributeWriteResponse.ts:477-483, overwriting via
 	// packages/types/src/tlv/TlvObject.ts:309-313), and
-	// GroupKeyManagementServer.ts:344-400 at effbe2151 #validateGroupKeyMap never
+	// GroupKeyManagementServer.ts:344-400 at 2fc8945be #validateGroupKeyMap never
 	// compares an entry's fabricIndex with the session — so a controller
 	// that omits the field (decoded as 0) or echoes a stale value gets
 	// its write applied, not refused.
@@ -900,7 +900,7 @@ func groupKeyMappings(fabric datatype.FabricIndex, list []gkmdef.GroupKeyMapStru
 
 // writeLocalMap is the node's own write of GroupKeyMap, the whole list of
 // every fabric. matter.js lets a local actor write
-// (packages/protocol/src/action/server/AccessControl.ts:359-361 at effbe2151,
+// (packages/protocol/src/action/server/AccessControl.ts:359-361 at 2fc8945be,
 // authorizeWrite) and checks its list with the rules of a remote actor's but the
 // Groupcast refusal, which is for a remote actor alone
 // (GroupKeyManagementServer.ts:344-400, #validateGroupKeyMap; the refusal's
@@ -1022,15 +1022,15 @@ func (g *GroupKeyManagement) checkMapSize(mapped int) error {
 // length. The
 // mapped key set is deliberately not required to exist — matter.js leaves
 // that check commented out because certification tests write it first.
-// Mirrors GroupKeyManagementServer.ts:344-399 at effbe2151
+// Mirrors GroupKeyManagementServer.ts:344-399 at 2fc8945be
 // (#validateGroupKeyMap).
 //
 // Before those rules every entry meets its field constraint: GroupKeySetId
 // is "1 to 65535", so key set 0 (the IPK) cannot be mapped
 // (ConstraintError). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:109
-// at effbe2151, enforced per entry as the list accepts it
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-375,
+// at 2fc8945be, enforced per entry as the list accepts it
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:374-382,
 // #acceptEntry), before the groupKeyMap$Changing reactor
 // (GroupKeyManagementServer.ts:236); connectedhomeip refuses it the same
 // way, src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:199-200
@@ -1088,7 +1088,7 @@ func epochSlotOf(key spec.Nullable[[]byte], start spec.Nullable[uint64]) epochSl
 // TrustFirst. GroupKeyMulticastPolicy is taken whatever it is and not stored.
 //
 // matter.js: packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:431-500
-// at effbe2151.
+// at 2fc8945be.
 func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (store.GroupKeySet, error) {
 	slots := [3]epochSlot{
 		epochSlotOf(in.EpochKey0, in.EpochStartTime0),
@@ -1137,7 +1137,7 @@ func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (st
 // first slot always is in use, with start time 0 the IPK's. The multicast
 // policy is reported as long as the model has the field (matter.js
 // packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:540-550
-// at effbe2151).
+// at 2fc8945be).
 func keySetRead(rec *store.GroupKeySet) gkmdef.GroupKeySetStruct {
 	noKey := spec.NullOf[[]byte]()
 	start := func(v uint64) spec.Nullable[uint64] {
@@ -1176,7 +1176,7 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 		// A fabric-scoped operation without an accessing fabric is
 		// UNSUPPORTED_ACCESS, matter.js's AccessDeniedError
 		// (packages/protocol/src/interaction/FabricAccessControl.ts:59-63 at
-		// effbe2151); the dispatcher's ACL gate refuses such a request
+		// 2fc8945be); the dispatcher's ACL gate refuses such a request
 		// before the server sees it (endpoint/dispatcher.go CheckACL), so
 		// this is the server's own answer on a direct call.
 		return nil, spec.Errorf(contract.StatusUnsupportedAccess, "core: GroupKeyManagement command without active fabric")
@@ -1237,7 +1237,7 @@ func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
 
 // max64BitTime mirrors matter.js MAX_64BIT_TIME
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:33
-// at effbe2151). An EpochStartTime that carries it on the wire disables
+// at 2fc8945be). An EpochStartTime that carries it on the wire disables
 // its slot before the checks: start time and key are null — the rule of
 // matter.js's handler (:437-448), not its wire behaviour (see
 // notes/parity/by_design.md BD-Matter-GKM-MaxEpochStartDisablesSlot). On
@@ -1249,7 +1249,7 @@ const max64BitTime uint64 = 0xFFFFFFFFFFFFFFFF
 // ipkDefaultEpochStartTime mirrors matter.js
 // `IPK_DEFAULT_EPOCH_START_TIME` (the sentinel reserved for the IPK).
 // EpochStartTime0 must be strictly greater than this value
-// (GroupKeyManagementServer.ts:464-467 at effbe2151).
+// (GroupKeyManagementServer.ts:464-467 at 2fc8945be).
 const ipkDefaultEpochStartTime uint64 = 0
 
 // handleKeySetWrite stores a key set the fabric may have ([keySetToStore]) and
@@ -1352,7 +1352,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// writes a row for it; a fabric from before it did has none, and
 		// KeySetReadAllIndices lists the key set all the same. matter.js
 		// answers it from the fabric
-		// (GroupKeyManagementServer.ts:531-537 at effbe2151).
+		// (GroupKeyManagementServer.ts:531-537 at 2fc8945be).
 		rec, err = store.GroupKeySet{FabricIndex: fabric, SecurityPolicy: store.SecurityPolicyTrustFirst}, nil
 	}
 	if errors.Is(err, store.ErrGroupKeySetNotFound) {
@@ -1367,7 +1367,7 @@ func (g *GroupKeyManagement) handleKeySetRead(ctx context.Context, fabric dataty
 		// of GetKeySet (GroupKeyManagementCluster.cpp:492-496 at 043d5633); matter.js reads the
 		// key set from memory and answers NotFound only for one it does not hold
 		// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:524-538
-		// at effbe2151).
+		// at 2fc8945be).
 		return nil, spec.Errorf(contract.StatusFailure, "core: KeySetRead: %w", storeFailure(err))
 	}
 	return gkmdef.KeySetReadResponse{GroupKeySet: keySetRead(&rec)}, nil
@@ -1379,7 +1379,7 @@ func (g *GroupKeyManagement) handleKeySetRemove(ctx context.Context, fabric data
 		return nil, fmt.Errorf("%w: KeySetRemoveRequest expected, got %T", errGroupKeyMgmtInvalidArg, fields)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/group-key-management/
-	// GroupKeyManagementServer.ts:565-568 at effbe2151 — GroupKeySet 0 is the IPK
+	// GroupKeyManagementServer.ts:565-568 at 2fc8945be — GroupKeySet 0 is the IPK
 	// (Identity Protection Key) that the bridge needs for CASE; the
 	// spec forbids deleting it via KeySetRemove. matter.js throws a
 	// StatusResponseError with InvalidCommand; we surface the same
@@ -1499,12 +1499,12 @@ func (g *GroupKeyManagement) checkGroupKeyMapping(ctx context.Context, fabric da
 // replacing an earlier binding, and brings the operational key map along.
 // Mirrors matter.js GroupcastServer #setGroupKeyMapping, whose change
 // GroupKeyManagementServer syncs into the fabric's groups after the commit
-// (GroupKeyManagementServer.ts:240, :302-320 at effbe2151).
+// (GroupKeyManagementServer.ts:240, :302-320 at 2fc8945be).
 //
 // It writes the GroupKeyMap under writeMu, as a controller's write of the
 // attribute does: matter.js's Groupcast helpers assign the GroupKeyMap
 // state (packages/node/src/behaviors/groupcast/GroupcastServer.ts:826-840
-// at effbe2151), and a managed write adds that state's datasource to its
+// at 2fc8945be), and a managed write adds that state's datasource to its
 // transaction as a resource
 // (packages/node/src/behavior/state/managed/Datasource.ts:1554-1559), the
 // same resource a controller's write of the attribute takes: one writer

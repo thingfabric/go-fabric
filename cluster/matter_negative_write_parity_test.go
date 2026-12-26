@@ -297,7 +297,7 @@ func TestNegativeWriteParity(t *testing.T) {
 	cases := []negativeWriteCase{
 		{
 			// Mirrors matter.js packages/model/src/aspects/Constraint.ts:969-1096
-			// (evaluate) at effbe2151: "max supportedSensitivityLevels - 1"
+			// (evaluate) at 2fc8945be: "max supportedSensitivityLevels - 1"
 			// is computed against the served SupportedSensitivityLevels (3)
 			// by the generated checks. connectedhomeip refuses it too
 			// (SetCurrentSensitivityLevel, BooleanStateConfigurationCluster.cpp:321-324).
@@ -352,7 +352,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1068
-			// (effbe2151): a host refusing in occupiedHeatingSetpoint$Changing
+			// (2fc8945be): a host refusing in occupiedHeatingSetpoint$Changing
 			// fails the write; thermo.Sink is its Go form, a plain error → Failure.
 			name: "Thermostat/OccupiedHeatingSetpoint refused by the host Sink → Failure",
 			build: func() interface {
@@ -366,7 +366,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:1088
-			// (effbe2151): a host refusing in systemMode$Changing fails the write.
+			// (2fc8945be): a host refusing in systemMode$Changing fails the write.
 			name: "Thermostat/SystemMode refused by the host Sink → Failure",
 			build: func() interface {
 				MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error)
@@ -410,7 +410,7 @@ func TestNegativeWriteParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:172-175
-			// (effbe2151): #handleModeChanging refuses CalibrationMode without
+			// (2fc8945be): #handleModeChanging refuses CalibrationMode without
 			// supportsCalibration (default false, :620).
 			name: "WindowCovering/Mode CalibrationMode without calibration → ConstraintError",
 			build: func() interface {
@@ -700,7 +700,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/thermostat/ThermostatServer.ts:406-438
-			// (effbe2151): setpointRaiseLower assigns the setpoints, which pass
+			// (2fc8945be): setpointRaiseLower assigns the setpoints, which pass
 			// occupied*Setpoint$Changing (:1068-1075) where a host refuses.
 			name: "Thermostat/SetpointRaiseLower refused by the host Sink → Failure",
 			build: func() interface {
@@ -729,7 +729,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		},
 		{
 			// Mirrors matter.js packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:289-292
-			// (effbe2151): #assertMotionLockStatus answers Busy in MaintenanceMode.
+			// (2fc8945be): #assertMotionLockStatus answers Busy in MaintenanceMode.
 			name: "WindowCovering/DownOrClose in MaintenanceMode → Busy",
 			build: func() interface {
 				MatterInvoke(context.Context, datatype.CommandID, any) (any, error)
@@ -747,7 +747,7 @@ func TestNegativeInvokeParity(t *testing.T) {
 		{
 			// Mirrors matter.js
 			// packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:448-453
-			// (effbe2151): a host's handleMovement that throws fails the command;
+			// (2fc8945be): a host's handleMovement that throws fails the command;
 			// cover.Mover is its Go form, an error → Failure.
 			name: "WindowCovering/UpOrOpen refused by the host Mover → Failure",
 			build: func() interface {
@@ -965,7 +965,7 @@ func TestPositiveInvokeControl(t *testing.T) {
 }
 
 // TestEnumManufacturerRangeParity holds the manufacturer ranges the
-// snapshot carries as enum range members (matter.js effbe2151:
+// snapshot carries as enum range members (matter.js 2fc8945be:
 // mode-base.element.ts ModeChangeStatus MfgCodes 128..191 and ModeTag
 // MfgTags 32768..49151, operational-state.element.ts OperationalStateEnum
 // ManufacturerStates and ErrorStateEnum ManufacturerError 128..191,

@@ -241,7 +241,7 @@ func verdictCases() []verdictCase {
 // answers a write of a value it does not hold as changed, advancing the
 // served DataVersion once, and the same write again as unchanged, leaving
 // it. matter.js advances a datasource's version only for a commit that
-// changed a value (advanceVersion, Datasource.ts:1672-1673 at effbe2151)
+// changed a value (advanceVersion, Datasource.ts:1672-1673 at 2fc8945be)
 // and holds an equal value as no change
 // (#noteIfChanged, Datasource.ts:1692-1697). A server that answered unchanged for
 // every write would leave its cluster's version where it is for good and

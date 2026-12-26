@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/FailsafeCommissioningTest.ts at
-// effbe2151: a device whose fail-safe expires during commissioning stays
+// 2fc8945be: a device whose fail-safe expires during commissioning stays
 // commissionable and announces itself again — with only the PASE session up
 // (before AddNOC), and after AddNOC with CommissioningComplete never sent.
 //
@@ -24,7 +24,7 @@
 // closed PASE session starts a new announcement round of the record
 // (bridge triggerCommissioningReannounce, as matter.js's
 // DeviceAdvertiser does on `sessions.deleted` for a session with `isPase`,
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162 at effbe2151),
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:138-169 at 2fc8945be),
 // exactly once after AddNOC (adSpy.count, FailsafeCommissioningTest.ts:290-299).
 // matter.js shows there too that the CASE session's close announces nothing;
 // the port opens no CASE session and does not show it. The third

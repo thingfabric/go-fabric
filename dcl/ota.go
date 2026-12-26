@@ -67,7 +67,7 @@ var ErrNotFound = errors.New("dcl: not found")
 var ErrNoApplicableVersion = fmt.Errorf("dcl: versions published, none applicable: %w", ErrNotFound)
 
 // Source is where an update comes from — OtaUpdateSource
-// (DclOtaUpdateService.ts:39 at effbe2151), the whole set in one place as
+// (DclOtaUpdateService.ts:39 at 2fc8945be), the whole set in one place as
 // matter.js declares it: an update this package finds is of
 // SourceProduction or SourceTest; SourceLocal is an image a host stored
 // itself (controller/softwareupdate), which no ledger lookup returns
@@ -211,7 +211,7 @@ func lookupAttrs(source Source, vid datatype.VendorID, pid uint16, current uint3
 }
 
 // oneVersion is matter.js's lookup with a targeted version
-// (DclOtaUpdateService.ts:215-232 at effbe2151): its record when it is applicable, else [ErrNotFound].
+// (DclOtaUpdateService.ts:215-232 at 2fc8945be): its record when it is applicable, else [ErrNotFound].
 func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.VendorID, pid uint16, version, current uint32) (SoftwareVersion, error) {
 	v, ok, err := o.checkVersion(ctx, l.Client, vid, pid, version, current)
 	if err != nil {
@@ -224,7 +224,7 @@ func (o *OTAVersions) oneVersion(ctx context.Context, l ledger, vid datatype.Ven
 }
 
 // newest is matter.js's lookup without one (DclOtaUpdateService.ts:234-287
-// at effbe2151): the listed versions above current, highest first, until one is
+// at 2fc8945be): the listed versions above current, highest first, until one is
 // applicable — at most maxOTAVersionsPerCheck of them. Nothing applicable, or
 // the ledger's NOT_FOUND, is [ErrNotFound]; a failed lookup is its error, and
 // so is a list whose version checks failed — other than with NOT_FOUND —
@@ -273,7 +273,7 @@ func (o *OTAVersions) newest(ctx context.Context, l ledger, vid datatype.VendorI
 	return SoftwareVersion{}, ErrNotFound
 }
 
-// lookupFailure is DclOtaUpdateService.ts:279-286 at effbe2151: NOT_FOUND is no update ([ErrNotFound]),
+// lookupFailure is DclOtaUpdateService.ts:279-286 at 2fc8945be: NOT_FOUND is no update ([ErrNotFound]),
 // anything else a failed check, logged and returned.
 func (o *OTAVersions) lookupFailure(err error, vid datatype.VendorID, pid uint16, attrs []any) error {
 	if IsNotFound(err) {
@@ -371,7 +371,7 @@ func isApplicable(v SoftwareVersion, current uint32, log *slog.Logger) bool {
 // at the bound, and one longer than its announced size at that size. All
 // three are an OTAError that names the bound and wraps
 // [ErrOTAImageTooLarge]. The bound is this module's, as the CRL
-// download's is (maxCRLSize): matter.js at effbe2151 has none —
+// download's is (maxCRLSize): matter.js at 2fc8945be has none —
 // packages/protocol/src/dcl/DclOtaUpdateService.ts:711-714 fetches with a
 // timeout only, :724 hands the body to store, :592 writes the stream to
 // storage — where a caller of this module may hold the image in memory

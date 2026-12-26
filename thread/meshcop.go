@@ -10,7 +10,7 @@ package thread
 //
 // The types that have a name are those of matter.js
 // packages/protocol/src/thread/meshcopTlvTypes.ts:14-58 (MeshCopTlvType) at
-// effbe2151.
+// 2fc8945be.
 type TLVType uint8
 
 // The MeshCoP TLV types; [TLVType.Name] gives each its matter.js name.

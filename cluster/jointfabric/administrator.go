@@ -98,7 +98,7 @@ type AdministratorConfig struct {
 // The rules are connectedhomeip's joint-fabric-administrator-server.cpp
 // (:176-802) and JointFabricAdministrator.h at 043d5633; matter.js's
 // JointFabricAdministratorServer is the generated behaviour
-// (JointFabricAdministratorServer.ts:14 at db91886c).
+// (JointFabricAdministratorServer.ts:14 at 2fc8945be).
 type Administrator struct {
 	*specserver.Elements
 	specserver.SelfHeld

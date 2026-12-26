@@ -84,7 +84,7 @@ type pipeCommand struct {
 	Status                  *uint16 `json:"Status"`
 	ConnectionStatus        *uint8  `json:"ConnectionStatus"`
 	// Command is SendOnOffToBindings' "on" or "off" (light_switch.go;
-	// matter.js backchannel.ts:182-186 at effbe2151).
+	// matter.js backchannel.ts:182-186 at 2fc8945be).
 	Command string `json:"Command"`
 	// SetupCode is the QR or manual code of FabricSyncPairDevice and
 	// FabricSyncAddBridge (fabric_sync.go).

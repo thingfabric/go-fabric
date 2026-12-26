@@ -152,7 +152,7 @@ type sessionsEndedNoter interface {
 
 // liveHandshakesLocked counts the handshakes in flight on r, dropping a
 // PASE hold older than [pasePairingTimeout], the bound after which the
-// single-active-PASE claim expires too (matter.js PaseServer.ts:35 at effbe2151
+// single-active-PASE claim expires too (matter.js PaseServer.ts:35 at 2fc8945be
 // PASE_PAIRING_TIMEOUT). A CASE hold ends with its handshake — at the
 // latest at its record's deadline ([Bridge.sigma1DeadlineExpired]) — or with
 // the per-exchange CASE state's eviction ([Bridge.ForgetSigma1Replied]). The
@@ -172,7 +172,7 @@ func (r *connRoute) liveHandshakesLocked(now time.Time) int {
 // connection first, as matter.js creates the secure session on the channel the
 // handshake ran on (`createSecureSession({ channel, … })`,
 // CaseServer.ts:186-187 resume, :324-325 Sigma3; PaseServer.ts:191-192, at
-// effbe2151) before the unsecured session is closed in the handler's finally
+// 2fc8945be) before the unsecured session is closed in the handler's finally
 // (CaseServer.ts:97-100, PaseServer.ts:109-116): the connection is then held by
 // the session itself, before its first authenticated message. A Sigma1 or
 // Sigma3 the CASE responder's state refuses leaves the original handshake
@@ -232,7 +232,7 @@ type connCloser interface {
 //
 // Only a TCP connection is closed: matter.js schedules the check for a
 // session whose transport channel is TCP (ExchangeManager.ts:779-784 at
-// effbe2151), so a BLE connection stays when its PASE session goes — it
+// 2fc8945be), so a BLE connection stays when its PASE session goes — it
 // ends with the central or with the node leaving the radio.
 //
 //nolint:contextcheck // tcp.Conn.Close waits for nothing and ignores its ctx (transport/tcp/conn.go:292); a caller's ctx threaded through the session-teardown paths would bound nothing
@@ -273,7 +273,7 @@ func (b *Bridge) sessionHoldsSubscription(sessionID datatype.SessionID) bool {
 // deadlines, exchange reply routes and ack obligations
 // ([Bridge.purgeSessionState]), forgets the session's route and closes a TCP
 // connection whose last session this was (unbindSessionRoute;
-// matter.js ExchangeManager.ts:748-755 at effbe2151). Calling it for a session the
+// matter.js ExchangeManager.ts:748-755 at 2fc8945be). Calling it for a session the
 // bridge never routed, or twice, is a no-op.
 func (b *Bridge) SessionClosed(sessionID datatype.SessionID) {
 	// A revoked PASE session that closed another way than its deferred
@@ -343,13 +343,13 @@ func (b *Bridge) receive(ctx context.Context, buf []byte, c transport.Conn) erro
 		// An unsecured (PASE / CASE handshake) message is served on the
 		// connection like any other: matter.js creates the unsecured
 		// session for an inbound message from whatever channel carried it
-		// (ExchangeManager.ts:324-327 at effbe2151 `createUnsecuredSession({
+		// (ExchangeManager.ts:324-327 at 2fc8945be `createUnsecuredSession({
 		// channel, initiatorNodeId })`), and its secure-channel servers never ask
 		// which transport they run on. Replies go back on the connection
 		// (sendVia) without MRP ([connRoute.usesMRP]). The handshake holds the
 		// connection open while it runs (holdHandshake, settleHandshake),
 		// as matter.js counts the unsecured session on the channel
-		// (ExchangeManager.ts:708-722 at effbe2151).
+		// (ExchangeManager.ts:708-722 at 2fc8945be).
 	}
 	return b.dispatch(ctx, buf, route)
 }
@@ -363,14 +363,14 @@ func (b *Bridge) handleTCPMessage(c *tcp.Conn, msg []byte, release func()) {
 }
 
 // handleTCPClose evicts every session bound to a dropped connection —
-// a port of matter.js ExchangeManager.ts:724-740 at effbe2151
+// a port of matter.js ExchangeManager.ts:724-740 at 2fc8945be
 // #onConnectionDisconnect, subscribed to the transport's disconnect event
 // at :674-683.
 //
 // It runs when the close begins (the close callback of transport/tcp
 // Listener.Serve), while a handler that passed the reader's closed check
 // before the close may still be dispatching: matter.js delivers nothing on a closed channel
-// (TcpChannel.ts:196-198 at effbe2151), but such a handler binds its
+// (TcpChannel.ts:196-198 at 2fc8945be), but such a handler binds its
 // session to the dead connection after the first eviction. So the
 // connection's handlers are waited for and the eviction runs once more
 // (the BLE receiver's wait is the same fence, ble.go connReceiver.wait). The callback runs
@@ -387,7 +387,7 @@ func (b *Bridge) handleTCPClose(c *tcp.Conn) {
 // connection, not by the route c maps to now: a handler that took the
 // route before an earlier eviction forgot it can bind a session to that
 // route afterwards. Mirrors matter.js ExchangeManager.ts:707-722 at
-// effbe2151 (#sessionsOnChannel matches a session whose transport channel
+// 2fc8945be (#sessionsOnChannel matches a session whose transport channel
 // is the connection). Idempotent: a second call evicts only what bound
 // since the first.
 func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
@@ -402,7 +402,7 @@ func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
 	for _, e := range evicted {
 		// One line per evicted session, as matter.js
 		// packages/protocol/src/protocol/ExchangeManager.ts:729 at
-		// effbe2151 logs per session.
+		// 2fc8945be logs per session.
 		b.logger.Debug("matter.tcp.evict.session",
 			slog.String("conn", e.route.String()),
 			slog.Int("session_id", int(e.id)))
@@ -416,10 +416,10 @@ func (b *Bridge) evictConn(c transport.Conn) []datatype.SessionID {
 // first its exchanges, then the session itself without a CloseSession
 // farewell (the peer is lost), which cascades to its subscriptions
 // through the registry's close hook. Mirrors matter.js
-// ExchangeManager.ts:731-738 at effbe2151 (close every exchange, then
+// ExchangeManager.ts:731-738 at 2fc8945be (close every exchange, then
 // Session.initiateForceClose, Session.ts:331-344, which closes the
-// subscriptions and does not notify the peer — NodeSession.ts:450-453
-// marks it lost, and :490 sends no farewell to a lost peer).
+// subscriptions and does not notify the peer — NodeSession.ts:457-460
+// marks it lost, and :497 sends no farewell to a lost peer).
 func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	// Exchanges: a chunked report waiting for its StatusResponse on the
 	// dead connection is released now rather than at its timeout, and
@@ -443,7 +443,7 @@ func (b *Bridge) evictSession(sid datatype.SessionID, route *connRoute) {
 	})
 	// Close is the peer-lost close: no CloseSession echo, subscription
 	// cascade through the manager's close hook (secure/operational
-	// Manager.Close, NodeSession.ts:406-415 handlePeerClose →
+	// Manager.Close, NodeSession.ts:413-422 handlePeerClose →
 	// initiateForceClose).
 	if err := reg.Close(sid); err != nil {
 		b.logger.Debug("matter.tcp.evict.miss",

@@ -47,7 +47,7 @@ const (
 // The standard attributes: tags 1 to 15 carry one as a UTF8String, 129 to 143
 // the same ones as a PrintableString, 16 is domainComponent, an IA5String
 // (matter.js packages/protocol/src/certificate/kinds/definitions/operational.ts:71-112
-// at effbe2151).
+// at 2fc8945be).
 const (
 	dnStandardFirst  DNTag = 1
 	dnStandardLast   DNTag = 16
@@ -66,7 +66,7 @@ type matterRDN struct {
 // matterRDNs are the Matter attributes, whose object identifiers are
 // 1.3.6.1.4.1.37244.1.n (matter.js
 // packages/protocol/src/certificate/kinds/definitions/asn.ts:93-114 at
-// effbe2151).
+// 2fc8945be).
 var matterRDNs = []matterRDN{
 	{DNNodeID, 64, oidMatterNodeID},
 	{DNFirmwareSigningID, 64, oidMatterFirmwareSigningID},
@@ -141,7 +141,7 @@ func (dn DistinguishedName) CASEAuthTags() []uint32 {
 
 // add appends a, unless it repeats a Matter attribute that a name has once
 // (matter.js packages/protocol/src/certificate/kinds/DistinguishedName.ts:277-283
-// at effbe2151).
+// at 2fc8945be).
 func (dn *DistinguishedName) add(a RDN) error {
 	if _, matter := a.Tag.matter(); matter && a.Tag != DNCASEAuthTag && dn.Has(a.Tag) {
 		return fmt.Errorf("%w: dn attribute %d repeated", ErrMalformed, a.Tag)
@@ -268,7 +268,7 @@ func derDN(name asn1.RawValue) (DistinguishedName, error) {
 // upper-case hexadecimal digits of its width, a CASE Authenticated Tag also a
 // version other than 0 (matter.js
 // packages/protocol/src/certificate/kinds/Certificate.ts:242-249, :331-358 at
-// effbe2151).
+// 2fc8945be).
 func derRDN(attr asn1.RawValue) (a RDN, known bool, err error) {
 	kv, err := derChildren(attr.Bytes)
 	if err != nil || len(kv) != 2 || kv[0].Tag != asn1.TagOID {

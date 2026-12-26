@@ -15,7 +15,7 @@ import (
 )
 
 // The peripheral's GATT server, Accept, follows matter.js
-// packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151. matter.js's own
+// packages/nodejs-ble/src/BlenoBleServer.ts at 2fc8945be. matter.js's own
 // test of that file (packages/nodejs-ble/test/BlenoBleServerTest.ts:69-96)
 // covers two failed handshakes only, so these cases are written from the
 // server's lines, each named where it asserts.

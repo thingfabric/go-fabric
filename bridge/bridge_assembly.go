@@ -258,13 +258,13 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// select nothing from then on, and the subscription's other paths go
 	// on being reported. Mirrors matter.js
 	// packages/node/src/node/integration/ProtocolService.ts:230-234 at
-	// effbe2151 (deleteEndpoint drops the endpoint from the protocol
+	// 2fc8945be (deleteEndpoint drops the endpoint from the protocol
 	// collections and nothing else; called at :316).
 
 	// Notify active subscribers that Descriptor.PartsList has changed
 	// on the endpoints that list the parts that moved. Mirrors
 	// matter.js packages/node/src/behaviors/descriptor/DescriptorServer.ts:29
-	// at effbe2151 — `this.reactTo(this.agent.get(IndexBehavior)
+	// at 2fc8945be — `this.reactTo(this.agent.get(IndexBehavior)
 	// .events.change, this.#updatePartsList)` which writes
 	// `this.state.partsList = numbers` on every topology mutation and the
 	// reactive state engine automatically marks the attribute dirty for all
@@ -305,7 +305,7 @@ func (b *Bridge) reassembleLocked(ctx context.Context, run *uint64) error { //no
 	// Judged once per reassembly, against the topology this one replaces.
 	// Mirrors matter.js
 	// packages/node/src/node/integration/ProtocolService.ts:290-296 at
-	// effbe2151 (addCluster: the readable attributes without changes-omitted
+	// 2fc8945be (addCluster: the readable attributes without changes-omitted
 	// ones — OnAttributeChanged drops those).
 	if prevTopology != nil {
 		b.announceNewEndpoints(ctx, prevTopology, topology, dispatcher)
@@ -597,7 +597,7 @@ func (b *Bridge) liveEndpointIDs(keep func(*endpoint.Endpoint) bool) []datatype.
 // endpoint 1 (Aggregator). matter.js's bridge pattern always lands the
 // Aggregator on its own endpoint with Descriptor (mandatory) + optionally
 // Identify, and its ECOSYSTEMS page has Alexa need an endpoint 1, the main
-// device or an aggregator (docs/ECOSYSTEMS.md:128 at effbe2151). A controller
+// device or an aggregator (docs/ECOSYSTEMS.md:128 at 2fc8945be). A controller
 // walks RootNode.PartsList → Aggregator → Aggregator.PartsList → bridged
 // devices; that Apple Home shows a bridge without the Aggregator endpoint as
 // empty is assumed.

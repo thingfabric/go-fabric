@@ -407,7 +407,7 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 		}
 		// An accepted command has an implementation: matter.js lists the
 		// implemented commands only (ValidatedElements.ts:341-343,
-		// ServerBehaviorBacking.ts:126-139 at effbe2151). Checked where the
+		// ServerBehaviorBacking.ts:126-139 at 2fc8945be). Checked where the
 		// server can say so ([specserver.CommandImplementationReporter]).
 		if h, ok := srv.(specserver.CommandImplementationReporter); ok {
 			for _, id := range accepted {
@@ -502,7 +502,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 // the server through the dispatcher's schema gate
 // (schema.AttributeWritable, endpoint/dispatcher.go), which answers a
 // read-only attribute UNSUPPORTED_WRITE before the server sees it — as
-// matter.js's AttributeWriteResponse.ts:238-241 at effbe2151 answers it.
+// matter.js's AttributeWriteResponse.ts:238-241 at 2fc8945be answers it.
 func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster) {
 	tb.Helper()
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)

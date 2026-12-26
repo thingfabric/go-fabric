@@ -125,7 +125,7 @@ const (
 // extensionKinds are the extensions of a Matter certificate. In TLV each has a
 // type of its own, as in matter.js's schema
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:37-50 at
-// effbe2151).
+// 2fc8945be).
 var extensionKinds = []extensionKind{
 	{extTagBasicConstraints, "basic-constraints", asn1.ObjectIdentifier{2, 5, 29, 19}, true, basicConstraintsFromTLV, basicConstraintsFromDER},
 	{extTagKeyUsage, "key-usage", asn1.ObjectIdentifier{2, 5, 29, 15}, true, keyUsageFromTLV, keyUsageFromDER},
@@ -217,7 +217,7 @@ func (e Extensions) has(tag uint8) bool {
 
 // missing refuses extensions without one of those every kind of certificate
 // has (packages/protocol/src/certificate/kinds/Certificate.ts:384-388 at
-// effbe2151, REQUIRED_EXTENSIONS).
+// 2fc8945be, REQUIRED_EXTENSIONS).
 func (e Extensions) missing() error {
 	for _, t := range []uint8{extTagBasicConstraints, extTagKeyUsage, extTagSubjectKeyID, extTagAuthorityKeyID} {
 		if !e.has(t) {
@@ -233,7 +233,7 @@ func (e Extensions) missing() error {
 // each at its own type and, but for a future one, at most once; a member with
 // another tag is passed over. Mirrors matter.js's list, which keeps the order
 // and refuses a member given twice (packages/types/src/tlv/TlvObject.ts:230-232
-// at effbe2151).
+// at 2fc8945be).
 func decodeExtensions(d *tlv.Decoder) (Extensions, error) {
 	var ext Extensions
 	for {
@@ -299,7 +299,7 @@ func basicConstraintsFromTLV(d *tlv.Decoder, el tlv.Element) (Extension, error) 
 			return nil, fmt.Errorf("%w: child: %w", ErrTruncated, err)
 		}
 		if el.IsEndContainer {
-			if !seenIsCA { // written even when false (operational.ts:41 at effbe2151)
+			if !seenIsCA { // written even when false (operational.ts:41 at 2fc8945be)
 				return nil, fmt.Errorf("%w: isCA is missing", ErrMalformed)
 			}
 			return bc, nil
@@ -314,7 +314,7 @@ func basicConstraintsFromTLV(d *tlv.Decoder, el tlv.Element) (Extension, error) 
 			}
 			bc.IsCA, seenIsCA = el.Type == tlv.TypeBoolTrue, true
 		case bcTagPathLen:
-			// 8 bits (operational.ts:42 at effbe2151): a wider value is
+			// 8 bits (operational.ts:42 at 2fc8945be): a wider value is
 			// refused, not cut to its low byte.
 			v, err := uintField(el, 8, "pathLen")
 			if err != nil {
@@ -367,7 +367,7 @@ func extendedKeyUsageFromTLV(d *tlv.Decoder, el tlv.Element) (Extension, error) 
 			return usage, nil
 		}
 		// matter.js refuses an entry with a tag too
-		// (packages/types/src/tlv/TlvArray.ts:78 at effbe2151).
+		// (packages/types/src/tlv/TlvArray.ts:85 at 2fc8945be).
 		if el.Tag.Kind != tlv.TagKindAnonymous {
 			return nil, fmt.Errorf("%w: entry with a tag", ErrMalformed)
 		}
@@ -389,7 +389,7 @@ func (u ExtendedKeyUsage) putTLV(e *tlv.Encoder, tag tlv.Tag) error {
 
 // keyIDFromTLV is a key identifier, 160 bits
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:47-48 at
-// effbe2151).
+// 2fc8945be).
 func keyIDFromTLV(el tlv.Element) ([]byte, error) {
 	v, err := octetsField(el, "key identifier")
 	if err != nil {
@@ -437,7 +437,7 @@ func (x FutureExtension) putTLV(e *tlv.Encoder, tag tlv.Tag) error {
 // object identifiers, in their order; one without its octet string is refused,
 // and one of another kind is not read, whatever it holds
 // (packages/protocol/src/certificate/kinds/Certificate.ts:431-596 at
-// effbe2151, parseExtensions). A kind that comes twice is refused, one that said
+// 2fc8945be, parseExtensions). A kind that comes twice is refused, one that said
 // nothing included (BD-Matter-DERExtensionOnce).
 func derExtensions(ctx asn1.RawValue) (Extensions, error) {
 	seqs, err := derChildren(ctx.Bytes)
@@ -463,7 +463,7 @@ func derExtensions(ctx asn1.RawValue) (Extensions, error) {
 		if len(parts) > 2 && parts[1].Tag == asn1.TagBoolean {
 			value = parts[2]
 			// The critical flag has one content byte, whatever the extension
-			// (Certificate.ts:391-397, :460-463 at effbe2151).
+			// (Certificate.ts:391-397, :460-463 at 2fc8945be).
 			if n := len(parts[1].Bytes); n != 1 {
 				return nil, fmt.Errorf("%w: critical flag of an extension is a BOOLEAN of %d bytes", ErrMalformed, n)
 			}
@@ -501,9 +501,9 @@ type x509Extension struct {
 // buildExtensions is ext as the X.509 extensions, as it is listed: the order is
 // part of the signed bytes, and a list in tag order fails the signatures of
 // Amazon's and SmartThings' roots (matter.js's fixtures,
-// packages/protocol/test/certificate/TestCertificates.ts:86-128 at effbe2151).
+// packages/protocol/test/certificate/TestCertificates.ts:86-128 at 2fc8945be).
 // matter.js walks its object in the order it was read as well
-// (packages/protocol/src/certificate/kinds/Certificate.ts:199 at effbe2151).
+// (packages/protocol/src/certificate/kinds/Certificate.ts:199 at 2fc8945be).
 func buildExtensions(ext Extensions) ([]asn1.RawValue, error) {
 	if err := ext.check(); err != nil {
 		return nil, err
@@ -534,7 +534,7 @@ func basicConstraintsFromDER(value []byte) (Extension, error) {
 	bc := BasicConstraints{IsCA: der.IsCA}
 	// The pathLenConstraint counts only when it is an INTEGER, whose content
 	// is taken unsigned (derUnsignedInteger, Certificate.ts:400-406, :505-509
-	// at effbe2151): a negative one is its two's-complement bytes, never
+	// at 2fc8945be): a negative one is its two's-complement bytes, never
 	// absent. TLV has 8 bits for it (operational.ts:42); a wider one is
 	// refused, not cut to its low byte.
 	if p := der.PathLen; len(p.FullBytes) > 0 && p.Class == asn1.ClassUniversal && p.Tag == asn1.TagInteger {
@@ -553,7 +553,7 @@ func basicConstraintsFromDER(value []byte) (Extension, error) {
 // derValue goes by what the certificate has (RFC 5280 §4.2.1.9), as it is
 // signed: a cA that is false is left out, as matter.js's
 // BasicConstraints deletes it
-// (packages/general/src/crypto/X509.ts:156-160 at effbe2151), and a
+// (packages/general/src/crypto/X509.ts:156-160 at 2fc8945be), and a
 // pathLen is written whenever there is one, 0 included — the ICACs of Amazon
 // and SmartThings have it under their signature. connectedhomeip goes by the
 // tag too (src/credentials/CHIPCertToX509.cpp:243-249 at 043d5633).
@@ -573,7 +573,7 @@ func (bc BasicConstraints) derValue() ([]byte, error) {
 // bits is no extension, so the certificate lacks the key usage it must have; one
 // with an octet and no bit set is a key usage without a flag
 // (packages/protocol/src/certificate/kinds/Certificate.ts:518-523 and
-// Certificate.ts:589-593 at effbe2151).
+// Certificate.ts:589-593 at 2fc8945be).
 func keyUsageFromDER(value []byte) (Extension, error) {
 	var bits asn1.BitString
 	if _, err := asn1.Unmarshal(value, &bits); err != nil {
@@ -595,7 +595,7 @@ func keyUsageFromDER(value []byte) (Extension, error) {
 // flag first. No flag is no octet of bits, as connectedhomeip writes it
 // (src/lib/asn1/ASN1Writer.cpp:189-192 at 043d5633); matter.js writes an octet
 // of eight unused bits, which is no DER
-// (packages/general/src/codec/DerCodec.ts:400-405 at effbe2151).
+// (packages/general/src/codec/DerCodec.ts:436-441 at 2fc8945be).
 func (u KeyUsage) derValue() ([]byte, error) {
 	var bits asn1.BitString
 	for i := range 16 {
@@ -612,7 +612,7 @@ func (u KeyUsage) derValue() ([]byte, error) {
 }
 
 // extendedKeyUsageFromDER reads the purposes Matter knows. One that names none
-// of them says nothing (Certificate.ts:538-571 at effbe2151).
+// of them says nothing (Certificate.ts:538-571 at 2fc8945be).
 func extendedKeyUsageFromDER(value []byte) (Extension, error) {
 	var oids []asn1.ObjectIdentifier
 	if _, err := asn1.Unmarshal(value, &oids); err != nil {

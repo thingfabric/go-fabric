@@ -217,7 +217,7 @@ func (e ICDModeEvent) String() string {
 
 // ICDAdvertisement is what the operational DNS-SD record of an ICD carries:
 // the ICD key, the threshold as SAT, and SII only for a SIT ICD (Core
-// §9.15.1.6.2). Mirrors matter.js DeviceAdvertiser.ts:25-36
+// §9.15.1.6.2). Mirrors matter.js DeviceAdvertiser.ts:32-43
 // (IcdAdvertisement) as IcdManagementServer.ts:482-495 builds it.
 type ICDAdvertisement struct {
 	// Mode is the ICD TXT key: the effective operating mode.
@@ -326,7 +326,7 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 	// attribute whose state holds no value as no element of the endpoint
 	// (packages/model/src/standard/elements/icd-management.element.ts:62-65,
 	// packages/node/src/behavior/cluster/ValidatedElements.ts:247-279 at
-	// effbe2151).
+	// 2fc8945be).
 	if cfg.has(icddef.FeatureUserActiveModeTrigger) && cfg.UserActiveModeTriggerInstruction != "" {
 		opts.Attributes = []datatype.AttributeID{icddef.AttrUserActiveModeTriggerInstruction}
 	}
@@ -788,7 +788,7 @@ func (s *ICDManagement) activeEntered() {
 // matter.js as the message's activity begins
 // (packages/node/src/node/server/InteractionServer.ts:259,
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:300-304,
-// IcdManagementServer.ts:404-439 at effbe2151). The store and the network are the pass's: the wake
+// IcdManagementServer.ts:404-439 at 2fc8945be). The store and the network are the pass's: the wake
 // runs on the receive path.
 //
 // The pass is counted work of the host (internal/inflight), from where it
@@ -947,7 +947,7 @@ func (s *ICDManagement) MatterDropFabric(ctx context.Context, fabricIndex dataty
 // a change of RegisteredClients; a key alone advances the DataVersion, for it
 // is state of the server and no part of the attribute (matter.js
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:579-590,
-// :770-772 at effbe2151). Caller holds s.cmdMu and s.mu and has stored next.
+// :770-772 at 2fc8945be). Caller holds s.cmdMu and s.mu and has stored next.
 func (s *ICDManagement) setClientsLocked(fabric datatype.FabricIndex, next []icdClient) (report func(ctx context.Context)) {
 	held := s.clients
 	s.clients = next
@@ -1129,7 +1129,7 @@ func accessingFabric(ctx context.Context) (datatype.FabricIndex, error) {
 // otherwise, a held one the right to change it ([assertMayModify]). The
 // answer carries the ICDCounter. matter.js:
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:551-602 at
-// effbe2151.
+// 2fc8945be.
 func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterClientRequest) (icddef.RegisterClientResponse, error) {
 	var none icddef.RegisterClientResponse
 	fabric, err := accessingFabric(ctx)
@@ -1160,8 +1160,8 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	}
 	// matter.js judges the entry as it enters the list, after the checks
 	// above, and its request schema leaves the value open
-	// (packages/node/src/behavior/state/managed/values/ListManager.ts:367-374
-	// and packages/types/src/tlv/TlvOfModel.ts:221-223 at effbe2151).
+	// (packages/node/src/behavior/state/managed/values/ListManager.ts:374-381
+	// and packages/types/src/tlv/TlvOfModel.ts:221-223 at 2fc8945be).
 	if !s.inst.EnumSupported(icddef.ClientTypeEnumDef, uint64(req.ClientType)) {
 		return none, spec.Errorf(contract.StatusConstraintError, "core: ICD ClientType %d is not defined in ClientTypeEnum", req.ClientType)
 	}

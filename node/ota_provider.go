@@ -61,7 +61,7 @@ type OTAProviderConfig struct {
 	// fabric may then invoke the provider. nil writes it into no fabric.
 	// matter.js writes it only into the first fabric its node's own
 	// controller administers, by root certificate
-	// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151;
+	// (OtaSoftwareUpdateProviderServer.ts:100-142 at 2fc8945be;
 	// FabricAuthority.ts:112-114, :126-128), and a [Node] has no controller
 	// of its own, so no fabric gets it unasked: the fabric's administrator
 	// grants the access, or the host returns true here for the fabrics it
@@ -121,7 +121,7 @@ func (n *Node) buildOTAProvider() error {
 		BDX: n.bdx,
 		// The URI names this node on the requestor's fabric. matter.js
 		// writes the fabric's rootNodeId
-		// (OtaSoftwareUpdateProviderServer.ts:307 at effbe2151), which is
+		// (OtaSoftwareUpdateProviderServer.ts:307 at 2fc8945be), which is
 		// its provider's node id, the controller's.
 		NodeID: func(fabricIndex datatype.FabricIndex) (datatype.NodeID, bool) {
 			_, nodeID, ok := n.caseIDs.announceIdentity(fabricIndex)
@@ -237,7 +237,7 @@ func (n *Node) OTAProviderEndpoint() (datatype.EndpointNumber, bool) {
 // BDX is the BDX responder the provider serves its images through — the
 // transfers a controller's update manager reads the liveness of and
 // closes (matter.js SoftwareUpdateManager.#bdxSessionFor,
-// SoftwareUpdateManager.ts:432-438 at effbe2151); nil without a provider.
+// SoftwareUpdateManager.ts:432-438 at 2fc8945be); nil without a provider.
 func (n *Node) BDX() *BDXResponder { return n.bdx }
 
 // placeOTAProvider turns the provider's assembled endpoint from a bridged
@@ -277,7 +277,7 @@ func (n *Node) otaProviderEndpointID() (datatype.EndpointNumber, bool) {
 // and cluster — added once to each fabric [OTAProviderConfig].GrantFabric
 // grants whose ACL has none, and to no fabric without GrantFabric.
 // matter.js adds it to the first fabric its own controller administers
-// (OtaSoftwareUpdateProviderServer.ts:100-142 at effbe2151,
+// (OtaSoftwareUpdateProviderServer.ts:100-142 at 2fc8945be,
 // fabricAuthority.fabrics[0]; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not
 // have. The facade calls it at Start and after each CommissioningComplete.
@@ -318,7 +318,7 @@ func (n *Node) ensureOTAProviderACLOn(ctx context.Context, fabricIndex datatype.
 	// AccessControlEntryChanged, because matter.js's
 	// setStateOf(AccessControlServer) runs without a remote actor and
 	// #handleAccessControlListChange returns before its events
-	// (AccessControlServer.ts:286-301 at effbe2151).
+	// (AccessControlServer.ts:286-301 at 2fc8945be).
 	n.logger.InfoContext(ctx, "ota.provider.acl_added", slog.Int("fabric_index", int(fabricIndex)), slog.Int("endpoint", int(epID)),
 		slog.String("hint", "anyone in the fabric may access the OTA Software Update Provider cluster"))
 }

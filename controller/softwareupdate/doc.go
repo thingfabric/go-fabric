@@ -3,7 +3,7 @@
 
 // Package softwareupdate is the controller's OTA push: matter.js's
 // SoftwareUpdateManager and OtaAnnouncements
-// (packages/node/src/behavior/system/software-update/ at effbe2151) and the
+// (packages/node/src/behavior/system/software-update/ at 2fc8945be) and the
 // storage half of its DclOtaUpdateService
 // (packages/protocol/src/dcl/DclOtaUpdateService.ts).
 //

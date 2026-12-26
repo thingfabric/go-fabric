@@ -4,12 +4,12 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151: peer loss conveyed by and spared for the failing exchange, a
+// at 2fc8945be: peer loss conveyed by and spared for the failing exchange, a
 // duplicate as peer activity, and inbound unsecured sessions no handler
 // adopts. The subject is the controller's Manager; matter.js's session
 // subscriptions have no Go counterpart, so "conveys the failing exchange" is
 // held as the session sparing that exchange and closing once it ends. At
-// effbe2151 the peer loss an exchange reports spares the sessions registered
+// 2fc8945be the peer loss an exchange reports spares the sessions registered
 // after the exchange started.
 
 import (
@@ -70,7 +70,7 @@ func TestExchangeManagerPeerLoss(t *testing.T) {
 	t.Run("keeps a session of the peer registered after the failing exchange started", func(t *testing.T) {
 		t.Parallel()
 		// The cutoff is the registration count the exchange took at its
-		// creation (ExchangeManager.ts:623, :650 at effbe2151), not a time.
+		// creation (ExchangeManager.ts:623, :650 at 2fc8945be), not a time.
 		m, s, _, _ := emFailingPeer(t, false)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		newer, err := m.NewSecureSession(SecureSessionConfig{
@@ -136,7 +136,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 }
 
 // emUnsecured is unsecuredMessage (ExchangeManagerTest.ts:1270-1299
-// at effbe2151).
+// at 2fc8945be).
 func emUnsecured(src uint64, counter datatype.MessageCounter, opcode mrp.SCOpcode, requiresAck bool) []byte {
 	hdr := message.Header{MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: src}
 	proto := message.ProtocolHeader{Initiator: true, NeedsAck: requiresAck, Opcode: uint8(opcode), ExchangeID: 1, ProtocolID: mrp.SecureChannelProtocolID}

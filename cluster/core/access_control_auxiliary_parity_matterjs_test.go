@@ -12,7 +12,7 @@
 // no installed list: its provider is the node's group state (Groupcast,
 // AuxiliaryACLSource), and the access check composes the stored entries and
 // the provider's at every request (endpoint.TopologyDispatcher.CheckACL),
-// in the order AccessControlServer.ts:463-473 at effbe2151 installs them
+// in the order AccessControlServer.ts:463-473 at 2fc8945be installs them
 // (#applyFabricAcl: the real entries, then the auxiliary ones). So
 // the cases that read the installed list run on a fabrictest device and
 // assert what the installed list decides — the device's access check for
@@ -39,11 +39,11 @@
 // entries when auxiliary entries change during a controller ACL write" —
 // the Go ACL write lands in the store at once, where matter.js applies the
 // effective list when the interaction ends (AccessControlServer.ts:554-560,
-// :642-655, :690-700 at effbe2151, #handleInteractionEnd,
+// :642-655, :690-700 at 2fc8945be, #handleInteractionEnd,
 // #delayAclUpdateFor, #applyDelayedAclUpdateFor). "applies an overridden
 // extension access check to a fabric commissioned after startup" — the Go
 // server has no overridable extensionEntryAccessCheck
-// (AccessControlServer.ts:439-447 at effbe2151). At effbe2151 the file
+// (AccessControlServer.ts:439-447 at 2fc8945be). At 2fc8945be the file
 // has one case more, "lets a subclass of a derived type override the
 // extension methods and call super" (AccessControlAuxiliaryTest.ts:381-399):
 // a compile-time check of the TypeScript types, not ported.
@@ -230,7 +230,7 @@ func TestAccessControlAuxiliarySplitsProviderEntries(t *testing.T) {
 // follows the limits the server is configured with — the ones its
 // SubjectsPerAccessControlEntry and TargetsPerAccessControlEntry
 // advertise — not the defaults: matter.js captures the state's limits as
-// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at effbe2151) and
+// auxiliaryEntryLimits (AccessControlServer.ts:67-70 at 2fc8945be) and
 // #auxiliaryAclFor splits by them (:669, :679-680).
 func TestAccessControlAuxiliarySplitsByTheConfiguredLimits(t *testing.T) {
 	t.Parallel()

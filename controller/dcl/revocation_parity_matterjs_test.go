@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceRevocationTest.ts at
-// effbe2151: revocation information installed outside the DCL, the offline
+// 2fc8945be: revocation information installed outside the DCL, the offline
 // store, and the revocation-set reader.
 
 import (
@@ -30,7 +30,7 @@ const (
 )
 
 // dclRevName is nameAsDerHex, as the bytes
-// (DclCertificateServiceRevocationTest.ts:27-29 at effbe2151).
+// (DclCertificateServiceRevocationTest.ts:27-29 at 2fc8945be).
 func dclRevName(t *testing.T, b64 string) []byte {
 	t.Helper()
 	der, err := base64.StdEncoding.DecodeString(b64)
@@ -50,7 +50,7 @@ func dclRevBytes(t *testing.T, h string) []byte {
 }
 
 // dclRevService is service() (DclCertificateServiceRevocationTest.ts:48-53 at
-// effbe2151) over a ledger with no roots that knows nothing about any
+// 2fc8945be) over a ledger with no roots that knows nothing about any
 // authority (fakeDCL answers 404, dclKnowsNothing,
 // DclCertificateServiceRevocationTest.ts:56-62). set is installed right after
 // opening; the constructor's revocations option is
@@ -109,7 +109,7 @@ func dclRevWantRefusal(t *testing.T, err error, part string) {
 
 // TestDclCertificateServiceRevocationOutsideTheDCL is the describe
 // "DclCertificateService revocation outside the DCL"
-// (DclCertificateServiceRevocationTest.ts:31-257 at effbe2151).
+// (DclCertificateServiceRevocationTest.ts:31-257 at 2fc8945be).
 func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 	revoked := func(t *testing.T) []byte { t.Helper(); return dclRevBytes(t, dclRevRevokedSerial) }
 	other := func(t *testing.T) []byte { t.Helper(); return dclRevBytes(t, dclRevOtherSerial) }
@@ -199,7 +199,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 			t.Fatalf("%d installed entries, want 1", n)
 		}
 		// A copy each time (DclCertificateServiceRevocationTest.ts:154-159 at
-		// effbe2151): changing what a reader holds changes neither the next
+		// 2fc8945be): changing what a reader holds changes neither the next
 		// copy nor what the store checks against.
 		first := s.InstalledRevocations()[dclRevPAIAKID][0].Serials
 		first[0][0] ^= 0xFF
@@ -278,7 +278,7 @@ func TestDclCertificateServiceRevocationOutsideTheDCL(t *testing.T) {
 }
 
 // TestDclCertificateServiceRevocationOffline is the describe "offline"
-// (DclCertificateServiceRevocationTest.ts:259-299 at effbe2151). Go's offline
+// (DclCertificateServiceRevocationTest.ts:259-299 at 2fc8945be). Go's offline
 // store is one without a Client (CertificateOptions.Client nil), so it has no
 // request path at all; the cases assert what it answers.
 func TestDclCertificateServiceRevocationOffline(t *testing.T) {
@@ -300,7 +300,7 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 	// credentials/test/certification-declaration at 043d5633), which the
 	// validator knows built in; the store leaves it to the validator.
 	// matter.js asks lookupCdSigner for an identifier no signer has
-	// (DclCertificateServiceRevocationTest.ts:283 at effbe2151).
+	// (DclCertificateServiceRevocationTest.ts:283 at 2fc8945be).
 	t.Run("answers a CD signer it does not hold without asking the DCL", func(t *testing.T) {
 		s := dclRevOpen(t, CertificateOptions{UpdateInterval: -1})
 		if key, ok := s.CDSigner(context.Background(), dclRevBytes(t, "62FA823359ACFAA9963E1CFA140ADDF504F37160")); ok || key != nil {
@@ -321,7 +321,7 @@ func TestDclCertificateServiceRevocationOffline(t *testing.T) {
 
 // TestDclCertificateServiceRevocationParseRevocationSet is the describe
 // "parseRevocationSet()" (DclCertificateServiceRevocationTest.ts:301-419 at
-// effbe2151). ImplementationError is ErrInvalidRevocationSet.
+// 2fc8945be). ImplementationError is ErrInvalidRevocationSet.
 func TestDclCertificateServiceRevocationParseRevocationSet(t *testing.T) {
 	t.Run("reads the set as the revocation-set tool writes it", func(t *testing.T) {
 		got, err := ParseRevocationSet([]byte(`[{"type":"revocation_set","issuer_subject_key_id":"` + dclRevPAIAKID +

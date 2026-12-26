@@ -4,7 +4,7 @@
 package btp
 
 // A port of matter.js packages/protocol/test/ble/BtpSessionHandlerTest.ts
-// at effbe2151, case by case and in its order. MockTime is fakeClock; a
+// at 2fc8945be, case by case and in its order. MockTime is fakeClock; a
 // matter.js write callback that stays pending is a Go write that blocks on
 // a channel, with the call that issued it on its own goroutine. Not here:
 // "characterization: rejects a handshake request that cannot be decoded
@@ -73,7 +73,7 @@ func TestBtpSessionNoSharedVersion(t *testing.T) {
 }
 
 // TestBtpSessionCentralHandshakeRefusals ports the central cases of
-// BtpSessionHandlerTest.ts matter.js 16c5548d6 added (at effbe2151): a
+// BtpSessionHandlerTest.ts matter.js 16c5548d6 added (at 2fc8945be): a
 // response selecting window 0 or a segment size below the minimum is
 // refused with a ProtocolError and the factory does not disconnect (the
 // caller closes); the minimum segment size itself is accepted.
@@ -304,7 +304,7 @@ func TestBtpSessionLengthMismatch(t *testing.T) {
 }
 
 // getSequenceNumber is the helper of BtpSessionHandlerTest.ts:1571-1577 at
-// effbe2151.
+// 2fc8945be.
 func getSequenceNumber(n int) uint8 {
 	n++
 	if n > 255 {

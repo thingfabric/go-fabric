@@ -611,7 +611,7 @@ func TestStopGroupNetworkingLeavesWithoutTheLock(t *testing.T) {
 // non-member's is not. matter.js writes a group path through the same
 // commit as any write and broadcasts its change list
 // (AttributeWriteResponse.ts:82-85, :132-156, :285-303, :333-368 →
-// :443-445; Datasource.ts:1672-1673, :1527 at effbe2151).
+// :443-445; Datasource.ts:1672-1673, :1527 at 2fc8945be).
 func TestGroupWriteReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("lock hardware") (DoorLockServerTest.ts:1565-1774) — the hardware
+// at 2fc8945be: describe("lock hardware") (DoorLockServerTest.ts:1565-1774) — the hardware
 // handler ([lock.LockOperationHandler], matter.js handleLockOperation):
 // when it moves, what it is told, how a failure is reported and that
 // operations never overlap, on setUpScheduledLock with the test hardware

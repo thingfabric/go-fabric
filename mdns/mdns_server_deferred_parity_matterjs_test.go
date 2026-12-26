@@ -5,7 +5,7 @@ package mdns
 
 // The deferred answer, known-answer suppression and closing cases of the
 // describe "Goodbye" of matter.js packages/protocol/test/mdns/
-// MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3163), and the
+// MdnsServerTest.ts at 2fc8945be (MdnsServerTest.ts:2433-3163), and the
 // "Close" case of a truncated query (MdnsServerTest.ts:3214-3235), ported by
 // meaning on the goodbye fixture (see mdns_server_goodbye_parity_matterjs_test.go).
 // Two deferral cases of that range have no port: "varies the delay between

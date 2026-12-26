@@ -33,7 +33,7 @@ func (p *delayPipe) got() *time.Duration {
 
 // The responder sets the scope's additionalMrpDelay, else its own default,
 // as the exchange's peerAdditionalMrpDelay before it answers the Init
-// (matter.js BdxProtocol.ts:227-229 at effbe2151); without either the
+// (matter.js BdxProtocol.ts:227-229 at 2fc8945be); without either the
 // exchange keeps its own.
 func TestResponder_SetsTheExchangeMrpDelay(t *testing.T) {
 	t.Parallel()

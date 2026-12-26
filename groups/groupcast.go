@@ -77,7 +77,7 @@ func (f *fabricGroups) multicastAddress(groupID datatype.GroupID) net.IP {
 // FabricGroups.multicastAddressFor. Group id 0 is [ErrInvalidGroupID].
 func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (net.IP, error) {
 	// Mirrors matter.js packages/protocol/src/groups/Groups.ts:107-108 at
-	// effbe2151 (GroupId.assertGroupId refuses the unspecified group id 0).
+	// 2fc8945be (GroupId.assertGroupId refuses the unspecified group id 0).
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}

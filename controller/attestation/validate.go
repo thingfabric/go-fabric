@@ -28,11 +28,11 @@ import (
 // structures a device signs with its DAC — matter.js
 // OPERATIONAL_CREDENTIALS_RESP_MAX
 // (packages/protocol/src/common/OperationalCredentialsTypes.ts:17-22 at
-// effbe2151).
+// 2fc8945be).
 const respMax = 900
 
 // cdFormatVersion is CD_FORMAT_VERSION, Matter Core §6.3.1
-// (DeviceAttestationValidator.ts:29-30 at effbe2151).
+// (DeviceAttestationValidator.ts:29-30 at 2fc8945be).
 const cdFormatVersion = 1
 
 // Context is what [Validate] works with — matter.js
@@ -52,7 +52,7 @@ type Context struct {
 }
 
 // Data is the device's attestation data — matter.js DeviceAttestationData
-// (DeviceAttestationValidator.ts:233-244 at effbe2151).
+// (DeviceAttestationValidator.ts:233-244 at 2fc8945be).
 type Data struct {
 	// DAC and PAI are the X.509 DER certificates of CertificateChainRequest.
 	DAC, PAI []byte
@@ -62,7 +62,7 @@ type Data struct {
 	Nonce []byte
 	// VendorID and ProductID are the node's BasicInformation values, nil
 	// when the device did not report them (DeviceAttestationValidator.ts:
-	// 239-243 at effbe2151). An unreported value never matches the
+	// 239-243 at 2fc8945be). An unreported value never matches the
 	// Certification Declaration: it is the error finding
 	// [CertificationDeclarationFieldMismatch].
 	VendorID  *datatype.VendorID
@@ -96,7 +96,7 @@ var ErrNoTrustStore = errors.New("attestation: no trust store (Unchecked checks 
 
 // Validate validates the device's attestation. Mirrors matter.js
 // packages/protocol/src/certificate/DeviceAttestationValidator.ts:283-293
-// at effbe2151 (validate): validateCollecting runs the checks, and a hard
+// at 2fc8945be (validate): validateCollecting runs the checks, and a hard
 // failure — an [*Error] — carries the findings collected before it in
 // [Error].PrecedingFindings. [ErrNoTrustStore] is a Context without a
 // Store. Any other error is the trust store's (a
@@ -128,7 +128,7 @@ func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
 // the non-fatal findings, also those raised before a hard failure.
 func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]Finding) (Result, error) {
 	// Step 1: the certificates. With both malformed the error is the PAI's, as
-	// from chip (DeviceAttestationValidator.ts:302-304 at effbe2151).
+	// from chip (DeviceAttestationValidator.ts:302-304 at 2fc8945be).
 	pai, err := parsePeerCertificate(attestcert.KindPAI, data.PAI)
 	if err != nil {
 		return Result{}, err
@@ -138,7 +138,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 		return Result{}, err
 	}
 	// attestcert.Parse admits only an EC P-256 DAC key (the Dac constructor,
-	// kinds/AttestationCertificates.ts:235-247 at effbe2151).
+	// kinds/AttestationCertificates.ts:235-247 at 2fc8945be).
 	dacPublicKey, err := P256Key(dac.X509)
 	if err != nil {
 		return Result{}, err
@@ -152,7 +152,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	}
 
 	// AttestationElements no longer than RESP_MAX, before they are decoded
-	// (DeviceAttestationValidator.ts:316-321 at effbe2151).
+	// (DeviceAttestationValidator.ts:316-321 at 2fc8945be).
 	if len(data.Elements) > respMax {
 		return Result{}, fail(AttestationElementsTooLong, fmt.Sprintf("AttestationElements is too long: %d bytes, RESP_MAX is %d", len(data.Elements), respMax))
 	}
@@ -192,7 +192,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	var paa *attestcert.Cert
 	testPAA := false
 	if store == nil {
-		// DAV:359-366 at effbe2151.
+		// DAV:359-366 at 2fc8945be.
 		*findings = append(*findings, Finding{
 			Level: LevelWarning, Check: DclServiceUnavailable,
 			Message: "Without a trust store the root, the chain and the revocation are not checked. " +
@@ -209,7 +209,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	// Step 8: the Certification Declaration decodes, and has the form it must
 	// have; each has a check of its own
 	// (DeviceAttestationValidator.ts:153-173,
-	// DeviceAttestationValidator.ts:504 at effbe2151).
+	// DeviceAttestationValidator.ts:504 at 2fc8945be).
 	cd, err := parseDeclaration(elements.declaration)
 	if err != nil {
 		var fe *cdFormatError
@@ -244,7 +244,7 @@ func validateCollecting(ctx context.Context, vc Context, data Data, findings *[]
 	}
 
 	// Step 9: the CD's fields (DeviceAttestationValidator.ts:535-683 at
-	// effbe2151).
+	// 2fc8945be).
 	if err := checkDeclaration(cd.content, signer.IsTestSigner, data, dac, pai, paa, findings); err != nil {
 		return Result{}, err
 	}
@@ -353,7 +353,7 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attestcert.Cert, 
 		return nil, false, &Error{Check: CertificateUnparseable, Message: "The PAI's public key does not parse: " + err.Error(), Err: err}
 	}
 	// mayIssue (DAV:423-429; kinds/CertificateSignature.ts:46-54 at
-	// effbe2151): a PAI key no stronger than its PAA's.
+	// 2fc8945be): a PAI key no stronger than its PAA's.
 	if !MayIssue(paaAlgorithm, paiAlgorithm) {
 		return nil, false, fail(CertificateChainInvalid, fmt.Sprintf("The PAI has a %s key, more than the %s key above it can vouch for", paiAlgorithm, paaAlgorithm))
 	}
@@ -410,14 +410,14 @@ func checkChain(ctx context.Context, store PAAStore, dac, pai *attestcert.Cert, 
 }
 
 // checkDeclaration is Step 9, the CD's fields (DeviceAttestationValidator.ts
-// :535-683 at effbe2151).
+// :535-683 at 2fc8945be).
 func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *attestcert.Cert, findings *[]Finding) error {
 	// Three refusals before the ids are looked at: a format_version other than
 	// 1 (Matter Core §6.3.1); a certification_type without a meaning, where
 	// the specification asks for no refusal and chip has one; and an official
 	// CD by the test signer. §6.3.1 lets that signer sign type test only;
 	// provisional passes, as in chip (DeviceAttestationValidator.ts:538-560 at
-	// effbe2151).
+	// 2fc8945be).
 	if cd.formatVersion != cdFormatVersion {
 		return fail(CertificationDeclarationFormatInvalid, fmt.Sprintf("CD format_version %d is not %d", cd.formatVersion, cdFormatVersion))
 	}
@@ -429,7 +429,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	}
 
 	// certification_type: provisional is a warning, test an info
-	// (DeviceAttestationValidator.ts:562-574 at effbe2151).
+	// (DeviceAttestationValidator.ts:562-574 at 2fc8945be).
 	switch cd.certificationType {
 	case CertificationProvisional:
 		*findings = append(*findings, Finding{Level: LevelWarning, Check: CertificationTypeProvisional, Message: "Certification Declaration has certification_type=1 (provisional)"})
@@ -444,7 +444,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 	// report the value, so the policy decides and the checks after them
 	// still run. Mirrors matter.js
 	// packages/protocol/src/certificate/DeviceAttestationValidator.ts:
-	// 579-595 at effbe2151 (validateCollecting).
+	// 579-595 at 2fc8945be (validateCollecting).
 	if data.VendorID == nil || cd.vendorID != *data.VendorID {
 		*findings = append(*findings, Finding{
 			Level: LevelError, Check: CertificationDeclarationFieldMismatch,
@@ -504,7 +504,7 @@ func checkDeclaration(cd cdContent, testSigner bool, data Data, dac, pai, paa *a
 }
 
 // parsePeerCertificate is DeviceAttestationValidator.ts:175-209 at
-// effbe2151: an empty certificate, or one that does not parse, is
+// 2fc8945be: an empty certificate, or one that does not parse, is
 // CertificateUnparseable; one that parses but breaks its profile is
 // DacFormatInvalid or PaiFormatInvalid.
 func parsePeerCertificate(kind attestcert.Kind, der []byte) (*attestcert.Cert, error) {
@@ -555,7 +555,7 @@ func idHex[T ~uint16](id *T) string {
 }
 
 // basicInformationValue is DeviceAttestationValidator.ts:215-217 at
-// effbe2151: a BasicInformation value the device did not report is named
+// 2fc8945be: a BasicInformation value the device did not report is named
 // as such.
 func basicInformationValue[T ~uint16](id *T) string {
 	if id == nil {
@@ -573,5 +573,5 @@ func idList(ids []uint16) string {
 }
 
 // serialBytes is the certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:709 at effbe2151), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:687 at 2fc8945be), mattercert.SerialNumberContent.
 func serialBytes(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }

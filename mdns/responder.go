@@ -28,7 +28,7 @@ import (
 // Responder is the production [Advertiser]: the module's own mDNS
 // responder on UDP/5353, modelled on matter.js's MdnsServer and
 // MdnsAdvertisement (packages/protocol/src/mdns/MdnsServer.ts,
-// packages/protocol/src/advertisement/mdns/ at effbe2151).
+// packages/protocol/src/advertisement/mdns/ at 2fc8945be).
 //
 // For every published [Service] it holds the full record set — the
 // service-type enumeration PTRs, the service and subtype PTRs (`_L`, `_S`,
@@ -57,7 +57,7 @@ import (
 //
 // The host's A/AAAA records are published for the host name the module
 // owns — the MAC-derived default, matter.js's name on every platform
-// (MdnsServer.ts:87 `hostnameFor`, :620-622 `hostnameForMac` at effbe2151).
+// (MdnsServer.ts:87 `hostnameFor`, :620-622 `hostnameForMac` at 2fc8945be).
 // A host name the OS responder owns is left to the OS: its address records
 // are not published or answered here. That is the [Responder.HostName]
 // override, always — with it nothing is looked up — and on macOS the OS
@@ -68,7 +68,7 @@ import (
 // interface change, when a moved host name is published on every
 // interface with the goodbyes of the old one, as matter.js chooses its
 // host name again on every interface change (MdnsServer.ts:44-47,
-// #publishChange :328-346 at effbe2151). When mDNSResponder serves a
+// #publishChange :328-346 at 2fc8945be). When mDNSResponder serves a
 // different Bonjour name, the MAC-derived name and its own records apply.
 type Responder struct {
 	// InterfaceFilter decides which host interfaces are kept out of the
@@ -108,7 +108,7 @@ type Responder struct {
 	closed bool
 	// closing is set when Close begins, before its goodbyes, so a goodbye
 	// that fails then logs at Debug (multicastMissedLocked), as matter.js
-	// sets #isClosing first (InterfaceResponder.ts:309 at effbe2151).
+	// sets #isClosing first (InterfaceResponder.ts:309 at 2fc8945be).
 	closing bool
 	// services is in publish order; a replaced service keeps its place
 	// (MdnsServer.ts:149).
@@ -174,7 +174,7 @@ type wire interface {
 	// listing, handed down to every interface of a publication round, as
 	// matter.js lists the interfaces once per round and hands each
 	// responder its own (MdnsServer.ts #publishOnListedInterfaces and
-	// #listInterfaces, :261-291, :421-429 at effbe2151).
+	// #listInterfaces, :261-291, :421-429 at 2fc8945be).
 	links() []link
 	// link is one interface's entry, the zero link for one not listed:
 	// the answer path's single interface.
@@ -285,7 +285,7 @@ func (r *Responder) receive(buf []byte, ifIndex int, src *net.UDPAddr) {
 // first publication says goodbye to the records that left and announces
 // the new ones in one message — matter.js registers the new generator
 // under the service's name (MdnsServer.register, MdnsServer.ts:130-162 at
-// effbe2151) and its broadcast carries the goodbyes
+// 2fc8945be) and its broadcast carries the goodbyes
 // (InterfaceResponder.ts:271-302).
 //
 // The advertised addresses are the host's, chosen per interface by the
@@ -373,7 +373,7 @@ func (r *Responder) hostPolicy() *hostNamePolicy {
 
 // removeLocked stops e's run, drops it and publishes the goodbyes of the
 // records no remaining service holds on every interface (MdnsServer.ts
-// #withdraw, :172-185 at effbe2151). Caller holds r.mu.
+// #withdraw, :172-185 at 2fc8945be). Caller holds r.mu.
 func (r *Responder) removeLocked(e *entry) {
 	r.stopLocked(e)
 	r.services.Delete(e.key)
@@ -384,7 +384,7 @@ func (r *Responder) removeLocked(e *entry) {
 // resetLocked drops the cached record sets after the records changed; what
 // peers cache stays, as matter.js rebuilds an interface's view and keeps
 // its peer cache (InterfaceResponder.ts #currentView, :791-830 at
-// effbe2151). Caller holds r.mu.
+// 2fc8945be). Caller holds r.mu.
 func (r *Responder) resetLocked() {
 	clear(r.links)
 }
@@ -420,7 +420,7 @@ func (r *Responder) Active() []Service {
 // host that observed a link change (interface up, address assigned). The
 // interfaces' addresses are read again. It is matter.js
 // MdnsServer.broadcast with no service named: one publication per
-// interface (MdnsServer.ts:217-230 at effbe2151). [Responder.CheckInterfaces]
+// interface (MdnsServer.ts:217-230 at 2fc8945be). [Responder.CheckInterfaces]
 // is the narrower call, which publishes only on the interfaces that
 // changed and repeats it a second later.
 func (r *Responder) TriggerReannounce(context.Context) {
@@ -436,9 +436,9 @@ func (r *Responder) TriggerReannounce(context.Context) {
 // ServiceConnected tells the responder that a client connection to the
 // service is established: its broadcast run ends, as matter.js's
 // DefaultBroadcastSchedule has broadcastAfterConnection Instant
-// (MdnsAdvertisement.ts:119-132, MdnsAdvertiser.ts:230-231 at effbe2151).
+// (MdnsAdvertisement.ts:119-132, MdnsAdvertiser.ts:230-231 at 2fc8945be).
 // The service keeps answering queries. The node calls it for a fabric's
-// operational service when a CASE session opens (DeviceAdvertiser.ts:114-129).
+// operational service when a CASE session opens (DeviceAdvertiser.ts:121-136).
 func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -450,7 +450,7 @@ func (r *Responder) ServiceConnected(instanceName, serviceType string) {
 // ServiceDisconnected tells the responder that no client connection to the
 // service is left: the broadcast schedule runs again unless it runs
 // already — matter.js serviceDisconnected starts the "reconnect" event
-// (MdnsAdvertisement.ts:134-136, DeviceAdvertiser.ts:131-150 at effbe2151).
+// (MdnsAdvertisement.ts:134-136, DeviceAdvertiser.ts:138-157 at 2fc8945be).
 func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
@@ -462,7 +462,7 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 // ServiceRetransmission tells the responder that a message to a client of
 // the service was retransmitted: one broadcast, unless a run is under way —
 // matter.js's "retransmit" event and its RetransmissionBroadcastSchedule
-// (DeviceAdvertiser.ts:164-172, MdnsAdvertiser.ts:234-242 at effbe2151).
+// (DeviceAdvertiser.ts:171-179, MdnsAdvertiser.ts:234-242 at 2fc8945be).
 func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()

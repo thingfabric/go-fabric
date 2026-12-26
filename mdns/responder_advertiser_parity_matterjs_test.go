@@ -3,7 +3,7 @@
 
 package mdns
 
-// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at effbe2151:
+// A port of matter.js packages/protocol/test/mdns/MdnsTest.ts at 2fc8945be:
 // what the advertiser puts on the wire for the operational, commissionable
 // and commissioner services — the announcement, its record set, the
 // cache-flush bits, the TTL-0 expiry and the split of an oversized
@@ -24,7 +24,7 @@ import (
 	"github.com/miekg/dns"
 )
 
-// The MdnsTest fixtures (SERVER_IPv4, PORT2, MdnsTest.ts:40-65 at effbe2151).
+// The MdnsTest fixtures (SERVER_IPv4, PORT2, MdnsTest.ts:40-65 at 2fc8945be).
 const (
 	serverIPv4 = "192.168.200.1"
 	serverIPv6 = "fe80::e777:4f5e:c61e:7314"
@@ -216,7 +216,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 			t.Run("it announces devices that start together in one announcement with each shared record once", func(t *testing.T) {
 				t.Parallel()
 				// Three advertisers on three ports started together
-				// (MdnsTest.ts:722-750 at effbe2151): one publication,
+				// (MdnsTest.ts:722-750 at 2fc8945be): one publication,
 				// split into datagrams by size, every SRV, the host
 				// addresses once.
 				r, w, _ := newWiredResponder(serverAddrs(withIPv4))
@@ -273,7 +273,7 @@ func TestMdnsAdvertisementParity(t *testing.T) {
 				}
 				// Expiry for all: one publication with each shared record
 				// once, split into datagrams by size
-				// (InterfaceResponder.ts:445-490 at effbe2151).
+				// (InterfaceResponder.ts:445-490 at 2fc8945be).
 				if err := r.Close(); err != nil {
 					t.Fatal(err)
 				}
@@ -374,7 +374,7 @@ func TestMdnsAdvertisementHostOwnedByOS(t *testing.T) {
 // defaulted: an OS host name the system resolver does not answer for this
 // host gives way to the MAC-derived name, whose address records this
 // responder publishes and answers (ownsHost), as matter.js does on every
-// platform (MdnsServer.ts:87, :620-622 at effbe2151); a served one is kept
+// platform (MdnsServer.ts:87, :620-622 at 2fc8945be); a served one is kept
 // and its address records left to the OS responder. The verdict is taken
 // again on an interface change, and a moved host name is published on
 // every interface (MdnsServer.ts:44-47, :328-346).

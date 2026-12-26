@@ -4,7 +4,7 @@
 package lock_test
 
 // The harness of the port of matter.js
-// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at effbe2151
+// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at 2fc8945be
 // (the doorlockserver_*_parity_matterjs_test.go files).
 //
 // matter.js runs the file on a MockServerNode (createLock,
@@ -219,7 +219,7 @@ func createLock(t *testing.T, edit func(*lock.Config)) *lockFixture {
 
 // scheduledUser is DoorLockServerTest.ts:170-183. A record of matter.js's
 // state is one a fabric made — its fabric indexes are not nullable
-// (LockAuth.ts:67-71, :97-101 at effbe2151) — so the fixture's records are
+// (LockAuth.ts:67-71, :97-101 at 2fc8945be) — so the fixture's records are
 // made through Matter.
 func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLockUser {
 	return store.DoorLockUser{

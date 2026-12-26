@@ -195,10 +195,10 @@ type paseProbe struct {
 // matter.js hands the command's exchange down
 // (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:90-95,
 // packages/protocol/src/common/FailsafeTimer.ts:61-65,
-// packages/protocol/src/common/FailsafeContext.ts:283 at effbe2151) and
+// packages/protocol/src/common/FailsafeContext.ts:283 at 2fc8945be) and
 // the force close defers only for an exchange of the PASE session itself
 // (packages/protocol/src/session/Session.ts:336-339, :315-317 at
-// effbe2151): over CASE the PASE session is closed inside the handler,
+// 2fc8945be): over CASE the PASE session is closed inside the handler,
 // before the response; over the PASE session it closes once the response
 // is out. A close deferred past the response for every interaction would
 // leave the PASE session open after a response over CASE.

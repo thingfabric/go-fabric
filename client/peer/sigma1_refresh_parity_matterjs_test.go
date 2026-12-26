@@ -4,7 +4,7 @@
 package peer
 
 // The case matter.js #4794 added to
-// packages/node/test/node/ClientConnectivityTest.ts (:333-409 at effbe2151),
+// packages/node/test/node/ClientConnectivityTest.ts (:333-409 at 2fc8945be),
 // ported by meaning onto the connection process: what a peer is sent that
 // acknowledges no Sigma1 for 20 minutes. First one message, as often as MRP
 // sends any at least; then new ones, each on an exchange of its own and three

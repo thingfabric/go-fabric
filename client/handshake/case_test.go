@@ -41,7 +41,7 @@ func commissionedFabric(t *testing.T) (*net.UDPAddr, handshake.Fabric) {
 
 // commissionedFabricWithDeviceCATs commissions a node whose NOC carries
 // deviceCATs — matter.js CaseSessionCatsTest.ts commissionedPair's
-// deviceCats at effbe2151.
+// deviceCats at 2fc8945be.
 func commissionedFabricWithDeviceCATs(t *testing.T, deviceCATs []uint32) (*net.UDPAddr, handshake.Fabric) {
 	t.Helper()
 	_, addr, fabric := commissionedNode(t, deviceCATs)
@@ -77,7 +77,7 @@ func commissionedNode(t *testing.T, deviceCATs []uint32) (onSite, *net.UDPAddr, 
 // awaitNodeRecord waits until n holds the resumption record with id. The
 // initiator saves its record before CASE returns, the responder after the
 // establishment — in matter.js only after the Success's acknowledgement
-// wait (CaseServer.ts:341, :366-367 at effbe2151), while the initiator waits
+// wait (CaseServer.ts:341, :366-367 at 2fc8945be), while the initiator waits
 // for nothing after the Success (CaseClient.ts:336-384) — so a test that
 // resumes right away waits for the node's record first (#578).
 func awaitNodeRecord(t *testing.T, n onSite, id []byte) {
@@ -168,7 +168,7 @@ func TestCASEAndResumption(t *testing.T) {
 // peer's CATs on a session we initiate with full CASE"
 // (CaseSessionCatsTest.ts:101-123) and "… with resumption"
 // (CaseSessionCatsTest.ts:125-148), with and without CATs in the device NOC,
-// at effbe2151 (CaseClient.ts:355-366).
+// at 2fc8945be (CaseClient.ts:355-366).
 func TestCASEStaleRecordFallsBackToFullHandshake(t *testing.T) {
 	t.Parallel()
 	for _, deviceCATs := range [][]uint32{{0x0002_0001}, nil} {

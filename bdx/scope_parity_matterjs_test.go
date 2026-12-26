@@ -17,7 +17,7 @@ import (
 // The responder's start offset, scope restrictions and cancel: matter.js
 // packages/protocol/test/bdx/BdxTest.ts "ReceiveInit with a start offset,
 // as an OTA requestor resuming a download", "scope restrictions" and
-// "BdxMessenger cancel" (at effbe2151), ported by meaning.
+// "BdxMessenger cancel" (at 2fc8945be), ported by meaning.
 
 func TestBdxReceiveInitWithAStartOffset(t *testing.T) {
 	t.Parallel()

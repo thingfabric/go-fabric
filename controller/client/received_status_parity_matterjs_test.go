@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the "endpoint read" case of matter.js
-// packages/node/test/node/ReceivedStatusTest.ts at effbe2151: a status the
+// packages/node/test/node/ReceivedStatusTest.ts at 2fc8945be: a status the
 // device sent, as the controller surfaces it. The cases of "invoke",
 // "VendorIdVerification.verify" and "commissioning" are not ported.
 //

@@ -24,7 +24,7 @@ import "thingfabric.dev/go-fabric/tlv"
 // (packages/types/src/tlv/TlvNumber.ts); the width of the constructor is
 // the Go type the value is held in, and the peer checks the attribute's
 // range. matter.js encodes a written value by the attribute's model
-// (packages/protocol/src/action/request/Write.ts:156-192 at effbe2151,
+// (packages/protocol/src/action/request/Write.ts:163-199 at 2fc8945be,
 // TlvOfModel(attribute)); a Go value carries its type, so the constructor
 // names it.
 //

@@ -31,7 +31,7 @@ import (
 const DefaultPasscodeID uint16 = 0
 
 // sessionKeysInfo is the HKDF info of the session keys — matter.js
-// session/NodeSession.ts:47 (SESSION_KEYS_INFO).
+// session/NodeSession.ts:54 (SESSION_KEYS_INFO).
 const sessionKeysInfo = "SessionKeys"
 
 // PASEOptions configures [PASE].
@@ -69,10 +69,10 @@ type PASEOptions struct {
 // out for its timeout. A failure to report is logged only.
 //
 // The steps, their order and what is reported are matter.js's
-// (packages/protocol/src/session/pase/PaseClient.ts:73-216 at effbe2151;
+// (packages/protocol/src/session/pase/PaseClient.ts:73-216 at 2fc8945be;
 // the SPAKE2+ context in
 // packages/protocol/src/session/pase/PaseMessenger.ts:25, the key split in
-// packages/protocol/src/session/NodeSession.ts:81-101).
+// packages/protocol/src/session/NodeSession.ts:88-108).
 //
 // With a tracer on mgr the handshake is a matter.pase span, failed when
 // no session results.

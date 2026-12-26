@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/occupancy-sensing/OccupancySensingServerTest.ts
-// at 862ad75f on the device kit's server ([sensing.Occupancy]); the
+// at 2fc8945be on the device kit's server ([sensing.Occupancy]); the
 // measurement-projected server's port is
 // cluster/measurement:TestOccupancySensingServerParityMatterJS.
 package sensing_test

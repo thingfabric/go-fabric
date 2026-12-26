@@ -9,7 +9,7 @@
 // (TLSCertificateManagementCluster.cpp, TLSClientManagementCluster.cpp and
 // their example delegates' tables); matter.js's server for each is the
 // generated behaviour (TlsCertificateManagementServer.ts:14,
-// TlsClientManagementServer.ts:14 at effbe2151).
+// TlsClientManagementServer.ts:14 at 2fc8945be).
 //
 // The module keeps the tables and their rules — the size bounds, the
 // per-fabric capacities, the node-wide ids, the duplicate and dependency

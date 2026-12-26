@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/
-// AttestationCertificateProfileTest.ts at effbe2151. It holds the DAC and PAI
+// AttestationCertificateProfileTest.ts at 2fc8945be. It holds the DAC and PAI
 // certificate profile on connectedhomeip's commissioner DUT vectors and on
 // edited certificates, the encoding the parser keeps, and the validator's
 // DacFormatInvalid / PaiFormatInvalid. The "VendorID and ProductID in the
@@ -34,7 +34,7 @@ type profileRefusal struct {
 func profileRule(rule string) profileRefusal { return profileRefusal{profile: true, rule: rule} }
 func parseRule(rule string) profileRefusal   { return profileRefusal{rule: rule} }
 
-// dacRefusals is DAC_REFUSALS (AttestationCertificateProfileTest.ts:25-44 at effbe2151).
+// dacRefusals is DAC_REFUSALS (AttestationCertificateProfileTest.ts:25-44 at 2fc8945be).
 var dacRefusals = map[string]profileRefusal{
 	"struct_dac_cert_version_v2":                   profileRule(`DAC is no X.509 v3 certificate, .* reads 1$`),
 	"struct_dac_ext_basic_ca_missing":              profileRule(`the DAC states a pathLen`),
@@ -56,7 +56,7 @@ var dacRefusals = map[string]profileRefusal{
 	"struct_dac_ext_skid_missing":                  parseRule(`(?i)missing required extensions in certificate: subjectKeyIdentifier`),
 }
 
-// paiRefusals is PAI_REFUSALS (AttestationCertificateProfileTest.ts:46-63 at effbe2151).
+// paiRefusals is PAI_REFUSALS (AttestationCertificateProfileTest.ts:46-63 at 2fc8945be).
 var paiRefusals = map[string]profileRefusal{
 	"struct_pai_cert_version_v2":                   profileRule(`PAI is no X.509 v3 certificate, .* reads 1$`),
 	"struct_pai_ext_basic_ca_missing":              profileRule(`the PAI is no CA certificate \(cA\)`),
@@ -76,7 +76,7 @@ var paiRefusals = map[string]profileRefusal{
 	"struct_pai_ext_skid_missing":                  parseRule(`(?i)missing required extensions in certificate: subjectKeyIdentifier`),
 }
 
-// expectRefusal is expectRefusal (AttestationCertificateProfileTest.ts:69-74 at effbe2151): a parse refusal is
+// expectRefusal is expectRefusal (AttestationCertificateProfileTest.ts:69-74 at 2fc8945be): a parse refusal is
 // never a profile violation.
 func expectRefusal(t *testing.T, der []byte, kind certKind, want profileRefusal) {
 	t.Helper()
@@ -96,7 +96,7 @@ const (
 	keyUsageOID         = "551d0f"
 )
 
-// validProfilePair is VALID_DAC and VALID_PAI (AttestationCertificateProfileTest.ts:183-184 at effbe2151), the
+// validProfilePair is VALID_DAC and VALID_PAI (AttestationCertificateProfileTest.ts:183-184 at 2fc8945be), the
 // struct_dac_cert_version_v3 success vector.
 func validProfilePair(t *testing.T) (dac, pai []byte) {
 	t.Helper()
@@ -105,7 +105,7 @@ func validProfilePair(t *testing.T) (dac, pai []byte) {
 }
 
 // TestAttestationProfileRefusesDAC: describe "refuses a DAC that violates
-// the DAC profile" (AttestationCertificateProfileTest.ts:207-234 at effbe2151).
+// the DAC profile" (AttestationCertificateProfileTest.ts:207-234 at 2fc8945be).
 func TestAttestationProfileRefusesDAC(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["refusedDAC"] {
@@ -147,7 +147,7 @@ func TestAttestationProfileRefusesDAC(t *testing.T) {
 }
 
 // TestAttestationProfileRefusesPAI: describe "refuses a PAI that violates
-// the PAI profile" (AttestationCertificateProfileTest.ts:236-263 at effbe2151).
+// the PAI profile" (AttestationCertificateProfileTest.ts:236-263 at 2fc8945be).
 func TestAttestationProfileRefusesPAI(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["refusedPAI"] {
@@ -180,7 +180,7 @@ func TestAttestationProfileRefusesPAI(t *testing.T) {
 }
 
 // TestAttestationProfileAcceptsSuccessVectors: describe "accepts the DAC
-// and PAI of each TC-DA-1.8 success vector" (AttestationCertificateProfileTest.ts:265-272 at effbe2151).
+// and PAI of each TC-DA-1.8 success vector" (AttestationCertificateProfileTest.ts:265-272 at 2fc8945be).
 func TestAttestationProfileAcceptsSuccessVectors(t *testing.T) {
 	t.Parallel()
 	for _, name := range chipVectors(t).Groups["acceptedProfile"] {
@@ -198,7 +198,7 @@ func TestAttestationProfileAcceptsSuccessVectors(t *testing.T) {
 }
 
 // TestProfileAcceptViolation: describe "when accepting a profile
-// violation" and "PAA" (AttestationCertificateProfileTest.ts:274-323 at effbe2151).
+// violation" and "PAA" (AttestationCertificateProfileTest.ts:274-323 at 2fc8945be).
 func TestProfileAcceptViolation(t *testing.T) {
 	t.Parallel()
 	t.Run("parses a DAC and a PAI that violate their profile", func(t *testing.T) {
@@ -256,7 +256,7 @@ func TestProfileAcceptViolation(t *testing.T) {
 	})
 }
 
-// TestProfileParser: describe "parser" (AttestationCertificateProfileTest.ts:325-425 at effbe2151), the
+// TestProfileParser: describe "parser" (AttestationCertificateProfileTest.ts:325-425 at 2fc8945be), the
 // encoding the reader keeps.
 func TestProfileParser(t *testing.T) {
 	t.Parallel()
@@ -373,7 +373,7 @@ func TestProfileParser(t *testing.T) {
 	})
 }
 
-// profileValidate is validate (AttestationCertificateProfileTest.ts:186-204 at effbe2151): the validator with
+// profileValidate is validate (AttestationCertificateProfileTest.ts:186-204 at 2fc8945be): the validator with
 // the attestation fields empty, so it fails at the first check.
 func profileValidate(t *testing.T, dac, pai []byte) *Error {
 	t.Helper()
@@ -388,7 +388,7 @@ func profileValidate(t *testing.T, dac, pai []byte) *Error {
 }
 
 // TestProfileDeviceAttestationFindings: describe "device attestation
-// findings" (AttestationCertificateProfileTest.ts:646-678 at effbe2151).
+// findings" (AttestationCertificateProfileTest.ts:655-687 at 2fc8945be).
 func TestProfileDeviceAttestationFindings(t *testing.T) {
 	t.Parallel()
 	_, validPAI := validProfilePair(t)
@@ -417,7 +417,7 @@ func TestProfileDeviceAttestationFindings(t *testing.T) {
 }
 
 // The DN attribute OIDs and TBSCertificate positions the DN cases edit
-// (AttestationCertificateProfileTest.ts:126-130 at effbe2151).
+// (AttestationCertificateProfileTest.ts:126-130 at 2fc8945be).
 const (
 	vendorIDOID    = "2b0601040182a27c0201"
 	productIDOID   = "2b0601040182a27c0202"
@@ -426,7 +426,7 @@ const (
 	subjectElement = 5
 )
 
-// dnAttributeOf is attributeOf (AttestationCertificateProfileTest.ts:132-139 at effbe2151): the first attribute
+// dnAttributeOf is attributeOf (AttestationCertificateProfileTest.ts:132-139 at 2fc8945be): the first attribute
 // of name whose type is oidHex.
 func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 	t.Helper()
@@ -442,7 +442,7 @@ func dnAttributeOf(t *testing.T, name *derNode, oidHex string) *derNode {
 	return nil
 }
 
-// dnRDNIndexOf is rdnIndexOf (AttestationCertificateProfileTest.ts:177-181 at effbe2151).
+// dnRDNIndexOf is rdnIndexOf (AttestationCertificateProfileTest.ts:177-181 at 2fc8945be).
 func dnRDNIndexOf(t *testing.T, name *derNode, oidHex string) int {
 	t.Helper()
 	for i, rdn := range name.Elements {
@@ -456,7 +456,7 @@ func dnRDNIndexOf(t *testing.T, name *derNode, oidHex string) int {
 	return -1
 }
 
-// editName is editSubject (AttestationCertificateProfileTest.ts:141-144 at effbe2151) for the TBSCertificate
+// editName is editSubject (AttestationCertificateProfileTest.ts:141-144 at 2fc8945be) for the TBSCertificate
 // element at (the issuer or the subject).
 func editName(t *testing.T, der []byte, at int, edit func(name *derNode)) []byte {
 	t.Helper()
@@ -464,13 +464,13 @@ func editName(t *testing.T, der []byte, at int, edit func(name *derNode)) []byte
 }
 
 // withNameText is withIssuerText / withSubjectText
-// (AttestationCertificateProfileTest.ts:146-158 at effbe2151) in one.
+// (AttestationCertificateProfileTest.ts:146-158 at 2fc8945be) in one.
 func withNameText(t *testing.T, der []byte, at int, oidHex, text string) []byte {
 	t.Helper()
 	return editName(t, der, at, func(name *derNode) { dnAttributeOf(t, name, oidHex).Elements[1].Bytes = []byte(text) })
 }
 
-// withRepeatedSubjectAttribute is AttestationCertificateProfileTest.ts:160-168 at effbe2151: a copy of the RDN
+// withRepeatedSubjectAttribute is AttestationCertificateProfileTest.ts:160-168 at 2fc8945be: a copy of the RDN
 // that carries oidHex appended to the subject.
 func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byte {
 	t.Helper()
@@ -479,7 +479,7 @@ func withRepeatedSubjectAttribute(t *testing.T, der []byte, oidHex string) []byt
 	})
 }
 
-// asCommonName is AttestationCertificateProfileTest.ts:170-175 at effbe2151;
+// asCommonName is AttestationCertificateProfileTest.ts:170-175 at 2fc8945be;
 // the id is then one the commonName fallback finds.
 func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 	t.Helper()
@@ -489,15 +489,15 @@ func asCommonName(t *testing.T, name *derNode, oidHex, text string) {
 }
 
 // TestProfileVendorProductIDInTheDN: describe "VendorID and ProductID in
-// the distinguished name" (AttestationCertificateProfileTest.ts:427-644 at effbe2151), the cases that parse
+// the distinguished name" (AttestationCertificateProfileTest.ts:436-653 at 2fc8945be), the cases that parse
 // without acceptMalformedVidPid — every caller in this package does. The
 // cases with acceptMalformedVidPid are the device's read of its own chain,
 // secure/attestation's TestProductIDsAcceptMalformed (DeviceCertification.ts
-// :116-120 at effbe2151); "cuts a commonName with invalid UTF-8 at byte 64
+// :116-120 at 2fc8945be); "cuts a commonName with invalid UTF-8 at byte 64
 // of the received bytes" is not ported: crypto/x509 refuses a UTF8String DN
 // value that is not UTF-8, so that DAC does not parse here. "starts a
 // device whose own DAC has a malformed VendorID"
-// (AttestationCertificateProfileTest.ts:610-624) is secure/attestation's
+// (AttestationCertificateProfileTest.ts:619-633) is secure/attestation's
 // TestValidateProductOverAMalformedVendorID.
 func TestProfileVendorProductIDInTheDN(t *testing.T) {
 	t.Parallel()
@@ -539,7 +539,7 @@ func TestProfileVendorProductIDInTheDN(t *testing.T) {
 	})
 
 	// describe "in the commonName"
-	// (AttestationCertificateProfileTest.ts:489-608). The DAC's subject has
+	// (AttestationCertificateProfileTest.ts:498-617). The DAC's subject has
 	// three attributes: commonName, VendorID, ProductID.
 	dacWithFallback := func(t *testing.T, edit func(subject *derNode)) []byte {
 		t.Helper()

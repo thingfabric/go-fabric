@@ -4,12 +4,12 @@
 package attestation
 
 // Check names a check of the validation — matter.js DeviceAttestationCheck
-// (DeviceAttestationValidator.ts:33-107 at effbe2151). The string values are
+// (DeviceAttestationValidator.ts:33-107 at 2fc8945be). The string values are
 // matter.js's.
 type Check string
 
-// The checks, DeviceAttestationValidator.ts:33-107 at effbe2151, without
-// CdSignerVerificationSkipped (:95-96 at effbe2151), which matter.js keeps
+// The checks, DeviceAttestationValidator.ts:33-107 at 2fc8945be, without
+// CdSignerVerificationSkipped (:95-96 at 2fc8945be), which matter.js keeps
 // for compatibility but no longer emits.
 const (
 	PaaNotTrusted                            Check = "PaaNotTrusted"
@@ -24,7 +24,7 @@ const (
 	// If it is BasicInformation, where the device describes itself, the result
 	// has an error finding and the policy decides; a VendorID or ProductID the
 	// device left out counts as another (DeviceAttestationValidator.ts:41-48
-	// at effbe2151).
+	// at 2fc8945be).
 	CertificationDeclarationFieldMismatch Check = "CertificationDeclarationFieldMismatch"
 	CertificateRevoked                    Check = "CertificateRevoked"
 	FirmwareInfoMismatch                  Check = "FirmwareInfoMismatch"
@@ -33,37 +33,37 @@ const (
 	CertificateIDNotVerified              Check = "CertificateIdNotVerified"
 	CertificateUnparseable                Check = "CertificateUnparseable"
 	// DacFormatInvalid: a certificate, but not one a DAC may be by Matter Core
-	// §6.2.2.3 (DeviceAttestationValidator.ts:56-61 at effbe2151).
+	// §6.2.2.3 (DeviceAttestationValidator.ts:56-61 at 2fc8945be).
 	DacFormatInvalid Check = "DacFormatInvalid"
 	// PaiFormatInvalid: a certificate, but not one a PAI may be by Matter Core
-	// §6.2.2.4 (DeviceAttestationValidator.ts:63-68 at effbe2151).
+	// §6.2.2.4 (DeviceAttestationValidator.ts:63-68 at 2fc8945be).
 	PaiFormatInvalid               Check = "PaiFormatInvalid"
 	AttestationElementsUnparseable Check = "AttestationElementsUnparseable"
 	// AttestationElementsTooLong: more than respMax bytes, Matter Core
 	// §11.18.4.1; they are not decoded (DeviceAttestationValidator.ts:72-77 at
-	// effbe2151).
+	// 2fc8945be).
 	AttestationElementsTooLong          Check = "AttestationElementsTooLong"
 	CertificationDeclarationUnparseable Check = "CertificationDeclarationUnparseable"
 	// CertificationDeclarationFormatInvalid: the CD decodes and is not of the
 	// form Matter Core §6.3.1 gives it, in its CMS envelope or its
 	// format_version. A reserved certification_type is reported
 	// by it as well, since chip refuses such a CD
-	// (DeviceAttestationValidator.ts:80-84 at effbe2151).
+	// (DeviceAttestationValidator.ts:80-84 at 2fc8945be).
 	CertificationDeclarationFormatInvalid Check = "CertificationDeclarationFormatInvalid"
 	// CdSignerUnknown: none of the signers of cdsigners.go signed the CD — it
 	// is not a built-in key, and the trust store has no CSA-issued certificate
-	// for it (DeviceAttestationValidator.ts:86-90 at effbe2151).
+	// for it (DeviceAttestationValidator.ts:86-90 at 2fc8945be).
 	CdSignerUnknown Check = "CdSignerUnknown"
 	// OfficialCdSignedByTestSigner: the CD claims certification_type official,
 	// and anybody could have made it, since the test signer's key is public
-	// (DeviceAttestationValidator.ts:92-93 at effbe2151).
+	// (DeviceAttestationValidator.ts:92-93 at 2fc8945be).
 	OfficialCdSignedByTestSigner Check = "OfficialCdSignedByTestSigner"
 	PaaTrustStoreTimeMismatch    Check = "PaaTrustStoreTimeMismatch"
 	DclServiceUnavailable        Check = "DclServiceUnavailable"
 	// TrustedAsTestCertificate: the chain ends in a test PAA, or the test
 	// signer signed the CD, and the trust store is not one for tests. It is an
 	// error finding, so the policy decides
-	// (DeviceAttestationValidator.ts:99-103 at effbe2151).
+	// (DeviceAttestationValidator.ts:99-103 at 2fc8945be).
 	TrustedAsTestCertificate Check = "TrustedAsTestCertificate"
 	// ValidationError is an unexpected error during validation (an
 	// unrecoverably corrupt trust-store certificate, say), DAV:105-106.
@@ -91,7 +91,7 @@ type Finding struct {
 
 // Error is a hard failure of the validation — matter.js
 // DeviceAttestationError (DeviceAttestationValidator.ts:121-136 at
-// effbe2151), a CommissioningError there.
+// 2fc8945be), a CommissioningError there.
 type Error struct {
 	Check   Check
 	Message string
@@ -99,7 +99,7 @@ type Error struct {
 	Err error
 	// PrecedingFindings are what [Validate] had found, oldest first, when this
 	// failure ended it; a policy is shown both — matter.js precedingFindings
-	// (DeviceAttestationValidator.ts:123-127 at effbe2151).
+	// (DeviceAttestationValidator.ts:123-127 at 2fc8945be).
 	PrecedingFindings []Finding
 }
 

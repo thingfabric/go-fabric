@@ -25,7 +25,7 @@ import (
 //
 // matter.js's application overrides IdentifyServer's identify and
 // triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
-// :157-180 at effbe2151) and states identifyType in the behavior's initial
+// :157-180 at 2fc8945be) and states identifyType in the behavior's initial
 // state, which initialize keeps (:37-39).
 
 var _ contract.IdentifyHandler = (*Device)(nil)

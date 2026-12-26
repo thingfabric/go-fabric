@@ -27,7 +27,7 @@ import (
 var writeTimeout = 30 * time.Second
 
 // The bounds matter.js puts on noble's operations
-// (packages/nodejs-ble/src/NobleBleChannel.ts at effbe2151).
+// (packages/nodejs-ble/src/NobleBleChannel.ts at 2fc8945be).
 const (
 	// connectTimeout bounds Device1.Connect — the "BLE connect timeout"
 	// of two minutes (NobleBleChannel.ts:203).
@@ -712,7 +712,7 @@ type connection struct {
 // src/shared/gatt-client.c:2154-2157; a peripheral's may still come) or the
 // peer's true maximum — so it waits for the exchange signal (handle) or the 2
 // s settle timeout, where the minimum is right anyway, as matter.js waits for
-// noble's "mtu" event (attMtuOf, NobleBleChannel.ts:528-569 at effbe2151). No
+// noble's "mtu" event (attMtuOf, NobleBleChannel.ts:528-569 at 2fc8945be). No
 // property, a BlueZ before 5.62, reports no exchange ever: settled at 0, the
 // BTP minimum.
 func (k *connection) takeMTU(props map[string]dbus.Variant) {
@@ -747,7 +747,7 @@ func (k *connection) mtuSettled() bool {
 // ATTMTU implements ble.Connection: C1's MTU property once settled, 0
 // before and where BlueZ has none — 0 with the exchange pending makes
 // controller/ble wait for ATTMTUExchanged, 0 settled selects the BTP
-// minimum (NobleBleChannel.ts:681-683 at effbe2151).
+// minimum (NobleBleChannel.ts:681-683 at 2fc8945be).
 func (k *connection) ATTMTU() int { return int(k.mtu.Load()) }
 
 // ATTMTUExchanged implements ble.MTUExchange: closed once the ATT_MTU is

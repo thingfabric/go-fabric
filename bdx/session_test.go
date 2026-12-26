@@ -184,7 +184,7 @@ func receiverAccept(length *uint64) bdx.ReceiveAccept {
 // TestReceive_ReceiverDrive_DrivingReceivingFlow mirrors matter.js
 // flow/DrivingReceivingFlow.ts: BlockQuery per block, BlockAckEof with the
 // last counter. The ReceiveInit offers what #handleBdxDownload asks off TCP
-// (OtaSoftwareUpdateRequestorServer.ts:968-991 at effbe2151: ReceiverDrive
+// (OtaSoftwareUpdateRequestorServer.ts:968-991 at 2fc8945be: ReceiverDrive
 // only, 1024 bytes).
 func TestReceive_ReceiverDrive_DrivingReceivingFlow(t *testing.T) {
 	t.Parallel()
@@ -322,7 +322,7 @@ func TestReceive_BadBlockCounter(t *testing.T) {
 }
 
 // TestReceive_LengthMismatch mirrors InboundFlow.writeDataChunk
-// (InboundFlow.ts:97-110 at effbe2151): a BlockEof that ends before the
+// (InboundFlow.ts:97-110 at 2fc8945be): a BlockEof that ends before the
 // definite length, and a block past it, are LengthMismatch. Ports matter.js
 // BdxTest.ts "rejects a BlockEof that ends before the definite length" by
 // meaning.
@@ -349,7 +349,7 @@ func TestReceive_LengthMismatch(t *testing.T) {
 // its definite length is refused with LengthMismatch before it reaches the
 // sink. Ports matter.js BdxTest.ts "rejects a Block that overruns the
 // definite length before writing it" by meaning (InboundFlow.ts:98-104 at
-// effbe2151).
+// 2fc8945be).
 func TestReceive_OverrunNotWritten(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -369,7 +369,7 @@ func TestReceive_OverrunNotWritten(t *testing.T) {
 }
 
 // TestReceive_EmptyBlock mirrors InboundFlow.writeDataChunk
-// (InboundFlow.ts:87-89 at effbe2151): a Block without data is
+// (InboundFlow.ts:87-89 at 2fc8945be): a Block without data is
 // BadMessageContent.
 func TestReceive_EmptyBlock(t *testing.T) {
 	t.Parallel()
@@ -387,7 +387,7 @@ func TestReceive_EmptyBlock(t *testing.T) {
 }
 
 // TestReceive_AsynchronousRefused mirrors assertAcceptMatchesProposal
-// (bdx-session-initiator.ts:232-244 at effbe2151). Ports matter.js
+// (bdx-session-initiator.ts:232-244 at 2fc8945be). Ports matter.js
 // BdxTest.ts "rejects a ReceiveAccept with asynchronous transfer, which was
 // not proposed" by meaning.
 func TestReceive_AsynchronousRefused(t *testing.T) {
@@ -542,8 +542,8 @@ func TestFileSink(t *testing.T) {
 }
 
 // TestReceive_BlockSizeAtMost16Bit ports "Proposes at most a 16-bit
-// maxBlockSize on a channel with a larger payload size" (BdxTest.ts:343-364
-// at effbe2151, matter.js #4793): an exchange carrying more than 65539
+// maxBlockSize on a channel with a larger payload size" (BdxTest.ts:349-370
+// at 2fc8945be, matter.js #4793): an exchange carrying more than 65539
 // bytes offers 0xFFFF (`UINT16_MAX`, bdx-session-initiator.ts:160).
 // matter.js sends; the receiving side is the same computation.
 func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
@@ -562,7 +562,7 @@ func TestReceive_BlockSizeAtMost16Bit(t *testing.T) {
 }
 
 // TestReceive_CancelReasonIsNotWritten: the counts of a cancelled
-// transfer (BdxSession.ts:200-201 at effbe2151) go on a copy of the
+// transfer (BdxSession.ts:200-201 at 2fc8945be) go on a copy of the
 // reason the canceller handed [bdx.Messenger.Cancel]: the caller's Error,
 // which CancelReason hands out again, stays as given, and the returned
 // error still matches it.

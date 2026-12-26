@@ -64,7 +64,7 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 }
 
 // TestActiveTimestamp: a secure session starts active at creation
-// (setActiveTimestamp: true, NodeSession.ts:130); a receipt moves the
+// (setActiveTimestamp: true, NodeSession.ts:137); a receipt moves the
 // stamp (notifyActivity, Session.ts:142-148); the unsecured session is
 // zero until the peer's first message.
 func TestActiveTimestamp(t *testing.T) {

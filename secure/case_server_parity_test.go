@@ -5,7 +5,7 @@
 // against the CASE rules of matter.js.
 //
 // Canonical source: matter.js packages/protocol/test/session/secure/CasePairingTest.ts
-// at effbe2151 (3 test cases: "generates the right bytes for sigma 2",
+// at 2fc8945be (3 test cases: "generates the right bytes for sigma 2",
 // "generates the right signature", "generates the right bytes for sigma 3").
 // The tests here run whole handshakes and check invariants of those cases;
 // of the hex vectors only the IPK is used. All other tests below are derived
@@ -291,7 +291,7 @@ func TestParityMatterJS_CasePairing_IPKDivergence(t *testing.T) {
 // the responder keeps the first Sigma2 it computed and returns it for a
 // duplicate Sigma1 (see docs/matter-ecosystem-observations.md). The cache is
 // this module's own: matter.js's #handleSigma1 keeps no Sigma2
-// (packages/protocol/src/session/case/CaseServer.ts:104-143 at effbe2151).
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at 2fc8945be).
 func TestParityMatterJS_CasePairing_MulticastIdempotency(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -359,7 +359,7 @@ func TestParityMatterJS_CasePairing_Sigma3_Idempotency(t *testing.T) {
 // Source-Origin: this module's own guards. matter.js's CaseServer has no
 // states to guard: #generateSigma2 sends Sigma2 and reads Sigma3 itself
 // (readSigma3, packages/protocol/src/session/case/CaseServer.ts:287 at
-// effbe2151).
+// 2fc8945be).
 func TestParityMatterJS_CasePairing_StateGuards(t *testing.T) {
 	t.Parallel()
 	ipk := randomIPK(t)
@@ -414,7 +414,7 @@ func TestParityMatterJS_CasePairing_HexPinned_IPK(t *testing.T) {
 // which is wrong for a bridge that wants longer idle intervals.
 //
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:275-281
-// at effbe2151 (`sendSigma2({ ..., responderSessionParams:
+// at 2fc8945be (`sendSigma2({ ..., responderSessionParams:
 // this.#sessions.sessionParameters })`) and chip CASESession.cpp:91, :1383-1384
 // at 043d5633 (context tag 5, kResponderSessionParams).
 func TestParityMatterJS_CasePairing_Sigma2_SessionParamsField5(t *testing.T) {

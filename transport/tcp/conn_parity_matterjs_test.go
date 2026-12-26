@@ -4,7 +4,7 @@
 package tcp
 
 // A port of matter.js packages/protocol/test/transport/tcp/TcpChannelTest.ts
-// at effbe2151: the TCP channel's send-after-close, properties, name,
+// at 2fc8945be: the TCP channel's send-after-close, properties, name,
 // size limits, zero-length frames, close and message delivery. The framing
 // cases ("send framing", TcpChannelTest.ts:49-68, and the four "receive …"
 // groups, TcpChannelTest.ts:81-168) are held by frame_test.go;
@@ -163,7 +163,7 @@ func TestTcpChannelName(t *testing.T) {
 
 func TestTcpChannelOversizedMessageHandling(t *testing.T) {
 	// The four cases of matter.js #4793 (TcpChannelTest.ts:226-311 at
-	// effbe2151): MAX_TCP_MESSAGE_SIZE excludes the length header, and
+	// 2fc8945be): MAX_TCP_MESSAGE_SIZE excludes the length header, and
 	// several complete frames in one read are all taken.
 	t.Run("rejects a message one byte over MAX_TCP_MESSAGE_SIZE", func(t *testing.T) {
 		client, c, msgs := tcpChannelPair(t, "1.2.3.4", 5000)

@@ -60,7 +60,7 @@ import (
 const DeviceTypeSmokeCoAlarm datatype.DeviceTypeID = 0x0076
 
 // alarming is the condition of the alarm events
-// (smoke-co-alarm-cluster.resource.ts:124, :133, :142-143 at effbe2151).
+// (smoke-co-alarm-cluster.resource.ts:124, :133, :142-143 at 2fc8945be).
 func alarming(a sdef.AlarmStateEnum) bool {
 	return a == sdef.AlarmStateWarning || a == sdef.AlarmStateCritical
 }
@@ -143,7 +143,7 @@ type Server struct {
 	// last is the state the previous Refresh saw; events are the
 	// differences between it and the next one. Its zero value is the state
 	// matter.js SmokeCoAlarmBaseServer.initialize seeds
-	// (SmokeCoAlarmServer.ts:20-41 at effbe2151): everything Normal, nothing
+	// (SmokeCoAlarmServer.ts:20-41 at 2fc8945be): everything Normal, nothing
 	// in progress or faulted.
 	last sdef.State
 
@@ -474,7 +474,7 @@ func (s *Server) admit(attrID datatype.AttributeID, v uint8) uint8 {
 // for a level that differs from what its state read. matter.js notes a
 // change, and runs a reactor, only for a value that differs from the held
 // one (packages/node/src/behavior/state/managed/Datasource.ts:1692-1708 at
-// effbe2151, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
+// 2fc8945be, #noteIfChanged); its SmokeCoAlarmServer adds no behaviour to
 // a write (packages/node/src/behaviors/smoke-co-alarm/
 // SmokeCoAlarmServer.ts:18-42).
 func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
@@ -567,7 +567,7 @@ func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data a
 // call Refresh itself.
 //
 // Each rule is the specification's, as matter.js carries it in
-// smoke-co-alarm-cluster.resource.ts (at effbe2151): SmokeAlarm / CoAlarm /
+// smoke-co-alarm-cluster.resource.ts (at 2fc8945be): SmokeAlarm / CoAlarm /
 // LowBattery when the attribute becomes Warning or Critical (:124, :133,
 // :142-143); the Interconnect events belong to the two
 // Interconnect attributes (:174-176, :184-186), which connectedhomeip maps

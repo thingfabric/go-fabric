@@ -52,11 +52,11 @@ const peerConnectTimeout = 90 * time.Second
 // UdpSocket.ts:12, 1280 - 48) minus MATTER_MESSAGE_OVERHEAD
 // (packages/protocol/src/protocol/MessageExchange.ts:189, 26 + 12 + the
 // 16-byte MIC), as MessageExchange.maxPayloadSize computes it (:478-482),
-// at effbe2151.
+// at 2fc8945be.
 const exchangeMaxPayloadSize = (1280 - 48) - matterMessageOverhead
 
 // matterMessageOverhead is matter.js MATTER_MESSAGE_OVERHEAD
-// (MessageExchange.ts:189 at effbe2151, 26 + 12 + the 16-byte MIC).
+// (MessageExchange.ts:189 at 2fc8945be, 26 + 12 + the 16-byte MIC).
 const matterMessageOverhead = 26 + 12 + 16
 
 // ErrExchangeClosed is a send or receive on an exchange already closed.
@@ -83,7 +83,7 @@ type PeerSessionRequirement struct {
 	// bound to a TCP connection — for a command with the Large Message
 	// quality (schema.CommandLargeMessage). A required transport is the
 	// only one a session is taken from (matter.js
-	// packages/protocol/src/peer/Peer.ts:374-381, :430-438 at effbe2151).
+	// packages/protocol/src/peer/Peer.ts:374-381, :430-438 at 2fc8945be).
 	LargeMessage bool
 }
 
@@ -93,7 +93,7 @@ type PeerSessionRequirement struct {
 // never starts a handshake: a node establishes a missing session on its
 // client stack (docs/adr/0032). Mirrors matter.js Peer.connect's reuse of
 // newestSession (packages/protocol/src/peer/Peer.ts:430-450, :572-592 at
-// effbe2151), whose peer holds every session of the fabric whoever opened it
+// 2fc8945be), whose peer holds every session of the fabric whoever opened it
 // (packages/protocol/src/peer/PeerSet.ts:104, :108-110, :116-125).
 func (b *Bridge) LivePeerSession(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID, req PeerSessionRequirement) (*PeerSession, bool) {
 	link, ok := b.livePeerLink(fabricIndex, nodeID, req)
@@ -173,7 +173,7 @@ func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status
 // waits for a peer's response ([Bridge.chunkStatusResponseTimeout]); a
 // response missing at that deadline reports the peer lost while it sent
 // nothing on the exchange ([initiatedSecureExchange.Receive]).
-// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:899-908 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/MessageExchange.ts:899-908 at 2fc8945be
 // (#nextMessage: the default timeout, calculateMaximumPeerResponseTime).
 // A command answered with data returns its fields; one answered with
 // Success returns nil; any other status is an error carrying it
@@ -250,7 +250,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 // as matter.js attributes the response of a single command by its
 // singleCommandRef and only logs its path
 // (packages/protocol/src/action/client/ClientInteraction.ts:532, :557-558
-// at effbe2151). Comparing the path would be ahead of matter.js.
+// at 2fc8945be). Comparing the path would be ahead of matter.js.
 func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Node, error) {
 	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), func(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 		if !el.IsContainer {
@@ -314,7 +314,7 @@ type initiatedSecureExchange struct {
 	// established since did not and is not what went unanswered
 	// ([Bridge.closeLostPeer]). counted reports that the registry gave
 	// one ([PeerLossOrder]).
-	// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:623 at effbe2151
+	// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:623 at 2fc8945be
 	// (registeredBefore = registrationCount at the exchange context's creation).
 	registeredBefore uint64
 	counted          bool
@@ -345,14 +345,14 @@ type initiatedSecureExchange struct {
 	// on an exchange it opened ([initiatedSecureExchange.Send]), the
 	// peer's *Init on one the peer opened (bdx_responder.go). The liveness
 	// kick runs on a BDX exchange only (matter.js #protocolId,
-	// MessageExchange.ts:594 at effbe2151).
+	// MessageExchange.ts:594 at 2fc8945be).
 	protocol atomic.Uint32
 	// received counts the messages the peer sent on the exchange — every
 	// authenticated one, a standalone acknowledgement and a duplicate
 	// included ([Bridge.noteInitiatedReceived]). While it is zero, a
 	// message given up reports the peer lost
 	// ([Bridge.handleInitiatedPeerLoss]). Mirrors matter.js
-	// packages/protocol/src/protocol/MessageExchange.ts:490 at effbe2151
+	// packages/protocol/src/protocol/MessageExchange.ts:490 at 2fc8945be
 	// (onMessageReceived: #messageReceivedCounter++ first).
 	received atomic.Uint64
 }
@@ -405,7 +405,7 @@ func (e *initiatedSecureExchange) enqueue(msg bdx.Message) bool {
 // SetPeerAdditionalMrpDelay sets the margin every later message of the
 // exchange adds to the peer's MRP base interval before the backoff
 // amplifies it. Mirrors matter.js MessageExchange.peerAdditionalMrpDelay
-// (MessageExchange.ts:390-392 at effbe2151), the setter for an exchange the
+// (MessageExchange.ts:390-392 at 2fc8945be), the setter for an exchange the
 // peer initiated, which the BDX responder calls on an inbound init
 // (BdxProtocol.ts:227-229). It implements [bdx.MrpDelayExchange].
 func (e *initiatedSecureExchange) SetPeerAdditionalMrpDelay(d time.Duration) {
@@ -527,11 +527,11 @@ type PeerLossOrder interface {
 // enough — was reachable, and its give-up closes no session (the
 // exchange's received count, [Bridge.noteInitiatedReceived]). Mirrors
 // matter.js packages/protocol/src/protocol/MessageExchange.ts:656-666 at
-// effbe2151 (send: a peer communication error → context.peerLost, only
+// 2fc8945be (send: a peer communication error → context.peerLost, only
 // when #reportsPeerLoss) and :670-681 (#reportsPeerLoss: only while
 // #messageReceivedCounter === 0) → ExchangeManager.ts:630-652 (a commissioned peer:
 // SessionManager.handlePeerLoss for the peer address; otherwise the
-// session alone) → SessionManager.ts:742-748, :812-838: the sessions
+// session alone) → SessionManager.ts:750-756, :820-846: the sessions
 // registered after the exchange context was created are kept
 // (registeredBefore, ExchangeManager.ts:623; [Bridge.closeLostPeer]).
 // An exhausted counter of a subscription report is no peer loss
@@ -565,7 +565,7 @@ func (b *Bridge) handleInitiatedPeerLoss(sessionID datatype.SessionID, exchangeI
 // rules refuse count too, as matter.js increments the counter before its
 // protocol check and its ack rules
 // (packages/protocol/src/protocol/MessageExchange.ts:490, :505-509,
-// :534-548 at effbe2151). A message on an exchange whose session was
+// :534-548 at 2fc8945be). A message on an exchange whose session was
 // replaced under the same id is not counted: boundTo fails that stale
 // exchange here with errExchangeSessionGone, as any other path that
 // finds it would.
@@ -586,11 +586,11 @@ func (b *Bridge) noteInitiatedReceived(hdr *message.Header, proto message.Protoc
 // fall with them through the registry's close hook. The registry's
 // registration order cuts them ([PeerLossOrder]) when ex took a count from
 // it; one without closes ex's session alone. why is the cause, for the log.
-// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:635-645 at effbe2151
+// Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:635-645 at 2fc8945be
 // (no fabric or node id: the session alone),
-// packages/protocol/src/protocol/ExchangeManager.ts:648-652 at effbe2151
+// packages/protocol/src/protocol/ExchangeManager.ts:648-652 at 2fc8945be
 // (else SessionManager.handlePeerLoss with registeredBefore),
-// packages/protocol/src/session/SessionManager.ts:812-838 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:820-846 at 2fc8945be
 // (#handlePeerLoss: the cutoff, the loop over the registered sessions).
 func (b *Bridge) closeLostPeer(ex *initiatedSecureExchange, why string) {
 	sessionID, exchangeID := ex.sessionID, ex.exchangeID
@@ -692,7 +692,7 @@ func (e *initiatedSecureExchange) Reliable() bool {
 // [mrp.ErrMaxRetransmissionsReached] (or the ended exchange's error), and so
 // do the exchange's end and ctx's. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:800 and :844-852 at
-// effbe2151 (send sets #sentMessageToAck and does not return before its
+// 2fc8945be (send sets #sentMessageToAck and does not return before its
 // acknowledgement; a send while one is set throws, :715-719, which the
 // tracker's refusal keeps for a concurrent send —
 // [outboundReliableTracker.track]; the give-up rejects the
@@ -786,7 +786,7 @@ func (e *initiatedSecureExchange) Send(ctx context.Context, protocolID uint16, o
 			// transport's "retransmissions exhausted": the peer is lost
 			// on that session when the exchange never heard from it, as
 			// matter.js's send reports peerLost on a failed send
-			// (MessageExchange.ts:656-666, :674-681 at effbe2151) — the
+			// (MessageExchange.ts:656-666, :674-681 at 2fc8945be) — the
 			// next connection to the peer runs a fresh CASE.
 			b.handleInitiatedPeerLoss(e.sessionID, e.exchangeID)
 		}
@@ -839,15 +839,15 @@ func (e *initiatedSecureExchange) isBDX() bool {
 // (bdx.Messenger.Next). A deadline ctx inherits from further up, and a
 // cancelled ctx, are no evidence of the peer and report nothing, nor does
 // an exchange the peer opened (responder). matter.js reports peer loss by the class of the
-// abort's cause (MessageExchange.ts:886-887 at effbe2151, causedBy
+// abort's cause (MessageExchange.ts:886-887 at 2fc8945be, causedBy
 // TransientPeerCommunicationError), and its own timer is the one source of that class in
 // nextMessage (:914-916, PeerMessageMissingError); a caller's abort rejects with its own
 // reason and reports nothing unless that reason is of that class or carries one in its
-// cause chain (causedBy, packages/general/src/util/Error.ts:58-81 at effbe2151: instanceof
+// cause chain (causedBy, packages/general/src/util/Error.ts:58-81 at 2fc8945be: instanceof
 // :63-67, the cause chain :69). Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:882-892 at effbe2151 (nextMessage:
+// packages/protocol/src/protocol/MessageExchange.ts:882-892 at 2fc8945be (nextMessage:
 // peerLost on a TransientPeerCommunicationError under #reportsPeerLoss),
-// packages/protocol/src/protocol/MessageExchange.ts:670-681 at effbe2151
+// packages/protocol/src/protocol/MessageExchange.ts:670-681 at 2fc8945be
 // (#reportsPeerLoss: only while #messageReceivedCounter === 0).
 func (e *initiatedSecureExchange) Receive(ctx context.Context) (bdx.Message, error) {
 	select {
@@ -878,7 +878,7 @@ func (b *Bridge) receiveTimedOut(ex *initiatedSecureExchange) {
 // MaxPayloadSize implements [bdx.Exchange]: the channel's maximum less the
 // message overhead, as matter.js MessageExchange.maxPayloadSize computes
 // it (packages/protocol/src/protocol/MessageExchange.ts:478-482 at
-// effbe2151) — over UDP [exchangeMaxPayloadSize], over a TCP connection the
+// 2fc8945be) — over UDP [exchangeMaxPayloadSize], over a TCP connection the
 // connection's largest message (tcp.Conn.MaxMessageSize,
 // MAX_TCP_MESSAGE_SIZE without the length prefix, TcpChannel.ts:37-41)
 // capped at the MaxTcpMessageSize the session's peer stated, less the same
@@ -897,7 +897,7 @@ func (e *initiatedSecureExchange) MaxPayloadSize() int {
 // ([Bridge.connMessageLimit] — over TCP the connection's maximum bounded
 // by the peer's, matter.js MessageChannel.maxPayloadSize) less
 // MATTER_MESSAGE_OVERHEAD (packages/protocol/src/protocol/MessageExchange.ts:478-482
-// at effbe2151), and [exchangeMaxPayloadSize] over UDP; never below that.
+// at 2fc8945be), and [exchangeMaxPayloadSize] over UDP; never below that.
 func (b *Bridge) invokeMaxPayloadSize(route peerRoute, sessionID datatype.SessionID) int {
 	if r := foreignOf(route); r != nil {
 		if !r.session.LargeMessages() {

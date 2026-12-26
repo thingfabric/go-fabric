@@ -16,7 +16,7 @@ import (
 // for it — a keep-alive, an event-only report and an empty read response
 // carry no attributeReports field at all. Mirrors matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:504-505 at
-// effbe2151 (`attributeReports: undefined, eventReports: undefined`), :778-781
+// 2fc8945be (`attributeReports: undefined, eventReports: undefined`), :778-781
 // and :796-799 (each array is created with its first entry) and :526-527
 // (both deleted after a chunk went out); both fields are optional
 // (packages/types/src/protocol/messages/TlvDataReportForSend.ts:20, :23).

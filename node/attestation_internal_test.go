@@ -107,7 +107,7 @@ func TestAttestationBlocksCommissioning(t *testing.T) {
 
 // AttestationFromFiles are judged against the product (matter.js
 // DeviceCertification.#validateCertification, DeviceCertification.ts:107-145
-// at effbe2151): a chain of another product id fails New, or blocks
+// at 2fc8945be): a chain of another product id fails New, or blocks
 // commissioning under BlockCommissioningOnError; a config without a
 // product (the zero description) does not judge.
 func TestAttestationFilesProduct(t *testing.T) {

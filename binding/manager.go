@@ -51,7 +51,7 @@ func (k Kind) String() string {
 // target endpoint and the clients to use on it. matter.js hands over an
 // endpoint object that has the client behaviors on it instead
 // (packages/node/src/behaviors/binding/BindingManager.ts:25-28 at
-// effbe2151).
+// 2fc8945be).
 type Resolution struct {
 	Kind Kind
 	// Entry is the binding entry.
@@ -272,7 +272,7 @@ type Manager struct {
 	// called, so a resolution under way on the worker sees an unregister or
 	// a disposal that came in meanwhile, as in matter.js
 	// (packages/node/src/behaviors/binding/BindingManager.ts:119-136,
-	// :191-195, :527-532 at effbe2151).
+	// :191-195, :527-532 at 2fc8945be).
 	table table
 	// created are the peers the manager made for a client entry — the set
 	// held none for the node before (peerSet.Has) — by node address, with
@@ -375,7 +375,7 @@ func (m *Manager) Attach(endpoint datatype.EndpointNumber, b *mattercore.Binding
 	stop := b.OnChange(func(_ context.Context, _ datatype.FabricIndex, added, removed []bindingdef.TargetStruct) {
 		// The added ones first, as matter.js's server does
 		// (packages/node/src/behaviors/binding/BindingServer.ts:136-148 at
-		// effbe2151).
+		// 2fc8945be).
 		for _, e := range added {
 			m.Register(endpoint, e)
 		}

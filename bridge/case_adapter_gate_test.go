@@ -47,7 +47,7 @@ func (missingFabricResolver) CommitResolution() {}
 // TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots pins the
 // status code for a Sigma1 whose DestinationID addresses no fabric this
 // node holds: StatusReport(NoSharedTrustRoots), and no Sigma2. matter.js
-// CaseServer.ts:90-91 (at effbe2151) sends NoSharedTrustRoots for
+// CaseServer.ts:90-91 (at 2fc8945be) sends NoSharedTrustRoots for
 // FabricNotFoundError and InvalidParam for the rest it answers (:94-95).
 func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T) {
 	t.Parallel()
@@ -95,7 +95,7 @@ func (h erroringCaseHandler) ProcessSigma3([]byte) (mrp.HandshakeReply, error) {
 // TestHandleCase_ErrorMapsToSecureChannelStatusCode pins the router's
 // mapping for a CaseHandler that surfaces an error: ErrNoSharedTrustRoots
 // → NoSharedTrustRoots, any other failure → InvalidParameter (matter.js
-// CaseServer.ts:90-96 at effbe2151).
+// CaseServer.ts:90-96 at 2fc8945be).
 func TestHandleCase_ErrorMapsToSecureChannelStatusCode(t *testing.T) {
 	cases := []struct {
 		name string

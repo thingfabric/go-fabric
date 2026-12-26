@@ -13,7 +13,7 @@ import (
 )
 
 // TestCommandLargeMessage pins representative request commands that carry
-// the matter.js "L" quality at effbe2151 (camera-av-stream-management,
+// the matter.js "L" quality at 2fc8945be (camera-av-stream-management,
 // commodity-price, push-av-stream-transport and tls-certificate-management
 // elements) and commands that do not.
 func TestCommandLargeMessage(t *testing.T) {

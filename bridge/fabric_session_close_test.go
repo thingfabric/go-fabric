@@ -41,9 +41,9 @@ func readCloseSessionTargets(t *testing.T, peer deadlineConn) []uint16 {
 // TestCloseFabricSessionsExcept_TellsEachOtherSession: the NOC-rotation
 // path tells every other session of the rotated fabric with a CloseSession
 // and closes it; the invoking session and another fabric's session stay
-// open and are not told (matter.js Fabric.ts:441-448 at effbe2151 replaced →
-// initiateClose → the gracefulClose observer, ExchangeManager.ts:767 at effbe2151,
-// → ExchangeManager.ts:790-800 at effbe2151, #sendCloseSession).
+// open and are not told (matter.js Fabric.ts:441-448 at 2fc8945be replaced →
+// initiateClose → the gracefulClose observer, ExchangeManager.ts:767 at 2fc8945be,
+// → ExchangeManager.ts:790-800 at 2fc8945be, #sendCloseSession).
 func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -91,7 +91,7 @@ func TestCloseFabricSessionsExcept_TellsEachOtherSession(t *testing.T) {
 // other sessions are told and closed at once, the invoking session closes
 // after the response without a CloseSession; outside a command every
 // session is told and closed (matter.js Fabric.ts:456-466, :493-497,
-// NodeSession.ts:438-453).
+// NodeSession.ts:445-460).
 func TestEmitFabricRemoved_InvokingSessionLast(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -172,8 +172,8 @@ func TestFabricSessionClosesRunThroughTheRegistry(t *testing.T) {
 // UpdateNOC the invoking session closes as well — after its response
 // where the IM layer defers it, at once otherwise — without a
 // CloseSession, while the fabric's other sessions are told (matter.js
-// Fabric.ts:441-448 replaced → initiateForceClose, NodeSession.ts:450-453, at
-// effbe2151).
+// Fabric.ts:441-448 replaced → initiateForceClose, NodeSession.ts:457-460, at
+// 2fc8945be).
 func TestCloseFabricSessionsAfterUpdate_ClosesTheInvokingSessionToo(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -215,7 +215,7 @@ func (e establishedReporter) establishedSession() (datatype.SessionID, bool) {
 // handshake established has its peer address from the handshake on, so a
 // CloseSession can reach it before it carried an authenticated message
 // (matter.js creates the session on the handshake's channel,
-// CaseServer.ts:186-187, :324-325 at effbe2151).
+// CaseServer.ts:186-187, :324-325 at 2fc8945be).
 func TestSettleHandshake_BindsUDPSessionAtEstablishment(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

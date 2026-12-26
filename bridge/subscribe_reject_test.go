@@ -7,7 +7,7 @@
 // zero events, must be rejected with a top-level
 // StatusResponse(InvalidAction) rather than establishing an empty
 // subscription. Mirrors matter.js InteractionServer.ts:677-682 (no
-// attributes/events requested) and ServerSubscription.ts:727-731 at effbe2151 (zero
+// attributes/events requested) and ServerSubscription.ts:727-731 at 2fc8945be (zero
 // matched paths). This file lives in package bridge so it can call
 // [Bridge.handleSubscribeRequest] directly with pre-built Go structs,
 // without encoding a SubscribeRequest.
@@ -87,7 +87,7 @@ func decodeSubscribeStatusResponse(t *testing.T, got []byte) contract.Status {
 // that a SubscribeRequest with no AttributeRequests and no
 // EventRequests is rejected with StatusResponse(InvalidAction) and
 // never reaches the subscription manager. Mirrors matter.js
-// InteractionServer.ts:677-682 at effbe2151 ("No attributes or events
+// InteractionServer.ts:677-682 at 2fc8945be ("No attributes or events
 // requested").
 func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) {
 	t.Parallel()
@@ -113,7 +113,7 @@ func TestHandleSubscribeRequest_EmptyRequest_RejectsInvalidAction(t *testing.T) 
 // TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction
 // verifies that a Subscribe whose sole path matches zero attributes is
 // rejected with StatusResponse(InvalidAction) and never registers.
-// Mirrors matter.js ServerSubscription.ts:727-731 at effbe2151.
+// Mirrors matter.js ServerSubscription.ts:727-731 at 2fc8945be.
 //
 // The path uses a wildcard endpoint (HasEndpoint=false) with a concrete
 // cluster ID no endpoint in the topology hosts: the dispatcher's
@@ -167,7 +167,7 @@ func TestHandleSubscribeRequest_NoMatchingPaths_RejectsInvalidAction(t *testing.
 // explaining why.
 //
 // Status mapping mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:711-728 at effbe2151 (cadence
+// packages/node/src/node/server/InteractionServer.ts:711-728 at 2fc8945be (cadence
 // constraints → InvalidAction). A refusal for the fabric's quota, answered
 // ResourceExhausted, is not among the cases here.
 func TestHandleSubscribeRequest_ManagerRejection_SendsStatusResponse(t *testing.T) {

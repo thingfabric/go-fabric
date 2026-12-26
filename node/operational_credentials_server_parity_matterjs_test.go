@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/operational-credentials/OperationalCredentialsServerTest.ts
-// at effbe2151: the AddNOC admin vendor ID and certificate checks,
+// at 2fc8945be: the AddNOC admin vendor ID and certificate checks,
 // SetVIDVerificationStatement's vendor ID check, UpdateNOC keeping the
 // fabric's group state, and a NOC for another fabric refused.
 //
@@ -27,7 +27,7 @@
 // "treats UpdateFabricLabel as a final fabric change" and "treats
 // SetVIDVerificationStatement as a final fabric change" assert the node's fabricsChanged
 // event "1 updated" (CommissioningServer.ts:118-141 via
-// OperationalCredentialsServer.ts:580-583, at effbe2151), which matter.js raises on every
+// OperationalCredentialsServer.ts:580-583, at 2fc8945be), which matter.js raises on every
 // persist that updates a fabric (FabricManager.ts:265-278, persistCallback);
 // the Go node's is Observers.OnFabricUpdated
 // (TestOperationalCredentialsFinalFabricChange).
@@ -74,7 +74,7 @@ const (
 	ocSetVIDStmt     datatype.CommandID = 0x0C
 	gcCluster        datatype.ClusterID = 0x0030
 	gcArmFailSafe    datatype.CommandID = 0x00
-	// failsafeLengthS is node-helpers.ts FAILSAFE_LENGTH_S (:104).
+	// failsafeLengthS is node-helpers.ts FAILSAFE_LENGTH_S (:111).
 	failsafeLengthS uint16 = 60
 )
 

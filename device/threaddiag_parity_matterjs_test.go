@@ -28,7 +28,7 @@ func threadDiagAttributes(t *testing.T, key string, decl tndef.Declare) []dataty
 
 // TestParityMatterJS_ThreadNetworkDiagnosticsProvisional ports
 // packages/node/test/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsProvisionalTest.ts
-// at effbe2151 (:11-36), on ExtAddress (0x3F) and Rloc16 (0x40): absent by
+// at 2fc8945be (:11-36), on ExtAddress (0x3F) and Rloc16 (0x40): absent by
 // default, served with a value. Here the value is a declaration's Initial, null as in the matter.js
 // case (:32). The provisional term makes the mandatory one optional
 // (schema.Conformance's applicability, after

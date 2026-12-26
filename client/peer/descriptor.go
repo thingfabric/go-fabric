@@ -14,7 +14,7 @@ import (
 
 // Descriptor is what is known about a peer — a node on one of our fabrics —
 // and what a [Store] keeps of it. matter.js keeps the same
-// (packages/protocol/src/peer/PeerDescriptor.ts:39-75 at effbe2151) but for
+// (packages/protocol/src/peer/PeerDescriptor.ts:45-81 at 2fc8945be) but for
 // OperationalHost, and with CASE authenticated tags that it does not use.
 type Descriptor struct {
 	// Address says which node it is: our fabric index and its node id.
@@ -28,7 +28,7 @@ type Descriptor struct {
 	// address when the peer was last reached ([discovery.Address.Host]),
 	// empty when unknown. It is this module's, ahead of matter.js, which
 	// stores the address alone
-	// (packages/protocol/src/peer/PeerDescriptor.ts:48 at effbe2151): while
+	// (packages/protocol/src/peer/PeerDescriptor.ts:54 at 2fc8945be): while
 	// discovery still advertises the host, its addresses are tried first on
 	// reconnect (issue 478, a border router answering a node's instance with
 	// an SRV to its own host).

@@ -22,10 +22,10 @@ import (
 )
 
 // This module's own cases for the Presets and Occupancy features:
-// SetActivePresetRequest (ThermostatServer.ts:512-556 at effbe2151), the
+// SetActivePresetRequest (ThermostatServer.ts:512-556 at 2fc8945be), the
 // active preset a direct setpoint write ends (:748-773), the setpoints in
 // effect while unoccupied (:813-847), the atomic writes' fabric removal
-// (AtomicWriteHandler.ts:386-396 at effbe2151) and the refusals of the
+// (AtomicWriteHandler.ts:386-396 at 2fc8945be) and the refusals of the
 // request itself, the pending value the holding peer reads (:433-458), and
 // the PresetStore. The server is called directly, a controller's request
 // being a context with its fabric, subject, access check and command path.
@@ -341,7 +341,7 @@ func TestPresetConfigurationRefused(t *testing.T) {
 // reconcile moves a setpoint in effect keeps the active preset, while the
 // application's direct write of that setpoint ends it. Mirrors matter.js
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:748-773 at
-// effbe2151 (#leavePresetOnSetpointWrite skips the value
+// 2fc8945be (#leavePresetOnSetpointWrite skips the value
 // #noteReconciledSetpoints recorded, :1431-1466); #4993 changed it.
 func TestLimitWriteThatMovesTheSetpointInEffectKeepsThePreset(t *testing.T) {
 	t.Parallel()

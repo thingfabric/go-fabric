@@ -55,7 +55,7 @@ func (d *lockoutACL) CheckACL(context.Context, contract.Subject, datatype.Endpoi
 // (connectedhomeip's TC-ACL-2.6, 2.8). A different attribute in between, or a
 // later request, is authorized again — a write of the attribute itself there,
 // as an append after another attribute or alone is BUSY
-// (InteractionServer.ts:516-536 at effbe2151).
+// (InteractionServer.ts:516-536 at 2fc8945be).
 func TestChunkedWriteIsAuthorizedOnce(t *testing.T) {
 	t.Parallel()
 	acl := ConcreteAttributePath{Endpoint: 0, Cluster: 0x001F, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}

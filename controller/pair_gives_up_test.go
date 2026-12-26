@@ -37,7 +37,7 @@ func devicePASESessions(t *testing.T, dev *fabrictest.Device) int {
 // PASE session the moment it returns, with no time passing on the site
 // clock, so the next Pair is accepted at once. The device accepts no new
 // PASE exchange while a PASE session exists that is not closing (matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151);
+// packages/protocol/src/session/pase/PaseServer.ts:86-88 at 2fc8945be);
 // the commissioner expires the fail-safe the device armed on the PASE
 // session's establishment, and the device ends the session with it.
 func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {

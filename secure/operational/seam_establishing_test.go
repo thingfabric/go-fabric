@@ -13,7 +13,7 @@ import (
 // session establishing puts it under its stake's id, out of the listing
 // until CompleteEstablishment establishes it once; a released stake
 // installs nothing (ErrStakeLost), and a session closed while it was
-// establishing never becomes established (matter.js NodeSession.ts:241-251).
+// establishing never becomes established (matter.js NodeSession.ts:248-258).
 func TestOpenEstablishingAndComplete(t *testing.T) {
 	t.Parallel()
 	m := NewManager()

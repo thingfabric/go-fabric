@@ -31,7 +31,7 @@ import (
 
 // unitTestingPath is the UnitTesting attribute attr on the Aggregator,
 // endpoint 1 — matter.js's UNIT_TESTING_ENDPOINT
-// (unit-testing-cluster.ts:64 at effbe2151).
+// (unit-testing-cluster.ts:64 at 2fc8945be).
 func unitTestingPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
 		Endpoint: 1, Cluster: unitTestingClusterID, Attribute: attr,
@@ -104,7 +104,7 @@ func write(t *testing.T, s *bridgetest.Session, path im.ConcreteAttributePath, v
 // long octet-string list replaced whole.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:91-106
-// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at effbe2151.
+// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at 2fc8945be.
 func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 	t.Parallel()
 	s := startUnitTestingNode(t)
@@ -166,7 +166,7 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 // TestUnitTestingServesEveryAttributeFromTheStart: a wildcard read of the
 // cluster on endpoint 1 returns all four attributes before any write,
 // floatSingle and octetString at matter.js's initial value
-// (unit-testing-cluster.ts:91-106 at effbe2151), and a subscription to
+// (unit-testing-cluster.ts:91-106 at 2fc8945be), and a subscription to
 // floatSingle is established — connectedhomeip's TC-IDM-10.1 reads every
 // attribute AttributeList names, and TC-IDM-4.1 step 7 subscribes to
 // floatSingle.
@@ -208,7 +208,7 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 // messages, the step's evidence. Each ADD is decoded with the definition's
 // entry type, as matter.js decodes it with the list's elementSchema
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// effbe2151).
+// 2fc8945be).
 func TestUnitTestingListAppend(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})

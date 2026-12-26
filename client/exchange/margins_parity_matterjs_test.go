@@ -3,7 +3,7 @@
 
 package exchange
 
-// The MRP margin cases of matter.js at effbe2151:
+// The MRP margin cases of matter.js at 2fc8945be:
 // packages/protocol/test/protocol/MRPTest.ts (marginFor, the padded
 // retransmission interval, its maximum, the padded return leg) and
 // packages/protocol/test/protocol/MessageExchangeTest.ts ("MRP backoff
@@ -186,7 +186,7 @@ func TestMessageExchangeMRPBackoffMargin(t *testing.T) {
 	})
 	// From transmission ~52 on mrp.BackoffDuration saturates; the pads added
 	// after it must not wrap the wait negative. matter.js grows to Infinity
-	// and caps (MRP.ts:182-189, MessageExchange.ts:1310-1318 at effbe2151).
+	// and caps (MRP.ts:182-189, MessageExchange.ts:1310-1318 at 2fc8945be).
 	t.Run("caps a saturated backoff plus initialRetransmissionTime instead of wrapping", func(t *testing.T) {
 		t.Parallel()
 		x := marginExchange(t, 0, nil, nil, false, mrp.SecureChannelProtocolID)

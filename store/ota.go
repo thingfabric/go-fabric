@@ -22,7 +22,7 @@ type OTAProviderLocation struct {
 // otaRequestorStateKey is the settings key of the requestor's other
 // nonvolatile state: matter.js persists activeOtaProviders and
 // updateInProgressDetails beside the cluster's attributes
-// (OtaSoftwareUpdateRequestorServer.ts:1398, :1406 at effbe2151, "This
+// (OtaSoftwareUpdateRequestorServer.ts:1398, :1406 at 2fc8945be, "This
 // value is persisted"). The value is the requestor's own encoding.
 const otaRequestorStateKey Setting = "ota_requestor.state"
 

@@ -3,7 +3,7 @@
 
 // Ports of it cases of matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts at
-// effbe2151. Each subtest carries the it name. The matter.js light, a
+// 2fc8945be. Each subtest carries the it name. The matter.js light, a
 // DimmableLightDevice (or a SpeakerDevice, the LevelControl without
 // features), is here a held server, with ManageTransitions on synctest's fake
 // clock where the case runs a transition; the device kit's dimmable light
@@ -136,7 +136,7 @@ func isNull(t *testing.T, srv *levelcontrol.Server) bool {
 
 // TestParityMatterJS_LevelControlTransitionTimes ports the timing cases of
 // describe "LevelControlServer" (LevelControlServerTest.ts at
-// effbe2151).
+// 2fc8945be).
 func TestParityMatterJS_LevelControlTransitionTimes(t *testing.T) {
 	t.Run("takes the requested time moving up", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
@@ -274,7 +274,7 @@ func equalU16(got []uint16, want ...uint16) bool {
 // TestParityMatterJS_LevelControlStopWhileOff ports "reports the end of a
 // transition that MoveToLevelWithOnOff replaces while the device is off" of
 // describe "LevelControl stop" (LevelControlServerTest.ts:544-600 at
-// effbe2151) on transitioningWhileOff (:978-1000): a device that is off at
+// 2fc8945be) on transitioningWhileOff (:978-1000): a device that is off at
 // level 1 with a MoveToLevel 254 over 30 s that an ExecuteIfOff override
 // started. The two Stop cases are in TestExecuteIfOff.
 func TestParityMatterJS_LevelControlStopWhileOff(t *testing.T) {
@@ -301,7 +301,7 @@ func TestParityMatterJS_LevelControlStopWhileOff(t *testing.T) {
 
 // TestParityMatterJS_LevelControlOnOffCouplingEdges ports cases of
 // describe "LevelControl coupling of the On/Off cluster"
-// (LevelControlServerTest.ts:602-827 at effbe2151) on a light at level 10
+// (LevelControlServerTest.ts:602-827 at 2fc8945be) on a light at level 10
 // (light() :605-637).
 func TestParityMatterJS_LevelControlOnOffCouplingEdges(t *testing.T) {
 	t.Run("stays off after an Off command during a MoveToLevelWithOnOff transition", func(t *testing.T) {
@@ -390,7 +390,7 @@ func (k *kitLight) invoke(t *testing.T, req spec.RequestPayload) {
 
 // TestParityMatterJS_LevelControlCouplingOnTheOnOffServer ports the two
 // cases of describe "LevelControl coupling of the On/Off cluster"
-// (LevelControlServerTest.ts:772-827 at effbe2151) that read the On/Off
+// (LevelControlServerTest.ts:772-827 at 2fc8945be) that read the On/Off
 // cluster's GlobalSceneControl and OnTime, on the kit's dimmable light.
 func TestParityMatterJS_LevelControlCouplingOnTheOnOffServer(t *testing.T) {
 	t.Run("sets GlobalSceneControl when MoveToLevelWithOnOff turns the device on", func(t *testing.T) {
@@ -414,7 +414,7 @@ func TestParityMatterJS_LevelControlCouplingOnTheOnOffServer(t *testing.T) {
 }
 
 // speaker is the held server of a SpeakerDevice (LevelControlServerTest.ts
-// speaker() :832-861 at effbe2151): no features, level 10, managed
+// speaker() :832-861 at 2fc8945be): no features, level 10, managed
 // transitions, over the endpoint's On/Off cluster o.
 func speaker(t *testing.T, o *notifyingOnOff, onLevel *uint8) *levelcontrol.Server {
 	t.Helper()
@@ -423,7 +423,7 @@ func speaker(t *testing.T, o *notifyingOnOff, onLevel *uint8) *levelcontrol.Serv
 
 // TestParityMatterJS_LevelControlWithoutTheOnOffFeature ports cases of
 // describe "LevelControl options without the OnOff feature"
-// (LevelControlServerTest.ts:829-975 at effbe2151).
+// (LevelControlServerTest.ts:829-975 at 2fc8945be).
 func TestParityMatterJS_LevelControlWithoutTheOnOffFeature(t *testing.T) {
 	t.Run("executes MoveToLevel while the On/Off cluster of the endpoint is on", func(t *testing.T) {
 		srv := speaker(t, &notifyingOnOff{on: true}, nil)
@@ -452,7 +452,7 @@ func TestParityMatterJS_LevelControlWithoutTheOnOffFeature(t *testing.T) {
 	})
 	// ExecuteIfOff is honoured without the OO feature: the gate follows the
 	// On/Off cluster's presence (LevelControlServer.ts:846-863 at
-	// effbe2151).
+	// 2fc8945be).
 	executeIfOff := lvldef.OptionsBitmap(levelcontrol.OptionExecuteIfOff)
 	t.Run("executes MoveToLevel with an ExecuteIfOff override while the On/Off cluster of the endpoint is off", func(t *testing.T) {
 		srv := speaker(t, &notifyingOnOff{}, nil)
@@ -488,7 +488,7 @@ func TestParityMatterJS_LevelControlWithoutTheOnOffFeature(t *testing.T) {
 
 // feedbackOnOff is an On/Off cluster whose off() leaves OnOff to hardware
 // feedback: SetOnOff(false) is counted and OnOff stays true (matter.js
-// FeedbackOnOffServer, LevelControlServerTest.ts:785-815 at effbe2151).
+// FeedbackOnOffServer, LevelControlServerTest.ts:785-815 at 2fc8945be).
 type feedbackOnOff struct {
 	mu   sync.Mutex
 	offs int
@@ -513,7 +513,7 @@ func (f *feedbackOnOff) offCalls() int {
 
 // TestParityMatterJS_LevelControlOffOnce ports "calls an off() override
 // that leaves OnOff unchanged once" of describe "LevelControl coupling of
-// the On/Off cluster" (LevelControlServerTest.ts:785-815 at effbe2151):
+// the On/Off cluster" (LevelControlServerTest.ts:785-815 at 2fc8945be):
 // a MoveToLevelWithOnOff to the minimum, applied at once, calls the
 // host's SetOnOff(false) once though OnOff stays true
 // (LevelControlServer.ts:744-757).
@@ -535,7 +535,7 @@ func TestParityMatterJS_LevelControlOffOnce(t *testing.T) {
 
 // TestParityMatterJS_LevelControlNullCurrentLevel ports null CurrentLevel
 // cases of describe "LevelControl step, move and startup"
-// (LevelControlServerTest.ts:1096-1484 at effbe2151) on dimmableLight()
+// (LevelControlServerTest.ts:1096-1484 at 2fc8945be) on dimmableLight()
 // (:1099-1116), options {}; the others are in TestStepMoveAndStartup. Only
 // the naming case compares the error's text (the local error; an IM status
 // response carries the status alone).
@@ -635,7 +635,7 @@ func TestParityMatterJS_LevelControlNullCurrentLevel(t *testing.T) {
 
 // TestParityMatterJS_LevelControlStartUpCurrentLevel ports describe
 // "LevelControl step, move and startup" > "characterization"
-// (LevelControlServerTest.ts:1460-1482 at effbe2151): StartUpCurrentLevel
+// (LevelControlServerTest.ts:1460-1482 at 2fc8945be): StartUpCurrentLevel
 // on a DimmableLightDevice, not under an Aggregator.
 func TestParityMatterJS_LevelControlStartUpCurrentLevel(t *testing.T) {
 	for _, tc := range []struct {
@@ -661,7 +661,7 @@ func TestParityMatterJS_LevelControlStartUpCurrentLevel(t *testing.T) {
 // pendingDevice is a host whose level write waits until the test releases
 // it — the DeferredTransitions applyUpdates of describe "with an
 // asynchronous applyUpdates" (LevelControlServerTest.ts:1288-1347 at
-// effbe2151); the engine hands each level to the host's MoveToLevel.
+// 2fc8945be); the engine hands each level to the host's MoveToLevel.
 type pendingDevice struct {
 	*device
 	entered chan struct{}
@@ -678,7 +678,7 @@ func (d *pendingDevice) MoveToLevel(ctx context.Context, req lvldef.MoveToLevelR
 
 // TestParityMatterJS_LevelControlAsynchronousApply ports describe "with an
 // asynchronous applyUpdates" (LevelControlServerTest.ts:1288-1376 at
-// effbe2151): a light at level 50, on, MoveToLevel 100 with a null
+// 2fc8945be): a light at level 50, on, MoveToLevel 100 with a null
 // transition time while the host's write of the level is pending.
 func TestParityMatterJS_LevelControlAsynchronousApply(t *testing.T) {
 	run := func(t *testing.T, refusal error) (*pendingDevice, *levelcontrol.Server, error) {

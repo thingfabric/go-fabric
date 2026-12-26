@@ -4,7 +4,7 @@
 // Package core — Descriptor cluster-server parity tests.
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
-// DescriptorServerTest.ts (cases ported from lines 43–520 at effbe2151).
+// DescriptorServerTest.ts (cases ported from lines 43–520 at 2fc8945be).
 //
 // Conversion pattern:
 //   - Each test cites the matter.js source file + approximate line.
@@ -208,7 +208,7 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 //
 // Mirrors matter.js packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:146-163 (case "fully populates device types") at
-// effbe2151: [{deviceType:268 (0x010C), revision:5}], the revision of the
+// 2fc8945be: [{deviceType:268 (0x010C), revision:5}], the revision of the
 // device type itself, which the Go side reads from the snapshot
 // (schema.DeviceTypeRevision) rather than hand-coding.
 func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T) {
@@ -234,7 +234,7 @@ func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T)
 		t.Errorf("deviceType = 0x%04X, want 0x010C", list[0].DeviceType)
 	}
 	if list[0].Revision != 5 {
-		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at effbe2151)", list[0].Revision)
+		t.Errorf("revision = %d, want 5 (DescriptorServerTest.ts:158 at 2fc8945be)", list[0].Revision)
 	}
 }
 
@@ -319,7 +319,7 @@ func TestParityMatterJS_DescriptorServer_AsyncPartsListUnsupported(t *testing.T)
 //
 // Source-Origin: derived from matter.js packages/node/test/behaviors/
 // descriptor/DescriptorServerTest.ts:43-58 (case "properly extends endpoint
-// type") at effbe2151 which types all four descriptor attributes, and chip
+// type") at 2fc8945be which types all four descriptor attributes, and chip
 // src/app/clusters/descriptor/DescriptorCluster.cpp:212-221 at 043d5633
 // which serves FeatureMap and ClusterRevision.
 func TestParityMatterJS_DescriptorServer_MatterAttributesIncludesGlobals(t *testing.T) {
@@ -393,7 +393,7 @@ func TestParityMatterJS_DescriptorServer_TagListGatedByFeatureMap(t *testing.T) 
 // verifies that a device type listed twice appears once in DeviceTypeList,
 // at the revision of its first entry, in first-entry order.
 //
-// Mirrors matter.js effbe2151 packages/node/test/behaviors/descriptor/
+// Mirrors matter.js 2fc8945be packages/node/test/behaviors/descriptor/
 // DescriptorServerTest.ts:166-183 (case "keeps a listed device type at its
 // listed revision") over packages/node/src/behaviors/descriptor/
 // DescriptorServer.ts:104-108 (addDeviceTypes skips a listed device type).

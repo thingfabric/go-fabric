@@ -198,7 +198,7 @@ func TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed(t *testin
 // and the plain event are disclosed although the ACL grants nothing on
 // fabric 2. The AccessControl event of fabric 1 is not: the fabric-sensitive
 // filter compares with the adopted fabric (matter.js EventReadResponse.ts:79,
-// :344-352 at effbe2151). The CASE negative control (same fabric, no PASE marker) is
+// :344-352 at 2fc8945be). The CASE negative control (same fabric, no PASE marker) is
 // denied.
 func TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister(t *testing.T) {
 	t.Parallel()

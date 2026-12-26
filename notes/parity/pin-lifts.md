@@ -60,6 +60,25 @@ steps besides the image, the fixtures and the cases:
    commit; an entry of `by_design.md` that rests on chip's former behaviour is updated or retired with it.
 4. A citation moves to the new commit only with its file read; then `make chip-drift` counts it as done.
 
+## effbe2151 → 2fc8945be (2026-12-26)
+
+23 commits: 17 without a source file (5 `[CHIP BUILD]`, which move only `support/chip/sha.txt`, 3 version bumps, 9 dependency bumps) and 6 classified. Matter.js was read at 2fc8945be, the old side at effbe2151; connectedhomeip was not needed, matter.js models all of it.
+
+Model: no change (`packages/model/src/standard` is the same tree). `make generate-matter-schema` moved `matter.sourceCommit`, `SchemaSnapshotSHA256` and the pin label.
+
+The register's markers at 2fc8945be (`make ahead-check`): 164 rows, every marker holds, none caught up. The rows whose marker file moved were read again and re-anchored: `BD-Matter-Controller-DclRequestsBounded`, `-DclProductionBytes`, `-DclUpdateBounded`, `-DclCertificatesPerAnswerBounded`, `-CrlDerNodeBudget`, `-AttestationDerBounded`, `BD-chip-Attestation-DacProductId`, `-DacExpiredAtClock`, `-CDRootIsNoPAA` and `BD-Matter-Binding-CreatedPeerReleased`.
+
+- bbc9dda70 (#5179) CRL issue dates, the newest CRL per distribution point, the stored CRL — **gap**, closed in this lift. `controller/dcl`: a lookup is made again an hour after it was loaded, and the last one answers while new ones fail; thisUpdate is mandatory and both times are read in the RFC 5280 forms only; the CRL accepted before wins over an older one and stands in for a download that fails; one notice per condition; the CRLs are kept in `dcl.CRLStore`. `internal/der.Time` is the decoder, and `internal/attestcert` and `internal/dclcert` hold a certificate's validity to it. Before the lift an issuer asked for at least hourly kept its first lookup for the life of the store. The encoding rule (UTCTime for the UTC years 1950 to 2049) — **have it** (`encoding/asn1`). The corrected section numbers — **have it**.
+- 7d7b1edba (#5205) `import type` — **not applicable**: measured over the 997 files of `packages/{general,types,model,protocol,node}/src`, every body is the same with the import and export statements cut out. 23 of them and 3 of `support/chip-testing/src` shift their lines.
+- 1e7093df4 (#5200) state boot callbacks — **not applicable**: no caller of `Boot.reboot` in a `src` tree, and Go has no module singletons to reset. `BootTest.ts` is excluded in the test register.
+- a2843dc1b (#5199) modules loaded as first import — **not applicable** (load order).
+- c7e954ef4 (#5198) per-test logs of the CHIP tests — **not applicable** (matter.js's harness).
+- 3509bfbd4 (#5201) TypeScript 7.1 and a load check in CI — **not applicable**.
+
+matter.js's CHIP commit moves 043d5633 → 5f09245a. The harness image stays at 043d5633; what moved in connectedhomeip between the two was not read (unverified).
+
+Citations: a line citation of a matter.js file was moved by script to the line that holds the same text at 2fc8945be, and its label with it, where the cited lines are the same at both commits; a citation whose lines changed was read and written anew. What names effbe2151 still says where a port was taken from or what a search at that commit found. The matter.js test register (`make testparity-snapshot`): 263 files changed, all but six in their import lines only, one new. Certification cases: no `TC-*.test.ts` added, removed or modified; `matterjs-cert-cases.json` moves its `commit`.
+
 ## CHIP harness 6170af84 → 043d5633 (2026-12-21)
 
 The first lift of the harness commit on its own (the matter.js pin stays effbe2151). Base image

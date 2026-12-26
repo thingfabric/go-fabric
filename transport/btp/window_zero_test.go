@@ -9,7 +9,7 @@ import "testing"
 // as connectedhomeip does (src/ble/BLEEndPoint.cpp:1014 for the request,
 // BLEEndPoint.cpp:1081 for the response, at 043d5633). matter.js refuses the response
 // too (packages/protocol/src/ble/BtpSessionHandler.ts:197-199 at
-// effbe2151; its test is ported in session_parity_matterjs_test.go) but
+// 2fc8945be; its test is ported in session_parity_matterjs_test.go) but
 // answers the request with window 0 (BtpSessionHandler.ts:130), so the request case has no
 // matter.js test to port.
 

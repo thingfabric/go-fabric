@@ -326,7 +326,7 @@ func (s *Server) checkAreas(areas []sa.AreaStruct) error {
 		// Each MapID names a SupportedMaps entry, as connectedhomeip
 		// requires (Application Cluster §1.17.5.4.2,
 		// ServiceAreaCluster.cpp:506-512 at 043d5633); matter.js judges null or
-		// not null only (ServiceAreaServer.ts:137-143 at effbe2151).
+		// not null only (ServiceAreaServer.ts:137-143 at 2fc8945be).
 		for _, a := range areas {
 			if !s.mapHeld(a.MapId.Value) {
 				return invalid("area %d is on map %d, which SupportedMaps lacks", a.AreaId, a.MapId.Value)
@@ -456,7 +456,7 @@ func (s *Server) bump() { s.tracker().Bump() }
 // told, when the change happened ([Server.SetEstimatedEndTime]):
 // EstimatedEndTime is ordinary state in matter.js, whose commit advances the
 // version (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-// at effbe2151). ctx is the reported change's ([cluster.Quieter.Report]).
+// at 2fc8945be). ctx is the reported change's ([cluster.Quieter.Report]).
 func (s *Server) reportEndTime(ctx context.Context) {
 	s.mu.Lock()
 	origin := s.endOrigin
@@ -902,7 +902,7 @@ func (s *Server) report(ctx context.Context, origin contract.Origin, changed []d
 // as connectedhomeip's RemoveSupportedMap collects every area on the
 // removed map (ServiceAreaCluster.cpp:970-995 at 043d5633), so no area
 // names a map that is gone. matter.js removes the first one only
-// (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at effbe2151).
+// (removeSupportedMapsEntry, ServiceAreaServer.ts:276-289 at 2fc8945be).
 //
 // ctx is the host's: the call enters it (internal/hostcall.Enter) — its
 // cancellation and deadline stripped, every module request value masked —
@@ -940,7 +940,7 @@ var _ sa.Host = (*Server)(nil)
 // EstimatedEndTime throttle's deferred report ([cluster.Quieter.Stop]), the
 // one timer the server runs, so it does not report after the bridge let
 // the server go. matter.js stops a behaviour's timers on dispose
-// (SwitchServer.ts:379-384 at effbe2151 is the pattern).
+// (SwitchServer.ts:379-384 at 2fc8945be is the pattern).
 func (s *Server) MatterClose(ctx context.Context) error {
 	s.quiet.Stop()
 	return nil

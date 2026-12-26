@@ -16,7 +16,7 @@ import (
 )
 
 // The goodbye scope and the goodbye retry, ported by meaning from matter.js
-// at effbe2151 (matter.js #4844): cases of the describe "Goodbye" of
+// at 2fc8945be (matter.js #4844): cases of the describe "Goodbye" of
 // packages/protocol/test/mdns/MdnsServerTest.ts (:1715-2694), the retry
 // cases of MdnsServerTransportTest.ts (:214-539, up to "tries a goodbye that
 // left on IPv6 only again until it leaves on IPv4") and the goodbye-scope
@@ -149,7 +149,7 @@ func expectStrings(t *testing.T, what string, got, want []string) {
 }
 
 // TestMdnsServerGoodbye is the describe "Goodbye" of MdnsServerTest.ts
-// (:1715-2694 at effbe2151) for the goodbye scope: a goodbye names only the
+// (:1715-2694 at 2fc8945be) for the goodbye scope: a goodbye names only the
 // records no remaining service publishes (InterfaceResponder.ts
 // #goodbyesFor, :492-510), in the publication that announces the rest
 // (:445-490).
@@ -354,7 +354,7 @@ func TestMdnsServerGoodbye(t *testing.T) {
 }
 
 // TestMdnsServerTransport ports the goodbye retry of
-// MdnsServerTransportTest.ts (:214-539 at effbe2151): the intervals, that a
+// MdnsServerTransportTest.ts (:214-539 at 2fc8945be): the intervals, that a
 // retry has goodbyes and nothing else where no service replaces the
 // records, and its two ends, success and the TTL
 // (InterfaceResponder.ts:512-547, #retryGoodbyes and #settleGoodbyes).
@@ -604,7 +604,7 @@ func TestMdnsServerTransport(t *testing.T) {
 }
 
 // TestMdnsGoodbyeScopeAcrossAdvertisements ports the goodbye-scope cases of
-// MdnsTest.ts (:911-952 at effbe2151) on the services the Build* helpers
+// MdnsTest.ts (:911-952 at 2fc8945be) on the services the Build* helpers
 // make: one service's goodbye keeps the host addresses and the shared
 // service-type pointers the remaining ones publish, and the last one's
 // goodbye says goodbye to them.

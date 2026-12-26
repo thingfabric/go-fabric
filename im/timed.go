@@ -37,7 +37,7 @@ var (
 // disagrees with the window (set without one, clear within one) with
 // TIMED_REQUEST_MISMATCH (0xC9), as matter.js answers
 // (packages/node/src/node/server/InteractionServer.ts:431-441 write,
-// :999-1009 invoke at effbe2151).
+// :999-1009 invoke at 2fc8945be).
 type TimedRequest struct {
 	// TimeoutMs is the maximum number of milliseconds the bridge
 	// must wait between this TimedRequest and the follow-up
@@ -112,7 +112,7 @@ type StatusResponse struct {
 // UnmarshalStatusResponseTLV parses a StatusResponseMessage TLV
 // payload. Mirrors matter.js TlvStatusResponse decoding in
 // packages/protocol/src/interaction/InteractionMessenger.ts:273-286 at
-// effbe2151 (throwIfErrorStatusMessage), which reads the status of
+// 2fc8945be (throwIfErrorStatusMessage), which reads the status of
 // every inbound StatusResponse before deciding whether the exchange
 // goes on.
 func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
@@ -145,7 +145,7 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 			// An unsigned integer, as the StatusIB's status
 			// ([statusIBField]): matter.js decodes the field as a
 			// TlvEnum, a TlvUInt32, which throws on another TLV type
-			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at effbe2151);
+			// (packages/types/src/tlv/TlvNumber.ts:289, :124-131 at 2fc8945be);
 			// a signed integer or a boolean used to read as Success.
 			if el.IsContainer {
 				return sr, fmt.Errorf("%w: status is a container", ErrInvalidStatusResponse)

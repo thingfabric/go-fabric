@@ -14,7 +14,7 @@ import (
 //
 // Mirrors matter.js packages/protocol/src/thread/SecurityPolicy.ts:18-21
 // (SecurityPolicy). Both fields are uint16, so the range checks of
-// SecurityPolicy.encode (:36-41 at effbe2151) are the Go type.
+// SecurityPolicy.encode (:36-41 at 2fc8945be) are the Go type.
 type SecurityPolicy struct {
 	RotationTime uint16
 	Flags        uint16

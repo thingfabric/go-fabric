@@ -42,7 +42,7 @@ var multicastInterfaces = func() []net.Interface {
 // MockUdpSocket hands the membership to the host's MockNetwork. A datagram
 // to a group goes to the network's router for every host that takes its
 // destination: MockUdpSocket.send
-// (packages/general/src/net/mock/MockUdpSocket.ts:87-97 at effbe2151) with
+// (packages/general/src/net/mock/MockUdpSocket.ts:87-97 at 2fc8945be) with
 // MockNetwork.shouldReceive (MockNetwork.ts:67-69).
 type multicastMember interface {
 	JoinGroup(group net.IP) error
@@ -118,8 +118,8 @@ func (l *Listener) membership(group net.IP, join bool) error {
 // IPV6_MULTICAST_IF on Windows, which applies no control message, #741). It fails only when no interface took the datagram
 // ([ErrNoMulticastInterface]) — matter.js GroupSession.create fails the
 // same way when its transports hold no UDP interface for the multicast
-// address (packages/protocol/src/session/GroupSession.ts:187-191 at
-// effbe2151; it throws PairRetransmissionLimitReachedError, "IPv6 interface
+// address (packages/protocol/src/session/GroupSession.ts:194-198 at
+// 2fc8945be; it throws PairRetransmissionLimitReachedError, "IPv6 interface
 // not initialized").
 // matter.js sends on one interface — the configured, the observed or the
 // default one (packages/nodejs/src/net/NodeJsUdpSocket.ts:298-325); a

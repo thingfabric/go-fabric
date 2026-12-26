@@ -124,7 +124,7 @@ func (c *FailSafeControl) FailSafeArmed() bool {
 // and CommissioningComplete's ownership check is plain equality (Matter
 // §11.18.6.8; chip OperationalCredentialsCluster.cpp:558 at 043d5633,
 // SetAddNocCommandInvoked; matter.js packages/protocol/src/common/
-// FailsafeContext.ts:255-264 at effbe2151). OperationalCredentials calls it. It does
+// FailsafeContext.ts:255-264 at 2fc8945be). OperationalCredentials calls it. It does
 // nothing while no fail-safe is armed: a fail-safe that expired before the
 // re-stamp has already reported its expiry, and its rollback removes the
 // AddNOC's pending row all the same.

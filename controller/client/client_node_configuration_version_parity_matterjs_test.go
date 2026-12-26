@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientNodeConfigurationVersionTest.ts
-// at effbe2151: the controller signals a peer's ConfigurationVersion bump —
+// at 2fc8945be: the controller signals a peer's ConfigurationVersion bump —
 // matter.js lifecycle.configurationVersionChanged, client.Node.OnConfigurationVersionChanged.
 package client_test
 

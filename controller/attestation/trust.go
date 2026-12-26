@@ -63,8 +63,8 @@ func ParseTrustMode(s string) (TrustMode, error) {
 // trusts the test roots, nor one that checks nothing. Leaving test roots
 // out unless asked for mirrors matter.js, whose acceptsTestCertificates is
 // false unless an option sets it
-// (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// effbe2151); that an unknown mode is an error is this module's, as
+// (packages/protocol/src/dcl/DclCertificateService.ts:510-512 at
+// 2fc8945be); that an unknown mode is an error is this module's, as
 // matter.js has booleans there.
 func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 	var l Layered
@@ -89,7 +89,7 @@ func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 // the PAA, chain and revocation checks and reports the warning finding
 // [DclServiceUnavailable]
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:359-366
-// at effbe2151). It is the store of [None]; a controller takes it where it
+// at 2fc8945be). It is the store of [None]; a controller takes it where it
 // refuses a nil store, so checking nothing is always a named choice.
 // Inside a [Layered] it is a layer without roots.
 func Unchecked() PAAStore { return unchecked{} }

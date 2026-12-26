@@ -4,7 +4,7 @@
 package snapshot
 
 // A port of matter.js packages/protocol/test/dcl/DclCertificateServiceSeedTest.ts at
-// effbe2151: the trust set seeded from a snapshot. The Go seed is a
+// 2fc8945be: the trust set seeded from a snapshot. The Go seed is a
 // [Snapshot], a PAA store of its own that holds the production set alone
 // (fetchTestCertificates off) and is offline by construction.
 
@@ -31,7 +31,7 @@ const (
 )
 
 // dclCertSvcSeedEntry is makePaaEntry (DclCertificateServiceSeedTest.ts:17-24
-// at effbe2151) for dir: the key identifier lowercase, kind production.
+// at 2fc8945be) for dir: the key identifier lowercase, kind production.
 func dclCertSvcSeedEntry(dir string, der []byte, skid string) (e Entry, file string) {
 	sum := sha256.Sum256(der)
 	file = dir + "/" + skid + ".der"
@@ -39,7 +39,7 @@ func dclCertSvcSeedEntry(dir string, der []byte, skid string) (e Entry, file str
 }
 
 // dclCertSvcSeed is makeSeedSource (DclCertificateServiceSeedTest.ts:41-43 at
-// effbe2151) of PAA and CD signer entries with their files.
+// 2fc8945be) of PAA and CD signer entries with their files.
 type dclCertSvcSeed struct {
 	builtAt   time.Time
 	paa, cd   []Entry
@@ -164,7 +164,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		}
 	})
 	// The CD signer entry is a PAA's DER, as matter.js's
-	// (DclCertificateServiceSeedTest.ts:214-219 at effbe2151).
+	// (DclCertificateServiceSeedTest.ts:214-219 at 2fc8945be).
 	t.Run("aborts paaRoots stream on malformed entry; cdSigners stream unaffected", func(t *testing.T) {
 		t.Parallel()
 		seed := newDclCertSvcSeed()
@@ -176,7 +176,7 @@ func TestDclCertificateServiceSeed(t *testing.T) {
 		}
 		// Consumed, but a PAA's certificate is no CD signer: it counts
 		// only if it verifies (lookupCdSigner,
-		// DclCertificateService.ts:918-970 at effbe2151).
+		// DclCertificateService.ts:1031-1083 at 2fc8945be).
 		if _, cds := snap.Len(); cds != 1 {
 			t.Fatal("the CD signer stream was not consumed")
 		}

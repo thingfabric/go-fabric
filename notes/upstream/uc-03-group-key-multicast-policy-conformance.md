@@ -1,6 +1,6 @@
 # UC-03: `GroupKeyMulticastPolicy` keeps conformance `O` where the 1.6 scrapes say `D`
 
-**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`. Back to the [register](README.md).
+**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`. Back to the [register](README.md).
 
 matter.js
 `support/models/src/local/GroupKeyManagementOverrides.ts:14-15`, `:25`

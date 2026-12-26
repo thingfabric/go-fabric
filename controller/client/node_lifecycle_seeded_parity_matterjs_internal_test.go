@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/NodeLifecycleSeededTest.ts at
-// effbe2151: when the client node considers its structure seeded, and the
+// 2fc8945be: when the client node considers its structure seeded, and the
 // warning for a node of its root only (Peers.ts #evaluateSeeded); the
 // placement of an aggregator's devices reported before the root's
 // PartsList, and describe "ClientNode with a root that reports no device
@@ -325,7 +325,7 @@ const rootWithoutDeviceTypeMsg = "matter.controller.client.root_without_device_t
 
 // TestNodeLifecycleSeededRootWithoutDeviceTypeParity is describe "ClientNode
 // with a root that reports no device type"
-// (NodeLifecycleSeededTest.ts:456-620 at effbe2151).
+// (NodeLifecycleSeededTest.ts:456-620 at 2fc8945be).
 func TestNodeLifecycleSeededRootWithoutDeviceTypeParity(t *testing.T) {
 	t.Parallel()
 	both := func(rs ...*report) *report {

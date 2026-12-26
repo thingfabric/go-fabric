@@ -14,7 +14,7 @@ import (
 )
 
 // The reboot armer's timings, matter.js's
-// (packages/protocol/src/peer/RebootResubscribeArmer.ts:18-30 at effbe2151).
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:28-40 at 2fc8945be).
 const (
 	// RebootResubscribeGrace is how long a device that came back has to send
 	// a report on its own before our subscriptions with it are made anew.
@@ -103,7 +103,7 @@ func (w *awaitedReboot) isBack() bool { return len(w.returned) > 0 }
 // Safe for concurrent use.
 //
 // Its behaviour is matter.js's
-// (packages/protocol/src/peer/RebootResubscribeArmer.ts:66-235 at effbe2151).
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:76-245 at 2fc8945be).
 type RebootResubscribeArmer struct {
 	ctx   RebootArmerContext
 	clock clock.Clock
@@ -221,8 +221,8 @@ func (a *RebootResubscribeArmer) registeredSince(s ArmerSession) []ArmerSession 
 // counts once its session turns out to be the return's. Whether a session
 // registered after the announcing one is asked when it reports
 // (SessionsRegisteredSince); matter.js notes it when it registers
-// (packages/protocol/src/peer/RebootResubscribeArmer.ts:127-131 at
-// effbe2151).
+// (packages/protocol/src/peer/RebootResubscribeArmer.ts:137-141 at
+// 2fc8945be).
 func (a *RebootResubscribeArmer) ReportStarted(s ArmerSession) {
 	if w, announcing := a.noteReport(s); w != nil && slices.Contains(a.registeredSince(announcing), s) {
 		a.mu.Lock()

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The face credentials (FACE) on the port of matter.js
-// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at effbe2151.
+// packages/node/test/behaviors/door-lock/DoorLockServerTest.ts at 2fc8945be.
 // DoorLockServerTest.ts names no face — nor fingerprint — credential: every
 // credential case there is a PIN on DoorLockServer.with("User",
 // "PinCredential") (:66). matter.js serves FACE through its base server

@@ -64,7 +64,7 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 //
 // Ahead of matter.js, whose deleteAddress keeps the operational address
 // only while no other attempt remains (packages/protocol/src/peer/PeerConnection.ts:427-449 at
-// effbe2151), and of BD-Matter-ProvenOperationalHost, which ranks the
+// 2fc8945be), and of BD-Matter-ProvenOperationalHost, which ranks the
 // proven host first only while discovery carries it: another responder's
 // cache-flush SRV for the node's instance removes the node's own records
 // for as long as it answers (issue 507: a border router answering a Thread
@@ -195,7 +195,7 @@ func (c *connection) anchorLocked() bool {
 // beside the anchor this way yet. The anchor is a guess from the last
 // session, as matter.js treats its fallback — it resets the stagger when
 // it retires the fallback (lastAttemptAt = undefined,
-// packages/protocol/src/peer/PeerConnection.ts:308-311 at effbe2151) — so a genuinely new address the
+// packages/protocol/src/peer/PeerConnection.ts:308-311 at 2fc8945be) — so a genuinely new address the
 // discovery offers does not wait DelayBeforeNextAddress behind it; the
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.

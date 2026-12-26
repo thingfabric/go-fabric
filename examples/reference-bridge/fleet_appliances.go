@@ -451,7 +451,7 @@ func newDemoVacuum(name string) *demoVacuum { return &demoVacuum{name: name} }
 // declarations declare the robot's RvcOperationalState — Pause, Resume and
 // GoHome; it starts Stopped, in run mode Idle, where matter.js's RVC test node
 // starts Running in run mode Idle (support/chip-testing/src/RvcTestInstance.ts:292,
-// :304 at effbe2151) — and its two modes.
+// :304 at 2fc8945be) — and its two modes.
 func (v *demoVacuum) declarations() []device.Declaration {
 	state := func(id rvcopdef.OperationalStateEnum) rvcopdef.OperationalStateStruct {
 		return rvcopdef.OperationalStateStruct{OperationalStateId: id}
@@ -658,7 +658,7 @@ func (v *demoVacuum) reportError(ctx context.Context, id rvcopdef.ErrorStateEnum
 
 // reset is the app pipe's Reset: Stopped, run mode Idle, no error. matter.js's
 // RvcTestInstance "reset" sets the same state and run mode and leaves the
-// error as it is (RvcTestInstance.ts:82-93 at effbe2151).
+// error as it is (RvcTestInstance.ts:82-93 at 2fc8945be).
 func (v *demoVacuum) reset(ctx context.Context) error {
 	d := v.device()
 	if d == nil {

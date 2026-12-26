@@ -15,7 +15,7 @@ import (
 )
 
 // TestRefusedSubscribeTearsDownFirst pins the order of matter.js
-// InteractionServer.handleSubscribeRequest at effbe2151: the path count is
+// InteractionServer.handleSubscribeRequest at 2fc8945be: the path count is
 // checked first (:645-651), then a KeepSubscriptions=false request cancels
 // the peer's subscriptions (:657-675), and only then is a request naming no
 // path (:677-682) or an illegal one (validateReadPaths, :709) refused. So

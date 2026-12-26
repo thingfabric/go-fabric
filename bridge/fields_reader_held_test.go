@@ -51,8 +51,8 @@ func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, 
 // TestHandDecodedRequestsAreHeldByTheirDefinition: a request the bridge
 // decodes by hand is held to its definition's request check first, as
 // matter.js validates every request against its schema before the server
-// runs (packages/protocol/src/action/server/CommandInvokeResponse.ts:474-487
-// at effbe2151) — with the server's relaxations the definition carries
+// runs (packages/protocol/src/action/server/CommandInvokeResponse.ts:480-493
+// at 2fc8945be) — with the server's relaxations the definition carries
 // (script/clustergen/relaxed.go) — and the outer decoder resumes after the
 // fields container either way.
 func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
@@ -92,7 +92,7 @@ func TestHandDecodedRequestsAreHeldByTheirDefinition(t *testing.T) {
 		{
 			// A mandatory field missing: ValidationMandatoryFieldMissingError,
 			// InvalidAction answered INVALID_COMMAND
-			// (CommandInvokeResponse.ts:529-535).
+			// (CommandInvokeResponse.ts:535-541).
 			name: "AddNOC without its IPK", cluster: 0x003E, cmd: 0x06,
 			body: func(e *tlv.Encoder) {
 				e.PutOctets(tlv.ContextTag(0), []byte{1})

@@ -45,9 +45,9 @@ func contextFields(t *testing.T, b []byte) map[uint32]uint64 {
 // matter.js's own encoder's
 // (notes/parity/matter/generate-session-params-fixtures.ts), for the object
 // SessionManager hands its PASE and CASE servers
-// (packages/protocol/src/session/SessionManager.ts:437-446,
+// (packages/protocol/src/session/SessionManager.ts:445-454,
 // packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:204-210
-// at effbe2151).
+// at 2fc8945be).
 func TestSessionParametersParityMatterJS(t *testing.T) {
 	t.Parallel()
 	raw, err := os.ReadFile("testdata/session-params-fixtures.json")
@@ -93,7 +93,7 @@ func TestSessionParametersParityMatterJS(t *testing.T) {
 // TestSessionIntervalZeroIsUnstatedDivergence is a named divergence
 // (notes/parity/by_design.md BD-Matter-SessionIntervalZeroIsUnstated):
 // matter.js takes an idle interval, active interval or active threshold a
-// peer sends as 0 (SessionParameters.ts:107-110 at effbe2151); here a sent
+// peer sends as 0 (SessionParameters.ts:107-110 at 2fc8945be); here a sent
 // 0 decodes to the zero value, the same Parameters as a structure that
 // leaves the field out, so a reader falls back to the spec default.
 func TestSessionIntervalZeroIsUnstatedDivergence(t *testing.T) {

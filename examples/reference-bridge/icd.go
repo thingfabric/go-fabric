@@ -20,7 +20,7 @@ import (
 
 // --icd-lit (TESTING ONLY) makes the daemon a Long Idle Time ICD after
 // matter.js's lit-icd test app (support/chip-testing/src/IcdTestInstance.ts
-// at effbe2151), for the ICD client certification cases the Go controller
+// at 2fc8945be), for the ICD client certification cases the Go controller
 // runs as the DUT (TC-ICDM-6.1, TC-ICDB-1.3): the root serves ICD
 // Management with CheckInProtocolSupport, UserActiveModeTrigger,
 // LongIdleTimeSupport and DynamicSitLitSupport (IcdTestInstance.ts:52-57) and

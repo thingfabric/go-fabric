@@ -24,7 +24,7 @@ import (
 // sendDataReportMessage, which waits for the peer's Success before the
 // next is sent
 // (packages/protocol/src/interaction/InteractionMessenger.ts:813-858 at
-// effbe2151).
+// 2fc8945be).
 type chunkLeg struct {
 	// op names the leg in the log ("read", "subscribe", "invoke", …).
 	op  string
@@ -124,7 +124,7 @@ var errChunkUnsent = errors.New("bridge: chunk not sent")
 // chunk is generated only once the peer's StatusResponse answered the one
 // before (Matter §10.2.3), as matter.js's sendDataReport does
 // (packages/protocol/src/interaction/InteractionMessenger.ts:484-811 at
-// effbe2151, each chunk through sendDataReportMessage, :813-859).
+// 2fc8945be, each chunk through sendDataReportMessage, :813-859).
 //
 // Every chunk is waited for but the one that suppresses the answer, a plain
 // read's last ([im.HandleReadRequest]): the peer acknowledges that one by MRP

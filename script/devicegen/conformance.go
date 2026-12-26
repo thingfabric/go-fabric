@@ -313,7 +313,7 @@ func dispositionOfTerms(terms []*ast, clusterMandates bool) disposition {
 // mandatory where exactly the conditions in conds hold — the question
 // matter.js's DeviceTypeConformance.missingBaseServersOf answers with a
 // requirement judged "missing" (packages/model/src/logic/device-types/
-// DeviceTypeConformance.ts:109-156). A name is a condition; an otherwise
+// DeviceTypeConformance.ts:115-162). A name is a condition; an otherwise
 // list applies its first term that applies; an optional or provisional
 // term mandates nothing. Any other node — a description, a choice, a
 // value, a comparison, a revision, an empty or deprecated conformance —

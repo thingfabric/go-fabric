@@ -49,7 +49,7 @@ type Storage interface {
 	// the peer's: the second and last path element of its file designator,
 	// of the characters A-Z a-z 0-9 . - _ only, never empty and without an
 	// empty "."-separated part — so never "", "." or ".." (the responder
-	// refuses those, BdxProtocol.ts:186-199 at effbe2151).
+	// refuses those, BdxProtocol.ts:186-199 at 2fc8945be).
 	Open(ctx context.Context, name string) (Blob, error)
 }
 
@@ -66,7 +66,7 @@ type SinkStorage interface {
 }
 
 // ScopeConfig is how a [Responder] serves a peer's transfers in one scope:
-// matter.js BdxProtocol.Config (BdxProtocol.ts:345-372 at effbe2151) — the
+// matter.js BdxProtocol.Config (BdxProtocol.ts:345-372 at 2fc8945be) — the
 // session configuration, the messenger's message timeout, and which Init
 // messages and files the peer may use.
 type ScopeConfig struct {
@@ -88,7 +88,7 @@ type ScopeConfig struct {
 	// zero is [TransferIdleTimeout].
 	MessageTimeout time.Duration
 	// AdditionalMrpDelay, when set, is the MRP margin of the session's
-	// exchange: BdxProtocol.Config.additionalMrpDelay (BdxProtocol.ts:346-353 at effbe2151),
+	// exchange: BdxProtocol.Config.additionalMrpDelay (BdxProtocol.ts:346-353 at 2fc8945be),
 	// applied as the exchange's peerAdditionalMrpDelay (:227-229). nil is
 	// the responder's default ([Responder.SetAdditionalMrpDelay]).
 	AdditionalMrpDelay *time.Duration
@@ -99,14 +99,14 @@ type ScopeConfig struct {
 	// before a byte past it reaches the sink. Mirrors matter.js
 	// BdxSessionConfiguration.Config.maxTransferSize, which
 	// BdxProtocol.Config extends (BdxSessionConfiguration.ts:96-101,
-	// BdxProtocol.ts:345, at effbe2151).
+	// BdxProtocol.ts:345, at 2fc8945be).
 	MaxTransferSize uint64
 }
 
 // MrpDelayExchange is an [Exchange] whose MRP retransmissions take an
 // additional delay: the margin joins the peer's base interval before the
 // backoff amplifies it. Mirrors matter.js MessageExchange's
-// peerAdditionalMrpDelay setter (MessageExchange.ts:390-392 at effbe2151).
+// peerAdditionalMrpDelay setter (MessageExchange.ts:390-392 at 2fc8945be).
 // A [Responder] sets it on the exchange of every session it accepts when
 // the session has a delay; an exchange without the method keeps its own.
 type MrpDelayExchange interface {
@@ -141,7 +141,7 @@ type scopeKey struct {
 
 // Registration is what [Responder.EnablePeerForScope] made: a peer's
 // access to a scope with its storage and configuration
-// (BdxProtocol.Registration, BdxProtocol.ts:334-343 at effbe2151).
+// (BdxProtocol.Registration, BdxProtocol.ts:334-343 at 2fc8945be).
 type Registration struct {
 	r       *Responder
 	key     scopeKey
@@ -154,7 +154,7 @@ type Registration struct {
 // registration something else has ended or replaced, and then nothing happens,
 // so releasing late does no harm to a newer one.
 // Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:121-131 at
-// effbe2151.
+// 2fc8945be.
 func (g *Registration) Release() bool {
 	r := g.r
 	r.mu.Lock()
@@ -192,8 +192,8 @@ func (r *Responder) SetClock(c clock.Clock) {
 // session the responder accepts whose scope configuration names none
 // ([ScopeConfig.AdditionalMrpDelay]); a negative d clears it. Mirrors
 // matter.js's BDX margin of the node's network profile,
-// LimitsConfig.bdxAdditionalMrpDelay (NetworkServer.ts:152-153 at
-// effbe2151; NetworkProfile.ts:156-159, `bdx: limits.bdxAdditionalMrpDelay
+// LimitsConfig.bdxAdditionalMrpDelay (NetworkServer.ts:158-159 at
+// 2fc8945be; NetworkProfile.ts:156-159, `bdx: limits.bdxAdditionalMrpDelay
 // ?? additionalMrpDelay`), which MessageExchange #sendAdditionalDelay reads
 // for a BDX exchange (MessageExchange.ts:1281-1284).
 func (r *Responder) SetAdditionalMrpDelay(d time.Duration) {
@@ -225,7 +225,7 @@ func (r *Responder) sessionClock() clock.Clock {
 }
 
 // ErrActiveSession is a scope disabled without force while a transfer of
-// it runs (BdxProtocol.ts:157-159 at effbe2151).
+// it runs (BdxProtocol.ts:157-159 at 2fc8945be).
 var ErrActiveSession = errors.New("bdx: active BDX sessions use this scope")
 
 // EnablePeerForScope is called by a host that has something for the peer, an
@@ -234,7 +234,7 @@ var ErrActiveSession = errors.New("bdx: active BDX sessions use this scope")
 // and cfg, unless a transfer is running on others: then the result is nil and
 // nothing changes. The peer is shut out again by the [Registration]'s release.
 // Mirrors matter.js packages/protocol/src/bdx/BdxProtocol.ts:85-133 at
-// effbe2151 (enablePeerForScope).
+// 2fc8945be (enablePeerForScope).
 func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage, cfg ScopeConfig) *Registration {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -256,7 +256,7 @@ func (r *Responder) EnablePeerForScope(peer Peer, scope string, storage Storage,
 }
 
 // sameStorage is matter.js's identity test of two storages
-// (`existingStorage !== storage`, BdxProtocol.ts:104 at effbe2151): the same comparable
+// (`existingStorage !== storage`, BdxProtocol.ts:104 at 2fc8945be): the same comparable
 // value, or the same map, slice, function or pointer behind an
 // uncomparable one.
 func sameStorage(a, b Storage) bool {
@@ -281,7 +281,7 @@ func sameStorage(a, b Storage) bool {
 // DisablePeerForScope withdraws peer's access to scope. A transfer of it
 // that still runs is closed when force is set, else the call fails with
 // [ErrActiveSession] and changes nothing. Mirrors
-// BdxProtocol.disablePeerForScope (BdxProtocol.ts:149-164 at effbe2151).
+// BdxProtocol.disablePeerForScope (BdxProtocol.ts:149-164 at 2fc8945be).
 func (r *Responder) DisablePeerForScope(peer Peer, scope string, force bool) error {
 	r.mu.Lock()
 	key := scopeKey{peer: peer.key(), scope: scope}
@@ -302,11 +302,11 @@ func (r *Responder) DisablePeerForScope(peer Peer, scope string, force bool) err
 // disabled while it runs ([Responder.DisablePeerForScope] with force) —
 // an OTA provider's ApplyUpdateRequest closing a transfer it does not know
 // as completed. The transfer reports cancelled, as matter.js reports a
-// closed flow (flow/Flow.ts:138-139 at effbe2151).
+// closed flow (flow/Flow.ts:138-139 at 2fc8945be).
 var ErrScopeDisabled = errors.New("bdx: BDX protocol scope disabled")
 
 // SessionFor returns the running transfer of peer in scope, nil when none
-// runs (BdxProtocol.ts:323-330 at effbe2151).
+// runs (BdxProtocol.ts:323-330 at 2fc8945be).
 func (r *Responder) SessionFor(peer Peer, scope string) *ServerSession {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -316,7 +316,7 @@ func (r *Responder) SessionFor(peer Peer, scope string) *ServerSession {
 // activeForLocked is the running transfer of key: a session whose transfer
 // ended — finished or cancelled — no longer counts, as matter.js's
 // BdxSession closes in processTransfer's finally right after its flow
-// emits the end (BdxSession.ts:189, :204-205 at effbe2151) and the close
+// emits the end (BdxSession.ts:189, :204-205 at 2fc8945be) and the close
 // removes it from the active sessions (BdxProtocol.ts:288-294) before
 // anything else is dispatched. A transfer finished at its BlockAckEof's
 // arrival is thus not active for the ApplyUpdateRequest that follows.
@@ -334,7 +334,7 @@ func (r *Responder) activeForLocked(key scopeKey) *ServerSession {
 
 // OnSessionStarted registers fn for every session that starts, before it
 // negotiates, and returns the function that unregisters it
-// (BdxProtocol.ts:63-71 at effbe2151, sessionStarted). fn runs on the
+// (BdxProtocol.ts:63-71 at 2fc8945be, sessionStarted). fn runs on the
 // session's goroutine and may register the session's own observers; the
 // transfer waits for every fn. A fn that cancels the session
 // ([ServerSession.Cancel]) ends it with the reason's StatusReport; one that
@@ -346,7 +346,7 @@ func (r *Responder) OnSessionStarted(fn func(ctx context.Context, s *ServerSessi
 	return r.started.Add(func(ctx context.Context, s *ServerSession) { fn(ctx, s, s.scope) })
 }
 
-// Close closes every running transfer (BdxProtocol.ts:315-321 at effbe2151).
+// Close closes every running transfer (BdxProtocol.ts:315-321 at 2fc8945be).
 func (r *Responder) Close() {
 	r.mu.Lock()
 	sessions := make([]*ServerSession, 0, len(r.sessions))
@@ -363,7 +363,7 @@ func (r *Responder) Close() {
 // already received: a SendInit or ReceiveInit whose designator names an
 // enabled scope runs a session to its end; anything else is answered with
 // a failure StatusReport. The exchange is closed when it returns. Mirrors
-// BdxProtocol.onNewExchange (BdxProtocol.ts:166-270 at effbe2151) and
+// BdxProtocol.onNewExchange (BdxProtocol.ts:166-270 at 2fc8945be) and
 // #registerSession (:279-313).
 func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message, ex Exchange) {
 	defer func() { _ = ex.Close() }()
@@ -448,7 +448,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 
 // admit resolves the Init's designator to the peer's registration and
 // checks that the registration allows the Init and the file
-// (BdxProtocol.ts:185-219 at effbe2151); creator is the storage a SendInit
+// (BdxProtocol.ts:185-219 at 2fc8945be); creator is the storage a SendInit
 // writes into.
 func (r *Responder) admit(peer Peer, t MessageType, init Init) (entry *Registration, scope, file string, creator SinkStorage, err error) {
 	fd := FileDesignator(init.FileDesignator)
@@ -492,7 +492,7 @@ func isBdxFailure(err error) bool {
 	return errors.As(err, &sre)
 }
 
-// refuse is onNewExchange's catch (BdxProtocol.ts:255-261 at effbe2151): a BDX
+// refuse is onNewExchange's catch (BdxProtocol.ts:255-261 at 2fc8945be): a BDX
 // error is reported to the peer with its code and logged at info, not higher,
 // since nothing keeps a peer from trying again; any other failure is logged at
 // warn and the exchange closed without a report, as matter.js lets it reach
@@ -507,12 +507,12 @@ func (r *Responder) refuse(ctx context.Context, ex Exchange, err error) {
 }
 
 // register records s as running unless its peer runs a transfer in its
-// scope already (#registerSession, BdxProtocol.ts:279-286 at effbe2151),
+// scope already (#registerSession, BdxProtocol.ts:279-286 at 2fc8945be),
 // or the registration admit read was released since: admit drops mu, so
 // a Release or a forced DisablePeerForScope in between would otherwise
 // let the transfer start under a released registration. matter.js has no
 // such window — no await from the scope lookup to the session's
-// registration (BdxProtocol.ts:185-226, :286 at effbe2151) — so the
+// registration (BdxProtocol.ts:185-226, :286 at 2fc8945be) — so the
 // re-check under mu restores its atomicity and answers as an unknown
 // scope (:197-199).
 func (r *Responder) register(s *ServerSession, entry *Registration) error {
@@ -586,7 +586,7 @@ const observerPanic = "bdx.observer_panic"
 // received it on the exchange: the line matter.js's exchange writes for
 // every message (`Message « for: BDX/…`, `Message » for: …`), which the
 // cert suite reads a transfer's counters and lengths from
-// (support/chip-testing/test/cert/tc-bdx-support.ts:264-285 at effbe2151).
+// (support/chip-testing/test/cert/tc-bdx-support.ts:264-285 at 2fc8945be).
 // Payload is the message's; [Decode] reads a BDX one.
 type MessageEvent struct {
 	// Sent is true for a message this side sent, false for one the peer
@@ -729,7 +729,7 @@ func (s *ServerSession) OnClosed(fn func(ctx context.Context)) {
 }
 
 // Close ends the transfer with cause, without a message to the peer
-// (BdxSession.close, BdxSession.ts:279-286 at effbe2151): its context is
+// (BdxSession.close, BdxSession.ts:279-286 at 2fc8945be): its context is
 // cancelled, the flow stops at its next wait.
 func (s *ServerSession) Close(cause error) {
 	s.cancel(cause)
@@ -742,7 +742,7 @@ func (s *ServerSession) Close(cause error) {
 // carrying reason's code — also when Cancel runs before the transfer
 // started (an [Responder.OnSessionStarted] listener), then before the file
 // is opened. Mirrors matter.js
-// packages/protocol/src/bdx/BdxSession.ts:257-273 (at effbe2151) (cancel).
+// packages/protocol/src/bdx/BdxSession.ts:257-273 (at 2fc8945be) (cancel).
 func (s *ServerSession) Cancel(reason *Error) {
 	s.m.Cancel(reason)
 }
@@ -766,7 +766,7 @@ func (s *ServerSession) progress(ctx context.Context, transferred uint64, total 
 // finished marks the session ended, then tells its observers. matter.js
 // emits progressFinished while its session is still active and drops the
 // session only in processTransfer's finally (BdxSession.ts:189, :204-205
-// at effbe2151); here the session ends first, so an ApplyUpdateRequest
+// at 2fc8945be); here the session ends first, so an ApplyUpdateRequest
 // served on another goroutine as the observers run already finds it
 // ended. No observer in this module reads SessionFor inside the finished
 // hook, so the order is ours to choose.
@@ -777,7 +777,7 @@ func (s *ServerSession) finished(ctx context.Context, total uint64) {
 
 // cancelled tells the observers of a cancelled transfer, then marks the
 // session ended — matter.js's order (BdxSession.ts:187, :204-205 at
-// effbe2151), kept here because an observer reads SessionFor inside this
+// 2fc8945be), kept here because an observer reads SessionFor inside this
 // hook: the controller's update manager, on the Cancelled status, looks
 // for the peer's running transfer before it triggers the next update
 // (controller/softwareupdate triggerQueuedUpdate). No ApplyUpdateRequest

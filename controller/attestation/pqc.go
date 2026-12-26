@@ -16,10 +16,10 @@ import (
 // PQC Phase 1 lets a PAA and a PAI have an ML-DSA key, of parameter set 44 or
 // 65, and any attestation certificate an ML-DSA signature; the key of a DAC
 // stays EC P-256. It is matter.js's "pqc-phase-1" forward feature
-// (packages/model/src/common/Specification.ts:95 at effbe2151), there over
+// (packages/model/src/common/Specification.ts:95 at 2fc8945be), there over
 // packages/general/src/crypto/MlDsa.ts and
 // packages/protocol/src/certificate/kinds/ (AttestationCertificates.ts:14-63,
-// CertificateSignature.ts at effbe2151). Here the standard library has the
+// CertificateSignature.ts at 2fc8945be). Here the standard library has the
 // keys, the signatures and their RFC 9881 encodings (crypto/mldsa, crypto/x509
 // of Go 1.27).
 //
@@ -53,7 +53,7 @@ var keyStrength = map[KeyAlgorithm]int{KeyECDSAP256: 0, KeyMLDSA44: 1, KeyMLDSA6
 
 // MayIssue compares the strengths of two keys, a PAI's with that of the PAA
 // above it, equal being enough. Mirrors mayIssue
-// (CertificateSignature.ts:46-54 at effbe2151).
+// (CertificateSignature.ts:46-54 at 2fc8945be).
 func MayIssue(paa, pai KeyAlgorithm) bool { return keyStrength[pai] <= keyStrength[paa] }
 
 // KeyAlgorithmOf is the algorithm of c's key: EC P-256, or ML-DSA-44 or

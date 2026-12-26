@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the read, subscribe, write and invoke cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at 2fc8945be
 // that run end to end on a server node: matter.js calls
 // InteractionServer's handlers on mocked exchanges of a MockServerNode, the
 // port speaks over the wire from a commissioned fabrictest pair. The Go

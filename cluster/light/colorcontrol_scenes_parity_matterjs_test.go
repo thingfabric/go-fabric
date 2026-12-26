@@ -42,7 +42,7 @@ func (c *countingScenes) count() int {
 // StopMoveStep, and takes the invalidation over from the endpoint layer —
 // matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:664,
-// :792, :839, :1110, :1175 at effbe2151 (the calls of #invalidateScenes).
+// :792, :839, :1110, :1175 at 2fc8945be (the calls of #invalidateScenes).
 func TestParityMatterJS_ColorControlInvalidatesScenes(t *testing.T) {
 	t.Parallel()
 	invalidating := map[datatype.CommandID]any{

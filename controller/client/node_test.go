@@ -15,7 +15,7 @@ import (
 
 // TestLifecycle: a disabled node does not start
 // (ClientNetworkRuntime.ts:41-43); Enable ends that (`enable`,
-// ClientNode.ts:295-302 at effbe2151); a closed node does not start.
+// ClientNode.ts:295-302 at 2fc8945be); a closed node does not start.
 func TestLifecycle(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

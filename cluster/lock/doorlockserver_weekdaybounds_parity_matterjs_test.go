@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("week day window bounds") (:1028-1059) inside
+// at 2fc8945be: describe("week day window bounds") (:1028-1059) inside
 // "schedule-restricted access" — LockSchedule.isAccessGranted on one
 // Monday schedule, called directly as matter.js calls it
 // ([lock.IsAccessGranted], LockSchedule.ts:129-167).

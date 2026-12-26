@@ -24,7 +24,7 @@ import (
 // Peer is a node on one of our fabrics: its descriptor, its sessions, its
 // operational DNS-SD service and the work that keeps a session to it. It
 // is matter.js Peer (packages/protocol/src/peer/Peer.ts:64-690 at
-// effbe2151) without the BasicInformation input and the client
+// 2fc8945be) without the BasicInformation input and the client
 // interaction (stages 3 and 4); of its physical properties it takes the
 // medium ([Peer.SetMedium]) its network profile is selected by. It is
 // safe for concurrent use.
@@ -91,7 +91,7 @@ type Peer struct {
 //
 // matter.js holds every new Sigma1 of the connection process the same way
 // (peerBusyUntil, packages/protocol/src/peer/PeerConnection.ts:176,
-// :536-545 at effbe2151), but its deadline is a local of one process. Here
+// :536-545 at 2fc8945be), but its deadline is a local of one process. Here
 // it lives on the Peer, across connection processes, until it passes or a
 // session is added (issue 507: a border router's SRV flipping a Thread
 // node's addresses in and out of discovery while the node answered Busy).
@@ -146,7 +146,7 @@ func (p *Peer) busyRemaining() time.Duration {
 // properties its network profile is selected by — matter.js
 // Peer.physicalProperties, which the client node sets
 // (packages/node/src/behavior/system/network/NetworkClient.ts:71 at
-// effbe2151). nil removes it: the peer's medium is unknown.
+// 2fc8945be). nil removes it: the peer's medium is unknown.
 func (p *Peer) SetMedium(fn func() Medium) {
 	if fn == nil {
 		p.mediumOf.Store(nil)
@@ -180,7 +180,7 @@ func (p *Peer) SetPathLimits(fn func() PathLimits) {
 }
 
 // PathLimits are the numbers of paths the peer states, 0 while unknown
-// (packages/protocol/src/peer/Peer.ts:243-249 at effbe2151).
+// (packages/protocol/src/peer/Peer.ts:243-249 at 2fc8945be).
 func (p *Peer) PathLimits() PathLimits {
 	if fn := p.pathLimitsOf.Load(); fn != nil {
 		return (*fn)()
@@ -198,7 +198,7 @@ func (p *Peer) Network() *NetworkProfile { return p.set.networks.ForPeer(p) }
 // LITMinIdleInterval is the idle interval assumed of a peer that operates as
 // LIT ICD and never named its SII. With the usual default of 500 ms it would
 // be sent the same message many times while it sleeps. The value is
-// matter.js's (packages/protocol/src/peer/Peer.ts:59 at effbe2151).
+// matter.js's (packages/protocol/src/peer/Peer.ts:59 at 2fc8945be).
 const LITMinIdleInterval = 5 * time.Second
 
 // SetLongIdleTimeOperating sets the report of the peer's physical property
@@ -348,7 +348,7 @@ func overlayTXT(base, over discovery.TXTData) discovery.TXTData {
 }
 
 // sameTXT compares two discovery data sets by value (isDeepEqual,
-// PeerDescriptor.ts:127-134).
+// PeerDescriptor.ts:133-140).
 func sameTXT(a, b discovery.TXTData) bool {
 	return eqPtr(a.VP, b.VP) && eqPtr(a.DN, b.DN) && eqPtr(a.RI, b.RI) && eqPtr(a.PI, b.PI) &&
 		eqPtr(a.DT, b.DT) && eqPtr(a.PH, b.PH) && eqPtr(a.SII, b.SII) && eqPtr(a.SAI, b.SAI) &&
@@ -400,7 +400,7 @@ func (p *Peer) mergeKnown(d Descriptor) {
 
 // changedLocked records a descriptor change: one save runs for every
 // burst of changes made before it takes its copy — matter.js's #isSaving
-// guard (packages/protocol/src/peer/Peer.ts:99-106 at effbe2151: a change
+// guard (packages/protocol/src/peer/Peer.ts:99-106 at 2fc8945be: a change
 // while #isSaving is set starts no save) around #save (:566-570: it clears
 // #isSaving, then awaits #updated.emit). A change made after the copy is
 // saved again by the same worker, not by a second one. This module's
@@ -460,7 +460,7 @@ func (p *Peer) save() (again bool) {
 // one an Adopt of the same address hands it meanwhile, from another
 // goroutine or from a peer-added observer itself. matter.js orders the
 // two by construction: PeerSet.added (packages/protocol/src/peer/PeerSet.ts:131-133
-// at effbe2151) is emitted inside BasicSet.add (`#added`,
+// at 2fc8945be) is emitted inside BasicSet.add (`#added`,
 // packages/general/src/util/Set.ts:140), which runs before the adopting call
 // adds its session (PeerSet.ts:121-124).
 func (p *Peer) addSession(s *exchange.Session) {
@@ -479,7 +479,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// node opened from another address — carries the operational address
 	// with it: matter.js Peer.ts:161-163 observes
 	// MessageChannel.networkAddressChanged, which the socket swap of
-	// ExchangeManager.ts:478-480 at effbe2151 emits.
+	// ExchangeManager.ts:478-480 at 2fc8945be emits.
 	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
@@ -581,7 +581,7 @@ func (p *Peer) lockAt(s *exchange.Session) *net.UDPAddr {
 //
 // With the address it learns the proven host, ahead of matter.js
 // (learnHostLocked). matter.js follows the address only, at the same two
-// sites (Peer.ts:142-144 and :161-163 at effbe2151).
+// sites (Peer.ts:142-144 and :161-163 at 2fc8945be).
 //
 // addrs are the service's discovered addresses, read by the caller before
 // it took the lock (addSession).
@@ -706,13 +706,13 @@ func (p *Peer) HasSession() bool { return p.NewestSession() != nil }
 // holds it, and find NewestSession nil or another session. matter.js has
 // the same order: it processes messages on an establishing session and
 // adopts it into the peer at its establishment
-// (packages/protocol/src/session/NodeSession.ts:214-225,
-// packages/protocol/src/session/SessionManager.ts:376-381,
-// packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).
+// (packages/protocol/src/session/NodeSession.ts:221-232,
+// packages/protocol/src/session/SessionManager.ts:384-389,
+// packages/protocol/src/peer/PeerSet.ts:104 at 2fc8945be).
 func (p *Peer) NewestSession() *exchange.Session { return p.newestOn(nil) }
 
 // NewestSessionOn is [Peer.NewestSession] among the sessions over t —
-// Peer.newestSession(type) (Peer.ts:572-592 at effbe2151).
+// Peer.newestSession(type) (Peer.ts:572-592 at 2fc8945be).
 func (p *Peer) NewestSessionOn(t route.Transport) *exchange.Session { return p.newestOn(&t) }
 
 // SessionFor is the newest session over the first transport
@@ -754,13 +754,13 @@ func (p *Peer) newestOn(t *route.Transport) *exchange.Session {
 	// The order is the monotonic reading of the last message heard
 	// (exchange.Session.ActiveMonotonic), so a wall-clock step between
 	// two sessions' traffic does not reverse it — matter.js keeps
-	// activeTimestamp on Time.nowUs (Session.ts:142-152 at effbe2151).
+	// activeTimestamp on Time.nowUs (Session.ts:142-152 at 2fc8945be).
 	var found *exchange.Session
 	var at time.Duration
 	for _, s := range p.Sessions() {
 		// A closing session — closed, lost, or wound down at counter
 		// rollover until its exchanges end — is not chosen (Peer.ts:577-580
-		// at effbe2151); the Closing watcher (addSession) removes it soon
+		// at 2fc8945be); the Closing watcher (addSession) removes it soon
 		// after.
 		if s.IsClosing() {
 			continue
@@ -819,8 +819,8 @@ func (p *Peer) SessionParameters() sessionparams.Parameters {
 // unreachable (we removed our fabric from it, say), without the
 // CloseSession of a graceful close. Without a cause the sessions stay.
 // Mirrors matter.js Peer.disconnect (Peer.ts:495-518), whose
-// initiateForceClose marks each session lost (NodeSession.ts:450-452 at
-// effbe2151).
+// initiateForceClose marks each session lost (NodeSession.ts:457-459 at
+// 2fc8945be).
 func (p *Peer) Disconnect(ctx context.Context, cause error) {
 	p.stopConnecting(ctx)
 	if cause != nil {
@@ -855,7 +855,7 @@ func (p *Peer) Close(ctx context.Context) {
 	// closed peer declined to adopt it — so the sweep runs again once the
 	// workers are done. The second sweep is this module's own: matter.js
 	// Peer.close calls initiateClose() on the peer's sessions once
-	// (Peer.ts:547-549 at effbe2151) and then awaits `#workers` (:551).
+	// (Peer.ts:547-549 at 2fc8945be) and then awaits `#workers` (:551).
 	for _, s := range mgr.SessionsFor(p.address) {
 		mgr.CloseSession(ctx, s)
 	}
@@ -888,7 +888,7 @@ func (p *Peer) Delete(ctx context.Context) {
 
 // sameUDPAddr reports whether a and b are the same address, nil equal to
 // nil — matter.js compares an operational address deeply before it
-// replaces it (PeerDescriptor.ts:114-121).
+// replaces it (PeerDescriptor.ts:120-127).
 func sameUDPAddr(a, b *net.UDPAddr) bool {
 	if a == nil || b == nil {
 		return a == b

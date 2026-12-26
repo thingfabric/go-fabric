@@ -42,7 +42,7 @@ func accepting(WindowOpening) (PaseAcceptor, error) {
 // and the first callback of the open meets a PBKDFParamRequest answered. Once
 // a close is told — or read — no acceptor is attached. matter.js sets the PASE
 // server and the window under one mutex
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at effbe2151).
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:246-251 at 2fc8945be).
 func TestWindowOpenNotVisibleBeforeItsAcceptor(t *testing.T) {
 	t.Parallel()
 	for name, open := range map[string]func(t *testing.T, w *CommissioningWindow) error{

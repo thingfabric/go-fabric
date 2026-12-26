@@ -36,7 +36,7 @@ func (f *armedFailSafe) ExpireFailSafeOfPASESession(context.Context, datatype.Se
 
 // TestPeerCloseSessionOnPASEEndsTheFailSafe: the peer's CloseSession on a
 // PASE session ends the fail-safe (matter.js
-// packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151;
+// packages/protocol/src/common/FailsafeContext.ts:77-86 at 2fc8945be;
 // connectedhomeip src/app/server/CommissioningWindowManager.cpp:676-689 at
 // 043d5633); one on a CASE session does not reach the fail-safe, as in
 // connectedhomeip — matter.js would end a fail-safe that CASE session

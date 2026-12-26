@@ -124,7 +124,7 @@ func (r *failSafeRig) waitClosed(t *testing.T) []datatype.SessionID {
 // GeneralCommissioning expires without a CommissioningComplete, for a host
 // that wired nothing for it — no node facade, no fail-safe-expiry hook.
 // Mirrors matter.js
-// packages/protocol/src/common/FailsafeContext.ts:281-283 at effbe2151
+// packages/protocol/src/common/FailsafeContext.ts:281-283 at 2fc8945be
 // (rollback, step 2 of the cleanup in Core §11.10.7.2, numbered 1 there: an
 // open PASE session ends → closePaseSession, :191-196). A host that had to
 // make the close from its own hook, and did not, would keep the
@@ -207,7 +207,7 @@ func TestFailSafeExpiredAfterItsInteractionClosesAtOnce(t *testing.T) {
 // to the bridge closes the PASE sessions when it is revoked, for a host
 // that wired no PaseSessionCloser. Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at effbe2151 (revokeCommissioning: getPaseSession().initiateClose()).
+// at 2fc8945be (revokeCommissioning: getPaseSession().initiateClose()).
 func TestRevokeWindowThroughTheBridgeClosesThePASESessions(t *testing.T) {
 	t.Parallel()
 	t.Run("no closer wired", func(t *testing.T) {

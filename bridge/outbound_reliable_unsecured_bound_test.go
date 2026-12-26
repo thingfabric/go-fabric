@@ -27,7 +27,7 @@ import (
 // would wait 0xFFFFFFFF ms — 49.7 days, before the backoff — for its first
 // retransmission; the bridge adopts them clamped to an hour
 // (handshakePeerTimingOf). Neither reference clamps what a peer states (matter.js
-// packages/protocol/src/session/SessionIntervals.ts:51-57 at effbe2151, whose
+// packages/protocol/src/session/SessionIntervals.ts:51-57 at 2fc8945be, whose
 // bound of an hour is the advertisement's alone; chip src/protocols/secure_channel/PairingSession.cpp:175-189 at
 // 043d5633).
 var parkedPeer = paramsCaseHandler{params: &sessionparams.Parameters{
@@ -147,7 +147,7 @@ func (r *unsecuredRig) wantOnlyTheStatusReport(t *testing.T, exchangeID datatype
 // (src/protocols/secure_channel/PairingSession.cpp:285-290), which is the StatusReport's case. matter.js
 // sends the report as a reliable message and waits for its acknowledgement
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:222-249,
-// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and :844-852 at effbe2151). The test would
+// packages/protocol/src/protocol/MessageExchange.ts:706, :799-811 and :844-852 at 2fc8945be). The test would
 // catch an entry that outlives its handshake, a report without the R flag and a success report dropped with
 // the replies before it.
 func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
@@ -254,7 +254,7 @@ func TestUnsecuredRetransmitEntriesEndWithTheirHandshake(t *testing.T) {
 		})
 	})
 	// What a pairing sent goes with its claim when that ran out, whoever takes
-	// the slot (matter.js PaseServer.ts:129-138 at effbe2151); without a taker
+	// the slot (matter.js PaseServer.ts:129-138 at 2fc8945be); without a taker
 	// the pump drops it ([TestExpiredPaseClaimDropsItsReplies]).
 	for _, c := range []struct {
 		name string
@@ -489,7 +489,7 @@ func TestInitiatedHandshakeIsTrackedAtAFullTable(t *testing.T) {
 // acknowledged: what the handshake sent before is dropped first, the report
 // stays. matter.js CaseClient sends it through the same `sendError` as the
 // responder (packages/protocol/src/securechannel/SecureChannelMessenger.ts:170-172
-// and :222-249 at effbe2151). A handshake's end that dropped every entry of the
+// and :222-249 at 2fc8945be). A handshake's end that dropped every entry of the
 // exchange would drop the report it had just tracked.
 func TestInitiatedHandshakeKeepsItsFailureReportTracked(t *testing.T) {
 	t.Parallel()

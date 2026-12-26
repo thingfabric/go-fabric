@@ -23,7 +23,7 @@ import (
 // matter.js validate and validateBoundaries
 // (packages/types/src/tlv/TlvNumber.ts:145-156) with the statuses of
 // ValidationError and ValidationDatatypeMismatchError
-// (packages/types/src/common/ValidationError.ts:16-39) at effbe2151.
+// (packages/types/src/common/ValidationError.ts:16-39) at 2fc8945be.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -85,7 +85,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 
 // TestParityMatterJS_IdentifyCountdownZeroReported: the countdown reaching
 // zero is reported once and advances the DataVersion, the per-second ticks
-// are not — matter.js IdentifyServer.ts:46-57 at effbe2151 (a countdown
+// are not — matter.js IdentifyServer.ts:46-57 at 2fc8945be (a countdown
 // step is quiet unless it reaches 0).
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()

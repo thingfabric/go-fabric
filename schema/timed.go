@@ -9,7 +9,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // element carries the "T" access quality (Access.Timed.Required — see
 // ../matter.js/packages/model/src/aspects/Access.ts:38) must be invoked inside
 // a Timed interaction. matter.js enforces this server-side in
-// ../matter.js/packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295:
+// ../matter.js/packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301:
 //
 //	if (limits.timed && !this.session.timed) { …; return #addStatus(…, Status.NeedsTimedInteraction); }
 //
@@ -27,7 +27,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // IsTimedInvoke reports whether the (cluster, command) pair is timed-required
 // per the matter.js "T" access quality — it may only be invoked inside a Timed
 // interaction. Mirrors matter.js Access.Timed.Required
-// (CommandInvokeResponse.ts:292 `limits.timed`).
+// (CommandInvokeResponse.ts:298 `limits.timed`).
 func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
 	cmds, ok := timedInvokePaths[clusterID]
 	if !ok {
@@ -39,7 +39,7 @@ func IsTimedInvoke(clusterID datatype.ClusterID, commandID datatype.CommandID) b
 
 // IsTimedWrite reports whether the (cluster, attribute) pair carries the
 // timed access quality ("T") in its effective access — a client writes it
-// inside a Timed interaction. Mirrors matter.js Write.ts:195
+// inside a Timed interaction. Mirrors matter.js Write.ts:202
 // (`result.timedRequest ||= attribute.schema.effectiveAccess.timed`);
 // timedWritePaths (timed_gen.go) is generated from parity/schema.json the
 // same way as timedInvokePaths. No attribute of the snapshot at the pin

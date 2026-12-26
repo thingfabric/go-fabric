@@ -21,8 +21,8 @@ import (
 
 // The send half of group communication: outbound group sessions, framed,
 // sealed and privacy-obfuscated group messages to the group's multicast
-// address. Mirrors matter.js at effbe2151:
-// packages/protocol/src/session/SessionManager.ts:854-886
+// address. Mirrors matter.js at 2fc8945be:
+// packages/protocol/src/session/SessionManager.ts:862-894
 // (groupSessionForAddress), packages/protocol/src/session/GroupSession.ts
 // (create, encode), packages/protocol/src/protocol/MessageExchange.ts:752-796
 // (the header of a group message) and packages/protocol/src/groups/
@@ -43,12 +43,12 @@ var (
 	ErrSenderEnded = errors.New("groups: the sender has ended, its key is no longer the group's")
 	// ErrNoInterface is returned when no transport can reach the group's
 	// multicast address. Mirrors GroupSession.create's "IPv6 interface not
-	// initialized" (GroupSession.ts:187-191).
+	// initialized" (GroupSession.ts:194-198).
 	ErrNoInterface = errors.New("groups: no interface for the group's multicast address")
 	// ErrInvalidGroupID is returned for group id 0. Mirrors
 	// GroupId.assertGroupId (packages/types/src/datatype/GroupId.ts:54-58) as
 	// SessionManager.groupSessionForAddress applies it
-	// (SessionManager.ts:856-857).
+	// (SessionManager.ts:864-865).
 	ErrInvalidGroupID = errors.New("groups: 0 is no group id")
 	// ErrInvalidGroupOperation is returned for a request a group cannot
 	// carry: a timed request, a path naming an endpoint, an incomplete
@@ -60,13 +60,13 @@ var (
 
 // groupPort is where group messages are sent: the standard Matter port.
 // Mirrors GroupSession.create opening its channel to STANDARD_MATTER_PORT
-// (GroupSession.ts:193-196).
+// (GroupSession.ts:200-203).
 const groupPort = 5540
 
 // MulticastTransport sends one datagram to an IPv6 multicast group —
 // *udp.Listener (SendMulticast). It is the "UDP interface for the
 // multicast address" of matter.js GroupSession.create
-// (GroupSession.ts:187-196).
+// (GroupSession.ts:194-203).
 //
 // The end of a [Sender] waits for the SendMulticast it has running: the
 // call must not wait for a change of the manager's group state.
@@ -83,7 +83,7 @@ func (m *Manager) SetTransport(t MulticastTransport) {
 }
 
 // senderKey finds the session a send can go on with (GroupSession.matches,
-// GroupSession.ts:278-284, in the group's bucket, SessionManager.ts:869-871).
+// GroupSession.ts:285-291, in the group's bucket, SessionManager.ts:877-879).
 // The operational key is in it because the session id, 16 bits of a hash, may
 // be another key's as well.
 type senderKey struct {
@@ -97,7 +97,7 @@ type senderKey struct {
 // group of one fabric under the group's current operational key. Obtain
 // one from [Manager.Sender]. Group sessions are long-lived and do not use
 // MRP: nothing is acknowledged, retransmitted or answered
-// (GroupSession.ts:115-117). Safe for concurrent use.
+// (GroupSession.ts:122-124). Safe for concurrent use.
 //
 // A sender ends with its key: once the group's key set or GroupKeyMap entry
 // changed so that the group no longer has the key, it sends nothing more and
@@ -145,8 +145,8 @@ func (s *Sender) Address() net.IP { return slices.Clone(s.address) }
 // node id moves it once the node id is re-read ([Manager.ReloadNodeID]); 0 when
 // the fabric is gone. Mirrors matter.js GroupSession, whose nodeId is
 // read from the fabric the manager resolves on every access
-// (packages/protocol/src/session/GroupSession.ts:228-230, GroupSession.ts:244-246 at
-// effbe2151).
+// (packages/protocol/src/session/GroupSession.ts:235-237, GroupSession.ts:251-253 at
+// 2fc8945be).
 func (s *Sender) NodeID() datatype.NodeID {
 	id, _ := s.liveNodeID()
 	return id
@@ -178,7 +178,7 @@ func (s *Sender) liveNodeID() (datatype.NodeID, error) {
 // Key set 0, the IPK, never reaches here: the manager holds it apart from
 // the operational key sets (fabricGroups.ipk), so a group mapped to it has
 // no key set the fabric holds — in matter.js it has no session id and
-// SessionManager.ts:860-865 fails.
+// SessionManager.ts:868-873 fails.
 // Called with m.mu held.
 func (f *fabricGroups) currentKey(groupID datatype.GroupID, nowMs int64) (uint16, epochKey, error) {
 	ksID, ok := f.idMap[groupID]
@@ -217,8 +217,8 @@ func (f *fabricGroups) currentKey(groupID datatype.GroupID, nowMs int64) (uint16
 // Sender.
 //
 // Mirrors matter.js SessionManager.groupSessionForAddress
-// (SessionManager.ts:854-886) with GroupSession.create
-// (GroupSession.ts:172-210).
+// (SessionManager.ts:862-894) with GroupSession.create
+// (GroupSession.ts:179-217).
 func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (*Sender, error) {
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
@@ -306,7 +306,7 @@ func (m *Manager) cachedSender(key senderKey) (*Sender, error) {
 // closeSenders closes and drops the cached sessions of a removed fabric: a
 // closed [Sender] answers [ErrNoFabric]. In matter.js the fabric closes the
 // sessions it holds, and GroupSession.close leaves the manager
-// (GroupSession.ts:465-469).
+// (GroupSession.ts:472-476).
 func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 	ended := m.takeSenders(fabricIndex, func(*Sender) bool { return true })
 	endSenders(ended, fmt.Errorf("%w: %d (its group session is closed)", ErrNoFabric, fabricIndex))
@@ -382,7 +382,7 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 //
 // Mirrors matter.js: the header of a group message
 // (MessageExchange.ts:752-796), GroupSession.encode
-// (GroupSession.ts:298-326) and MessageCodec.encodePacket
+// (GroupSession.ts:305-333) and MessageCodec.encodePacket
 // (MessageCodec.ts:451-456).
 func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opcode uint8) error {
 	if err := s.end(); err != nil { // before a counter value is spent

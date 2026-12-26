@@ -27,7 +27,7 @@ import (
 // held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1261-1293
-// at effbe2151 (#queueUpdate).
+// at 2fc8945be (#queueUpdate).
 func (m *Manager) queueUpdateLocked(p exchange.PeerAddress, endpoint datatype.EndpointNumber, vid datatype.VendorID, pid uint16) *queueEntry {
 	if e := m.entryOfLocked(p); e != nil {
 		e.endpoint = endpoint
@@ -59,7 +59,7 @@ func (m *Manager) triggerQueuedUpdate() {
 // readPresenceLocked's answer. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1295-1340
-// at effbe2151 (#triggerQueuedUpdate).
+// at 2fc8945be (#triggerQueuedUpdate).
 func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 	if m.suppress {
 		return
@@ -105,7 +105,7 @@ func (m *Manager) runQueueLocked(gone func(exchange.PeerAddress) bool) {
 // [Manager.NodeDeleted] did nothing. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1342-1353
-// at effbe2151 (#dequeueIfGone).
+// at 2fc8945be (#dequeueIfGone).
 func (m *Manager) dequeueIfGoneLocked(e *queueEntry, gone func(exchange.PeerAddress) bool) bool {
 	if !gone(e.peer) {
 		return false
@@ -116,7 +116,7 @@ func (m *Manager) dequeueIfGoneLocked(e *queueEntry, gone func(exchange.PeerAddr
 }
 
 // restartQueueTimerLocked starts the periodic queue run anew (#restartQueueTimer,
-// SoftwareUpdateManager.ts:1355-1362 at effbe2151, every 5 minutes).
+// SoftwareUpdateManager.ts:1355-1362 at 2fc8945be, every 5 minutes).
 func (m *Manager) restartQueueTimerLocked() {
 	m.stopQueueTimerLocked()
 	if m.closed {
@@ -135,7 +135,7 @@ func (m *Manager) stopQueueTimerLocked() {
 }
 
 // queueTick is a tick of the periodic queue run (#runQueue,
-// SoftwareUpdateManager.ts:1364-1366 at effbe2151): the timer runs on until
+// SoftwareUpdateManager.ts:1364-1366 at 2fc8945be): the timer runs on until
 // a run stops it.
 func (m *Manager) queueTick(gen uint64) {
 	m.mu.Lock()
@@ -154,7 +154,7 @@ func (m *Manager) queueTick(gen uint64) {
 // goroutine that Close cancels and waits for. m.mu is held.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1368-1397
-// at effbe2151 (#startAnnouncement).
+// at 2fc8945be (#startAnnouncement).
 func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(exchange.PeerAddress) bool) {
 	if m.suppress || e.phase.state != phaseQueued || m.dequeueIfGoneLocked(e, gone) {
 		return
@@ -185,7 +185,7 @@ func (m *Manager) startAnnouncementLocked(e *queueEntry, gone func(exchange.Peer
 // nobody reads it.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1399-1415
-// at effbe2151 (#runAnnouncement).
+// at 2fc8945be (#runAnnouncement).
 //
 //nolint:contextcheck // the announcement runs on the manager's lifetime (m.life), as matter.js's on its own abort, not on a caller's context
 func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *updatePhase, run *announcement, p exchange.PeerAddress, endpoint datatype.EndpointNumber) {
@@ -214,7 +214,7 @@ func (m *Manager) runAnnouncement(a *announcements, e *queueEntry, phase *update
 // [ProgressTimeout] got no answer; any other abort logs nothing; a closed
 // connection is a debug line; any other failure an info line.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1417-1444 at 2fc8945be
 // (#announce).
 func (m *Manager) logAnnouncement(ctx context.Context, p exchange.PeerAddress, err error) {
 	switch {

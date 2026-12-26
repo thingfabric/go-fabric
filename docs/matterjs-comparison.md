@@ -99,7 +99,7 @@ it — a `by_design` entry, an ADR or a later milestone of the
 ## 5. Clusters
 
 matter.js ships **135** cluster behaviours generated from `@matter/model` (the
-directories of `packages/node/src/behaviors/` at `effbe2151` that hold a
+directories of `packages/node/src/behaviors/` at `2fc8945be` that hold a
 Behavior and a Server; seven more hold neither);
 `go-fabric` serves all **135** of the snapshot's clusters, each with a
 generated definition under `cluster/spec/` (AccessControl,

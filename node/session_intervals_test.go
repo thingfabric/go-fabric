@@ -15,7 +15,7 @@ import (
 
 // Config.Sessions reaches what the node reports (Node.SessionParameters),
 // and an active threshold the session parameters cannot carry fails New
-// (matter.js SessionManager.ts:63-69).
+// (matter.js SessionManager.ts:71-77).
 func TestNodeReportsConfiguredSessionIntervals(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "n.db")))

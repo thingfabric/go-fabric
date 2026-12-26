@@ -23,7 +23,7 @@ import (
 // [OperationalDataset.Encode] writes the same bytes while no field moved.
 //
 // Its shape is matter.js's packages/protocol/src/thread/OperationalDataset.ts:15-42
-// at effbe2151.
+// at 2fc8945be.
 type OperationalDataset struct {
 	// Channel is the channel number; the channel page of the three-byte
 	// form is not kept.
@@ -159,7 +159,7 @@ func fieldOf(typ TLVType) *datasetField {
 // decodeChannel accepts the three-byte CHANNEL (page:1, channel:2),
 // below whose size OpenThread refuses a dataset (src/core/meshcop/dataset.cpp:159-161 at
 // bc967cb5ef3f), and the one-byte form matter.js reads as well
-// (packages/protocol/src/thread/OperationalDataset.ts:314-327 at effbe2151).
+// (packages/protocol/src/thread/OperationalDataset.ts:314-327 at 2fc8945be).
 func decodeChannel(v []byte) (uint16, error) {
 	switch len(v) {
 	case 1:
@@ -177,7 +177,7 @@ func decodeChannel(v []byte) (uint16, error) {
 //
 // The lengths it takes are matter.js's
 // (packages/protocol/src/thread/OperationalDataset.ts:112-180 and
-// OperationalDataset.ts:314-327 at effbe2151).
+// OperationalDataset.ts:314-327 at 2fc8945be).
 func DecodeDataset(blob []byte) (*OperationalDataset, error) {
 	tlvs, err := WalkTLVs(blob)
 	if err != nil {
@@ -201,7 +201,7 @@ func DecodeDataset(blob []byte) (*OperationalDataset, error) {
 
 // DecodeDatasetHex decodes a dataset given as hex, whitespace anywhere
 // ignored: JavaScript's `\s`, which matter.js strips
-// (packages/protocol/src/thread/OperationalDataset.ts:53-54 at effbe2151). Hex
+// (packages/protocol/src/thread/OperationalDataset.ts:53-54 at 2fc8945be). Hex
 // that does not parse fails with [ErrThreadDataset].
 func DecodeDatasetHex(s string) (*OperationalDataset, error) {
 	b, err := hex.DecodeString(strings.Map(func(r rune) rune {
@@ -227,7 +227,7 @@ func DecodeDatasetHex(s string) (*OperationalDataset, error) {
 // fails with [ErrInvalidTLV].
 //
 // The bytes are matter.js's (packages/protocol/src/thread/OperationalDataset.ts:83-89
-// and OperationalDataset.ts:182-236 at effbe2151).
+// and OperationalDataset.ts:182-236 at 2fc8945be).
 func (ds *OperationalDataset) Encode() ([]byte, error) {
 	out := make([]TLV, 0, len(ds.original)+len(datasetFields))
 	unknown := map[TLVType][][]byte{} // the values still to be placed
@@ -269,7 +269,7 @@ func (ds *OperationalDataset) Encode() ([]byte, error) {
 // stream, so it encodes canonically.
 //
 // matter.js's redact (packages/protocol/src/thread/OperationalDataset.ts:100-102
-// at effbe2151) keeps raw, the source bytes and both keys with them; here Raw
+// at 2fc8945be) keeps raw, the source bytes and both keys with them; here Raw
 // goes too.
 func (ds *OperationalDataset) Redact() *OperationalDataset {
 	c := *ds

@@ -22,7 +22,7 @@ import (
 const otaAvailableKey = "controller.ota.available"
 
 // otaAvailableRecord is a kept update's JSON form: the peer, matter.js's
-// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at effbe2151), and
+// SoftwareUpdateInfo (SoftwareUpdateManager.ts:170-191 at 2fc8945be), and
 // what this module adds — the node's version the check found it against,
 // when, and the last failed check of its product
 // (BD-Matter-OTAManager-KnownUpdatesKept).

@@ -85,8 +85,8 @@ func (r *establishingRig) openedIDs() []uint16 {
 // installs its session establishing: before the Success is sent it routes
 // (Get) but no picker returns it, it is not listed and the host has not been
 // told; the bridge's completion establishes it, its failure closes it.
-// matter.js CaseServer.ts:324-354, SessionManager.ts:683-705, :1145-1149,
-// :1266-1284 at effbe2151.
+// matter.js CaseServer.ts:324-354, SessionManager.ts:691-713, :1153-1157,
+// :1274-1292 at 2fc8945be.
 func TestCASEResponderSessionEstablishingOnTheDevice(t *testing.T) {
 	t.Parallel()
 	t.Run("no picker returns the session before its Success is sent", func(t *testing.T) {

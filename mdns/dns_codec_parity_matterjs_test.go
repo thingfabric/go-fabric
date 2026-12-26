@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/general/test/codec/DnsCodecTest.ts at
-// effbe2151. matter.js's DnsCodec is its own DNS reader and writer; the
+// 2fc8945be. matter.js's DnsCodec is its own DNS reader and writer; the
 // module reads a message with [mdns.ParseDNSMessage] and writes a query
 // with [mdns.PackDNSQuery], both over miekg/dns. The message vectors are
 // the file's RESULT (:45-47), ENCODED (:49-51) and RESULT_WITH_PRIVATE_TYPE
@@ -163,7 +163,7 @@ func TestDnsCodecEncodeParityMatterJS(t *testing.T) {
 }
 
 // TestDnsCodecQNameParityMatterJS mirrors DnsCodecTest.ts:154-217 and
-// :310-326 (decode QName) at effbe2151 by meaning: names are read from a
+// :310-326 (decode QName) at 2fc8945be by meaning: names are read from a
 // message's question, a compressed name follows its pointer, and a name
 // cut short or pointing at itself fails the message.
 func TestDnsCodecQNameParityMatterJS(t *testing.T) {

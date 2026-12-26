@@ -51,7 +51,7 @@ import (
 // a ventilation stop advertises: Positioning plus Ventilation.
 //
 // Ventilation carries conformance "[PS]" (matter.js
-// closure-control.element.ts:29 at effbe2151), so it is never advertised
+// closure-control.element.ts:29 at 2fc8945be), so it is never advertised
 // alone.
 const PositioningVentilationFeatures = closuredef.FeaturePositioning |
 	closuredef.FeatureVentilation
@@ -235,7 +235,7 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 		mover: cfg.Mover,
 		// SetupRequired, not Stopped: the drive has reported nothing yet,
 		// and Stopped is a claim about a device we have not heard from.
-		// Mirrors matter.js closure-control.element.ts:114 at effbe2151
+		// Mirrors matter.js closure-control.element.ts:114 at 2fc8945be
 		// MainStateEnum.
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
@@ -607,7 +607,7 @@ func copyOf[T any](p *T) *T {
 // Stop (StopIgnored), and its error answers FAILURE; the state stays as
 // it is. matter.js has no Stop logic to mirror here: a case-insensitive
 // grep for "stop" in packages/node/src/behaviors/closure-control/
-// ClosureControlServer.ts at the pin (effbe2151) finds nothing.
+// ClosureControlServer.ts at the pin (2fc8945be) finds nothing.
 func (s *ControlServer) invokeStop(ctx context.Context) error {
 	s.mu.RLock()
 	state, stateReports := s.mainState, s.stateReports
@@ -885,7 +885,7 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 
 // secureLocked derives SecureState (matter.js closure-control.element.ts:136-139
-// at effbe2151) by the rules of closure-control.resource.ts:483-501 (Position
+// at 2fc8945be) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
 // :491; true, false and null, :495-501):
 // unknown while the position is, false away from FullyClosed, and at
@@ -908,7 +908,7 @@ func (s *ControlServer) secureLocked() *bool {
 
 // reachedTarget reports whether a CurrentPositionEnum is the position a
 // TargetPositionEnum moves to (closure-control.element.ts CurrentPositionEnum
-// and TargetPositionEnum at effbe2151).
+// and TargetPositionEnum at 2fc8945be).
 func reachedTarget(pos closuredef.CurrentPositionEnum, target closuredef.TargetPositionEnum) bool {
 	switch target {
 	case closuredef.TargetPositionMoveToFullyClosed:

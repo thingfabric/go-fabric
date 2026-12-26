@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
-// describe "IdentifyServer countdown" at effbe2151 (80f8636b8): the reports
+// describe "IdentifyServer countdown" at 2fc8945be (80f8636b8): the reports
 // of IdentifyTime and the coupling of TriggerEffect to the countdown.
 //
 // matter.js logs its events in one list (start, stop, effect, report). Here

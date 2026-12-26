@@ -134,7 +134,7 @@ func TestSubscribe(t *testing.T) {
 // ClientInteraction.ts:1127); one past that closes (timedOut,
 // PeerSubscription.ts:47-58), by a timer of its own where matter.js runs one
 // for all (ClientSubscriptions.ts:224-277). CloseForPeer closes the peer's
-// subscriptions (closeForPeer, ClientSubscriptions.ts:160-171 at effbe2151);
+// subscriptions (closeForPeer, ClientSubscriptions.ts:160-171 at 2fc8945be);
 // Close closes everything (close, ClientSubscriptions.ts:200-222).
 func TestSubscriptionLiveness(t *testing.T) {
 	t.Parallel()
@@ -247,7 +247,7 @@ func TestSubscribeRefused(t *testing.T) {
 // timeout would reach it. connectedhomeip's subscription that loses its id
 // still ends at its own liveness timeout (src/app/ReadClient.cpp:1026-1043
 // at 043d5633); matter.js replaces the entry silently
-// (ClientSubscriptions.ts:140 at effbe2151).
+// (ClientSubscriptions.ts:140 at 2fc8945be).
 func TestSubscriptionDisplacedByTheSameIDCloses(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

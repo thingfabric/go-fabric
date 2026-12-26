@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// at effbe2151: the transition timers stopping when the node closes, a
+// at 2fc8945be: the transition timers stopping when the node closes, a
 // LevelControl server of an anonymous class with downlevel features. The
 // other cases are ported in cluster/transition
 // (TestStepCadenceRoundingAndFinish,

@@ -36,8 +36,8 @@ func (c frozenClock) Monotonic() time.Duration { return time.Hour }
 // creation instant. The loss closes the own session, registered before the
 // exchange took its count, and keeps the later one — the creation time
 // decides nothing. Mirrors matter.js
-// packages/protocol/src/protocol/ExchangeManager.ts:623 at effbe2151 and
-// packages/protocol/src/session/SessionManager.ts:812-838 at effbe2151.
+// packages/protocol/src/protocol/ExchangeManager.ts:623 at 2fc8945be and
+// packages/protocol/src/session/SessionManager.ts:820-846 at 2fc8945be.
 func TestInitiatedPeerLossCutsByRegistrationOrder(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -162,7 +162,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 
 // TestInitiatedExchangeReceivePeerLoss ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:126-149 at
-// effbe2151 (describe "peer loss declaration" / "nextMessage()") onto
+// 2fc8945be (describe "peer loss declaration" / "nextMessage()") onto
 // initiatedSecureExchange.Receive: a receive whose deadline passed reports
 // the peer lost only while the peer sent nothing on the exchange. The
 // suppressing-session cases (:151-170) are not ported: no session of the
@@ -248,7 +248,7 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 		// receive's own response timer, and it passes first: the receive
 		// times out, and the peer is not lost — no session closes (matter.js
 		// reports only an abort whose cause is a peer error,
-		// MessageExchange.ts:886-887 at effbe2151).
+		// MessageExchange.ts:886-887 at 2fc8945be).
 		reg, ex := open(t)
 		fake := clocktest.New(time.UnixMilli(1_700_000_000_000))
 		parent, cancelParent := clock.WithTimeout(context.Background(), fake, time.Second)

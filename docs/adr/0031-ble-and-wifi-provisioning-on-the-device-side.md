@@ -109,7 +109,7 @@ to join; it is never logged.
   adapter stays bluetoothd's and is shared with the host's other uses; a
   working Wi-Fi driver instead of an example that fakes the join; the
   BTP server separated from the platform (matter.js's own TODO at
-  `packages/protocol/src/ble/Ble.ts:24`).
+  `packages/protocol/src/ble/Ble.ts:32`).
 - **Than connectedhomeip**: the same D-Bus calls without GLib and cgo,
   behind two small ports instead of a platform singleton; the Wi-Fi
   credential in one store, not also in wpa_supplicant's configuration.

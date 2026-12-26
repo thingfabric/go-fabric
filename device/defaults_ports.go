@@ -165,7 +165,7 @@ func optionalLevelAttributes(b defaultBuild) (transitionTime *uint16, moveRate *
 // cluster's presence alone (#couplesOnOff `withOnOff &&
 // this.agent.has(OnOffServer)`, LevelControlServer.ts:833-835;
 // #optionsAllowExecution `!this.agent.has(OnOffServer) || …onOff`,
-// :861-863 at effbe2151); without an OnOff server the source gets nil, so
+// :861-863 at 2fc8945be); without an OnOff server the source gets nil, so
 // every command passes the gate and none couples — with MinLevel by the Lighting
 // feature, Options and OnLevel from the declaration's Initial, and the
 // ramp's [lvldef.NativePersister], when it has one, as Persist.

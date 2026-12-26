@@ -46,7 +46,7 @@ import (
 // startup and change hooks), which TC-FAN-4.1 checks
 // (src/python_testing/TC_FAN_4_1.py:201-312). The coupling is the
 // device's, not the cluster server's: matter.js has none
-// (FanControlServer.ts:13-19 at effbe2151) and chip's FanControl server
+// (FanControlServer.ts:13-19 at 2fc8945be) and chip's FanControl server
 // leaves the currents to the application (FanControlCluster.h:199-200).
 type demoFan struct {
 	name string
@@ -249,7 +249,7 @@ func copyUint8(v *uint8) *uint8 {
 //
 // It serves Presets (PRES) in the shape of matter.js's CHIP test
 // thermostat (support/chip-testing/src/AllClustersTestInstance.ts:1087-1132
-// at effbe2151): three preset types — UserDefined, Occupied, Unoccupied —
+// at 2fc8945be): three preset types — UserDefined, Occupied, Unoccupied —
 // of one preset each, Automatic and SupportsNames, NumberOfPresets 5, and
 // two presets shipped with the device ("UD", UserDefined; "Occ", Occupied,
 // built-in), kept in the daemon's store. TC-TSTAT-4.2 fills each scenario
@@ -277,9 +277,9 @@ func copyUint8(v *uint8) *uint8 {
 // It serves ThermostatSuggestions (cluster/thermo suggestions.go), as
 // matter.js's ThermostatServer serves the feature
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:2245-2277 at
-// effbe2151, #setupSuggestions): five suggestions of its presets, on the
+// 2fc8945be, #setupSuggestions): five suggestions of its presets, on the
 // host clock, synchronised from 2025 (ThermostatServer.ts:67, :689-691 at
-// effbe2151).
+// 2fc8945be).
 type demoThermostat struct {
 	name string
 	// schedules serves MatterScheduleConfiguration (--thermostat-schedules).
@@ -562,7 +562,7 @@ func (p *demoPump) reportEvent(ctx context.Context, event datatype.EventID) erro
 // ActivatedCarbonFilterMonitoring, both optional for the device type). The
 // filters start where matter.js's all-clusters test app starts them
 // (support/chip-testing/src/AllClustersTestInstance.ts:614-626, :809-821 at
-// effbe2151): 20 % left, degrading downwards, one replacement product; the
+// 2fc8945be): 20 % left, degrading downwards, one replacement product; the
 // HEPA filter with the Warning feature in Warning, the carbon filter without
 // it in Critical. Replacing a filter (ResetCondition) brings it back to 100 %
 // and Ok (support/chip-testing/src/cluster/TestHEPAFilterMonitoringServer.ts:17-20,

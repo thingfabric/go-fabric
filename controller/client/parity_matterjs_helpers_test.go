@@ -24,7 +24,7 @@ import (
 // its siblings at 862ad75f: matter.js MockSite (node/src/testing/mock-site.ts)
 // is fabrictest's Site, controller.peers the controller's client.Registry,
 // and a pair commissioned as MockSite.addCommissionedPair does it
-// (mock-site.ts:156-177 at effbe2151, controller.peers.commission at :170) is
+// (mock-site.ts:156-177 at 2fc8945be, controller.peers.commission at :170) is
 // fabrictest.Controller.CommissionNode.
 
 // parityCtx bounds one port on the wall clock.
@@ -74,7 +74,7 @@ type clientPairOptions struct {
 }
 
 // clientPair is MockSite.addCommissionedPair with
-// subscribedPeer(controller, "peer1") (node-helpers.ts:552): a controller
+// subscribedPeer(controller, "peer1") (node-helpers.ts:559): a controller
 // and a device with an OnOffLight, commissioned through the controller's
 // registry, the node's default subscription active (unless the commission
 // turned it off).

@@ -93,7 +93,7 @@ func senderSetup(t *testing.T) (*Manager, *memStore, *fakeTransport) {
 // TestSenderKeySelection pins the current-key rules of Groups.currentKeyForId
 // and KeySets.currentKeyForId (Groups.ts:130-141, KeySets.ts:108-135) and what
 // SessionManager.groupSessionForAddress fails on
-// (SessionManager.ts:854-886).
+// (SessionManager.ts:862-894).
 func TestSenderKeySelection(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -151,7 +151,7 @@ func TestSenderKeySelection(t *testing.T) {
 	m.clock = clocktest.New(now)
 
 	// Without a transport there is no interface (operationalInterface,
-	// GroupSession.ts:187-191);
+	// GroupSession.ts:194-198);
 	// without a counter store nothing can be numbered.
 	m.SetTransport(nil)
 	if _, err := m.Sender(ctx, 1, 257); !errors.Is(err, ErrNoInterface) {
@@ -185,7 +185,7 @@ func collidingEpochKeys(t *testing.T) (a, b []byte) {
 
 // TestSenderCacheIsKeyedByKey: two key sets whose keys hash to one session id
 // get two sessions, as only an equal key finds a cached one
-// (GroupSession.matches, GroupSession.ts:278-284; SessionManager.ts:867-874).
+// (GroupSession.matches, GroupSession.ts:285-291; SessionManager.ts:875-882).
 func TestSenderCacheIsKeyedByKey(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -235,7 +235,7 @@ func TestSenderDatagramMatchesMatterJS(t *testing.T) {
 	var ran int
 	for _, f := range fixtures {
 		if !f.Privacy {
-			continue // a Sender always sets the P flag (usePrivacy, GroupSession.ts:220-222)
+			continue // a Sender always sets the P flag (usePrivacy, GroupSession.ts:227-229)
 		}
 		ran++
 		// The node id is read from the manager's fabric (Sender.liveNodeID).
@@ -476,7 +476,7 @@ func TestSenderInvokeAndWrite(t *testing.T) {
 // TestSenderOmitFalseFlags: a group request keeps both flags — its
 // SuppressResponse true, its TimedRequest false — unless OmitFalseFlags
 // forces the false TimedRequest out; SuppressResponse stays (im.RequestFlagsForSending
-// with group set, matter.js InteractionMessenger.ts:1647-1651 at effbe2151).
+// with group set, matter.js InteractionMessenger.ts:1647-1651 at 2fc8945be).
 // An own test, not a port: matter.js's group case (ClientGroupTest.ts:49)
 // checks that the caller's request object is not mutated, which has no Go
 // counterpart.

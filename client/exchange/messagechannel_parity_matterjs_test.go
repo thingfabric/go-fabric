@@ -4,7 +4,7 @@
 package exchange
 
 // A port of "MessageChannel socket swap", matter.js
-// packages/protocol/test/protocol/MessageChannelTest.ts:23-61 at effbe2151.
+// packages/protocol/test/protocol/MessageChannelTest.ts:23-61 at 2fc8945be.
 // The Go MessageChannel is folded into the Session: Session.SetRoute is the
 // swap and Session.OnRouteChanged the networkAddressChanged observable. The
 // cases here hold the route the session reports and sends to, not the

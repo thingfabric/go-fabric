@@ -35,7 +35,7 @@ import (
 //
 // matter.js has no server logic for the cluster
 // (packages/node/src/behaviors/network-commissioning/NetworkCommissioningServer.ts
-// at effbe2151 is a generated subclass), so the checks, their order and the
+// at 2fc8945be is a generated subclass), so the checks, their order and the
 // statuses are connectedhomeip's, whose one class serves both radios:
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp at
 // 043d5633.

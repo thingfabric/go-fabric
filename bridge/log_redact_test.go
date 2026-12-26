@@ -25,7 +25,7 @@ import (
 // (logReadAttributeReport) and a subscription's priming report
 // (primingSource.log) — never carry a value the model marks secret. They
 // mirror the attribute read log of
-// matter.js packages/protocol/src/action/server/AttributeReadResponse.ts:303-306 at effbe2151,
+// matter.js packages/protocol/src/action/server/AttributeReadResponse.ts:303-306 at 2fc8945be,
 // which passes the value through SecretRedaction.redact; this module redacts
 // always (no Logger.redactSecrets switch).
 
@@ -184,7 +184,7 @@ func TestValueLogsRedactSecrets(t *testing.T) {
 			attrReport(onoffdef.ClusterID, onoffdef.AttrOnTime, im.AttributeValue{Value: uint16(31337)}),
 			attrReport(dldef.ClusterID, dldef.AttrNumberOfTotalUsersSupported, im.AttributeValue{Value: uint16(31337)}),
 			// A cluster no definition describes: no model, no redaction
-			// (packages/model/src/logic/SecretRedaction.ts:33 at effbe2151).
+			// (packages/model/src/logic/SecretRedaction.ts:33 at 2fc8945be).
 			attrReport(0xFFF1FC00, 0, im.AttributeValue{Value: uint16(31337)}),
 		} {
 			for _, site := range redactLogSites {

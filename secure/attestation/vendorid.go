@@ -55,7 +55,7 @@ func (b VendorBinding) Message() ([]byte, error) {
 // it has one.
 //
 // Mirrors matter.js packages/node/src/behaviors/operational-credentials/VendorIdVerification.ts:77-91
-// at effbe2151 (dataToSign); the lengths are checked as connectedhomeip does
+// at 2fc8945be (dataToSign); the lengths are checked as connectedhomeip does
 // (src/crypto/CHIPCryptoPAL.cpp:975-978 at 043d5633).
 func (b VendorBinding) ToBeSigned(clientChallenge, sessionChallenge []byte, fabricIndex datatype.FabricIndex, statement []byte) ([]byte, error) {
 	if len(clientChallenge) != VendorChallengeSize || len(sessionChallenge) != sessionChallengeSize {

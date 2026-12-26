@@ -11,7 +11,7 @@
 // matter.js has no logic for thirteen of them: each server is the
 // generated behaviour, `export class MediaPlaybackServer extends
 // MediaPlaybackBehavior {}` (packages/node/src/behaviors/media-playback/
-// MediaPlaybackServer.ts:14 at effbe2151) and its siblings; LowPower's
+// MediaPlaybackServer.ts:14 at 2fc8945be) and its siblings; LowPower's
 // `sleep()` emits the `enterLowPowerMode` observable
 // (packages/node/src/behaviors/low-power/LowPowerServer.ts:16-18). A
 // matter.js application implements the commands in a subclass and changes
@@ -38,11 +38,11 @@
 // conformance makes optional is accepted only when the port implements it
 // — matter.js leaves an unimplemented command out of AcceptedCommandList
 // and answers it UNSUPPORTED_COMMAND (packages/node/src/node/integration/
-// ProtocolService.ts:551-556 at effbe2151); one the conformance requires and the port
+// ProtocolService.ts:551-556 at 2fc8945be); one the conformance requires and the port
 // does not implement is refused at construction ([ErrNotImplemented]), as
 // matter.js's ValidatedElements reports "Implementation missing"
 // (packages/node/src/behavior/cluster/ValidatedElements.ts:357-371 at
-// effbe2151).
+// 2fc8945be).
 //
 // A list- or struct-typed attribute the definition states no default for
 // has no value until the host gives one: a server whose selection serves
@@ -122,7 +122,7 @@ type handlers map[datatype.CommandID]specserver.CommandHandler
 
 // newServer is [specserver.New]; a mandatory command left without a
 // handler — the port does not implement it — is [ErrNotImplemented]
-// (ValidatedElements.ts:357-371 at effbe2151).
+// (ValidatedElements.ts:357-371 at 2fc8945be).
 func newServer(def *spec.Cluster, opts specserver.Selection, cfg specserver.Config) (*specserver.Server, error) {
 	srv, err := specserver.New(def, opts, cfg)
 	if errors.Is(err, specserver.ErrMissingHandler) {

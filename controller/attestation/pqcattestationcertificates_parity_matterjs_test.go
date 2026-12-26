@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/PqcAttestationCertificatesTest.ts at
-// effbe2151: the traditional-certificate refusals of its "Annex H examples"
+// 2fc8945be: the traditional-certificate refusals of its "Annex H examples"
 // and "parsing" groups — parseAttCert (Paa/Pai/Dac.fromAsn1 and
 // Certificate.parseAsn1Certificate), P256Key (publicKey) and VerifySignedBy
 // (verifySignature). The PQC Phase 1 cases are
@@ -26,7 +26,7 @@ import (
 )
 
 // pqcTraditionalPAI is buildChain({ paa: "ECDSA-P256", pai: "ECDSA-P256" })
-// (PqcAttestationCertificatesTest.ts:898-960): a P-256 PAI and the key of
+// (PqcAttestationCertificatesTest.ts:880-942): a P-256 PAI and the key of
 // the PAA that signed it.
 func pqcTraditionalPAI(t *testing.T) ([]byte, *ecdsa.PrivateKey) {
 	t.Helper()
@@ -52,7 +52,7 @@ func pqcRewrite(t *testing.T, der []byte, from, to string, count int) []byte {
 	return out
 }
 
-// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:260-269): the
+// pqcResign is ecSignedPai (PqcAttestationCertificatesTest.ts:259-268): the
 // PAI's TBSCertificate with alter applied to its elements, re-signed with
 // ECDSA SHA-256 by the PAA key as X509.sign does. elements are the TBS
 // children: version, serial, signature, issuer, validity, subject,
@@ -149,7 +149,7 @@ const (
 )
 
 // TestPqcAttestationCertificatesAnnexHExamples is the traditional part of
-// the describe "Annex H examples" (PqcAttestationCertificatesTest.ts:69).
+// the describe "Annex H examples" (PqcAttestationCertificatesTest.ts:68).
 // matter.js runs it with PQC Phase 1 enabled; here it is off, and
 // parseAttCert then takes traditional certificates only.
 func TestPqcAttestationCertificatesAnnexHExamples(t *testing.T) {
@@ -189,7 +189,7 @@ func PQCFeatureOffParse(t *testing.T, der []byte) {
 }
 
 // TestPqcAttestationCertificatesParsing is the traditional part of the
-// describe "parsing" (PqcAttestationCertificatesTest.ts:186).
+// describe "parsing" (PqcAttestationCertificatesTest.ts:185).
 func TestPqcAttestationCertificatesParsing(t *testing.T) {
 	t.Run("refuses a public key of an unsupported algorithm", func(t *testing.T) {
 		pai, paaKey := pqcTraditionalPAI(t)
@@ -220,7 +220,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 	})
 	t.Run("refuses to verify a signature of an unsupported algorithm", func(t *testing.T) {
 		// The certificate names another algorithm than it was signed with
-		// (PqcAttestationCertificatesTest.ts:296).
+		// (PqcAttestationCertificatesTest.ts:295).
 		pai, paaKey := pqcTraditionalPAI(t)
 		sha384, err := asn1.Marshal(asn1.RawValue{Tag: asn1.TagSequence, IsCompound: true, Bytes: pqcHex(t, "06082a8648ce3d040303")})
 		if err != nil {
@@ -240,7 +240,7 @@ func TestPqcAttestationCertificatesParsing(t *testing.T) {
 		}
 	})
 	// The cases "rejects ${description}" of the table,
-	// PqcAttestationCertificatesTest.ts:319-341.
+	// PqcAttestationCertificatesTest.ts:318-340.
 	for _, c := range []struct{ description, from, to string }{
 		{"a public key algorithm that is not an OBJECT IDENTIFIER", "06072a8648ce3d0201", "02072a8648ce3d0201"},
 		{"a curve that is not an OBJECT IDENTIFIER", "06082a8648ce3d030107", "02082a8648ce3d030107"},

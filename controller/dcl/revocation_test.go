@@ -58,7 +58,7 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 
 // dacRevoked asks the store about the fixture's DAC as the validator does
 // (dclCertificateService.isRevoked, DeviceAttestationValidator.ts:480-484 at
-// effbe2151).
+// 2fc8945be).
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert
@@ -101,7 +101,7 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 		t.Fatal("revoked under another issuer name")
 	}
 	// No issuer name matches any issuer (matchRevocation,
-	// DclCertificateService.ts:235-247 at effbe2151).
+	// DclCertificateService.ts:288-300 at 2fc8945be).
 	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), nil); !r {
 		t.Fatal("not revoked without an issuer name")
 	}

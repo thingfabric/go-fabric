@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/SetRegulatoryConfigSideEffectTest.ts
-// at effbe2151: a SetRegulatoryConfig that fails validation — Outdoor on an
+// at 2fc8945be: a SetRegulatoryConfig that fails validation — Outdoor on an
 // Indoor-only node — answers ValueOutsideRange and leaves
 // BasicInformation.Location as it was.
 //
@@ -11,7 +11,7 @@
 // Controller.PASE) to an uncommissioned node whose LocationCapability is
 // Indoor (node.Commissioning.IndoorOnly), as matter.js's
 // IndoorOnlyCommissioning sets it (SetRegulatoryConfigSideEffectTest.ts:12-14
-// at effbe2151).
+// at 2fc8945be).
 package node_test
 
 import (
@@ -37,7 +37,7 @@ func TestSetRegulatoryConfigSideEffectParity(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		// FAILSAFE_LENGTH_S (packages/node/src/testing/node-helpers.ts:104).
+		// FAILSAFE_LENGTH_S (packages/node/src/testing/node-helpers.ts:111).
 		if _, err := fabrictest.Invoke(ctx, p, cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Cluster, Command: cmdPath(0, gencomm.ClusterID, gencomm.CmdArmFailSafe).Command, Fields: gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}}); err != nil {
 			t.Fatal(err)
 		}

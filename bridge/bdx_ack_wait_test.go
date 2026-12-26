@@ -114,13 +114,13 @@ func sendBDXAck(peer *fakeController, exchangeID datatype.ExchangeID, initiator 
 // a ReceiveAccept the peer did not acknowledge is retransmitted: a Block that took
 // its place in the retransmit table would leave a lost ReceiveAccept lost.
 // matter.js's send does not return before its acknowledgement (ackPromise,
-// MessageExchange.ts:844-852 at effbe2151),
+// MessageExchange.ts:844-852 at 2fc8945be),
 // and its sender-drive responder sends the first Block after the ReceiveAccept's
 // send completed (bdx/bdx-session-initiator.ts:107,
 // bdx/flow/DrivenSendingFlow.ts:33). On the transfer's exchange the receive rules
 // hold as on any other: a BlockAck that does not acknowledge the Block, or names
 // another counter, is refused and drives nothing (MessageExchange.ts:534-547 at
-// effbe2151).
+// 2fc8945be).
 func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -230,7 +230,7 @@ func TestBDXBlockWaitsForTheAcceptsAck(t *testing.T) {
 // reaches the exchange; the answer that acknowledges it does, and frees
 // the waiting Send. Mirrors matter.js
 // packages/protocol/src/protocol/MessageExchange.ts:844-852 (the send
-// returns with its acknowledgement) and :534-547 at effbe2151.
+// returns with its acknowledgement) and :534-547 at 2fc8945be.
 func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -304,7 +304,7 @@ func TestBDXInitiatedExchangeWaitsAndRefuses(t *testing.T) {
 // matter.js's give-up rejects the ack wait and leaves #sentMessageToAck
 // set, so no further message goes out
 // (packages/protocol/src/protocol/MessageExchange.ts:995-1000, :715-719 at
-// effbe2151).
+// 2fc8945be).
 func TestWaitExchangeFreeEndsOnGiveUpAndExchangeEnd(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -433,7 +433,7 @@ func TestBDXSendAfterAGiveUpSendsNothing(t *testing.T) {
 // matter.js's exchange, whose #sentMessageToAck stays set after the
 // give-up, throws on a further send
 // (packages/protocol/src/protocol/MessageExchange.ts:995-1000, :715-719 at
-// effbe2151).
+// 2fc8945be).
 func TestBDXSendAfterAGiveUpBeforeTheExchangeEndsSendsNothing(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

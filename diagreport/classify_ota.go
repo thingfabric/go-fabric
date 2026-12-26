@@ -209,7 +209,7 @@ func otaTransferCode(r *Report, b *OTARecord, note func(string, ...any)) Code {
 				return CodeOTAPeerStuckDownloading
 			}
 			if code == bdxBadMessageContent {
-				// matter.js: an empty Block, InboundFlow.ts:87-89 at effbe2151, or
+				// matter.js: an empty Block, InboundFlow.ts:87-89 at 2fc8945be, or
 				// one above the negotiated size, :90-95; the verdict is inferred,
 				// [otaImageRejectInferred].
 				note("From a connectedhomeip Linux requestor 0x16 means the image's header did not parse or the image is longer than its header states; other platforms decide in their own image processors. A matter.js requestor sends 0x16 for an empty block or one above the negotiated size, not for a refused image.")
@@ -255,7 +255,7 @@ func otaQueryCode(_ *Report, b *OTARecord, note func(string, ...any)) Code {
 			note("At %s this node's query could not reach the provider: %s.", at(q.At), q.Error)
 			// BD-Spec-OTARequestor-QueryFailureReason; matter.js reports
 			// Success (OtaSoftwareUpdateRequestorServer.ts:641-650 at
-			// effbe2151).
+			// 2fc8945be).
 			note("This node's requestor goes Idle with reason Failure after it, which a NotAvailable answer does not; a matter.js requestor reports Success for both.")
 			return CodeOTAProviderUnreachable
 		}

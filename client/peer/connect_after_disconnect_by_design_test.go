@@ -18,7 +18,7 @@ import (
 // that cannot succeed, at the cadence of an unhandled error.
 //
 // matter.js's PeerSet.disconnect clears its exchange manager
-// (packages/protocol/src/peer/PeerSet.ts:248-256 at effbe2151), after which
+// (packages/protocol/src/peer/PeerSet.ts:248-256 at 2fc8945be), after which
 // the peer context's exchanges accessor throws (:83-86). An attempt reads
 // it when it creates its exchange
 // (packages/protocol/src/peer/PeerConnection.ts:588). An error that is

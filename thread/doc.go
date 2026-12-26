@@ -10,7 +10,7 @@
 // Two readings of a dataset live here, each after its reference:
 //
 //   - [DecodeDataset] and [OperationalDataset] have the behaviour of
-//     matter.js packages/protocol/src/thread/ at effbe2151 — [WalkTLVs] and
+//     matter.js packages/protocol/src/thread/ at 2fc8945be — [WalkTLVs] and
 //     [EncodeTLVs] are BasicTlvCodec.ts, [TLVType] is meshcopTlvTypes.ts,
 //     [SecurityPolicy] is SecurityPolicy.ts, [OperationalDataset] is
 //     OperationalDataset.ts, and the sentinel errors are errors.ts and the
@@ -28,7 +28,7 @@
 //
 // [NodeDiagnostics] and the types it carries are the diagnostics of a
 // Thread node after matter.js packages/thread-br-client/src/diagnostic/
-// DiagnosticResponse.ts and tlv/diag/ at effbe2151: what a border-router
+// DiagnosticResponse.ts and tlv/diag/ at 2fc8945be: what a border-router
 // adapter (thread/otbr) reads and the ThreadNetworkDiagnostics server
 // serves.
 //

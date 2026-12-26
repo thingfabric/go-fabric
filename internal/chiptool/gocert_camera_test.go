@@ -35,7 +35,7 @@ import (
 // WebRtcTransportRequestor and the stream manager — and chip-camera-app,
 // built at 043d5633, the TH_SERVER, as matter.js's TC-WEBRTCR cases place
 // them (support/chip-testing/test/cert/tc-webrtcr-support.ts:139-145 at
-// effbe2151). It is no matter.js case file: matter.js's WEBRTCR files drive
+// 2fc8945be). It is no matter.js case file: matter.js's WEBRTCR files drive
 // chip's prompt-driven Python scripts, which gocert_webrtcr_test.go
 // runs. The family key CAMERA-GO names
 // this module's own acceptance; it is no chip case prefix, so

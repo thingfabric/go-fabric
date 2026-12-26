@@ -16,7 +16,7 @@ import (
 )
 
 // Kind is the kind of a trust-store entry — DclCertificateService.
-// CertificateKind (DclCertificateService.ts:2206).
+// CertificateKind (DclCertificateService.ts:2515).
 type Kind string
 
 // The kinds.
@@ -29,7 +29,7 @@ const (
 // attestcert.Cert, parsed by its role.
 type trustCert = dclcert.Cert
 
-// parseTrustStoreCertificate is DclCertificateService.ts:57-61: a PAA as
+// parseTrustStoreCertificate is DclCertificateService.ts:58-62: a PAA as
 // Paa.fromAsn1, a CD signer as Certificate.parseAsn1Certificate with the
 // required extensions.
 func parseTrustStoreCertificate(der []byte, kind Kind) (*trustCert, error) {
@@ -43,7 +43,7 @@ func pemToDER(pem string) ([]byte, error) { return dclcert.PEMToDER(pem) }
 func normalizeKeyID(s string) string { return dclcert.NormalizeKeyID(s) }
 
 // serialContent is a certificate's serialNumber as matter.js keeps it: the
-// DER INTEGER content (Certificate.ts:709 at effbe2151), mattercert.SerialNumberContent.
+// DER INTEGER content (Certificate.ts:687 at 2fc8945be), mattercert.SerialNumberContent.
 func serialContent(n *big.Int) []byte { return mattercert.SerialNumberContent(n) }
 
 // hexUpper is Bytes.toHex(…).toUpperCase() (dclcert.HexUpper).

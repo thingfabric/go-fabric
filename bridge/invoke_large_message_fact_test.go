@@ -49,8 +49,8 @@ func (*bleLikeConn) Remote() net.Addr { return bleAddr{} }
 // the session fact the invoke path's Large Message gate reads
 // (contract.Subject.LargeMessage) — false over UDP, true over a TCP
 // connection — so a Large Message command on a UDP session answers
-// InvalidTransportType (matter.js CommandInvokeResponse.ts:281-285 at
-// effbe2151, connectedhomeip SecureSession.h:163 at 043d5633).
+// InvalidTransportType (matter.js CommandInvokeResponse.ts:287-291 at
+// 2fc8945be, connectedhomeip SecureSession.h:163 at 043d5633).
 func TestInvokeStatesWhetherTheSessionCarriesLargeMessages(t *testing.T) {
 	t.Parallel()
 	path := im.ConcreteCommandPath{Endpoint: 0, Cluster: 0x0006, Command: 0x01}

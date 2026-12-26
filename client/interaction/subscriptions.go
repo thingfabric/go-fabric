@@ -60,7 +60,7 @@ type SubscriptionsConfig struct {
 //
 // It has the behaviour of matter.js's ClientSubscriptions
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:34-281
-// at effbe2151): tables that are walked in the order the subscriptions were
+// at 2fc8945be): tables that are walked in the order the subscriptions were
 // added. There one timer is armed for the earliest deadline of all; here each
 // peer subscription has its own, so that on the system clock subscriptions whose
 // timeouts are due together end in no fixed order and their Closed callbacks may
@@ -203,7 +203,7 @@ func (r *Subscriptions) addActive(s *Subscription) {
 // displaces it, and the displaced one is closed — a sustained one then
 // re-establishes. Ahead of matter.js, which replaces the entry silently
 // (packages/protocol/src/action/client/subscription/ClientSubscriptions.ts:140
-// at effbe2151) and so leaves the displaced one without a timeout,
+// at 2fc8945be) and so leaves the displaced one without a timeout,
 // where neither a report nor a timeout reaches it; connectedhomeip arms a
 // liveness timer per subscription, so one that loses its id to a newer one
 // still ends (src/app/ReadClient.cpp:1026-1043 at 043d5633). It is closed at
@@ -249,7 +249,7 @@ func (r *Subscriptions) forPeerLocked(addr exchange.PeerAddress) *ordered.Map[ui
 // added. The sustained ones then establish theirs anew, which is what the
 // address monitor wants after it moved a session to another address (in
 // matter.js packages/protocol/src/peer/PeerAddressMonitor.ts:243-246 at
-// effbe2151).
+// 2fc8945be).
 func (r *Subscriptions) CloseForPeer(addr exchange.PeerAddress) {
 	r.mu.Lock()
 	subs := slices.Collect(r.forPeerLocked(addr).Values())
@@ -463,7 +463,7 @@ func (s *Subscription) nextReportNumber() int {
 // A closed subscription, and one with a newer report under way, stay as they
 // are. The table is matter.js's
 // (packages/protocol/src/action/client/subscription/PeerSubscription.ts:68-126
-// at effbe2151).
+// at 2fc8945be).
 func (s *Subscription) reportInterrupted(n int, interruption reportInterruption) {
 	s.mu.Lock()
 	ignore := s.isClosed || n != s.reportsStarted

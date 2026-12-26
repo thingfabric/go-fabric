@@ -34,7 +34,7 @@ import (
 // and that is the [foreignRoute] standing where a peer's address or connection
 // stands for a session of the bridge.
 //
-// Mirrors matter.js at effbe2151: one InteractionServer takes the request of
+// Mirrors matter.js at 2fc8945be: one InteractionServer takes the request of
 // every session (packages/node/src/node/server/InteractionServer.ts:240-268),
 // and a subscription names its session and a way to open an exchange on it
 // (packages/node/src/node/server/ServerSubscription.ts:119-124).

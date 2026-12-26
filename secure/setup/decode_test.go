@@ -12,7 +12,7 @@ import (
 )
 
 // The vectors below that cite a line are copied from matter.js
-// packages/types/test/schema/PairingCodeSchemaTest.ts at effbe2151, the TLV
+// packages/types/test/schema/PairingCodeSchemaTest.ts at 2fc8945be, the TLV
 // tail of TestQRCode_RoundTripWithTLVTail apart; the others are this
 // module's own.
 

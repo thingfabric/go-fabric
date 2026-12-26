@@ -10,10 +10,10 @@ import "thingfabric.dev/go-fabric/tlv"
 // Secret redaction removes the values the model marks secret ([Field.Secret],
 // [Attribute.Secret]) from a value before the module logs it. It mirrors
 // matter.js's SecretRedaction namespace: matter.js
-// packages/model/src/logic/SecretRedaction.ts:17-147 at effbe2151 with one
+// packages/model/src/logic/SecretRedaction.ts:17-147 at 2fc8945be with one
 // difference: matter.js turns it off when Logger.redactSecrets is false, by
 // default true (matter.js packages/general/src/log/Logger.ts:80-88 at
-// effbe2151); this module has no such switch, a marked secret never reaches its
+// 2fc8945be); this module has no such switch, a marked secret never reaches its
 // logs.
 //
 // The value is the TLV form, a [Node], walked by the model: a struct's
@@ -23,7 +23,7 @@ import "thingfabric.dev/go-fabric/tlv"
 // not by the names of its Go fields.
 
 // redactedText replaces each secret value.
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:21 at effbe2151 (PLACEHOLDER).
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:21 at 2fc8945be (PLACEHOLDER).
 const redactedText = "(redacted)"
 
 // Redact returns n with every value model marks secret replaced by the text
@@ -41,10 +41,10 @@ const redactedText = "(redacted)"
 // array model whose value is not an array and for an object model whose
 // value is not a plain object (matter.js
 // packages/model/src/logic/SecretRedaction.ts:107-108, :114-115 at
-// effbe2151): a value whose shape the model cannot walk may hold the
+// 2fc8945be): a value whose shape the model cannot walk may hold the
 // secret anywhere.
 //
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at effbe2151
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at 2fc8945be
 // (redact), without the Logger.redactSecrets switch.
 func Redact(model *Field, n Node) Node {
 	return redactWith(model, n, nil)
@@ -86,7 +86,7 @@ func containsSecret(f *Field, also func(*Field) bool) bool {
 // carry no list around them: a secret list hides each of them but null, any
 // other leaves them to its entry model.
 //
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:43-48 at effbe2151
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:43-48 at 2fc8945be
 // (redactEntry), without the Logger.redactSecrets switch.
 func RedactEntry(list *Field, entry Node) Node {
 	if list == nil {
@@ -102,9 +102,9 @@ func RedactEntry(list *Field, entry Node) Node {
 // a list's entry, a struct's fields — is secret. A self-referencing struct
 // is searched once.
 //
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:66-89 at effbe2151
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:66-89 at 2fc8945be
 // (containsSecret, searchSecret), without its per-model cache, and
-// matter.js packages/model/src/logic/SecretRedaction.ts:135-146 at effbe2151
+// matter.js packages/model/src/logic/SecretRedaction.ts:135-146 at 2fc8945be
 // (childModelsOf).
 func ContainsSecret(model *Field) bool {
 	return containsSecret(model, nil)
@@ -134,7 +134,7 @@ func searchSecret(f *Field, visiting map[*Struct]bool, also func(*Field) bool) b
 }
 
 // redactValue redacts n by f: null first, then the mark, then the walk.
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:91-122 at effbe2151
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:91-122 at 2fc8945be
 // (redactValue), except that a secret-bearing node of another type than
 // its model is redacted whole ([Redact]).
 func redactValue(f *Field, n Node, also func(*Field) bool) Node {
@@ -169,7 +169,7 @@ func redactValue(f *Field, n Node, also func(*Field) bool) Node {
 
 // redactMembers is a copy of the struct n with each member the model
 // defines redacted by its model, matched by field id.
-// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:124-133 at effbe2151
+// Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:124-133 at 2fc8945be
 // (redactProperties); a member the model does not define is kept.
 func redactMembers(s *Struct, n Node, also func(*Field) bool) Node {
 	out := Node{El: n.El, Children: make([]Node, len(n.Children))}

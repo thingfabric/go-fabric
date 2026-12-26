@@ -12,7 +12,7 @@ import (
 // one for every other protocol ([MarginFor]): a transfer's blocks are many
 // and follow each other, a slow medium can want more or less time for them.
 // Mirrors matter.js MRP.Margins (packages/protocol/src/protocol/MRP.ts:12-19 at
-// effbe2151); a network profile precomputes them (client/peer
+// 2fc8945be); a network profile precomputes them (client/peer
 // NetworkProfile.Margins).
 type Margins struct {
 	Messaging time.Duration
@@ -34,7 +34,7 @@ func MarginFor(m *Margins, protocol uint16) (time.Duration, bool) {
 
 // Pad is the sender-side addition to the MRP backoff — matter.js
 // MRP.RetryDelayInputs' additionalDelay and fixedBackoff
-// (packages/protocol/src/protocol/MRP.ts:122-140 at effbe2151).
+// (packages/protocol/src/protocol/MRP.ts:122-140 at 2fc8945be).
 type Pad struct {
 	// Additional joins the base interval, so the exponential backoff
 	// amplifies it: a network profile's margin.
@@ -50,7 +50,7 @@ type Pad struct {
 // would wrap that to a negative wait the timer fires at once. JavaScript
 // numbers grow to Infinity instead and the cap then applies: mirrors
 // matter.js MRP.ts:188 (backoff += fixedBackoff) and
-// MessageExchange.ts:1310-1318 at effbe2151 (+ initialRetransmissionTime,
+// MessageExchange.ts:1310-1318 at 2fc8945be (+ initialRetransmissionTime,
 // then Duration.min with the cap).
 func satAdd(a, b time.Duration) time.Duration {
 	if b > 0 && a > math.MaxInt64-b {

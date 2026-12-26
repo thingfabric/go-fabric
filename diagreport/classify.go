@@ -287,7 +287,7 @@ var (
 	}
 	// CertificateIdNotVerified is declared by matter.js and never emitted
 	// (DeviceAttestationValidator.ts:53, the TODO at :577-578 at
-	// effbe2151): the certificate id could not be checked, which says
+	// 2fc8945be): the certificate id could not be checked, which says
 	// nothing about trust.
 	unverifiableChecks = map[string]bool{"DclServiceUnavailable": true, "PaaTrustStoreTimeMismatch": true, "CertificateIdNotVerified": true}
 	untrustedChecks    = map[string]bool{"PaaNotTrusted": true, "CdSignerUnknown": true}

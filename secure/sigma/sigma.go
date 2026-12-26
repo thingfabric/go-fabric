@@ -214,7 +214,7 @@ type IdentityResolver interface {
 	// ResolveFabricIndex is the identity of the fabric a resumption record
 	// names. A resumption has no Sigma3 that would prove the fabric, so the
 	// record alone says it, as in matter.js
-	// (packages/protocol/src/session/case/CaseServer.ts:162 at effbe2151). ok
+	// (packages/protocol/src/session/case/CaseServer.ts:162 at 2fc8945be). ok
 	// false — the fabric is gone since the record was made — gives the
 	// resumption up for a full handshake.
 	ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*Identity, PeerVerifier, bool)
@@ -245,7 +245,7 @@ type Sigma1 struct {
 	// (Matter §4.14.2.3 tag 5). Nil when the initiator omitted the
 	// struct. The responder sizes its retransmission backoff to the
 	// initiator's advertised idle/active intervals — matter.js
-	// MRP.ts:162-190 (at effbe2151) retransmissionIntervalOf reads them from the
+	// MRP.ts:162-190 (at 2fc8945be) retransmissionIntervalOf reads them from the
 	// session's parameters.
 	InitiatorSessionParams *sessionparams.Parameters
 }
@@ -289,7 +289,7 @@ func (s Sigma1) Marshal() []byte {
 
 // UnmarshalSigma1 decodes a Sigma1. A refusal is [ErrSessionState], which the
 // responder answers with InvalidParam
-// (packages/protocol/src/session/case/CaseServer.ts:90-97 at effbe2151).
+// (packages/protocol/src/session/case/CaseServer.ts:90-97 at 2fc8945be).
 //
 // The random, the session id, the destination id and the ephemeral key are
 // mandatory, as in matter.js
@@ -350,7 +350,7 @@ type Sigma2 struct {
 //
 // Sigma2 includes `responderSessionParams` whenever the responder wants
 // the initiator to tune its MRP retransmit budget. Mirrors matter.js
-// CaseServer.ts:275-281 at effbe2151 (`sendSigma2({ ...,
+// CaseServer.ts:275-281 at 2fc8945be (`sendSigma2({ ...,
 // responderSessionParams: this.#sessions.sessionParameters })`) and chip
 // CASESession.cpp:1339-1341, :1383-1384 at 043d5633
 // (kResponderSessionParams = 5). The empty case (SessionParams==nil OR
@@ -395,7 +395,7 @@ func marshalTBE2(p TBE2Plaintext) []byte {
 // unmarshalTBE2 is the inverse of [marshalTBE2]. What it refuses it refuses
 // before the initiator keeps a resumption id its store would refuse later. The
 // members are matter.js's
-// (packages/protocol/src/session/case/CaseMessages.ts:78-83 at effbe2151),
+// (packages/protocol/src/session/case/CaseMessages.ts:78-83 at 2fc8945be),
 // decoded with validation (packages/protocol/src/session/case/CaseClient.ts:273).
 func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
 	var p TBE2Plaintext
@@ -463,7 +463,7 @@ func marshalTBE3(p TBE3Plaintext) []byte {
 }
 
 // unmarshalTBE3 is the inverse of [marshalTBE3]. The members are matter.js's
-// (packages/protocol/src/session/case/CaseMessages.ts:87-91 at effbe2151),
+// (packages/protocol/src/session/case/CaseMessages.ts:87-91 at 2fc8945be),
 // decoded with validation
 // (packages/protocol/src/session/case/CaseServer.ts:298).
 func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
@@ -500,7 +500,7 @@ type Sigma2Resume struct {
 	// peer learns the bridge's preferred MRP intervals.
 	//
 	// Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:205-211
-	// at effbe2151 (`sendSigma2Resume({ ..., responderSessionParams })`) and
+	// at 2fc8945be (`sendSigma2Resume({ ..., responderSessionParams })`) and
 	// chip CASESession.cpp:1171-1173, :1201-1202 at 043d5633
 	// (`outSigma2ResData.responderSessionParams`, tag 4 =
 	// kResponderSessionParams).
@@ -520,7 +520,7 @@ type Sigma2Resume struct {
 // Sigma2Resume includes `responderSessionParams` (tag 4) whenever the
 // responder wants the resuming peer to tune its MRP retransmit budget.
 // Mirrors matter.js packages/protocol/src/session/case/CaseServer.ts:205-211
-// at effbe2151 (`sendSigma2Resume({ ..., responderSessionParams })`) and
+// at 2fc8945be (`sendSigma2Resume({ ..., responderSessionParams })`) and
 // chip CASESession.cpp:1171-1173, :1201-1202 at 043d5633. The empty case
 // (SessionParams==nil OR SessionParams.IsEmpty()) still omits the tag
 // entirely so the wire is byte-identical to the pre-fix shape.

@@ -22,7 +22,7 @@ func op2(op spec.BoundOp, l, r spec.BoundExpr) spec.BoundExpr {
 // TestBoundExpressionParity: a bound the generator keeps as an expression
 // tree is computed against the sibling attributes, one row per kind of
 // expression the snapshot states. The vectors follow matter.js
-// packages/model/test/aspects/ConstraintTest.ts at effbe2151 ("2^10",
+// packages/model/test/aspects/ConstraintTest.ts at 2fc8945be ("2^10",
 // "min maxOf(holdTimeMin, 10)", "0 to segmentDuration / 2", "max (2^62) -
 // 1") over Constraint.ts:969-1096 (evaluate): a name that does not
 // resolve leaves the bound without a number, which admits.

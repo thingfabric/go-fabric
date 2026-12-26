@@ -19,7 +19,7 @@ import (
 // then holds one endpoint's results while it waits for the peer, not the whole
 // node's. matter.js generates a wildcard read endpoint by endpoint too —
 // packages/protocol/src/action/server/AttributeReadResponse.ts:313-333 at
-// effbe2151 (readEndpointForWildcard).
+// 2fc8945be (readEndpointForWildcard).
 type EndpointExpander interface {
 	// ExpansionEndpoints returns the endpoints Read visits for path, a
 	// path whose endpoint is a wildcard, in the order Read visits them.
@@ -43,7 +43,7 @@ type EndpointExpander interface {
 // [CommandPathChecker] and [EventPathChecker].
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at effbe2151: addConcrete decides
+// AttributeReadResponse.ts at 2fc8945be: addConcrete decides
 // UnsupportedEndpoint, UnsupportedCluster, UnsupportedAttribute and
 // UnsupportedRead from the model (:255-270) and access in two passes
 // (:250, :272), without a value; the producer reads the value once
@@ -71,14 +71,14 @@ type AttributePathChecker interface {
 // such a path alone, whatever the [Dispatcher] returned — a path with a
 // wildcard yields what exists and nothing else. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at
-// effbe2151: a path missing an endpoint, cluster or attribute goes to
+// 2fc8945be: a path missing an endpoint, cluster or attribute goes to
 // addWildcard (:88-94), which installs nothing for a named endpoint the
 // node lacks (:190-191) and skips a named cluster (:342) or attribute
 // (:387-388) that is absent; addStatus (:490) is reached from addConcrete
 // and #authorize only.
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at effbe2151: *process (:64) registers one
+// AttributeReadResponse.ts at 2fc8945be: *process (:64) registers one
 // producer per request path (:88-94) and runs them in request order
 // (:96-100) as a generator; a wildcard path's producer walks the node's
 // endpoints (:181-185) and a chunk is yielded whenever the endpoint
@@ -151,7 +151,7 @@ func (e *AttributeExpansion) Ascending() *AttributeExpansion {
 // it before the first [AttributeExpansion.Next].
 //
 // Mirrors matter.js packages/protocol/src/action/server/
-// AttributeReadResponse.ts at effbe2151: process registers every request
+// AttributeReadResponse.ts at 2fc8945be: process registers every request
 // path first (:88-94); addConcrete adds a failing path's status to the
 // chunk at once (:202-274, addStatus :490-502) while a resolving path only
 // installs a producer (:283-309); the producers run afterwards (:96-100),
@@ -287,7 +287,7 @@ func (e *AttributeExpansion) fill() bool {
 			// UnsupportedNode before any access check, a wildcard one
 			// selects nothing here. Mirrors matter.js
 			// AttributeReadResponse.ts:205-208 (addConcrete) and
-			// :160-162 (addWildcard) at effbe2151.
+			// :160-162 (addWildcard) at 2fc8945be.
 			if e.path.HasEndpoint && e.path.HasCluster && e.path.HasAttribute {
 				e.filter = wildcardFilter{}
 				e.setBatch([]ReadResult{{Path: e.path, Status: contract.StatusUnsupportedNode}})
@@ -350,7 +350,7 @@ func compareReadResultPaths(a, b ReadResult) int {
 // FeatureMap, the cluster's own attributes as the model defines them, then
 // AttributeList, AcceptedCommandList and GeneratedCommandList for OnOff.
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:450-524
-// at effbe2151 — clusterTypeProtocolOf builds a cluster's attribute list in
+// at 2fc8945be — clusterTypeProtocolOf builds a cluster's attribute list in
 // Scope.membersOf order — and AttributeReadResponse.ts:379-381, which walks
 // that list as built.
 //
@@ -358,7 +358,7 @@ func compareReadResultPaths(a, b ReadResult) int {
 // ascending by id among its kind. matter.js lists the members a server's
 // schema adds to a cluster's model before the model's own (findAllMembers
 // visits the extending schema before its base,
-// packages/model/src/logic/Scope.ts:287-333 at effbe2151), in the order the
+// packages/model/src/logic/Scope.ts:287-333 at 2fc8945be), in the order the
 // extension defines them; that order is not known here, so ascending id
 // among them is this module's rule.
 func CompareAttributeIDs(cluster datatype.ClusterID, a, b datatype.AttributeID) int {

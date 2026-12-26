@@ -192,7 +192,7 @@ func (s *ColorControlServer) write(ctx context.Context, ct ccdef.ColorTemperatur
 // attributes that differ between prev and next, from origin. The change
 // listeners see all of them at once, as matter.js's change observers do
 // — the Datasource queues each committed change's notification with its
-// session (Datasource.ts:1702-1708 at effbe2151), and a QuietEvent's own
+// session (Datasource.ts:1702-1708 at 2fc8945be), and a QuietEvent's own
 // observers are not throttled (Events.ts:269-296, the throttle is its
 // `online` view); on the wire the "Q" attributes follow their quieter
 // rules (ServerBehaviorBacking.ts:256-264) — a quieter report it defers
@@ -346,7 +346,7 @@ func (s *ColorControlServer) startTransitions(ctx context.Context, ts ...transit
 }
 
 // The properties matter.js's stops name (HUE_SATURATION_PROPERTIES and
-// COLOR_PROPERTIES, ColorControlServer.ts:73-79 at effbe2151).
+// COLOR_PROPERTIES, ColorControlServer.ts:73-79 at 2fc8945be).
 var (
 	hueSaturationProperties = []datatype.AttributeID{ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue, ccdef.AttrCurrentSaturation}
 	colorProperties         = []datatype.AttributeID{ccdef.AttrCurrentHue, ccdef.AttrEnhancedCurrentHue, ccdef.AttrCurrentSaturation, ccdef.AttrCurrentX, ccdef.AttrCurrentY, ccdef.AttrColorTemperatureMireds}
@@ -368,13 +368,13 @@ func (s *ColorControlServer) stopAllColorMovement() {
 }
 
 // stopColorTemperatureMovement is matter.js stopColorTemperatureMovement
-// (ColorControlServer.ts:561-563 at effbe2151).
+// (ColorControlServer.ts:561-563 at 2fc8945be).
 func (s *ColorControlServer) stopColorTemperatureMovement() {
 	s.engine.Stop(ccdef.AttrColorTemperatureMireds)
 }
 
 // stopMoveStepLogic is matter.js stopMoveStepLogic
-// (ColorControlServer.ts:1332-1341 at effbe2151): every colour movement
+// (ColorControlServer.ts:1332-1341 at 2fc8945be): every colour movement
 // stops except the enhanced hue of a moving colour loop.
 func (s *ColorControlServer) stopMoveStepLogic() {
 	if !s.colorLoopMovesHue() {
@@ -388,7 +388,7 @@ func (s *ColorControlServer) stopMoveStepLogic() {
 }
 
 // stopHueAndSaturation is matter.js #stopHueAndSaturation
-// (ColorControlServer.ts:571-580 at effbe2151), the Stop of MoveHue,
+// (ColorControlServer.ts:571-580 at 2fc8945be), the Stop of MoveHue,
 // EnhancedMoveHue and MoveSaturation: the hue and saturation movements
 // stop — all but a moving colour loop's, which only ColorLoopSet stops —
 // and the transition ends when the light is in the hue and saturation
@@ -403,7 +403,7 @@ func (s *ColorControlServer) stopHueAndSaturation(ctx context.Context) {
 }
 
 // endTransitions is matter.js #endTransitions (ColorControlServer.ts
-// :1851-1866 at effbe2151): the transitions of attrs end as the command's
+// :1851-1866 at 2fc8945be): the transitions of attrs end as the command's
 // cancel — the enhanced hue of a moving colour loop excepted — which
 // reports their values, then RemainingTime where it changed (0 once
 // nothing steps). (The application-stated transitionEndTime it also
@@ -422,7 +422,7 @@ func (s *ColorControlServer) endTransitions(ctx context.Context, attrs []datatyp
 }
 
 // endTransitionsOfMode is matter.js #endTransitionsOfMode
-// (ColorControlServer.ts:1879-1884 at effbe2151): a Stop for another
+// (ColorControlServer.ts:1879-1884 at 2fc8945be): a Stop for another
 // colour mode than the current one leaves the transition alone, as only a
 // movement of the current mode can run.
 func (s *ColorControlServer) endTransitionsOfMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum, attrs []datatype.AttributeID) {
@@ -433,7 +433,7 @@ func (s *ColorControlServer) endTransitionsOfMode(ctx context.Context, mode ccde
 }
 
 // colorLoopMovesHue is matter.js colorLoopMovesHue
-// (ColorControlServer.ts:1209-1216 at effbe2151): ColorLoopSet started the
+// (ColorControlServer.ts:1209-1216 at 2fc8945be): ColorLoopSet started the
 // loop's movement and nothing ended it, ColorLoopActive is Active and the
 // light is in the enhanced hue mode.
 func (s *ColorControlServer) colorLoopMovesHue() bool {
@@ -442,7 +442,7 @@ func (s *ColorControlServer) colorLoopMovesHue() bool {
 }
 
 // transitionTo is matter.js #transitionTo (ColorControlServer.ts:1817-1826
-// at effbe2151): a linear property moves to target cropped to its range
+// at 2fc8945be): a linear property moves to target cropped to its range
 // first (rangeOf, :96-110), so the movement to a bound takes the whole
 // transition time. The rate comes from the engine's own read of the
 // current value (RateFrom), as matter.js computes it in the same
@@ -456,7 +456,7 @@ func (s *ColorControlServer) transitionTo(attr datatype.AttributeID, target, tra
 }
 
 // cropToRange crops v to the range of a linear colour property (matter.js
-// rangeOf, ColorControlServer.ts:96-110 at effbe2151).
+// rangeOf, ColorControlServer.ts:96-110 at 2fc8945be).
 func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) float64 {
 	switch attr {
 	case ccdef.AttrCurrentSaturation:
@@ -474,7 +474,7 @@ func (s *ColorControlServer) cropToRange(attr datatype.AttributeID, v float64) f
 // transition it moves with is that movement's end (matter.js
 // LevelControlServer transition's onEnd → transitions.reportNow(
 // "colorTemperatureMireds"), LevelControlServer.ts:637-642, Transitions.ts
-// :232-236 at effbe2151). It implements
+// :232-236 at 2fc8945be). It implements
 // levelcontrol.ColorTemperatureCoupling.
 func (s *ColorControlServer) ReportColorTemperatureNow() {
 	s.engine.ReportNow(ccdef.AttrColorTemperatureMireds)
@@ -496,7 +496,7 @@ func (s *ColorControlServer) SyncColorTemperatureWithLevel(ctx context.Context, 
 	}
 	// Mirrors matter.js
 	// packages/node/src/behaviors/color-control/ColorControlServer.ts:1690
-	// at effbe2151 (tempCoupleMin: coupleColorTempToLevelMinMireds, else the minimum).
+	// at 2fc8945be (tempCoupleMin: coupleColorTempToLevelMinMireds, else the minimum).
 	coupleMin := float64(s.minimumMireds())
 	if m := s.cfg.CoupleColorTempToLevelMinMireds; m != 0 {
 		coupleMin = float64(m)

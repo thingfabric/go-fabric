@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/internal/MarkChangedTest.ts
-// at effbe2151: a server reporting an attribute it computes on read, which
+// at 2fc8945be: a server reporting an attribute it computes on read, which
 // change detection never sees change (ServerBehaviorBacking.ts:178-210
 // markChanged).
 //
@@ -237,7 +237,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	t.Run("carries an implementation that refuses, for backings that do not own their version", func(t *testing.T) {
 		// A self-held server owns no specserver.Server's version: the typed route
 		// refuses it, as BehaviorBacking.markChanged refuses a backing that
-		// is not a server's (BehaviorBacking.ts:463-467 at effbe2151).
+		// is not a server's (BehaviorBacking.ts:463-467 at 2fc8945be).
 		self, err := onoff.New(onoff.Config{})
 		if err != nil {
 			t.Fatal(err)

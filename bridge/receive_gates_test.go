@@ -278,7 +278,7 @@ func TestADuplicateConsumesNoPiggybackedAck(t *testing.T) {
 // TestAWriteWithoutTheFlagEndsItsTimedWindow: a mismatch consumes the window, so
 // the timed write after it on the exchange finds none. matter.js refuses the
 // mismatch without clearing its timer (hasTimedInteraction,
-// packages/node/src/node/server/InteractionServer.ts:436-441 at effbe2151) and
+// packages/node/src/node/server/InteractionServer.ts:436-441 at 2fc8945be) and
 // closes the exchange after the answer (sendStatus, then exchange.close,
 // packages/protocol/src/interaction/InteractionMessenger.ts:472-477), so the
 // window ends there with the exchange.

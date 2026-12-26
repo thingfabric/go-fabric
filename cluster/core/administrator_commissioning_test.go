@@ -351,7 +351,7 @@ func TestAdmComm_Invoke_UnknownCommand_ReturnsUnsupported(t *testing.T) {
 }
 
 // TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext locks the
-// matter.js parity: AdministratorCommissioningServer.ts:203 at effbe2151 sets
+// matter.js parity: AdministratorCommissioningServer.ts:203 at 2fc8945be sets
 // `this.state.adminFabricIndex = adminFabric.fabricIndex` on every
 // OpenCommissioningWindow invoke. go-fabric mirrors that by reading the
 // fabric of the request's subject.
@@ -381,7 +381,7 @@ func TestAdmComm_Invoke_OpenWindow_StampsAdminFabricIndexFromContext(t *testing.
 // CASE (fabricIndex != 0) and the daemon wired a VendorIDResolver, the
 // cluster server populates AdminVendorID from the resolver before forwarding
 // to the controller. Mirrors matter.js
-// AdministratorCommissioningServer.ts:204 at effbe2151 (`adminFabric.rootVendorId`).
+// AdministratorCommissioningServer.ts:204 at 2fc8945be (`adminFabric.rootVendorId`).
 func TestAdmComm_Invoke_OpenWindow_ResolvesAdminVendorIDFromFabricStore(t *testing.T) {
 	t.Parallel()
 	ac := newAdmComm()
@@ -437,7 +437,7 @@ func TestAdmComm_Invoke_OpenWindow_PASEReturnsPakeParameterError(t *testing.T) {
 
 	// The node's own subject carries no fabric (fabricIndex == 0), as a PASE session before AddNOC.
 	// The cluster must reject the command with ErrAdmCommPakeParameter
-	// (matter.js AdministratorCommissioningServer.ts:167-180 at effbe2151).
+	// (matter.js AdministratorCommissioningServer.ts:167-180 at 2fc8945be).
 	_, err := ac.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), admCommCmdOpenWindow, admdef.OpenCommissioningWindowRequest{
 		CommissioningTimeout: 300,
 		Iterations:           1000,
@@ -626,7 +626,7 @@ func TestAdmComm_TypedErrors_Interface(t *testing.T) {
 
 // TestAdmComm_Invoke_OpenWindow_BusyBeatsMalformedPAKE pins the check
 // order of matter.js AdministratorCommissioningServer.ts:70-97 at
-// effbe2151 (matter.js #4878): the Busy gates — an armed fail-safe, an
+// 2fc8945be (matter.js #4878): the Busy gates — an armed fail-safe, an
 // administrator's open window — run before the PAKE parameters are
 // looked at, so a request that is both malformed (bad verifier length)
 // and busy surfaces Busy, not the PAKEParameterError; and a 13-bit
@@ -714,7 +714,7 @@ func TestAdmComm_DataVersionFollowsTheWindow(t *testing.T) {
 }
 
 // TestAdmComm_OpenWindow_CommandGates ports the remaining cases of
-// matter.js AdministratorCommissioningServerTest.ts at effbe2151 that the
+// matter.js AdministratorCommissioningServerTest.ts at 2fc8945be that the
 // command gates decide: the PAKE parameter bounds by value
 // (AdministratorCommissioningServerTest.ts:309-338, invalidPakeParameters
 // and validPakeParameters —

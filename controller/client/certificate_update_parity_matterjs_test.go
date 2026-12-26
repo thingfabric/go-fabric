@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The facade cases of matter.js packages/node/test/node/OperationalCertificateUpdateTest.ts
-// at effbe2151: what CommissioningClient.updateOperationalCertificate
+// at 2fc8945be: what CommissioningClient.updateOperationalCertificate
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:519-570)
 // does with the node's record — the refusal of an uncommissioned node and
 // the fabric index read before the update, stored also when the update

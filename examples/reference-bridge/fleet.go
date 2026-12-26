@@ -736,7 +736,7 @@ const (
 // effectiveOptions is the Options bitmap a command runs under: the
 // attribute with the command's OptionsOverride bits where its OptionsMask
 // is set, ExecuteIfOff the one bit the speaker serves (matter.js
-// LevelControlServer.ts:861-863 #optionsAllowExecution at effbe2151).
+// LevelControlServer.ts:861-863 #optionsAllowExecution at 2fc8945be).
 func effectiveOptions(attribute, mask, override uint8) uint8 {
 	return ((attribute &^ mask) | (override & mask)) & uint8(levelcontroldef.OptionsExecuteIfOff)
 }
@@ -958,7 +958,7 @@ func (s *dimmer) reportFromDevice(ctx context.Context, level uint8) {
 // here rather than in the cluster server because the gate reads the OnOff
 // attribute of another cluster on the endpoint, which a single-cluster
 // server cannot see (matter.js LevelControlServer.ts:861-863
-// at effbe2151, #optionsAllowExecution). The bitmap arithmetic is the cluster's, so it
+// at 2fc8945be, #optionsAllowExecution). The bitmap arithmetic is the cluster's, so it
 // is the cluster's ([effectiveOptions]).
 func (s *dimmer) executes(ctx context.Context, mask, override uint8) bool {
 	if s.isOn() {

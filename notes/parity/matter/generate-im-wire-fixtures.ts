@@ -480,7 +480,7 @@ add(
 
 // WriteRequest fixtures: the client encoder (im.WriteRequest.MarshalTLV, ADR 0020
 // stage 3). Write() always sets moreChunkedMessages false
-// (packages/protocol/src/action/request/Write.ts:77), so every fixture carries it.
+// (packages/protocol/src/action/request/Write.ts:84), so every fixture carries it.
 const boolTrueTlv = TlvBoolean.encodeTlv(true);
 
 add(
@@ -789,8 +789,8 @@ add(
     TlvWriteRequest,
 );
 
-// The list chunking of Write.ts:149-171: REPLACE-ALL as the empty list
-// (listIndex undefined, ArraySchema.encodeAsChunkedArray, TlvArray.ts:156-164),
+// The list chunking of Write.ts:156-178: REPLACE-ALL as the empty list
+// (listIndex undefined, ArraySchema.encodeAsChunkedArray, TlvArray.ts:163-171),
 // then one ADD per element with listIndex null.
 const chunked = TlvArray(TlvUInt8).encodeAsChunkedArray([1, 2]);
 add(
@@ -809,7 +809,7 @@ add(
     TlvWriteRequest,
 );
 
-// The write encoding of a fabric-scoped list (Write.ts:174, :192, with
+// The write encoding of a fabric-scoped list (Write.ts:181, :199, with
 // forWriteInteraction): the FabricIndex of an entry stays off the wire whatever
 // the caller gave (TlvObject.ts:123). AccessControl's ACL goes as one list.
 const acl = [

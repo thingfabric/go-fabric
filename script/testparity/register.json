@@ -10188,7 +10188,7 @@
       "missing": [
         "refreshOperationalAdvertisement does nothing when not in operational mode"
       ],
-      "reason": "The session deleted handler (a PASE close fires the reannounce trigger, a deleted fabric's CASE teardown does not), the T key for both, none and server-only transports, the ICD key with and without a provider, a cleared provider, the node's session intervals, an ICD's threshold over them with SII left out while LIT, and a repeated AnnounceFabric as the refresh are held; the bridge has no operational-mode state gating the refresh (DeviceAdvertiser.ts:206-209).",
+      "reason": "The session deleted handler (a PASE close fires the reannounce trigger, a deleted fabric's CASE teardown does not), the T key for both, none and server-only transports, the ICD key with and without a provider, a cleared provider, the node's session intervals, an ICD's threshold over them with SII left out while LIT, and a repeated AnnounceFabric as the refresh are held; the bridge has no operational-mode state gating the refresh (DeviceAdvertiser.ts:213-216).",
       "snapshotSha": "dcc9c385c089583d325ce8e5f3f01567f199d88a"
     },
     {

@@ -326,7 +326,7 @@ func stageCode(c *Commissionee, st stage, end, sub string, note func(string, ...
 			// the fallback when the delegate itself fails is :2469-2477), which
 			// sends ArmFailSafe(0) when the failure was before network setup
 			// (:2354-2361) at 043d5633; ControllerCommissioningFlow.ts:477, :1153
-			// at effbe2151.
+			// at 2fc8945be.
 			note("The controller disarmed the fail-safe after reading the attestation: a deliberate stop, which is what chip's and matter.js's commissioners do when a step fails.")
 			return CodeControllerStoppedAfterAttestation, []StepHint{hintControllerAllowTest}
 		}

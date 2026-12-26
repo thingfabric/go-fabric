@@ -17,7 +17,7 @@ import (
 
 // TestRetransmissionCountAndRestartSaving: the count follows the
 // retransmissions of the pending message and resets with its
-// acknowledgement (MessageExchange.ts:454-456, :551, :963 at effbe2151);
+// acknowledgement (MessageExchange.ts:454-456, :551, :963 at 2fc8945be);
 // the restart saving is the live timer's interval less the base backoff, 0
 // before any timer (:1327-1335).
 func TestRetransmissionCountAndRestartSaving(t *testing.T) {
@@ -71,7 +71,7 @@ func ackFor(xid datatype.ExchangeID, counter datatype.MessageCounter) message.Pr
 // waits for the ack ends the message's ack wait, so a retransmission
 // already past its unlock — modelled by calling retransmit after the
 // cancel — neither sends nor re-arms. Mirrors matter.js
-// MessageExchange.ts:853-859 at effbe2151 (#endAckWait on abort).
+// MessageExchange.ts:853-859 at 2fc8945be (#endAckWait on abort).
 func TestCancelledSendEndsRetransmission(t *testing.T) {
 	t.Parallel()
 	e := mxNew(t, false, nil)
@@ -102,7 +102,7 @@ func TestCancelledSendEndsRetransmission(t *testing.T) {
 // TestClosingResponderKeepsRetransmitting: a closing responder exchange
 // (one the peer opened) still retransmits its pending message; a closing
 // initiator exchange stops. Mirrors matter.js MessageExchange.ts:965 at
-// effbe2151 with considerClosed (:419-421).
+// 2fc8945be with considerClosed (:419-421).
 func TestClosingResponderKeepsRetransmitting(t *testing.T) {
 	t.Parallel()
 	for _, initiator := range []bool{false, true} {

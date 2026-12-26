@@ -3,7 +3,7 @@
 
 package interaction
 
-// Ports of matter.js at effbe2151:
+// Ports of matter.js at 2fc8945be:
 // packages/protocol/test/action/client/LargeMessageTransportTest.ts (the
 // largeMessage flag of a read requires TCP; ClientInteraction.ts:1260) and
 // the explicit-flag cases of packages/protocol/test/action/InvokeLargeMessageTest.ts
@@ -150,7 +150,7 @@ func TestInvokeLargeMessageParity(t *testing.T) {
 
 // TestInferLargeMessageParity holds the inference cases of
 // InvokeLargeMessageTest.ts ("inferLargeMessage", "ClientInteraction.invoke
-// inference policy") at effbe2151: an invoke the caller left undecided
+// inference policy") at 2fc8945be: an invoke the caller left undecided
 // carries LargeMessage when any of its commands has the "L" quality in the
 // snapshot (inferLargeMessage, ClientInteraction.ts:130-146, called by
 // invoke, ClientInteraction.ts:726-729), and the inferred flag requires TCP

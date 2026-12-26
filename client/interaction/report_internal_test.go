@@ -77,7 +77,7 @@ func TestAssemblerTagCompression(t *testing.T) {
 }
 
 // TestAssemblerLists: adjacent entries of one path form a list
-// (decodeFromChunkedArray, TlvArray.ts:130-154): no index replaces, null
+// (decodeFromChunkedArray, TlvArray.ts:137-161): no index replaces, null
 // appends, an index with null removes, an index sets; a group whose first
 // entry carries an index is skipped; a list at the end of a chunk with more
 // to come waits for the next chunk (InputChunk.ts:242-250).
@@ -217,7 +217,7 @@ func TestEncodeFitting(t *testing.T) {
 // ActiveChanged, the second as well as the first — a subscription made anew
 // after a mode flip was live all the time; a call with false does only
 // after one with true. Mirrors matter.js SustainedSubscription.ts:403-447
-// (#setLive) at effbe2151.
+// (#setLive) at 2fc8945be.
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool

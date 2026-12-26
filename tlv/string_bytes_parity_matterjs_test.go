@@ -10,7 +10,7 @@ import (
 )
 
 // TestTlvStringLengthFieldInBytesParityMatterJS ports the three encode
-// cases of packages/types/test/tlv/TlvStringTest.ts:40-64 at effbe2151
+// cases of packages/types/test/tlv/TlvStringTest.ts:40-64 at 2fc8945be
 // (matter.js #4995): the width of a character string's length field follows its
 // length in UTF-8 bytes, not its character count. The encoder chooses the
 // width by bytes ([Encoder.PutUTF8] measures the encoded slice).

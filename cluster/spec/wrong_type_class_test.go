@@ -16,7 +16,7 @@ import (
 // type is errors.Is ErrWrongType — the class a write path routes to an
 // interaction-level FAILURE — and no other refusal is: not a constraint,
 // not invalid UTF-8, not a missing mandatory field. A TLV list where an
-// array belongs is of another type (matter.js TlvArray.ts:73-74).
+// array belongs is of another type (matter.js TlvArray.ts:80-81).
 func TestWrongTypeIsAClass(t *testing.T) {
 	t.Parallel()
 	node := func(el tlv.Element) spec.Node { return spec.Node{El: el} }

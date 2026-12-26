@@ -7,7 +7,7 @@ package core
 // harness pin (043d5633):
 // src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp
 // and src/platform/Linux/NetworkCommissioningWiFiDriver.cpp. matter.js's
-// server is a generated stub (NetworkCommissioningServer.ts at effbe2151).
+// server is a generated stub (NetworkCommissioningServer.ts at 2fc8945be).
 
 import (
 	"bytes"
@@ -153,7 +153,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 // restore of InterfaceEnabled that leaves the value as it is leaves the
 // DataVersion; one that changes it advances it once. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 and
-// :1692-1696 at effbe2151 (#noteIfChanged returns for an equal value; the
+// :1692-1696 at 2fc8945be (#noteIfChanged returns for an equal value; the
 // version advances only when the commit changed something), as the
 // Ethernet server does.
 func TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange(t *testing.T) {

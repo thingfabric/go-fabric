@@ -56,7 +56,7 @@ func probeInvoke(ctx context.Context, d Dispatcher) contract.Status {
 }
 
 // TestFabricScopedInvokeNeedsAFabric pins matter.js's check of
-// limits.fabricScoped (CommandInvokeResponse.ts:287-290 at effbe2151): a
+// limits.fabricScoped (CommandInvokeResponse.ts:293-296 at 2fc8945be): a
 // fabric-scoped command (GroupKeyManagement KeySetRead, "F A") on a session
 // without an accessing fabric answers UnsupportedAccess and never reaches
 // the server; the same command with a fabric, and a non-fabric-scoped
@@ -118,7 +118,7 @@ func TestAuthorityAtParityMatterJS(t *testing.T) {
 	// Fabric 0 without PASE is no grant: the implicit Administer is keyed
 	// on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:189-191 at
-	// effbe2151), as on the read, subscribe and dispatcher gates.
+	// 2fc8945be), as on the read, subscribe and dispatcher gates.
 	noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 	if got := probeInvoke(noFabric, &authorityProbe{}); got != contract.StatusUnsupportedAccess {
 		t.Errorf("fabric 0 without PASE and without an ACL source: %v, want a denial", got)
@@ -171,8 +171,8 @@ func TestGroupInvokeReport(t *testing.T) {
 	// control lets it reach (2, not the denied 3) with the decode status,
 	// and runs nowhere. matter.js authorises each target before
 	// #invokeCommand decodes the fields
-	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:378-395,
-	// :484-487 at effbe2151).
+	// (packages/protocol/src/action/server/CommandInvokeResponse.ts:384-401,
+	// :490-493 at 2fc8945be).
 	bad := toggle
 	bad.DecodeStatus = contract.StatusConstraintError
 	invokedBefore := len(d.invoked)

@@ -47,8 +47,8 @@ OnOff and LevelControl, and ScenesManagement when the switch is a client of
 it, but not Identify or Groups. It is the test matter.js makes of a client
 cluster to tell whether its endpoint needs a Binding server
 (`hasBindableApplicationClient`,
-`packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139` at
-`effbe2151`). A cluster the schema does not classify, a manufacturer's own
+`packages/model/src/logic/device-types/ResolvedEndpoint.ts:136-146` at
+`2fc8945be`). A cluster the schema does not classify, a manufacturer's own
 for example, is matched and not proposed.
 
 ## The state: read or image
@@ -122,7 +122,7 @@ node of — it left the fabric, or another controller of the fabric has it — i
 - **A target on the source's own node is a binding and no grant.** matter.js
   dispatches such a self-binding locally, with no session and no CASE, so
   there is no subject a grant could name (`BindingManager.ts:258`,
-  `:306-311` at `effbe2151`); go-fabric's device does the same
+  `:306-311` at `2fc8945be`); go-fabric's device does the same
   (`binding/resolve.go`). The plan writes no ACL for it and needs none in the
   state; `Evaluate` reports it `Local`. A source that sends a self-binding
   over CASE instead — connectedhomeip's `BindingManager` hands every unicast

@@ -28,7 +28,7 @@ import (
 // of its own: SessionsBehaviorTest checks the sessions' activity and
 // intervals, SubscriptionsServerTest the persisted records across
 // restarts — the record Snapshot copies (SubscriptionsServer.ts:148-158
-// at effbe2151).
+// at 2fc8945be).
 func TestSubscriptionSnapshot(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)
@@ -130,7 +130,7 @@ func TestTopologyScopeTagsLabels(t *testing.T) {
 // and queued through ObserveAsync. matter.js's node-wide counterpart is the
 // `change` observable of ChangeNotificationService
 // (packages/node/src/node/integration/ChangeNotificationService.ts:33-36 at
-// effbe2151), which names the endpoint, the behavior and the properties and
+// 2fc8945be), which names the endpoint, the behavior and the properties and
 // carries no origin.
 func TestOnAttributeChanged(t *testing.T) {
 	t.Parallel()

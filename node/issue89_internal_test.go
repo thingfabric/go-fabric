@@ -6,7 +6,7 @@ package node
 // The responders' session parameters carry the node's TCP roles (issue
 // #89): PBKDFParamResponse tag 5 and Sigma2's responderSessionParams name
 // tcpServer / tcpClient as matter.js ServerNetworkRuntime.ts:204-210 at
-// effbe2151 sets them on the SessionManager.
+// 2fc8945be sets them on the SessionManager.
 
 import (
 	"context"

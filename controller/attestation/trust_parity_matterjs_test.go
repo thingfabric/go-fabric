@@ -18,8 +18,8 @@ import (
 // TestTrustParityUnsetTrustsNoTestRoots: matter.js's
 // acceptsTestCertificates is `acceptTestCertificates ??
 // fetchTestCertificates ?? false`
-// (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// effbe2151), and DclBehavior leaves fetchTestCertificates false
+// (packages/protocol/src/dcl/DclCertificateService.ts:510-512 at
+// 2fc8945be), and DclBehavior leaves fetchTestCertificates false
 // (packages/node/src/behavior/system/dcl/DclBehavior.ts:172): left unset,
 // nothing trusts the test roots. Here an unset TrustMode yields no store
 // at all, and the one mode that accepts test certificates is the named
@@ -52,7 +52,7 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 // matter.js's validator without a DclCertificateService — the PAA, chain
 // and revocation checks are skipped with the DclServiceUnavailable warning
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts
-// :359-366 at effbe2151), and the reference node's chain then carries that
+// :359-366 at 2fc8945be), and the reference node's chain then carries that
 // warning before the test CD's finding.
 func TestTrustParityNoneIsTheValidatorWithoutDCL(t *testing.T) {
 	t.Parallel()

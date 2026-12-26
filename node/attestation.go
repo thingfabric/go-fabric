@@ -41,7 +41,7 @@ func (c *Config) resolveAttestation() (blocked, err error) {
 	}
 	// The chain must be the product's — matter.js validates the
 	// certification against the product description after the servable
-	// check (DeviceCertification.ts:75-78 at effbe2151).
+	// check (DeviceCertification.ts:75-78 at 2fc8945be).
 	if pd := c.ProductDescription; (pd.VendorID != 0 || pd.ProductID != 0) && validateProduct(chain, pd) != nil {
 		err := productMismatch{validateProduct(chain, pd)}
 		if a.BlockCommissioningOnError {

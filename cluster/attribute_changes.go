@@ -121,8 +121,8 @@ func (c *AttributeChanges) ReportFrom(ctx context.Context, origin contract.Origi
 // goes to the logger of the bridge that serves the server, which listens
 // like every other, and to slog.Default() for a server nothing serves.
 // matter.js's $Changed observers are contained and logged as well
-// (packages/node/src/behavior/internal/ClusterDerivation.ts:263-267, OnlineEvent
-// at packages/node/src/behavior/Events.ts:161-163, effbe2151).
+// (packages/node/src/behavior/internal/ClusterDerivation.ts:271-275, OnlineEvent
+// at packages/node/src/behavior/Events.ts:161-163, 2fc8945be).
 func (c *AttributeChanges) notify(ctx context.Context, origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) {
 	if len(attrIDs) == 0 {
 		return
@@ -153,7 +153,7 @@ const QuietMinimumInterval = time.Second
 // read sees it — and is not reported until the deferred report goes out:
 // matter.js broadcasts a quieter property only on its quiet emit
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:167-172,
-// :245, :256-264 at effbe2151). The throttle holds back the report, not the
+// :245, :256-264 at 2fc8945be). The throttle holds back the report, not the
 // change: matter.js
 // advances the cluster's DataVersion at the commit that changed the value,
 // a quieter property's as any other's
@@ -164,7 +164,7 @@ const QuietMinimumInterval = time.Second
 // by Report. The throttle stands in front of the wire only: the host's
 // listeners see every change at once ([AttributeChanges.ChangedFrom]), as
 // every observer of a QuietEvent itself does (Events.ts:269-296 at
-// effbe2151, the QuietObservable is only its `online` view); Report is the
+// 2fc8945be, the QuietObservable is only its `online` view); Report is the
 // wire's ([AttributeChanges.ReportFrom]).
 //
 // A last report later than the clock's now — the clock changed beneath
@@ -193,7 +193,7 @@ type Quieter struct {
 	// QuietObservable's minimumEmitInterval — ten seconds for PowerSource's
 	// BatPercentRemaining, BatTimeRemaining and BatTimeToFullCharge
 	// (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34
-	// at effbe2151). Set before the first change.
+	// at 2fc8945be). Set before the first change.
 	Interval time.Duration
 
 	// mu guards ctx, gen, lastEmit, pending and timer.

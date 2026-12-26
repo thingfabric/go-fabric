@@ -11,7 +11,7 @@ import (
 
 // maxPasscodeDraws bounds the candidates of one [RandomPasscode]: about
 // three in four are valid, so running out means a broken random source.
-// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at effbe2151
+// matter.js packages/protocol/src/session/pase/PaseClient.ts:33 at 2fc8945be
 // (MAX_PASSCODE_GENERATION_ATTEMPTS).
 const maxPasscodeDraws = 100
 
@@ -22,7 +22,7 @@ const maxPasscodeDraws = 100
 // never reduced into the range: a remainder would make the low values more
 // likely. Every passcode this module draws comes from here. Mirrors
 // matter.js packages/protocol/src/session/pase/PaseClient.ts:55-67 at
-// effbe2151 (generateRandomPasscode).
+// 2fc8945be (generateRandomPasscode).
 func RandomPasscode(r io.Reader) (uint32, error) {
 	var b [4]byte
 	for range maxPasscodeDraws {

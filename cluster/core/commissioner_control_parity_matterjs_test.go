@@ -15,7 +15,7 @@ import (
 
 // TestCommissionerControlMatchesTheGeneratedDefinition holds the
 // CommissionerControl server against matter.js
-// commissioner-control.element.ts at effbe2151 (0x0751, revision 1:
+// commissioner-control.element.ts at 2fc8945be (0x0751, revision 1:
 // SupportedDeviceCategories, RequestCommissioningApproval and
 // CommissionNode accepted, ReverseOpenCommissioningWindow generated,
 // CommissioningRequestResult emitted) — the lists connectedhomeip's

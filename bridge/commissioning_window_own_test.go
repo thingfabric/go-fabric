@@ -24,7 +24,7 @@ import (
 // sees it, WindowStatus reads WindowNotOpen; an
 // administrator's window takes its place and is not Busy for it;
 // CommissioningComplete, RevokeCommissioning and its timer close it. matter.js:
-// packages/protocol/src/protocol/DeviceCommissioner.ts:213-259 at effbe2151
+// packages/protocol/src/protocol/DeviceCommissioner.ts:213-259 at 2fc8945be
 // (#open replaces a window no administrator opened) and
 // DeviceCommissioner.ts:289-300 (the timer).
 

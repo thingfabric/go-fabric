@@ -17,7 +17,7 @@ import (
 // a session teardown left a peer of that fabric with zero live sessions,
 // so the controller rediscovers the bridge and re-establishes CASE
 // instead of showing it unresponsive. Mirrors matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at effbe2151
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:138-157 at 2fc8945be
 // (sessions.deleted → advertisementForFabric(fabric).serviceDisconnected(),
 // Advertiser.ts:69-75, which starts the "reconnect" broadcast event,
 // MdnsAdvertisement.ts:134-136; a running schedule is not reset,
@@ -27,10 +27,10 @@ import (
 // announced operational service is skipped. Index 0 — a PASE session, no
 // fabric — reaches no operational service and returns: a closed PASE
 // session's commissioning re-advertisement is
-// [Bridge.triggerCommissioningReannounce]'s (DeviceAdvertiser.ts:152-161),
+// [Bridge.triggerCommissioningReannounce]'s (DeviceAdvertiser.ts:159-168),
 // fired by the session registry's PASE close hook for the session that
 // was PASE, adopted onto a fabric or not. A terminated subscription takes
-// this path for its fabric (DeviceAdvertiser.ts:174-179; see
+// this path for its fabric (DeviceAdvertiser.ts:181-186; see
 // [Bridge.AttachSubscriptionManager]).
 //
 // The event runs on its own goroutine, because the trigger fires from
@@ -39,7 +39,7 @@ import (
 // it: Stop waits for it before the advertiser closes. No-op once the bridge
 // stopped — matter.js shuts the advertiser down before removing
 // sessions to prevent exactly this re-announce
-// (ServerNetworkRuntime.ts:450-453 at effbe2151).
+// (ServerNetworkRuntime.ts:450-453 at 2fc8945be).
 func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 	if fabricIndex == 0 {
 		return
@@ -79,8 +79,8 @@ func (b *Bridge) triggerSessionReannounce(fabricIndex datatype.FabricIndex) {
 // published: the commissioner that comes next — after a fail-safe expiry,
 // a revoked window, a commissioner that gave up — finds a fresh round
 // instead of a record announced once at the window's open. Mirrors
-// matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:152-161 at
-// effbe2151 (sessions.deleted → session.isPase →
+// matter.js packages/protocol/src/protocol/DeviceAdvertiser.ts:159-168 at
+// 2fc8945be (sessions.deleted → session.isPase →
 // #startCommissioningAdvertisement, which returns without a commissioning
 // service — after exitCommissioningMode — or while closing) and
 // FailsafeCommissioningTest.ts:106-196, :198-303: exactly one round in the

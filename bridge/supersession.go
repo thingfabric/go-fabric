@@ -25,7 +25,7 @@ import (
 // is not counted and is resent at once on newerID.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :819-834 at effbe2151 (#follow: the session changes, the subscription
+// :819-834 at 2fc8945be (#follow: the session changes, the subscription
 // joins the newer session, #sendUpdateErrorCounter = 0) and :569-577 (a failure on
 // the session it left is no error count, the update is resent at once).
 // Calling it for sessions that carry no subscription is a no-op.
@@ -104,13 +104,13 @@ func (b *Bridge) sessionLive(sessionID datatype.SessionID) bool {
 // descriptor ([SessionLookup].DescriptorFor): it takes nothing when it is a
 // PASE session, is not a CASE session either, has no fabric in 1..254, or
 // names subject node 0 — matter.js supersedes only with a CASE session of
-// the same peer (packages/protocol/src/session/SessionManager.ts:1242-1250
-// at effbe2151: !newer.isPase && newer.peerIs(older.peerAddress) &&
+// the same peer (packages/protocol/src/session/SessionManager.ts:1250-1258
+// at 2fc8945be: !newer.isPase && newer.peerIs(older.peerAddress) &&
 // hasEqualCats(newer, older)), and a PASE session the node facade adopted onto
 // a fabric keeps peer node 0. Only a newerID the lookup no longer holds passes
 // (what moves onto it is closed by [Bridge.SessionSuperseded]); one it holds
 // but does not describe has no subject and takes nothing — matter.js supersedes
-// only on a positive match (SessionManager.ts:1242-1244 at effbe2151).
+// only on a positive match (SessionManager.ts:1250-1252 at 2fc8945be).
 func (b *Bridge) supersedingSubjectMatches(m *subscription.Manager, olderID, newerID datatype.SessionID) bool {
 	if !b.sessionLive(newerID) {
 		return true
@@ -182,7 +182,7 @@ func (b *Bridge) supersededTarget(target subTarget, newerID datatype.SessionID) 
 // neither the bridge's count nor the subscription's — and the subscription
 // engine resends it at once on the session sub reports on now
 // ([subscription.Subscription.RequeueAbortedAttributes]). Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:569-577 at effbe2151
+// packages/node/src/node/server/ServerSubscription.ts:569-577 at 2fc8945be
 // (#requeueUpdate, #sendNextUpdateImmediately, no #sendUpdateErrorCounter).
 func (b *Bridge) requeueLeftSession(sub *subscription.Subscription, owed *owedReport, op string, err error) {
 	if b.logger != nil {

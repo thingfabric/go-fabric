@@ -9,7 +9,7 @@ import (
 )
 
 // TestDatatypeWidthParityMatterJS holds each identifier type to the width of
-// its matter.js TLV schema at effbe2151 (packages/types/src/datatype): a wider
+// its matter.js TLV schema at 2fc8945be (packages/types/src/datatype): a wider
 // Go type would accept a value matter.js cannot put on the wire, a narrower
 // one would truncate one it can.
 func TestDatatypeWidthParityMatterJS(t *testing.T) {
@@ -46,7 +46,7 @@ func TestDatatypeWidthParityMatterJS(t *testing.T) {
 }
 
 // TestDatatypeSpecialValuesParityMatterJS holds the constants of the
-// identifier types to the values matter.js names at effbe2151.
+// identifier types to the values matter.js names at 2fc8945be.
 func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -71,7 +71,7 @@ func TestDatatypeSpecialValuesParityMatterJS(t *testing.T) {
 }
 
 // TestDatatypeBoundsParityMatterJS holds the predicates to the ranges matter.js
-// checks at effbe2151, at both edges of each range.
+// checks at 2fc8945be, at both edges of each range.
 func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {

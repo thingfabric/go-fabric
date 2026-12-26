@@ -28,7 +28,7 @@ import (
 
 // TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies that
 // AddNOC rejects a NOC minted over a key other than the pending CSR key
-// with NodeOperationalCertStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:623-625 at effbe2151
+// with NodeOperationalCertStatusInvalidPublicKey. Mirrors matter.js Fabric.ts:623-625 at 2fc8945be
 // (PublicKeyError → InvalidPublicKey) and chip FabricTable.cpp:890
 // `existingOpKey->Pubkey().Matches(nocPubKey)`.
 func TestAddNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
@@ -121,7 +121,7 @@ func TestAddNOC_SameFabricIDAndRootTwiceRejectedAsFabricConflict(t *testing.T) {
 // FailsafeContext.ts:220-226 buildUpdatedFabric → Fabric.ts:588-590
 // updateOperationalCert, which verifies the NOC against the fabric's own
 // root (#verifyOperationalCert, :607-636), the error mapped to InvalidNoc
-// (OperationalCredentialsServer.ts:185-194), all at effbe2151; and chip
+// (OperationalCredentialsServer.ts:185-194), all at 2fc8945be; and chip
 // FabricTable.cpp:854-882 at 043d5633.
 func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 	t.Parallel()
@@ -157,7 +157,7 @@ func TestUpdateNOC_SignedByDifferentRootRejectedAsInvalidNOC(t *testing.T) {
 // TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey verifies
 // that UpdateNOC rejects a NOC minted over a key other than the pending
 // IsForUpdateNOC CSR key, even when correctly signed by the fabric's
-// real root. Mirrors matter.js Fabric.ts:623-625 at effbe2151
+// real root. Mirrors matter.js Fabric.ts:623-625 at 2fc8945be
 // (#verifyOperationalCert, PublicKeyError) and chip FabricTable.cpp:890, :900
 // at 043d5633.
 func TestUpdateNOC_MintedOverWrongKeyRejectedAsInvalidPublicKey(t *testing.T) {
@@ -244,7 +244,7 @@ func TestUpdateNOC_DifferentFabricIDRejectedAsInvalidNOC(t *testing.T) {
 // and (b) fires onFabricWithdraw with the OLD (CompressedID, NodeID) so
 // the stale mDNS operational instance is retracted. Mirrors matter.js
 // Fabric.ts:611-614, :645 (nodeId lifted from the new NOC) +
-// DeviceAdvertiser.ts:80-107 at effbe2151 (close the fabric's advertisement
+// DeviceAdvertiser.ts:87-114 at 2fc8945be (close the fabric's advertisement
 // when nodeId changed, then re-advertise).
 func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 	t.Parallel()
@@ -319,7 +319,7 @@ func TestUpdateNOC_NewNodeIDUpdatesStoreAndFiresWithdraw(t *testing.T) {
 // TestRemoveFabric_WithdrawsTheRemovedFabricOnly verifies that
 // RemoveFabric fires onFabricWithdraw once, with the removed fabric's
 // (CompressedID, NodeID). Mirrors matter.js
-// DeviceAdvertiser.ts:109-111 at effbe2151 (fabrics.events.deleting →
+// DeviceAdvertiser.ts:116-118 at 2fc8945be (fabrics.events.deleting →
 // Advertisement.cancelAll of that fabric's operational advertisements;
 // no reannounce of the remaining set).
 func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
@@ -375,7 +375,7 @@ func TestRemoveFabric_WithdrawsTheRemovedFabricOnly(t *testing.T) {
 // OperationalCredentialsServer.addNoc / updateNoc: once AddNOC succeeded
 // in a fail-safe context, a further AddNOC or UpdateNOC in it fails with
 // the IM status ConstraintError: updateNoc's first check
-// (OperationalCredentialsServer.ts:324-329 at effbe2151), addNoc's first
+// (OperationalCredentialsServer.ts:324-329 at 2fc8945be), addNoc's first
 // after the AdminVendorId (:218-232). TC-OPCREDS-3.1 step 25.
 func TestAddNOC_SecondInSameFailSafeIsConstraintError(t *testing.T) {
 	t.Parallel()

@@ -44,17 +44,17 @@ type Owner struct {
 	// at best effort and returns; it must not change the session table.
 	//
 	// matter.js: the gracefulClose event of
-	// packages/protocol/src/session/NodeSession.ts:490-496, which
+	// packages/protocol/src/session/NodeSession.ts:497-503, which
 	// packages/protocol/src/protocol/ExchangeManager.ts:767 answers with the
-	// message, both at effbe2151.
+	// message, both at 2fc8945be.
 	SendCloseSession func(sessionID datatype.SessionID, sess *channel.Session)
 	// PASEClosed is told each closed session that was established via PASE,
 	// after the [Manager.OnSessionClose] observers. A session
 	// [Manager.AdoptFabricIndex] put onto a fabric still counts as one. The
 	// bridge announces the commissionable node again on it, as matter.js does
 	// when a PASE session is deleted
-	// (packages/protocol/src/protocol/DeviceAdvertiser.ts:152-161 at
-	// effbe2151).
+	// (packages/protocol/src/protocol/DeviceAdvertiser.ts:159-168 at
+	// 2fc8945be).
 	PASEClosed func(sessionID datatype.SessionID)
 	// Reannounce is told a fabric whose operational service is to be announced
 	// again, because a close left one of its peers without a session: the peer
@@ -62,8 +62,8 @@ type Owner struct {
 	// peer, with index 0 for a PASE session. The stop of the node, the removal
 	// of a fabric and the per-peer cap call nothing. It should not block.
 	//
-	// matter.js: packages/protocol/src/protocol/DeviceAdvertiser.ts:131-150 at
-	// effbe2151, for each deleted session of an established one.
+	// matter.js: packages/protocol/src/protocol/DeviceAdvertiser.ts:138-157 at
+	// 2fc8945be, for each deleted session of an established one.
 	Reannounce func(fabricIndex datatype.FabricIndex)
 	// KeepsIdle is asked by the idle reaper ([Manager.StartReaper]) before it
 	// closes an idle session: true spares it for this sweep. The bridge spares
@@ -231,8 +231,8 @@ func (m *Manager) OnSessionEvicted(fn func(sessionID datatype.SessionID, cause E
 // it holds a lock fn takes, and an fn that blocks holds up every
 // establishment.
 //
-// matter.js: packages/protocol/src/session/SessionManager.ts:750-769 and
-// :1233-1250 at effbe2151; connectedhomeip:
+// matter.js: packages/protocol/src/session/SessionManager.ts:758-777 and
+// :1241-1258 at 2fc8945be; connectedhomeip:
 // src/transport/SecureSessionTable.h:100-120 at 043d5633. One that panics is
 // logged, and the others still run. A nil fn registers nothing.
 func (m *Manager) OnSessionSuperseded(fn func(olderID, newerID datatype.SessionID)) (stop func()) {

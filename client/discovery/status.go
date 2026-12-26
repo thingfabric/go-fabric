@@ -17,7 +17,7 @@ import (
 // outstanding, it resolves the service actively ([Service.Resolve]) until
 // the service is reachable again with no attempt outstanding. It is
 // matter.js IpServiceStatus
-// (packages/general/src/net/dns-sd/IpServiceStatus.ts:23-205 at effbe2151);
+// (packages/general/src/net/dns-sd/IpServiceStatus.ts:23-205 at 2fc8945be);
 // [Service.Reachable] is its isReachable flag.
 type Status struct {
 	s *Service
@@ -200,7 +200,7 @@ func (s *Service) maybeStartResolving() {
 // (BD-Matter-IpServiceStatus-RestartInCleanup). A resolution that ended on its
 // own (an address appeared) starts nothing here: the next one starts from
 // Connecting or the reachable-to-unreachable change (issue #623). Mirrors
-// matter.js IpServiceStatus.ts:177-185 at effbe2151 (the resolution's .finally
+// matter.js IpServiceStatus.ts:177-185 at 2fc8945be (the resolution's .finally
 // clears #resolveAbort and #resolving and starts nothing; starts come from
 // connecting() :149 and the isReachable setter :88).
 func (s *Service) resolved(err error) {

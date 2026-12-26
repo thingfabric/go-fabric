@@ -24,7 +24,7 @@ import (
 // proves with the fabric's operational key that this node is on the fabric.
 // Both follow matter.js
 // packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:478-524
-// at effbe2151; what is signed is secure/attestation's.
+// at 2fc8945be; what is signed is secure/attestation's.
 
 // vidStatementSize is the length of a VID Verification Statement.
 const vidStatementSize = 85
@@ -39,7 +39,7 @@ const vidStatementSize = 85
 // The DataVersion advances when a value moved. The fabric is reported as
 // changed for every request that was stored: matter.js writes the fabric
 // again and announces that, whatever it held
-// (packages/protocol/src/fabric/Fabric.ts:245 at effbe2151).
+// (packages/protocol/src/fabric/Fabric.ts:245 at 2fc8945be).
 func (o *OperationalCredentials) handleSetVidVerificationStatement(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[opcredsdef.SetVidVerificationStatementRequest](fields)
 	if !ok {
@@ -128,7 +128,7 @@ func (o *OperationalCredentials) handleSignVidVerificationRequest(ctx context.Co
 	switch {
 	case errors.Is(err, store.ErrFabricNotFound):
 		// ConstraintError only for a fabric that does not exist: matter.js
-		// OperationalCredentialsServer.ts:485-488 at effbe2151
+		// OperationalCredentialsServer.ts:485-488 at 2fc8945be
 		// (!fabrics.has(fabricIndex)); chip FabricTable.cpp:2228-2229 and
 		// OperationalCredentialsCluster.cpp:922-925 at 043d5633.
 		return nil, spec.Errorf(contract.StatusConstraintError, "core: SignVIDVerificationRequest: fabric %d does not exist", req.FabricIndex)
@@ -187,7 +187,7 @@ func InvokeAttestationChallengeFromContext(ctx context.Context) []byte {
 // and nothing else: packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:114
 // and :149 (`certification.sign(session, …)`), :492
 // (`this.context.session.attestationChallengeKey`),
-// packages/protocol/src/certificate/DeviceCertification.ts:149 at effbe2151;
+// packages/protocol/src/certificate/DeviceCertification.ts:149 at 2fc8945be;
 // each of the three refuses a context without a secure session first
 // (`NodeSession.assert`, OperationalCredentialsServer.ts:106, :127, :483).
 // A request whose context names no challenge answers FAILURE: a challenge

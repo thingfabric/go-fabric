@@ -623,7 +623,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 // declares CanConsent, and it waits 250 ms after an announcement instead
 // of matter.js's random 1-600 s — the matter.js cert requestor's wait
 // (OtaRequestorTestInstance.ts:65, :330-335) and its canConsent: true
-// (:337-340), at effbe2151.
+// (:337-340), at 2fc8945be.
 func otaConfig(applier *otaApplier) *node.OTAConfig {
 	ota := &node.OTAConfig{Dir: applier.dir, Applier: applier}
 	if applier.harness {

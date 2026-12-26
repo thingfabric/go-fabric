@@ -254,7 +254,7 @@ func TestQueryUpdatesReturnsTheProductFailures(t *testing.T) {
 
 // TestManagerNodeDeleted: a node that left the registry is forgotten at
 // once — its consent and its queued update go, the update without an event
-// (#forgetPeer, SoftwareUpdateManager.ts:312-342 at effbe2151; the
+// (#forgetPeer, SoftwareUpdateManager.ts:312-342 at 2fc8945be; the
 // contract :2319-2324), and nothing of it stays for a later node at the
 // same address; another node keeps its state.
 func TestManagerNodeDeleted(t *testing.T) {

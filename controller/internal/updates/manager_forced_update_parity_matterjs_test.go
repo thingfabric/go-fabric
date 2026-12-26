@@ -19,9 +19,9 @@ import (
 )
 
 // Consents given and removed, forced updates and the turn of the next node:
-// OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) over
+// OtaTest (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) over
 // forceUpdate, addUpdateConsent and removeConsent
-// (SoftwareUpdateManager.ts:1482-1723 at effbe2151).
+// (SoftwareUpdateManager.ts:1482-1723 at 2fc8945be).
 
 // secondPeer is a second node with an OTA requestor, of testPeer's product.
 var secondPeer = exchange.PeerAddress{FabricIndex: testPeer.FabricIndex, NodeID: 0x22}
@@ -367,7 +367,7 @@ func TestManagerForcedUpdateAnnouncesParity(t *testing.T) {
 // TestManagerNodeGoneParity: what the manager holds about a node goes with
 // the node, without updateDone or updateFailed, and the queue goes on
 // (#forgetPeer, #dequeueIfGone; SoftwareUpdateManager.ts:312-342, :1342-1353
-// at effbe2151). The consent's removal is reported as UpdateConsentChanged,
+// at 2fc8945be). The consent's removal is reported as UpdateConsentChanged,
 // which matter.js does not have.
 func TestManagerNodeGoneParity(t *testing.T) {
 	t.Parallel()

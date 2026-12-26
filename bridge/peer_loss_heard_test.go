@@ -122,11 +122,11 @@ func (r *heardRig) requireFailed(t *testing.T) {
 
 // TestInitiatedExchangePeerLossDeclarationParity ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:106-124 at
-// effbe2151 ("peer loss declaration" / "send()") by meaning onto an exchange
+// 2fc8945be ("peer loss declaration" / "send()") by meaning onto an exchange
 // this node opened (the OTA requestor's, ota_provider_link.go): a message
 // given up reports the peer lost — every session with it force-closed —
 // only when the exchange never heard from the peer. Mirrors matter.js
-// MessageExchange.ts:674-681 at effbe2151 (#reportsPeerLoss: only while
+// MessageExchange.ts:674-681 at 2fc8945be (#reportsPeerLoss: only while
 // #messageReceivedCounter === 0) and :490 (the counter counts every message
 // handed to the exchange, a standalone acknowledgement as much as any).
 func TestInitiatedExchangePeerLossDeclarationParity(t *testing.T) {

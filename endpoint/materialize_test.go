@@ -166,7 +166,7 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js's BridgedNode has revision 3 (DeviceTypeList default,
-	// bridged-node.element.ts:20 at effbe2151); the generated schema lookup
+	// bridged-node.element.ts:20 at 2fc8945be); the generated schema lookup
 	// must match.
 	got := deviceTypeRevision(matterDeviceTypeBridgedNode)
 	if got == 1 {
@@ -183,7 +183,7 @@ func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 // TestClusterServersBridgedNodeHostTypeListedOnce verifies that a bridged
 // endpoint whose host device type is BridgedNode itself lists BridgedNode
 // once in its Descriptor's DeviceTypeList — the Descriptor keeps the first
-// entry of a device type (matter.js DescriptorServer.ts:104-108 at effbe2151,
+// entry of a device type (matter.js DescriptorServer.ts:104-108 at 2fc8945be,
 // `existingDeviceType.deviceType === newDeviceType.deviceType`).
 func TestClusterServersBridgedNodeHostTypeListedOnce(t *testing.T) {
 	t.Parallel()

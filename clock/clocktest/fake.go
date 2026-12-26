@@ -38,7 +38,7 @@ type Fake struct {
 	// [Fake.Monotonic] measures from start; wall is the wall-clock
 	// offset [Fake.StepWall] accumulates, which [Fake.Now] adds and
 	// nothing else sees (MockTime's monotonicMs and wallClockOffsetMs,
-	// packages/testing/src/mocks/time.ts:456-478 at effbe2151).
+	// packages/testing/src/mocks/time.ts:456-478 at 2fc8945be).
 	now     time.Time
 	start   time.Time
 	wall    time.Duration
@@ -96,7 +96,7 @@ func (f *Fake) Set(t time.Time) {
 
 // StepWall tests code against a corrected system time: [Fake.Now] jumps by d,
 // while no timer comes earlier or later for it (MockTime.stepWallClock,
-// packages/testing/src/mocks/time.ts:472-478 at effbe2151).
+// packages/testing/src/mocks/time.ts:472-478 at 2fc8945be).
 func (f *Fake) StepWall(d time.Duration) {
 	f.mu.Lock()
 	f.wall += d

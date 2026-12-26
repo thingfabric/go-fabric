@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/ClientInteractionInvokeTest.ts at
-// effbe2151: the controller's single-command invoke on the wire (no
+// 2fc8945be: the controller's single-command invoke on the wire (no
 // commandRef, abort before and during the exchange, suppressResponse, no
 // DelayReportData, a response without InteractionModelRevision) and the
 // origin of its error statuses.
@@ -248,7 +248,7 @@ func TestClientInteractionInvokeCommandRefWireHandling(t *testing.T) {
 
 // TestClientInteractionInvokeLargeMessageInference ports the inference case
 // ("does not mutate the caller's request when inferring largeMessage",
-// ClientInteractionInvokeTest.ts:673-704 at effbe2151): an invoke of
+// ClientInteractionInvokeTest.ts:673-704 at 2fc8945be): an invoke of
 // WebRtcTransportProvider.ProvideOffer, a command with the "L" quality,
 // infers LargeMessage on a copy (ClientInteraction.ts:726-729) — the
 // caller's options keep their nil. The session-bound rig ignores the
@@ -291,7 +291,7 @@ func TestClientInteractionInvokeDelayReportData(t *testing.T) {
 }
 
 // TestClientInteractionRequestFlags ports the "ClientInteraction request
-// flags" group of ClientInteractionInvokeTest.ts:847-917 at effbe2151
+// flags" group of ClientInteractionInvokeTest.ts:847-917 at 2fc8945be
 // (matter.js #5069): with OmitFalseFlags an Invoke goes without its false
 // SuppressResponse and TimedRequest and a Write without its false
 // TimedRequest (the Go write never carries a false SuppressResponse);

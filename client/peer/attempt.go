@@ -221,7 +221,7 @@ func (c *connection) attemptOnce(att *attempt, schedule *initialContactSchedule,
 // address a session proved to be the node's (Peer.provenAddress,
 // Peer.holdBusy). matter.js holds the connection process for a Busy from
 // any address
-// (packages/protocol/src/peer/PeerConnection.ts:536-545 at effbe2151;
+// (packages/protocol/src/peer/PeerConnection.ts:536-545 at 2fc8945be;
 // notes/parity/by_design.md, BD-Matter-PeerBusyDeadline).
 func (c *connection) holdBusyAt(att *attempt, err error) {
 	busy, ok := busyDelayOf(err)
@@ -450,7 +450,7 @@ func advancesOnFailure(err error, category failure) bool {
 // A deviation from matter.js, which starts the next address
 // delayBeforeNextAddress after the previous attempt started, whatever
 // became of it: its scheduler waits out the rest of the delay
-// (packages/protocol/src/peer/PeerConnection.ts:244-264 at effbe2151), and
+// (packages/protocol/src/peer/PeerConnection.ts:244-264 at 2fc8945be), and
 // begins it anew only when the fallback is retired
 // (packages/protocol/src/peer/PeerConnection.ts:308-311). connectedhomeip moves to the
 // next resolved address at once when CASE fails with a timeout or busy
@@ -496,7 +496,7 @@ const (
 // NoSharedTrustRoots status whose resumption record could be deleted retries
 // at once, for a full handshake may do; deleteRecord runs for no other. The
 // pauses are matter.js's
-// (packages/protocol/src/peer/PeerConnection.ts:742-765 at effbe2151).
+// (packages/protocol/src/peer/PeerConnection.ts:742-765 at 2fc8945be).
 func classifyError(err error, timing Timing, rand func() float64, deleteRecord func() bool) (delay time.Duration, hasDelay bool, category failure) {
 	var sre *exchange.StatusReportError
 	switch {

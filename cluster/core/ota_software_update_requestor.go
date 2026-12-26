@@ -44,7 +44,7 @@ import (
 //
 // A port of matter.js packages/node/src/behaviors/
 // ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts at
-// effbe2151, rule for rule; each method names the lines it transcribes.
+// 2fc8945be, rule for rule; each method names the lines it transcribes.
 // ota_requestor_query.go holds the query, download and apply half. Where the Go
 // surface differs:
 //
@@ -81,7 +81,7 @@ type OTASoftwareUpdateRequestor struct {
 	// nothing and the stores land in the order the writes commit (matter.js
 	// holds the datasource across a write's change and the commit's
 	// comparison, packages/node/src/behavior/state/managed/
-	// Datasource.ts:1554-1559 and :1662-1673 at effbe2151). It is taken
+	// Datasource.ts:1554-1559 and :1662-1673 at 2fc8945be). It is taken
 	// before mu, never under it, and the store is called under it.
 	writeMu sync.Mutex
 	// mu guards the emitter, the endpoint, the attribute state, the
@@ -197,7 +197,7 @@ type OTARequestorConfig struct {
 	// [bdx.DefaultMaxTransferSize], 102,400,000 bytes; a negative value
 	// fails the constructor.
 	// Mirrors matter.js
-	// packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1435-1441 (at effbe2151)
+	// packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1435-1441 (at 2fc8945be)
 	// (maxDownloadSize), its validation :176-181.
 	MaxDownloadSize int64
 	// HTTPSIdleTimeout is how long an HTTPS download may receive nothing —
@@ -218,7 +218,7 @@ type OTARequestorConfig struct {
 	// AnnouncedUpdateQueryDelay is the wait after an announcement other than a
 	// simple one; 0 is a random 1-600 s, which spreads the queries of many nodes that
 	// hear the same announcement. In matter.js only an unset delay is random and 0
-	// asks at once (OtaSoftwareUpdateRequestorServer.ts:419 at effbe2151); a wait of a
+	// asks at once (OtaSoftwareUpdateRequestorServer.ts:419 at 2fc8945be); a wait of a
 	// nanosecond does so here (BD-Matter-OTARequestor-AnnouncedDelayZero).
 	AnnouncedUpdateQueryDelay time.Duration
 	// TimeSource is the requestor's clock; nil is [clock.System].
@@ -346,7 +346,7 @@ const (
 // [OTARequestorConfig].MaxDownloadSize: [bdx.DefaultMaxTransferSize],
 // 102,400,000 bytes, as matter.js's requestor defaults it to
 // BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE
-// (OtaSoftwareUpdateRequestorServer.ts:1441 at effbe2151).
+// (OtaSoftwareUpdateRequestorServer.ts:1441 at 2fc8945be).
 const defaultOtaMaxDownloadSize = bdx.DefaultMaxTransferSize
 
 // defaultOtaHTTPSIdleTimeout bounds the stall of an HTTPS download, which
@@ -430,7 +430,7 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous}
 	} else if !slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolBdxSynchronous) {
 		// matter.js's query carries BDX synchronous by default
-		// (OtaSoftwareUpdateRequestorServer.ts:1411-1416 at effbe2151).
+		// (OtaSoftwareUpdateRequestorServer.ts:1411-1416 at 2fc8945be).
 		return nil, errors.New("core: OTA requestor TransferProtocols must include otasoftwareupdateprovider.DownloadProtocolBdxSynchronous")
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
@@ -623,7 +623,7 @@ func (r *OTASoftwareUpdateRequestor) MatterWrite(ctx context.Context, attrID dat
 	// reported and nothing scheduled — matter.js reacts to
 	// defaultOtaProviders$Changed (OtaSoftwareUpdateRequestorServer.ts:197),
 	// which a commit emits only for a changed value (Datasource.ts:1692-1708
-	// at effbe2151, #noteIfChanged).
+	// at 2fc8945be, #noteIfChanged).
 	if slices.Equal(held, entries) {
 		r.writeMu.Unlock()
 		return nil, nil
@@ -709,7 +709,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 	// after the query because the announcement's state change
 	// (#addActiveOtaProvider) waits for the transaction the running query
 	// holds (OtaSoftwareUpdateRequestorServer.ts:385-429, :577-591 at
-	// effbe2151; OtaTest.ts:716); the Go requestor answers the
+	// 2fc8945be; OtaTest.ts:716); the Go requestor answers the
 	// command at once and defers the handling, rather than holding the
 	// answer for as long as a query runs.
 	r.mu.Lock()
@@ -726,7 +726,7 @@ func (r *OTASoftwareUpdateRequestor) MatterInvoke(ctx context.Context, cmdID dat
 // otaActiveProvidersPerFabric is the share of the active provider list one
 // fabric's announcements hold, and of the announcements deferred behind a
 // query. matter.js bounds the list nowhere (#addActiveOtaProvider pushes,
-// OtaSoftwareUpdateRequestorServer.ts:432-447 at effbe2151) and handles an
+// OtaSoftwareUpdateRequestorServer.ts:432-447 at 2fc8945be) and handles an
 // announcement inline (:385-429); one fabric's Administer subject could
 // grow the list —
 // and the state stored with each announcement — for every fabric. The
@@ -1183,7 +1183,7 @@ func (r *OTASoftwareUpdateRequestor) goRun(fn func(ctx context.Context)) {
 // requestor's [OTASoftwareUpdateRequestor.Start] reports as applied
 // (VersionApplied). Mirrors the condition of matter.js
 // OtaSoftwareUpdateRequestorServer.ts #handlePreviousUpdateOnStart
-// (:264-292 at effbe2151, newSoftwareVersion equal to the running
+// (:264-292 at 2fc8945be, newSoftwareVersion equal to the running
 // softwareVersion). A node reads it before the requestor starts, to state
 // GeneralDiagnostics BootReason SoftwareUpdateCompleted for the start the
 // update brought about. No record is false.

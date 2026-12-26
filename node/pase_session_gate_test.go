@@ -20,7 +20,7 @@ import (
 // While a PASE session exists that is not closing, the node accepts no new
 // PASE exchange: matter.js ignores it ("Pairing already in progress (PASE
 // session exists), ignoring new exchange",
-// packages/protocol/src/session/pase/PaseServer.ts:86-88 at effbe2151), and
+// packages/protocol/src/session/pase/PaseServer.ts:86-88 at 2fc8945be), and
 // connectedhomeip stops listening for PBKDFParamRequest once the PASE
 // session is established (src/app/server/CommissioningWindowManager.cpp:263
 // and :603-613 at 043d5633). A second PBKDFParamRequest earns no

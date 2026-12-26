@@ -255,9 +255,9 @@ func TestDeclaredRampBesideTransitions(t *testing.T) {
 // TestDeclaredRampWithoutOnOffFeature: a Ramp without the OO feature
 // beside an OnOff cluster still gates and couples: matter.js asks for the
 // OnOff server's presence, not for the feature, both for the options gate
-// (#optionsAllowExecution, LevelControlServer.ts:861-863 at effbe2151) and
+// (#optionsAllowExecution, LevelControlServer.ts:861-863 at 2fc8945be) and
 // for the coupling (#couplesOnOff, LevelControlServer.ts:833-835 at
-// effbe2151). With OnOff off,
+// 2fc8945be). With OnOff off,
 // MoveToLevel is ignored, and MoveToLevelWithOnOff switches OnOff on and
 // ramps.
 func TestDeclaredRampWithoutOnOffFeature(t *testing.T) {

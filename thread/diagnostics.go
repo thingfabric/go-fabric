@@ -5,7 +5,7 @@ package thread
 
 // The diagnostics of a Thread node, after matter.js
 // packages/thread-br-client/src/diagnostic/DiagnosticResponse.ts and the
-// record types of packages/thread-br-client/src/tlv/diag/ at effbe2151.
+// record types of packages/thread-br-client/src/tlv/diag/ at 2fc8945be.
 // Only the records a border router's REST surface carries and the
 // ThreadNetworkDiagnostics server reads are here; their MeshCoP TLV codecs
 // (the decode/encode functions of tlv/diag/) are not, since MeshCoP stays

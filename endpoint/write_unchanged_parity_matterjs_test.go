@@ -26,7 +26,7 @@ import (
 // report; a write that changes a value advances it. matter.js
 // advances a datasource's version only for a commit that changed a value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151, advanceVersion) and holds an equal value — a list deep-equal
+// 2fc8945be, advanceVersion) and holds an equal value — a list deep-equal
 // to the one held included — as no change (isDeepEqual, Datasource.ts:1695).
 // A list ADD always changes the list. A host server that names the written
 // attribute on every write, as one that cannot tell a change does

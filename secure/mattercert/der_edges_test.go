@@ -141,13 +141,13 @@ func (p derParts) extensionsByOID(t *testing.T) map[string][]byte {
 
 // Every malformed part of a DER certificate is refused as ErrMalformed
 // (or ErrUnsupportedAlgorithm for an algorithm this module does not
-// speak) — parseAsn1Certificate (Certificate.ts:667-837 at effbe2151)
-// throws on the malformed structures (the root :681-685, the
-// TBSCertificate :692-694, the version :700-704, the signature algorithm
-// :713-720, the validity :733-735, the public key :745-753 and :769-775,
-// the extensions :787-789 and parseExtensions :446-447, :488-489,
+// speak) — parseAsn1Certificate (Certificate.ts:645-815 at 2fc8945be)
+// throws on the malformed structures (the root :659-663, the
+// TBSCertificate :670-672, the version :678-682, the signature algorithm
+// :691-698, the validity :711-713, the public key :723-731 and :747-753,
+// the extensions :765-767 and parseExtensions :446-447, :488-489,
 // :591-592); a signature algorithm or a curve it does not know it reads as
-// 0 (:725, :777-778), which this module refuses.
+// 0 (:703, :755-756), which this module refuses.
 func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	t.Parallel()
 	rcac := certificatesExternalDER(t, "RCAC")
@@ -185,7 +185,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 	}{
 		{"trailing byte", append(slices.Clone(rcac), 0), "not a DER certificate", ErrMalformed},
 		// The version [0] holds an INTEGER with content (matter.js
-		// Certificate.ts:698-706, derUnsignedInteger :399-406 at effbe2151).
+		// Certificate.ts:676-684, derUnsignedInteger :399-406 at 2fc8945be).
 		{"version not an INTEGER", withVersion(derRaw(t, asn1.ClassUniversal, asn1.TagOctetString, false, []byte{2})), "invalid certificate version structure", ErrMalformed},
 		{"version empty", withVersion(nil), "invalid certificate version structure", ErrMalformed},
 		{"version an INTEGER without content", withVersion([]byte{0x02, 0x00}), "INTEGER without content", ErrMalformed},
@@ -217,7 +217,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"subject key id unreadable", p.with(6, exts(derExt(t, kindOf(extTagSubjectKeyID).oid, []byte{0xff}))).cert(t), "subject-key-id: ", ErrMalformed},
 		{"authority key id unreadable", p.with(6, exts(derExt(t, kindOf(extTagAuthorityKeyID).oid, []byte{0xff}))).cert(t), "authority-key-id: ", ErrMalformed},
 		// The critical flag of any extension holds one content byte
-		// (Certificate.ts:391-397, :460-463 at effbe2151).
+		// (Certificate.ts:391-397, :460-463 at 2fc8945be).
 		{"critical flag without content", p.with(6, exts(criticalExt(kindOf(extTagKeyUsage).oid))).cert(t), "critical flag", ErrMalformed},
 		{"critical flag of two bytes", p.with(6, exts(criticalExt(kindOf(extTagKeyUsage).oid, 0xff, 0xff))).cert(t), "critical flag", ErrMalformed},
 		{"critical flag of two bytes on an extension not read", p.with(6, exts(append([][]byte{criticalExt(asn1.ObjectIdentifier{2, 5, 29, 99}, 0xff, 0xff)}, slices.Collect(maps.Values(p.extensionsByOID(t)))...)...)).cert(t), "critical flag", ErrMalformed},
@@ -236,7 +236,7 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"signature r of 300 bits", derSeq(t, p.tbs(t), p.alg, derSigValue(t, new(big.Int).Lsh(big.NewInt(1), 300), one)), "longer than 32 bytes", ErrMalformed},
 		// Values the TLV form cannot carry: pathLen is a TlvUInt8, the
 		// validity times TlvUInt32 (operational.ts:42, :138-139 at
-		// effbe2151).
+		// 2fc8945be).
 		{"pathLen 256", p.with(6, exts(derExt(t, kindOf(extTagBasicConstraints).oid, derSeq(t, derMust(t, true), derMust(t, 256))))).cert(t), "pathLenConstraint 256", ErrMalformed},
 		{"notAfter beyond 32 bits", p.with(3, derSeq(t, derUTC(t, "210101000000Z"), derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("22000101000000Z")))).cert(t), "exceeds 32 bits", ErrMalformed},
 		{"notBefore beyond 32 bits", p.with(3, derSeq(t, derRaw(t, asn1.ClassUniversal, asn1.TagGeneralizedTime, false, []byte("21370101000000Z")), derUTC(t, "301230000000Z"))).cert(t), "exceeds 32 bits", ErrMalformed},
@@ -268,8 +268,8 @@ func derSigValue(t *testing.T, r, s *big.Int) []byte {
 
 // The signature's r and s are read as matter.js reads them: the
 // INTEGER's content bytes, 32 of them, 33 with a leading zero, fewer
-// padded to 32 (EcdsaSignature.ts:28-29, DerCodec.ts:303-318 at
-// effbe2151) — so a negative INTEGER is its two's-complement bytes, not
+// padded to 32 (EcdsaSignature.ts:28-29, DerCodec.ts:338-353 at
+// 2fc8945be) — so a negative INTEGER is its two's-complement bytes, not
 // its magnitude.
 func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 	t.Parallel()
@@ -301,7 +301,7 @@ func TestDecodeDERReadsSignatureIntegersAsTheirBytes(t *testing.T) {
 
 // The basic-constraints pathLenConstraint is read as matter.js reads it:
 // the INTEGER's content bytes as an unsigned number (derUnsignedInteger,
-// Certificate.ts:400-406, called at :505-509 at effbe2151) — so a negative
+// Certificate.ts:400-406, called at :505-509 at 2fc8945be) — so a negative
 // INTEGER is its two's-complement bytes, never "absent" — and a value
 // that does not fit the TLV form's TlvUInt8 is refused.
 func TestDecodeDERReadsPathLenAsItsBytes(t *testing.T) {
@@ -415,7 +415,7 @@ func TestDecodeDERSkipsForeignExtensionsAndReadsEveryKeyPurpose(t *testing.T) {
 // derDN refuses a Matter id that is not hex, skips an attribute it cannot
 // read or does not know, and reads a domainComponent and a
 // PrintableString under their tags — parseSubjectOrIssuer
-// (Certificate.ts:302-382 at effbe2151).
+// (Certificate.ts:302-382 at 2fc8945be).
 func TestDERDistinguishedNameEdges(t *testing.T) {
 	t.Parallel()
 	attr := func(oid asn1.ObjectIdentifier, tag int, value string) []byte {
@@ -431,7 +431,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	// The Matter ids are exactly 16 uppercase hex digits, a CAT exactly 8
 	// with a version other than 0 — parseMatterRdnHex and
 	// CaseAuthenticatedTag.isValid (Certificate.ts:242-249, :331-339,
-	// :354-358 at effbe2151).
+	// :354-358 at 2fc8945be).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
 		for _, v := range []string{"zz", "ab", "AB", "00000000000000ab", "000000000000000AB", "0x000000000000AB", "+00000000000000A"} {
 			if _, err := derDN(name(attr(oid, asn1.TagUTF8String, v))); err == nil || !errors.Is(err, ErrMalformed) || !strings.Contains(err.Error(), "expected exactly 16 uppercase hexadecimal digits") {
@@ -473,7 +473,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 	}
 	// A repeated single-valued Matter attribute is refused in DER as in
 	// TLV (matter.js Certificate.ts parseSubjectOrIssuer, "more than once"
-	// — OperationalCertificateVerifyTest.ts:1014-1019 at effbe2151); a
+	// — OperationalCertificateVerifyTest.ts:1014-1019 at 2fc8945be); a
 	// repeated standard attribute is kept, every value in order
 	// (DistinguishedNameTest.ts:203-237).
 	for _, oid := range []asn1.ObjectIdentifier{oidMatterNodeID, oidMatterICACID, oidMatterRCACID, oidMatterFabricID, oidMatterVVSID, oidMatterFirmwareSigningID} {
@@ -499,7 +499,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 		t.Fatalf("Order = %v, want %v", tagsOf(dn), want)
 	}
 	// matter-firmware-signing-id is read from DER (asn.ts:98-99;
-	// OperationalCertificateVerifyTest.ts:864-879 at effbe2151) and is an
+	// OperationalCertificateVerifyTest.ts:864-879 at 2fc8945be) and is an
 	// entry of the name here.
 	fw, err := derDN(name(attr(oidMatterNodeID, asn1.TagUTF8String, "0000000000000001"), attr(oidMatterFirmwareSigningID, asn1.TagUTF8String, "FFFFFFFFFFFFFFFF")))
 	if err != nil || !fw.Has(DNFirmwareSigningID) || !slices.Equal(fw, DistinguishedName{{Tag: DNNodeID, ID: 1}, {Tag: DNFirmwareSigningID, ID: 0xFFFF_FFFF_FFFF_FFFF}}) {
@@ -517,7 +517,7 @@ func TestDERDistinguishedNameEdges(t *testing.T) {
 // A root whose extended key usage names no purpose Matter knows is read without
 // one, as matter.js reads it
 // (packages/protocol/src/certificate/kinds/Certificate.ts:566-568 at
-// effbe2151), and verifies as it came. Its TLV form lacks the extension its
+// 2fc8945be), and verifies as it came. Its TLV form lacks the extension its
 // signature covers, and is refused by that signature.
 func TestRootWithAnUnknownKeyPurposeIsRefusedInTLVByItsSignature(t *testing.T) {
 	t.Parallel()

@@ -34,7 +34,7 @@ import (
 // for the subscription that covers it, while a failed write path is not. Mirrors matter.js,
 // whose Datasource advances the version and broadcasts every committed
 // change, written or not (advanceVersion, Datasource.ts:1672-1673, and
-// onChange, Datasource.ts:1527, at effbe2151).
+// onChange, Datasource.ts:1527, at 2fc8945be).
 func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -84,7 +84,7 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 // subscriber; a write that changed the value is. matter.js broadcasts only
 // the properties a commit changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1527 at
-// effbe2151, onChange with the change list :1700 fills; an equal value no
+// 2fc8945be, onChange with the change list :1700 fills; an equal value no
 // change at :1695).
 func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 	t.Parallel()
@@ -144,7 +144,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 // commit that changed a value and broadcasts only the changed properties
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673, the
 // changed names noted at :1700 and handed on at :1527, an equal value no
-// change at :1695, at effbe2151).
+// change at :1695, at 2fc8945be).
 func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -199,7 +199,7 @@ func (d *invokeChangeDispatcher) Invoke(_ context.Context, subject contract.Subj
 // command changed is reported — and only that one. Mirrors matter.js, whose
 // Datasource reports every property a commit changed (#noteIfChanged,
 // Datasource.ts:1692-1700, handed to onChange, Datasource.ts:1527, at
-// effbe2151).
+// 2fc8945be).
 func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -289,7 +289,7 @@ func (s *siblingMovingOnOff) MatterDescribe() contract.ClusterDescription {
 // the written path. matter.js notes a name in a commit's change list only
 // when its value differs and hands the list on
 // (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700 and
-// :1527 at effbe2151), and advances the version once for a commit that
+// :1527 at 2fc8945be), and advances the version once for a commit that
 // changed something (:1672-1673).
 func TestWriteReportsTheAttributesItsCommitNames(t *testing.T) {
 	t.Parallel()
@@ -341,7 +341,7 @@ func (s *conditionSink) MatterWriteAttribute(_ context.Context, attrID datatype.
 // cluster's DataVersion advances once — the write's commit — and the
 // written attribute and the sibling are each reported once. matter.js
 // advances a datasource's version once per commit (Datasource.ts:1672-1673
-// at effbe2151).
+// at 2fc8945be).
 func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -477,7 +477,7 @@ func TestRootNotifierInsideAWriteAdvancesOnce(t *testing.T) {
 // its version advances once per write, and each attribute is reported
 // once. matter.js advances a datasource's version once per transaction
 // for every field it noted and hands the list on
-// (Datasource.ts:1672-1673, :1692-1700, :1527 at effbe2151).
+// (Datasource.ts:1672-1673, :1692-1700, :1527 at 2fc8945be).
 func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

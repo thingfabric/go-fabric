@@ -10,9 +10,9 @@ import "fmt"
 // entry with the reference line that justifies it. matter.js relaxes a
 // field by extending its server's schema (constraint "none",
 // packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-75
-// at effbe2151) or by a Supervision config of a command or a field
+// at 2fc8945be) or by a Supervision config of a command or a field
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1526 at
-// effbe2151); connectedhomeip's behaviour stands in for a server matter.js does
+// 2fc8945be); connectedhomeip's behaviour stands in for a server matter.js does
 // not implement. The generator writes each entry into the cluster's definition
 // (spec.Field.Relaxed, spec.Attribute.Relaxed, spec.Command.Check) and drops
 // the relaxed constraint from the generated decoder; the definition keeps the
@@ -62,31 +62,31 @@ var serverRelaxations = []struct {
 		// would answer CONSTRAINT_ERROR first. An
 		// Administrator's key is ignored, a Manage caller's mismatch is
 		// FAILURE.
-		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at effbe2151"},
-		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at effbe2151"},
+		{kind: relaxRequestField, key: "IcdManagement.RegisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at 2fc8945be"},
+		{kind: relaxRequestField, key: "IcdManagement.UnregisterClient.VerificationKey", ref: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-74 at 2fc8945be"},
 	}},
 	{"cluster/core OperationalCredentials", []relaxation{
 		// A nonce of the wrong length has to reach the server, which answers
 		// INVALID_COMMAND.
-		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
-		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at effbe2151"},
+		{kind: relaxRequestField, key: "OperationalCredentials.AttestationRequest.AttestationNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at 2fc8945be"},
+		{kind: relaxRequestField, key: "OperationalCredentials.CsrRequest.CsrNonce", ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:54-67 at 2fc8945be"},
 		// An undefined CertificateType is answered INVALID_COMMAND, the
 		// status this cluster asks for: the command's
 		// onValidationError answers every validation error with it.
-		{kind: relaxRefusal, key: "OperationalCredentials.CertificateChainRequest", refusal: statusInvalidCommand, ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at effbe2151"},
+		{kind: relaxRefusal, key: "OperationalCredentials.CertificateChainRequest", refusal: statusInvalidCommand, ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at 2fc8945be"},
 	}},
 	{"cluster/core GeneralCommissioning", []relaxation{
 		// A location outside the enum is the handler's to refuse, with
 		// ValueOutsideRange as the response's error code: the
 		// field's validation is off (validate = false); the TLV check of
 		// its presence stays.
-		{kind: relaxRequestField, key: "GeneralCommissioning.SetRegulatoryConfig.NewRegulatoryConfig", ref: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at effbe2151"},
+		{kind: relaxRequestField, key: "GeneralCommissioning.SetRegulatoryConfig.NewRegulatoryConfig", ref: "matter.js packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:288-289 at 2fc8945be"},
 	}},
 	{"cluster/core Identify", []relaxation{
 		// The fields' validation is off (validate = false) until CHIP
 		// refuses an effect its enum does not define; the server answers
 		// SUCCESS and runs an undefined EffectVariant as Default
-		// (IdentifyServer.ts:157-160 at effbe2151, cluster/core/identify.go
+		// (IdentifyServer.ts:157-160 at 2fc8945be, cluster/core/identify.go
 		// triggerEffectOf).
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectIdentifier", ref: identifyRelaxed},
 		{kind: relaxRequestField, key: "Identify.TriggerEffect.EffectVariant", ref: identifyRelaxed},
@@ -123,7 +123,7 @@ var serverRelaxations = []struct {
 		// Fifteen commands answer every validation error of their request
 		// with INVALID_COMMAND (onValidationError, "Invalid field value");
 		// the cluster's other commands are held to the request schema and
-		// the model as every command is (ProtocolService.ts:664-698 at effbe2151).
+		// the model as every command is (ProtocolService.ts:664-698 at 2fc8945be).
 		{kind: relaxRefusal, key: "DoorLock.SetUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.GetUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
 		{kind: relaxRefusal, key: "DoorLock.ClearUser", refusal: statusInvalidCommand, ref: doorLockRefusal},
@@ -207,7 +207,7 @@ var serverRelaxations = []struct {
 		// which matter.js does not validate against the model at the write;
 		// the server's $AtomicChanging reactor judges it
 		// (#validatePresetWriteRequest, ThermostatServer.ts:1903-1908 at
-		// effbe2151: RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
+		// 2fc8945be: RESOURCE_EXHAUSTED over NumberOfPresets), so the list's count is
 		// the server's — as Schedules' is (schedules_write.go).
 		{kind: relaxAttribute, key: "Thermostat.Presets", ref: thermostatAtomic},
 		{kind: relaxAttribute, key: "Thermostat.Schedules", ref: thermostatAtomic},
@@ -222,13 +222,13 @@ var serverRelaxations = []struct {
 }
 
 const (
-	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at effbe2151"
-	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at effbe2151"
-	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at effbe2151"
-	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:247-274 at effbe2151"
-	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at effbe2151"
-	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at effbe2151"
-	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at effbe2151"
+	adminCommRelaxed = "matter.js packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:28-44 at 2fc8945be"
+	groupsRelaxed    = "matter.js packages/node/src/behaviors/groups/GroupsServer.ts:20-50 at 2fc8945be"
+	scenesRelaxed    = "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at 2fc8945be"
+	thermostatAtomic = "matter.js packages/node/src/behaviors/thermostat/AtomicWriteHandler.ts:247-274 at 2fc8945be"
+	doorLockRefusal  = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1494-1516 at 2fc8945be"
+	doorLockIndex    = "matter.js packages/node/src/behaviors/door-lock/DoorLockServer.ts:1518-1526 at 2fc8945be"
+	identifyRelaxed  = "matter.js packages/node/src/behaviors/identify/IdentifyServer.ts:212-216 at 2fc8945be"
 	diagLogsEnums    = "connectedhomeip src/app/clusters/diagnostic-logs-server/DiagnosticLogsCluster.cpp:194-197 at 043d5633 (BD-chip-DiagLogs-BDX)"
 	pavstEmptyLists  = "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"
 )

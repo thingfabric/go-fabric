@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/node/test/node/PaseBleChannelCloseTest.ts at
-// effbe2151 (#4908, #4922): no PASE session outlives its commissioning
+// 2fc8945be (#4908, #4922): no PASE session outlives its commissioning
 // channel, whether the channel goes during PASE, while the session is being
 // made, or in the commissioning flow. SilentBleChannel there is losingChannel
 // here, and ForwardingBleChannel, whose device is behind TCP, is
@@ -247,8 +247,8 @@ func TestPaseBleChannelClose(t *testing.T) {
 // wantUnreached fails unless err says that the device was not reached: an
 // address that failed for good, a BLE one included, is the last retryable
 // error of the connection (CommissioningConnection.ts:180-183, :238-243 at
-// effbe2151), and a commission reports that as a PeerCommunicationError
-// (ControllerCommissioner.ts:420-425).
+// 2fc8945be), and a commission reports that as a PeerCommunicationError
+// (ControllerCommissioner.ts:425-430).
 func wantUnreached(t *testing.T, err error) {
 	t.Helper()
 	var pe *PeerCommunicationError

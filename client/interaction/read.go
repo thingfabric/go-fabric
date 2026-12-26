@@ -17,7 +17,7 @@ import (
 )
 
 // ReadRequest is a read — matter.js ClientRead
-// (packages/protocol/src/action/client/ClientRead.ts:10-16 at effbe2151):
+// (packages/protocol/src/action/client/ClientRead.ts:10-16 at 2fc8945be):
 // a Read as Read() formulates it (action/request/Read.ts:28-91), with
 // numeric paths, the ClientRequest and includeKnownVersions.
 type ReadRequest struct {
@@ -56,7 +56,7 @@ var ErrRequestTooLarge = errors.New("interaction: request does not fit one messa
 
 // Read reads attributes and events on a fresh exchange and returns the
 // report, its chunks merged. Mirrors matter.js ClientInteraction.read
-// (ClientInteraction.ts:332-368) at effbe2151: more paths than the
+// (ClientInteraction.ts:332-368) at 2fc8945be: more paths than the
 // provider's readPathsSupported is only logged (:333-338); the request is
 // encoded to fit one message (InteractionMessenger.ts:1194-1256); the
 // reports are read as readDataReports does (:1038-1075) and each chunk
@@ -153,7 +153,7 @@ func encodeFitting(r readingRequest, maxPayload int) ([]byte, error) {
 // encodeFittingAll is [encodeFitting] that also tells whether the request
 // carries all its DataVersionFilters, none dropped — the
 // allDataVersionFiltersSent of #encodeReadingRequest
-// (InteractionMessenger.ts:1199-1229 at effbe2151).
+// (InteractionMessenger.ts:1199-1229 at 2fc8945be).
 func encodeFittingAll(r readingRequest, maxPayload int) (b []byte, allSent bool, err error) {
 	b, err = r.encode(r.filters())
 	if err != nil || len(b) <= maxPayload {

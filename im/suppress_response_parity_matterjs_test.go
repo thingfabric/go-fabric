@@ -25,7 +25,7 @@ func encodeStruct(t *testing.T, body func(enc *tlv.Encoder)) []byte {
 }
 
 // TestParityMatterJS_SuppressResponseOf mirrors matter.js
-// InteractionMessenger.ts:167-176 suppressResponseOf at effbe2151: only field
+// InteractionMessenger.ts:167-176 suppressResponseOf at 2fc8945be: only field
 // 0, as a boolean; the rest may break the request's schema; malformed TLV,
 // a non-boolean field 0 or a non-structure reads as not suppressed.
 func TestParityMatterJS_SuppressResponseOf(t *testing.T) {
@@ -62,7 +62,7 @@ func TestParityMatterJS_SuppressResponseOf(t *testing.T) {
 
 // TestParityMatterJS_InvokeRequestDelayReportData mirrors matter.js
 // delayReportData (packages/types/src/protocol/messages/TlvInvokeRequest.ts:36
-// at effbe2151): DelayReportData (tag 3) is always decoded — both uint16
+// at 2fc8945be): DelayReportData (tag 3) is always decoded — both uint16
 // fields default to 0 (delayMinMs, delayJitterWindowMs,
 // packages/types/src/protocol/types/TlvDelayReportData.ts:19-22) — and a
 // malformed one fails the request: a wrong type with Failure, a value

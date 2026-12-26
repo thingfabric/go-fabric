@@ -20,7 +20,7 @@ import (
 )
 
 // The BDX-liveness and reboot-armer cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) on the
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) on the
 // manager rig. matter.js replaces BdxProtocol.sessionFor with a session of
 // its own: one that names its peer only (sessionFor, OtaTest.ts:2411-2418),
 // or one whose transferredBytes the case sets (OtaTest.ts:2452-2459); the
@@ -137,7 +137,7 @@ func (h *messageRecorder) has(msg string) bool {
 // TestManagerBDXLivenessParity ports five cases of OtaTest.ts:2389-2981: a
 // running transfer is the update's progress
 // (#triggerQueuedUpdate, #isTransferring, queuedUpdates;
-// SoftwareUpdateManager.ts:392-447, :1302-1444 at effbe2151). The case of a
+// SoftwareUpdateManager.ts:392-447, :1302-1444 at 2fc8945be). The case of a
 // "session opened for a retry", OtaTest.ts:2778, is the provider's
 // (cluster/core/ota_provider_progress_parity_matterjs_test.go), and
 // describe("download attempts"), OtaTest.ts:2561, is about the requestor.
@@ -145,7 +145,7 @@ func TestManagerBDXLivenessParity(t *testing.T) {
 	t.Parallel()
 	length := uint64(6_000_000)
 
-	// OtaTest.ts:2389-2430 at effbe2151; the skip is #startAnnouncement's
+	// OtaTest.ts:2389-2430 at 2fc8945be; the skip is #startAnnouncement's
 	// (SoftwareUpdateManager.ts:1384-1387).
 	t.Run("skips the announcement while a BDX session for the node is active", func(t *testing.T) {
 		t.Parallel()
@@ -275,7 +275,7 @@ func applying(t *testing.T, r *managerRig) {
 // reboot armer armed, so its return-timeout backstop still recovers the
 // peer. matter.js's case spies on disarm; here the backstop firing after
 // the detection is the proof no disarm ran (#onReturnTimeout,
-// RebootResubscribeArmer.ts:195-210 at effbe2151).
+// RebootResubscribeArmer.ts:205-220 at 2fc8945be).
 func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 	t.Parallel()
 	calls := &armerCalls{}
@@ -301,7 +301,7 @@ func TestManagerFailedApplyKeepsArmedParity(t *testing.T) {
 // applied update whose node goes away as its restart deadline passes, so
 // that no subscription after the apply reports a version, is kept: neither
 // failed nor dropped (#onSubscribedAfterApply runs only on a
-// resubscription, SoftwareUpdateManager.ts:1098-1118 at effbe2151). The rig
+// resubscription, SoftwareUpdateManager.ts:1098-1118 at 2fc8945be). The rig
 // has no reboot armer and its node stays present: the case here is that
 // nothing is reported while the time passes.
 func TestManagerAppliedUpdateNodeGoneParity(t *testing.T) {

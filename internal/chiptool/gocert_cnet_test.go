@@ -33,7 +33,7 @@ var cnetThreadDeclare = map[string]string{
 	"CNET.S.C00.Rsp": "1", "CNET.S.C03.Rsp": "1", "CNET.S.C04.Rsp": "1", "CNET.S.C06.Rsp": "1", "CNET.S.C08.Rsp": "1",
 }
 
-// caseCNET421 mirrors TC-CNET-4.21 (TC-CNET-4.21.test.ts:9 at effbe2151,
+// caseCNET421 mirrors TC-CNET-4.21 (TC-CNET-4.21.test.ts:9 at 2fc8945be,
 // cnetClientCase, tc-cnet-support.ts:133-225), read mirrored as TC-CNET-4.20
 // is: the Go TH sends the commands and the daemon's answers are what is held.
 // matter.js's device configures Thread on its root; the daemon has Thread on

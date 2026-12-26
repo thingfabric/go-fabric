@@ -400,7 +400,7 @@ func TestConnectionErrorClasses(t *testing.T) {
 }
 
 // TestAddressesToCandidates: the distinct addresses by desirability; one
-// candidate with a device identifier, else one per address (ControllerCommissioner.ts:618-637).
+// candidate with a device identifier, else one per address (ControllerCommissioner.ts:623-642).
 func TestAddressesToCandidates(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

@@ -178,7 +178,7 @@ func TestSigma1RefusesMalformedSessionParameters(t *testing.T) {
 // Sigma2_Resume the session-parameters member must be a structure — a
 // non-container element or an array refuses the message, as matter.js
 // refuses an element of another type at a structure field
-// (packages/types/src/tlv/TlvObject.ts:206-207 at effbe2151) — and the
+// (packages/types/src/tlv/TlvObject.ts:206-207 at 2fc8945be) — and the
 // session-id member must be an unsigned integer that fits 16 bits; a
 // one-byte encoding of a fitting value is taken.
 func TestSigmaMessagesRefuseMalformedSessionMembers(t *testing.T) {

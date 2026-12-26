@@ -181,7 +181,7 @@ type surfaceDrift struct {
 // matter.js provides the raise and leaves the "when" to the application
 // (increaseConfigurationVersion,
 // packages/node/src/behaviors/basic-information/BasicInformationServer.ts:132-138
-// at effbe2151; its documentation :35-37). Its only production caller at the pin is the bridged node's
+// at 2fc8945be; its documentation :35-37). Its only production caller at the pin is the bridged node's
 // coupled raise
 // (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:86);
 // raising it on a surface change is this module's own rule, ahead of
@@ -310,7 +310,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 // reassembleMu released.
 //
 // Mirrors matter.js packages/node/src/endpoint/properties/
-// EndpointLifecycle.ts:272-296 at effbe2151: a change raised while one is
+// EndpointLifecycle.ts:272-296 at 2fc8945be: a change raised while one is
 // being emitted is enqueued (#queuedUpdates, "if we're currently
 // emitting, enqueue") and emitted by the running loop after the current
 // emit returns.

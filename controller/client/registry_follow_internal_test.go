@@ -17,7 +17,7 @@ import (
 // TestRegistryRecordFollowsDescriptorSave: the record follows every save
 // of the peer's descriptor, not only a new session — CommissioningClient
 // observes peer.updated (CommissioningClient.ts:836, #update :846-866 at
-// effbe2151), which Peer.#save emits (Peer.ts:566-570).
+// 2fc8945be), which Peer.#save emits (Peer.ts:566-570).
 func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -40,7 +40,7 @@ func TestRegistryRecordFollowsDescriptorSave(t *testing.T) {
 }
 
 // TestRemovalConfirmedByFabricRemoved: CommissioningClient.ts:451-463 at
-// effbe2151 counts FabricRemovedError among the causes that confirm a
+// 2fc8945be counts FabricRemovedError among the causes that confirm a
 // RemoveFabric without a response.
 func TestRemovalConfirmedByFabricRemoved(t *testing.T) {
 	t.Parallel()

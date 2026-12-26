@@ -15,7 +15,7 @@ import (
 )
 
 // TestParityConstants: the certificate ids and validity of matter.js
-// packages/protocol/src/certificate/CertificateAuthority.ts at effbe2151.
+// packages/protocol/src/certificate/CertificateAuthority.ts at 2fc8945be.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	rows := []struct {

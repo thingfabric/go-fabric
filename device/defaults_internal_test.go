@@ -178,7 +178,7 @@ func TestApplyInitial(t *testing.T) {
 
 // TestOnOffPortOverABareServer: the coupling reads OnOff through the
 // attribute, switches through the server's On / Off command (matter.js
-// OnOffServer.on() / off(), LevelControlServer.ts:715, :756 at effbe2151)
+// OnOffServer.on() / off(), LevelControlServer.ts:715, :756 at 2fc8945be)
 // and follows nothing on a server without a notifier.
 func TestOnOffPortOverABareServer(t *testing.T) {
 	t.Parallel()
@@ -214,7 +214,7 @@ func (r *invokeRecorder) MatterInvoke(_ context.Context, cmd datatype.CommandID,
 // TestOnOffPortSwitchesAnOffOnlyServerOn: a "with On/Off" level command
 // switches an OFFONLY On/Off server on although its On command answers
 // UNSUPPORTED_COMMAND, as matter.js's coupling calls the method
-// OnOffServer.on() (LevelControlServer.ts:715 at effbe2151), which runs
+// OnOffServer.on() (LevelControlServer.ts:715 at 2fc8945be), which runs
 // whatever the features (OnOffServer.ts:26, :98-112).
 func TestOnOffPortSwitchesAnOffOnlyServerOn(t *testing.T) {
 	t.Parallel()

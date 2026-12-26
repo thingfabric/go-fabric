@@ -197,7 +197,7 @@ type attributeHolder interface {
 // server's [specserver.Restorer] where it has one and its setter
 // otherwise. matter.js persists every member with the nonvolatile quality
 // and every writable or fabric-scoped attribute (RootSupervisor.ts:166-169
-// at effbe2151, persistentKeys), each changed one whoever changed it
+// at 2fc8945be, persistentKeys), each changed one whoever changed it
 // (Datasource.ts:1662-1667, #computeStoredChanges).
 type nonVolatile struct {
 	n *Node
@@ -278,7 +278,7 @@ func (attributeForm) encode(value any) (string, error) {
 
 // storesHeld: a write of the held value changes nothing, which matter.js
 // neither notes nor stores (Datasource.ts:1662-1668, :1692-1697 at
-// effbe2151); a restart serves the same value from the declaration.
+// 2fc8945be); a restart serves the same value from the declaration.
 func (attributeForm) storesHeld() bool { return false }
 
 // labelForm is a bridged endpoint's UserLabel list in the JSON
@@ -729,7 +729,7 @@ func (v *nonVolatile) restored(ctx context.Context, keys map[datatype.AttributeI
 // device Added under such a key afterwards starts as a new one would —
 // from its declaration's Initial, label and lists. matter.js erases the
 // persisted data of an endpoint it deletes
-// (packages/node/src/endpoint/Endpoint.ts:958-966 at effbe2151). A write
+// (packages/node/src/endpoint/Endpoint.ts:958-966 at 2fc8945be). A write
 // that reaches a released server is not stored. A removed endpoint
 // ([Aggregator.Remove]) is not forgotten: its servers keep their state,
 // subscription and stored values for the Add that brings it back. The
@@ -933,7 +933,7 @@ func decodeNonVolatile(a *spec.Attribute, raw string) (val any, cut int, err err
 // strings in lists and structs are cut too; a bound that is not a number
 // cuts nothing. A value stored while the bound counted UTF-16 code units
 // can be longer than it now is. Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:134 at effbe2151
+// packages/node/src/behavior/state/managed/Datasource.ts:134 at 2fc8945be
 // (shortenStoredStrings, Bytes.truncateUtf8, #4995), applied to stored
 // values at load (:657).
 func shortenStored(t spec.Type, c spec.Constraint, listMax *spec.Bound, n spec.Node) (out spec.Node, cut int) {

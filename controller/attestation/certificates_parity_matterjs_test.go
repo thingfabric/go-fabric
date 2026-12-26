@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
-// effbe2151: the attestation-certificate cases — Paa/Pai/Dac.fromAsn1 (here
+// 2fc8945be: the attestation-certificate cases — Paa/Pai/Dac.fromAsn1 (here
 // parseAttCert), the Mvid:/Mpid: commonName fallback (parseMatterFallbackVidPid,
 // here fallbackID). The operational-certificate cases are in
 // secure/mattercert/certificates_parity_matterjs_test.go.
@@ -78,7 +78,7 @@ func TestCertificatesFallbackVendorIDProductID(t *testing.T) {
 		certificatesID(t, "vendorId", pai.VendorID, 0x135d)
 	})
 	t.Run("parses fallback VendorID from a DAC issuer commonName", func(t *testing.T) {
-		// CertificatesTest.ts:345-350 at effbe2151: dac.cert.issuer.vendorId.
+		// CertificatesTest.ts:345-350 at 2fc8945be: dac.cert.issuer.vendorId.
 		dac := certificatesParse(t, certificatesDER(t, certificatesNukiDAC), true)
 		vid, pid, err := IssuerMatterIDs(dac.X509)
 		if err != nil {
@@ -177,7 +177,7 @@ func TestCertificatesPaaFromAsn1(t *testing.T) {
 	}
 }
 
-// The fixtures below are matter.js at effbe2151, verbatim:
+// The fixtures below are matter.js at 2fc8945be, verbatim:
 // ChipPAAuthorities.ts:20-39 (TestCert_PAA_NoVID_Cert, TestCert_PAA_FFF1_Cert,
 // TestCert_WithoutAuthKeyId, base64) and CertificatesTest.ts:318-323
 // (NUKI_DAC_ASN1, NUKI_PAI_ASN1). The two test PAAs are connectedhomeip's

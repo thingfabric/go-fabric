@@ -25,7 +25,7 @@ inside it, and the device projection a row names is still the host's. "Loom,
 2026-05-31" is its first public commit, `cd9e8ac0`, where the observation
 stands as a comment in the named file; paths without a directory are under
 `internal/north/matter/` there. None of the logs of these pairing runs were kept.
-matter.js's documents are read at `effbe2151`.
+matter.js's documents are read at `2fc8945be`.
 
 ---
 
@@ -69,9 +69,9 @@ error texts of these runs.
 | Per-boot rotation of `UniqueID` breaks the HAP-service mapper's device identity across restarts. | UniqueID is stable across restarts; rotation exists only as a deliberate debug escape. | Reproduced | No log kept; Loom, 2026-05-31, `cmd/openccu-loom/daemon.go`, and Loom's `notes/contributor/apple-pair-test-guide.md` §2.2 |
 | Without `Reachable` on the root's BasicInformation the accessory turned to Reachable=NO and Controllable=NO, although the bridged endpoints carry the attribute. | The root serves `Reachable`, constant true. | Reproduced | No log kept; Loom, 2026-05-31, `cluster/core/basic_information.go` (runs 15 and 16) |
 | A chunked Subscribe-Initial whose chunks were sent without waiting for the StatusResponse to each never led to an established subscription. | The next chunk is sent when the previous one was answered, as matter.js does. | Reproduced | No log kept; Loom, 2026-05-31, `bridge/receive.go` (run 19) |
-| Names for the **bridge itself** are ignored at pairing; devices show as "Matter Accessory". Per-device names from `BridgedDeviceBasicInformation` do apply. | Nothing to do — the per-device path is the one that works. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/KNOWN_ISSUES.md?plain=1#L8) |
-| The root endpoint is queried for `BridgedDeviceBasicInformation` (0x39) and OTA (0x2a), neither of which exists there per the specification. The resulting Status 195 in the log is expected. | Do not "fix" these by mounting the clusters on the root endpoint. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/KNOWN_ISSUES.md?plain=1#L10-L11) |
-| Deleting a device from Apple Home does not remove every fabric; the leftover may need clearing from Apple system settings. | Nothing to do; relevant when diagnosing a stale fabric. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/KNOWN_ISSUES.md?plain=1#L9) |
+| Names for the **bridge itself** are ignored at pairing; devices show as "Matter Accessory". Per-device names from `BridgedDeviceBasicInformation` do apply. | Nothing to do — the per-device path is the one that works. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/KNOWN_ISSUES.md?plain=1#L8) |
+| The root endpoint is queried for `BridgedDeviceBasicInformation` (0x39) and OTA (0x2a), neither of which exists there per the specification. The resulting Status 195 in the log is expected. | Do not "fix" these by mounting the clusters on the root endpoint. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/KNOWN_ISSUES.md?plain=1#L10-L11) |
+| Deleting a device from Apple Home does not remove every fabric; the leftover may need clearing from Apple system settings. | Nothing to do; relevant when diagnosing a stale fabric. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/KNOWN_ISSUES.md?plain=1#L9) |
 
 ## Amazon Alexa
 
@@ -80,10 +80,10 @@ parties report device types it does not take. Both shape the bridge's topology.
 
 | Observation | Consequence for the bridge | Confidence | Evidence |
 | --- | --- | --- | --- |
-| A bridged endpoint is recognised only by the clusters its device type specifies. An end device carrying a cluster the Device Library does not name for it as mandatory or optional is recognised as the reduced type — a temperature sensor with an added humidity cluster registers as temperature only. | The device-type conformance guards. See [below](#the-guards-that-hold-this). | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md?plain=1#L130), "Composed Devices" |
-| Power-source information belongs at the bridged-node level, not on an endpoint whose device type does not specify it. | `PowerSource` rides on one of the device's own endpoints, where BridgedNode specifies it. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md?plain=1#L130) |
-| Devices are discovered only on UDP port 5540. | 5540 is the default; nothing special is done for Alexa. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md?plain=1#L127) and [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/KNOWN_ISSUES.md?plain=1#L17) |
-| An Endpoint 1 must exist beside the root endpoint, either as the main device or an aggregator. | Endpoint 1 is always the Aggregator. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md?plain=1#L128) |
+| A bridged endpoint is recognised only by the clusters its device type specifies. An end device carrying a cluster the Device Library does not name for it as mandatory or optional is recognised as the reduced type — a temperature sensor with an added humidity cluster registers as temperature only. | The device-type conformance guards. See [below](#the-guards-that-hold-this). | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md?plain=1#L130), "Composed Devices" |
+| Power-source information belongs at the bridged-node level, not on an endpoint whose device type does not specify it. | `PowerSource` rides on one of the device's own endpoints, where BridgedNode specifies it. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md?plain=1#L130) |
+| Devices are discovered only on UDP port 5540. | 5540 is the default; nothing special is done for Alexa. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md?plain=1#L127) and [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/KNOWN_ISSUES.md?plain=1#L17) |
+| An Endpoint 1 must exist beside the root endpoint, either as the main device or an aggregator. | Endpoint 1 is always the Aggregator. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md?plain=1#L128) |
 | Device types introduced after Alexa's bridge support — the Matter 1.3 Water Leak Detector (0x0043) among them — can render an entire bridge unresponsive: every accessory on it stops reacting. | The leak measurement class materialises as Contact Sensor (0x0015) instead. | Reported | Field reports of the [home-assistant-matter-hub](https://github.com/RiDDiX/home-assistant-matter-hub) project, by Loom's `docs/user/matter.md` |
 | A bridge exposing too many accessories cannot be paired; the practical ceiling is reported around 80–100. | Nothing enforced; operators trim the exposure selection. | Reported | Field reports of the [home-assistant-matter-hub](https://github.com/RiDDiX/home-assistant-matter-hub) project, by Loom's `docs/user/matter.md` |
 | The WaterValve device type is unsupported. | The irrigation valve is exposed as a plain on/off endpoint (OpenCCU-Loom ADR 0049). | Reported | Field reports of the [home-assistant-matter-hub](https://github.com/RiDDiX/home-assistant-matter-hub) project, by Loom's `docs/user/matter.md` |
@@ -94,14 +94,14 @@ parties report device types it does not take. Both shape the bridge's topology.
 | --- | --- | --- | --- |
 | The read `SystemMode` is echoed back on state changes (also by Apple Home); a mode the FeatureMap does not allow comes back as a refused write. | The thermostat projection keeps the mode value current. | Reported | Loom, 2026-07-11, `internal/model/custom/climate/matter.go`, in a release that took over findings of the home-assistant-matter-hub project (CHANGELOG 0.33.0) |
 | Slider drags emit 5–10 position commands in quick succession. | Cover positions are debounced. | Reported | Loom, 2026-07-11, `internal/model/custom/cover/matter_debounce.go`, same release |
-| Window Covering is supported for lift only. | Nothing to do; tilt is exposed and simply not surfaced there. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md), the device-type table |
+| Window Covering is supported for lift only. | Nothing to do; tilt is exposed and simply not surfaced there. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md), the device-type table |
 
 ## Other ecosystems
 
 | Ecosystem | Observation | Confidence | Evidence |
 | --- | --- | --- | --- |
-| Samsung SmartThings | Commissioning may report a timeout in the app even when pairing completed successfully. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/KNOWN_ISSUES.md?plain=1#L21) |
-| Tuya | Bridges are not supported at all. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/effbe215178f50e654c72b67f8f1df3b32d4b258/docs/ECOSYSTEMS.md?plain=1#L134) |
+| Samsung SmartThings | Commissioning may report a timeout in the app even when pairing completed successfully. | Inherited | matter.js [KNOWN_ISSUES](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/KNOWN_ISSUES.md?plain=1#L21) |
+| Tuya | Bridges are not supported at all. | Inherited | matter.js [ECOSYSTEMS](https://github.com/matter-js/matter.js/blob/2fc8945be5066dea9957abb4d86a361b947fb400/docs/ECOSYSTEMS.md?plain=1#L134) |
 | Home Assistant | Prefers `TemperatureMeasurement` over the Thermostat cluster's `LocalTemperature` for chart history. The reading is available either way: a thermostat channel's `ACTUAL_TEMPERATURE` materialises as its own TemperatureSensor endpoint. | Reported | Loom, 2026-08-27, `internal/model/custom/climate/matter.go` (written down when the duplicate cluster was removed) |
 
 ---

@@ -115,7 +115,7 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 		// tallies each endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
-		// effbe2151), and in what the endpoint is judged against.
+		// 2fc8945be), and in what the endpoint is judged against.
 		if dt, ok := p.l.m.deviceTypes[id]; ok && !listed[id] {
 			listed[id] = true
 			r.deviceTypes = append(r.deviceTypes, dt)
@@ -557,7 +557,7 @@ func (s *dtScopeConditions) conditionsOf(ep datatype.EndpointNumber) map[string]
 // names among ep's conditions that hold only because an endpoint of the
 // node scope asserts them at Root; none for any endpoint but the node
 // endpoint. Mirrors packages/model/src/logic/device-types/
-// ConditionAssertions.ts:411-417 at effbe2151.
+// ConditionAssertions.ts:411-417 at 2fc8945be.
 func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[string]bool {
 	if ep != s.nodeEp {
 		return nil
@@ -570,7 +570,7 @@ func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[strin
 // on it: its own at Self, those above it at Descendant, and at Root any in the
 // scope. A condition set here sets no other. For rootAssertedOf it notes what
 // is true by a Root assertion alone (#assertedOn,
-// ConditionAssertions.ts:449-471 at effbe2151).
+// ConditionAssertions.ts:449-471 at 2fc8945be).
 func (s *dtScopeConditions) assertedOn(ep datatype.EndpointNumber) map[string]bool {
 	conds := map[string]bool{}
 	for c := range s.underivedOf(ep) {
@@ -671,8 +671,8 @@ type dtContext struct {
 // what is new (DeviceTypeConformance.check). judged is check for an endpoint in
 // a node scope, and nothing for one no node endpoint is above: matter.js's
 // service judges the endpoints of a node scope and leaves any other unjudged
-// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484 at
-// effbe2151, #judge). check judges any endpoint, as DeviceTypeConformance.check
+// (packages/node/src/node/server/DeviceTypeConformanceService.ts:487-491 at
+// 2fc8945be, #judge). check judges any endpoint, as DeviceTypeConformance.check
 // does.
 func (p *dtPass) judged(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	if _, ok := p.nodeEndpointOf(ep); !ok {
@@ -694,7 +694,7 @@ func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	judged := p.checkDeviceTypes(facts, conditions, collection, true)
 	if rootAsserted := collection.rootAssertedOf(ep); len(rootAsserted) > 0 {
 		// Judge again without the Root assertions and see whether it is still
-		// there (DeviceTypeConformance.ts:65-79 at effbe2151).
+		// there (DeviceTypeConformance.ts:71-85 at 2fc8945be).
 		unasserted := map[string]bool{}
 		for name := range conditions {
 			if !rootAsserted[name] {
@@ -733,7 +733,7 @@ func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 // their cluster requirements and the composition each requires.
 // memoize reads the components from the pass's cache, which holds them
 // under the endpoint's own conditions; a re-check under others groups
-// them afresh. Mirrors DeviceTypeConformance.ts:256-282 at effbe2151,
+// them afresh. Mirrors DeviceTypeConformance.ts:262-288 at 2fc8945be,
 // checkDeviceTypes.
 func (p *dtPass) checkDeviceTypes(facts *dtResolved, conditions map[string]bool, collection *dtScopeConditions, memoize bool) []DeviceTypeViolation {
 	var violations []DeviceTypeViolation

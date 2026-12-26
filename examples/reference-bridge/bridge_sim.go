@@ -22,7 +22,7 @@ import (
 
 // --bridge-sim (TESTING ONLY): the bridge the bridge-client certification case
 // TC-BR-4 runs the module's controller against, after matter.js's bridge test
-// instance (support/chip-testing/src/BridgeTestInstance.ts at effbe2151) and
+// instance (support/chip-testing/src/BridgeTestInstance.ts at 2fc8945be) and
 // so after chip's bridge-app. Its devices are light 1, two "TempSensor"s, a
 // "composed device" with a battery and two sensors of its own, and four
 // "Action Light"s (BridgeTestInstance.ts:148-172). The app pipe can add light

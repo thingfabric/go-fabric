@@ -36,7 +36,7 @@ var (
 	// ErrStatement is a VID Verification Statement that does not hold: not
 	// version 1 of its 85-byte form, no VVSC to check it with, a signer
 	// key identifier other than the VVSC's, or a VVSC that fails its
-	// profile (matter.js VendorIdVerification.ts:230-293 at effbe2151).
+	// profile (matter.js VendorIdVerification.ts:230-293 at 2fc8945be).
 	ErrStatement = errors.New("jcm: VID Verification Statement does not verify")
 )
 
@@ -167,13 +167,13 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 
 // verifyStatement is step 12a, the VID Verification Statement path: the
 // statement is version 1 of its 85-byte form; the administrator's VVSC
-// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at effbe2151); its
+// holds the VVSC profile (mattercert.DecodeVVSC, Vvsc.ts at 2fc8945be); its
 // SubjectKeyID is the statement's signer key identifier; its key signed
 // statement_version || vendor_fabric_binding_message || signer_skid; and
 // a trust anchor of the vendor — lookup for the vendor id and the VVSC's
 // AuthorityKeyID — signed the VVSC. Mirrors matter.js
 // VendorIdVerification.verifyData (VendorIdVerification.ts:177-293 at
-// effbe2151, the statement part :230-293) with three differences, each failing closed where matter.js
+// 2fc8945be, the statement part :230-293) with three differences, each failing closed where matter.js
 // does not: a statement without a VVSC fails (matter.js returns true,
 // "TODO Fail if not available!", :263-271); the VVSC's issuer is checked
 // against a trust anchor (a TODO at :232-240); and the statement signature
@@ -248,7 +248,7 @@ func verifyRaw(pub *ecdsa.PublicKey, msg, sig []byte) bool {
 // (VendorIdVerificationClient.cpp:28-49). mattercert's NOC check requires
 // serverAuth since the db021da0 lift, as matter.js's VendorIdVerification
 // verifies through Noc.verify (VendorIdVerification.ts:228, Noc.ts:148-154
-// at effbe2151, which notes chip's clientAuth there).
+// at 2fc8945be, which notes chip's clientAuth there).
 func verifyChain(noc, icac, rootPublicKey []byte) error {
 	v, err := mattercert.NewVerifier(rootPublicKey)
 	if err != nil {

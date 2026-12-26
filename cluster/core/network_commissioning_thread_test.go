@@ -7,7 +7,7 @@ package core
 // harness pin 043d5633: src/app/clusters/network-commissioning/
 // NetworkCommissioningCluster.cpp and src/platform/OpenThread/
 // GenericNetworkCommissioningThreadDriver.cpp. matter.js's server is
-// a generated stub (NetworkCommissioningServer.ts at effbe2151).
+// a generated stub (NetworkCommissioningServer.ts at 2fc8945be).
 
 import (
 	"bytes"

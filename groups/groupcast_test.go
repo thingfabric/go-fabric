@@ -206,7 +206,7 @@ func TestGroupLeavingTheTableLosesItsProperties(t *testing.T) {
 }
 
 // TestGroupRetainedSenderOnly pins the retainedSenderOnly mark of
-// GroupcastServer (GroupcastServer.ts:702-713 at effbe2151): a removal that keeps the
+// GroupcastServer (GroupcastServer.ts:702-713 at 2fc8945be): a removal that keeps the
 // group sender-only leaves its properties, so it stays a Membership entry
 // without endpoints, without an auxiliary ACL entry and without a
 // multicast membership to receive on; a later plain removal of a re-added
@@ -426,7 +426,7 @@ func TestGroupMessageListenersInOrder(t *testing.T) {
 
 // TestDecodeNeverTriesAnUnmappedKeySet: a key set without a group in
 // GroupKeyMap is no candidate (GroupSession.decodeWithCandidateKeys,
-// GroupSession.ts:372-375, :455-462 at effbe2151), though its key would open
+// GroupSession.ts:379-382, :462-469 at 2fc8945be), though its key would open
 // the message. So the error names no fabric, and a group only if the header is
 // plain.
 func TestDecodeNeverTriesAnUnmappedKeySet(t *testing.T) {

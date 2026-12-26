@@ -43,7 +43,7 @@ import (
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:305
 // (DEFAULT_FAILSAFE_TIME = 1 min), :311 (CASE_RECONNECT_TIMEOUT = 5 min),
 // :314 (FAILSAFE_PROCESSING_MARGIN = 10 s) and :317
-// (FAILSAFE_MAX_SEND_TIME = 10 s) at effbe2151.
+// (FAILSAFE_MAX_SEND_TIME = 10 s) at 2fc8945be.
 const (
 	DefaultFailSafeTime      = time.Minute
 	CASEReconnectTimeout     = 5 * time.Minute
@@ -56,7 +56,7 @@ const (
 // answer the fail-safe runs out by its own timer. Mirrors matter.js
 // CANCELED_EXPIRY_WAIT = 2 s
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:323 at
-// effbe2151), started by the cancel in #expireFailsafe
+// 2fc8945be), started by the cancel in #expireFailsafe
 // (ControllerCommissioningFlow.ts:1166-1173). Commissioner.disarmPASE, this
 // module's own disarm of a PASE session given up before its flow, takes the
 // same bound once its context ended.
@@ -66,7 +66,7 @@ const canceledExpiryWait = 2 * time.Second
 const rootEndpoint datatype.EndpointNumber = 0
 
 // initialBreadcrumb is the breadcrumb a flow starts with, lastBreadcrumb's
-// initial value (ControllerCommissioningFlow.ts:349 at effbe2151).
+// initial value (ControllerCommissioningFlow.ts:349 at 2fc8945be).
 const initialBreadcrumb uint64 = 1
 
 // attestationNonceSize and csrNonceSize are the 32 random bytes of the
@@ -81,12 +81,12 @@ const (
 // matter.js's destructuring of undefined fails on. It is not a
 // CommissioningError (ControllerCommissioningFlow.ts:489-492). An empty CSRResponse is not one: it is
 // the NOCSR check ResponseEmpty, a commissioning error
-// (NocsrValidator.ts:86-91 at effbe2151).
+// (NocsrValidator.ts:86-91 at 2fc8945be).
 var errUnexpectedResponse = errors.New("commissioner: unexpected response from the device")
 
 // errNoDACKey is the CSRResponse step reached without the DAC key the
 // attestation step keeps — matter.js's InternalError
-// (ControllerCommissioningFlow.ts:1522-1524 at effbe2151), a defect of the
+// (ControllerCommissioningFlow.ts:1522-1524 at 2fc8945be), a defect of the
 // flow and not a CommissioningError. No path of this flow reaches it: the
 // attestation step (10.1) runs before the CSR step (11.1), and it sets the
 // key or fails the flow.
@@ -105,7 +105,7 @@ const (
 // step is one step of the flow: the number, the sub-number and the name a
 // [Step] reports, and what it does. reArm re-arms the fail-safe before it. The
 // four are matter.js's CommissioningStep (ControllerCommissioningFlow.ts:200-215
-// at effbe2151).
+// at 2fc8945be).
 type step struct {
 	number, sub uint8
 	name        string
@@ -142,7 +142,7 @@ type collectedData struct {
 	// vendorID and productID are BasicInformation's, nil when the device
 	// did not report them (collectedCommissioningData, its vendorId and
 	// productId optional: DeviceAttestationValidator.ts:239-243 at
-	// effbe2151).
+	// 2fc8945be).
 	vendorID                     *datatype.VendorID
 	productID                    *uint16
 	supportsConcurrentConnection *bool
@@ -202,7 +202,7 @@ type flow struct {
 	commissioningExpiry time.Time // zero: undefined
 	failSafeEnd         time.Time // zero: undefined
 	// armStarted is #failSafeMayBeArmed (ControllerCommissioningFlow.ts:354-355
-	// at effbe2151): set from the flow's start — the device armed its
+	// at 2fc8945be): set from the flow's start — the device armed its
 	// fail-safe when the PASE session the flow starts on was established
 	// (newFlow) — and when the flow starts an ArmFailSafe on the
 	// commissioning session, and cleared when the device confirms
@@ -238,12 +238,12 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 		// The flow starts on the PASE session, and the device armed its
 		// fail-safe when that session was established (matter.js
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-66
-		// at effbe2151, 60 s for every new PASE session; connectedhomeip
+		// at 2fc8945be, 60 s for every new PASE session; connectedhomeip
 		// src/app/server/CommissioningWindowManager.cpp:265-283 at
 		// 043d5633, OnSessionEstablished): from here a commissioning that
 		// gives up owes the device a disarm, and the disarm ends the PASE
 		// session on the device, which accepts no new PASE exchange while
-		// it exists (PaseServer.ts:86-88 at effbe2151).
+		// it exists (PaseServer.ts:86-88 at 2fc8945be).
 		armStarted: true,
 	}
 	f.initializeSteps()
@@ -252,7 +252,7 @@ func newFlow(c *Commissioner, ia *interaction.Interaction, opts Options, address
 
 // initializeSteps lists the flow's steps in the order they run, which is that
 // of their numbers: matter.js's numbers and names (ControllerCommissioningFlow.ts:565-685
-// at effbe2151), and 10.2, the Joint Commissioning of connectedhomeip (jcm.go).
+// at 2fc8945be), and 10.2, the Joint Commissioning of connectedhomeip (jcm.go).
 // The place of 10.2 is a security property: the device's administrator is
 // verified before the certificates step gives the device its NOC.
 //
@@ -299,7 +299,7 @@ func (f *flow) now() time.Time { return f.c.cfg.Clock.Now() }
 
 // execute is executeCommissioning. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:406-495 at
-// effbe2151: each step in order, the caller's cancel checked at its entry
+// 2fc8945be: each step in order, the caller's cancel checked at its entry
 // before the re-arm (:413); a step with reArmFailsafe re-arms first
 // (:414-421); Stop ends the loop (:425-427) before the bookkeeping; after
 // a successful step with a failsafe armed, a total past the device's
@@ -390,7 +390,7 @@ func (f *flow) execute(ctx context.Context) error {
 }
 
 // requestContext is the context of the flow's requests and steps —
-// #requestAbort (ControllerCommissioningFlow.ts:557-559 at effbe2151): the
+// #requestAbort (ControllerCommissioningFlow.ts:557-559 at 2fc8945be): the
 // caller's ctx until CommissioningComplete is started, then one the
 // caller cannot end, so that the device's answer decides from there
 // (:2176). It keeps ctx's values. It drops ctx's deadline as well: the
@@ -411,7 +411,7 @@ func (f *flow) canceled(ctx context.Context) bool {
 
 // cancelError is the error a canceled flow returns: the cancel's reason
 // (`throw asError(cancel.reason)`, ControllerCommissioningFlow.ts:486 at
-// effbe2151) — context.Cause(ctx) — which also matches ctx.Err() with
+// 2fc8945be) — context.Cause(ctx) — which also matches ctx.Err() with
 // errors.Is: a reason that matches ctx.Err() already (ctx.Err() itself, or
 // a reason that wraps it, such as fmt.Errorf("user quit: %w",
 // context.Canceled)) is returned as it is, one that does not is joined
@@ -477,7 +477,7 @@ func phaseOf(res stepResult) StepPhase {
 }
 
 // afterStep is the failsafe bookkeeping after a successful step
-// (ControllerCommissioningFlow.ts:429-455 at effbe2151); it reports whether it re-armed.
+// (ControllerCommissioningFlow.ts:429-455 at 2fc8945be); it reports whether it re-armed.
 func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 	end, expiry := f.failsafeTimes()
 	if end.IsZero() {
@@ -505,7 +505,7 @@ func (f *flow) afterStep(ctx context.Context, s step) (bool, error) {
 // (#reArmFailsafeBetweenSteps), called before a step with reArmFailsafe
 // (ControllerCommissioningFlow.ts:412-421) and after a step that left less
 // than half the failsafe (ControllerCommissioningFlow.ts:441-454) at
-// effbe2151.
+// 2fc8945be.
 func (f *flow) reArmFailsafeBetweenSteps(ctx context.Context) (bool, error) {
 	if s := f.interaction().Session(); s != nil && s.IsClosed() {
 		f.log.DebugContext(ctx, "matter.controller.commissioning.rearm_skipped", slog.String("reason", "session closed"))
@@ -550,7 +550,7 @@ func (f *flow) failsafeMayBeArmed() bool {
 
 // failsafeEnded records that the device confirmed the fail-safe's end,
 // by CommissioningComplete or by a zero expiry. matter.js then holds no
-// end time (ControllerCommissioningFlow.ts:2192 and :1191 at effbe2151),
+// end time (ControllerCommissioningFlow.ts:2192 and :1191 at 2fc8945be),
 // and a failure or a cancel owes no expiry.
 func (f *flow) failsafeEnded() {
 	f.mu.Lock()
@@ -602,8 +602,8 @@ func (f *flow) invokeWith(ctx context.Context, req spec.RequestPayload, opts int
 // exchange.ErrSessionClosed alone, and the flow reads the cause as a
 // commissioning-channel drop (isChannelDrop). matter.js force-closes the
 // PASE session with a BleChannelClosedError so that its pending exchanges
-// reject with it (packages/protocol/src/peer/ControllerCommissioner.ts:528-563
-// at effbe2151, #closeOnBleLoss); an exchange that starts after the close
+// reject with it (packages/protocol/src/peer/ControllerCommissioner.ts:533-568
+// at 2fc8945be, #closeOnBleLoss); an exchange that starts after the close
 // is this module's addition — what matter.js reports there was not
 // established. Interactions over another manager — the CASE session after the
 // Reconnect step — are left as they are.
@@ -838,7 +838,7 @@ func (f *flow) checkFabricCapacity(supportedValue, commissionedValue spec.Node) 
 // TC feature, whose attributes a device without it does not serve.
 // Neither matter.js nor connectedhomeip reads these: matter.js's flow
 // leaves the consent a TODO (ControllerCommissioningFlow.ts:599 at
-// effbe2151), and connectedhomeip's kReadCommissioningInfo reads
+// 2fc8945be), and connectedhomeip's kReadCommissioningInfo reads
 // GeneralCommissioning's SupportsConcurrentConnection, Breadcrumb,
 // BasicCommissioningInfo, RegulatoryConfig, LocationCapability and
 // IsCommissioningWithoutPower and no TC attribute
@@ -1011,7 +1011,7 @@ func (f *flow) ensureFailsafeTimerFor(ctx context.Context, maxProcessingTime tim
 // is a device without fail-safe for the flow; any failure is logged and
 // nothing more, since the fail-safe has a timer. ctx is the expiry's own
 // (expireFailsafe), never the caller's. Mirrors matter.js
-// ControllerCommissioningFlow.ts:1174-1197 at effbe2151 (#expireFailsafe, with
+// ControllerCommissioningFlow.ts:1174-1197 at 2fc8945be (#expireFailsafe, with
 // ClientRequest.RequireExistingSession and
 // #ensureGeneralCommissioningSuccess).
 func (f *flow) sendFailsafeExpiry(ctx context.Context) {
@@ -1033,7 +1033,7 @@ func (f *flow) sendFailsafeExpiry(ctx context.Context) {
 // expireFailsafe is #expireFailsafe, the end of the fail-safe after a
 // failed or canceled step, failure the step's error. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1153-1200 at
-// effbe2151, in its order: the BLE re-arm timer stopped (:1154-1155);
+// 2fc8945be, in its order: the BLE re-arm timer stopped (:1154-1155);
 // nothing sent while the device cannot hold a fail-safe of this flow —
 // #failSafeMayBeArmed, true from the PASE session's establishment on
 // (armStarted, :354-355, :1157) — or when the device stopped responding
@@ -1122,7 +1122,7 @@ func (f *flow) expiryOwed(failure error) bool {
 // worth another command: the commissioning channel dropped (isChannelDrop). A
 // failed operational connection is excepted, although a drop may be its cause,
 // for that was CASE on another path; the commissioning channel may be alive.
-// Mirrors matter.js ControllerCommissioningFlow.ts:1049-1056 at effbe2151
+// Mirrors matter.js ControllerCommissioningFlow.ts:1049-1056 at 2fc8945be
 // (#deviceStoppedResponding).
 func deviceStoppedResponding(failure error) bool {
 	if ce, ok := failure.(*CommissioningError); ok && ce.Kind == ErrOperativeConnectionFailed { //nolint:errorlint // the top-level instanceof, as in matter.js
@@ -1138,7 +1138,7 @@ func deviceStoppedResponding(failure error) bool {
 // dropped. Mirrors matter.js `Abort.attempt(this.#requestAbort,
 // DeviceAttestationValidator.validate(…))`
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:1375-1377 at
-// effbe2151); the caller reads ctx after it, as Abort.attempt throws for a
+// 2fc8945be); the caller reads ctx after it, as Abort.attempt throws for a
 // signal aborted by then (packages/general/src/util/Abort.ts:366-373).
 func (f *flow) validateAttestation(ctx context.Context, actx attestation.Context, data attestation.Data) (attestation.Result, error) {
 	type outcome struct {
@@ -1294,14 +1294,14 @@ func (f *flow) random(n int) ([]byte, error) {
 
 // deviceAttestation is step 10.1: the DAC and the PAI
 // (CertificateChainRequest), the AttestationRequest with a 32-byte nonce,
-// attestation.Validate; the policy decides (ControllerCommissioningFlow.ts:1419-1436 at effbe2151); the
+// attestation.Validate; the policy decides (ControllerCommissioningFlow.ts:1419-1436 at 2fc8945be); the
 // DAC key kept, parsed from the DAC when the policy accepted a failed
-// validation (:1438-1452 at effbe2151). A hard failure hands the policy the findings collected
+// validation (:1438-1452 at 2fc8945be). A hard failure hands the policy the findings collected
 // before it and then its own error finding, the failure last; any other
 // validation error is one ValidationError finding; a rejection without a
 // failure names every error finding. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1325-1458 at
-// effbe2151 (#deviceAttestation).
+// 2fc8945be (#deviceAttestation).
 func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 	// An earlier run's pair never outlives this run: a run that fails or
 	// withholds the pair leaves none.
@@ -1352,7 +1352,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		var ae *attestation.Error
 		if errors.As(err, &ae) {
 			// The findings collected before the failure, then the failure
-			// (ControllerCommissioningFlow.ts:1404-1408 at effbe2151).
+			// (ControllerCommissioningFlow.ts:1404-1408 at 2fc8945be).
 			findings = append(slices.Clone(ae.PrecedingFindings), attestation.Finding{Level: attestation.LevelError, Check: ae.Check, Message: ae.Message})
 		} else {
 			findings = []attestation.Finding{{Level: attestation.LevelError, Check: attestation.ValidationError, Message: err.Error()}}
@@ -1364,7 +1364,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		// Declaration names this vendor and product: a mismatch with the
 		// BasicInformation VendorID or ProductID, or a value not reported,
 		// is the LevelError finding CertificationDeclarationFieldMismatch
-		// (DeviceAttestationValidator.ts:579-595 at effbe2151). No error
+		// (DeviceAttestationValidator.ts:579-595 at 2fc8945be). No error
 		// and no error finding is what says it does. The pair is recorded only
 		// when the chain was verified as well and no error finding stands: a
 		// finding that a check could not run (no trust store,
@@ -1391,7 +1391,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 		if !proceed {
 			if baseErr == nil {
 				// The rejection names every error finding
-				// (ControllerCommissioningFlow.ts:1422-1427 at effbe2151).
+				// (ControllerCommissioningFlow.ts:1422-1427 at 2fc8945be).
 				baseErr = newError(ErrCommissioning, rejectedByPolicy(findings), nil)
 			}
 			if reason != "" {
@@ -1416,7 +1416,7 @@ func (f *flow) deviceAttestation(ctx context.Context) (stepResult, error) {
 }
 
 // rejectedByPolicy is the message of a rejection of collected findings
-// (ControllerCommissioningFlow.ts:1422-1427 at effbe2151): the error
+// (ControllerCommissioningFlow.ts:1422-1427 at 2fc8945be): the error
 // findings' messages, else the number of findings.
 func rejectedByPolicy(findings []attestation.Finding) string {
 	var msgs []string
@@ -1482,9 +1482,9 @@ func dacKeyOf(der []byte) (*ecdsa.PublicKey, error) {
 // error, which no attestation policy accepts; AddTrustedRootCertificate,
 // its answer unused (ControllerCommissioningFlow.ts:1535-1547); the NOC (:1549-1553); AddNOC
 // (:1555-1571) checked (:1573); the fabric index kept (:1575-1576), lines
-// at effbe2151. Mirrors matter.js
+// at 2fc8945be. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1508-1582 at
-// effbe2151 (#certificates).
+// 2fc8945be (#certificates).
 func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	nonce, err := f.random(csrNonceSize)
 	if err != nil {
@@ -1503,7 +1503,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 	}
 	// The DAC key is required: the attestation step sets it or fails, so
 	// its absence is a defect of the flow, not of the device's data
-	// (ControllerCommissioningFlow.ts:1522-1524 at effbe2151, an
+	// (ControllerCommissioningFlow.ts:1522-1524 at 2fc8945be, an
 	// InternalError).
 	if f.dacKey == nil {
 		return 0, errNoDACKey
@@ -1516,7 +1516,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 		var ne *attestation.NOCSRError
 		if errors.As(err, &ne) {
 			// NocsrError extends CommissioningError (NocsrValidator.ts:39
-			// at effbe2151).
+			// at 2fc8945be).
 			return 0, newError(ErrCommissioning, ne.Message, ne)
 		}
 		return 0, err
@@ -1560,7 +1560,7 @@ func (f *flow) certificates(ctx context.Context) (stepResult, error) {
 // its routable addresses handed to the operational connection, and a
 // failure naming its last report — ahead of matter.js, whose step goes
 // from the re-arm straight to transitionToCase
-// (ControllerCommissioningFlow.ts:2125-2142 at effbe2151).
+// (ControllerCommissioningFlow.ts:2125-2142 at 2fc8945be).
 func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 	concurrent := f.data.supportsConcurrentConnection == nil || *f.data.supportsConcurrentConnection
 	f.log.DebugContext(ctx, "matter.controller.commissioning.reconnecting", slog.Bool("concurrent", concurrent))
@@ -1607,7 +1607,7 @@ func (f *flow) reconnectWithDevice(ctx context.Context) (stepResult, error) {
 // completeCommissioning is step 20.1: CommissioningComplete over CASE,
 // checked, the failsafe end cleared. Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:2175-2199 at
-// effbe2151 (#completeCommissioning): its first act is the commit cut-off
+// 2fc8945be (#completeCommissioning): its first act is the commit cut-off
 // (`this.#commitStarted = true`, :2176) — from here the caller's cancel
 // reaches no request and no step (requestContext), so the device's answer
 // decides, and a failure is reported as itself — and the command is sent

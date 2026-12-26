@@ -31,7 +31,7 @@ var (
 // exchange of the PBKDF parameters, which has no cryptography. The values are
 // matter.js's
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:55-58 at
-// effbe2151).
+// 2fc8945be).
 const (
 	ExpectedCryptoProcessingTime = 35 * time.Second
 	DefaultNormalProcessingTime  = 2 * time.Second

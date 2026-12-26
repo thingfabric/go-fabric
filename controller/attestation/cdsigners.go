@@ -17,7 +17,7 @@ package attestation
 //     and signed its certificate ([VerifyCDSignerCertificate]).
 //
 // Mirrors matter.js packages/protocol/src/certificate/CdSigners.ts at
-// effbe2151 and chip, gCdSigningKeys and the keys chained to gCdRootCert
+// 2fc8945be and chip, gCdSigningKeys and the keys chained to gCdRootCert
 // (src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:95-270
 // at 043d5633).
 
@@ -37,15 +37,15 @@ import (
 )
 
 // csaCDRootSKID names the CSA's CD root, which issues the certificates of the
-// keys that sign CDs (CdSigners.ts:11-12 at effbe2151).
+// keys that sign CDs (CdSigners.ts:11-12 at 2fc8945be).
 var csaCDRootSKID = mustHex("97E469D0C50414C26FC701F77E947739098DF6A5")
 
-// csaCDRootPublicKey is that root's key (CdSigners.ts:14-17 at effbe2151).
+// csaCDRootPublicKey is that root's key (CdSigners.ts:14-17 at 2fc8945be).
 var csaCDRootPublicKey = mustHex("04384a3ac3aa5dbecb720fe6211d3cad48626ff711a0a4929fadd860f8e277ffc0de1f3eb6337a34847b5a3a056ea8710e9377eeedee251703fdd9350125cb8e48")
 
 // csaCDSigningKeys are the CSA's five keys, numbered 001 to 005 there, under
 // the key identifier a CD names its signer by (CdSigners.ts:19-43 at
-// effbe2151).
+// 2fc8945be).
 var csaCDSigningKeys = map[string]string{
 	"FE343F959947763B61EE4539131338494FE67D8E": "04cdeee93e44f8b72be3d1a9c07e21968b9afff3b403f05e1669d7b1e5caee6fc7714b42e7e23695e92cd7635473a280ae688f37bb9489e11629b9b94ff7b09929",
 	"DD04DB585B214C1C581587E6568DF487B6DDC701": "04031937e8f94251045df27457bb46253ee3754e8c12ae28557d8027b9d4c356d91b408cff32275017b25f8c8ba20516d5c83af2b724128013dfcc8f95d200a90b",
@@ -56,7 +56,7 @@ var csaCDSigningKeys = map[string]string{
 
 // The CSA's CD root is valid from 2022-07-07T19:28:04Z to
 // 2122-06-13T19:28:04Z, here in seconds since 2000 (CdSigners.ts:45-47 at
-// effbe2151).
+// 2fc8945be).
 const (
 	csaCDRootNotBefore int64 = 710537284
 	csaCDRootNotAfter  int64 = 3864137284
@@ -90,7 +90,7 @@ func isCSACDRoot(c *x509.Certificate) bool {
 }
 
 // CDSigner is a trusted Certification Declaration signer — matter.js
-// CdSigners.Signer (CdSigners.ts:64-74 at effbe2151).
+// CdSigners.Signer (CdSigners.ts:64-74 at 2fc8945be).
 type CDSigner struct {
 	// PublicKey verifies the CD signature.
 	PublicKey *ecdsa.PublicKey
@@ -119,7 +119,7 @@ var (
 )
 
 // KnownCDSigner looks skid up among the built-in signers, the five of the CSA
-// and the test signer (CdSigners.known, CdSigners.ts:76-83 at effbe2151). Each
+// and the test signer (CdSigners.known, CdSigners.ts:76-83 at 2fc8945be). Each
 // call hands out its own key.
 func KnownCDSigner(skid []byte) (CDSigner, bool) {
 	if IsTestCDSigner(skid) {
@@ -132,7 +132,7 @@ func KnownCDSigner(skid []byte) (CDSigner, bool) {
 }
 
 // IsTestCDSigner is CdSigners.isTestSigner (CdSigners.ts:85-88 at
-// effbe2151): skid names the Matter test CD signer.
+// 2fc8945be): skid names the Matter test CD signer.
 func IsTestCDSigner(skid []byte) bool {
 	return bytes.Equal(skid, testCDSignerSKID)
 }
@@ -144,7 +144,7 @@ func IsTestCDSigner(skid []byte) bool {
 // root's key verifies, and with a notBefore inside the root's validity. The
 // root does not count as a signer. Whether the certificate is still valid is
 // not asked, nor is chip's X.509 profile of the chain. Mirrors
-// CdSigners.verifyCertificate (CdSigners.ts:90-136 at effbe2151).
+// CdSigners.verifyCertificate (CdSigners.ts:90-136 at 2fc8945be).
 func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 	c, err := attestcert.Parse(der, attestcert.KindCDSigner, false)
 	if err != nil {
@@ -168,9 +168,9 @@ func VerifyCDSignerCertificate(der, skid []byte) (*ecdsa.PublicKey, error) {
 }
 
 // lookupCDSigner is the validator's signer lookup (DeviceAttestationValidator.ts
-// :507-510 at effbe2151): the built-in signers, then — with a trust store —
+// :507-510 at 2fc8945be): the built-in signers, then — with a trust store —
 // what the store knows, which mirrors DclCertificateService.lookupCdSigner
-// (dcl/DclCertificateService.ts:901-970 at effbe2151): a CSA-issued
+// (dcl/DclCertificateService.ts:1014-1083 at 2fc8945be): a CSA-issued
 // certificate, never the test signer, so a store's answer is no test
 // signer.
 func lookupCDSigner(ctx context.Context, store PAAStore, skid []byte) (CDSigner, bool) {

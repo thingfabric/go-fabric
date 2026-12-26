@@ -20,13 +20,13 @@ import (
 // only a PBKDFParamRequest or a Sigma1 that opens an exchange to its PASE
 // and CASE servers
 // (packages/protocol/src/securechannel/SecureChannelProtocol.ts:121, :132 at
-// effbe2151) and reserves no id before the session
-// (SessionManager.ts:627-645).
+// 2fc8945be) and reserves no id before the session
+// (SessionManager.ts:635-653).
 //
 // Such a message is acknowledged and no more: no StatusReport, no counted
 // PASE failure. matter.js hands every other opening message to the base
 // handler, which throws (SecureChannelProtocol.ts:138-139, :36-51 at
-// effbe2151), and the exchange manager only logs the error
+// 2fc8945be), and the exchange manager only logs the error
 // (ExchangeManager.ts:485-489, :547-558): no report, and the standalone
 // acknowledgement follows from the ack timer the exchange armed when it took
 // the message (MessageExchange.ts:566-573, :274-283); chip has no unsolicited

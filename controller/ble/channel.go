@@ -32,7 +32,7 @@ var ErrHandshakeTimeout = errors.New("ble: BTP handshake response not received")
 
 // ErrChannelClosed is the cause a PASE session over a lost channel is
 // closed with — matter.js BleChannelClosedError
-// (packages/protocol/src/ble/Ble.ts:17-22). It wraps btp.ErrDisconnected,
+// (packages/protocol/src/ble/Ble.ts:25-30). It wraps btp.ErrDisconnected,
 // so the commissioning flow reads it as a channel drop. [Channel.Send]
 // returns it for a message the channel can no longer carry.
 var ErrChannelClosed = fmt.Errorf("ble: commissioning channel closed: %w", btp.ErrDisconnected)
@@ -40,23 +40,23 @@ var ErrChannelClosed = fmt.Errorf("ble: commissioning channel closed: %w", btp.E
 // ATTMTUSettleTimeout is how long [Dial] waits for a pending ATT_MTU
 // exchange before it sizes the BTP segment without it — matter.js
 // ATT_MTU_SETTLE_TIMEOUT (packages/nodejs-ble/src/NobleBleChannel.ts:40-41
-// at effbe2151).
+// at 2fc8945be).
 const ATTMTUSettleTimeout = 2 * time.Second
 
 // DisconnectTimeout bounds each C2 unsubscribe: a GATT stack can leave
 // the operation pending when the peripheral vanished without a disconnect
 // event — matter.js BLE_DISCONNECT_TIMEOUT
-// (packages/nodejs-ble/src/NobleBleChannel.ts:38 at effbe2151) and its
+// (packages/nodejs-ble/src/NobleBleChannel.ts:38 at 2fc8945be) and its
 // unsubscribeC2 (:575-590), which runs the unsubscribe under it (:581).
 const DisconnectTimeout = 5 * time.Second
 
 // dialAttempts is how often [Dial] tries to open a channel
-// (NobleBleChannel.ts:152-160 at effbe2151).
+// (NobleBleChannel.ts:152-160 at 2fc8945be).
 const dialAttempts = 3
 
 // disconnectSettleTimeout is what a failed attempt's link gets to end, beyond
 // [DisconnectTimeout], before the next attempt is given up
-// (NobleBleChannel.ts:211 at effbe2151).
+// (NobleBleChannel.ts:211 at 2fc8945be).
 const disconnectSettleTimeout = time.Minute
 
 // notRetriedError is an error [NotRetried] marked.
@@ -94,17 +94,17 @@ type DialOptions struct {
 // Channel is a BTP session to one peripheral as a commissioning channel:
 // the exchange manager whose one carrier is the session, reliable, so no
 // MRP runs — matter.js NobleBleChannel
-// (packages/nodejs-ble/src/NobleBleChannel.ts:672-1024 at effbe2151) under
+// (packages/nodejs-ble/src/NobleBleChannel.ts:672-1024 at 2fc8945be) under
 // the ExchangeManager it feeds. It satisfies commissioner.Channel.
 //
 // The session behind the channel is replaceable: a peripheral that
 // completes the handshake and then answers no BTP packet before the
 // acknowledgement timeout is given a fresh session at the minimum segment
 // size, once, with the unacknowledged messages replayed — matter.js's
-// renegotiation (NobleBleChannel.ts:866-920 at effbe2151), an interop
+// renegotiation (NobleBleChannel.ts:866-920 at 2fc8945be), an interop
 // workaround its session documents as having no basis in the
 // specification (packages/protocol/src/ble/BtpSessionHandler.ts:67-84 at
-// effbe2151). Every [Channel.Send] waits for a renegotiation in flight; a
+// 2fc8945be). Every [Channel.Send] waits for a renegotiation in flight; a
 // renegotiation that fails closes the channel. See
 // BD-Matter-BTP-RenegotiationAfterStall.
 type Channel struct {
@@ -119,7 +119,7 @@ type Channel struct {
 	gattCtx context.Context
 	// life ends when the channel closes or is lost; the renegotiation
 	// handshake runs under it (NobleBleChannel.ts:730 #lifetime at
-	// effbe2151) and a Send parked on a renegotiation wakes on it.
+	// 2fc8945be) and a Send parked on a renegotiation wakes on it.
 	life *lifetime
 
 	// mu guards session, btpConn, c2, swapped, renegotiation, closing and
@@ -132,7 +132,7 @@ type Channel struct {
 	// swapped is closed when session is replaced, so watch re-reads it.
 	swapped chan struct{}
 	// renegotiation is what Send waits on: nil before the first one, closed
-	// when it is over (NobleBleChannel.ts:870-872 at effbe2151).
+	// when it is over (NobleBleChannel.ts:870-872 at 2fc8945be).
 	renegotiation chan struct{}
 	// stallReported is closed when the first stall report arrived, so a
 	// Send that met the suspended session before it can wait for the
@@ -140,7 +140,7 @@ type Channel struct {
 	stallReported chan struct{}
 	closing       bool
 	// lost is the session closed or the connection gone
-	// (NobleBleChannel.ts:832-836, :934-936 at effbe2151).
+	// (NobleBleChannel.ts:832-836, :934-936 at 2fc8945be).
 	lost bool
 
 	// released is the GATT connection given up: C2 unsubscribed and the
@@ -162,7 +162,7 @@ type lifetime struct {
 
 // handshakeState routes C2 data: to the handshake until the response
 // arrived, to the session afterwards (NobleBleChannel.ts:611-622,
-// :839-849 at effbe2151); detached, it drops everything (:852-857
+// :839-849 at 2fc8945be); detached, it drops everything (:852-857
 // #detachDataHandler). Each handshake has its own.
 type handshakeState struct {
 	// mu guards session and detached.
@@ -231,7 +231,7 @@ func (h *handshakeState) onC2(data []byte) {
 // of a failed one has to have ended. All of them run under ctx, whose end is
 // returned without another attempt, as is an error marked with [NotRetried].
 // Mirrors matter.js NobleBleCentralInterface #openChannel
-// (NobleBleChannel.ts:107-489 at effbe2151).
+// (NobleBleChannel.ts:107-489 at 2fc8945be).
 func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) (*Channel, error) {
 	if opts.Clock == nil {
 		opts.Clock = clock.System{}
@@ -272,7 +272,7 @@ func Dial(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 // awaitDisconnected waits for the link of a failed attempt to end, which cause
 // ended: a peripheral still connected takes no new connection. A link that
 // stays past [DisconnectTimeout] and disconnectSettleTimeout ends the dial
-// (NobleBleChannel.ts:415, :463-467, :211-217 at effbe2151).
+// (NobleBleChannel.ts:415, :463-467, :211-217 at 2fc8945be).
 func awaitDisconnected(ctx context.Context, conn Connection, clk clock.Clock, address string, cause error) error {
 	expired := make(chan struct{})
 	t := clk.AfterFunc(DisconnectTimeout+disconnectSettleTimeout, func() { close(expired) })
@@ -313,7 +313,7 @@ func open(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 		watched: make(chan struct{}),
 	}
 	// The route the manager names the peer by: the sessions on it run
-	// no MRP (BTP is reliable, matter.js Ble.ts:38).
+	// no MRP (BTP is reliable, matter.js Ble.ts:46).
 	c.route = route.BLE(p.Address)
 	// The session's GATT operations outlive Dial's context.
 	c.gattCtx = context.WithoutCancel(ctx)
@@ -338,7 +338,7 @@ func open(ctx context.Context, central Central, p Peripheral, opts DialOptions) 
 
 // segmentSizeFor sizes the BTP segment for the whole session, from the
 // connection's ATT_MTU (attMtuOf and create, NobleBleChannel.ts:528-569,
-// :681-692 at effbe2151). Where the platform announces the MTU late
+// :681-692 at 2fc8945be). Where the platform announces the MTU late
 // ([MTUExchange]), it gives it [ATTMTUSettleTimeout] and otherwise falls back
 // to 20 bytes; only ctx ending is an error.
 func segmentSizeFor(ctx context.Context, conn Connection, clk clock.Clock, log *slog.Logger, address string) (int, error) {
@@ -372,7 +372,7 @@ func segmentSizeFor(ctx context.Context, conn Connection, clk clock.Clock, log *
 }
 
 // unsubscribeC2 is matter.js unsubscribeC2
-// (packages/nodejs-ble/src/NobleBleChannel.ts:575-590 at effbe2151): the
+// (packages/nodejs-ble/src/NobleBleChannel.ts:575-590 at 2fc8945be): the
 // unsubscribe under [DisconnectTimeout] on the clock, so a peripheral that
 // vanished without a disconnect event cannot hold the caller.
 func unsubscribeC2(ctx context.Context, conn Connection, c clock.Clock) error {
@@ -386,7 +386,7 @@ func unsubscribeC2(ctx context.Context, conn Connection, c clock.Clock) error {
 }
 
 // handshake is performBtpHandshake (NobleBleChannel.ts:595-670 at
-// effbe2151). The C1 write and the C2 subscribe run under the
+// 2fc8945be). The C1 write and the C2 subscribe run under the
 // btp.ConnRspTimeout attempt as the response wait does (:604-608,
 // :635-643), so a write that never completes ends in
 // [ErrHandshakeTimeout]. A context that ends meanwhile is the caller's
@@ -397,7 +397,7 @@ func handshake(ctx context.Context, conn Connection, h *handshakeState, segment 
 	defer cancel()
 	// timedOut abandons the handshake whose attempt expired: C2
 	// unsubscribed while the connection is up (NobleBleChannel.ts:654-656 at
-	// effbe2151).
+	// 2fc8945be).
 	timedOut := func() ([]byte, error) {
 		select {
 		case <-conn.Disconnected():
@@ -440,14 +440,14 @@ func handshake(ctx context.Context, conn Connection, h *handshakeState, segment 
 
 // adoptSession makes resp's session the channel's: bound to C1 and C2, watched
 // for a stall, swapped in under the lock Send and watch take (#adoptSession,
-// NobleBleChannel.ts:772-850 at effbe2151). It suspends the session itself on
+// NobleBleChannel.ts:772-850 at 2fc8945be). It suspends the session itself on
 // a channel already lost (NobleBleChannel.ts:820-827), for nobody else has it
 // yet. The caller routes C2 data to it.
 func (c *Channel) adoptSession(handshakeResponse []byte, segment int) (*btp.Session, error) {
 	session, err := btp.NewCentral(handshakeResponse, btp.Callbacks{
 		Write: func(b []byte) error { return c.conn.WriteC1(c.gattCtx, b) },
 		// Unsubscribing C2 closes the BTP session (§4.19.4.10), then the
-		// connection goes (NobleBleChannel.ts:791-807 at effbe2151). matter.js
+		// connection goes (NobleBleChannel.ts:791-807 at 2fc8945be). matter.js
 		// starts both without awaiting them (:794-806), so its
 		// session's closed observer ends the channel at once; here the
 		// release runs inside Session.Close, before the session's Closed
@@ -464,7 +464,7 @@ func (c *Channel) adoptSession(handshakeResponse []byte, segment int) (*btp.Sess
 		return nil, err
 	}
 	// Mirrors matter.js packages/nodejs-ble/src/NobleBleChannel.ts:837 at
-	// effbe2151: session.stalledAfterHandshake.once(#startRenegotiation).
+	// 2fc8945be: session.stalledAfterHandshake.once(#startRenegotiation).
 	session.OnStall(c.startRenegotiation)
 	c.mu.Lock()
 	if !c.usableLocked() {
@@ -498,7 +498,7 @@ func (c *Channel) releaseGATT(unsubscribe bool) error {
 
 // startRenegotiation answers the stall watch reported: from here every Send
 // waits, and what the renegotiation cannot repair ends the channel
-// (#startRenegotiation, NobleBleChannel.ts:866-891 at effbe2151). There is no
+// (#startRenegotiation, NobleBleChannel.ts:866-891 at 2fc8945be). There is no
 // loop: the session it leads to has the smallest segments, at which a stall is
 // not reported.
 func (c *Channel) startRenegotiation(replay [][]byte) {
@@ -541,7 +541,7 @@ func (c *Channel) startRenegotiation(replay [][]byte) {
 
 // renegotiate replaces the stalled session by one of the smallest segments and
 // sends what the peer had not acknowledged (#renegotiate,
-// NobleBleChannel.ts:893-920 at effbe2151). The peripheral ends its side when
+// NobleBleChannel.ts:893-920 at 2fc8945be). The peripheral ends its side when
 // C2 is unsubscribed (§4.19.4.10), so a failed unsubscribe fails the whole. No
 // step can wait forever on a peripheral that vanished: the unsubscribe has
 // [DisconnectTimeout] (NobleBleChannel.ts:581), the handshake its
@@ -658,9 +658,9 @@ func (c *Channel) endLost() {
 // (src/ble/BtpEngine.cpp:305, BtpEngine.cpp:312-314, BtpEngine.cpp:329-331 at 043d5633); matter.js
 // bounds it by the declared 16-bit length only
 // (packages/protocol/src/ble/BtpSessionHandler.ts:337, BtpSessionHandler.ts:346-354 at
-// effbe2151) and states a BLE channel's payload bound as 1232 bytes
-// (packages/protocol/src/ble/Ble.ts:37, BleConsts.ts:82,
-// packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151).
+// 2fc8945be) and states a BLE channel's payload bound as 1232 bytes
+// (packages/protocol/src/ble/Ble.ts:45, BleConsts.ts:82,
+// packages/general/src/net/udp/UdpSocket.ts:12 at 2fc8945be).
 const maxInboundMessage = udp.MaxDatagramSize
 
 // deliver hands a reassembled Matter message to the exchange manager. A
@@ -683,10 +683,10 @@ func (c *Channel) Transport() route.Transport { return route.TransportBLE }
 // ignored. It waits for a renegotiation in flight — the replay goes first — as
 // matter.js's send awaits it before it takes the session, which the
 // renegotiation exchanges and which takes no messages from then on
-// (NobleBleChannel.ts:946-955 at effbe2151). It returns [ErrChannelClosed]
+// (NobleBleChannel.ts:946-955 at 2fc8945be). It returns [ErrChannelClosed]
 // when the channel is lost meanwhile: matter.js's test wants the channel-loss
 // error for a send parked on a failed renegotiation, not the flow error of the
-// session (packages/nodejs-ble/test/NobleBleChannelTest.ts:787 at effbe2151).
+// session (packages/nodejs-ble/test/NobleBleChannelTest.ts:787 at 2fc8945be).
 func (c *Channel) Send(_ *net.UDPAddr, payload []byte) error {
 	for {
 		// The renegotiation and the session are read in one critical
@@ -755,7 +755,7 @@ func (c *Channel) ClosedCause() error { return ErrChannelClosed }
 
 // Close closes the exchange manager and the BTP session, which
 // unsubscribes C2 and disconnects — matter.js close
-// (NobleBleChannel.ts:1006-1023 at effbe2151). A renegotiation in flight
+// (NobleBleChannel.ts:1006-1023 at 2fc8945be). A renegotiation in flight
 // is abandoned, its parked sends released, the C2 handler detached so
 // data that still arrives is dropped (:1012 #detachDataHandler), and the
 // connection a suspended session no longer owns is dropped here.

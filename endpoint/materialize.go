@@ -152,7 +152,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// VendorName, VendorID, ProductName, ProductID, ProductLabel and
 	// SerialNumber are served only when the host stated them, so no host
 	// identifier reaches the wire. Mirrors matter.js, whose bridged server backfills
-	// uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151),
+	// uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45 at 2fc8945be),
 	// ProductName and ProductLabel are optional ("O",
 	// bridged-device-basic-information.element.ts:28, :39), and
 	// validateBasicInfoAttributes sets nothing (basic-information-validators.ts:29-57).
@@ -168,7 +168,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// One server serves the device for as long as its key is part of the
 	// topology and holds its state: Reachable, the NodeLabel, the
 	// ConfigurationVersion. Mirrors matter.js, where reachable is the bridged server's
-	// state, default true (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151).
+	// state, default true (BridgedDeviceBasicInformationServer.ts:129-132 at 2fc8945be).
 	// Reachable follows the source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising
@@ -203,7 +203,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// (packages/node/src/behaviors/bridged-device-basic-information/
 	// BridgedDeviceBasicInformationServer.ts:124,
 	// packages/node/src/behaviors/descriptor/DescriptorServer.ts:91-109 at
-	// effbe2151). Observed with Apple Home
+	// 2fc8945be). Observed with Apple Home
 	// (docs/matter-ecosystem-observations.md): it looks its service up by the
 	// *first* entry, and a list starting with BridgedNode puts the endpoint
 	// into "Other" and the bridge shows as not supported.

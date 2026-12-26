@@ -22,7 +22,7 @@ import (
 // the one the responder selected for this exchange — its NOC subject
 // fabric-id does not equal [Identity.FabricID]. Mirrors matter.js
 // packages/protocol/src/session/case/CaseServer.ts:313-315 at
-// effbe2151 (`if (fabric.fabricId !== peerFabricId) throw new
+// 2fc8945be (`if (fabric.fabricId !== peerFabricId) throw new
 // UnexpectedDataError`).
 var ErrFabricIDMismatch = errors.New("sigma: peer NOC fabric-id does not match responder fabric")
 
@@ -226,7 +226,7 @@ type Established struct {
 	// they make the record the peer resumes from next.
 	//
 	// SharedSecret and ResumptionID: Mirrors matter.js
-	// packages/protocol/src/session/case/CaseServer.ts at effbe2151 — the
+	// packages/protocol/src/session/case/CaseServer.ts at 2fc8945be — the
 	// full handshake builds the resumption record at :357-364
 	// (sharedSecret :360, resumptionId :361) and stores it at :367; a
 	// resumption issues the fresh resumption id at :223 and stores the
@@ -309,7 +309,7 @@ type Responder struct {
 	// peerSessionParams retains the initiator's MRP tuning hints from
 	// Sigma1 tag 5 so the operational session can size its
 	// retransmission backoff to the peer (matter.js MRP.ts:162-190 at
-	// effbe2151).
+	// 2fc8945be).
 	peerSessionParams *sessionparams.Parameters
 	sigma2            Sigma2
 	sigma2Bytes       []byte // full Sigma2 wire bytes; reused for S3K + final salts
@@ -335,7 +335,7 @@ type Responder struct {
 // responder has none for this handshake yet or an earlier one on the exchange
 // finished ([ResponderConfig.RenewSessionID]), and else keeps the one it
 // holds; matter.js takes one per Sigma1
-// (packages/protocol/src/session/case/CaseServer.ts:184 at effbe2151,
+// (packages/protocol/src/session/case/CaseServer.ts:184 at 2fc8945be,
 // getNextAvailableSessionId).
 type ResumeInfo struct {
 	// Resumed reports whether the session came from Sigma2_Resume
@@ -402,7 +402,7 @@ type ResponderConfig struct {
 	// RenewSessionID supplies the local session id of the first handshake
 	// when SessionID is 0, and of each one that begins after another
 	// finished; matter.js takes one in each Sigma1's handling
-	// (packages/protocol/src/session/case/CaseServer.ts:274 at effbe2151).
+	// (packages/protocol/src/session/case/CaseServer.ts:274 at 2fc8945be).
 	// It is handed the id announced before. ok false keeps that id, and
 	// fails a handshake that has none.
 	//
@@ -500,7 +500,7 @@ func (r *Responder) SessionParameters() *sessionparams.Parameters {
 // holds while the handshake is in progress ([Responder.processSigma1Locked])
 // and is this module's own: matter.js's CASE server keeps no Sigma2 to send
 // again (packages/protocol/src/session/case/CaseServer.ts:104-143 at
-// effbe2151); its exchange layer acknowledges a duplicate
+// 2fc8945be); its exchange layer acknowledges a duplicate
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 // retransmission it sends in the acknowledgement's place is for BDX alone,
 // :593-596), and answers a message whose id the pending reply acknowledges with
@@ -524,7 +524,7 @@ func (r *Responder) ProcessSigma1(sigma1Bytes []byte) (Sigma1ProcessResult, erro
 	// Attempt the resume path only when Sigma1 carries both optional fields
 	// and a store is wired. A Sigma1 with one of the two does not get here:
 	// [UnmarshalSigma1] refused it above, as matter.js CaseServer.ts:111-113
-	// at effbe2151 refuses it before the test for both (:116).
+	// at 2fc8945be refuses it before the test for both (:116).
 	if r.cfg.Resumption != nil &&
 		len(sigma1.ResumptionID) == ResumptionIDSize &&
 		len(sigma1.InitiatorResumeMIC) == ResumptionIDSize {
@@ -709,7 +709,7 @@ func (r *Responder) tryResume(sigma1 Sigma1) (Sigma1ProcessResult, bool, error) 
 	// Adopt the resumed session's identity so the step's [Established]
 	// value and [Responder.Fabric] describe THIS session, exactly
 	// as they would after a full Sigma3. matter.js CaseServer.ts:186-199
-	// (at effbe2151) creates the secure session from `peerNodeId`,
+	// (at 2fc8945be) creates the secure session from `peerNodeId`,
 	// `peerSessionId: cx.peerSessionId`, `sharedSecret` and
 	// `caseAuthenticatedTags`, then persists the fresh resumption id
 	// (`:214`). Without these the
@@ -807,7 +807,7 @@ func sealResumeMIC(key []byte, nonceStr string) ([]byte, error) {
 // message changes nothing about a handshake whose Sigma2 is unacknowledged:
 // it never reaches the CASE server on the handshake's live exchange
 // (packages/protocol/src/protocol/MessageExchange.ts:534-547 at
-// effbe2151), and a Sigma1 that opens an exchange runs a CASE server of
+// 2fc8945be), and a Sigma1 that opens an exchange runs a CASE server of
 // its own (packages/protocol/src/session/case/CaseServer.ts:62-64).
 // Once the Sigma2 was acknowledged matter.js hands the message to the
 // CASE server's read of Sigma3, which refuses its type and ends the
@@ -827,7 +827,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 		// retransmission on the exchange layer — a duplicate is
 		// acknowledged
 		// (packages/protocol/src/protocol/MessageExchange.ts:514-524 at
-		// effbe2151; the retransmission sent in the acknowledgement's
+		// 2fc8945be; the retransmission sent in the acknowledgement's
 		// place is for BDX alone, :593-596), and a message whose id the
 		// pending reply acknowledges gets that reply again (:525-533).
 		return r.sigma2, nil
@@ -838,7 +838,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// Sigma2 is not sent again, since its Sigma3 can complete nothing
 	// any more. matter.js never sends the first Sigma2 again: on the handshake's
 	// live exchange the message is a duplicate or a flow error
-	// (MessageExchange.ts:514-524, :534-547 at effbe2151), and once that exchange
+	// (MessageExchange.ts:514-524, :534-547 at 2fc8945be), and once that exchange
 	// is gone (CaseServer.ts:97-100) the CASE server begins afresh with a new
 	// random and key pair (packages/protocol/src/session/case/CaseServer.ts:62-64,
 	// :104-143, :243, :249). Apple Home was seen to open a new CASE session on
@@ -865,7 +865,7 @@ func (r *Responder) processSigma1Locked(sigma1Bytes []byte) (_ Sigma2, err error
 	// Multi-fabric identity resolution. Two fabrics can be live at once — Apple
 	// adds a management fabric beside the user's (matter.js
 	// packages/node/src/behavior/system/icd/IcdMultiAdminError.ts:33-38 at
-	// effbe2151); Sigma1's DestinationID = HMAC(opIPK,
+	// 2fc8945be); Sigma1's DestinationID = HMAC(opIPK,
 	// random||rootPub||fabricID||nodeID) tells us which fabric the initiator is
 	// addressing. The daemon-side resolver iterates every persisted fabric,
 	// computes the candidate destinationID, and returns the matching identity.
@@ -1045,7 +1045,7 @@ func (r *Responder) establishedLocked() *Established {
 // message (MRP), sends no reply — the StatusReport(Success) went out for the
 // first Sigma3 and is not sent again — and installs nothing. The convergence is
 // this module's own: matter.js's CASE server reads Sigma3 once
-// (packages/protocol/src/session/case/CaseServer.ts:287 at effbe2151), and a
+// (packages/protocol/src/session/case/CaseServer.ts:287 at 2fc8945be), and a
 // retransmission meets its exchange layer, where a duplicate is acknowledged
 // (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 // retransmission sent in the acknowledgement's place is for BDX alone,
@@ -1145,7 +1145,7 @@ func (r *Responder) verifySigma3Locked(sigma3Bytes []byte) error {
 	// under. matter.js compares the two and rejects a mismatch BEFORE the
 	// transcript signature check. Mirrors matter.js
 	// packages/protocol/src/session/case/CaseServer.ts:313-315 at
-	// effbe2151 (the comparison) and :317 (verifyEcdsa after it).
+	// 2fc8945be (the comparison) and :317 (verifyEcdsa after it).
 	if peer.FabricID != r.identity.FabricID {
 		return fmt.Errorf("%w: NOC fabric-id 0x%016X != responder fabric-id 0x%016X",
 			ErrFabricIDMismatch, peer.FabricID, r.identity.FabricID)

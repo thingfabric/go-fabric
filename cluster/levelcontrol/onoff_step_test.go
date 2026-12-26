@@ -63,7 +63,7 @@ func heldOn(t *testing.T, features lvldef.Feature, level uint8, onOff *notifying
 
 // TestOnOffCouplingOfTheLevel ports matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// describe "LevelControl coupling of the On/Off cluster" (at effbe2151) by
+// describe "LevelControl coupling of the On/Off cluster" (at 2fc8945be) by
 // meaning: with OO the server reacts to every OnOff change no level
 // command made — an Off stops a running transition and reports
 // RemainingTime 0 (handleOnOffChange → stopLogic,
@@ -134,7 +134,7 @@ func TestOnOffCouplingOfTheLevel(t *testing.T) {
 }
 
 // TestOnOffWithoutTheOOFeature ports matter.js LevelControlServerTest.ts
-// describe "LevelControl options without the OnOff feature" (at effbe2151)
+// describe "LevelControl options without the OnOff feature" (at 2fc8945be)
 // by meaning: the gate and the "with On/Off" coupling follow the presence
 // of the On/Off cluster (#optionsAllowExecution
 // LevelControlServer.ts:861-863, #couplesOnOff :833-835), the reaction to its
@@ -208,7 +208,7 @@ func (d *offDuringWrite) MoveToLevel(ctx context.Context, req lvldef.MoveToLevel
 // TestOffDuringAStepsHostWriteStopsTheTransition: matter.js skips only
 // the OnOff change of the level command's own transaction
 // (LevelControlServer.ts #reactToOnOffChange :279-282, handleOnOffChange's
-// doc :770-773 at effbe2151); every other Off stops the transition
+// doc :770-773 at 2fc8945be); every other Off stops the transition
 // (:786-789). An Off told while a step's host write runs is not dropped:
 // the transition ends after that step and reports RemainingTime 0.
 func TestOffDuringAStepsHostWriteStopsTheTransition(t *testing.T) {

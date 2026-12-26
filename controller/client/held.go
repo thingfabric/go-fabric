@@ -33,7 +33,7 @@ import (
 //     for an address whose protocol peer is being deleted.
 
 // operationKind is what a fabric operation does — matter.js FabricOperation
-// (packages/node/src/node/client/Peers.ts:80 at effbe2151).
+// (packages/node/src/node/client/Peers.ts:80 at 2fc8945be).
 type operationKind uint8
 
 const (
@@ -49,7 +49,7 @@ func (k operationKind) String() string {
 }
 
 // verb is what the refused operation was to do to the node — matter.js
-// FABRIC_OPERATION_VERBS (Peers.ts:82-86 at effbe2151).
+// FABRIC_OPERATION_VERBS (Peers.ts:82-86 at 2fc8945be).
 func (k operationKind) verb() string {
 	return [...]string{"commission", "decommission", "update the operational certificate of", "keep the commissioning of"}[k]
 }
@@ -89,7 +89,7 @@ type held struct {
 }
 
 // leaveLatch is the decommission's watch for the peer's leave event
-// (CommissioningClient.ts:426-437 at effbe2151).
+// (CommissioningClient.ts:426-437 at 2fc8945be).
 type leaveLatch struct {
 	fabricIndex datatype.FabricIndex
 	seen        atomic.Bool
@@ -176,7 +176,7 @@ func (r *Registry) beginWorkLocked() bool {
 }
 
 // runFabricOperation runs fn as the node's one fabric operation. Mirrors
-// matter.js packages/node/src/node/client/Peers.ts:638-656 at effbe2151
+// matter.js packages/node/src/node/client/Peers.ts:638-656 at 2fc8945be
 // (Peers.#runFabricOperation): registered first, refused for a node that is
 // gone (:641) or has one running (:642-647); the entry is removed and its
 // waiters released however fn ends (:652-655). The context fn runs under
@@ -212,7 +212,7 @@ func (r *Registry) registerOperation(ctx context.Context, n *Node, kind operatio
 			// A node that failed to load is refused with its load error before
 			// anything runs, so no operation erases its stored data as a side
 			// effect of failing; Forget is the explicit way to drop it. Mirrors
-			// matter.js Peers.ts:641 at effbe2151 (assertNotGone, one gate for every
+			// matter.js Peers.ts:641 at 2fc8945be (assertNotGone, one gate for every
 			// fabric operation, :607-632), which throws CrashedDependencyError with
 			// the construction error as its cause for a crashed node
 			// (packages/node/src/endpoint/properties/EndpointLifecycle.ts:146-175).
@@ -388,7 +388,7 @@ func (r *Registry) reserveLocked(c *creation) (release func(), err error) {
 		// A caller-chosen id is reserved as a stored one is, so the
 		// counter never hands it to a second node (ahead of matter.js, whose
 		// Peers.ts:976 takes options.id and whose ClientNodeStores.ts:77-81
-		// allocateId reserves no preassigned id, at effbe2151; by_design
+		// allocateId reserves no preassigned id, at 2fc8945be; by_design
 		// BD-Matter-ReservedLocalIDs).
 		r.reserveID(c.id)
 	}
@@ -430,7 +430,7 @@ func addressOf(n *Node) *PeerAddress {
 // fabric index being removed, on an active subscription. live says whether
 // the subscription was active when the report arrived: the event may be
 // handled later than that, and a Leave in the priming report must not count
-// (onLeave). Mirrors matter.js CommissioningClient.ts:426-437 at effbe2151,
+// (onLeave). Mirrors matter.js CommissioningClient.ts:426-437 at 2fc8945be,
 // whose listener runs while the report is being processed.
 func (r *Registry) noteLeave(n *Node, fabricIndex datatype.FabricIndex, live bool) {
 	var l *leaveLatch

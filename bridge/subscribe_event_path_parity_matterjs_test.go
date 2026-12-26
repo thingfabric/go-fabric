@@ -33,10 +33,10 @@ func (eventPathDispatcher) EventPathStatus(p im.ConcreteEventPath) contract.Stat
 }
 
 // TestAllowedEventPathsCountsExistingEvents ports matter.js
-// packages/node/test/node/EventReadResponseTest.ts:299-325 at effbe2151,
+// packages/node/test/node/EventReadResponseTest.ts:299-325 at 2fc8945be,
 // "reads non-existent concrete event": an event the cluster does not have
 // is no existent event path (counts.existent 0), so it does not establish
-// a subscription on its own. Mirrors EventReadResponse.ts at effbe2151:
+// a subscription on its own. Mirrors EventReadResponse.ts at 2fc8945be:
 // #addConcrete answers UnsupportedEvent before it registers the path
 // (:216-218, :235) and a wildcard endpoint registers an event only where
 // its cluster has it (:286-291); ServerSubscription.ts:727-731 refuses a

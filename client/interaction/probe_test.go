@@ -27,7 +27,7 @@ func probeAsync(ctx context.Context, c *interaction.Interaction, opts interactio
 
 // TestProbe holds Interaction.Probe to matter.js ClientInteraction.probe
 // (packages/protocol/src/action/client/ClientInteraction.ts:370-430 at
-// effbe2151): an empty, unfiltered read on the existing session, to the
+// 2fc8945be): an empty, unfiltered read on the existing session, to the
 // override address when one is set, true once the reports are drained and
 // false on silence, a closed interaction or an ended ctx — the session's
 // own address and liveness untouched.
@@ -49,7 +49,7 @@ func TestProbe(t *testing.T) {
 				t.Fatalf("probe sent to %v, want the override %v (ClientInteraction.ts:390)", d, alternate)
 			}
 			// A chunk with more to come is acknowledged with a Success and
-			// the next one read (ClientInteraction.ts:406 at effbe2151).
+			// the next one read (ClientInteraction.ts:406 at 2fc8945be).
 			s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, reportChunk(t, true, false))
 			st := s.next(t)
 			if st.proto.Opcode != im.OpcodeStatusResponse || decodeStatus(t, st.payload) != contract.StatusSuccess {

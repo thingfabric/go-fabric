@@ -28,14 +28,14 @@ import (
 )
 
 // queueCheckInterval is the period of the stalled-update check
-// (#restartQueueTimer, SoftwareUpdateManager.ts:1355-1362 at effbe2151,
+// (#restartQueueTimer, SoftwareUpdateManager.ts:1355-1362 at 2fc8945be,
 // Minutes(5)).
 const queueCheckInterval = 5 * time.Minute
 
 // maxApplyDelay is the longest delay an apply is allowed with, a day
-// (OtaSoftwareUpdateProviderServer.ts:40 at effbe2151, MAX_DELAYED_ACTION_TIME
+// (OtaSoftwareUpdateProviderServer.ts:40 at 2fc8945be, MAX_DELAYED_ACTION_TIME
 // = 86_400 seconds, clamped at OtaSoftwareUpdateProviderServer.ts:353-358 at
-// effbe2151).
+// 2fc8945be).
 const maxApplyDelay = 24 * time.Hour
 
 // assertTarget is assertTransferOptions of t's transfer options.
@@ -62,33 +62,33 @@ type Config struct {
 	Images *softwareupdate.Images
 	// FabricIndex, ProviderNodeID and ProviderEndpoint name the provider
 	// on our fabric: the DefaultOTAProviders record and the announcement
-	// carry them (OtaAnnouncements.ts:34-39 at effbe2151, the record
-	// OtaAnnouncements.ts:157-161 at effbe2151, the command
-	// OtaAnnouncements.ts:263-270 at effbe2151).
+	// carry them (OtaAnnouncements.ts:34-39 at 2fc8945be, the record
+	// OtaAnnouncements.ts:157-161 at 2fc8945be, the command
+	// OtaAnnouncements.ts:263-270 at 2fc8945be).
 	FabricIndex      datatype.FabricIndex
 	ProviderNodeID   datatype.NodeID
 	ProviderEndpoint datatype.EndpointNumber
 	// VendorID is our fabric's vendor, the announcement's
-	// (OtaAnnouncements.ts:263-270 at effbe2151).
+	// (OtaAnnouncements.ts:263-270 at 2fc8945be).
 	VendorID datatype.VendorID
 	// BDX is the provider's BDX responder: the manager reads a transfer's
 	// liveness and closes a stale one (#bdxSessionFor,
-	// SoftwareUpdateManager.ts:432-438 at effbe2151); nil
+	// SoftwareUpdateManager.ts:432-438 at 2fc8945be); nil
 	// knows no transfer.
 	BDX *bdx.Responder
 	// Armer re-subscribes a node that restarts after it applied
 	// (#rebootResubscribeArmer, SoftwareUpdateManager.ts:378-386 at
-	// effbe2151); nil arms nothing.
+	// 2fc8945be); nil arms nothing.
 	Armer *peer.RebootResubscribeArmer
 	// SessionID is the id of the newest session with a peer — the
 	// fallback of the startUp suppression's session
-	// (SoftwareUpdateManager.ts:1045-1047 at effbe2151); nil knows
+	// (SoftwareUpdateManager.ts:1045-1047 at 2fc8945be); nil knows
 	// none.
 	SessionID func(p exchange.PeerAddress) (datatype.SessionID, bool)
 	// SessionActivity is when the peer last sent on the session of the id,
 	// false for one that is gone: the admission of a query compares a
 	// running transfer's session with the query's by it
-	// (SoftwareUpdateManager.ts:1845, :1863 at effbe2151). Without it, or
+	// (SoftwareUpdateManager.ts:1845, :1863 at 2fc8945be). Without it, or
 	// without either session, the transfer's last block stands in for its
 	// session's activity and the query's session is active now. It is
 	// called with the manager's lock held.
@@ -97,9 +97,9 @@ type Config struct {
 	// AllowTestImages asks the test-net ledger beside the production one
 	// and offers stored test-net images, in the check and at QueryImage
 	// (State.allowTestOtaImages, SoftwareUpdateManager.ts:2159-2160 at
-	// effbe2151, default false). It does not offer stored local images:
+	// 2fc8945be, default false). It does not offer stored local images:
 	// AllowLocalImages does. matter.js gates both behind
-	// allowTestOtaImages (SoftwareUpdateManager.ts:224-226 at effbe2151); both
+	// allowTestOtaImages (SoftwareUpdateManager.ts:224-226 at 2fc8945be); both
 	// switches on are matter.js's true
 	// (BD-Matter-OTAManager-LocalImagesOwnGate).
 	AllowTestImages bool
@@ -111,7 +111,7 @@ type Config struct {
 	AllowLocalImages bool
 	// UpdateCheck says when the manager checks for updates on its own: the
 	// zero value every 24 hours (State.updateCheckInterval,
-	// SoftwareUpdateManager.ts:2162-2163 at effbe2151), [CheckEvery] another
+	// SoftwareUpdateManager.ts:2162-2163 at 2fc8945be), [CheckEvery] another
 	// period, [CheckOnRequestOnly] never — then nothing purges the stored
 	// images no node needs and nothing drops what a node that left without
 	// NodeDeleted left behind until the host calls
@@ -119,7 +119,7 @@ type Config struct {
 	UpdateCheck softwareupdate.CheckPolicy
 	// DelegateConsentToRequestor is [controller.OTAConfig]'s switch
 	// (State.delegateConsentToRequestor, SoftwareUpdateManager.ts:2174-2187 at
-	// effbe2151): the consent this manager would ask for is left to a node
+	// 2fc8945be): the consent this manager would ask for is left to a node
 	// with RequestorCanConsent.
 	DelegateConsentToRequestor bool
 	// AnnounceAsDefaultProvider writes the provider as every node's
@@ -130,16 +130,16 @@ type Config struct {
 	AnnouncementInterval time.Duration
 	// MaxBDXBlockSize and BDXAdditionalMrpDelay are the default transfer
 	// options (State.maxBdxBlockSize, bdxAdditionalMrpDelay,
-	// SoftwareUpdateManager.ts:2189-2204 at effbe2151).
+	// SoftwareUpdateManager.ts:2189-2204 at 2fc8945be).
 	MaxBDXBlockSize       uint16
 	BDXAdditionalMrpDelay *time.Duration
 	// ApplyDelay is how long an allowed apply waits, rounded up to whole
 	// seconds and at most a day (the provider's State.applyDelay,
-	// OtaSoftwareUpdateProviderServer.ts:434-442 at effbe2151, default 0).
+	// OtaSoftwareUpdateProviderServer.ts:434-442 at 2fc8945be, default 0).
 	ApplyDelay time.Duration
 	// RequestConsent asks the user for an update a requestor that cannot
 	// consent needs consent for (requestUserConsentForUpdate,
-	// OtaSoftwareUpdateProviderServer.ts:389-400 at effbe2151); nil answers
+	// OtaSoftwareUpdateProviderServer.ts:389-400 at 2fc8945be); nil answers
 	// Unknown,
 	// which declines.
 	RequestConsent func(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest, d softwareupdate.AvailableDetails) (mattercore.OTAConsentState, time.Duration)
@@ -170,7 +170,7 @@ type Config struct {
 }
 
 // consent is the application's yes for one peer, kept by peer address
-// (UpdateConsent, SoftwareUpdateManager.ts:78-85 at effbe2151).
+// (UpdateConsent, SoftwareUpdateManager.ts:78-85 at 2fc8945be).
 type consent struct {
 	softwareupdate.Target
 	peer exchange.PeerAddress
@@ -181,11 +181,11 @@ type consent struct {
 
 // failedUpdateRetention gives a node that needs several attempts the time to
 // make them by itself (FAILED_UPDATE_RETENTION,
-// SoftwareUpdateManager.ts:120-124 at effbe2151).
+// SoftwareUpdateManager.ts:120-124 at 2fc8945be).
 const failedUpdateRetention = 24 * time.Hour
 
 // phaseState is where a queued update stands — UpdatePhase's state
-// (SoftwareUpdateManager.ts:87-118 at effbe2151).
+// (SoftwareUpdateManager.ts:87-118 at 2fc8945be).
 type phaseState uint8
 
 const (
@@ -215,10 +215,10 @@ func (s phaseState) String() string {
 }
 
 // updatePhase is UpdatePhase (SoftwareUpdateManager.ts:87-118 at
-// effbe2151). A phase is replaced, never changed in place, except for the
+// 2fc8945be). A phase is replaced, never changed in place, except for the
 // liveness of progress: an announcement compares the phase it started with
 // by identity (#runAnnouncement, SoftwareUpdateManager.ts:1399-1415 at
-// effbe2151).
+// 2fc8945be).
 type updatePhase struct {
 	state phaseState
 	// resetAt is when a queued entry was reset; zero while it never was.
@@ -232,7 +232,7 @@ type updatePhase struct {
 }
 
 // underway tells whether the node knows of this update, so that the target
-// must stay (isUnderway, SoftwareUpdateManager.ts:126-132 at effbe2151).
+// must stay (isUnderway, SoftwareUpdateManager.ts:126-132 at 2fc8945be).
 func (p *updatePhase) underway() bool {
 	return p.state == phaseAnnounced || p.state == phaseProgress
 }
@@ -257,7 +257,7 @@ func (p *updatePhase) applying() bool {
 // activity for its timeout: since plus [ProgressTimeout] for an announced
 // one, the attempt's staleness for one in progress.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:464-473 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:464-473 at 2fc8945be
 // (#isStalled).
 func (p *updatePhase) stalled(now time.Time) bool {
 	switch p.state {
@@ -273,7 +273,7 @@ func (p *updatePhase) stalled(now time.Time) bool {
 }
 
 // announcement is the abort of a running announcement (the entry's
-// announcement, SoftwareUpdateManager.ts:142-143 at effbe2151): it aborts
+// announcement, SoftwareUpdateManager.ts:142-143 at 2fc8945be): it aborts
 // on its own after [ProgressTimeout]. An abort before the announcement's
 // goroutine bound its context ends that context as soon as it is bound.
 type announcement struct {
@@ -324,7 +324,7 @@ var (
 var ErrClosed = errors.New("updates: the update manager is closed")
 
 // queueEntry is UpdateQueueEntry (SoftwareUpdateManager.ts:134-144 at
-// effbe2151).
+// 2fc8945be).
 type queueEntry struct {
 	// Target is the update: vendor, product and target version are the
 	// entry's; outside progress the version is the consent's (#retarget).
@@ -363,7 +363,7 @@ type Manager struct {
 
 	mu sync.Mutex
 	// suppress is internal.suppressUpdates (SoftwareUpdateManager.ts:2286-2287
-	// at effbe2151): set until Start and again from Close.
+	// at 2fc8945be): set until Start and again from Close.
 	suppress bool
 	// consents are internal.consents, one per peer.
 	consents map[exchange.PeerAddress]*consent
@@ -388,24 +388,24 @@ type Manager struct {
 	saveCtx context.Context
 	queue   []*queueEntry
 	// known is internal.knownUpdates (SoftwareUpdateManager.ts:2272 at
-	// effbe2151): the update a check found per peer, readable here
+	// 2fc8945be): the update a check found per peer, readable here
 	// ([Manager.AvailableUpdates], available.go).
 	known map[exchange.PeerAddress]softwareupdate.AvailableUpdate
 	// startUpSuppress is internal.pendingStartUpSuppress
-	// (SoftwareUpdateManager.ts:2282 at effbe2151).
+	// (SoftwareUpdateManager.ts:2282 at 2fc8945be).
 	startUpSuppress map[exchange.PeerAddress]datatype.SessionID
 	// observed are the nodes [Manager.observe] follows, with the
 	// software version last seen (the versionUpdateObservers,
-	// SoftwareUpdateManager.ts:2269-2270 at effbe2151).
+	// SoftwareUpdateManager.ts:2269-2270 at 2fc8945be).
 	observed map[exchange.PeerAddress]uint32
 	// attempts are the nodes' update attempts — internal.attempts
-	// (SoftwareUpdateManager.ts:2289-2290 at effbe2151) — under m.mu with
+	// (SoftwareUpdateManager.ts:2289-2290 at 2fc8945be) — under m.mu with
 	// the queue, as matter.js changes both in one synchronous change
-	// (#mutate, SoftwareUpdateManager.ts:539-561 at effbe2151).
+	// (#mutate, SoftwareUpdateManager.ts:539-561 at 2fc8945be).
 	attempts *mattercore.OTAUpdateAttempts
 	// events are the events a change under m.mu emitted —
 	// #mutate's queued events (SoftwareUpdateManager.ts:563-583 at
-	// effbe2151); unlock hands them to the observers' queue before it
+	// 2fc8945be); unlock hands them to the observers' queue before it
 	// releases m.mu, so they are queued in the order the changes held
 	// m.mu. post is the other work a change leaves to run once m.mu is
 	// released (an armer's Disarm); unlock runs it.
@@ -459,7 +459,7 @@ type Manager struct {
 // bdxTransfer is what the manager reads of a node's running BDX transfer,
 // a *bdx.ServerSession: matter.js reads the session's transferredBytes
 // and dataLength (#isTransferring, queuedUpdates,
-// SoftwareUpdateManager.ts:392-447 at effbe2151), and the admission of a query
+// SoftwareUpdateManager.ts:392-447 at 2fc8945be), and the admission of a query
 // its peer and last activity.
 type bdxTransfer interface {
 	mattercore.OTATransfer
@@ -519,7 +519,7 @@ func New(cfg Config) (*Manager, error) {
 }
 
 // Start brings the manager online — #nodeOnline
-// (SoftwareUpdateManager.ts:264-294 at effbe2151): the
+// (SoftwareUpdateManager.ts:264-294 at 2fc8945be): the
 // announcements start per [Config].AnnounceAsDefaultProvider and the first
 // update check is scheduled 5 to 10 minutes later, then periodically, as
 // [Config].UpdateCheck says; under [CheckOnRequestOnly] no check is
@@ -556,7 +556,7 @@ func (m *Manager) Start() {
 }
 
 // initializeUpdateCheck is #initializeUpdateCheck
-// (SoftwareUpdateManager.ts:359-372 at effbe2151). It runs, as
+// (SoftwareUpdateManager.ts:359-372 at 2fc8945be). It runs, as
 // every timer's check, on a goroutine Close cancels and waits for.
 func (m *Manager) initializeUpdateCheck() {
 	if err := m.runCheck(); err != nil {
@@ -589,13 +589,13 @@ func (m *Manager) scheduleCheck() {
 }
 
 // Close takes the manager offline — #nodeGoingOffline and the disposal
-// (SoftwareUpdateManager.ts:296-310, :2143-2154 at effbe2151): no update
+// (SoftwareUpdateManager.ts:296-310, :2143-2154 at 2fc8945be): no update
 // work starts any more; the timers stop; every running announcement is
 // aborted and waited for (#stopAnnouncements,
-// SoftwareUpdateManager.ts:1446-1453 at effbe2151), so an entry
+// SoftwareUpdateManager.ts:1446-1453 at 2fc8945be), so an entry
 // whose announcement it ended waits as queued; the announcements stop and
 // the attempts end, an entry that followed one keeps following it
-// (#endAllAttempts, SoftwareUpdateManager.ts:1229-1237 at effbe2151). A
+// (#endAllAttempts, SoftwareUpdateManager.ts:1229-1237 at 2fc8945be). A
 // running update check a timer started is
 // cancelled — its download included — and waited for, so nothing is
 // stored after Close returns.

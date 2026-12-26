@@ -182,7 +182,7 @@ func TestSessionManagerMaybeSessionFor(t *testing.T) {
 
 // TestSessionManagerEvictsOnlyForSessionsThePeerEstablished: a session we
 // initiate does not run the per-peer check, so it cannot push one of the
-// peer's sessions out (SessionManager.ts:764-768 at effbe2151, only !isInitiator calls
+// peer's sessions out (SessionManager.ts:772-776 at 2fc8945be, only !isInitiator calls
 // #evictExcessSessionsFor). It stands beside the ported cases.
 func TestSessionManagerEvictsOnlyForSessionsThePeerEstablished(t *testing.T) {
 	t.Parallel()
@@ -215,7 +215,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		m.SetClock(clk)
 		e := sessionManagerOpen(t, m, 0x0100, 0x1234, 0x0100, false)
 		// A secure session counts its peer active from creation
-		// (NodeSession.ts:130 at effbe2151); the matter.js case resets it to model a
+		// (NodeSession.ts:137 at 2fc8945be); the matter.js case resets it to model a
 		// peer never heard from (`session.activeTimestamp = 0`).
 		e.mu.Lock()
 		e.lastPeerActivity = time.Time{}
@@ -231,7 +231,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 	// neither ages nor rejuvenates the peer. The observable is the MRP
 	// base interval (active 1000 ms, idle 5000 ms, threshold 4000 ms as
 	// the spec's default); matter.js reads session.isPeerActive
-	// (Session.ts:150-152 at effbe2151).
+	// (Session.ts:150-152 at 2fc8945be).
 	const activeMs, idleMs, thresholdMs = 1000, 5000, 4000
 	active, idle := activeMs*time.Millisecond, idleMs*time.Millisecond
 	open := func(t *testing.T, m *Manager, id uint16) *Entry {
@@ -243,7 +243,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		return e
 	}
 	t.Run("keeps a peer heard from just now active across a forward step", func(t *testing.T) {
-		// SessionManagerTest.ts:1273-1280 at effbe2151.
+		// SessionManagerTest.ts:1273-1280 at 2fc8945be.
 		t.Parallel()
 		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -258,7 +258,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("keeps a peer silent beyond the active threshold idle across a backward step", func(t *testing.T) {
-		// SessionManagerTest.ts:1282-1290 at effbe2151.
+		// SessionManagerTest.ts:1282-1290 at 2fc8945be.
 		t.Parallel()
 		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -274,7 +274,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("evicts the least recently used session when the clock stepped back since its last traffic", func(t *testing.T) {
-		// SessionManagerTest.ts:1304-1318 at effbe2151: five sessions with traffic, the
+		// SessionManagerTest.ts:1304-1318 at 2fc8945be: five sessions with traffic, the
 		// wall clock steps back an hour, the first one carries traffic
 		// again — on the wall clock its stamp is now the oldest, on the
 		// monotonic reading the newest — and the sixth session evicts the
@@ -299,7 +299,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer loss after the clock stepped back", func(t *testing.T) {
-		// SessionManagerTest.ts:1320-1328 at effbe2151.
+		// SessionManagerTest.ts:1320-1328 at 2fc8945be.
 		t.Parallel()
 		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -312,18 +312,18 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer shutdown after the clock stepped back", func(t *testing.T) {
-		// SessionManagerTest.ts:1340-1348 at effbe2151: handlePeerShutdown
-		// without a keep cuts at registrationCount (SessionManager.ts:722-735
-		// at effbe2151) and still closes a session created before a backward
+		// SessionManagerTest.ts:1340-1348 at 2fc8945be: handlePeerShutdown
+		// without a keep cuts at registrationCount (SessionManager.ts:730-743
+		// at 2fc8945be) and still closes a session created before a backward
 		// wall-clock step. Go's one sweep is ClosePeerLostBefore, the same
-		// cut: handlePeerShutdown and handlePeerLoss (SessionManager.ts:742-748)
-		// both run #handlePeerLoss (:812-838). What the shutdown cause adds is
+		// cut: handlePeerShutdown and handlePeerLoss (SessionManager.ts:750-756)
+		// both run #handlePeerLoss (:820-846). What the shutdown cause adds is
 		// keepSubscriptions: the subscriptions the peer holds on the sessions
 		// are not closed first and end when the sessions close
-		// (SessionManager.ts:712-714, Session.ts:333-335, NodeSession.ts:498).
+		// (SessionManager.ts:720-722, Session.ts:333-335, NodeSession.ts:505).
 		// Its callers are the client's reaction to a peer's shutdown or
 		// restart (packages/node/src/node/client/Peers.ts:913, :947,
-		// packages/protocol/src/peer/RebootResubscribeArmer.ts:158); the
+		// packages/protocol/src/peer/RebootResubscribeArmer.ts:168); the
 		// device side has no such trigger.
 		t.Parallel()
 		m := NewManager()
@@ -337,7 +337,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("keeps a session created after the shutdown was observed, across a backward step", func(t *testing.T) {
-		// SessionManager.ts:825-830 at effbe2151: a session not registered
+		// SessionManager.ts:833-838 at 2fc8945be: a session not registered
 		// before registeredBefore is kept. Go cuts by registration order: the count read when the
 		// shutdown was observed spares the session registered after it,
 		// and the backward step between the two does not condemn it.
@@ -357,7 +357,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("closes a session on peer loss when the clock stepped forward before it was created", func(t *testing.T) {
-		// SessionManagerTest.ts:1330-1338 at effbe2151.
+		// SessionManagerTest.ts:1330-1338 at 2fc8945be.
 		t.Parallel()
 		m := NewManager()
 		clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
@@ -370,7 +370,7 @@ func TestSessionManagerWallClockSteps(t *testing.T) {
 		}
 	})
 	t.Run("reports session activity on the wall clock as it reads now", func(t *testing.T) {
-		// SessionManagerTest.ts:1350-1361 at effbe2151: the stamps are monotonic; the
+		// SessionManagerTest.ts:1350-1361 at 2fc8945be: the stamps are monotonic; the
 		// report converts them with the wall-clock offset of the moment
 		// (Session.ts:154-165), so a step since the traffic moves the
 		// reported time with the clock.

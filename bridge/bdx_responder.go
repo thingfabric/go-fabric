@@ -20,7 +20,7 @@ import (
 // BDXResponder serves the BDX exchanges a peer opens on a secure session —
 // matter.js's BdxProtocol, the protocol handler ExchangeManager hands the
 // first message of a new BDX exchange (BdxProtocol.ts:166-270, onNewExchange;
-// ExchangeManager.ts:440-489, at effbe2151). *bdx.Responder implements it.
+// ExchangeManager.ts:440-489, at 2fc8945be). *bdx.Responder implements it.
 //
 // HandleExchange runs on a goroutine of its own, one per exchange, with the
 // first message already taken off the exchange; the exchange's later
@@ -54,7 +54,7 @@ type bdxRouting struct {
 // bridge keeps a table of ([Bridge.boundSessionExchanges]); past it the
 // least recently active one ends. matter.js keeps at most 30 non-closed
 // exchanges per secure session (packages/protocol/src/protocol/ExchangeManager.ts:62,
-// :587-604 at effbe2151); the retransmit table keeps the same bound per
+// :587-604 at 2fc8945be); the retransmit table keeps the same bound per
 // session ([secureExchangeLimit]).
 const maxExchangesPerSession = 30
 
@@ -154,7 +154,7 @@ func (b *Bridge) waitBDXResponders(ctx context.Context) bool {
 // Without one the bridge refuses them as it refuses any protocol it has no
 // handler for: the message is acknowledged when it asks for it and dropped
 // with [ErrUnknownProtocol], matter.js ExchangeManager.ts:490-510 at
-// effbe2151 for a protocol without a handler (a message that requires an
+// 2fc8945be for a protocol without a handler (a message that requires an
 // acknowledgement is acknowledged and its exchange closed, :490-500; any
 // other is logged as "message for an unsupported protocol" and dropped,
 // :502-509). nil
@@ -186,7 +186,7 @@ func (b *Bridge) bdxResponder() BDXResponder {
 // ApplyUpdateRequest, sent right after it, is dispatched, as on matter.js's
 // event loop, where progressFinished has set WaitForApply by then
 // (packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:286,
-// :338-347, :423-430 at effbe2151).
+// :338-347, :423-430 at 2fc8945be).
 func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, proto message.ProtocolHeader, payload []byte) bool {
 	if hdr.SessionID == 0 || !proto.Initiator {
 		return false

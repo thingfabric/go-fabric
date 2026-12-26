@@ -23,7 +23,7 @@ import (
 // StatusResponse(InvalidAction) from it is what neither reference sends:
 // matter.js throws InvalidAction and sends a status only `if (!isGroupSession)`
 // (packages/protocol/src/interaction/InteractionMessenger.ts:368-372,
-// :472-474 at effbe2151), chip returns without one
+// :472-474 at 2fc8945be), chip returns without one
 // (src/app/InteractionModelEngine.cpp:1085-1092 at 043d5633). The header
 // here carries a session id the bridge holds keys for, so a reply — were
 // one built — would reach the peer.

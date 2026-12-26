@@ -12,7 +12,7 @@ import (
 	"time"
 )
 
-// The address book's lifespans — node/client/Peers.ts:77-78 at effbe2151.
+// The address book's lifespans — node/client/Peers.ts:77-78 at 2fc8945be.
 const (
 	// DefaultTTL is the lifespan of a discovered address or node whose
 	// TTL is unknown (DEFAULT_TTL, Peers.ts:77).
@@ -129,7 +129,7 @@ func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
 }
 
 // ForDevice is the node of a device the scanner found, created when the
-// registry has none — Peers.forDescriptor (Peers.ts:377-396 at effbe2151). A node
+// registry has none — Peers.forDescriptor (Peers.ts:377-396 at 2fc8945be). A node
 // matches by the device's instance id (Factory.find, Peers.ts:997-1007,
 // RemoteDescriptor.is, RemoteDescriptor.ts:37-50); a match under
 // decommission is waited for and the search repeated (Peers.ts:380-387); a
@@ -137,8 +137,8 @@ func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
 // otherwise a new node is created with id, or an allocated one when id is ""
 // (:395; the id is the local id a newly discovered node takes, matter.js
 // Discovery.InstanceOptions.id,
-// packages/node/src/behavior/system/controller/discovery/Discovery.ts:272,
-// :358-360, :508-516 — a found node keeps its own; an id another node holds is
+// packages/node/src/behavior/system/controller/discovery/Discovery.ts:277,
+// :363-365, :513-521 — a found node keeps its own; an id another node holds is
 // [ErrConfig]; a given id is reserved, so no allocation hands it out again).
 // The host runs discovery.Scanner and hands the device over; Commission
 // commissions the node. A device known by its address alone — no DNS-SD answer,
@@ -146,7 +146,7 @@ func (r *Registry) cullNode(ctx context.Context, h *held, now time.Time) error {
 // input: it matches no node and a new one is created, as matter.js's
 // MatterController.commission hands Peers.forDescriptor a descriptor of the
 // known address only (packages/matter.js/src/MatterController.ts:545-549 at
-// effbe2151) and RemoteDescriptor.is matches nothing on an absent identifier
+// 2fc8945be) and RemoteDescriptor.is matches nothing on an absent identifier
 // (RemoteDescriptor.ts:37-50). A record that could not be saved returns
 // the node with [ErrNotPersisted]; it is in the registry all the same.
 func (r *Registry) ForDevice(ctx context.Context, d Device, id string) (*Node, error) {
@@ -194,7 +194,7 @@ func (r *Registry) createFor(ctx context.Context, id string, d Device) (*Node, e
 // has the non-empty device identifier. For a node under decommission, or one
 // the cull looks at, it answers with the end of that instead. Mirrors
 // matter.js Factory.find (packages/node/src/node/client/Peers.ts:997-1007 at
-// effbe2151) without the comparison of peer addresses
+// 2fc8945be) without the comparison of peer addresses
 // (RemoteDescriptor.ts:38-40): a Device has none.
 func (r *Registry) find(deviceIdentifier string) (n *Node, undecided <-chan struct{}) {
 	if deviceIdentifier == "" {
@@ -222,7 +222,7 @@ func (r *Registry) find(deviceIdentifier string) (n *Node, undecided <-chan stru
 // of its own lifespan; a commissioned one with a single address keeps it,
 // and one whose addresses all expired keeps the freshest. Mirrors the part
 // of Peers.#cullExpiredNodesAndAddresses that looks at one node
-// (Peers.ts:697-758 at effbe2151).
+// (Peers.ts:697-758 at 2fc8945be).
 func unexpired(rec Record, now time.Time) (kept []NetworkAddress, expired bool) {
 	commissioned := rec.PeerAddress != nil
 	if rec.Addresses == nil || (commissioned && len(rec.Addresses) == 1) {

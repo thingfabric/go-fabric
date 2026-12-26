@@ -16,7 +16,7 @@ import (
 // the dispatcher makes before any server runs: what matter.js validates when
 // the written value enters the behavior's state
 // (packages/node/src/behavior/state/managed/values/StructManager.ts:278-298 at
-// effbe2151, the model's ValueValidator), for every server whose cluster has a
+// 2fc8945be, the model's ValueValidator), for every server whose cluster has a
 // generated definition, the hand-written ones included.
 
 // DefinitionFormer is implemented by a hand-written Go type that carries a
@@ -47,7 +47,7 @@ func definitionField(rv reflect.Value, name string) reflect.Value {
 // attribute's relaxation ([spec.Attribute.Relaxed]). The FabricIndex field of a
 // written struct is the accessing fabric's, which the server assigns
 // (matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:477-483
-// at effbe2151 injects it before validation), and is not judged. Whether the
+// at 2fc8945be injects it before validation), and is not judged. Whether the
 // attribute is served and writable is the dispatcher's to answer first; an
 // attribute def does not define, or a value the definition did not decode
 // (a raw [spec.Node]), is not judged. A refusal is a [spec.StatusError] with

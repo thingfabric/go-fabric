@@ -15,14 +15,14 @@ import (
 // unless the session is closed already, and records how far it came. A closed
 // session sends nothing: matter.js calls sendError only `if
 // (!this.#isClosed)`, for want of a peer to receive it (BdxSession.ts:192-198
-// at effbe2151) — and this session sends no status once its context is closed.
+// at 2fc8945be) — and this session sends no status once its context is closed.
 //
 // Mirrors matter.js packages/protocol/src/bdx/BdxError.ts:11-28.
 type Error struct {
 	Code StatusCode
 	Msg  string
 	// BytesTransferred and TotalBytesLength are filled in by the session
-	// when the transfer fails (BdxSession.ts:200-201 at effbe2151);
+	// when the transfer fails (BdxSession.ts:200-201 at 2fc8945be);
 	// TotalBytesLength is nil while the size is unknown.
 	BytesTransferred uint64
 	TotalBytesLength *uint64
@@ -33,7 +33,7 @@ type Error struct {
 }
 
 // annotate is err with how far the transfer came recorded on its BDX
-// Error (BdxSession.ts:200-201 at effbe2151), nil be when err carries
+// Error (BdxSession.ts:200-201 at 2fc8945be), nil be when err carries
 // none. matter.js writes the counts onto the error it caught; here that
 // Error may be the reason a caller handed [Messenger.Cancel] or
 // [ServerSession.Cancel], which [Messenger.CancelReason] hands out again,

@@ -18,7 +18,7 @@ import (
 // many sources and transaction ids; none of it may grow the responder's
 // state without bound or keep a query waiting past truncatedMaxWait after
 // its first packet (matter.js TRUNCATED_QUERY_MAX_WAIT, MdnsServer.ts:36-37
-// at effbe2151; its cases are ported in
+// at 2fc8945be; its cases are ported in
 // responder_server_parity_matterjs_test.go).
 
 // heldTruncated reports the truncated queries the responder holds: how

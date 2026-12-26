@@ -21,7 +21,7 @@ const (
 	MRPBackoffMargin = 1.1
 	// MRPBackoffThreshold is the multiplicative growth factor between
 	// successive retransmissions: matter.js's BACKOFF_BASE (MRP.ts:36 at
-	// effbe2151). Its BACKOFF_THRESHOLD, 1 (:45), is the offset of the
+	// 2fc8945be). Its BACKOFF_THRESHOLD, 1 (:45), is the offset of the
 	// exponent in [BackoffDuration].
 	MRPBackoffThreshold = 1.6
 	// MaxRetransmissions is the default cap on retries before the
@@ -30,7 +30,7 @@ const (
 
 	// SessionIdleIntervalDefault is the SESSION_IDLE_INTERVAL fallback
 	// used when a peer never advertised its MRP parameters. Mirrors
-	// matter.js SessionIntervals.ts:45-49 at effbe2151.
+	// matter.js SessionIntervals.ts:45-49 at 2fc8945be.
 	SessionIdleIntervalDefault = 500 * time.Millisecond
 	// SessionActiveIntervalDefault is the SESSION_ACTIVE_INTERVAL
 	// fallback.
@@ -49,7 +49,7 @@ const (
 //
 // rand01 supplies the jitter draw in [0, 1); pass a deterministic
 // func in tests. Mirrors matter.js MRP.ts retransmissionIntervalOf
-// (:162-190 at effbe2151) and chip ReliableMessageMgr.cpp GetBackoff — the
+// (:162-190 at 2fc8945be) and chip ReliableMessageMgr.cpp GetBackoff — the
 // exponent threshold means the first retransmit still waits the
 // un-grown base interval.
 func BackoffDuration(base time.Duration, transmission int, rand01 func() float64) time.Duration {

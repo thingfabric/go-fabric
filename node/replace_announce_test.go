@@ -31,7 +31,7 @@ import (
 // announces every readable attribute to the running subscriptions, as
 // matter.js does for a re-added endpoint (a new Datasource per behaviour,
 // Datasource.ts:763; addCluster emits every readable attribute,
-// ProtocolService.ts:290-296, at effbe2151). The key-scoped state a
+// ProtocolService.ts:290-296, at 2fc8945be). The key-scoped state a
 // controller wrote stays with the key.
 
 // announcePlug builds the plug of the issue's reproduction under key.

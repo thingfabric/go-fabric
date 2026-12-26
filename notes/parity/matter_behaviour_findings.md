@@ -105,7 +105,7 @@ Device side:
 - **Utility component on the composing endpoint is not a candidate.**
   `endpoint/devicetype_conformance.go:840-848` `candidatesOf` iterates the
   composition scope; matter.js #4745 prepends the composing endpoint when it
-  lists the utility component itself (`DeviceTypeConformance.ts:596-614`,
+  lists the utility component itself (`DeviceTypeConformance.ts:602-620`,
   Core § 9.2.1; Heat Pump and Solar Power examples). A composed product that
   carries its Power Source on the composing endpoint is refused here.
 
@@ -128,7 +128,7 @@ Device side:
 - **The group sender keeps its node id after UpdateNOC.**
   `groups/sender.go:208,225` captures the fabric's node id when the sender
   is created; matter.js reads it per message from the current fabric
-  (`session/GroupSession.ts:184-189`, `:204-206`).
+  (`session/GroupSession.ts:191-196`, `:211-213`).
 - **A PASE session closed by the peer does not expire the fail-safe.**
   `ExpireFailSafe` is reached from RevokeCommissioning only
   (`bridge/commissioning_window.go:723-726`); matter.js expires the
@@ -138,7 +138,7 @@ Device side:
 - **Session parameters: a local MaxPathsPerInvoke of 0 is not refused and
   an oversized wire value is masked.** `secure/sessionparams/sessionparams.go:180`
   keeps the low 16 bits; matter.js refuses the local value
-  (`session/SessionManager.ts:368-374`) and takes the fallback for anything
+  (`session/SessionManager.ts:376-382`) and takes the fallback for anything
   a uint16 cannot carry (`session/SessionParameters.ts:65-80`). Low.
 - **The device CSR subject is CN=CSR.**
   `cluster/core/operational_credentials.go:1471-1473` uses commonName,
@@ -151,8 +151,8 @@ Controller side:
 - **A whitespace-only `issuer_name` in an installed revocation set matches
   every issuer.** `controller/dcl/revocation.go:686-699` decodes it to no
   issuer and `:166-173` then matches any; matter.js keeps the empty hex
-  string, which matches nothing (`dcl/DclCertificateService.ts:97-109`,
-  `:125-127`). Revokes more, never less. Low.
+  string, which matches nothing (`dcl/DclCertificateService.ts:98-110`,
+  `:126-128`). Revokes more, never less. Low.
 - **The close cause of a PASE session that lost the race.**
   `controller/commissioner/connection.go:249` `launch`; matter.js closes it
   with the composed signal's reason (`peer/CommissioningConnection.ts:140-151`).
@@ -347,7 +347,7 @@ Found by the port of `packages/node/test` (2026-11-03). Line numbers at `862ad75
   returns the new value under the old version, and the version moves when the
   change is told, so a controller that kept the pair reads it again after. A
   peer's own command answers after both. matter.js advances the version in the
-  commit (`Datasource.ts:1672-1673` at `effbe2151`). Fix: the endpoint takes the
+  commit (`Datasource.ts:1672-1673` at `2fc8945be`). Fix: the endpoint takes the
   version with the store, from the server, for every server that tells later —
   with the order of the changes in `cluster/specserver` itself.
 
@@ -360,7 +360,7 @@ with a port of the named case.
 - **A command's fields and a reported value may hold an IS1.** matter.js's
   `TlvString.validate` refuses a character string containing Information
   Separator 1 (0x1F) (`packages/types/src/tlv/TlvString.ts:88-91` at
-  `effbe2151`), and its command builder runs it before it encodes
+  `2fc8945be`), and its command builder runs it before it encodes
   unless `skipValidation` is set (`requestSchema.validate`,
   `packages/protocol/src/action/request/Invoke.ts:241-243`). A write of ours
   refuses such a string (`spec.EncodeWritten`,
@@ -453,17 +453,17 @@ found in the device-side pairing report, closed 2026-12-14 in the same
 pull request.
 
 - **F-db91886c-13: a requester without read access learns whether an endpoint or a cluster exists.** matter.js checks the View privilege before it answers the existence statuses (`packages/protocol/src/action/server/AttributeReadResponse.ts:250-252` before `:255-267` at db91886c), connectedhomeip likewise (`src/app/reporting/Engine.cpp:159` before `:163` at 6170af84). `endpoint.TopologyDispatcher.AttributePathStatus` answers UNSUPPORTED_ENDPOINT and UNSUPPORTED_CLUSTER before the access check (`endpoint/dispatcher.go:345-350` before `:364` at a76c59c1f), so a requester the ACL refuses is told which endpoints and clusters exist. Unchanged (B6 did not move it); found as a side finding, not yet compared with R2-P6-sec-1103, whose attribute half is the same order question. Fix: the access check of the cluster before the endpoint and cluster existence statuses, with parity cases for a refused requester on a missing endpoint and a missing cluster. The check is per cluster: it asks for View at the path's endpoint and cluster — the cluster's own location, or the endpoint and cluster of the path where it does not resolve (`:240-247`, `#authorize`, `:463-484`) — once per concrete path, and no attribute enters it. A requester without View there is answered UNSUPPORTED_ACCESS whether or not the endpoint exists (`:472-472`; a missing endpoint is judged as one without device types, `packages/node/src/behavior/context/server/RemoteActorContext.ts:276-285`), one with View UNSUPPORTED_ENDPOINT (`:255-257`). So the fix is one View check on the endpoint and cluster ahead of both existence statuses; the attribute's own read level stays behind UNSUPPORTED_ATTRIBUTE (`:263-266` before `:272`), which is R2-P6-sec-1103's half.
-- **F-db91886c-12: the accessing fabric is stamped by field name at the top level only, matter.js stamps field 254 at any depth.** Recorded 2026-12-06, not fixed. matter.js injects the accessing fabric into a written value by field id 254 in every struct it decodes, at any depth and through a nullable (`packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484`, `packages/types/src/tlv/TlvObject.ts:299-319`, `TlvArray.ts:85-96`, `TlvNullable.ts:111-116` at db91886c). go-fabric stamps the field named `FabricIndex` of the written struct or of each list element, and nothing nested inside them (`stampAccessingFabric`, `stampable`, `stampedCopy`, `endpoint/dispatcher.go:2244-2308` at 4d2b16702). The two would differ on the wire for a writable fabric-scoped attribute with a nested struct that has a field 254 alone, and `parity/schema.json` has none at effbe2151: the entries of its six (Acl, Extension, Binding, GroupKeyMap, GroupcastAdoption, DefaultOtaProviders) nest no struct with that field. Triage: with the first attribute that does.
+- **F-db91886c-12: the accessing fabric is stamped by field name at the top level only, matter.js stamps field 254 at any depth.** Recorded 2026-12-06, not fixed. matter.js injects the accessing fabric into a written value by field id 254 in every struct it decodes, at any depth and through a nullable (`packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484`, `packages/types/src/tlv/TlvObject.ts:299-319`, `TlvArray.ts:85-96`, `TlvNullable.ts:111-116` at db91886c). go-fabric stamps the field named `FabricIndex` of the written struct or of each list element, and nothing nested inside them (`stampAccessingFabric`, `stampable`, `stampedCopy`, `endpoint/dispatcher.go:2244-2308` at 4d2b16702). The two would differ on the wire for a writable fabric-scoped attribute with a nested struct that has a field 254 alone, and `parity/schema.json` has none at 2fc8945be: the entries of its six (Acl, Extension, Binding, GroupKeyMap, GroupcastAdoption, DefaultOtaProviders) nest no struct with that field. Triage: with the first attribute that does.
 - **F-db91886c-20: a stated default the base gives without operational support keeps it, where matter.js takes the SelectDefaultValue fallback.** Found in the #822 citation read (block `device/defaults_fallback.go:20`, 2026-12-18); recorded, not fixed. At the pin matter.js's ClusterDerivation takes an explicitly given default first, then a known default when the base states none, and otherwise SelectDefaultValue not only when no base default states a value but also when one does and the scope has no operational support for the attribute (`packages/node/src/behavior/internal/ClusterDerivation.ts:166-180`, the choice `:176-179`, at db91886c). The kit's fallback gives SelectDefaultValue only to an attribute the generated server holds no value for (`fillSelectDefaults`, `device/defaults_fallback.go:98-117` at 1edae214a), so a default the definition states is kept whatever the scope's support. Unverified: which attributes a generated server lists without operational support in matter.js's sense, the only case in which the two differ. The note's second change at the pin — a nullable struct or bitmap without a stated default is null (`packages/model/src/logic/SelectDefaultValue.ts:144-152`) — the kit already follows (`selectDefault`, `:121-124`, null for every nullable attribute without a value). 
 
-## matter.js pin effbe2151 — open items (2026-12) Gaps found with the certification cases. matter.js lines are
-at effbe2151, Go lines at c69d2dfad. Closed entries move to
+## matter.js pin 2fc8945be — open items (2026-12) Gaps found with the certification cases. matter.js lines are
+at 2fc8945be, Go lines at c69d2dfad. Closed entries move to
 `matter_behaviour_findings_closed.md`, same section.
 
-- **F-effbe2151-2: OTA requestor: a rejected HTTPS fetch ends the download without a DownloadError event.** The state is Downloading by then and returns to Idle with reason Failure, but no DownloadError is emitted (the `otaFetchRejected` branch of `cluster/core/ota_requestor_query.go`), as matter.js rethrows the error to the query's handler (`OtaSoftwareUpdateRequestorServer.ts:934`, `:641-646` at `effbe2151`). Core §11.20.7.7 asks for the event on an error during a download. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it. Found in the certification wave.
-- **F-effbe2151-3: OTA requestor: DownloadProtocolNotSupported returns to Idle with reason Success.** As matter.js (`OtaSoftwareUpdateRequestorServer.ts:700-707` at `effbe2151`); connectedhomeip reports Failure (the default branch of its QueryImage response handler) and Core §11.20.3.2 names the status an error. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it and matter.js's answer stays. Found in the certification wave.
+- **F-effbe2151-2: OTA requestor: a rejected HTTPS fetch ends the download without a DownloadError event.** The state is Downloading by then and returns to Idle with reason Failure, but no DownloadError is emitted (the `otaFetchRejected` branch of `cluster/core/ota_requestor_query.go`), as matter.js rethrows the error to the query's handler (`OtaSoftwareUpdateRequestorServer.ts:934`, `:641-646` at `2fc8945be`). Core §11.20.7.7 asks for the event on an error during a download. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it. Found in the certification wave.
+- **F-effbe2151-3: OTA requestor: DownloadProtocolNotSupported returns to Idle with reason Success.** As matter.js (`OtaSoftwareUpdateRequestorServer.ts:700-707` at `2fc8945be`); connectedhomeip reports Failure (the default branch of its QueryImage response handler) and Core §11.20.3.2 names the status an error. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it and matter.js's answer stays. Found in the certification wave.
 - **F-effbe2151-4: Joint Fabric Administrator: nobody receives the ICAC of an AddICAC.** `cluster/jointfabric.Administrator` checks the ICAC and answers OK, but `AdministratorPort` has the CSR alone, so a host cannot take the certificate from the server. connectedhomeip hands its delegate the ICAC, the materials for its commissioner (ICAC, root, IPK) and the announcing administrator's node id; a refused store answers InvalidICAC, a refused push FAILURE with AddICAC open again (`src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp:535-625`, `src/app/server/JointFabricAdministrator.h:41-62` at `043d5633`; the IPK it pushes is its test default). matter.js's server is the empty subclass (`BD-chip-JointFabricAdministrator-RulesInServer`). Fix: a port method that takes the ICAC and can refuse it, and the two answers. Found in the chip lift to `043d5633`.
-- **F-effbe2151-5: AccountLogin: LoggedOut carries no FabricIndex.** matter.js's model declares the field Node alone (`packages/model/src/standard/elements/account-login.element.ts:21-24` at `effbe2151`), so the generated payload has no fabric and implements no `contract.FabricEvent`; connectedhomeip's payload is fabric-scoped and carries field 254 (`zzz_generated/app-common/clusters/AccountLogin/Events.h:49-66` at `043d5633`). The schema values are matter.js's; closed when its model gains the field.
+- **F-effbe2151-5: AccountLogin: LoggedOut carries no FabricIndex.** matter.js's model declares the field Node alone (`packages/model/src/standard/elements/account-login.element.ts:21-24` at `2fc8945be`), so the generated payload has no fabric and implements no `contract.FabricEvent`; connectedhomeip's payload is fabric-scoped and carries field 254 (`zzz_generated/app-common/clusters/AccountLogin/Events.h:49-66` at `043d5633`). The schema values are matter.js's; closed when its model gains the field.
 
 ## Tier 3 — LOW
 
@@ -538,7 +538,7 @@ the module builds itself (`endpoint/devicetype_module_test.go` pins each).
 ## Verified sound (no action)
 
 - **A peer that establishes a new CASE session does not end the controller's older sessions with it.** They go by the node layer (StartUp, ShutDown, an armed peer) or by failing traffic. As matter.js: `#evictExcessSessionsFor` counts only the sessions the peer established against `MAX_SESSIONS_PER_PEER` = 5 and closes the least recently used of those (`packages/protocol/src/session/SessionManager.ts:697-725`, `:703-708` at `db021da0`), so a new CASE session of the peer closes an older one only as the sixth; connectedhomeip evicts only when the session table is full (`src/transport/SecureSessionTable.cpp:73-80` at `6170af84`). Held by `fabrictest:TestControllerRecoversFromASilentRestart/subscription/device_resumes` (the session from before the restart is neither lost nor closed).
-- **GroupcastTesting keeps one FabricUnderTest for the node.** Any fabric's command replaces or clears it, as matter.js (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:455-475` at `effbe2151`). Mirrored; no `by_design` entry. The removal of the fabric under test ends the test, ahead of matter.js: BD-Matter-FabricEndsItsWork.
+- **GroupcastTesting keeps one FabricUnderTest for the node.** Any fabric's command replaces or clears it, as matter.js (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:455-475` at `2fc8945be`). Mirrored; no `by_design` entry. The removal of the fabric under test ends the test, ahead of matter.js: BD-Matter-FabricEndsItsWork.
 - **The BTP idle timer runs on the central only.** A peripheral session whose central completed the handshake and then sends nothing has no idle timer (`transport/btp/session.go`), as in matter.js, whose "Central Device Idle Timer" (`packages/protocol/src/ble/BtpSessionHandler.ts:48` at `db91886c`) is restarted only for the central role (`:495-500`). A silent central is bounded by `bridge/ble.go` `watchBLEPASE` until a secure session exists, then by the commissioning window and its fail-safe.
 - **Bitmap bit conformance is judged for a host value only.** A controller's write is not held to it (`cluster/specserver/write.go`), as matter.js enforces bit conformance only for a local actor (`packages/node/src/behavior/state/validation/ValueValidator.ts:286-300`, the gate `hasLocalActor` at `:295`, at `db021da0`). Mirrored; no `by_design` entry.
 - **A repeated context tag in a decoded payload: the last one wins; a NaN float decodes.** Both are matter.js's shape: a repeat throws only with `preserveDataOrdering` (`packages/types/src/tlv/TlvObject.ts:229-232` at `db91886c`), and `TlvNumber.ts` has no NaN check (`cluster/spec/codec.go` `DecodeFields`, `DecodeFloat64`).

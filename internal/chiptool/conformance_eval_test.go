@@ -37,7 +37,7 @@ const (
 // once it is no longer provisional, so they keep their condition and make
 // the element optional at most, never mandatory. Mirrors matter.js
 // packages/model/src/aspects/Conformance.ts computeApplicability
-// (:923-959 at effbe2151; a bare "P" is optional, :989-990).
+// (:923-959 at 2fc8945be; a bare "P" is optional, :989-990).
 func evalConformance(expr string, features map[string]bool) conformance {
 	expr = strings.TrimSpace(expr)
 	if expr == "" {
@@ -193,7 +193,7 @@ func (p *featureParser) unary() (value, ok bool) {
 
 // TestEvalConformance holds the sweep's evaluator to matter.js's
 // computeApplicability (packages/model/src/aspects/Conformance.ts:913-1001
-// at effbe2151) for the shapes it models. The provisional rows hold that an
+// at 2fc8945be) for the shapes it models. The provisional rows hold that an
 // element of a list such as "P, HA | OI | AUD" is not judged disallowed on a
 // daemon that has the feature and serves it.
 func TestEvalConformance(t *testing.T) {

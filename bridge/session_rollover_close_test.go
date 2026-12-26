@@ -20,7 +20,7 @@ import (
 // TestSecureSessionClosedWhenItsCounterNearsExhaustion — a send that takes
 // the session's outbound counter to within 100 000 of the maximum ends the
 // session through the registry, as matter.js winds it down
-// (packages/protocol/src/session/NodeSession.ts:465-483 at effbe2151); a
+// (packages/protocol/src/session/NodeSession.ts:472-490 at 2fc8945be); a
 // session whose counter is already used up is ended by the send that fails.
 func TestSecureSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 	t.Parallel()
@@ -70,8 +70,8 @@ func TestSecureSessionClosedWhenItsCounterNearsExhaustion(t *testing.T) {
 // whose counter nears exhaustion first reports what the session's
 // subscriptions owe, as matter.js's #scheduleRolloverClose runs
 // `closeSubscriptions(true)` — a flush through the session — before the
-// session closes (packages/protocol/src/session/NodeSession.ts:476-482,
-// :383-395 at effbe2151). A subscription of another session is not
+// session closes (packages/protocol/src/session/NodeSession.ts:483-489,
+// :390-402 at 2fc8945be). A subscription of another session is not
 // flushed.
 func TestRolloverCloseFlushesTheSessionsSubscriptions(t *testing.T) {
 	t.Parallel()

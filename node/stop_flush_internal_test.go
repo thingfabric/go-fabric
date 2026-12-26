@@ -22,7 +22,7 @@ import (
 // offline (BasicInformationServer.ts:178-180, on lifecycle.goingOffline,
 // Node.ts:222) before the runtime closes and its closeAllSessions flushes
 // every subscription (ServerNetworkRuntime.ts:456-459, ServerNode.ts:152-155,
-// SessionManager.ts:1189-1205 at effbe2151).
+// SessionManager.ts:1197-1213 at 2fc8945be).
 func TestStopFlushesTheShutDownEventToItsSubscribers(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)

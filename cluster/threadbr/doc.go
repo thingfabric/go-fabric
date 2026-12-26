@@ -11,7 +11,7 @@
 // (packages/node/src/behaviors/thread-border-router-management/ThreadBorderRouterManagementServer.ts:14
 // and
 // packages/node/src/behaviors/thread-network-diagnostics/ThreadNetworkDiagnosticsServer.ts:14
-// at effbe2151, `export class …Server extends …Behavior {}`), so the rules
+// at 2fc8945be, `export class …Server extends …Behavior {}`), so the rules
 // here follow connectedhomeip: ThreadBorderRouterManagementCluster.cpp at
 // 043d5633, and DirectThreadNetworkDiagnosticsProvider.cpp at 043d5633 for
 // what each diagnostics attribute reads, cited below by line.

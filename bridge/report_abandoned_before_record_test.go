@@ -18,7 +18,7 @@ import (
 // failure is counted, as for a report abandoned after the store. matter.js
 // awaits the report's delivery inside the update and requeues on failure
 // (packages/node/src/node/server/ServerSubscription.ts:558-610 at
-// effbe2151), so the order of the two steps is no question there.
+// 2fc8945be), so the order of the two steps is no question there.
 func TestReportAbandonedBeforeItsRecordIsAFailedUpdate(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

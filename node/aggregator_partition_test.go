@@ -49,7 +49,7 @@ func seedPartitions(t *testing.T, path string) (idA, idB datatype.EndpointNumber
 // from an assembly (matter.js keeps every stored number: load enters each
 // into #holders,
 // packages/node/src/storage/server/ServerEndpointStores.ts:47-60 at
-// effbe2151).
+// 2fc8945be).
 func TestPartitionsKeepTheirStoredNumbers(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -352,7 +352,7 @@ func TestCloseDropsCipherReferences(t *testing.T) {
 // messages of a session arrive out of order: the overtaken one is new,
 // not a duplicate, because the reception window starts at counter 0 as
 // both references start it (matter.js
-// packages/protocol/src/session/NodeSession.ts:133,
+// packages/protocol/src/session/NodeSession.ts:140,
 // MessageReceptionStateEncryptedWithoutRollover(0); connectedhomeip
 // src/protocols/secure_channel/PairingSession.cpp:50, kInitialSyncValue).
 func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
@@ -391,7 +391,7 @@ func TestDecryptAcceptsCounterOvertakenAtSessionStart(t *testing.T) {
 // the point at which matter.js winds the session down
 // (packages/protocol/src/protocol/MessageCounter.ts:13 ROLLOVER_INFO_DIFFERENCE,
 // MessageCounter.ts:71-76 onRollover;
-// packages/protocol/src/session/NodeSession.ts:469-483 #scheduleRolloverClose).
+// packages/protocol/src/session/NodeSession.ts:476-490 #scheduleRolloverClose).
 func TestRolloverDueOnceNearExhaustion(t *testing.T) {
 	aCfg, _ := aliceBobConfigs()
 	aCfg.InitialCounter = 0xFFFFFFFF - 100_001

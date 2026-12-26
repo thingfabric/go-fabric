@@ -35,7 +35,7 @@ const blockCounterOverhead = 4
 
 // maxSafeInteger is JavaScript's Number.MAX_SAFE_INTEGER, the ceiling
 // matter.js holds a length or offset to (BdxMessenger.ts:357-369,
-// asSafeNumber, at effbe2151).
+// asSafeNumber, at 2fc8945be).
 const maxSafeInteger = 1<<53 - 1
 
 // ReceiveOptions configures [Receive].
@@ -57,7 +57,7 @@ type ReceiveOptions struct {
 	// [StatusLengthTooLarge] when the ReceiveAccept arrives, and a transfer
 	// without one ends with that status before a byte past it reaches the
 	// sink. Mirrors matter.js
-	// packages/protocol/src/bdx/BdxSessionConfiguration.ts:96-101 (at effbe2151)
+	// packages/protocol/src/bdx/BdxSessionConfiguration.ts:96-101 (at 2fc8945be)
 	// (maxTransferSize, default :110-120).
 	MaxTransferSize uint64
 	// Progress, when set, is told the bytes transferred and the transfer's
@@ -100,7 +100,7 @@ type Result struct {
 // without a ReceiveInit.
 //
 // Mirrors matter.js BdxClient.asReceiver → BdxSession.processTransfer
-// (BdxSession.ts:154-216 at effbe2151) with bdxSessionInitiator's
+// (BdxSession.ts:154-216 at 2fc8945be) with bdxSessionInitiator's
 // initiator/receiver branch (bdx-session-initiator.ts:48-52,
 // buildInitMessage :119-184, assertAcceptMatchesProposal :232-251,
 // collectAcceptParameters :257-298) and the two inbound flows,
@@ -139,7 +139,7 @@ func maxTransferSize(v uint64) uint64 {
 // Init did not propose (TransferMethodNotSupported) or raises its max block
 // size (BadMessageContent); the decoder already holds the *Accept to exactly
 // one mode. Mirrors matter.js
-// packages/protocol/src/bdx/bdx-session-initiator.ts:232-251 (at effbe2151).
+// packages/protocol/src/bdx/bdx-session-initiator.ts:232-251 (at 2fc8945be).
 func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uint16, proposal Init) error {
 	proposed := proposal.TransferControl
 	if (accepted.SenderDrive && !proposed.SenderDrive) || (accepted.ReceiverDrive && !proposed.ReceiverDrive) ||
@@ -154,7 +154,7 @@ func assertAcceptMatchesProposal(accepted TransferControl, acceptedBlockSize uin
 
 // checkTransferSize is collectAcceptParameters' bound on a receiver's
 // definite length (maxTransferSize, bdx-session-initiator.ts:276-287, at
-// effbe2151).
+// 2fc8945be).
 func checkTransferSize(length *uint64, limit uint64) error {
 	if length != nil && *length > limit {
 		return newError(StatusLengthTooLarge, "the transfer is of %d bytes, the limit is %d", *length, limit)
@@ -168,7 +168,7 @@ type inboundFlow struct {
 	flow // its blockSize bounds every received Block and BlockEof
 	sink Sink
 	// maxTransferSize bounds a transfer without a definite length
-	// (Flow.ts TransferOptions, at effbe2151).
+	// (Flow.ts TransferOptions, at 2fc8945be).
 	maxTransferSize uint64
 }
 
@@ -186,7 +186,7 @@ func (f *inboundFlow) fail(ctx context.Context, err error) error {
 func (f *inboundFlow) receive(ctx context.Context, modes []DriverMode, opts ReceiveOptions) (Result, error) {
 	// buildInitMessage, receiver branch (bdx-session-initiator.ts:160-183).
 	// At most a 16-bit block size: a TCP exchange may carry more than the
-	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
+	// field holds (bdx-session-initiator.ts:160 at 2fc8945be, matter.js
 	// #4793).
 	maxBlockSize := min(f.m.MaxPayloadSize()-blockCounterOverhead, 0xFFFF)
 	if opts.MaxBlockSize != 0 && maxBlockSize > int(opts.MaxBlockSize) {
@@ -210,7 +210,7 @@ func (f *inboundFlow) receive(ctx context.Context, modes []DriverMode, opts Rece
 	}
 
 	// assertAcceptMatchesProposal, then collectAcceptParameters
-	// (bdx-session-initiator.ts:51-52, :257-298 at effbe2151). The accepted
+	// (bdx-session-initiator.ts:51-52, :257-298 at 2fc8945be). The accepted
 	// block size is not capped to the transport any more: it may not
 	// exceed the proposed one, which the transport carries.
 	if err := assertAcceptMatchesProposal(accept.TransferControl, accept.MaxBlockSize, init); err != nil {
@@ -286,7 +286,7 @@ func (f *inboundFlow) drivingNext(ctx context.Context) (bool, error) {
 }
 
 // followingNext is one step of FollowingSendingFlow.transferNextChunk
-// (flow/FollowingSendingFlow.ts:15-37 at effbe2151): the peer's next Block, then its
+// (flow/FollowingSendingFlow.ts:15-37 at 2fc8945be): the peer's next Block, then its
 // BlockAck.
 func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 	t, block, err := f.m.ReadBlock(ctx)
@@ -310,7 +310,7 @@ func (f *inboundFlow) followingNext(ctx context.Context) (bool, error) {
 // passed without an agreed length.
 //
 // Mirrors matter.js packages/protocol/src/bdx/flow/InboundFlow.ts:80-131 at
-// effbe2151 (writeDataChunk).
+// 2fc8945be (writeDataChunk).
 func (f *inboundFlow) write(data []byte, t MessageType) (bool, error) {
 	n := uint64(len(data))
 	if n == 0 && t == MessageBlock {
