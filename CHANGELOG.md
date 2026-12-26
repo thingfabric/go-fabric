@@ -34,6 +34,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `cluster/core`: Groupcast's `MaxMembershipCount` and, unless `GroupcastConfig.MaxMcastAddrCount` is set, its `MaxMcastAddrCount` follow `node.Limits.MaxGroupsPerFabric`: twice the value, at least 10. They were 44 whatever the limit, so a node with a raised limit refused the 23rd membership of a fabric. The default stays 44.
 - `client/interaction`, `groups`: a command whose fields hold a character string with U+001F is refused with `im.ErrUnencodableValue` before anything is sent, as a write is and as matter.js's command builder does; the device would end the string there. `spec.CheckRequest` is the check.
 - `client/interaction`: a response command that comes without its CommandFields is no longer a Success when the cluster's definition has the response: the command has no answer (`ErrNoResponse`, `StatusNoCommandResponse` in a batch), as in matter.js. `controller/client` passes both on.
 - `im`: a fabric-filtered Read or Subscribe leaves out an event that belongs to another fabric (`contract.FabricEvent`) also when the event is not fabric-sensitive, as in matter.js. Only an event of a host's own cluster can be one; it was reported to every fabric.

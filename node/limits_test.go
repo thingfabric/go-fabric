@@ -20,7 +20,10 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-const clusterGroupKeyManagement datatype.ClusterID = 0x003F
+const (
+	clusterGroupKeyManagement datatype.ClusterID = 0x003F
+	clusterGroupcast          datatype.ClusterID = 0x0065
+)
 
 // TestLimitsAttributes: each access control and group capacity of
 // node.Limits is the root attribute of its name — the configured value when
@@ -45,6 +48,8 @@ func TestLimitsAttributes(t *testing.T) {
 		{"TargetsPerAccessControlEntry", clusterAccessControl, 0x0003, set.TargetsPerAccessControlEntry, mattercore.DefaultTargetsPerAccessControlEntry},
 		{"AccessControlEntriesPerFabric", clusterAccessControl, 0x0004, set.AccessControlEntriesPerFabric, mattercore.DefaultAccessControlEntriesPerFabric},
 		{"MaxGroupsPerFabric", clusterGroupKeyManagement, 0x0002, set.MaxGroupsPerFabric, mattercore.DefaultMaxGroupsPerFabric},
+		{"Groupcast MaxMembershipCount", clusterGroupcast, 0x0001, 2 * set.MaxGroupsPerFabric, 2 * mattercore.DefaultMaxGroupsPerFabric},
+		{"Groupcast MaxMcastAddrCount", clusterGroupcast, 0x0002, 2 * set.MaxGroupsPerFabric, 2 * mattercore.DefaultMaxGroupsPerFabric},
 		{"MaxGroupKeysPerFabric", clusterGroupKeyManagement, 0x0003, set.MaxGroupKeysPerFabric, mattercore.DefaultMaxGroupKeysPerFabric},
 	}
 	for name, limits := range map[string]node.Limits{"zero": {}, "configured": set} {

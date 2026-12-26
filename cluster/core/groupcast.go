@@ -53,11 +53,11 @@ const (
 	groupcastFeatureSender   uint32 = 1 << 1
 	groupcastFeaturePerGroup uint32 = 1 << 2
 
-	// MaxMembershipCount / MaxMcastAddrCount: matter.js GroupcastServer
-	// State (44 = 2 × GroupKeyManagement maxGroupsPerFabric, so the
-	// per-fabric quota floor(44/2) equals that cap).
-	groupcastMaxMembershipCount uint16 = 44
-	groupcastMaxMcastAddrCount  uint16 = 44
+	// groupcastMinMembershipCount and groupcastMostMembershipCount bound
+	// MaxMembershipCount: the model's "min 10" (groupcast.element.ts:38-41 at
+	// 2fc8945be) and the largest even value of its type.
+	groupcastMinMembershipCount  = 10
+	groupcastMostMembershipCount = 0xFFFE
 
 	// groupcastMaxGroupID is the highest group id JoinGroup accepts.
 	groupcastMaxGroupID datatype.GroupID = 0xFFF7
@@ -154,7 +154,8 @@ type GroupcastConfig struct {
 	// is [clock.System].
 	Clock clock.Clock
 	// MaxMcastAddrCount is the MaxMcastAddrCount attribute, the most
-	// multicast addresses the memberships may use; 0 is 44. A node
+	// multicast addresses the memberships may use; 0 is
+	// MaxMembershipCount, 44 by default. A node
 	// overrides it as matter.js overrides GroupcastServer State
 	// maxMcastAddrCount (GroupcastServer.ts:960, "Implementation-defined
 	// … min 1 per spec"; GroupcastServerTest.ts:1628-1632 sets 4).
@@ -178,7 +179,9 @@ type Groupcast struct {
 	gkm    *GroupKeyManagement
 	acl    *AccessControl
 	timer  func(d time.Duration, fire func()) (stop func())
-	// maxMcastAddr is MaxMcastAddrCount.
+	// maxMembers is MaxMembershipCount ([groupcastMaxMembership]),
+	// maxMcastAddr MaxMcastAddrCount.
+	maxMembers   uint16
 	maxMcastAddr uint16
 
 	// cmdMu serialises the commands: each one reads Membership, checks it
@@ -230,10 +233,10 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 	}
 	g := &Groupcast{
 		groups: cfg.Groups, gkm: cfg.GroupKeyManagement, acl: cfg.AccessControl, timer: cfg.TestingTimer,
-		maxMcastAddr: cfg.MaxMcastAddrCount,
+		maxMembers: groupcastMaxMembership(cfg.Groups.MaxGroupsPerFabric()), maxMcastAddr: cfg.MaxMcastAddrCount,
 	}
 	if g.maxMcastAddr == 0 {
-		g.maxMcastAddr = groupcastMaxMcastAddrCount
+		g.maxMcastAddr = g.maxMembers
 	}
 	if g.timer == nil {
 		clk := clock.Or(cfg.Clock)
@@ -364,7 +367,7 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		}
 		return out, true
 	case groupcastAttrMaxMembershipCount:
-		return groupcastMaxMembershipCount, true
+		return g.maxMembers, true
 	case groupcastAttrMaxMcastAddrCount:
 		return g.maxMcastAddr, true
 	case groupcastAttrUsedMcastAddrCount:
@@ -537,7 +540,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 		return fmt.Errorf("core: Groupcast.JoinGroup: %w", err)
 	}
 	existing, isMember := memberOf(ms, fabric, req.GroupID)
-	if err := checkJoinCapacity(ms, fabric, req.GroupID, isMember, policy, g.maxMcastAddr); err != nil {
+	if err := g.checkJoinCapacity(ms, fabric, req.GroupID, isMember, policy); err != nil {
 		return err
 	}
 
@@ -649,10 +652,19 @@ func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datat
 	return target
 }
 
+// groupcastMaxMembership is MaxMembershipCount for a node whose fabrics may hold
+// maxGroups groups each: twice that, so that half of it, the quota of one fabric,
+// is the group limit. 44 for the default 22, as the constant matter.js states
+// with that reason (packages/node/src/behaviors/groupcast/GroupcastServer.ts:953-958
+// at 2fc8945be).
+func groupcastMaxMembership(maxGroups int) uint16 {
+	return uint16(min(max(2*maxGroups, groupcastMinMembershipCount), groupcastMostMembershipCount)) //nolint:gosec // bounded to an uint16
+}
+
 // checkJoinCapacity applies the membership limits — per fabric
 // floor(MaxMembershipCount/2), in total MaxMembershipCount, for a new group
 // only — and MaxMcastAddrCount for the address the join would use.
-func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum, maxMcastAddr uint16) error {
+func (g *Groupcast) checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum) error {
 	if !isMember {
 		perFabric := 0
 		for _, m := range ms {
@@ -660,10 +672,10 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 				perFabric++
 			}
 		}
-		if perFabric >= int(groupcastMaxMembershipCount/2) {
+		if perFabric >= int(g.maxMembers/2) {
 			return groupcastErr(contract.StatusResourceExhausted, "Per-fabric membership limit reached")
 		}
-		if len(ms) >= int(groupcastMaxMembershipCount) {
+		if len(ms) >= int(g.maxMembers) {
 			return groupcastErr(contract.StatusResourceExhausted, "Total membership limit reached")
 		}
 	}
@@ -671,7 +683,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 		return m.FabricIndex == fabric && m.GroupID == groupID
 	})
 	projected = append(projected, groups.GroupcastMembership{McastAddrPolicy: policy})
-	if n := usedMcastAddrCount(projected); n > maxMcastAddr && n > usedMcastAddrCount(ms) {
+	if n := usedMcastAddrCount(projected); n > g.maxMcastAddr && n > usedMcastAddrCount(ms) {
 		return groupcastErr(contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
 	}
 	return nil

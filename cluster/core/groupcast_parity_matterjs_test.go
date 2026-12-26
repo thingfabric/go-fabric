@@ -100,6 +100,13 @@ func newGCFixture(t *testing.T, fabrics int) *gcFixture {
 // GroupcastServer state.
 func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig)) *gcFixture {
 	t.Helper()
+	return newGCFixtureLimited(t, fabrics, 0, edit)
+}
+
+// newGCFixtureLimited is newGCFixtureWith with GroupKeyManagement's
+// MaxGroupsPerFabric, 0 for its default.
+func newGCFixtureLimited(t *testing.T, fabrics int, maxGroups uint16, edit func(*core.GroupcastConfig)) *gcFixture {
+	t.Helper()
 	ctx := context.Background()
 	f := &gcFixture{fs: newFakeStore(), emitter: &gcRecordingEmitter{}}
 	for i := range fabrics {
@@ -111,7 +118,7 @@ func newGCFixtureWith(t *testing.T, fabrics int, edit func(*core.GroupcastConfig
 	if f.mgr, err = groups.NewManager(f.fs, nil); err != nil {
 		t.Fatal(err)
 	}
-	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: f.fs, Groups: f.mgr}); err != nil {
+	if f.gkm, err = core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: f.fs, Groups: f.mgr, MaxGroupsPerFabric: maxGroups}); err != nil {
 		t.Fatal(err)
 	}
 	if f.acl, err = core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: f.fs}); err != nil {
@@ -1614,6 +1621,41 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 		_, err := f.gc.MatterInvoke(as(1, 5), 0x00, ianaReq(datatype.GroupID(2*quota+1), []datatype.EndpointNumber{1}, false)) //nolint:gosec // 45
 		refusal(t, err, contract.StatusResourceExhausted, "Per-fabric membership limit reached")
 	})
+}
+
+// TestGroupcastMembershipLimitFollowsTheGroupLimit: MaxMembershipCount is twice
+// GroupKeyManagement's MaxGroupsPerFabric and at least 10, MaxMcastAddrCount the
+// same unless it is set, and JoinGroup admits a fabric's groups up to that
+// limit. Mirrors the relation matter.js states for its two constants
+// (packages/node/src/behaviors/groupcast/GroupcastServer.ts:953-960 at
+// 2fc8945be: 44, twice 22).
+func TestGroupcastMembershipLimitFollowsTheGroupLimit(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		groups, mcast, wantMembers, wantMcast uint16
+	}{
+		{0, 0, 44, 44},
+		{30, 0, 60, 60},
+		{30, 7, 60, 7},
+		{4, 0, 10, 10},
+		{65535, 0, 65534, 65534},
+	} {
+		f := newGCFixtureLimited(t, 1, tc.groups, func(cfg *core.GroupcastConfig) { cfg.MaxMcastAddrCount = tc.mcast })
+		read := func(attr datatype.AttributeID) uint16 {
+			return uint16(uintOf(t)(f.gc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr)))
+		}
+		if members, mcast := read(0x0001), read(0x0002); members != tc.wantMembers || mcast != tc.wantMcast {
+			t.Errorf("MaxGroupsPerFabric %d, MaxMcastAddrCount %d: %d and %d, want %d and %d", tc.groups, tc.mcast, members, mcast, tc.wantMembers, tc.wantMcast)
+		}
+	}
+	admin := as(1, 5)
+	f := newGCFixtureLimited(t, 1, 23, nil)
+	for id := range datatype.GroupID(23) {
+		f.join(admin, t, ianaReq(id+1, []datatype.EndpointNumber{1}, id == 0))
+	}
+	if n := len(f.membership(t)); n != 23 {
+		t.Errorf("%d memberships, want the 23 the raised limit admits", n)
+	}
 }
 
 // TestGroupcastMaxMcastAddrCountParityMatterJS ports the describe

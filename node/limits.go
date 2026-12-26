@@ -58,8 +58,9 @@ type Limits struct {
 	// MaxGroupsPerFabric is GroupKeyManagement's attribute of that name and
 	// the most groups one fabric may hold; a group beyond it is refused
 	// with ResourceExhausted. 0 is 22 (mattercore.DefaultMaxGroupsPerFabric,
-	// matter.js GroupKeyManagementServer.ts:789 at 2fc8945be). Bound: the attribute's
-	// uint16 range.
+	// matter.js GroupKeyManagementServer.ts:789 at 2fc8945be). Groupcast's
+	// MaxMembershipCount and MaxMcastAddrCount follow it: twice the value, at
+	// least 10. Bound: the attribute's uint16 range.
 	MaxGroupsPerFabric uint16
 	// MaxGroupKeysPerFabric is GroupKeyManagement's attribute of that name
 	// and the most group key sets one fabric may hold, the IPK's implicit
