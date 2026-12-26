@@ -4360,13 +4360,12 @@ read again; what this entry says of it is unverified.
 ### BD-Matter-DCL-OptIn — the DCL is reached only through a host-built client; development certificates from GitHub stay off; one trust-store blob; the CRL cache is swept without a timer
 
 matter.js's `DclCertificateService` (`packages/protocol/src/dcl/DclCertificateService.ts`
-at `0ceb202d`) is constructed by the controller with the production
+at `2fc8945be`) is constructed by the controller with the production
 ledger, fetches GitHub's development certificates whenever test
-certificates are enabled unless explicitly disabled (`:1103-1119` at
-`db021da0`),
+certificates are enabled unless explicitly disabled (`:1216-1233`),
 stores PAAs and CD signers as per-certificate entries and the CRLs it
 accepted beside them in its environment's storage (`#crlStorage`,
-`DclCertificateService.ts:414-420` at `2fc8945be`), and sweeps its CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
+`:414-420`), and sweeps its CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
 (`DclClient.ts:39`), the daily refresh and the §6.2.4.1 checks, with five
 surface differences: a `CertificateStore` without a `Client` is offline
 and fetches nothing; the GitHub fallback is an option that defaults to
@@ -4725,10 +4724,10 @@ By design: the check decides, and a store nobody asks runs no timer. Pinned by `
 `#reportOutdatedCrl` (`DclCertificateService.ts:1874-1891` at `2fc8945be`) reads a CRL's `nextUpdate` for a
 log line only, so an expired CRL still revokes — mirrored, pinned by a test. Of the parts this
 entry listed as not ported, these are ported now: out-of-band revocation sets
-(`CertificateStore.InstallRevocations`, `controller/dcl/revocation.go:768-775`), seed data
+(`CertificateStore.InstallRevocations`, `controller/dcl/revocation.go:983-990`), seed data
 (`controller/dcl/snapshot`; the vendor seed, `dcl/vendorinfo.go:60-67`), the on-demand
 certificate fetch by subject key id (`GetOrFetchCertificate`,
-`controller/dcl/certstore.go:395-400`), the compliance endpoint (`Client.ComplianceInfo`,
+`controller/dcl/certstore.go:500-507`), the compliance endpoint (`Client.ComplianceInfo`,
 `dcl/client.go:465-471`) and OTA image storage
 (`controller/softwareupdate/images.go:26-30`). Not ported: ML-DSA PAAs in the ledger
 stores (the attestation validator admits them behind the PQC feature). Every `attestation.PAAStore` lookup takes the caller's context and the revocation check is part
@@ -5256,7 +5255,7 @@ vendor-id read happens on the parsed name. The operational-certificate
 side is different: there the TBS is rebuilt from every DN attribute the
 TLV carries (the X.520 gap closed after PR #164).
 
-### BD-Matter-Attestation-ProfileOnCryptoX509 — the DAC and PAI profile is read beside crypto/x509, which refuses more
+### BD-Matter-Attestation-ProfileOnCryptoX509 — the DAC and PAI profile is read beside crypto/x509, which refuses more, and in the validity less
 
 The DAC and PAI profile is matter.js's (`kinds/AttestationCertificates.ts:92-196`
 at `db021da0`), read from the DER by `internal/attestcert/profile.go`
@@ -9950,7 +9949,7 @@ Matter.js filters the points (`packages/protocol/src/dcl/DclCertificateService.t
 
 ### BD-Matter-DCL-LookupFailureIsAnError — a ledger lookup that failed is an error, not "nothing found"
 
-matter.js answers a failed ledger lookup as it answers an empty one: `getOrFetchCertificate` accepts the `MatterDclError`, logs at debug and returns nothing (`packages/protocol/src/dcl/DclCertificateService.ts:903-906` at `2fc8945be`; "not in the ledger" returns nothing too, `:862-907`), `update` returns `false` (`:1190-1193`), and `#queryDclForUpdate` logs NOT_FOUND and every other failure and returns `undefined` for both (`packages/protocol/src/dcl/DclOtaUpdateService.ts:279-286`), so `checkForUpdate` (`:299-383`) cannot tell them apart and the update manager takes a failed check for "no update" (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:879-888`). Here the two are apart: `dcl.OTAVersions.CheckForUpdate` and `softwareupdate.Images.CheckForUpdate` return `dcl.ErrNotFound` for a lookup that completed and found nothing and the lookup's error for one that failed (`dcl/ota.go:110-139`, `:219-229`; a ledger that fails beside one that answers, or beside a stored image, is only logged, as in matter.js), `controller/dcl.CertificateStore.GetOrFetchCertificate` returns `ErrCertificateNotFound` or the fetch's error (`controller/dcl/certstore.go:469-497`), `CertificateStore.Update` returns the update's error, and the update manager reports a failed product check (`ota.manager.check_failed`) instead of "no update". What is logged and when is unchanged. The revocation check is not part of this: a CRL that cannot be fetched and has no earlier lookup to answer for it counts as not revoked in both (`DclCertificateService.ts:815-822`, mirrored at `controller/dcl/revocation.go:243-247`); only a lookup the caller's context ended, which matter.js's `isRevoked` cannot have (no abort parameter, `:790-794`), is an error here (`BD-Matter-DCL-MirroredScope`). Reason: a caller that retries, reports or schedules needs "the ledger was not reachable" apart from "the ledger has nothing" — a controller that shows "up to date" while its ledger is unreachable misleads its operator — and Go's `(T, error)` carries that without a second call. Who sees it: a host that read `ok == false` as "nothing" now handles an error. Retires when matter.js's lookups report the failure.
+matter.js answers a failed ledger lookup as it answers an empty one: `getOrFetchCertificate` accepts the `MatterDclError`, logs at debug and returns nothing (`packages/protocol/src/dcl/DclCertificateService.ts:903-906` at `2fc8945be`; "not in the ledger" returns nothing too, `:862-907`), `update` returns `false` (`:1190-1193`), and `#queryDclForUpdate` logs NOT_FOUND and every other failure and returns `undefined` for both (`packages/protocol/src/dcl/DclOtaUpdateService.ts:279-286`), so `checkForUpdate` (`:299-383`) cannot tell them apart and the update manager takes a failed check for "no update" (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:879-888`). Here the two are apart: `dcl.OTAVersions.CheckForUpdate` and `softwareupdate.Images.CheckForUpdate` return `dcl.ErrNotFound` for a lookup that completed and found nothing and the lookup's error for one that failed (`dcl/ota.go:110-139`, `:219-229`; a ledger that fails beside one that answers, or beside a stored image, is only logged, as in matter.js), `controller/dcl.CertificateStore.GetOrFetchCertificate` returns `ErrCertificateNotFound` or the fetch's error (`controller/dcl/certstore.go:500-507`), `CertificateStore.Update` returns the update's error, and the update manager reports a failed product check (`ota.manager.check_failed`) instead of "no update". What is logged and when is unchanged. The revocation check is not part of this: a CRL that cannot be fetched and has no earlier lookup to answer for it counts as not revoked in both (`DclCertificateService.ts:815-822`, mirrored at `controller/dcl/revocation.go:325-328`); only a lookup the caller's context ended, which matter.js's `isRevoked` cannot have (no abort parameter, `:790-794`), is an error here (`BD-Matter-DCL-MirroredScope`). Reason: a caller that retries, reports or schedules needs "the ledger was not reachable" apart from "the ledger has nothing" — a controller that shows "up to date" while its ledger is unreachable misleads its operator — and Go's `(T, error)` carries that without a second call. Who sees it: a host that read `ok == false` as "nothing" now handles an error. Retires when matter.js's lookups report the failure.
 
 ### BD-Matter-DCL-CloseCancelsUpdate — closing the trust store cancels a running certificate update, a caller's too
 

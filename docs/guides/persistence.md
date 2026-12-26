@@ -376,7 +376,7 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ca` | the CA: root certificate, root key, certificate counter (JSON, matter.js field names) |
 | `matter_settings` `controller.ca.fabric` | our fabric: fabric id, root node id, IPK, index, label, our key and NOC |
 | `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl`) |
-| not in the database: `dcl.CertificateOptions.CRLStore` | the revocation lists in use per issuer, and the day each issuer was last asked about; the reference controller keeps them in the directory `<db>.crls/` (`dcl.DirectoryCRLStore`) |
+| not in the database: `controller/dcl.CertificateOptions.CRLStore` | the revocation lists in use per issuer, and the day each issuer was last asked about; the reference controller keeps them in the directory `<db>.crls/` (`dcl.DirectoryCRLStore`) |
 | `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_settings` `controller.ota.available` | the updates the OTA update manager's checks found, with `Config.OTA`: peer, the update's details, the node's version it was found against, when, whether the finding check asked the ledgers only, the last failed check of its product (JSON; no key while there is none) |
 | `matter_settings` `controller.diagreport.index` | the heads of the kept diagnostic reports, newest first, the newest 20 per kind ([Diagnostic reports](diagnostic-reports.md); JSON) |

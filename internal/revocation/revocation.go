@@ -51,7 +51,7 @@ type Entry struct {
 }
 
 // Lists reports whether the entry is for the issuer and names the serial
-// (matchRevocation, DclCertificateService.ts:282-300 at 2fc8945be). With no name
+// (matchRevocation, DclCertificateService.ts:287-300 at 2fc8945be). With no name
 // stated on one side, nil, the issuer is not compared. What is stated and is no
 // Name, a blank one among them, is no other's.
 func (e *Entry) Lists(serial, issuer []byte) bool {
