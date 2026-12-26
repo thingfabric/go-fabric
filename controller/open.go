@@ -54,7 +54,7 @@ func OpenDB(path string) (*sql.DB, error) {
 // set), and nothing else. It reaches no network: a controller that also
 // asks the online ledger layers a dcl.CertificateStore over it with
 // attestation.Trust.
-func ProductionTrust() (PAAStore, error) {
+func ProductionTrust() (*TrustStore, error) {
 	return Trust(attestation.Production)
 }
 
@@ -67,9 +67,13 @@ func ProductionTrust() (PAAStore, error) {
 //   - [attestation.Development]: those and the CSA test PAAs
 //     (attestation.TestStore), so a device in development attests too —
 //     the store's AcceptsTestCertificates is true;
-//   - [attestation.None]: attestation.Unchecked(), no chain is checked
-//     (the commissioner's DclServiceUnavailable warning); the snapshot is
-//     not read.
+//   - [attestation.None]: no chain is checked (the commissioner's
+//     DclServiceUnavailable warning); the snapshot is not read.
+//
+// The host adds to the store what it knows itself, before the controller is
+// built or while it runs: revocation sets
+// (attestation.TrustStore.InstallRevocationSet) and Product Attestation
+// Authorities (attestation.TrustStore.AddPAA). Neither survives the store.
 //
 // It reaches no network: a controller that also asks the online ledger
 // layers a dcl.CertificateStore over it with attestation.Trust. A snapshot
@@ -85,13 +89,13 @@ func ProductionTrust() (PAAStore, error) {
 // test ledger's on top with fetchTestCertificates (:1209-1218), and
 // acceptsTestCertificates follows that option (:510-511), as
 // attestation.Trust documents.
-func Trust(mode TrustMode) (PAAStore, error) {
+func Trust(mode TrustMode) (*TrustStore, error) {
 	return trustFrom(mode, snapshot.Embedded)
 }
 
 // trustFrom is [Trust] over the snapshot load gives (the test seam for a
 // malformed snapshot).
-func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStore, error) {
+func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (*TrustStore, error) {
 	switch mode {
 	case attestation.None:
 		return attestation.Trust(mode, nil, nil)

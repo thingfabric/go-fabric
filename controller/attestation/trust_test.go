@@ -29,11 +29,11 @@ func TestTrustModes(t *testing.T) {
 	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	online := &onlineStore{revoked: true}
 
-	// None is the Unchecked store, whatever the snapshot and the online
-	// store hold: no root, no test certificates.
+	// None trusts nothing, whatever the snapshot and the online store
+	// hold: no root, no test certificates.
 	none, err := attestation.Trust(attestation.None, snap, online)
-	if err != nil || none != attestation.Unchecked() {
-		t.Fatalf("Trust(None) = %v, %v; want Unchecked", none, err)
+	if err != nil {
+		t.Fatalf("Trust(None): %v", err)
 	}
 	if _, ok := none.PAA(context.Background(), secattestation.TestPAAFFF1SKID); ok || none.AcceptsTestCertificates() {
 		t.Fatal("None trusts a root")
@@ -105,7 +105,7 @@ func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 }
 
 // mustTrust is attestation.Trust of a valid mode.
-func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attestation.PAAStore) attestation.PAAStore {
+func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attestation.PAAStore) *attestation.TrustStore {
 	t.Helper()
 	s, err := attestation.Trust(mode, snapshot, online)
 	if err != nil {

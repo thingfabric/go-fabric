@@ -23,7 +23,6 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
-	"thingfabric.dev/go-fabric/controller/dcl"
 	"thingfabric.dev/go-fabric/secure/setup"
 )
 
@@ -386,20 +385,19 @@ func caseDA19() goCertCase {
 }
 
 type da19Run struct {
-	store *dcl.CertificateStore
+	trust *gocontroller.TrustStore
 	ctrl  *gocontroller.Controller
 	seen  int
 }
 
 func (r *da19Run) run(th *goTH) error {
-	store, err := dcl.OpenCertificateStore(th.ctx, dcl.CertificateOptions{Logger: th.log})
+	trust, err := gocontroller.Trust(attestation.Development)
 	if err != nil {
 		return err
 	}
-	defer store.Close()
-	r.store = store
+	r.trust = trust
 	if r.ctrl, err = th.controllerWith("dut", func(c *gocontroller.Config) {
-		c.Attestation = attestation.Layered{attestation.TestStore(), store}
+		c.Attestation = trust
 	}); err != nil {
 		return err
 	}
@@ -431,15 +429,12 @@ func (r *da19Run) vector(ctx context.Context, th *goTH, prompt string) (promptAn
 	if err != nil {
 		return promptAnswer{}, fmt.Errorf("read the revocation set: %w", err)
 	}
-	entries, err := dcl.ParseRevocationSet([]byte(data))
+	report, err := r.trust.InstallRevocationSet([]byte(data))
 	if err != nil {
 		return promptAnswer{}, err
 	}
-	if len(entries) == 0 {
+	if report.Entries == 0 {
 		return promptAnswer{}, fmt.Errorf("the revocation set %s revokes nothing", set[1])
-	}
-	if err := r.store.InstallRevocations(entries); err != nil {
-		return promptAnswer{}, err
 	}
 	n, a, err := commissionAnswer(ctx, r.ctrl, code[1], da19CommissionTimeout)
 	if err != nil {

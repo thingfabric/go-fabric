@@ -91,7 +91,7 @@ type InstalledEntry struct {
 
 // ErrInvalidSet wraps every refusal of [ParseSet] and [Installed.Install]
 // (matter.js ImplementationError).
-var ErrInvalidSet = errors.New("dcl: invalid revocation set")
+var ErrInvalidSet = errors.New("attestation: invalid revocation set")
 
 func setErrorf(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrInvalidSet, fmt.Sprintf(format, args...))

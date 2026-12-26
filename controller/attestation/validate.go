@@ -106,7 +106,7 @@ var ErrNoTrustStore = errors.New("attestation: no trust store (Unchecked checks 
 // its error — a lookup it cut short never passes as "trusted" or "not
 // revoked".
 func Validate(ctx context.Context, vc Context, data Data) (Result, error) {
-	if vc.Store == nil {
+	if t, ok := vc.Store.(*TrustStore); vc.Store == nil || ok && t == nil {
 		return Result{}, ErrNoTrustStore
 	}
 	var findings []Finding

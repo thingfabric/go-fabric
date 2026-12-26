@@ -101,6 +101,9 @@ type (
 	// TrustMode is which roots the attestation check trusts
 	// ([attestation.TrustMode]).
 	TrustMode = attestation.TrustMode
+	// TrustStore is the [PAAStore] [Trust] builds, to which a host adds
+	// revocation sets and roots of its own ([attestation.TrustStore]).
+	TrustStore = attestation.TrustStore
 	// DCLStore keeps what the ledger answered across runs, the store of
 	// [DCLConfig].VendorStore ([dcl.Store]).
 	DCLStore = dcl.Store

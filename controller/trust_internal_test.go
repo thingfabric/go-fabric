@@ -65,12 +65,12 @@ func TestTrustModes(t *testing.T) {
 			t.Fatalf("Trust(%v).AcceptsTestCertificates() = %v, want %v", tc.mode, !tc.test, tc.test)
 		}
 	}
-	// None is the Unchecked store, read without the snapshot.
+	// None is a store without roots, made without reading the snapshot.
 	if trust, err := trustFrom(attestation.None, func() (*snapshot.Snapshot, error) {
 		t.Fatal("Trust(None) read the snapshot")
 		return nil, nil
-	}); trust != attestation.Unchecked() || err != nil {
-		t.Fatalf("Trust(None) = %v, %v; want attestation.Unchecked()", trust, err)
+	}); err != nil || trust.AcceptsTestCertificates() {
+		t.Fatalf("Trust(None) = %v, %v", trust, err)
 	}
 	// An unset mode and one out of range are ErrConfiguration and no
 	// store: never the test roots, never the Unchecked store.

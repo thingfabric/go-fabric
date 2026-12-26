@@ -528,7 +528,7 @@ func checkRequired(cfg *Config) error {
 	switch {
 	case cfg.DB == nil:
 		return fmt.Errorf("%w: DB is required", ErrConfiguration)
-	case cfg.Attestation == nil:
+	case cfg.Attestation == nil, cfg.Attestation == PAAStore((*TrustStore)(nil)):
 		return fmt.Errorf("%w: Attestation is required (Trust(attestation.Development) for development devices, attestation.Unchecked() to check no chain)", ErrConfiguration)
 	case cfg.MaxReportBytesPerSession < 0:
 		return fmt.Errorf("%w: MaxReportBytesPerSession %d is negative", ErrConfiguration, cfg.MaxReportBytesPerSession)

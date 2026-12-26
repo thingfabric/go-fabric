@@ -46,8 +46,10 @@ the first. `Config` takes:
   `controller.Trust(mode)` builds the store of any `attestation.TrustMode`
   in one call (`Development` adds the CSA test PAAs to the snapshot) and
   returns an error for the zero value or an unknown mode, so a mode left
-  unset never becomes a store; `attestation.None` gives
-  `attestation.Unchecked()`, the named store that checks no chain. A host
+  unset never becomes a store; `attestation.None` gives a store that
+  checks no chain, as `attestation.Unchecked()` does. The store is a
+  `controller.TrustStore`, to which the host adds
+  [revocations and roots of its own](#a-hosts-own-revocations-and-roots). A host
   with a trust flag hands `attestation.ParseTrustMode`'s result to it;
   a controller that also asks the online ledger layers a
   `dcl.CertificateStore` over it with `attestation.Trust`.
@@ -527,8 +529,10 @@ The commissioner checks the device's attestation against a trust store:
   test PAAs and accepts test certificates, which trusts the Matter test
   CD signer. It accepts the test devices that the reference bridge and
   chip-tool present.
-- **A nil store** checks without one, as matter.js does without its DCL
-  service.
+- **`controller.Trust(mode)`** holds the roots of the snapshot embedded in
+  the module and takes what the host adds (below).
+- **`attestation.Unchecked()`** checks no chain, as matter.js does without
+  its DCL service. A nil store is refused.
 - **`dcl.OpenCertificateStore`** is the opt-in trust store from the CSA
   Distributed Compliance Ledger. Nothing in `controller/dcl` reaches the
   network unless you construct a `dcl.Client` (package `dcl`) and hand it over. The ledger
@@ -540,6 +544,50 @@ The commissioner checks the device's attestation against a trust store:
   `dcl.CRLStore`). With the lists kept, a revocation survives a restart while
   its list cannot be downloaded or an older one is served. Without a
   `CRLStore` that holds for the life of the process only.
+
+### A host's own revocations and roots
+
+A host that knows more than the snapshot adds it to the
+`controller.TrustStore` that `controller.Trust` returned. That works before
+the controller is built and while it runs; the next pairing sees it.
+
+```go
+trust, err := controller.Trust(attestation.Production)
+// …
+report, err := trust.InstallRevocationSet(data) // the script's JSON
+outcome, err := trust.AddPAA(ctx, der, false)   // false: a root for tests
+// …
+c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
+```
+
+- **`InstallRevocationSet`** takes the JSON that connectedhomeip's
+  `credentials/generate_revocation_set.py` writes. A device whose DAC or PAI
+  the set lists is refused (`attestation.CertificateRevoked`), with or without
+  the online ledger. A set can only add revocations. One that does not read is
+  an error that wraps `attestation.ErrInvalidRevocationSet` and names the entry,
+  and none of it is installed. The report counts the entries, their serial
+  numbers and how many of those were new.
+- **`AddPAA`** takes one Product Attestation Authority certificate in DER. The
+  last argument says what the host vouches for and has no default. `false` is a
+  root for tests: trusted in `Development`, the error finding
+  `TrustedAsTestCertificate` in `Production`, which a policy that rejects
+  refuses. `true` is a root of production: every device it attests is genuine
+  to this controller in both modes. Pass `true` only for an authority whose
+  devices you would accept without the CSA's ledger. Each such root is logged
+  as the warning `attestation.paa.production` on `slog.Default()`.
+
+| Outcome of `AddPAA` | Meaning |
+| --- | --- |
+| `attestation.PAAAdded` | the store did not know the root |
+| `attestation.PAAUpgraded` | a test root, the host's or one of the CSA test PAAs, is one of production now |
+| `attestation.PAAKnown` | nothing changed: the store has the root, or the snapshot or the online ledger has one with this key identifier, which keeps its certificate and its mark |
+
+Neither changes whether the store accepts test certificates; the mode decides
+that. Both live in memory, so the host adds them again at each start and
+keeps its files: removing a file removes the trust at the next start. In
+`attestation.None` both are refused with `attestation.ErrUnchecked`, as nothing
+would be checked against them. Certification Declaration signers cannot be
+added here.
 
 The snapshot also names the vendors offline: `snapshot.Vendors()` and
 `snapshot.Vendor(id)` are the ledger's vendor records it was built with, as
@@ -611,7 +659,7 @@ A rejection matches `commissioner.ErrAttestationRejected` through
 `errors.Is`, besides `commissioner.ErrCommissioning`, so a host tells a
 refused device from a network failure.
 
-*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `internal/attestcert/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
+*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `controller/attestation/truststore.go` (`TrustStore`), `controller/open.go` (`Trust`), `internal/attestcert/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
 
 ## The registry and the device view
 

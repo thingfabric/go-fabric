@@ -22,8 +22,7 @@ const (
 	// Production trusts the DCL snapshot only, with the online ledger on
 	// top when one is configured.
 	Production
-	// None checks no chain: the trust store is [Unchecked], and every
-	// attestation carries the DclServiceUnavailable warning finding. Only
+	// None checks no chain, as [Unchecked] does: every attestation carries the DclServiceUnavailable warning finding. Only
 	// on an explicit choice.
 	None
 )
@@ -53,10 +52,11 @@ func ParseTrustMode(s string) (TrustMode, error) {
 
 // Trust is the trust store of mode: in Development the snapshot, the
 // online store and the CSA test PAAs, in that order; in Production the
-// snapshot and the online store; in None [Unchecked], whatever snapshot
-// and online are. snapshot and online may be nil (an empty snapshot, no
-// ledger). Revocation is the online store's alone: the snapshot holds
-// trust anchors, never revocation data.
+// snapshot and the online store; in None a store that checks no chain, as
+// [Unchecked], whatever snapshot and online are. snapshot and online may be
+// nil (an empty snapshot, no ledger). Revocation is the online store's and
+// that of the sets the host installs: the snapshot holds trust anchors, never
+// revocation data. What a host adds to the store is [TrustStore]'s.
 //
 // A mode that is none of the three — the zero value, a value out of range
 // — is an error and no store: an unset mode never becomes a store that
@@ -66,20 +66,21 @@ func ParseTrustMode(s string) (TrustMode, error) {
 // (packages/protocol/src/dcl/DclCertificateService.ts:510-512 at
 // 2fc8945be); that an unknown mode is an error is this module's, as
 // matter.js has booleans there.
-func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
-	var l Layered
+func Trust(mode TrustMode, snapshot, online PAAStore) (*TrustStore, error) {
+	t := &TrustStore{mode: mode}
 	for _, s := range []PAAStore{snapshot, online} {
 		if s != nil {
-			l = append(l, s)
+			t.base = append(t.base, s)
 		}
 	}
 	switch mode {
 	case Development:
-		return append(l, TestStore()), nil
+		t.tests = Layered{TestStore()}
+		return t, nil
 	case Production:
-		return l, nil
+		return t, nil
 	case None:
-		return Unchecked(), nil
+		return &TrustStore{mode: None}, nil
 	}
 	return nil, fmt.Errorf("attestation: %v, want development, production or none", mode)
 }
@@ -89,8 +90,8 @@ func Trust(mode TrustMode, snapshot, online PAAStore) (PAAStore, error) {
 // the PAA, chain and revocation checks and reports the warning finding
 // [DclServiceUnavailable]
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts:359-366
-// at 2fc8945be). It is the store of [None]; a controller takes it where it
-// refuses a nil store, so checking nothing is always a named choice.
+// at 2fc8945be). A controller takes it where it refuses a nil store, so
+// checking nothing is always a named choice.
 // Inside a [Layered] it is a layer without roots.
 func Unchecked() PAAStore { return unchecked{} }
 
@@ -107,10 +108,16 @@ func (unchecked) AcceptsTestCertificates() bool { return false }
 // CDSigner implements [PAAStore]: none.
 func (unchecked) CDSigner(context.Context, []byte) (*ecdsa.PublicKey, bool) { return nil, false }
 
-// isUnchecked reports whether s is [Unchecked]'s store.
+// isUnchecked reports whether s is [Unchecked]'s store or a [TrustStore] in
+// [None].
 func isUnchecked(s PAAStore) bool {
-	_, ok := s.(unchecked)
-	return ok
+	switch s := s.(type) {
+	case unchecked:
+		return true
+	case *TrustStore:
+		return s.mode == None
+	}
+	return false
 }
 
 // Layered is a [PAAStore] over several: a root or CD signer is the first
