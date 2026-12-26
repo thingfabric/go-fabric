@@ -364,9 +364,6 @@ func TestFailedActivationReenablesTheInterface(t *testing.T) {
 				// The enable is refused once, the re-enable answered.
 				hc := br.Client().http
 				orig := hc.Transport
-				if orig == nil {
-					orig = http.DefaultTransport
-				}
 				refused := false
 				hc.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
 					if r.Method == http.MethodPut && r.URL.Path == "/node/state" && !refused {
@@ -426,7 +423,7 @@ func TestDefaultClientRefusesRedirects(t *testing.T) {
 	if n := elsewhere.Load(); n != 0 {
 		t.Fatalf("%d requests followed the redirect", n)
 	}
-	own, err := NewClient(Config{Host: u.Hostname(), Port: port, Timeout: 5 * time.Second, HTTPClient: &http.Client{}})
+	own, err := NewClient(Config{Host: u.Hostname(), Port: port, Timeout: 5 * time.Second, HTTPClient: &http.Client{Transport: testTransport(t)}})
 	if err != nil {
 		t.Fatal(err)
 	}
