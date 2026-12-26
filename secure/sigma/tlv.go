@@ -143,6 +143,29 @@ func octets(tag uint8, name string, to *[]byte) member {
 	}}
 }
 
+// certificate is the octet string of a certificate, which is not empty.
+//
+// It is for the optional ICAC of a peer: matter.js parses one whenever the
+// field is there (packages/protocol/src/fabric/Fabric.ts:362 at 2fc8945be),
+// and a certificate of no bytes does not parse, so its handshake ends. Read
+// as absent it would be left out of the signed data as well, the reading of
+// connectedhomeip (src/protocols/secure_channel/CASESession.cpp:2398-2401 at
+// 043d5633).
+func certificate(tag uint8, name string, to *[]byte) member {
+	m := octets(tag, name, to)
+	read := m.read
+	m.read = func(el tlv.Element, dec *tlv.Decoder) error {
+		if err := read(el, dec); err != nil {
+			return err
+		}
+		if len(*to) == 0 {
+			return errors.New("sigma: the certificate is empty")
+		}
+		return nil
+	}
+	return m
+}
+
 // octetsN is an octet string of exactly size bytes.
 func octetsN(tag uint8, name string, size int, to *[]byte) member {
 	return member{tag: tag, name: name, read: func(el tlv.Element, _ *tlv.Decoder) error {

@@ -393,7 +393,8 @@ func marshalTBE2(p TBE2Plaintext) []byte {
 }
 
 // unmarshalTBE2 is the inverse of [marshalTBE2]. What it refuses it refuses
-// before the initiator keeps a resumption id its store would refuse later. The
+// before the initiator keeps a resumption id its store would refuse later; an
+// ICAC that is there and empty is refused too ([certificate]). The
 // members are matter.js's
 // (packages/protocol/src/session/case/CaseMessages.ts:78-83 at 2fc8945be),
 // decoded with validation (packages/protocol/src/session/case/CaseClient.ts:273).
@@ -401,7 +402,7 @@ func unmarshalTBE2(b []byte) (TBE2Plaintext, error) {
 	var p TBE2Plaintext
 	if err := decodeStruct(b,
 		octets(1, "responderNoc", &p.ResponderNOC),
-		opt(octets(2, "responderIcac", &p.ResponderICAC)),
+		opt(certificate(2, "responderIcac", &p.ResponderICAC)),
 		octetsN(3, "signature", transcriptSignatureSize, &p.Signature),
 		octetsN(4, "resumptionId", ResumptionIDSize, &p.ResumptionID),
 	); err != nil {
@@ -462,7 +463,8 @@ func marshalTBE3(p TBE3Plaintext) []byte {
 	})
 }
 
-// unmarshalTBE3 is the inverse of [marshalTBE3]. The members are matter.js's
+// unmarshalTBE3 is the inverse of [marshalTBE3]; an ICAC that is there and
+// empty is refused ([certificate]). The members are matter.js's
 // (packages/protocol/src/session/case/CaseMessages.ts:87-91 at 2fc8945be),
 // decoded with validation
 // (packages/protocol/src/session/case/CaseServer.ts:298).
@@ -470,7 +472,7 @@ func unmarshalTBE3(b []byte) (TBE3Plaintext, error) {
 	var p TBE3Plaintext
 	if err := decodeStruct(b,
 		octets(1, "initiatorNoc", &p.InitiatorNOC),
-		opt(octets(2, "initiatorIcac", &p.InitiatorICAC)),
+		opt(certificate(2, "initiatorIcac", &p.InitiatorICAC)),
 		octetsN(3, "signature", transcriptSignatureSize, &p.Signature),
 	); err != nil {
 		return p, fmt.Errorf("sigma: tbe3: %w", err)

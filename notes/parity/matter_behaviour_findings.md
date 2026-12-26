@@ -110,10 +110,6 @@ brackets; the feature-sized ones carry an `until` in the test register.
 
 Device side:
 
-- **An empty ICAC is dropped from the CASE signed data.** `secure/sigma/sigma.go:811-822`
-  `signedDataBytes` omits tag 2 when the ICAC is empty; matter.js re-encodes the field as received
-  (`session/case/CaseServer.ts:302-307`, `TlvSignedData.encode` with `responderIcac`), so a peer
-  that sends an empty ICAC (`300200`) signs a TBS this side does not rebuild.
 - **The group sender keeps its node id after UpdateNOC.**
   `groups/sender.go:208,225` captures the fabric's node id when the sender
   is created; matter.js reads it per message from the current fabric
