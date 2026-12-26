@@ -104,7 +104,6 @@ Device side:
 
 Controller side:
 
-
 Found by the port of `packages/protocol/test` (PR #164,
 2026-10-18). Each closes with the fix named, or with the milestone in
 brackets; the feature-sized ones carry an `until` in the test register.
@@ -125,11 +124,6 @@ Device side:
   fail-safe when the PASE session that armed it is closed by the peer
   before CommissioningComplete (`common/FailsafeContext.ts:77-86`).
   Crosses `secure/channel` and `bridge`. Read again at `16a8f6e5`: still true as far as read — matter.js `packages/protocol/src/common/FailsafeContext.ts:77-86` at `db021da0` (`session.closedByPeer` → `#failSafeExpired`); here the PASE close hook is wired to the re-announce only (`bridge/securechannel.go`), and `ExpireFailSafeArmedOverPASE` has one caller, the revoke (`bridge/commissioning_window.go`; no other caller found by grep, inferred). **Pin lift b25ed960:** since a fail-safe's end counts as a failed commissioning attempt, this also delays and merges the count — matter.js counts an abandoned attempt at the peer's close (`FailsafeContext.ts:77-86`, `DeviceCommissioner.ts:167-172` at `db91886c`); here it counts when the fail-safe runs out, and PASE sessions established before that extend the same context and count once together. Undercount only; the path needs the passcode.
-- **Session parameters: a local MaxPathsPerInvoke of 0 is not refused and
-  an oversized wire value is masked.** `secure/sessionparams/sessionparams.go:180`
-  keeps the low 16 bits; matter.js refuses the local value
-  (`session/SessionManager.ts:376-382`) and takes the fallback for anything
-  a uint16 cannot carry (`session/SessionParameters.ts:65-80`). Low.
 - **The device CSR subject is CN=CSR.**
   `cluster/core/operational_credentials.go:1471-1473` uses commonName,
   `commissioning/csr.go:84` an empty subject; matter.js uses

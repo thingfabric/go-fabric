@@ -1441,3 +1441,10 @@ Moved here from the open register; text verbatim, the closing note appended.
   Core § 9.2.1; Heat Pump and Solar Power examples). A composed product that
   carries its Power Source on the composing endpoint is refused here.
   **Closed at 2fc8945be:** `candidatesOf` puts the composing endpoint first when it carries a component of the class utility itself, and `checkComponentOf` holds it to the nested requirements, the node endpoint included, as `DeviceTypeConformance.ts:602-619`, `:932-996`. Pinned by `endpoint:TestDeviceTypeUtilityComponentParityMatterJS`.
+
+- **Session parameters: a local MaxPathsPerInvoke of 0 is not refused and
+  an oversized wire value is masked.** `secure/sessionparams/sessionparams.go:180`
+  keeps the low 16 bits; matter.js refuses the local value
+  (`session/SessionManager.ts:376-382`) and takes the fallback for anything
+  a uint16 cannot carry (`session/SessionParameters.ts:65-80`). Low.
+  **Closed at 2fc8945be:** no gap on either half. A wire value a uint16 cannot carry refuses the whole structure (`sessionparams.DecodeFields`), as matter.js's strict decode of a TlvUInt16 does (`TlvNumber.ts:145-155`), and 0 reads as 1 (`client/exchange.PeerParameters`), as `SessionParameters.ts:77-90`; what matter.js guards beyond that is a persisted value without a type. A local 0 is the zero value of a Go field, "not set": the encoder leaves the field out, and a peer reads its absence as 1. Pinned by `secure/sessionparams:TestDecodeIsStrict` and `client/exchange:TestSessionParametersMaxPathsPerInvoke`.
