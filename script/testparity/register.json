@@ -9260,7 +9260,8 @@
         "controller/dcl:TestDclCrlAuthenticationForeignEntry",
         "controller/dcl:TestDclCrlAuthenticationPartitions",
         "controller/dcl:TestDclCrlAuthenticationRetrying",
-        "controller/dcl:TestDclCrlAuthenticationMLDSAForwardFeaturesOff"
+        "controller/dcl:TestDclCrlAuthenticationMLDSAForwardFeaturesOff",
+        "controller/dcl:TestDclCrlAuthenticationLookupAge"
       ],
       "missing": [
         "verifies a CRL signed with ML-DSA",
@@ -9279,9 +9280,6 @@
         "uses a downloaded CRL issued at the same time as the one accepted before",
         "${kept ? \"keeps\" : \"removes\"} the CRLs of an issuer not looked up for ${days} days",
         "keeps the CRLs of an issuer looked up from the cache for 181 days",
-        "downloads the CRL again after an hour although it is looked up every 30 minutes",
-        "answers from the cached lookup when the lookup made after an hour fails",
-        "answers from the newest partial lookup when a later lookup fails",
         "does not warn on the first lookup of an issuer",
         "writes the CRLs of an issuer only when they changed",
         "stores a newer CRL from the same distribution point",

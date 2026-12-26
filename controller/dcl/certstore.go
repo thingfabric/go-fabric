@@ -531,6 +531,7 @@ func (s *CertificateStore) DeleteCertificate(ctx context.Context, skid string) {
 	s.mu.Lock()
 	delete(s.index, id)
 	s.mu.Unlock()
+	s.revocations.forget(id)
 	s.saveIndex(ctx)
 	s.log.DebugContext(ctx, "dcl.certificates.deleted", slog.String("skid", id))
 }

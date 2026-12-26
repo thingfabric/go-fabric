@@ -382,11 +382,19 @@ func (c *manualClock) advance(d time.Duration) { c.Advance(d) }
 // pending is the number of armed timers.
 func (c *manualClock) pending() int { return c.Pending() }
 
-// logRecorder keeps the error attributes of the records it receives.
+// logLine is one record: its level, its name and its message attribute.
+type logLine struct {
+	level slog.Level
+	name  string
+	text  string
+}
+
+// logRecorder keeps the lines it receives and their error attributes.
 type logRecorder struct {
-	mu   sync.Mutex
-	errs []string
-	msgs []string
+	mu    sync.Mutex
+	errs  []string
+	msgs  []string
+	lines []logLine
 }
 
 func (l *logRecorder) Enabled(context.Context, slog.Level) bool { return true }
@@ -394,8 +402,15 @@ func (l *logRecorder) Enabled(context.Context, slog.Level) bool { return true }
 func (l *logRecorder) Handle(_ context.Context, r slog.Record) error {
 	l.mu.Lock()
 	l.msgs = append(l.msgs, r.Message)
+	i := len(l.lines)
+	l.lines = append(l.lines, logLine{level: r.Level, name: r.Message})
 	l.mu.Unlock()
 	r.Attrs(func(a slog.Attr) bool {
+		if a.Key == "message" {
+			l.mu.Lock()
+			l.lines[i].text = a.Value.String()
+			l.mu.Unlock()
+		}
 		if a.Key == "err" {
 			l.mu.Lock()
 			l.errs = append(l.errs, r.Message+": "+a.Value.String())
@@ -426,6 +441,19 @@ func (l *logRecorder) hasMessage(msg string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return slices.Contains(l.msgs, msg)
+}
+
+// named are the lines of the name name, in order.
+func (l *logRecorder) named(name string) []logLine {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	var out []logLine
+	for _, line := range l.lines {
+		if line.name == name {
+			out = append(out, line)
+		}
+	}
+	return out
 }
 
 func (l *logRecorder) all() string {

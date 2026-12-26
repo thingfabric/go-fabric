@@ -83,9 +83,8 @@ func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" +
 
 // TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is not
 // delegated) revokes the DAC serial it lists, under the PAI's name; another
-// serial or issuer name is not revoked. The lookup is cached and lives an hour
-// past its last use, where matter.js's lives up to two
-// (BD-Matter-DCL-RevocationCacheHour).
+// serial or issuer name is not revoked. The lookup is cached and made again an
+// hour after it was made, however often it was used.
 func TestRevocationPAISignedCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -108,16 +107,12 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 || x.f.hit(crlPath) != 1 {
 		t.Fatalf("lookups %d/%d, want one each (cached)", x.f.hit(pointsPath(x.pki.pai)), x.f.hit(crlPath))
 	}
-	// Used within the hour, the entry lives on.
-	x.clock.advance(59 * time.Minute)
-	x.dacRevoked(t)
 	x.clock.advance(59 * time.Minute)
 	x.dacRevoked(t)
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 {
 		t.Fatal("a cached lookup was fetched again")
 	}
-	// An hour unused, it is fetched again.
-	x.clock.advance(61 * time.Minute)
+	x.clock.advance(time.Minute)
 	x.dacRevoked(t)
 	if x.f.hit(pointsPath(x.pki.pai)) != 2 {
 		t.Fatalf("lookups %d, want a second after the hour", x.f.hit(pointsPath(x.pki.pai)))

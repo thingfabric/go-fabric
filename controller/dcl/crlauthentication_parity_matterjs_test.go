@@ -239,8 +239,32 @@ func dclCrlExtension(oidHex string, critical bool, value []byte) []byte {
 	return dclCrlSeq(append(parts, dclCrlTLV(derOctetString, value))...)
 }
 
-// dclCrlOptions are buildSignedTestCrl's options (TestHelpers.ts:180-196).
+// dclCrlTime is a time field of a CRL: the test's default when zero, no field
+// at all (matter.js's null), or at.
+type dclCrlTime struct {
+	at   time.Time
+	none bool
+}
+
+func dclCrlAt(at time.Time) dclCrlTime { return dclCrlTime{at: at} }
+
+// tlv is the field with def as its default, as DerCodec.encode writes a Date
+// between 1950 and 2049; nil when there is none.
+func (d dclCrlTime) tlv(def string) []byte {
+	switch {
+	case d.none:
+		return nil
+	case d.at.IsZero():
+		return dclCrlTLV(derUTCTime, []byte(def))
+	}
+	return dclCrlTLV(derUTCTime, []byte(d.at.UTC().Format("060102150405Z")))
+}
+
+// dclCrlOptions are buildSignedTestCrl's options (TestHelpers.ts:184-205 at
+// 2fc8945be).
 type dclCrlOptions struct {
+	thisUpdate, nextUpdate dclCrlTime
+
 	issuerDN              []byte
 	distributionPoints    []string
 	distributionPointWeak bool // distributionPointCritical: false
@@ -255,7 +279,8 @@ type dclCrlOptions struct {
 	perEntry        [][][]byte
 }
 
-// dclCrlBuild is buildSignedTestCrl and crlTbs (TestHelpers.ts:176-296).
+// dclCrlBuild is buildSignedTestCrl and crlTbs (TestHelpers.ts:180-306 at
+// 2fc8945be).
 func dclCrlBuild(t *testing.T, signer dclCrlSigner, serials []string, o dclCrlOptions) []byte {
 	t.Helper()
 	alg := o.signatureAlgorithm
@@ -283,8 +308,10 @@ func dclCrlBuild(t *testing.T, signer dclCrlSigner, serials []string, o dclCrlOp
 	if issuer == nil {
 		issuer = signer.subjectDER
 	}
-	utc := func(s string) []byte { return dclCrlTLV(derUTCTime, []byte(s)) }
-	tbsParts := [][]byte{dclCrlTLV(derInteger, []byte{1}), tbsAlg, issuer, utc("250101000000Z"), utc("260101000000Z")}
+	tbsParts := [][]byte{
+		dclCrlTLV(derInteger, []byte{1}), tbsAlg, issuer,
+		o.thisUpdate.tlv("250101000000Z"), o.nextUpdate.tlv("260101000000Z"),
+	}
 	if len(serials) > 0 {
 		entries := make([][]byte, 0, len(serials))
 		for i, s := range serials {
@@ -292,7 +319,7 @@ func dclCrlBuild(t *testing.T, signer dclCrlSigner, serials []string, o dclCrlOp
 			if err != nil {
 				t.Fatal(err)
 			}
-			entry := [][]byte{dclCrlTLV(derInteger, serial), utc("250101000000Z")}
+			entry := [][]byte{dclCrlTLV(derInteger, serial), dclCrlTLV(derUTCTime, []byte("250101000000Z"))}
 			entryExts := o.entryExtensions
 			if o.perEntry != nil {
 				entryExts = o.perEntry[i]
@@ -361,6 +388,21 @@ func dclCrlPath(p dclCrlPoint, i int) string {
 // trusted.
 func dclCrlServe(t *testing.T, f *fakeDCL, issuerSKID []byte, points []dclCrlPoint, trusted ...dclCrlTrusted) *CertificateStore {
 	t.Helper()
+	log := &logRecorder{}
+	s := dclCrlServeWith(t, f, CertificateOptions{Clock: newManualClock(), Logger: slog.New(log)}, issuerSKID, points, trusted...)
+	// Why a point was ignored, for `go test -v`.
+	t.Cleanup(func() {
+		if all := log.all(); all != "" {
+			t.Log(all)
+		}
+	})
+	return s
+}
+
+// dclCrlServeWith is [dclCrlServe] with the store's options; the ledger's
+// client and the update interval are set here.
+func dclCrlServeWith(t *testing.T, f *fakeDCL, opts CertificateOptions, issuerSKID []byte, points []dclCrlPoint, trusted ...dclCrlTrusted) *CertificateStore {
+	t.Helper()
 	skid := hexUpper(issuerSKID)
 	f.json("/dcl/pki/root-certificates", 200, map[string]any{
 		"approvedRootCertificates": map[string]any{"schemaVersion": 0, "certs": []any{}},
@@ -397,14 +439,8 @@ func dclCrlServe(t *testing.T, f *fakeDCL, issuerSKID []byte, points []dclCrlPoi
 			"issuerSubjectKeyID": skid, "points": raw, "schemaVersion": 0,
 		},
 	})
-	log := &logRecorder{}
-	s := openStore(t, CertificateOptions{Client: f.client(), Clock: newManualClock(), UpdateInterval: -1, Logger: slog.New(log)})
-	// Why a point was ignored, for `go test -v`.
-	t.Cleanup(func() {
-		if all := log.all(); all != "" {
-			t.Log(all)
-		}
-	})
+	opts.Client, opts.UpdateInterval = f.client(), -1
+	s := openStore(t, opts)
 	for _, tr := range trusted {
 		// The certificate is written to the store past AddCertificate, whose
 		// check it does not pass; matter.js's test uses a seed for that

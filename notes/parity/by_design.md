@@ -4357,7 +4357,7 @@ every fabric-scoped list a node serves, by
 As of 2026-11-14, the tv-app's `MessagesManager.cpp` of connectedhomeip was not
 read again; what this entry says of it is unverified.
 
-### BD-Matter-DCL-OptIn — the DCL is reached only through a host-built client; development certificates from GitHub stay off; one trust-store blob; the CRL cache expires on use
+### BD-Matter-DCL-OptIn — the DCL is reached only through a host-built client; development certificates from GitHub stay off; one trust-store blob; the CRL cache is swept without a timer
 
 matter.js's `DclCertificateService` (`packages/protocol/src/dcl/DclCertificateService.ts`
 at `0ceb202d`) is constructed by the controller with the production
@@ -4365,14 +4365,12 @@ ledger, fetches GitHub's development certificates whenever test
 certificates are enabled unless explicitly disabled (`:1103-1119` at
 `db021da0`),
 stores PAAs and CD signers as per-certificate entries, and sweeps its
-CRL cache with an hourly timer after an hour of disuse (the cache at
-`:362-367`, its timer and sweep at `packages/general/src/util/Cache.ts:36-40`
-and `:153-156`, all at `db91886c`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
+CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
 (`DclClient.ts:39`), the daily refresh and the §6.2.4.1 checks, with four
 surface differences: a `CertificateStore` without a `Client` is offline
 and fetches nothing; the GitHub fallback is an option that defaults to
 off; the trust store persists as one JSON value under the host's
-`Store`; a CRL entry's hour is checked when it is used, with no timer.
+`Store`; the age of a CRL lookup is checked at each check, with no timer.
 The reference daemon's `--dcl` defaults to `off`, as
 `eligibility/vendor_name.go:5-25` keeps vendor names embedded.
 
@@ -4693,19 +4691,18 @@ which this entry recorded until 2026-12-22, are as matter.js at `2fc8945be`.
 
 By design: the module changes when matter.js does.
 
-### BD-Matter-DCL-RevocationCacheHour — a CRL lookup unused for an hour is made again, where matter.js can serve it for up to two
+### BD-Matter-DCL-RevocationCacheHour — an outdated CRL lookup leaves the cache at the next check, not by a timer
 
-matter.js expires the revocation cache on a periodic timer whose period is the
-expiration, one hour (`#revocationCache`, `DclCertificateService.ts:362-367`;
-`periodicTimer`, `packages/general/src/util/Cache.ts:36-40`; `expire`, `:153-156`, at `effbe2151`), and `get`
-serves a cached lookup of any age and renews its `timestamps` (`:207-211`): a lookup lives one to
-two hours past its last use. `revocationCache.get`
-(`controller/dcl/revocation.go`) drops every lookup unused for the hour before it
-answers. The cost is at most one more fetch per authority.
+matter.js makes a lookup again once it is an hour old (`#currentRevocations`,
+`packages/protocol/src/dcl/DclCertificateService.ts:837-855` at `2fc8945be`), and
+its cache frees one that nobody used for an hour on a periodic timer
+(`periodicTimer`, `packages/general/src/util/Cache.ts:36-40`; `expire`, `:153-156`).
+`revocationCache.get` (`controller/dcl/revocation.go`) makes a lookup again at the
+same age, and at every check drops the lookups of that age of every issuer; no
+timer runs. The answers are the same: only when the memory is freed differs.
 
-By design: the read decides, no timer runs, and a lookup is never older than
-matter.js's. Pinned by `controller/dcl:TestRevocationPAISignedCRL` and
-`TestRevocationCacheExpiresUnaskedAuthorities`.
+By design: the check decides, and a store nobody asks runs no timer. Pinned by `controller/dcl:TestDclCrlAuthenticationLookupAge`,
+`TestRevocationPAISignedCRL` and `TestRevocationCacheExpiresUnaskedAuthorities`.
 
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 

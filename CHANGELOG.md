@@ -16,6 +16,10 @@ pseudo-version of `main`.
 - `ble/esphome`: `golang.org/x/crypto` `v0.62.0` (was `v0.61.0`).
 - `parity`, `schema`: the matter.js pin moves effbe2151 → 2fc8945be (`parity/schema.json` `matter.sourceCommit`), and `schema.SchemaSnapshotSHA256` with it. The model is the same: the generated definitions change only in their source line. A host that pins the snapshot updates its copy.
 
+### Fixed
+
+- `controller/dcl`: the revocation lists of an issuer are downloaded again an hour after the last download, as in matter.js. A controller that asked about an issuer at least once an hour kept its first lookup for as long as it ran, and never saw a list published since. While the ledger or the distribution points cannot be reached, the last lookup of the issuer answers; it answered "not revoked".
+
 ## [0.48.0] — 2026-12-25
 
 After v0.47.0, a minor release with two renamed or removed names and corrections on the security paths. A certificate revoked by a list whose delegated signer has no basic constraints no longer passes attestation. Written ACL, binding and other fabric-scoped entries go out without their `FabricIndex`, and what the node itself writes to such a list keeps the entries of every fabric in place. For a host the visible changes are `SupportedFabrics` held to 5 to 254 and the close of a session that no longer reports a change of its subscriptions; each has its migration under *Changed*. The store schema stays 13.

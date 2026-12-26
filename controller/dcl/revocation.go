@@ -36,18 +36,16 @@ import (
 )
 
 // The CRL revocation check of DclCertificateService.isRevoked
-// (DclCertificateService.ts:709-748) and its lazy, hour-long cache
-// (DclCertificateService.ts:390, DclCertificateService.ts:362-367,
-// DclCertificateService.ts:1548-1862), Matter Core §6.2.4.1.
+// (DclCertificateService.ts:790-830 at 2fc8945be) and the lookups it is
+// answered from (#currentRevocations, :837-855; #fetchAndValidateRevocation,
+// :1664-1753), Matter Core §6.2.4.1.
 
-// revocationCacheExpiry is the cache's expiration, Hours(1)
-// (DclCertificateService.ts:362-367). Here a lookup lives an hour past its last
-// use. matter.js's periodic expiry
-// (periodicTimer, packages/general/src/util/Cache.ts:36-40; expire(),
-// :153-156) lets it live up to two, and its get renews one of any age
-// (timestamps.set(), Cache.ts:207-211).
+// revocationLifetime is how long a lookup answers before the ledger and the
+// distribution points are asked again, REVOCATION_LIFETIME
+// (DclCertificateService.ts:168 at 2fc8945be), counted from when it was made:
+// an issuer asked about all the time gets its new CRLs too.
 // BD-Matter-DCL-RevocationCacheHour.
-const revocationCacheExpiry = time.Hour
+const revocationLifetime = time.Hour
 
 // revocationTimeout bounds each request of a revocation lookup, Seconds(3)
 // (DclCertificateService.ts:1666).
@@ -111,8 +109,8 @@ func anyLists(entries []revocationEntry, serial, issuer []byte) bool {
 }
 
 // revocationLookup is what the points of one issuer gave (RevocationLookup,
-// DclCertificateService.ts:167-170). One that is not complete is not cached,
-// so the next check asks again.
+// DclCertificateService.ts:171-176 at 2fc8945be). One that is not complete is
+// not cached, so the next check asks again.
 type revocationLookup struct {
 	entries  []revocationEntry
 	complete bool
@@ -148,7 +146,7 @@ func isRejected(err error) bool {
 
 type cachedLookup struct {
 	lookup   revocationLookup
-	lastUsed time.Time
+	loadedAt time.Time
 }
 
 type inflightLookup struct {
@@ -160,7 +158,7 @@ type inflightLookup struct {
 // revocationCache answers which certificates are revoked: from the sets
 // installed from outside the ledger, and from the CRLs the ledger names,
 // each issuer's looked up on first use. A lookup is the AsyncCache's value
-// by authority key identifier: reused while used within the hour, one fill
+// by authority key identifier: reused for an hour after it was made, one fill
 // a key, a failed fill not kept.
 type revocationCache struct {
 	// ledger is the production ledger; nil is an offline store, which asks
@@ -176,6 +174,10 @@ type revocationCache struct {
 	mu       sync.Mutex
 	values   map[string]*cachedLookup
 	inflight map[string]*inflightLookup
+	// last is the newest lookup of each issuer, which answers while a new one
+	// fails (#lastRevocations, DclCertificateService.ts:373-377 at 2fc8945be).
+	// An incomplete one is kept too. It is held in memory, whatever its age.
+	last map[string]revocationLookup
 	// installed is #installedRevocations (DclCertificateService.ts:392-393):
 	// revocation information supplied out of band, by normalized AKID, for
 	// the life of the store and never persisted.
@@ -186,19 +188,37 @@ type revocationCache struct {
 func newRevocationCache(s *CertificateStore) *revocationCache {
 	return &revocationCache{
 		ledger: s.opts.Client, clock: s.clock, log: s.log, trusted: s.lookup,
-		values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, installed: map[string][]revocationEntry{},
+		values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, last: map[string]revocationLookup{},
+		installed: map[string][]revocationEntry{},
 	}
 }
 
-// get is the lookup of akid. Every entry unused for the hour goes at each
-// call, not only one asked again, so an authority never asked again does
-// not keep its lookup for the life of the store.
+// current is the lookup of akid at most an hour old or, while none can be
+// made, the last one; an error only without one (#currentRevocations,
+// DclCertificateService.ts:837-855 at 2fc8945be).
+func (c *revocationCache) current(ctx context.Context, akid string) (revocationLookup, error) {
+	lookup, err := c.get(ctx, akid)
+	if err == nil {
+		return lookup, nil
+	}
+	// fetch logged why.
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if last, ok := c.last[akid]; ok {
+		return last, nil
+	}
+	return revocationLookup{}, err
+}
+
+// get is the lookup of akid, made again once it is an hour old. Every entry
+// of that age goes at each call, not only the one asked for, so an authority
+// never asked about again does not keep its lookup for the life of the store.
 func (c *revocationCache) get(ctx context.Context, akid string) (revocationLookup, error) {
 	now := c.clock.Now()
 	c.mu.Lock()
-	maps.DeleteFunc(c.values, func(_ string, v *cachedLookup) bool { return now.Sub(v.lastUsed) >= revocationCacheExpiry })
+	maps.DeleteFunc(c.values, func(_ string, v *cachedLookup) bool { return now.Sub(v.loadedAt) >= revocationLifetime })
 	if v, ok := c.values[akid]; ok {
-		v.lastUsed = now
+		c.last[akid] = v.lookup
 		c.mu.Unlock()
 		return v.lookup, nil
 	}
@@ -211,7 +231,8 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 		c.mu.Lock()
 		delete(c.inflight, akid)
 		if call.err == nil {
-			c.values[akid] = &cachedLookup{lookup: call.lookup, lastUsed: c.clock.Now()}
+			c.values[akid] = &cachedLookup{lookup: call.lookup, loadedAt: c.clock.Now()}
+			c.last[akid] = call.lookup
 		}
 		close(call.done)
 		c.mu.Unlock()
@@ -224,6 +245,15 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 	case <-ctx.Done():
 		return revocationLookup{}, ctx.Err()
 	}
+}
+
+// forget drops what is remembered of the issuer akid with its certificate
+// (deleteCertificate, DclCertificateService.ts:912-933 at 2fc8945be). A cached
+// lookup ends with its hour.
+func (c *revocationCache) forget(akid string) {
+	c.mu.Lock()
+	delete(c.last, akid)
+	c.mu.Unlock()
 }
 
 func (c *revocationCache) delete(akid string) {
@@ -239,11 +269,12 @@ func (c *revocationCache) close() {
 }
 
 // IsRevoked implements attestation.PAAStore — isRevoked
-// (DclCertificateService.ts:709-748): the CRLs the ledger names for the
-// authority akid, fetched and validated on first use and cached for an hour,
-// list serial (the DER INTEGER content) under the issuer whose Name has the DER
-// issuer, or under any with a nil one. An offline store, or a lookup that failed, reports not
-// revoked; a lookup that was incomplete is not kept. A ctx that has ended is
+// (DclCertificateService.ts:790-830 at 2fc8945be): the CRLs the ledger names
+// for the authority akid, fetched and validated on first use and again an hour
+// later, list serial (the DER INTEGER content) under the issuer whose Name has
+// the DER issuer, or under any with a nil one. While a new lookup fails, the
+// last one of the authority answers; without one, and in an offline store, the
+// answer is not revoked. The lookup after an incomplete one asks again. A ctx that has ended is
 // an error, never "not revoked": the lookup, shared by every caller asking for akid
 // meanwhile, runs bounded by revocationLookupTimeout but detached from this caller's
 // cancellation, and the caller's ctx is checked after it.
@@ -274,13 +305,13 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	}
 	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
 	defer cancel()
-	lookup, err := c.get(lctx, id)
+	lookup, err := c.current(lctx, id)
 	if cerr := ctx.Err(); cerr != nil {
 		return false, cerr
 	}
 	if err != nil {
 		// Not known to be revoked; fetch logged why
-		// (DclCertificateService.ts:734-740 at effbe2151).
+		// (DclCertificateService.ts:815-822 at 2fc8945be).
 		return false, nil //nolint:nilerr // matter.js answers an unreachable CRL with not revoked
 	}
 	if !lookup.complete {
