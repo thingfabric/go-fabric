@@ -534,6 +534,12 @@ The commissioner checks the device's attestation against a trust store:
   network unless you construct a `dcl.Client` (package `dcl`) and hand it over. The ledger
   then learns the key identifiers of the PAAs, PAIs and CD signers of the
   devices you attest; no device identity, passcode or fabric key is sent.
+  `CertificateOptions.Store` keeps its certificates between runs,
+  `CertificateOptions.CRLStore` the revocation lists it accepted (in a
+  directory with `dcl.DirectoryCRLStore`, or a store of your own behind
+  `dcl.CRLStore`). With the lists kept, a revocation survives a restart while
+  its list cannot be downloaded or an older one is served. Without a
+  `CRLStore` that holds for the life of the process only.
 
 The snapshot also names the vendors offline: `snapshot.Vendors()` and
 `snapshot.Vendor(id)` are the ledger's vendor records it was built with, as

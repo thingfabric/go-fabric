@@ -16,10 +16,15 @@ pseudo-version of `main`.
 - `ble/esphome`: `golang.org/x/crypto` `v0.62.0` (was `v0.61.0`).
 - `parity`, `schema`: the matter.js pin moves effbe2151 → 2fc8945be (`parity/schema.json` `matter.sourceCommit`), and `schema.SchemaSnapshotSHA256` with it. The model is the same: the generated definitions change only in their source line. A host that pins the snapshot updates its copy.
 
+### Added
+
+- `dcl`: `CRLStore`, the port that keeps the revocation lists a `controller/dcl.CertificateStore` accepted, by issuer; `MemoryCRLStore` and `DirectoryCRLStore` implement it. `controller/dcl.CertificateOptions.CRLStore` takes one; nil keeps the lists in memory. A host that wants a revocation to outlive a restart sets it. `examples/reference-controller` keeps them in `<db>.crls/`.
+
 ### Fixed
 
 - `controller/dcl`: the revocation lists of an issuer are downloaded again an hour after the last download, as in matter.js. A controller that asked about an issuer at least once an hour kept its first lookup for as long as it ran, and never saw a list published since. While the ledger or the distribution points cannot be reached, the last lookup of the issuer answers; it answered "not revoked".
 - `controller/dcl`: a revocation list without a thisUpdate, or whose thisUpdate or nextUpdate is not in a form RFC 5280 allows (seconds and a closing `Z`), is ignored, as in matter.js; it revoked. A list past its nextUpdate still revokes.
+- `controller/dcl`: a revocation list issued before the one accepted from the same distribution point does not replace it, and the one accepted before is used while the download fails or is rejected, as in matter.js; a device it revoked passed attestation. The lists of an issuer are dropped when the ledger names no list for it, when its certificate is deleted, and after 180 days without a check that asked about it.
 - `controller/attestation`, `controller/dcl`: a DAC, PAI, PAA, CD signer or list signer whose notBefore or notAfter is not in a form RFC 5280 allows does not parse, as in matter.js. `crypto/x509` takes a UTCTime without seconds and a zone offset, and such a certificate passed.
 - `secure/mattercert`: `DecodeDER` holds notBefore and notAfter to the same forms.
 

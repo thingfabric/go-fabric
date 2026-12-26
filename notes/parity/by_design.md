@@ -4364,19 +4364,23 @@ at `0ceb202d`) is constructed by the controller with the production
 ledger, fetches GitHub's development certificates whenever test
 certificates are enabled unless explicitly disabled (`:1103-1119` at
 `db021da0`),
-stores PAAs and CD signers as per-certificate entries, and sweeps its
-CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
-(`DclClient.ts:39`), the daily refresh and the §6.2.4.1 checks, with four
+stores PAAs and CD signers as per-certificate entries and the CRLs it
+accepted beside them in its environment's storage (`:414-420` at
+`2fc8945be`), and sweeps its CRL cache with an hourly timer (`BD-Matter-DCL-RevocationCacheHour`). `controller/dcl` (the ledger client in `dcl`) mirrors the GETs, the 5 s timeout
+(`DclClient.ts:39`), the daily refresh and the §6.2.4.1 checks, with five
 surface differences: a `CertificateStore` without a `Client` is offline
 and fetches nothing; the GitHub fallback is an option that defaults to
 off; the trust store persists as one JSON value under the host's
-`Store`; the age of a CRL lookup is checked at each check, with no timer.
+`Store`; the accepted CRLs go to a port of their own, `dcl.CRLStore`, and a
+host that sets none keeps them in memory, so that until it does an older CRL
+served after a restart is used; the age of a CRL lookup is checked at each
+check, with no timer.
 The reference daemon's `--dcl` defaults to `off`, as
 `eligibility/vendor_name.go:5-25` keeps vendor names embedded.
 
 By design (ADR 0020 stage 6a). No request leaves a host that did not
-construct a client; the stored shape and the sweep are private to the
-store and change no answer.
+construct a client, and no directory is written the host did not name; the
+stored shape and the sweep are private to the store and change no answer.
 
 ### BD-chip-CommissionerControl-RandomWindow — the reverse commissioning window is minted at random; the client check includes the fabric; approval may time out
 
@@ -4706,8 +4710,8 @@ By design: the check decides, and a store nobody asks runs no timer. Pinned by `
 
 ### BD-Matter-DCL-MirroredScope — an expired CRL still revokes; the unported DCL parts
 
-`DclCertificateService.ts:1964-1989` (at `db91886c`) parses a CRL's `nextUpdate` and never
-reads it, so an expired CRL still revokes — mirrored, pinned by a test. Of the parts this
+`DclCertificateService.ts:1874-1891` (at `2fc8945be`) reads a CRL's `nextUpdate` for a
+log line only, so an expired CRL still revokes — mirrored, pinned by a test. Of the parts this
 entry listed as not ported, these are ported now: out-of-band revocation sets
 (`CertificateStore.InstallRevocations`, `controller/dcl/revocation.go:768-775`), seed data
 (`controller/dcl/snapshot`; the vendor seed, `dcl/vendorinfo.go:60-67`), the on-demand

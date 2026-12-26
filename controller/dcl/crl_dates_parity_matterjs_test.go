@@ -10,6 +10,7 @@ package dcl
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
@@ -17,10 +18,13 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // dclCrlDates is the fixture of the group: one ledger, clock and log, over
-// which restart starts one store after another.
+// which serve starts one store after another; what one stored of the CRLs the
+// next one finds.
 type dclCrlDates struct {
 	f     *fakeDCL
 	clock *manualClock
@@ -28,13 +32,51 @@ type dclCrlDates struct {
 	opts  CertificateOptions
 	paa   dclCrlIssued
 	s     *CertificateStore
+
+	writes *dclCrlWrites
+}
+
+// dclCrlWrites records every write to the CRL store, as "set crls" or
+// "delete crlLookups" (recordCrlWrites, DclCrlAuthenticationTest.ts:971-994 at
+// 2fc8945be).
+type dclCrlWrites struct {
+	dcl.CRLStore
+
+	mu  sync.Mutex
+	ops []string
+}
+
+func (w *dclCrlWrites) record(op string, ns dcl.CRLNamespace) {
+	w.mu.Lock()
+	w.ops = append(w.ops, op+" "+string(ns))
+	w.mu.Unlock()
+}
+
+func (w *dclCrlWrites) Set(ctx context.Context, ns dcl.CRLNamespace, key string, value []byte) error {
+	w.record("set", ns)
+	return w.CRLStore.Set(ctx, ns, key, value)
+}
+
+func (w *dclCrlWrites) Delete(ctx context.Context, ns dcl.CRLNamespace, key string) error {
+	w.record("delete", ns)
+	return w.CRLStore.Delete(ctx, ns, key)
+}
+
+// take is what was written since the last call.
+func (w *dclCrlWrites) take() []string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	ops := w.ops
+	w.ops = nil
+	return ops
 }
 
 func newDclCrlDates(t *testing.T) *dclCrlDates {
 	t.Helper()
 	d := &dclCrlDates{f: newFakeDCL(t), clock: newManualClock(), log: &logRecorder{}}
 	d.paa = dclCrlIssue(t, "Test PAA", dclCrlIssueOptions{ca: true})
-	d.opts = CertificateOptions{Clock: d.clock, Logger: slog.New(d.log)}
+	d.writes = &dclCrlWrites{CRLStore: &dcl.MemoryCRLStore{}}
+	d.opts = CertificateOptions{Clock: d.clock, Logger: slog.New(d.log), CRLStore: d.writes}
 	return d
 }
 
@@ -200,6 +242,245 @@ func TestDclCrlAuthenticationCRLTimes(t *testing.T) {
 		if !d.log.has("no thisUpdate") {
 			t.Fatalf("no line says that thisUpdate is missing: %s", d.log.all())
 		}
+	})
+}
+
+// TestDclCrlAuthenticationNewestCRL: the cases of the group on which of the
+// downloaded CRL and the one accepted before is used.
+func TestDclCrlAuthenticationNewestCRL(t *testing.T) {
+	t.Parallel()
+
+	// newer revokes the serial, older was issued before it and does not.
+	newer := func(t *testing.T, d *dclCrlDates) dclCrlPoint {
+		t.Helper()
+		return d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+	}
+	older := func(t *testing.T, d *dclCrlDates) dclCrlPoint {
+		t.Helper()
+		return d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30)})
+	}
+
+	t.Run("keeps the CRL accepted before when an older one is downloaded later", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		d.serve(t, older(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses a downloaded CRL issued before one accepted earlier that is dated in the future", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(-10), nextUpdate: d.daysAgo(-40)}))
+		d.want(t, false)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses the CRL accepted before when the download is rejected", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		tampered := older(t, d)
+		tampered.dataDigest = "AAAA"
+		d.serve(t, tampered)
+		d.want(t, true)
+	})
+
+	t.Run("keeps the CRL accepted before while the signer of its distribution point is refused", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		untrusted := newer(t, d)
+		untrusted.signer = dclCrlIssue(t, "Untrusted PAA", dclCrlIssueOptions{ca: true}).der
+		d.serve(t, untrusted)
+		d.want(t, false)
+		d.serve(t, older(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses the CRL accepted before while its distribution point is unreachable", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		d.serve(t, newer(t, d))
+		d.unavailable("/0.crl")
+		d.want(t, true)
+		d.serve(t, older(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses a downloaded CRL issued at the same time as the one accepted before", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}))
+		d.want(t, false)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses a downloaded CRL issued after the one accepted before", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, older(t, d))
+		d.want(t, false)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("stores a newer CRL from the same distribution point", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, older(t, d))
+		d.want(t, false)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		d.serve(t, older(t, d))
+		d.want(t, true)
+	})
+
+	t.Run("uses the downloaded CRL when the one accepted before no longer passes the checks", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		single := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)})
+		single.path = "/a.crl"
+		d.serve(t, single)
+		d.want(t, false)
+		// Now one of two partitions, so the stored CRL lacks the Issuing
+		// Distribution Point step 7.2 asks for.
+		partition := func(path string, serials ...string) dclCrlPoint {
+			p := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30), distributionPoints: []string{d.f.url(path)}}, serials...)
+			p.path = path
+			return p
+		}
+		d.serve(t, partition("/a.crl", dclCrlRevokedSerial), partition("/b.crl"))
+		d.want(t, true)
+	})
+}
+
+// TestDclCrlAuthenticationStoredCRLs: the cases of the group on what is stored
+// for an issuer, when it is written and when it is removed.
+func TestDclCrlAuthenticationStoredCRLs(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		description string
+		listNone    func(t *testing.T, d *dclCrlDates)
+	}{
+		{"lists no distribution point", func(t *testing.T, d *dclCrlDates) { t.Helper(); d.serve(t) }},
+		{"answers not found", func(t *testing.T, d *dclCrlDates) {
+			t.Helper()
+			d.serve(t)
+			d.f.json(d.pointsPath(), http.StatusNotFound, map[string]any{"code": 5, "message": "rpc error: not found", "details": []any{}})
+		}},
+	} {
+		t.Run("forgets the CRLs of an issuer once the DCL "+tc.description, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			point := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+			d.serve(t, point)
+			d.want(t, true)
+			tc.listNone(t, d)
+			d.want(t, false)
+			d.serve(t, point)
+			d.unavailable("/0.crl")
+			d.want(t, false)
+		})
+	}
+
+	// newer revokes the serial, older was issued before it and does not; both
+	// are due long after the cases end.
+	newer := func(t *testing.T, d *dclCrlDates) dclCrlPoint {
+		t.Helper()
+		return d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1), nextUpdate: d.daysAgo(-400)}, dclCrlRevokedSerial)
+	}
+	older := func(t *testing.T, d *dclCrlDates) dclCrlPoint {
+		t.Helper()
+		return d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30), nextUpdate: d.daysAgo(-400)})
+	}
+
+	for _, tc := range []struct {
+		verb string
+		days int
+		kept bool
+	}{{"keeps", 179, true}, {"removes", 181, false}} {
+		t.Run(fmt.Sprintf("%s the CRLs of an issuer not looked up for %d days", tc.verb, tc.days), func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			before := older(t, d)
+			d.serve(t, newer(t, d))
+			d.want(t, true)
+			d.clock.advance(time.Duration(tc.days) * 24 * time.Hour)
+			d.serve(t, before)
+			d.want(t, tc.kept)
+		})
+	}
+
+	// matter.js asks every 30 minutes; here twice a day, the second time from
+	// the cache.
+	t.Run("keeps the CRLs of an issuer looked up from the cache for 181 days", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		before := older(t, d)
+		d.serve(t, newer(t, d))
+		for range 181 {
+			d.want(t, true)
+			d.clock.advance(30 * time.Minute)
+			d.want(t, true)
+			d.clock.advance(24*time.Hour - 30*time.Minute)
+		}
+		if err := d.s.Update(t.Context(), false); err != nil {
+			t.Fatal(err)
+		}
+		d.serve(t, before)
+		d.want(t, true)
+	})
+
+	t.Run("writes the CRLs of an issuer only when they changed", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{}, dclCrlRevokedSerial))
+		d.want(t, true)
+		d.clock.advance(2 * time.Hour)
+		d.want(t, true)
+		if got, want := d.writes.take(), []string{"set crlLookups", "set crls"}; !slices.Equal(got, want) {
+			t.Fatalf("writes %v, want %v", got, want)
+		}
+		d.clock.advance(24 * time.Hour)
+		d.want(t, true)
+		if got, want := d.writes.take(), []string{"set crlLookups"}; !slices.Equal(got, want) {
+			t.Fatalf("writes a day later %v, want %v", got, want)
+		}
+		d.s.DeleteCertificate(t.Context(), hexUpper(d.paa.skid))
+		if got, want := d.writes.take(), []string{"delete crls", "delete crlLookups"}; !slices.Equal(got, want) {
+			t.Fatalf("writes of the deletion %v, want %v", got, want)
+		}
+	})
+
+	t.Run("writes nothing for an issuer without CRLs", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t)
+		d.want(t, false)
+		d.clock.advance(2 * time.Hour)
+		d.want(t, false)
+		if got := d.writes.take(); len(got) != 0 {
+			t.Fatalf("writes %v, want none", got)
+		}
+	})
+
+	t.Run("removes the CRLs of an issuer together with its certificate", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, newer(t, d))
+		d.want(t, true)
+		d.s.DeleteCertificate(t.Context(), hexUpper(d.paa.skid))
+		d.serve(t, older(t, d))
+		d.want(t, false)
 	})
 }
 

@@ -169,6 +169,8 @@ type revocationCache struct {
 	// trusted is the trust store's certificate under a key identifier, as
 	// the store holds it when it is asked.
 	trusted func(skid string) (storedCertificate, bool)
+	// records keep the CRLs in use.
+	records *crlRecords
 
 	// mu guards the fields below.
 	mu       sync.Mutex
@@ -178,6 +180,10 @@ type revocationCache struct {
 	// fails (#lastRevocations, DclCertificateService.ts:373-377 at 2fc8945be).
 	// An incomplete one is kept too. It is held in memory, whatever its age.
 	last map[string]revocationLookup
+	// lookedUp is when each issuer was last asked about in this process, in
+	// Unix milliseconds: a check answered from the cache stores no time
+	// (#crlLookups, DclCertificateService.ts:368-372 at 2fc8945be).
+	lookedUp map[string]int64
 	// installed is #installedRevocations (DclCertificateService.ts:392-393):
 	// revocation information supplied out of band, by normalized AKID, for
 	// the life of the store and never persisted.
@@ -188,6 +194,7 @@ type revocationCache struct {
 func newRevocationCache(s *CertificateStore) *revocationCache {
 	return &revocationCache{
 		ledger: s.opts.Client, clock: s.clock, log: s.log, trusted: s.lookup,
+		records: newCRLRecords(s.opts.CRLStore, s.clock, s.log), lookedUp: map[string]int64{},
 		values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, last: map[string]revocationLookup{},
 		installed: map[string][]revocationEntry{},
 	}
@@ -247,13 +254,32 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 	}
 }
 
-// forget drops what is remembered of the issuer akid with its certificate
-// (deleteCertificate, DclCertificateService.ts:912-933 at 2fc8945be). A cached
-// lookup ends with its hour.
-func (c *revocationCache) forget(akid string) {
+// forget drops what is remembered and stored of the issuer akid with its
+// certificate (deleteCertificate, DclCertificateService.ts:912-933 at
+// 2fc8945be). A cached lookup ends with its hour.
+func (c *revocationCache) forget(ctx context.Context, akid string) {
 	c.mu.Lock()
 	delete(c.last, akid)
+	delete(c.lookedUp, akid)
 	c.mu.Unlock()
+	c.records.remove(ctx, akid)
+}
+
+// removeUnused drops what is remembered and stored of every issuer nobody asked
+// about for crlRetention (#removeUnusedCrls, DclCertificateService.ts:1951-1974
+// at 2fc8945be).
+func (c *revocationCache) removeUnused(ctx context.Context) {
+	oldest := c.clock.Now().Add(-crlRetention).UnixMilli()
+	c.mu.Lock()
+	for akid, at := range c.lookedUp {
+		if at < oldest {
+			delete(c.lookedUp, akid)
+			delete(c.last, akid)
+		}
+	}
+	lookedUp := maps.Clone(c.lookedUp)
+	c.mu.Unlock()
+	c.records.removeUnused(ctx, lookedUp, oldest)
 }
 
 func (c *revocationCache) delete(akid string) {
@@ -266,6 +292,7 @@ func (c *revocationCache) close() {
 	c.mu.Lock()
 	c.values = map[string]*cachedLookup{}
 	c.mu.Unlock()
+	c.records.close()
 }
 
 // IsRevoked implements attestation.PAAStore — isRevoked
@@ -303,6 +330,9 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	if c.ledger == nil {
 		return false, nil
 	}
+	c.mu.Lock()
+	c.lookedUp[id] = c.clock.Now().UnixMilli()
+	c.mu.Unlock()
 	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
 	defer cancel()
 	lookup, err := c.current(lctx, id)
@@ -320,10 +350,11 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	return anyLists(lookup.entries, serial, issuer), nil
 }
 
-// fetch is #fetchAndValidateRevocation (DclCertificateService.ts:1548-1618):
-// the issuer's CRL distribution points, each processed; NOT_FOUND is no CRL
-// (cached), a transient failure that left nothing usable an error (not
-// cached).
+// fetch is #fetchAndValidateRevocation (DclCertificateService.ts:1664-1753 at
+// 2fc8945be): the issuer's CRL distribution points, each processed, and the
+// CRLs in use stored. NOT_FOUND is no CRL (cached); a transient failure that
+// left nothing usable is an error (not cached). A point whose stored CRL stands
+// in for its download did not fail.
 func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLookup, error) {
 	empty := revocationLookup{complete: true}
 	client := withTimeout(c.ledger, revocationTimeout)
@@ -331,6 +362,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	if err != nil {
 		if dcl.IsNotFound(err) {
 			c.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
+			c.records.remove(ctx, akid)
 			return empty, nil
 		}
 		c.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
@@ -345,47 +377,21 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		}
 	}
 	if len(crlPoints) == 0 {
+		c.records.remove(ctx, akid)
 		return empty, nil
 	}
-	crlPoints, perVID, cut := c.boundPoints(akid, crlPoints)
-	// No entry is left out: one issuer's revocations can be spread over more
-	// than one CRL (§6.2.4.1); step 7.b applies to entries sharing VendorID
-	// and IssuerSubjectKeyID (§11.23.11.8).
-	type result struct {
-		entry revocationEntry
-		err   error
-	}
-	results := make([]result, len(crlPoints))
-	var wg sync.WaitGroup
-	slots := make(chan struct{}, maxConcurrentCRLDownloads)
-	for i := range crlPoints {
-		p := crlPoints[i]
-		if err := ctx.Err(); err != nil {
-			results[i] = result{err: err}
-			continue
-		}
-		sameVID := perVID[p.VID]
-		select {
-		case slots <- struct{}{}:
-		case <-ctx.Done():
-			results[i] = result{err: ctx.Err()}
-			continue
-		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			defer func() { <-slots }()
-			e, err := c.processRevocationPoint(ctx, p, sameVID > 1)
-			results[i] = result{e, err}
-		}()
-	}
-	wg.Wait()
+	listed := crlPoints
+	crlPoints, perVID, cut := c.boundPoints(akid, listed)
+	stored := c.records.load(ctx, akid)
+	results := c.processPoints(ctx, crlPoints, perVID, stored)
 	var lookup revocationLookup
+	inUse := storedCRLs{}
 	transient := 0
 	for i := range results {
-		r := &results[i]
+		p, r := &crlPoints[i], &results[i]
 		if r.err == nil {
-			lookup.entries = append(lookup.entries, r.entry)
+			lookup.entries = append(lookup.entries, r.crl.entry)
+			inUse[p.DataURL] = r.crl.der
 			continue
 		}
 		rej := isRejected(r.err)
@@ -396,14 +402,65 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		if rej {
 			verb = "Ignoring"
 		}
-		c.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", crlPoints[i].IssuerSubjectKeyID), slog.String("url", crlPoints[i].DataURL),
-			slog.Any("err", r.err), slog.String("message", verb+" revocation point for "+crlPoints[i].IssuerSubjectKeyID+" at "+crlPoints[i].DataURL))
+		c.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", p.IssuerSubjectKeyID), slog.String("url", p.DataURL),
+			slog.Any("err", r.err), slog.String("message", verb+" revocation point for "+p.IssuerSubjectKeyID+" at "+p.DataURL))
 	}
+	// What is stored of a listed point without a usable CRL stays, for a later
+	// lookup.
+	for i := range listed {
+		url := listed[i].DataURL
+		if der, ok := stored[url]; ok && inUse[url] == nil {
+			inUse[url] = der
+		}
+	}
+	c.records.save(ctx, akid, inUse)
 	if len(lookup.entries) == 0 && transient > 0 {
 		return revocationLookup{}, dclErrorf("No CRL of AKID %s could be downloaded", akid)
 	}
 	lookup.complete = transient == 0 && !cut
 	return lookup, nil
+}
+
+// acceptedCRL is a CRL that passed Matter Core §6.2.4.1 (AcceptedCrl,
+// DclCertificateService.ts:218-223 at 2fc8945be): what it revokes, its DER, and
+// the times that decide which of two is newer and whether one is outdated.
+type acceptedCRL struct {
+	entry      revocationEntry
+	der        []byte
+	thisUpdate time.Time
+	nextUpdate *time.Time // nil when the CRL does not say
+}
+
+// pointResult is what one distribution point gave.
+type pointResult struct {
+	crl acceptedCRL
+	err error
+}
+
+// processPoints processes every point, with at most maxConcurrentCRLDownloads
+// downloads open. No entry is left out: one issuer's revocations can be spread
+// over more than one CRL (§6.2.4.1); step 7.b applies to entries sharing
+// VendorID and IssuerSubjectKeyID (§11.23.11.8).
+func (c *revocationCache) processPoints(ctx context.Context, points []dcl.RevocationPoint, perVID map[datatype.VendorID]int, stored storedCRLs) []pointResult {
+	results := make([]pointResult, len(points))
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, maxConcurrentCRLDownloads)
+	for i := range points {
+		// A point that gets no slot before the lookup's time is up is processed
+		// all the same: its download fails at once, and its stored CRL answers.
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+			slots <- struct{}{}
+		}
+		wg.Go(func() {
+			defer func() { <-slots }()
+			p := points[i]
+			results[i].crl, results[i].err = c.processRevocationPoint(ctx, p, perVID[p.VID] > 1, stored[p.DataURL])
+		})
+	}
+	wg.Wait()
+	return results
 }
 
 // boundPoints is points up to maxCRLPointsPerIssuer — cut when some were
@@ -424,42 +481,77 @@ func (c *revocationCache) boundPoints(akid string, points []dcl.RevocationPoint)
 }
 
 // processRevocationPoint is #processRevocationPoint
-// (DclCertificateService.ts:1624-1679): the signer chain, the CRL download,
-// its size and digest, its authentication.
-func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.RevocationPoint, partitioned bool) (revocationEntry, error) {
+// (DclCertificateService.ts:1764-1819 at 2fc8945be): the signer chain, then the
+// CRL to use, of the one downloaded and the one stored, which was accepted from
+// this point before. While the stored one still passes the checks, a CRL issued
+// before it must not undo the revocations it states: it stands in for a
+// download that fails, is rejected or is older. One dated in the future does
+// not win over a download, or a wrongly dated CRL would keep out every later
+// one.
+func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.RevocationPoint, partitioned bool, stored []byte) (acceptedCRL, error) {
 	auth, err := c.anchorCRLSigner(p)
 	if err != nil {
 		if isRejected(err) {
-			return revocationEntry{}, err
+			return acceptedCRL{}, err
 		}
-		return revocationEntry{}, rejectedBy(err, "CRL signer certificate is unusable")
+		return acceptedCRL{}, rejectedBy(err, "CRL signer certificate is unusable")
 	}
-	crl, err := c.downloadCRL(ctx, p.DataURL, p.DataFileSize)
+	var previous *acceptedCRL
+	if stored != nil {
+		crl, err := authenticateCRL(p, stored, auth, partitioned)
+		if err == nil {
+			previous = &crl
+		} else {
+			c.log.DebugContext(ctx, "dcl.revocation.stored_refused", slog.String("url", p.DataURL), slog.Any("err", err),
+				slog.String("message", "The stored CRL of "+p.DataURL+" no longer passes the checks and is not used"))
+		}
+	}
+	downloaded, err := c.acceptDownload(ctx, p, auth, partitioned)
+	switch {
+	case previous == nil:
+		return downloaded, err
+	case err != nil:
+		c.log.WarnContext(ctx, "dcl.revocation.fallback", slog.String("url", p.DataURL), slog.Any("err", err),
+			slog.String("message", "Using the CRL accepted before from "+p.DataURL+", issued "+previous.thisUpdate.Format(time.RFC3339)))
+		return *previous, nil
+	case previous.thisUpdate.After(downloaded.thisUpdate) && !previous.thisUpdate.After(c.clock.Now()):
+		c.log.WarnContext(ctx, "dcl.revocation.older", slog.String("url", p.DataURL),
+			slog.String("message", "The CRL downloaded from "+p.DataURL+" was issued "+downloaded.thisUpdate.Format(time.RFC3339)+
+				", before the one accepted from there ("+previous.thisUpdate.Format(time.RFC3339)+"); using the newer one"))
+		return *previous, nil
+	}
+	return downloaded, nil
+}
+
+// acceptDownload is #downloadCrl (DclCertificateService.ts:1822-1868 at
+// 2fc8945be): the CRL download, its size and digest, its authentication.
+func (c *revocationCache) acceptDownload(ctx context.Context, p dcl.RevocationPoint, auth crlAuthority, partitioned bool) (acceptedCRL, error) {
+	der, err := c.downloadCRL(ctx, p.DataURL, p.DataFileSize)
 	if err != nil {
-		return revocationEntry{}, err
+		return acceptedCRL{}, err
 	}
-	if p.DataFileSize > 0 && uint64(len(crl)) != p.DataFileSize {
-		return revocationEntry{}, rejected("%d bytes stated, but the CRL has %d", p.DataFileSize, len(crl))
+	if p.DataFileSize > 0 && uint64(len(der)) != p.DataFileSize {
+		return acceptedCRL{}, rejected("%d bytes stated, but the CRL has %d", p.DataFileSize, len(der))
 	}
 	if p.DataDigest != "" && p.DataDigestType != 0 {
 		if h := otaimage.NewDigest(p.DataDigestType); h != nil {
-			h.Write(crl)
+			h.Write(der)
 			if actual := base64.StdEncoding.EncodeToString(h.Sum(nil)); actual != p.DataDigest {
-				return revocationEntry{}, rejected("CRL digest mismatch: expected %s, got %s", p.DataDigest, actual)
+				return acceptedCRL{}, rejected("CRL digest mismatch: expected %s, got %s", p.DataDigest, actual)
 			}
 		} else {
 			c.log.InfoContext(ctx, "dcl.revocation.digest_unsupported", slog.Int("type", int(p.DataDigestType)),
 				slog.String("message", fmt.Sprintf("The CRL's digest is of the unknown type %d and is not checked", p.DataDigestType)))
 		}
 	}
-	entry, err := authenticateCRL(p, crl, auth, partitioned)
+	crl, err := authenticateCRL(p, der, auth, partitioned)
 	if err != nil {
 		if isRejected(err) {
-			return revocationEntry{}, err
+			return acceptedCRL{}, err
 		}
-		return revocationEntry{}, rejectedBy(err, "CRL from "+p.DataURL+" is malformed")
+		return acceptedCRL{}, rejectedBy(err, "CRL from "+p.DataURL+" is malformed")
 	}
-	return entry, nil
+	return crl, nil
 }
 
 // maxCRLSize bounds a CRL download: the point's DataFileSize up to it,
@@ -520,7 +612,7 @@ func (c *revocationCache) downloadCRL(ctx context.Context, dataURL string, dataF
 	return body, nil
 }
 
-// crlAuthority is CrlAuthority (DclCertificateService.ts:173-177): the
+// crlAuthority is CrlAuthority (DclCertificateService.ts:226-230 at 2fc8945be): the
 // validated CRL signer and the Name of the authority whose revocations its CRL
 // speaks for.
 type crlAuthority struct {
@@ -531,19 +623,19 @@ type crlAuthority struct {
 // authenticateCRL is #authenticateCrl (DclCertificateService.ts:1991-2058 at
 // 2fc8945be),
 // Matter Core §6.2.4.1 steps 7-10.
-func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (revocationEntry, error) {
+func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (acceptedCRL, error) {
 	crl, err := parseCRL(crlDER, auth.name)
 	if err != nil {
-		return revocationEntry{}, err
+		return acceptedCRL{}, err
 	}
 	// RFC 5280 §5.1.2.4. No date refuses a CRL: one past its nextUpdate, or
 	// issued in the future, still revokes.
 	if crl.thisUpdate == nil {
-		return revocationEntry{}, rejected("CRL from %s has no thisUpdate", p.DataURL)
+		return acceptedCRL{}, rejected("CRL from %s has no thisUpdate", p.DataURL)
 	}
 	// RFC 5280 §6.3.3; a delta CRL falls under it too.
 	if crl.unsupportedCriticalExtension != "" {
-		return revocationEntry{}, rejected("CRL carries unsupported critical extension %s", crl.unsupportedCriticalExtension)
+		return acceptedCRL{}, rejected("CRL carries unsupported critical extension %s", crl.unsupportedCriticalExtension)
 	}
 	// Step 7.1.
 	signerSKID := hexUpper(auth.signer.X509.SubjectKeyId)
@@ -552,11 +644,11 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 		if got == "" {
 			got = "(none)"
 		}
-		return revocationEntry{}, rejected("CRL states the authority key %s, its signer has %s", got, signerSKID)
+		return acceptedCRL{}, rejected("CRL states the authority key %s, its signer has %s", got, signerSKID)
 	}
 	// RFC 5280 §5.1.2.3.
 	if len(crl.issuer) == 0 || !sameName(crl.issuer, auth.signer.X509.RawSubject) {
-		return revocationEntry{}, rejected("CRL has another issuer name than its signer")
+		return acceptedCRL{}, rejected("CRL has another issuer name than its signer")
 	}
 	// Step 7.2.
 	if partitioned && crl.issuingDistributionPointURI != p.DataURL {
@@ -564,19 +656,22 @@ func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, pa
 		if named == "" {
 			named = "no single URI"
 		}
-		return revocationEntry{}, rejected("CRL from %s has siblings of the same issuer, and its Issuing Distribution Point names %s", p.DataURL, named)
+		return acceptedCRL{}, rejected("CRL from %s has siblings of the same issuer, and its Issuing Distribution Point names %s", p.DataURL, named)
 	}
 	// Step 8, the validation of RFC 5280 §6.3; its trust anchor is the signer
 	// of the CRL.
 	if crl.tbs == nil || crl.signatureAlgorithm == nil || crl.signatureValue == nil {
-		return revocationEntry{}, rejected("CRL from %s: signature or algorithm missing or malformed", p.DataURL)
+		return acceptedCRL{}, rejected("CRL from %s: signature or algorithm missing or malformed", p.DataURL)
 	}
 	if err := verifyCRLSignature(auth.signer.X509, crl.tbs, crl.signatureAlgorithm, crl.signatureValue); err != nil {
-		return revocationEntry{}, rejectedBy(err, "the CRL's signature does not verify with the CRLSignerCertificate")
+		return acceptedCRL{}, rejectedBy(err, "the CRL's signature does not verify with the CRLSignerCertificate")
 	}
 	// Steps 9-10, by the authority's name. In an indirect CRL the issuer's
 	// differs.
-	return revocationEntry{serials: crl.serials, issuer: auth.name}, nil
+	return acceptedCRL{
+		entry: revocationEntry{serials: crl.serials, issuer: auth.name},
+		der:   crlDER, thisUpdate: *crl.thisUpdate, nextUpdate: crl.nextUpdate,
+	}, nil
 }
 
 // oidECDSAWithSHA256 is X962.EcdsaWithSHA256 (1.2.840.10045.4.3.2).

@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package dcl
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"thingfabric.dev/go-fabric/dcl"
+)
+
+// brokenCRLStore fails every call.
+type brokenCRLStore struct{ err error }
+
+func (b brokenCRLStore) Get(context.Context, dcl.CRLNamespace, string) ([]byte, error) {
+	return nil, b.err
+}
+
+func (b brokenCRLStore) Set(context.Context, dcl.CRLNamespace, string, []byte) error { return b.err }
+
+func (b brokenCRLStore) Delete(context.Context, dcl.CRLNamespace, string) error { return b.err }
+
+func (b brokenCRLStore) Keys(context.Context, dcl.CRLNamespace) ([]string, error) { return nil, b.err }
+
+// TestCRLStoreFailureChangesNoAnswer: with a store that fails the lookup
+// answers from its downloads, and each failure is logged.
+func TestCRLStoreFailureChangesNoAnswer(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	d.opts.CRLStore = brokenCRLStore{errors.New("disk on fire")}
+	d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+	d.want(t, true)
+	for _, name := range []string{"dcl.revocation.unused_kept", "dcl.revocation.stored_unreadable", "dcl.revocation.store_failed"} {
+		if !d.log.hasMessage(name) {
+			t.Errorf("no line %s", name)
+		}
+	}
+}
+
+// TestStoredCRLIsNotTrusted: what the store returns counts only when it reads
+// and its signature verifies. The distribution point serves nothing, so the
+// stored CRL alone could answer.
+func TestStoredCRLIsNotTrusted(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		stored func(t *testing.T, url string, crl []byte) []byte
+		want   bool
+	}{
+		"as stored": {func(t *testing.T, url string, crl []byte) []byte {
+			t.Helper()
+			return crlJSON(t, url, crl)
+		}, true},
+		"an altered CRL": {func(t *testing.T, url string, crl []byte) []byte {
+			t.Helper()
+			altered := append([]byte(nil), crl...)
+			altered[len(altered)-1] ^= 1
+			return crlJSON(t, url, altered)
+		}, false},
+		"no DER":           {func(t *testing.T, url string, _ []byte) []byte { t.Helper(); return crlJSON(t, url, []byte("x")) }, false},
+		"no JSON":          {func(*testing.T, string, []byte) []byte { return []byte("garbage") }, false},
+		"another point's":  {func(t *testing.T, _ string, crl []byte) []byte { t.Helper(); return crlJSON(t, "https://x", crl) }, false},
+		"an empty record":  {func(*testing.T, string, []byte) []byte { return []byte{} }, false},
+		"a record of null": {func(*testing.T, string, []byte) []byte { return []byte("null") }, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			point := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+			store := &dcl.MemoryCRLStore{}
+			d.opts.CRLStore = store
+			d.serve(t, point)
+			d.unavailable("/0.crl")
+			if err := store.Set(t.Context(), dcl.CRLRecords, hexUpper(d.paa.skid), tc.stored(t, d.f.url("/0.crl"), point.crl)); err != nil {
+				t.Fatal(err)
+			}
+			d.want(t, tc.want)
+		})
+	}
+}
+
+func crlJSON(t *testing.T, url string, crl []byte) []byte {
+	t.Helper()
+	b, err := json.Marshal(storedCRLs{url: crl})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// TestDirectoryCRLStoreKeepsRevocations: over a directory a revocation outlives
+// the store, though the point serves an older CRL after the restart; a damaged
+// lookup time counts as none.
+func TestDirectoryCRLStoreKeepsRevocations(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	store := dcl.DirectoryCRLStore{Path: t.TempDir()}
+	d.opts.CRLStore = store
+	d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+	d.want(t, true)
+	older := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30)})
+	d.serve(t, older)
+	d.want(t, true)
+	if err := store.Set(t.Context(), dcl.CRLLookupRecords, hexUpper(d.paa.skid), []byte("yesterday")); err != nil {
+		t.Fatal(err)
+	}
+	d.serve(t, older)
+	d.want(t, false)
+}
+
+// TestStoredCRLStandsInWhenTheLookupTimesOut: the points a lookup had no time
+// for answer from the CRLs accepted before.
+func TestStoredCRLStandsInWhenTheLookupTimesOut(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	points := make([]dclCrlPoint, maxConcurrentCRLDownloads+2)
+	for i := range points {
+		points[i] = d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+		points[i].vid = u16(uint16(0xFFF1 + i)) //nolint:gosec // a handful
+	}
+	d.serve(t, points...)
+	d.want(t, true)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	for i := range points {
+		d.f.route(dclCrlPath(points[i], i), func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	}
+	akid := hexUpper(d.paa.skid)
+	lookup, err := d.s.revocations.fetch(ctx, akid)
+	if err != nil || !lookup.complete || len(lookup.entries) != len(points) {
+		t.Fatalf("%d entries, complete %v, %v; want all %d of the points", len(lookup.entries), lookup.complete, err, len(points))
+	}
+}
+
+// countingCRLStore counts the calls that reach it.
+type countingCRLStore struct {
+	dcl.MemoryCRLStore
+
+	calls atomic.Int64
+}
+
+func (c *countingCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key string, value []byte) error {
+	c.calls.Add(1)
+	return c.MemoryCRLStore.Set(ctx, ns, key, value)
+}
+
+// TestCRLStoreAfterClose: a lookup that was running when the store closed
+// writes nothing after Close returned.
+func TestCRLStoreAfterClose(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	store := &countingCRLStore{}
+	d.opts.CRLStore = store
+	point := d.point(t, dclCrlOptions{}, dclCrlRevokedSerial)
+	d.serve(t, point)
+	asked, answer := make(chan struct{}), make(chan struct{})
+	d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) {
+		close(asked)
+		<-answer
+		_, _ = w.Write(point.crl)
+	})
+	var wg sync.WaitGroup
+	wg.Go(func() { _, _ = d.s.IsRevoked(t.Context(), d.paa.skid, []byte{1}, nil) })
+	<-asked
+	d.s.Close()
+	close(answer)
+	wg.Wait()
+	if n := store.calls.Load(); n != 0 {
+		t.Fatalf("%d writes after Close", n)
+	}
+}
+
+// TestRevocationConcurrentChecks: checks, a deletion and an update at once over
+// one store, for the race detector.
+func TestRevocationConcurrentChecks(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() {
+			for range 5 {
+				_, _ = d.s.IsRevoked(t.Context(), d.paa.skid, []byte{1}, nil)
+				d.clock.advance(20 * time.Minute)
+			}
+		})
+	}
+	wg.Go(func() { _ = d.s.Update(t.Context(), true) })
+	wg.Go(func() { d.s.DeleteCertificate(t.Context(), "AB") })
+	wg.Wait()
+	d.want(t, true)
+}

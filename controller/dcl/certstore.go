@@ -89,6 +89,11 @@ type CertificateOptions struct {
 	UpdateInterval time.Duration
 	// Store keeps the trust store between runs; nil is a [dcl.MemoryStore].
 	Store dcl.Store
+	// CRLStore keeps the revocation lists in use between runs, so that an
+	// older list served after a restart does not undo a revocation the store
+	// knew of; nil is a [dcl.MemoryCRLStore], which keeps them for the life of
+	// the store. An offline store only deletes from it, with a certificate.
+	CRLStore dcl.CRLStore
 	// Clock times the refresh and stamps FetchedAt; nil is the system
 	// clock.
 	Clock clock.Clock
@@ -261,7 +266,8 @@ func (s *CertificateStore) scheduleUpdate() {
 
 // Close stops the periodic update, cancels a running update — a caller's
 // too, which ends with [ErrStoreClosed] — and waits for it to return, as close
-// (DclCertificateService.ts:1119-1129) waits for #fetchPromise.
+// (DclCertificateService.ts:1119-1129) waits for #fetchPromise. A lookup that
+// still runs stores no CRL once Close returned.
 func (s *CertificateStore) Close() {
 	s.end()
 	s.mu.Lock()
@@ -523,15 +529,16 @@ func (s *CertificateStore) certificate(id string, o GetCertificateOptions) (Cert
 	return CertificateMetadata{}, ErrCertificateNotFound
 }
 
-// DeleteCertificate removes a certificate from the store; one it does not
-// hold is no error. Mirrors matter.js packages/protocol/src/dcl/
-// DclCertificateService.ts:805-820 (deleteCertificate).
+// DeleteCertificate removes a certificate from the store, and with it the CRLs
+// stored for the revocations it issued; one it does not hold is no error.
+// Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:912-933
+// at 2fc8945be (deleteCertificate).
 func (s *CertificateStore) DeleteCertificate(ctx context.Context, skid string) {
 	id := normalizeKeyID(skid)
 	s.mu.Lock()
 	delete(s.index, id)
 	s.mu.Unlock()
-	s.revocations.forget(id)
+	s.revocations.forget(ctx, id)
 	s.saveIndex(ctx)
 	s.log.DebugContext(ctx, "dcl.certificates.deleted", slog.String("skid", id))
 }
@@ -899,9 +906,11 @@ type certificateUpdate struct {
 	gitHubLimited bool
 }
 
-// fetch is #fetchCertificates (DclCertificateService.ts:1087-1133).
+// fetch is #fetchCertificates (DclCertificateService.ts:1200-1247 at
+// 2fc8945be).
 func (u *certificateUpdate) fetch(ctx context.Context) error {
 	s := u.s
+	s.revocations.removeUnused(ctx)
 	before := s.count()
 	if err := u.fetchSources(ctx); err != nil {
 		// A certificate replaced alone does not count: the next update

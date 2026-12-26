@@ -268,7 +268,8 @@ func openTrust(e *env, settings *store.Store) (*ctldcl.CertificateStore, error) 
 	}
 	return ctldcl.OpenCertificateStore(e.ctx, ctldcl.CertificateOptions{
 		Client: c, FetchTestCertificates: testnet,
-		Store: dcl.SettingStore{Settings: settings, Key: dclTrustKey}, Logger: e.log,
+		Store:    dcl.SettingStore{Settings: settings, Key: dclTrustKey},
+		CRLStore: dcl.DirectoryCRLStore{Path: e.opts.db + ".crls"}, Logger: e.log,
 	})
 }
 

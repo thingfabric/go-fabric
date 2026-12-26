@@ -345,5 +345,8 @@ CD signer and the revocation points by their subject key identifiers. The
 ledger learns which manufacturers' devices the controller commissions; no
 device identity, passcode or fabric key is sent. The store is kept in the
 database between runs. GitHub's development certificates are not fetched.
+The revocation lists it used are kept beside the database, in
+`<db>.crls/`: a later `pair` does not take an older list for a newer one, nor
+lose a revocation while a list cannot be downloaded.
 The other commands never contact the ledger: `ota serve`'s image store has
 none, so it offers the given image only.
