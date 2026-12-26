@@ -8,11 +8,11 @@ package dcl
 import (
 	"bytes"
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/der"
+	"thingfabric.dev/go-fabric/internal/revocation"
 )
 
 // The DER reading of a CRL as matter.js does it: its DerCodec
@@ -32,8 +32,6 @@ const (
 	derObjectID        = 0x06
 	derUTF8String      = 0x0c
 	derPrintableString = 0x13
-	derT16String       = 0x14
-	derIA5String       = 0x16
 	derSequence        = 0x30
 	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: a TBSCertList's
 	// crlExtensions; an Issuing Distribution Point's distributionPoint, and
@@ -179,70 +177,11 @@ func certificateIssuerOf(ext derNode) []byte {
 	return names.Elements[0].Bytes
 }
 
-// directoryStringTags are DIRECTORY_STRING_TAGS
-// (DclCertificateService.ts:244-249).
-var directoryStringTags = []byte{derUTF8String, derPrintableString, derT16String, derIA5String}
-
-// sameName compares names as RFC 5280 §7.1 asks, since a CRL and its CA need
-// not encode one name alike (sameName, DclCertificateService.ts:255-279).
-func sameName(a, b []byte) bool {
-	if bytes.Equal(a, b) {
-		return true
-	}
-	left, err := canonicalName(a)
-	if err != nil {
-		return false
-	}
-	right, err := canonicalName(b)
-	if err != nil {
-		return false
-	}
-	return slices.Equal(left, right)
-}
-
-func canonicalName(name []byte) ([]string, error) {
-	n, err := derDecode(name)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]string, 0, len(n.Elements))
-	for _, rdn := range n.Elements {
-		attrs := make([]string, 0, len(rdn.Elements))
-		for _, attr := range rdn.Elements {
-			var typ, value *derNode
-			if len(attr.Elements) > 0 {
-				typ = &attr.Elements[0]
-			}
-			if len(attr.Elements) > 1 {
-				value = &attr.Elements[1]
-			}
-			var text string
-			if value != nil && slices.Contains(directoryStringTags, value.Tag) {
-				text = strings.ToLower(strings.Join(strings.Fields(string(value.Bytes)), " "))
-			} else {
-				tag, raw := "undefined", []byte{}
-				if value != nil {
-					tag, raw = strconv.Itoa(int(value.Tag)), content(*value)
-				}
-				text = tag + ":" + strings.ToLower(hexUpper(raw))
-			}
-			var typeHex string
-			if typ != nil {
-				typeHex = strings.ToLower(hexUpper(content(*typ)))
-			}
-			attrs = append(attrs, typeHex+"="+text)
-		}
-		slices.Sort(attrs)
-		out = append(out, strings.Join(attrs, "+"))
-	}
-	return out, nil
-}
-
 // crlParseResult is DclCertificateService.CrlParseResult
 // (DclCertificateService.ts:2549-2588 at 2fc8945be).
 type crlParseResult struct {
 	// serials are the revoked serial numbers, the DER INTEGER content.
-	serials serialSet
+	serials revocation.Serials
 	// issuer is the DER of the issuer Name, nil when absent.
 	issuer []byte
 	// authorityKeyID is uppercase hex, "" when absent.
@@ -273,7 +212,7 @@ type crlParseResult struct {
 // authorityName, when set, drops the entries an indirect CRL names for another
 // issuer (§6.2.4.1 step 10.a).
 func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
-	r := crlParseResult{serials: serialSet{}}
+	r := crlParseResult{serials: revocation.Serials{}}
 	decoded, err := derDecode(crlDER)
 	if err != nil {
 		return r, err
@@ -420,10 +359,10 @@ func (r *crlParseResult) readEntries(entries []derNode, authorityName []byte) {
 				certificateIssuer = named
 			}
 		}
-		if certificateIssuer != nil && authorityName != nil && !sameName(certificateIssuer, authorityName) {
+		if certificateIssuer != nil && authorityName != nil && !revocation.SameName(certificateIssuer, authorityName) {
 			continue
 		}
-		r.serials.add(entry.Elements[0].Bytes)
+		r.serials.Add(entry.Elements[0].Bytes)
 	}
 }
 

@@ -105,7 +105,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 flowchart TD
   L8["support (67)"]
   L7["facade (3)"]
-  L6["roles (25)"]
+  L6["roles (26)"]
   L5["endpoints (6)"]
   L4["servers (35)"]
   L3["model-and-protocol (171)"]
@@ -132,7 +132,7 @@ flowchart TD
   L6 -->|274| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|85| L0
+  L6 -->|86| L0
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -234,7 +234,7 @@ flowchart TD
 
 ### roles
 
-25 packages.
+26 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -263,6 +263,7 @@ flowchart TD
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
 | `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports. |
+| `internal/revocation` | Package revocation holds what a host itself knows to be revoked, beside the ledger: the revocation set connectedhomeip's generate\_revocation\_set.py writes (ParseSet), the entries installed from it (Installed) and the match of a certificate against an entry (Entry, SameName), which the entries of a CRL share. |
 
 ### endpoints
 

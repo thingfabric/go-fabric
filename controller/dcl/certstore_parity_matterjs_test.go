@@ -1348,7 +1348,7 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 			t.Fatalf("serials %v", r.serials)
 		}
 		for _, s := range [][]byte{{0x01, 0xAB}, {0x02, 0xCD}, {0xFF, 0x00, 0xFF}} {
-			if !r.serials.has(s) {
+			if !r.serials.Has(s) {
 				t.Fatalf("%X missing from %v", s, r.serials)
 			}
 		}
@@ -1366,8 +1366,8 @@ func TestDclCertificateServiceRevocationSupport(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		a := r.serials.has([]byte{0x01, 0xAB})
-		b := r.serials.has([]byte{0x02, 0xCD})
+		a := r.serials.Has([]byte{0x01, 0xAB})
+		b := r.serials.Has([]byte{0x02, 0xCD})
 		if len(r.serials) != 2 || !a || !b || len(r.issuer) == 0 {
 			t.Fatalf("%+v", r)
 		}
