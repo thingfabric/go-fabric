@@ -104,7 +104,7 @@ func (v *FabricDescriptorStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(4, "NodeId", true, &v.NodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(5, "Label", true, &v.Label, spec.DecodeStringIn(0, 32)),
 		spec.Bind(6, "VidVerificationStatement", false, &v.VidVerificationStatement, spec.DecodeOptional(spec.DecodeBytesIn(85, 85))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -173,7 +173,7 @@ func (v *NOCStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(1, "Noc", true, &v.Noc, spec.DecodeBytesIn(0, 400)),
 		spec.Bind(2, "Icac", true, &v.Icac, spec.DecodeNullable(spec.DecodeBytesIn(0, 400))),
 		spec.Bind(3, "Vvsc", false, &v.Vvsc, spec.DecodeOptional(spec.DecodeBytesIn(0, 400))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

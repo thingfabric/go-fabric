@@ -56,7 +56,9 @@ const {
     TlvString,
     TlvArray,
     TlvUInt8,
+    TlvOfModel,
 } = require(typesMain);
+const { AccessControl } = require(path.join(path.dirname(typesMain), "clusters/access-control.js"));
 
 // The IM revision matter.js stamps on every message it sends
 // (packages/model/src/common/Specification.ts INTERACTION_MODEL_REVISION,
@@ -801,6 +803,31 @@ add(
             path: { endpointId: 1, clusterId: 0x1e, attributeId: 0, listIndex },
             data: element,
         })),
+        moreChunkedMessages: false,
+        interactionModelRevision: IM_REVISION,
+    },
+    TlvWriteRequest,
+);
+
+// The write encoding of a fabric-scoped list (Write.ts:174, :192, with
+// forWriteInteraction): the FabricIndex of an entry stays off the wire whatever
+// the caller gave (TlvObject.ts:123). AccessControl's ACL goes as one list.
+const acl = [
+    { privilege: 5, authMode: 2, subjects: [0x1122], targets: null, fabricIndex: 0 },
+    { privilege: 3, authMode: 2, subjects: [0x3344], targets: [{ cluster: 6, endpoint: 1, deviceType: null }], fabricIndex: 3 },
+];
+add(
+    "write_req_fabric_scoped_list",
+    "WriteRequest: an ACL of two entries, given with fabricIndex 0 and 3, sent without the field",
+    "WriteRequest",
+    {
+        timedRequest: false,
+        writeRequests: [
+            {
+                path: { endpointId: 0, clusterId: 0x1f, attributeId: 0 },
+                data: TlvOfModel(AccessControl.attributes.acl).encodeTlv(acl, { forWriteInteraction: true }),
+            },
+        ],
         moreChunkedMessages: false,
         interactionModelRevision: IM_REVISION,
     },

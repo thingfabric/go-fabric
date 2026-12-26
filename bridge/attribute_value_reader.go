@@ -7,12 +7,10 @@ import (
 	"errors"
 	"fmt"
 
-	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
-	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -43,12 +41,6 @@ import (
 // A controller writes a list too large for one message as a replace followed by
 // such appends (Matter §10.6.4.3.1).
 func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
-	if path.Cluster == otadef.ClusterID && path.Attribute == otadef.AttrDefaultOtaProviders && el.IsContainer {
-		// Its own decoder: it takes an entry without its FabricIndex, and
-		// answers a wrong type CONSTRAINT_ERROR.
-		v, err := mattercore.DecodeDefaultOTAProvidersWrite(dec, el, path.ListAppend)
-		return im.AttributeValue{Value: v}, err
-	}
 	if v, ok, err := definedValue(path, el, dec); ok {
 		return v, err
 	}
@@ -242,7 +234,11 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 		n = spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: []spec.Node{n}}
 	}
 	if attr.Access.Fabric == spec.FabricScoped {
-		stampFabricPlaceholder(&n)
+		// The dispatcher sets the accessing fabric
+		// (endpoint.TopologyDispatcher.WriteAuthorized), as matter.js injects
+		// it into the decoded value (AttributeWriteResponse.ts:477-484 at
+		// effbe2151, #decodeWithSchema).
+		n = spec.DropWrittenFabricIndex(n)
 	}
 	decoded, refused := attr.Decode(n)
 	if refused != nil {
@@ -311,34 +307,6 @@ func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValu
 		// Unsigned integers / enums surface as uint64; the cluster server
 		// narrows to its native width (e.g. enum8 SystemMode → uint8).
 		return im.AttributeValue{Value: el.Uint}, nil
-	}
-}
-
-// stampFabricPlaceholder sets the FabricIndex field (context tag 254) of
-// every struct in a fabric-scoped list write to 1 before the generated
-// decoder judges it. A writer's fabric index is noise the server replaces
-// with the accessing fabric — matter.js AttributeWriteResponse.ts:477-484
-// (#decodeWithSchema injects it into the decoded value) — but the
-// generated decoder requires 1..254, so a client that encodes 0 (the
-// generated encoders do) would be refused at the codec.
-func stampFabricPlaceholder(n *spec.Node) {
-	fabricTag := tlv.ContextTag(254)
-	placeholder := spec.Node{El: tlv.Element{Tag: fabricTag, Type: tlv.TypeUnsignedInt1, Uint: 1}}
-	for i := range n.Children {
-		entry := &n.Children[i]
-		if !entry.El.IsContainer {
-			continue
-		}
-		found := false
-		for j := range entry.Children {
-			if entry.Children[j].El.Tag == fabricTag {
-				entry.Children[j] = placeholder
-				found = true
-			}
-		}
-		if !found {
-			entry.Children = append(entry.Children, placeholder)
-		}
 	}
 }
 

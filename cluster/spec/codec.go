@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/valueenc"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -341,7 +342,7 @@ type Nullable[T any] struct {
 // field holds (a generated struct, a list of them or of scalars, an octet
 // string, a scalar). A value no rule covers (a map, a struct without
 // EncodeTLV) writes nothing, and a writer that takes one element
-// ([EncodeElement]) refuses it.
+// ([EncodeWritten]) refuses it.
 func (n Nullable[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	if n.Null {
 		enc.PutNull(tag)
@@ -398,32 +399,127 @@ func encodeNullableValue(enc *tlv.Encoder, tag tlv.Tag, v reflect.Value) bool {
 	}
 }
 
-// EncodeElement writes v under tag as exactly one TLV element — the Data
-// of an AttributeDataIB a write sends: a value whose EncodeTLV writes no
-// element, or more than one, is [im.ErrUnencodableValue] and nothing is
-// written, so a write never sends an AttributeDataIB without its value.
-func EncodeElement(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
-	scratch := tlv.NewEncoder()
-	v.EncodeTLV(scratch, tlv.AnonymousTag())
-	b, err := scratch.Bytes()
-	if err == nil && len(b) == 0 {
-		err = errors.New("spec: no element")
-	}
-	if err == nil {
-		dec := tlv.NewDecoder(b)
-		if _, err = ReadElement(dec); err == nil {
-			if _, next := dec.Next(); next == nil {
-				err = errors.New("spec: more than one element")
-			}
-		}
-	}
-	if err == nil {
-		err = enc.PutRawElement(tag, b)
-	}
+// EncodeWritten writes v under tag as the Data of an AttributeDataIB a
+// write sends: exactly one TLV element, without the FabricIndex (field 254)
+// of any structure in it, nested ones included and whatever the caller put
+// there. The field is no part of a write (Core §7.13.6): the device sets it
+// from the accessing fabric. The value's own EncodeTLV keeps it, for a
+// report, an event, a command and a write inside the node.
+//
+// Mirrors matter.js, whose struct encoder leaves the field out by its id for
+// every written attribute (forWriteInteraction,
+// packages/types/src/tlv/TlvObject.ts:123-127, which encodeAsChunkedArray,
+// packages/protocol/src/action/request/Write.ts:174, and encodeTlv, :192, are
+// given at effbe2151).
+//
+// A value whose EncodeTLV writes no element, or more than one, is
+// [im.ErrUnencodableValue] and nothing is written, so a write never sends
+// an AttributeDataIB without its value. So is a [List] with such an entry, which
+// the error names, and a character string that holds U+001F (IS1), which the
+// device would end there, or that was read cut at one. matter.js refuses that
+// character, its INFORMATION_SEPARATOR_1, in the schema's validate
+// (packages/types/src/tlv/TlvString.ts:88-91 at effbe2151), which its command
+// builder and its legacy attribute client run; its Write() request builder
+// encodes without validating (BD-Matter-ClientWriteRefusesIS1).
+func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
+	n, err := onlyElement(v)
 	if err != nil {
 		return fmt.Errorf("%w: %T: %w", im.ErrUnencodableValue, v, err)
 	}
+	withoutFabricIndex(n, func(tlv.Element) bool { return true }).EncodeTLV(enc, tag)
 	return nil
+}
+
+// onlyElement is the one element v writes, for a write: no string in it is cut
+// ([wholeStrings]), and every entry of a [List] is one element too.
+func onlyElement(v Encodable) (Node, error) {
+	if n, ok := v.(Node); ok {
+		// Its encoding no longer tells that a string was cut.
+		if err := wholeStrings(n); err != nil {
+			return Node{}, err
+		}
+	}
+	if err := checkEntries(v); err != nil {
+		return Node{}, err
+	}
+	enc := tlv.NewEncoder()
+	v.EncodeTLV(enc, tlv.AnonymousTag())
+	b, err := enc.Bytes()
+	if err != nil {
+		return Node{}, err
+	}
+	if len(b) == 0 {
+		return Node{}, errors.New("spec: no element")
+	}
+	dec := tlv.NewDecoder(b)
+	n, err := ReadElement(dec)
+	if err != nil {
+		return Node{}, err
+	}
+	if _, next := dec.Next(); next == nil {
+		return Node{}, errors.New("spec: more than one element")
+	}
+	return n, wholeStrings(n)
+}
+
+// wholeStrings is an error when the decoder cut a character string of n at its
+// first IS1.
+func wholeStrings(n Node) error {
+	if n.El.RawLength != 0 {
+		return errors.New("spec: a character string holds U+001F (IS1), which ends it")
+	}
+	for _, c := range n.Children {
+		if err := wholeStrings(c); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// checkEntries is the error of the first entry of v that does not write one
+// element, when v is a [List] or a [Nullable] of one.
+func checkEntries(v any) error {
+	if n, ok := v.(nullable); ok {
+		held, null := n.nullValue()
+		if null {
+			return nil
+		}
+		return checkEntries(held)
+	}
+	if l, ok := v.(interface{ checkEntries() error }); ok {
+		return l.checkEntries()
+	}
+	return nil
+}
+
+// DropWrittenFabricIndex is n, a value a client wrote to a fabric-scoped
+// attribute, without the FabricIndex (field 254) of any structure in it: the
+// receiving side of [EncodeWritten]. The field is the server's to set (Core
+// §7.19.1.9) and a client may give any, so the value goes on without one, which
+// decodes to index 0, no fabric ([BindFabricIndex]), until the dispatcher sets
+// the accessing fabric. A field of another type than an unsigned integer
+// stays, and the decoder refuses it.
+func DropWrittenFabricIndex(n Node) Node {
+	return withoutFabricIndex(n, func(el tlv.Element) bool {
+		return el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8
+	})
+}
+
+// withoutFabricIndex is n without the field 254 of any structure in it that
+// drop takes.
+func withoutFabricIndex(n Node, drop func(tlv.Element) bool) Node {
+	if !n.El.IsContainer {
+		return n
+	}
+	kids := make([]Node, 0, len(n.Children))
+	for _, c := range n.Children {
+		if n.El.Type == tlv.TypeStructure && c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) && drop(c.El) {
+			continue
+		}
+		kids = append(kids, withoutFabricIndex(c, drop))
+	}
+	n.Children = kids
+	return n
 }
 
 // nullable is a [Nullable] of any T, for the struct and list checks.
@@ -482,6 +578,32 @@ func Bind[T any](id uint32, name string, mandatory bool, dst *T, d Decoder[T]) F
 		*dst = v
 		return nil
 	}}
+}
+
+// BindFabricIndex is the field spec of a fabric-scoped struct's FabricIndex
+// (field 254). The field is no part of a write (Core §7.13.6), so a struct
+// decodes without it, to index 0: no fabric, never one of the fabrics
+// (Core §7.5.2). dst is set to 0 before the struct is decoded, so an index it
+// held does not stay. A field that is there is an unsigned integer from
+// 1 to 254. Whoever takes the value sets the fabric it belongs to, or refuses
+// it: the device stamps a written entry with the accessing fabric.
+func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
+	*dst = 0
+	return Bind(specbase.FabricIndexFieldID, "FabricIndex", false, dst, DecodeUintIn[datatype.FabricIndex](8, 1, 254))
+}
+
+// RequireFabricIndex refuses an entry of a fabric-scoped list that leaves out
+// its FabricIndex (field 254). It is for a list that was reported or stored:
+// there every entry says its fabric, and one that does not belongs to none the
+// reader could name, while [BindFabricIndex] decodes it to index 0 as an entry
+// of a write. The value of the field is the decoder's to check.
+func RequireFabricIndex(entry Node) error {
+	for _, c := range entry.Children {
+		if c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) {
+			return nil
+		}
+	}
+	return invalid("fabric-scoped entry: field FabricIndex missing")
 }
 
 // DecodeFields decodes a structure node into fields: each context-tagged
@@ -588,6 +710,17 @@ func (l List[T]) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 		v.EncodeTLV(enc, tlv.AnonymousTag())
 	}
 	_ = enc.EndContainer()
+}
+
+// checkEntries is the error of the first entry that does not write one element,
+// which the list's encoding would leave out or take for two.
+func (l List[T]) checkEntries() error {
+	for i, v := range l {
+		if _, err := onlyElement(v); err != nil {
+			return fmt.Errorf("entry %d: %w", i, err)
+		}
+	}
+	return nil
 }
 
 // Put encodes one value.

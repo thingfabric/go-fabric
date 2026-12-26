@@ -13,12 +13,11 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestEveryFabricScopedAttributeIsStamped: the bridge writes FabricIndex 1, a
-// real fabric's index, into every entry of a written fabric-scoped list so that
-// the generated decoder takes it, and relies on [stampAccessingFabric] to
-// replace it before a server runs. So every fabric-scoped attribute of the
-// snapshot has to decode to a list the stamp reaches, and has to have the scope
-// the dispatcher stamps under.
+// TestEveryFabricScopedAttributeIsStamped: an entry of a written fabric-scoped
+// list reaches the dispatcher with FabricIndex 0, no fabric, and
+// [stampAccessingFabric] sets the writer's before a server runs. So every
+// fabric-scoped attribute of the snapshot has to decode to a list the stamp
+// reaches, and has to have the scope the dispatcher stamps under.
 func TestEveryFabricScopedAttributeIsStamped(t *testing.T) {
 	t.Parallel()
 	checked := 0
@@ -62,7 +61,7 @@ func TestEveryFabricScopedAttributeIsStamped(t *testing.T) {
 				continue
 			}
 			if list := reflect.TypeOf(v); list.Kind() != reflect.Slice || !stampable(list.Elem()) {
-				t.Errorf("%s.%s decodes to %v, which keeps the FabricIndex the bridge put in", name, a.Name, list)
+				t.Errorf("%s.%s decodes to %v, whose entries stay of no fabric", name, a.Name, list)
 			}
 		}
 	}

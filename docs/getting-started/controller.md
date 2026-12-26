@@ -667,11 +667,13 @@ doc comment names the fields a host sets.
   only, and the image follows when the peer reports the new value. A write
   too long for one message goes in chunks, each answered by its own
   WriteResponse, the statuses concatenated; a timed write must fit one.
+  An entry of a fabric-scoped list goes without its `FabricIndex`, whatever
+  the value holds: the device puts it on the fabric of the session.
   A fabric-scoped list (ACL, Binding, GroupKeyMap) is changed with
   `client.UpdateFabricScopedList(ctx, n, path, update)`: it reads the
   fabric's entries in their generated type, hands them to `update` and
-  writes the result back without any `FabricIndex`, which the device
-  fills in. The device replaces only this fabric's entries, so the list
+  writes the result back. An entry the device reports without its
+  `FabricIndex` ends the call with nothing written. The device replaces only this fabric's entries, so the list
   `update` returns is the fabric's whole list — for the ACL it keeps the
   administrator's entry. Read and write are two interactions, not one.
 - **Invoke.** `Node.Invoke` takes the endpoint and the request: the

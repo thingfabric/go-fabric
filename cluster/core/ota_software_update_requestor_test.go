@@ -624,7 +624,7 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	if _, err := h.r.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders, list); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("no fabric: %v", err)
 	}
-	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, badOtaValue{}); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
+	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrDefaultOtaProviders, struct{}{}); !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("bad value: %v", err)
 	}
 	if _, err := h.r.MatterWrite(fabricCtx(1), otadef.AttrUpdateState, uint8(1)); err == nil {
@@ -635,40 +635,6 @@ func TestOTARequestor_DefaultProvidersWrite(t *testing.T) {
 	}
 	if v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrDefaultOtaProviders); len(v.(spec.List[otadef.ProviderLocation])) != 1 { //nolint:forcetypeassert // test
 		t.Fatal("fabric 2's entry survived its removal")
-	}
-}
-
-// TestOTARequestor_DecodeDefaultProvidersWrite: a client leaves the
-// FabricIndex of a fabric-scoped struct out of its write.
-func TestOTARequestor_DecodeDefaultProvidersWrite(t *testing.T) {
-	t.Parallel()
-	enc := tlv.NewEncoder()
-	enc.StartArray(tlv.AnonymousTag())
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutUint(tlv.ContextTag(1), testProvider)
-	enc.PutUint(tlv.ContextTag(2), 0)
-	_ = enc.EndContainer()
-	_ = enc.EndContainer()
-	b, _ := enc.Bytes()
-	dec := tlv.NewDecoder(b)
-	el, _ := dec.Next()
-	v, err := DecodeDefaultOTAProvidersWrite(dec, el, false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := v.(spec.List[otadef.ProviderLocation]); len(got) != 1 || got[0].ProviderNodeId != datatype.NodeID(testProvider) || got[0].FabricIndex != 0 { //nolint:forcetypeassert // test
-		t.Fatalf("%+v", got)
-	}
-	// One list-append item.
-	enc = tlv.NewEncoder()
-	enc.StartStruct(tlv.AnonymousTag())
-	enc.PutUint(tlv.ContextTag(1), 5)
-	_ = enc.EndContainer()
-	b, _ = enc.Bytes()
-	dec = tlv.NewDecoder(b)
-	el, _ = dec.Next()
-	if v, _ := DecodeDefaultOTAProvidersWrite(dec, el, true); v != (badOtaValue{}) {
-		t.Fatalf("entry without Endpoint decoded: %+v", v)
 	}
 }
 

@@ -108,7 +108,7 @@ func (v *ProviderLocation) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "ProviderLocation",
 		spec.Bind(1, "ProviderNodeId", true, &v.ProviderNodeId, spec.DecodeUint[datatype.NodeID](64)),
 		spec.Bind(2, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

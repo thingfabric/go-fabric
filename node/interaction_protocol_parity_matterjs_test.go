@@ -446,7 +446,8 @@ func (w writtenEntry) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 // writeACL writes the root's ACL as an empty list and one append per entry, in
 // one WriteRequest, and returns the statuses the device answered. The client
 // has no such write of an ACL: it sends the list whole
-// ([interaction.ListChunked]).
+// ([interaction.ListChunked]) and leaves every FabricIndex out
+// ([spec.EncodeWritten]).
 func writeACL(t *testing.T, m *mockPair, entries ...writtenEntry) []contract.Status {
 	t.Helper()
 	path := attrPath(0, acldef.ClusterID, acldef.AttrAcl)
@@ -457,7 +458,8 @@ func writeACL(t *testing.T, m *mockPair, entries ...writtenEntry) []contract.Sta
 	}
 	body := encodeRequest(t, func(enc *tlv.Encoder) {
 		if err := req.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
-			return spec.EncodeElement(enc, tag, v.Value.(spec.Encodable))
+			v.Value.(spec.Encodable).EncodeTLV(enc, tag)
+			return nil
 		}); err != nil {
 			t.Fatal(err)
 		}

@@ -342,7 +342,7 @@ func (v *SceneInfoStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(2, "CurrentGroup", true, &v.CurrentGroup, spec.DecodeUint[datatype.GroupID](16)),
 		spec.Bind(3, "SceneValid", true, &v.SceneValid, spec.DecodeBool),
 		spec.Bind(4, "RemainingCapacity", true, &v.RemainingCapacity, spec.DecodeUintIn[uint8](8, 0, 253)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

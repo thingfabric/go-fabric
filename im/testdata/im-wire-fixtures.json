@@ -787,5 +787,196 @@
       "interactionModelRevision": 12
     },
     "bytesHex": "152901360215370124020124031e240400183602181815370124020124031e2404003405182402011815370124020124031e2404003405182402021818280324ff0c18"
+  },
+  {
+    "label": "write_req_fabric_scoped_list",
+    "description": "WriteRequest: an ACL of two entries, given with fabricIndex 0 and 3, sent without the field",
+    "type": "WriteRequest",
+    "fixture": {
+      "timedRequest": false,
+      "writeRequests": [
+        {
+          "path": {
+            "endpointId": 0,
+            "clusterId": 31,
+            "attributeId": 0
+          },
+          "data": [
+            {
+              "typeLength": {
+                "type": 22
+              }
+            },
+            {
+              "typeLength": {
+                "type": 21
+              }
+            },
+            {
+              "tag": {
+                "id": 1
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 5
+            },
+            {
+              "tag": {
+                "id": 2
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 2
+            },
+            {
+              "tag": {
+                "id": 3
+              },
+              "typeLength": {
+                "type": 22
+              }
+            },
+            {
+              "typeLength": {
+                "type": 4,
+                "length": 1
+              },
+              "value": 4386
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "tag": {
+                "id": 4
+              },
+              "typeLength": {
+                "type": 20
+              }
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "typeLength": {
+                "type": 21
+              }
+            },
+            {
+              "tag": {
+                "id": 1
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 3
+            },
+            {
+              "tag": {
+                "id": 2
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 2
+            },
+            {
+              "tag": {
+                "id": 3
+              },
+              "typeLength": {
+                "type": 22
+              }
+            },
+            {
+              "typeLength": {
+                "type": 4,
+                "length": 1
+              },
+              "value": 13124
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "tag": {
+                "id": 4
+              },
+              "typeLength": {
+                "type": 22
+              }
+            },
+            {
+              "typeLength": {
+                "type": 21
+              }
+            },
+            {
+              "tag": {
+                "id": 0
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 6
+            },
+            {
+              "tag": {
+                "id": 1
+              },
+              "typeLength": {
+                "type": 4,
+                "length": 0
+              },
+              "value": 1
+            },
+            {
+              "tag": {
+                "id": 2
+              },
+              "typeLength": {
+                "type": 20
+              }
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            },
+            {
+              "typeLength": {
+                "type": 24
+              }
+            }
+          ]
+        }
+      ],
+      "moreChunkedMessages": false,
+      "interactionModelRevision": 12
+    },
+    "bytesHex": "152801360215370124020024031f24040018360215240105240202360305221118340418152401032402023603054433183604152400062401013402181818181818280324ff0c18"
   }
 ]

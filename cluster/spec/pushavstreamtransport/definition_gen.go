@@ -340,7 +340,7 @@ func (v *TransportConfigurationStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "ConnectionId", true, &v.ConnectionId, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "TransportStatus", true, &v.TransportStatus, spec.DecodeUint[TransportStatusEnum](8)),
 		spec.Bind(2, "TransportOptions", false, &v.TransportOptions, spec.DecodeOptional(spec.DecodeStruct[TransportOptionsStruct])),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

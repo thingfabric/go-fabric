@@ -75,7 +75,7 @@ func (v *TLSCertStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "TLSCertStruct",
 		spec.Bind(0, "Caid", true, &v.Caid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "Certificate", false, &v.Certificate, spec.DecodeOptional(spec.DecodeBytesIn(0, 3000))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -132,7 +132,7 @@ func (v *TLSClientCertificateDetailStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Ccdid", true, &v.Ccdid, spec.DecodeUintIn[uint16](16, 0, 65534)),
 		spec.Bind(1, "ClientCertificate", false, &v.ClientCertificate, spec.DecodeOptional(spec.DecodeNullable(spec.DecodeBytesIn(0, 3000)))),
 		spec.Bind(2, "IntermediateCertificates", false, &v.IntermediateCertificates, spec.DecodeOptional(spec.DecodeListIn(spec.DecodeBytes, 0, 10))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

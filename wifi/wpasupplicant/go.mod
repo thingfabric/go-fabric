@@ -4,7 +4,7 @@ go 1.27.4
 
 require (
 	github.com/godbus/dbus/v5 v5.2.4
-	thingfabric.dev/go-fabric v0.46.0
+	thingfabric.dev/go-fabric v0.48.0
 )
 
 require golang.org/x/sys v0.51.0 // indirect

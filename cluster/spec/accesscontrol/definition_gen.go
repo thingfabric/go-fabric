@@ -152,7 +152,7 @@ func (v *AccessControlEntryStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(3, "Subjects", true, &v.Subjects, spec.DecodeNullable(spec.DecodeList(spec.DecodeUint[uint64](64)))),
 		spec.Bind(4, "Targets", true, &v.Targets, spec.DecodeNullable(spec.DecodeList(spec.DecodeStruct[AccessControlTargetStruct]))),
 		spec.Bind(5, "AuxiliaryType", false, &v.AuxiliaryType, spec.DecodeOptional(spec.DecodeUint[AccessControlAuxiliaryTypeEnum](8))),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -247,7 +247,7 @@ func (v AccessControlExtensionStruct) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func (v *AccessControlExtensionStruct) DecodeTLV(n spec.Node) error {
 	return spec.DecodeFields(n, "AccessControlExtensionStruct",
 		spec.Bind(1, "Data", true, &v.Data, spec.DecodeBytesIn(0, 128)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 
@@ -297,7 +297,7 @@ func (v *AccessRestrictionEntryStruct) DecodeTLV(n spec.Node) error {
 		spec.Bind(0, "Endpoint", true, &v.Endpoint, spec.DecodeUint[datatype.EndpointNumber](16)),
 		spec.Bind(1, "Cluster", true, &v.Cluster, spec.DecodeUint[datatype.ClusterID](32)),
 		spec.Bind(2, "Restrictions", true, &v.Restrictions, spec.DecodeListIn(spec.DecodeStruct[AccessRestrictionStruct], 1, 2147483647)),
-		spec.Bind(254, "FabricIndex", true, &v.FabricIndex, spec.DecodeUintIn[datatype.FabricIndex](8, 1, 254)),
+		spec.BindFabricIndex(&v.FabricIndex),
 	)
 }
 

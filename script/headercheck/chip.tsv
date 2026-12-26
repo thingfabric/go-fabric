@@ -1,6 +1,7 @@
 # path	source files in connectedhomeip
 ble/bluez/peripheral_linux.go	src/platform/Linux/bluez/BluezEndpoint.cpp
 bridge/secure_harness_test.go	src/crypto/tests/TestChipCryptoPAL.cpp
+bridge/written_fabric_index_test.go	src/app/tests/TestAttributeValueDecoder.cpp
 client/jcm/doc.go	src/credentials/jcm/TrustVerification.cpp,src/credentials/jcm/TrustVerification.h,src/credentials/jcm/VendorIdVerificationClient.cpp,src/credentials/jcm/VendorIdVerificationClient.h
 client/jcm/trust.go	src/credentials/jcm/TrustVerification.cpp,src/credentials/jcm/TrustVerification.h
 client/jcm/trust_chip_test.go	src/credentials/tests/jcm/TestTrustVerification.cpp

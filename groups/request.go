@@ -136,7 +136,7 @@ func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value
 			if !ok {
 				return fmt.Errorf("%w: %T", im.ErrUnencodableValue, v.Value)
 			}
-			return spec.EncodeElement(e, tag, value)
+			return spec.EncodeWritten(e, tag, value)
 		}, groupRequestEncoding(opts)); err != nil {
 		return fmt.Errorf("groups: encode WriteRequest: %w", err)
 	}

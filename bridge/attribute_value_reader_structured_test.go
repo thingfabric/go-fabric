@@ -95,7 +95,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 	if !ok {
 		t.Fatalf("decoded to %T (want []GroupKeyMapStruct); a nil value fails the cluster type assertion → FAILURE", av.Value)
 	}
-	if len(list) != 1 || list[0].GroupId != 0x0007 || list[0].GroupKeySetId != 0x002A || list[0].FabricIndex != fabric {
+	if len(list) != 1 || list[0].GroupId != 0x0007 || list[0].GroupKeySetId != 0x002A || list[0].FabricIndex != 0 {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
@@ -149,7 +149,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	if !ok {
 		t.Fatalf("decoded to %T (want []AccessControlExtensionStruct); a nil value fails the cluster type assertion → FAILURE", av.Value)
 	}
-	if len(list) != 1 || !bytes.Equal(list[0].Data, data) {
+	if len(list) != 1 || !bytes.Equal(list[0].Data, data) || list[0].FabricIndex != 0 {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 

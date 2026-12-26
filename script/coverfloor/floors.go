@@ -135,7 +135,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/internal/updateseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables controller/softwareupdate installs from its init, controller/internal/updates reads at its initialisation"},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl/snapshot", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/controller/topology", min: 95},
-	{pkg: "thingfabric.dev/go-fabric/controller/link", min: 93, why: "what is not covered is the applier's transport-error branches (a failed read of the source or a target, a withdrawal or restore whose write fails)"},
+	{pkg: "thingfabric.dev/go-fabric/controller/link", min: 96, why: "what is not covered is the applier's transport-error branches (a failed read of the source or a target, a withdrawal or restore whose write fails)"},
 	// 94.9-95.3 over six local runs, 94.8 in CI: eleven one-statement
 	// blocks of browse.go, loop.go, operational.go and service.go are the
 	// cache loop's close and select-order races (a caller's ctx against the
