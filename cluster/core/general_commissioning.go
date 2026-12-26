@@ -201,12 +201,13 @@ type GeneralCommissioningConfig struct {
 	// RefuseCountryCodeChange answers ValueOutsideRange to a CountryCode
 	// other than the node's Location and "XX". The zero value lets a
 	// commissioner set the code, matter.js's allowCountryCodeChange = true
-	// (GeneralCommissioningServer.ts:279 at 2fc8945be).
+	// (GeneralCommissioningServer.ts:279 at 2fc8945be, allowCountryCodeChange).
 	RefuseCountryCodeChange bool
 	// CountryCodeWhitelist, when not empty, holds every CountryCode a
 	// commissioner may send besides the node's Location: any other is
 	// answered ValueOutsideRange, "XX" too when the list does not name it
-	// (GeneralCommissioningServer.ts:159-167, :284 at 2fc8945be).
+	// (matter.js's countryCodeWhitelist, GeneralCommissioningServer.ts:159-167,
+	// and its State countryCodeWhitelist :284 at 2fc8945be).
 	CountryCodeWhitelist []string
 	// TermsAndConditions serves the TC feature: the terms a commissioner
 	// acknowledges before CommissioningComplete succeeds
@@ -605,7 +606,8 @@ func (g *GeneralCommissioning) countryCodeRefusal(code string) string {
 // (GeneralCommissioningServer.ts:140-213 at 2fc8945be). The Location stays
 // when the fail-safe expires, whose rollback restores the networks, the
 // fabric and the Breadcrumb
-// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be).
+// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be:
+// restoreNetworkState, restoreFabric, restoreBreadcrumb).
 func (g *GeneralCommissioning) handleSetRegulatoryConfig(ctx context.Context, fields any) (any, error) {
 	req, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
 	if !ok {

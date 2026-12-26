@@ -279,10 +279,10 @@ const (
 )
 
 // Terminated reports whether the subscription is over for good, so that its
-// stored record goes: matter.js's isTerminated, which every close sets but the
-// shutdown's (packages/node/src/node/server/ServerSubscription.ts:788-794 at
-// 2fc8945be; packages/protocol/src/session/NodeSession.ts:390-402 chooses
-// between the two when a session closes).
+// stored record goes. In matter.js close ends one so and closeForShutdown does
+// not (packages/node/src/node/server/ServerSubscription.ts:788-794 at
+// 2fc8945be); closeSubscriptions chooses between the two when a session closes
+// (closeSubscriptions, packages/protocol/src/session/NodeSession.ts:390-402).
 func (e End) Terminated() bool { return e == EndForGood || e == EndWithSession }
 
 // finishClose ends every victim a close path removed from the tables. Callers
@@ -635,7 +635,8 @@ func (m *Manager) closeOne(id uint32, end End) error {
 //
 // matter.js remembers the shutdown on each session, before the flush, so a
 // subscription that joins the session meanwhile is kept as well
-// (packages/protocol/src/session/NodeSession.ts:395-397, :404-407 at 2fc8945be).
+// (#closingForShutdown, packages/protocol/src/session/NodeSession.ts:395-397,
+// and closeSubscriptionsForShutdown :404-407 at 2fc8945be).
 func (m *Manager) BeginShutdown() { m.shutdown.Store(true) }
 
 // sessionEnd is how a subscription ends whose session closes now.
@@ -651,8 +652,8 @@ func (m *Manager) sessionEnd() End {
 // peer or a full table. The subscriptions end for good with it
 // ([EndWithSession]), unless the node stops ([Manager.BeginShutdown]): matter.js
 // closes a session's subscriptions with close, and with closeForShutdown at the
-// shutdown only (packages/protocol/src/session/NodeSession.ts:390-402 at
-// 2fc8945be). The [Manager.OnSessionSubscriptionsChanged]
+// shutdown only (closeSubscriptions, packages/protocol/src/session/
+// NodeSession.ts:390-402 at 2fc8945be). The [Manager.OnSessionSubscriptionsChanged]
 // listeners are not told: the session ends with them, and its own close says so.
 func (m *Manager) CloseSession(sessionID datatype.SessionID) {
 	end := m.sessionEnd()

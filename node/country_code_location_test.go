@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package node_test
 
@@ -84,7 +84,8 @@ func TestCommissionersCountryCodeLastsWithTheCommissioning(t *testing.T) {
 // TestCountryCodeStaysWhenTheFailSafeExpires: the rollback of a
 // commissioning that did not complete leaves the Location, as matter.js's
 // restores the networks, the fabric and the Breadcrumb alone
-// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be).
+// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be:
+// restoreNetworkState, restoreFabric, restoreBreadcrumb).
 func TestCountryCodeStaysWhenTheFailSafeExpires(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

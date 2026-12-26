@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // SetRegulatoryConfig's CountryCode after matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:140-213
-// at 2fc8945be. matter.js has no device-side test for it; the cases are
+// at 2fc8945be (setRegulatoryConfig). matter.js has no device-side test for it; the cases are
 // this module's own.
 package core_test
 

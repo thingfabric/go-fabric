@@ -378,7 +378,8 @@ func TestReestablishStopsWithTheBridge(t *testing.T) {
 // TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne: a restarted node
 // announces its fabric over the full schedule, and once a subscription is
 // re-established a further announcement goes out once (matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:374-384 at 2fc8945be).
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:374-384 at 2fc8945be,
+// #advertiseFabric).
 func TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)

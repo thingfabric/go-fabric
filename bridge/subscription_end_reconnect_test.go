@@ -38,7 +38,7 @@ func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.Fab
 // operational service only. A released subscription (Release, not
 // terminated) starts none, nor does one that ends with its session, whose
 // changes the session manager no longer tells
-// (packages/protocol/src/session/SessionManager.ts:325-327), nor the
+// (packages/protocol/src/session/SessionManager.ts:325-327, session.isClosing), nor the
 // CloseFabric of a fabric whose service was already withdrawn.
 func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 	t.Parallel()

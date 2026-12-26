@@ -76,7 +76,7 @@ func (s *DoorLockServer) handleSetUser(ctx context.Context, fields any) (any, er
 
 // warnIfExpiryUnbounded warns that the user a command provisioned as an
 // ExpiringUser is denied until ExpiringUserTimeout is served. Mirrors
-// matter.js DoorLockServer.ts:1233-1239 at 2fc8945be, which asks for the type
+// matter.js DoorLockServer.ts:1233-1239 at 2fc8945be (#warnIfExpiryUnbounded), which asks for the type
 // the request names: a Modify that keeps an ExpiringUser's type is silent.
 func (s *DoorLockServer) warnIfExpiryUnbounded(ctx context.Context, userType spec.Nullable[lockdef.UserTypeEnum]) {
 	if userType.Null || userType.Value != lockdef.UserTypeExpiringUser || s.Serves(lockdef.AttrExpiringUserTimeout) {

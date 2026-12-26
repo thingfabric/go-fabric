@@ -1108,7 +1108,7 @@ func (n *Node) reopenWhenIdle() {
 // resetLocationIfDecommissioned returns BasicInformation's Location, which
 // a commissioner's SetRegulatoryConfig may have set, to the node's own once
 // the last fabric is gone and the node idle. matter.js erases the whole node
-// there (CommissioningServer.ts:200-201 at 2fc8945be); the rest of what it
+// there (CommissioningServer.ts:200-201 at 2fc8945be, #endPendingReset and erase); the rest of what it
 // erases stays (BD-Matter-LastFabricReopenWithoutErase). A fabric that
 // exists by now keeps the Location, and so does a stopping node.
 func (n *Node) resetLocationIfDecommissioned() {

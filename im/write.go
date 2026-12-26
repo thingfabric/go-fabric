@@ -741,9 +741,9 @@ func (h *writeHandler) record(w AttributeWrite, results []WriteResult) {
 //     at 2fc8945be, "Unsupported Write path provided: listIndex"); on a
 //     wildcard or group path the first endpoint that reaches writeValue
 //     ends it (:367);
-//   - an [UndecodableValue], which ends it with FAILURE (R2-P6-wire-0442,
-//     -1703; the matter.js lines at [UndecodableValue]). A numeric
-//     ListIndex is answered first (:426-431 before :436).
+//   - an [UndecodableValue], which ends it with FAILURE (the matter.js lines
+//     at [UndecodableValue]). A numeric ListIndex is answered first
+//     (:426-431, before #decodeWithSchema :436).
 //
 // The gate rides on the dispatcher's authorizer, which
 // endpoint.TopologyDispatcher asks for such a path after its timed and

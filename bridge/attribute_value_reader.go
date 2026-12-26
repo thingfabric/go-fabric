@@ -269,7 +269,7 @@ func plainList(v any) any {
 // [undecodedValue]: without a cluster-aware decoder the bridge cannot
 // surface its structure, and a value that is neither null nor anything
 // was a written null to the dispatcher — a structure written to a
-// nullable scalar cleared it with Success (R2-P6-wire-0442). The write
+// nullable scalar cleared it with Success. The write
 // interaction ends there with FAILURE ([im.UndecodableValue]).
 func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if el.IsNull {

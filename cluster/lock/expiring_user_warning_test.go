@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package lock_test
 
@@ -17,7 +17,8 @@ import (
 // TestExpiringUserWithoutTimeoutWarnsParityMatterJS: a command that
 // provisions an ExpiringUser on a lock without ExpiringUserTimeout warns, as
 // matter.js's #warnIfExpiryUnbounded (packages/node/src/behaviors/door-lock/
-// DoorLockServer.ts:1233-1239, called at :291, :328 and :480 at 2fc8945be).
+// DoorLockServer.ts:1233-1239 at 2fc8945be), which its three provisioning
+// commands call.
 // matter.js has no test for it.
 func TestExpiringUserWithoutTimeoutWarnsParityMatterJS(t *testing.T) {
 	t.Parallel()

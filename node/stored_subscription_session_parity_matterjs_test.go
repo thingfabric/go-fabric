@@ -5,8 +5,11 @@ package node_test
 
 // A port of the cases of matter.js
 // packages/node/test/behavior/system/subscriptions/SubscriptionsServerTest.ts
-// at 2fc8945be on a session that ends while the node runs (:97-110, :112-128,
-// :130-142), and what a stop keeps beside them.
+// at 2fc8945be on a session that ends while the node runs: "drops the stored
+// subscription when the peer closes its session while the node keeps running"
+// (:97-110), "drops every stored subscription of a session the peer closes"
+// (:112-128) and "drops the stored subscription when the node closes the
+// session while it keeps running" (:130-142); and what a stop keeps beside them.
 
 import (
 	"context"

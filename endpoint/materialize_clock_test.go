@@ -5,6 +5,7 @@ package endpoint
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -20,16 +21,12 @@ import (
 type eventLog struct {
 	mu  sync.Mutex
 	ids []datatype.EventID
-	got chan struct{}
 }
 
 func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
 	l.mu.Lock()
 	l.ids = append(l.ids, event)
 	l.mu.Unlock()
-	if event == switchdef.EventLongPress {
-		close(l.got)
-	}
 }
 
 // TestMaterialisedSwitchRunsOnTheAssemblersClock: the Switch server a
@@ -59,15 +56,15 @@ func TestMaterialisedSwitchRunsOnTheAssemblersClock(t *testing.T) {
 	if srv == nil {
 		t.Fatal("no Switch server on the endpoint")
 	}
-	log := &eventLog{got: make(chan struct{})}
+	log := &eventLog{}
 	srv.SetMatterEventEmitter(log)
 	if err := srv.SetCurrentPosition(t.Context(), 1); err != nil {
 		t.Fatal(err)
 	}
 	fake.Advance(switchserver.DefaultLongPressDelay)
-	select {
-	case <-log.got:
-	case <-time.After(time.Second):
+	log.mu.Lock()
+	defer log.mu.Unlock()
+	if !slices.Contains(log.ids, switchdef.EventLongPress) {
 		t.Fatalf("no LongPress once the assembler's clock advanced by the delay: events %v", log.ids)
 	}
 }

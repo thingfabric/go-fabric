@@ -1011,7 +1011,7 @@ func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 // im/read.go isGlobalAttributeID), so an attribute a later schema adds is
 // withheld too — deny by default. A list reads empty, another attribute
 // of today's definition its zero value; an attribute this switch does not
-// know yet reads null (R2-P6-sec-1103).
+// know yet reads null.
 func withheld(attrID datatype.AttributeID) (any, bool) {
 	if attrID >= 0xFFF8 && attrID <= 0xFFFD {
 		return nil, false

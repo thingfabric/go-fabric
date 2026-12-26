@@ -99,7 +99,7 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 
 // logWrite logs a group write as it leaves, as [Sender.logInvoke] logs an
 // invoke. Mirrors matter.js packages/protocol/src/action/client/
-// ClientInteraction.ts:443-449 at 2fc8945be, which logs every write at info.
+// ClientInteraction.ts:443-449 at 2fc8945be (peerAddressDiagnostic), which logs every write at info.
 // The value is left out: it may be a secret.
 func (s *Sender) logWrite(path im.ConcreteAttributePath) {
 	cluster, ok := schema.ClusterName(path.Cluster)

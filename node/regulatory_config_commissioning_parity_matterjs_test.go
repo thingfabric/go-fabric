@@ -14,7 +14,7 @@
 // checks that commissioning succeeded — the regulatory step is mandatory
 // for the radio device, so it passed. The code sent shows in the device's
 // BasicInformation.Location, which takes every code but "XX"
-// (GeneralCommissioningServer.ts:147-171, :208-210).
+// (GeneralCommissioningServer.ts:147-171, :208-210, locationToApply).
 package node_test
 
 import (

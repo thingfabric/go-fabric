@@ -239,7 +239,7 @@ func (s *reportState) leaveExchangeLocked() {
 // closed for the shutdown stays recorded for the re-establishment after a
 // restart (SubscriptionsServer.ts:168-187), and a terminated one's fabric is
 // advertised again unless its session closes, which the session manager does
-// not tell on (packages/protocol/src/session/SessionManager.ts:325-327) and
+// not tell on (packages/protocol/src/session/SessionManager.ts:325-327, session.isClosing) and
 // whose own end advertises (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
 // #advertiseFabric(session.fabric, "reconnect"), whose Advertiser.advertise
 // starts the fabric's advertisement, Advertiser.ts:32-43, without resetting a

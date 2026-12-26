@@ -65,8 +65,8 @@ type Spec struct {
 	// Initial, device.New): an attribute it sets is served with that
 	// value, 0 and the empty string included. VendorName, VendorID, ProductName, ProductID, ProductLabel
 	// and SerialNumber are served only when stated — the module derives
-	// none of them — and NodeLabel only when stated here or as FriendlyName or a host name
-	// (F-db021da0-28). Reachable and ConfigurationVersion stay the assembler's.
+	// none of them — and NodeLabel only when stated here or as FriendlyName or a host name.
+	// Reachable and ConfigurationVersion stay the assembler's.
 	//
 	// UniqueId is the device's own identifier where it has one, such as a
 	// Matter device's behind the bridge: 1 to 32 bytes, and no other

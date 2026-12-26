@@ -137,9 +137,8 @@ func TestRestore_Refusals(t *testing.T) {
 
 // TestEndedSeparatesTerminationFromClose pins that every close path tells the
 // subscription's state of its end once, after the subscription closed and left
-// the manager, and how: matter.js's isTerminated is
-// set by every close but the shutdown's
-// (packages/node/src/node/server/ServerSubscription.ts:788-794 at 2fc8945be).
+// the manager, and how: matter.js terminates with close and not with
+// closeForShutdown (packages/node/src/node/server/ServerSubscription.ts:788-794 at 2fc8945be).
 func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 	t.Parallel()
 	ep := uint16(7)

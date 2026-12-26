@@ -40,8 +40,7 @@ func (fx caseFabricFixture) updateWithRecords(t *testing.T, st store.Resumption,
 	}
 }
 
-// TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit (facade residual 3b,
-// R2-P6-sec-2412): an UpdateNOC whose identity load and record removal both
+// TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit: an UpdateNOC whose identity load and record removal both
 // land after a handshake admitted its session and before the handshake
 // stored its resumption record leaves no record made under the replaced
 // identity — in either role, and for the responder whether the update

@@ -5,8 +5,8 @@ package subscription
 
 // A port of matter.js packages/node/test/node/ServerSubscriptionTest.ts at
 // 2fc8945be, the cases of the subscription's own state: which endpoints it
-// selects by its event paths (:1257), and close (terminating) against a
-// close that does not terminate (:261). close is Manager.Close here,
+// selects by its event paths (:1257), and "terminates on close() but
+// not on closeForShutdown()" (:261). close is Manager.Close here,
 // closeForShutdown the close with a session after Manager.BeginShutdown.
 // The wire cases are in node/server_subscription_parity_matterjs_test.go.
 

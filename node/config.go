@@ -598,7 +598,7 @@ type Commissioning struct {
 	// CountryCodeWhitelist, when not empty, holds the two-character country
 	// codes a commissioner may set; SetRegulatoryConfig answers
 	// ValueOutsideRange to any other but the Location held, matter.js's
-	// countryCodeWhitelist (GeneralCommissioningServer.ts:159-167, :284 at
+	// countryCodeWhitelist (GeneralCommissioningServer.ts:159-167 at
 	// 2fc8945be). "XX", which a commissioner without a country sends, is
 	// refused too on a node with another Location unless the list names it.
 	CountryCodeWhitelist []string

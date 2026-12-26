@@ -404,8 +404,8 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // under load gen (0: any) of its fabric's identity, and checks the
 // admission once more after the store: an UpdateNOC whose identity load
 // and RemoveResumptionsByFabric both ran between the admit and the store
-// would leave a record made under the replaced NOC (facade residual 3b of
-// R2-P6-sec-2412), which [caseIdentities.dropIfReplaced] removes again.
+// would leave a record made under the replaced NOC, which
+// [caseIdentities.dropIfReplaced] removes again.
 // matter.js deletes a fabric's records when it replaces the fabric
 // (packages/protocol/src/common/FailsafeContext.ts:171-174 at 2fc8945be);
 // the update's own sweep (node.fabricUpdated) closes the session. The

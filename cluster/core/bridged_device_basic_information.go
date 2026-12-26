@@ -170,7 +170,7 @@ type BridgedConfig struct {
 	// no name ([BridgedDeviceBasicInformation.SetHostName]); empty is
 	// Stated's. The attribute is served when that label is not empty or
 	// Stated has one, an empty one included; otherwise it is not listed,
-	// not read, and a write answers UNSUPPORTED_ATTRIBUTE (F-db021da0-28).
+	// not read, and a write answers UNSUPPORTED_ATTRIBUTE.
 	NodeLabel string
 	// Reachable is the first value of the attribute.
 	Reachable bool
