@@ -11,6 +11,8 @@ import (
 	"math/big"
 	"slices"
 	"time"
+
+	dertree "thingfabric.dev/go-fabric/internal/der"
 )
 
 // MaxOperationalCertDERBytes caps a Matter operational certificate in its
@@ -230,14 +232,18 @@ func standardDNTag(oid asn1.ObjectIdentifier, asn1Tag int) (DNTag, bool) {
 }
 
 // derDate reads a UTCTime or GeneralizedTime as Matter epoch seconds —
-// parseDate (Certificate.ts:601-638): the non-well-defined date
-// 99991231235959Z is 0.
+// parseDate (Certificate.ts:601-617 at 2fc8945be): a time in a form RFC 5280
+// §4.1.2.5 does not allow is an error ([dertree.Time]), and the
+// non-well-defined date 99991231235959Z is 0.
 func derDate(v asn1.RawValue) (uint64, error) {
-	var t time.Time
-	if _, err := asn1.Unmarshal(v.FullBytes, &t); err != nil {
+	node, err := dertree.Decoder{}.Decode(v.FullBytes)
+	if err != nil {
 		return 0, fmt.Errorf("%w: unsupported date: %w", ErrMalformed, err)
 	}
-	t = t.UTC()
+	t, err := dertree.Time(&node)
+	if err != nil {
+		return 0, fmt.Errorf("%w: unsupported date: %w", ErrMalformed, err)
+	}
 	if t.Equal(time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)) {
 		return 0, nil
 	}

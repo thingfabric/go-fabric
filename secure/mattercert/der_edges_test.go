@@ -200,6 +200,8 @@ func TestDecodeDERRefusesEachMalformedPart(t *testing.T) {
 		{"issuer unreadable", p.with(2, garbageSeq).cert(t), "issuer: ", ErrMalformed},
 		{"validity of three", p.with(3, derSeq(t, derUTC(t, "260101000000Z"), derUTC(t, "270101000000Z"), derUTC(t, "280101000000Z"))).cert(t), "invalid validity structure", ErrMalformed},
 		{"notBefore unreadable", p.with(3, validity("garbage", "270101000000Z")).cert(t), "unsupported date", ErrMalformed},
+		{"notBefore without seconds", p.with(3, validity("2601010000Z", "270101000000Z")).cert(t), "unsupported date", ErrMalformed},
+		{"notAfter with a zone offset", p.with(3, validity("260101000000Z", "270101000000+0100")).cert(t), "unsupported date", ErrMalformed},
 		{"notBefore before the Matter epoch", p.with(3, validity("700101000000Z", "270101000000Z")).cert(t), "before the Matter epoch", ErrMalformed},
 		{"subject unreadable", p.with(4, garbageSeq).cert(t), "subject: ", ErrMalformed},
 		{"public key of one element", p.with(5, derSeq(t, spki[0])).cert(t), "invalid public key structure", ErrMalformed},

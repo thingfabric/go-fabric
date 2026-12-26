@@ -21,6 +21,7 @@ pseudo-version of `main`.
 - `controller/dcl`: the revocation lists of an issuer are downloaded again an hour after the last download, as in matter.js. A controller that asked about an issuer at least once an hour kept its first lookup for as long as it ran, and never saw a list published since. While the ledger or the distribution points cannot be reached, the last lookup of the issuer answers; it answered "not revoked".
 - `controller/dcl`: a revocation list without a thisUpdate, or whose thisUpdate or nextUpdate is not in a form RFC 5280 allows (seconds and a closing `Z`), is ignored, as in matter.js; it revoked. A list past its nextUpdate still revokes.
 - `controller/attestation`, `controller/dcl`: a DAC, PAI, PAA, CD signer or list signer whose notBefore or notAfter is not in a form RFC 5280 allows does not parse, as in matter.js. `crypto/x509` takes a UTCTime without seconds and a zone offset, and such a certificate passed.
+- `secure/mattercert`: `DecodeDER` holds notBefore and notAfter to the same forms.
 
 ## [0.48.0] — 2026-12-25
 
