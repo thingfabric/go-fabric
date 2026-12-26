@@ -515,13 +515,13 @@ func checkEntries(v any) error {
 	return nil
 }
 
-// DropWrittenFabricIndex is n, a value a client wrote to a fabric-scoped
-// attribute, without the FabricIndex (field 254) of any structure in it: the
-// receiving side of [EncodeWritten]. The field is the server's to set (Core
-// §7.19.1.9) and a client may give any, so the value goes on without one, which
-// decodes to index 0, no fabric ([BindFabricIndex]), until the dispatcher sets
-// the accessing fabric. A field of another type than an unsigned integer
-// stays, and the decoder refuses it.
+// DropWrittenFabricIndex is n, a value a client wrote to an attribute, without
+// the FabricIndex (field 254) of any structure in it: the receiving side of
+// [EncodeWritten]. The field is the server's to set (Core §7.19.1.9) and a client
+// may give any, so the value goes on without one, which decodes to index 0, no
+// fabric ([BindFabricIndex]), until the dispatcher sets the accessing fabric in
+// the entries of a fabric-scoped attribute. A field of another type than an
+// unsigned integer stays, and the decoder refuses it.
 func DropWrittenFabricIndex(n Node) Node {
 	return withoutFabricIndex(n, func(el tlv.Element) bool {
 		return el.Type >= tlv.TypeUnsignedInt1 && el.Type <= tlv.TypeUnsignedInt8

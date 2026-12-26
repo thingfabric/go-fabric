@@ -233,14 +233,13 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 	if path.ListAppend {
 		n = spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: []spec.Node{n}}
 	}
-	if attr.Access.Fabric == spec.FabricScoped {
-		// The dispatcher sets the accessing fabric
-		// (endpoint.TopologyDispatcher.WriteAuthorized), as matter.js injects
-		// it into the decoded value (AttributeWriteResponse.ts:477-484 at
-		// 2fc8945be, #decodeWithSchema).
-		n = spec.DropWrittenFabricIndex(n)
-	}
-	decoded, refused := attr.Decode(n)
+	// For every attribute: the server's description may scope one its definition
+	// does not mark ([contract.ClusterDescription.FabricScopes]), and the path does
+	// not name the server. The dispatcher sets the accessing fabric
+	// (endpoint.TopologyDispatcher.WriteAuthorized); matter.js injects it into the
+	// decoded value of every write (AttributeWriteResponse.ts:477-484 at
+	// 2fc8945be, #decodeWithSchema).
+	decoded, refused := attr.Decode(spec.DropWrittenFabricIndex(n))
 	if refused != nil {
 		return im.AttributeValue{Value: refusedValue(def, refused)}, true, nil
 	}

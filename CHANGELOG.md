@@ -36,6 +36,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `bridge`, `cluster/wire`: the `FabricIndex` a client writes is dropped from a value of every attribute, not only of one whose definition says fabric-scoped. A fabric-sensitive list, and a list only the server's `ClusterDescription.FabricScopes` scopes, handed the server the client's index in a structure inside an entry. In an attribute that is not fabric-scoped at all such a field now arrives as 0, no fabric.
 - `endpoint`: the device type check counts an endpoint that lists a utility device type beside its own, a Power Source on a composed device's own endpoint, as the component its device type requires, and holds it to what that requirement asks of the component, as matter.js does. It counted endpoints below only and refused such a composition.
 - `cluster/core`: Groupcast's `MaxMembershipCount` and, unless `GroupcastConfig.MaxMcastAddrCount` is set, its `MaxMcastAddrCount` follow `node.Limits.MaxGroupsPerFabric`: twice the value, at least 10. They were 44 whatever the limit, so a node with a raised limit refused the 23rd membership of a fabric. The default stays 44.
 - `client/interaction`, `groups`: a command whose fields hold a character string with U+001F is refused with `im.ErrUnencodableValue` before anything is sent, as a write is and as matter.js's command builder does; the device would end the string there. `spec.CheckRequest` is the check.
