@@ -27,12 +27,8 @@ import (
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	groupmsg "thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/setup"
-	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/store/memstore"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // The SC cases TC-SC-4.2, 4.8, 5.3 and 6.1, whose DUT in matter.js is the
@@ -592,51 +588,23 @@ func caseSC53() goCertCase {
 	}
 }
 
-// toggleOverGroupcast sends OnOff Toggle to group 1 from the TH's own
-// group state — the controller's key set 1 on its fabric, the IANA
-// address the Groupcast join chose — and holds the joined endpoint to
-// have toggled (TC-SC-5.3.test.ts:465-476).
+// toggleOverGroupcast sends OnOff Toggle to group 1 from the controller —
+// key set 1, the IANA address the Groupcast join chose — and holds the joined
+// endpoint to have toggled (TC-SC-5.3.test.ts:465-476).
 func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 	path := attrPath(g.ep, onoff.ClusterID, onoff.AttrOnOff)
 	before, err := th.readValue(g.node, path)
 	if err != nil {
 		return err
 	}
-	f := g.ctrl.Fabric()
-	st := memstore.New()
-	idx, err := st.AddFabric(th.ctx, store.FabricRecord{
-		FabricID: f.FabricID, NodeID: f.RootNodeID, RootPublicKey: f.RootPublicKey, CompressedID: f.Identity.CompressedFabricID, VendorID: f.RootVendorID,
-	})
-	if err != nil {
-		return err
-	}
-	ks := groupKeySet()
-	if err := st.UpsertGroupKeySet(th.ctx, store.GroupKeySet{
-		FabricIndex: idx, GroupKeySetID: groupKeySetID, EpochKey0: groupEpochKey0, EpochStart0: ks.EpochStartTime0.Value,
+	if err := g.ctrl.Groups().Set(th.ctx, gocontroller.Group{
+		ID:            groupID,
+		KeySet:        gocontroller.GroupKeySet{GroupKeySetID: groupKeySetID, EpochKey0: groupEpochKey0, EpochStart0: groupKeySet().EpochStartTime0.Value},
+		AddressPolicy: gocontroller.GroupAddressIANA,
 	}); err != nil {
 		return err
 	}
-	if err := st.SetGroupKeyMapping(th.ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: groupID, GroupKeySetID: groupKeySetID}); err != nil {
-		return err
-	}
-	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: uint8(groupcast.MulticastAddrPolicyIanaAddr)}); err != nil {
-		return err
-	}
-	m, err := groupmsg.NewManager(st, th.log)
-	if err != nil {
-		return err
-	}
-	l, err := udp.New(udp.Config{LocalAddr: "[::]:0"})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = l.Close() }()
-	m.SetTransport(l)
-	s, err := m.Sender(th.ctx, idx, groupID)
-	if err != nil {
-		return err
-	}
-	if err := s.Invoke(th.ctx, onoff.ToggleRequest{}, groupmsg.RequestOptions{}); err != nil {
+	if err := g.ctrl.Groups().Invoke(th.ctx, groupID, onoff.ToggleRequest{}, gocontroller.GroupRequestOptions{}); err != nil {
 		return err
 	}
 	want := !before.El.Bool
@@ -646,9 +614,9 @@ func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 		return err == nil && after.El.Bool == want
 	})
 	if !ok {
-		return fmt.Errorf("OnOff on endpoint %d reads %s after the group Toggle to %s, was %v", g.ep, describeNode(after), s.Address(), before.El.Bool)
+		return fmt.Errorf("OnOff on endpoint %d reads %s after the group Toggle to the IANA address, was %v", g.ep, describeNode(after), before.El.Bool)
 	}
-	th.note("group Toggle to [%s]:5540 on session %d: endpoint %d toggled %v → %v", s.Address(), s.SessionID(), g.ep, before.El.Bool, want)
+	th.note("group Toggle to the IANA address: endpoint %d toggled %v → %v", g.ep, before.El.Bool, want)
 	return nil
 }
 

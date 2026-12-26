@@ -451,7 +451,7 @@ type Controller struct {
 	registry    atomic.Pointer[client.Registry]
 	armer       *peer.RebootResubscribeArmer
 	armerObs    atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
-	// groups is the controller's group sender (groups.go).
+	// groups is the groups the controller sends to (groups.go).
 	groups *Groups
 	// links is the controller's link operation (links.go), built on the
 	// first [Controller.Links].
@@ -981,7 +981,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	c.closeVendorInfo()
 	c.closeOTA(ctx)
 	if c.groups != nil {
-		c.groups.SetTransport(nil)
+		c.groups.mgr.SetTransport(nil)
 		c.groups = nil
 	}
 	c.closeOTAProvider()

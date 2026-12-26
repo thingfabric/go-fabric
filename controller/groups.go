@@ -4,11 +4,17 @@
 package controller
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
+	"sync"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
@@ -45,7 +51,7 @@ func (c *Controller) openGroups(ctx context.Context, cfg Config, log *slog.Logge
 	if err := m.Load(ctx); err != nil {
 		return err
 	}
-	c.groups = m
+	c.groups = &Groups{c: c, mgr: m}
 	return nil
 }
 
@@ -87,52 +93,280 @@ func (c *Controller) ensureFabricRow(ctx context.Context, st *store.Store) error
 	return nil
 }
 
-// Groups is the controller's group manager: the key sets it holds for the
-// groups it created and the senders over them ([groups.Manager.Sender]).
-// Nil once Close has begun.
+// GroupAddressPolicy is the multicast address the members of a group listen
+// on, and so the one the controller sends to. The zero value is the group's own
+// address.
+type GroupAddressPolicy uint8
+
+const (
+	// GroupAddressPerGroup is the address derived from the fabric and the
+	// group id: Groupcast's MulticastAddrPolicyEnum PerGroup, and the address
+	// of every member that serves the Groups cluster only.
+	GroupAddressPerGroup GroupAddressPolicy = iota
+	// GroupAddressIANA is FF05::FA, the one address all such groups share:
+	// Groupcast's IanaAddr, what a member that joined with that policy listens
+	// on.
+	GroupAddressIANA
+)
+
+// String names the policy.
+func (p GroupAddressPolicy) String() string {
+	switch p {
+	case GroupAddressPerGroup:
+		return "per group"
+	case GroupAddressIANA:
+		return "IANA"
+	default:
+		return fmt.Sprintf("GroupAddressPolicy(%d)", uint8(p))
+	}
+}
+
+// Group is what the controller holds to send to a group of its fabric.
+type Group struct {
+	// ID is the group, not 0.
+	ID datatype.GroupID
+	// KeySet is the key set the group's messages are sealed with. The caller
+	// writes the same one to the members (KeySetWrite, and the group's entry
+	// in GroupKeyMap or a Groupcast JoinGroup). Its id is not 0, the IPK's.
+	// Its FabricIndex is the controller's, whatever it says. A key set belongs
+	// to the fabric: groups that name the same id share it, and the keys set
+	// last count for all of them.
+	KeySet GroupKeySet
+	// AddressPolicy is the address the members listen on.
+	AddressPolicy GroupAddressPolicy
+}
+
+// GroupRequestOptions configures [Groups.Invoke] and [Groups.Write]
+// ([groups.RequestOptions]).
+type GroupRequestOptions = groups.RequestOptions
+
+// Errors of [Groups]. Nothing was sent when one is returned.
+var (
+	// ErrGroupNoKey: the controller holds no key set for the group.
+	ErrGroupNoKey = groups.ErrNoKey
+	// ErrGroupKeyNotStarted: every epoch of the group's key set is still to
+	// come.
+	ErrGroupKeyNotStarted = groups.ErrKeyNotStarted
+	// ErrGroupInvalidOperation: a group cannot carry the request, a timed one
+	// or a path that names an endpoint.
+	ErrGroupInvalidOperation = groups.ErrInvalidGroupOperation
+	// ErrGroupInvalidID: 0 is no group id.
+	ErrGroupInvalidID = groups.ErrInvalidGroupID
+	// ErrGroupNoInterface: the controller has no socket for the group's
+	// multicast address.
+	ErrGroupNoInterface = groups.ErrNoInterface
+)
+
+// Groups is the groups the controller sends to, [Controller.Groups]: their
+// keys and addresses, kept in the controller's database, and the requests to
+// them. It makes no node a member of a group; that is the caller's, on the
+// nodes. Safe for concurrent use; after [Controller.Close] its methods answer
+// [ErrClosed].
+type Groups struct {
+	c   *Controller
+	mgr *groups.Manager
+	// mu keeps one Set or Remove from running into another.
+	mu sync.Mutex
+}
+
+// Groups is the groups the controller sends to. Nil once Close has begun.
 func (c *Controller) Groups() *Groups {
 	st, _ := c.open()
 	return st.groups
 }
 
-// SetGroupKey keeps a key set in the controller's own tables and maps
-// groupID to it — what KeySetWrite and a GroupKeyMap write do on a
-// member node — so that [Groups] can send to the group. The caller writes
-// the same key set to the members. On a closed controller it writes
-// nothing and returns [ErrClosed]. An invalid key set — EpochKey0
-// not 16 bytes, or EpochKey1 / EpochKey2 present and not 16 bytes — is
-// refused by the store and nothing is written.
-func (c *Controller) SetGroupKey(ctx context.Context, keySet GroupKeySet, groupID datatype.GroupID) error {
-	mgr, fabricIndex, err := c.writeGroupKey(ctx, keySet, groupID)
+// Set keeps group in the controller's database, in place of what it held for
+// the group before; a key set no group names any more goes. A request made
+// after Set returned uses the key and the address set here, one that is being
+// sent leaves with those before. A group id 0, a key set id 0, an unknown
+// address policy and a key set the store refuses — EpochKey0 not 16 bytes, or
+// EpochKey1 or EpochKey2 present and not 16 bytes — are errors, and nothing is
+// written. After another error Set may be called again.
+//
+// The policy is kept as the Groupcast properties of the group on the
+// controller's own fabric (notes/parity/by_design.md
+// BD-Matter-Controller-GroupAddressPolicyPersisted).
+func (g *Groups) Set(ctx context.Context, group Group) error {
+	switch {
+	case group.ID == 0:
+		return ErrGroupInvalidID
+	case group.KeySet.GroupKeySetID == 0:
+		return fmt.Errorf("%w: key set 0 is the fabric's IPK and seals no group's messages", ErrConfiguration)
+	case group.AddressPolicy > GroupAddressIANA:
+		return fmt.Errorf("%w: unknown address policy %d of group %d", ErrConfiguration, group.AddressPolicy, group.ID)
+	}
+	return g.change(ctx, func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
+		// The key set first, which the store may refuse; the mapping, which
+		// puts it in force, after the address.
+		group.KeySet.FabricIndex = fabricIndex
+		if err := st.UpsertGroupKeySet(ctx, group.KeySet); err != nil {
+			return err
+		}
+		if err := g.setAddressPolicy(ctx, fabricIndex, group.ID, group.AddressPolicy); err != nil {
+			return err
+		}
+		before, err := st.ListGroupKeyMappings(ctx, fabricIndex)
+		if err != nil {
+			return err
+		}
+		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: fabricIndex, GroupID: group.ID, GroupKeySetID: group.KeySet.GroupKeySetID}); err != nil {
+			return err
+		}
+		if old, ok := mappedKeySet(before, group.ID); ok && old != group.KeySet.GroupKeySetID {
+			if err := dropUnusedKeySet(ctx, st, fabricIndex, old); err != nil {
+				return err
+			}
+		}
+		return g.mgr.Reload(ctx, fabricIndex)
+	})
+}
+
+// Remove forgets what the controller holds for the group: its key set, unless
+// another group names it, and its address policy. The members keep theirs. A
+// group the controller does not hold is no error.
+func (g *Groups) Remove(ctx context.Context, id datatype.GroupID) error {
+	if id == 0 {
+		return ErrGroupInvalidID
+	}
+	return g.change(ctx, func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
+		before, err := st.ListGroupKeyMappings(ctx, fabricIndex)
+		if err != nil {
+			return err
+		}
+		if old, ok := mappedKeySet(before, id); ok {
+			if err := st.RemoveGroupKeyMapping(ctx, fabricIndex, id); err != nil {
+				return err
+			}
+			if err := dropUnusedKeySet(ctx, st, fabricIndex, old); err != nil {
+				return err
+			}
+			if err := g.mgr.Reload(ctx, fabricIndex); err != nil {
+				return err
+			}
+		}
+		return g.mgr.RemoveGroupProperties(ctx, fabricIndex, id)
+	})
+}
+
+// List is the groups the controller holds a key set for, by id, with the keys
+// themselves.
+func (g *Groups) List(ctx context.Context) ([]Group, error) {
+	g.c.closeMu.RLock()
+	defer g.c.closeMu.RUnlock()
+	if g.c.closed {
+		return nil, ErrClosed
+	}
+	st, fabricIndex := g.c.st, g.c.fabricIndex()
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	mappings, err := st.ListGroupKeyMappings(ctx, fabricIndex)
+	if err != nil {
+		return nil, err
+	}
+	keySets, err := st.ListGroupKeySets(ctx, fabricIndex)
+	if err != nil {
+		return nil, err
+	}
+	properties, err := st.ListGroupcastGroups(ctx, fabricIndex)
+	if err != nil {
+		return nil, err
+	}
+	var out []Group
+	for _, m := range mappings {
+		i := slices.IndexFunc(keySets, func(ks store.GroupKeySet) bool { return ks.GroupKeySetID == m.GroupKeySetID })
+		if i < 0 {
+			continue
+		}
+		group := Group{ID: m.GroupID, KeySet: keySets[i]}
+		if slices.ContainsFunc(properties, func(p store.GroupcastGroup) bool {
+			return p.GroupID == m.GroupID && p.McastAddrPolicy == uint8(groupcastdef.MulticastAddrPolicyIanaAddr)
+		}) {
+			group.AddressPolicy = GroupAddressIANA
+		}
+		out = append(out, group)
+	}
+	slices.SortFunc(out, func(a, b Group) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
+}
+
+// Invoke sends the command req names to the group, once. A nil error means that
+// it left: no member acknowledges or answers a group command.
+func (g *Groups) Invoke(ctx context.Context, id datatype.GroupID, req spec.RequestPayload, opts GroupRequestOptions) error {
+	return g.send(ctx, id, func(s *groups.Sender) error { return s.Invoke(ctx, req, opts) })
+}
+
+// Write writes one attribute on the group, once; path names the cluster and the
+// attribute and no endpoint. A nil error means that it left, as for [Groups.Invoke].
+func (g *Groups) Write(ctx context.Context, id datatype.GroupID, path client.AttributePath, value spec.Encodable, opts GroupRequestOptions) error {
+	return g.send(ctx, id, func(s *groups.Sender) error { return s.Write(ctx, path, value, opts) })
+}
+
+// send runs request on the group's sender. A sender that ended under it, by a
+// Set in between, sent nothing: the request goes to the one of now.
+func (g *Groups) send(ctx context.Context, id datatype.GroupID, request func(*groups.Sender) error) error {
+	for again := true; ; again = false {
+		if _, ok := g.c.open(); !ok {
+			return ErrClosed
+		}
+		s, err := g.mgr.Sender(ctx, g.c.fabricIndex(), id)
+		if err != nil {
+			return err
+		}
+		if err := request(s); !again || !errors.Is(err, groups.ErrSenderEnded) {
+			return err
+		}
+	}
+}
+
+// change runs one change of the stored groups, alone and under the closed gate:
+// Close waits for it, and after Close nothing is written. Once begun it is not
+// given up with ctx, or it would leave a part.
+func (g *Groups) change(ctx context.Context, fn func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error) error {
+	g.c.closeMu.RLock()
+	defer g.c.closeMu.RUnlock()
+	if g.c.closed {
+		return ErrClosed
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return fn(context.WithoutCancel(ctx), g.c.st, g.c.fabricIndex())
+}
+
+// setAddressPolicy keeps the policy of a group: a group without properties is
+// on its own address.
+func (g *Groups) setAddressPolicy(ctx context.Context, fabricIndex datatype.FabricIndex, id datatype.GroupID, policy GroupAddressPolicy) error {
+	if policy == GroupAddressPerGroup {
+		return g.mgr.RemoveGroupProperties(ctx, fabricIndex, id)
+	}
+	return g.mgr.UpdateGroupProperties(ctx, fabricIndex, id, func(p *groups.GroupProperties) {
+		p.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr
+	})
+}
+
+// mappedKeySet is the key set mappings name for the group.
+func mappedKeySet(mappings []store.GroupKeyMapping, id datatype.GroupID) (uint16, bool) {
+	i := slices.IndexFunc(mappings, func(m store.GroupKeyMapping) bool { return m.GroupID == id })
+	if i < 0 {
+		return 0, false
+	}
+	return mappings[i].GroupKeySetID, true
+}
+
+// dropUnusedKeySet removes a key set no group is mapped to. Key set 0 is the
+// fabric's and stays.
+func dropUnusedKeySet(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex, id uint16) error {
+	if id == 0 {
+		return nil
+	}
+	mappings, err := st.ListGroupKeyMappings(ctx, fabricIndex)
 	if err != nil {
 		return err
 	}
-	// Reload runs the groupcast observers synchronously, outside the
-	// closed gate: an observer that closes the controller, or calls a
-	// gated accessor while a Close waits for the gate, would otherwise
-	// wait for the read lock this call holds. Close never closes the
-	// manager — it detaches its transport and lets it go — so reloading the
-	// one taken under the gate is harmless.
-	return mgr.Reload(ctx, fabricIndex)
-}
-
-// writeGroupKey writes the key set and its mapping under the closed gate
-// and returns the group manager they are for. Close takes closeMu before
-// it lets the group manager go, so no write lands on a closed
-// controller.
-func (c *Controller) writeGroupKey(ctx context.Context, keySet GroupKeySet, groupID datatype.GroupID) (*Groups, datatype.FabricIndex, error) {
-	c.closeMu.RLock()
-	defer c.closeMu.RUnlock()
-	if c.closed || c.groups == nil {
-		return nil, 0, ErrClosed
+	if slices.ContainsFunc(mappings, func(m store.GroupKeyMapping) bool { return m.GroupKeySetID == id }) {
+		return nil
 	}
-	st := c.st
-	keySet.FabricIndex = c.fabricIndex()
-	if err := st.UpsertGroupKeySet(ctx, keySet); err != nil {
-		return nil, 0, err
-	}
-	if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: keySet.FabricIndex, GroupID: groupID, GroupKeySetID: keySet.GroupKeySetID}); err != nil {
-		return nil, 0, err
-	}
-	return c.groups, keySet.FabricIndex, nil
+	return st.RemoveGroupKeySet(ctx, fabricIndex, id)
 }

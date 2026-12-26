@@ -9,28 +9,38 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
 
-// TestSetGroupKeyAfterClose: SetGroupKey on a closed controller returns
-// an error and writes nothing. Before, it wrote the key set and its
-// mapping and then panicked on the closed group manager.
-func TestSetGroupKeyAfterClose(t *testing.T) {
+// TestGroupsAfterClose: the groups a host took before Close answer ErrClosed
+// after it, and Set writes nothing.
+func TestGroupsAfterClose(t *testing.T) {
 	t.Parallel()
 	var db *store.Store
 	site, _, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) { db = store.New(cfg.DB) })
 	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	defer cancel()
+	g := c.Groups()
 	if err := site.Run(ctx, c.Close); err != nil {
 		t.Fatal(err)
 	}
-	keySet := store.GroupKeySet{GroupKeySetID: 0x01A1, SecurityPolicy: store.SecurityPolicyTrustFirst, EpochKey0: make([]byte, 16), EpochStart0: 1}
-	if err := c.SetGroupKey(ctx, keySet, 0x0101); !errors.Is(err, controller.ErrClosed) {
-		t.Fatalf("SetGroupKey after Close = %v, want ErrClosed", err)
+	_, listErr := g.List(ctx)
+	for name, err := range map[string]error{
+		"Set":    g.Set(ctx, controller.Group{ID: 0x0101, KeySet: groupKeySet(0x01A1, 0)}),
+		"Remove": g.Remove(ctx, 0x0101),
+		"List":   listErr,
+		"Invoke": g.Invoke(ctx, 0x0101, onoff.OnRequest{}, controller.GroupRequestOptions{}),
+		"Write":  g.Write(ctx, 0x0101, client.AttributePath{}, nil, controller.GroupRequestOptions{}),
+	} {
+		if !errors.Is(err, controller.ErrClosed) {
+			t.Errorf("%s after Close = %v, want ErrClosed", name, err)
+		}
 	}
 	if sets, err := db.ListGroupKeySets(ctx, c.Fabric().FabricIndex); err != nil || len(sets) != 0 {
-		t.Fatalf("key sets after the refused SetGroupKey: %v (%v), want none", sets, err)
+		t.Fatalf("key sets after the refused Set: %v (%v), want none", sets, err)
 	}
 }

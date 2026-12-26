@@ -303,7 +303,7 @@ identity. What a host changes:
 | `node/controllernode` (`Config`, `Start`, `Observe`, `Wrap`, `Node`) | gone: the controller composes the provider itself (`controller/ota_provider.go`) |
 | `controller.OTAConfig.StartNode`, `.Listen`, `.Advertiser`, `.ProductID` | drop them; `controller.Config.Advertiser` publishes the controller's records |
 | `controller.OwnNodeSpec`, `controller.OwnNode`, `Controller.OwnNode()` | `Controller.Fabric().RootNodeID` is the provider's node id, `controller.OTAProviderEndpoint` its endpoint, `Controller.BDX()` its transfers |
-| a `node.Node` reached through `controllernode.Node(own)` for group sending | `Controller.Groups()` and `Controller.SetGroupKey(ctx, keySet, groupID)` |
+| a `node.Node` reached through `controllernode.Node(own)` for group sending | `Controller.Groups()`: `Set` with key set and address policy, `Invoke`, `Write` |
 
 The database migrates itself at the first start (CHANGELOG "Changed"); a
 start whose erase of the former own node fails in the database logs

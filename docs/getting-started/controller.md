@@ -28,7 +28,7 @@ the reference controller's `openStack` builds them:
 
 `Controller.Close` tears the stack down in reverse; the database stays
 the host's. Once `Close` has begun, the controller's methods answer
-closed: `Pair`, `PairDiscovered`, `Discover`, `VendorInfo` and `SetGroupKey` return an
+closed: `Pair`, `PairDiscovered`, `Discover` and `VendorInfo` return an
 error wrapping `ErrConfiguration`, the accessors (`Registry`, `Nodes`,
 `Peers`, `Commissioner`, …) their zero result; `Fabric`, `Clock`, `TCP`,
 `Addr` and `TCPAddr` keep their values, and a second `Close` waits for
@@ -1303,11 +1303,41 @@ describes each.
 
 *Source: `controller/controller.go`, `controller/code.go`, `controller/client/window.go`, `controller/client/interact.go`, `controller/client/label.go`, `controller/commissioner/fabric.go`, `client/interaction/invoke_batch.go`, `controller/facade_test.go`, `controller/links.go`, `controller/diagnostics.go`, `controller/metrics.go`.*
 
+### Groups
+
+The controller sends group messages under its own identity, the fabric's root
+node id. `Controller.Groups()` holds what it needs for that, per group:
+
+```go
+g := c.Groups()
+err := g.Set(ctx, controller.Group{
+	ID:            0x0101,
+	KeySet:        controller.GroupKeySet{GroupKeySetID: 5, EpochKey0: key, EpochStart0: start},
+	AddressPolicy: controller.GroupAddressIANA, // the zero value is the group's own address
+})
+// …
+err = g.Invoke(ctx, 0x0101, onoff.ToggleRequest{}, controller.GroupRequestOptions{})
+```
+
+- `Set` keeps the key set and the address policy in the controller's database,
+  in place of what the group had, and the next request uses both. It writes
+  nothing to a node: the caller writes the same key set to the members and joins
+  them to the group (GroupKeyManagement with Groups, or Groupcast).
+- `AddressPolicy` has to be the members': `GroupAddressIANA` (FF05::FA) for
+  those that joined through Groupcast with the IanaAddr policy,
+  `GroupAddressPerGroup` for all others. With the other one the message leaves
+  and nobody receives it, and no error says so.
+- `Remove` forgets a group, and its key set unless another group names it;
+  `List` is what the controller holds, keys included.
+- `Invoke` and `Write` send once. No member answers a group message, so a nil
+  error means that it left. `ErrGroupNoKey`, `ErrGroupKeyNotStarted`,
+  `ErrGroupInvalidOperation` and `ErrGroupNoInterface` say why it did not.
+
+*Source: `controller/groups.go`, `controller/groups_test.go`.*
+
 ## What is not here yet
 
 BLE on macOS and Windows (ADR 0024 decision 6) is outside the current
-stages. Group messages and OTA images come from the controller's own
-identity (`Controller.Groups`, `Controller.SetGroupKey`, `Config.OTA`); the
-reference controller's `group` and `ota` commands use them.
+stages.
 
 *Source: `controller/ota.go`, `controller/tcp.go`, `controller/advertise.go`, `controller/softwareupdate`, `controller/ota_provider.go`, `controller/groups.go`, `controller/serve.go`, `client/peer/network.go`, `controller/client/complete.go`, `examples/reference-controller/README.md` (The controller's own identity).*

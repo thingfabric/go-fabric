@@ -49,9 +49,6 @@ type (
 	// BDXResponder serves the BDX exchanges peers open, [Controller.BDX]
 	// ([bdx.Responder]).
 	BDXResponder = bdx.Responder
-	// Groups is the controller's group state, [Controller.Groups]
-	// ([groups.Manager]).
-	Groups = groups.Manager
 	// Links is the controller's link operation, [Controller.Links]
 	// ([link.Operator]).
 	Links = link.Operator

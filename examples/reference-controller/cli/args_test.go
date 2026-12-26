@@ -87,6 +87,7 @@ func TestArguments(t *testing.T) {
 		{[]string{"group", "create", "0"}, "group id"},
 		{[]string{"group", "create", "1", "--keyset", "0"}, "--keyset"},
 		{[]string{"group", "create", "1", "--key", "abc"}, "--key"},
+		{[]string{"group", "create", "1", "--address", "x"}, "--address"},
 		{[]string{"group", "create", "1", "--nodes", "x"}, "list entry"},
 		{[]string{"group", "create", "1", "--endpoints", "70000"}, "list entry"},
 		{[]string{"group", "send", "1"}, "usage: group"},
