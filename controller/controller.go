@@ -982,7 +982,6 @@ func (c *Controller) Close(ctx context.Context) error {
 	c.closeOTA(ctx)
 	if c.groups != nil {
 		c.groups.mgr.SetTransport(nil)
-		c.groups = nil
 	}
 	c.closeOTAProvider()
 	if c.armer != nil {
@@ -1233,13 +1232,12 @@ func (c *Controller) UnfinishedDecommissions() []*client.Node {
 // stack is what Close tears down, as a method read it under closeMu
 // while the controller was open.
 type stack struct {
-	mgr    *exchange.Manager
-	reg    *client.Registry
-	peers  *PeerSet
-	com    *Commissioner
-	names  *DiscoveryNames
-	groups *Groups
-	bdx    *BDXResponder
+	mgr   *exchange.Manager
+	reg   *client.Registry
+	peers *PeerSet
+	com   *Commissioner
+	names *DiscoveryNames
+	bdx   *BDXResponder
 }
 
 // open is the stack of an open controller, read under the closed gate;
@@ -1252,7 +1250,7 @@ func (c *Controller) open() (stack, bool) {
 	if c.closed {
 		return stack{}, false
 	}
-	st := stack{mgr: c.mgr, reg: c.reg, peers: c.peers, com: c.com, names: c.names, groups: c.groups}
+	st := stack{mgr: c.mgr, reg: c.reg, peers: c.peers, com: c.com, names: c.names}
 	if c.otaProvider != nil {
 		st.bdx = c.otaProvider.bdx
 	}

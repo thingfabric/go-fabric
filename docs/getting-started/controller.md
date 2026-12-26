@@ -1408,8 +1408,10 @@ err = g.Invoke(ctx, 0x0101, onoff.ToggleRequest{}, controller.GroupRequestOption
   context. A change that has begun is finished, but the database has 10 seconds
   for it and 10 for the clean-up after it. `Set` may
   be called again after an error.
+- `Groups()` is never nil. Once the controller's `Close` has begun, its methods
+  answer `controller.ErrClosed`.
 
-*Source: `controller/groups.go`, `controller/groupgate.go`, `controller/groups_test.go`, `controller/groups_wait_test.go`.*
+*Source: `controller/groups.go`, `controller/groupgate.go`, `controller/groups_test.go`, `controller/groups_wait_test.go`, `controller/groups_closed_test.go`.*
 
 ## What is not here yet
 

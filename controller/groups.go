@@ -162,7 +162,7 @@ var (
 // keys and addresses, kept in the controller's database, and the requests to
 // them. It makes no node a member of a group; that is the caller's, on the
 // nodes. Safe for concurrent use; after [Controller.Close] its methods answer
-// [ErrClosed].
+// [ErrClosed], as does a request or List that Close overtook and that failed.
 //
 // A request never sees half a change. Invoke, Write and List wait for the Set or
 // Remove that runs and for one that waits its turn; Set and Remove wait for the
@@ -187,11 +187,9 @@ const groupChangeTimeout = 10 * time.Second
 // groupStep is one step of a change on the store.
 type groupStep func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error
 
-// Groups is the groups the controller sends to. Nil once Close has begun.
-func (c *Controller) Groups() *Groups {
-	st, _ := c.open()
-	return st.groups
-}
+// Groups is the groups the controller sends to, never nil: once Close has begun,
+// its methods answer [ErrClosed].
+func (c *Controller) Groups() *Groups { return c.groups }
 
 // Set keeps group in the controller's database, in place of what it held for
 // the group before; a key set no group names any more goes. A request that is
@@ -263,6 +261,15 @@ func (g *Groups) List(ctx context.Context) ([]Group, error) {
 		return nil, err
 	}
 	defer release()
+	out, err := g.list(ctx)
+	if err != nil {
+		return nil, g.closedOr(err)
+	}
+	return out, nil
+}
+
+// list reads the groups from the store, under the gate.
+func (g *Groups) list(ctx context.Context) ([]Group, error) {
 	st, fabricIndex := g.c.st, g.c.fabricIndex()
 	mappings, err := st.ListGroupKeyMappings(ctx, fabricIndex)
 	if err != nil {
@@ -315,10 +322,23 @@ func (g *Groups) send(ctx context.Context, id datatype.GroupID, request func(*gr
 	}
 	defer release()
 	s, err := g.mgr.Sender(ctx, g.c.fabricIndex(), id)
-	if err != nil {
-		return err
+	if err == nil {
+		err = request(s)
 	}
-	return request(s)
+	return g.closedOr(err)
+}
+
+// closedOr is err, or ErrClosed for one that came after Close had begun: Close
+// does not wait for a request, and takes the socket and the host its database
+// from under it.
+func (g *Groups) closedOr(err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, ok := g.c.open(); !ok {
+		return ErrClosed
+	}
+	return err
 }
 
 // enter takes the gate for a request, on a controller that is open before the
