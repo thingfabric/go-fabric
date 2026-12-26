@@ -870,7 +870,10 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	fabric is the stated one: one that states 0 goes to a session without a
 //	fabric alone. One that states none goes to every reader. Mirrors #readAllowedEvents
 //	(packages/protocol/src/action/server/EventReadResponse.ts:335-364 at
-//	2fc8945be). The model has no such event; one of a host's own cluster can
+//	2fc8945be) but for a stated null, which reads as 0 here and so reaches a
+//	filtered reader without a fabric; matter.js withholds it from every filtered
+//	reader (:361). It discloses nothing: the event is not fabric-sensitive, and
+//	that reader gets the record without the filter in both. The model has no such event; one of a host's own cluster can
 //	be one ([contract.FabricEvent]).
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
