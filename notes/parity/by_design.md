@@ -4677,7 +4677,9 @@ commissioning's and not the host's, and it returns to the value the server was b
 point matter.js erases (`CommissioningServer.ts:179-202` at `2fc8945be`;
 `node:TestCommissionersCountryCodeLastsWithTheCommissioning`). A node that stops before it is idle
 does so at its next start, by a mark it stores with the commissioning
-(`node:TestCountryCodeGoesWithAStopBeforeIdle`); a code a failed commissioning left on a node
+(`node:TestCountryCodeGoesWithAStopBeforeIdle`); matter.js makes no reset after a restart: its
+`resetPending` is internal state (`CommissioningServer.ts:393` at `2fc8945be`), and a start sets
+`commissioned` from the fabrics alone (`:371-374`). A code a failed commissioning left on a node
 without the mark stays. The NodeLabel stays, as the host may
 have set it (`Node.SetNodeLabel`).
 
@@ -10531,7 +10533,7 @@ matter.js's commissioning flow re-arms the fail-safe on BLE only, on a constant 
 
 ### BD-chip-ColorControl-LoopTimeZero — ColorLoopTime 0 turns the colour loop once a second, as connectedhomeip
 
-matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1294-1305`, `:1301` at `effbe2151`; re-read at the pin lift, the marker holds), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:260-263` at `2fc8945be`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic).
+matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1294-1305`, `:1301` at `2fc8945be`; re-read at the pin lift, the marker holds), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:260-263` at `2fc8945be`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic).
 
 ### BD-chip-ServiceArea-MapMembership — with SupportedMaps non-empty every area's MapID names a supported map, as connectedhomeip
 

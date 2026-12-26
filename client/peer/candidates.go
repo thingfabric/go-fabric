@@ -123,8 +123,8 @@ type candidate struct {
 	// discovery stopped advertising it (retainLocked).
 	retention *retention
 	// notBefore is the earliest start of an address whose deletion let the next
-	// one start (deleteAddressLocked): when the wait it had begun would have
-	// ended. Zero for any other.
+	// one start (deleteAddressLocked), or that was the superseded fallback: when
+	// the wait it had begun would have ended. Zero for any other.
 	notBefore time.Time
 	// fallback is the address, with its host, while it is the one the process
 	// tries for want of a discovered one: at most one is.
