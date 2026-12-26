@@ -567,8 +567,8 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	return elementNext
 }
 
-// endpointMissing reports whether path names an endpoint that is not on
-// the node, whatever else it names.
+// endpointMissing reports whether the node lacks the endpoint of path,
+// whatever else path names.
 func (h *writeHandler) endpointMissing(path ConcreteAttributePath) bool {
 	if !path.HasEndpoint {
 		return false

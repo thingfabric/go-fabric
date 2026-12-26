@@ -868,7 +868,7 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	belongs to a fabric goes to every fabric, and on a fabric-filtered
 //	request (auth.Subject.FabricFiltered) to its own alone; one of no fabric
 //	goes to every reader. Mirrors #readAllowedEvents
-//	(packages/protocol/src/action/server/EventReadResponse.ts:353-364 at
+//	(packages/protocol/src/action/server/EventReadResponse.ts:335-364 at
 //	2fc8945be). The model has no such event; one of a host's own cluster can
 //	be one ([contract.FabricEvent]).
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
