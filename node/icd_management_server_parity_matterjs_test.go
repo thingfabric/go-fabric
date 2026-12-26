@@ -127,13 +127,13 @@ func newOperationalRecorder() *operationalRecorder {
 	return &operationalRecorder{Noop: mdns.NewNoop()}
 }
 
-func (r *operationalRecorder) Publish(ctx context.Context, svc mdns.Service) error {
+func (r *operationalRecorder) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeOperational {
 		r.mu.Lock()
 		r.published = append(r.published, svc)
 		r.mu.Unlock()
 	}
-	return r.Noop.Publish(ctx, svc)
+	return r.Noop.Publish(ctx, svc, event)
 }
 
 func (r *operationalRecorder) count() int {

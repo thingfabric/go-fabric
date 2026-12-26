@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- **Break:** `mdns`: `Advertiser.Publish` takes the event the announcement is for, a `mdns.BroadcastEvent` (`EventStartup`, `EventReconnect`, `EventRetransmit`), which chooses the broadcast schedule. **Migration:** a caller passes `mdns.EventStartup`, which is the former behaviour; a wrapper forwards the event; an advertiser without a schedule ignores it.
 - **Break:** `cluster/core`: `GeneralCommissioningConfig.BasicInformation` is required, the server whose Location SetRegulatoryConfig sets; `NewGeneralCommissioning` fails without it. **Migration:** pass the root's `*BasicInformation`; a host built on `node` has nothing to do.
 - **Break:** `im/subscription`: `State.Ended` is told how the subscription ended, an `End` (`EndForGood`, `EndWithSession`, `EndAtShutdown`, `EndReleased`); it was a bool `terminated`. `End.Terminated` says whether its stored record goes. New: `Manager.BeginShutdown`, before which `CloseSession` and `CloseFabricExcept` end a subscription for good, and `Manager.CloseWithSession`. **Migration:** an own `State` takes the `End` and asks `end.Terminated()`; whoever closes a manager's sessions to stop a node without `bridge.Bridge.Stop` calls `BeginShutdown` first.
 - `cluster/core`: an attribute write whose value is of the wrong Go type, which only a host can make, answers `INVALID_DATA_TYPE` on every server that tells it itself: BridgedDeviceBasicInformation's NodeLabel and NetworkCommissioning's InterfaceEnabled answered `FAILURE`, Identify's IdentifyTime `INVALID_ACTION`. The definition's check of a value (`CONSTRAINT_ERROR`) is unchanged.
@@ -41,6 +42,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` began.
 - `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.
 - `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle. Apple Home ended a pairing once in 2026-05 with the code decoded (`docs/matter-ecosystem-observations.md`); that pairing has not been repeated.
 - `bridge`, `im/subscription`, `node`: a subscription whose session closes while the node runs, by the peer, by the node or by a lost peer, is no longer stored for the re-establishment after a restart, as in matter.js; only the node's stop keeps it. The node opened sessions to controllers that had ended theirs.

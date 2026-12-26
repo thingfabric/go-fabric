@@ -23,7 +23,7 @@ func TestSubtypePTRTTLParity(t *testing.T) {
 	ctx := context.Background()
 	r, w, _ := newWiredResponder(map[int][]string{1: {"192.168.1.10", "fe80::1"}})
 	svc := commissionableFixture(port1)
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	announcement := w.take()

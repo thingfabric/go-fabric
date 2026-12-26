@@ -15,9 +15,11 @@ package bridge
 
 import (
 	"context"
+	"slices"
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -25,15 +27,17 @@ import (
 // records advertise() calls.
 type deviceAdvertiserRecorder struct {
 	*fakeAdvertiser
-	mu    sync.Mutex
-	calls []mdns.Service
+	mu     sync.Mutex
+	calls  []mdns.Service
+	events []mdns.BroadcastEvent // of calls, by index
 }
 
-func (r *deviceAdvertiserRecorder) Publish(ctx context.Context, svc mdns.Service) error {
+func (r *deviceAdvertiserRecorder) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	r.mu.Lock()
 	r.calls = append(r.calls, svc)
+	r.events = append(r.events, event)
 	r.mu.Unlock()
-	return r.fakeAdvertiser.Publish(ctx, svc)
+	return r.fakeAdvertiser.Publish(ctx, svc, event)
 }
 
 // operational is the recorded operational advertisements.
@@ -121,4 +125,43 @@ func TestDeviceAdvertiserIcdAdvertisementProvider(t *testing.T) {
 			t.Fatalf("operational advertisements %d after the refresh, want more than %d for %s", len(ops), before, first.InstanceName)
 		}
 	})
+}
+
+// TestDeviceAdvertiserStartupWithASubscription: an announcement of a fabric
+// whose client holds a subscription goes out once instead of over the full
+// schedule, and none goes out once the stop began. Mirrors matter.js
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:363-391 at 2fc8945be
+// (#advertiseFabric), which matter.js has no test for.
+func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {
+	t.Parallel()
+	b, rec := deviceAdvertiserBridge(t, TCPConfig{})
+	m := subscription.NewManager(subscription.Config{}, nil)
+	b.AttachSubscriptionManager(m)
+	announce := func(what string, want ...mdns.BroadcastEvent) {
+		t.Helper()
+		rec.mu.Lock()
+		rec.events = nil
+		rec.mu.Unlock()
+		if err := b.AnnounceFabric(t.Context(), 1, [8]byte{7: 1}, 1); err != nil {
+			t.Fatal(err)
+		}
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		if !slices.Equal(rec.events, want) {
+			t.Errorf("%s: broadcast events %v, want %v", what, rec.events, want)
+		}
+	}
+	announce("no subscription", mdns.EventStartup)
+	subscribeOn(t, m, 2, 0xC2, 0x20)
+	announce("another fabric's subscription", mdns.EventStartup)
+	sub := subscribeOn(t, m, 1, 0xC1, 0x10)
+	announce("the fabric's subscription", mdns.EventRetransmit)
+	if err := m.Close(sub.ID); err != nil {
+		t.Fatal(err)
+	}
+	announce("the subscription ended", mdns.EventStartup)
+	if err := b.Stop(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	announce("after the stop")
 }

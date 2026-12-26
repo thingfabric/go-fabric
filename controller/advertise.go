@@ -51,7 +51,7 @@ func (c *Controller) advertise(ctx context.Context, a Advertise, adv Advertiser,
 	}
 	_, _ = rand.Read(cfg.InstanceID[:])
 	svc := mdns.BuildCommissionerService(cfg)
-	if err := adv.Publish(ctx, svc); err != nil {
+	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		return fmt.Errorf("controller: commissioner advertisement: %w", err)
 	}
 	c.unadvertise = func(ctx context.Context) error {

@@ -120,7 +120,9 @@ type failingAdvertiser struct{ *mdns.Noop }
 
 var errAdvertiser = errors.New("advertiser refuses")
 
-func (*failingAdvertiser) Publish(context.Context, mdns.Service) error { return errAdvertiser }
+func (*failingAdvertiser) Publish(context.Context, mdns.Service, mdns.BroadcastEvent) error {
+	return errAdvertiser
+}
 
 func (*failingAdvertiser) Withdraw(context.Context, string, string) error { return errAdvertiser }
 

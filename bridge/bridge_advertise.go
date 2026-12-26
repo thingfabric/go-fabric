@@ -50,9 +50,17 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // publish. A publish the advertiser refuses is returned, as
 // [Bridge.AnnounceCommissioning] returns it, and the instance is not
 // recorded; the caller decides whether to log or retry. Without an
-// advertiser nothing is published and the result is nil.
+// advertiser nothing is published and the result is nil, nor once
+// [Bridge.Stop] began.
+//
+// The announcement runs over the full broadcast schedule, and goes out once
+// when a client of the fabric holds a subscription: it is connected, and
+// the one broadcast is for its convenience. Mirrors matter.js
+// DeviceAdvertiser #advertiseFabric (packages/protocol/src/protocol/
+// DeviceAdvertiser.ts:363-391 at 2fc8945be: the return while closing
+// :364-366, "startup" turned into "retransmit" :374-384).
 func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.FabricIndex, compressedFabricID [8]byte, nodeID datatype.NodeID) error {
-	if b.advertiser == nil {
+	if b.advertiser == nil || b.stopBegun.Load() {
 		return nil
 	}
 	pubCtx, cancel := clock.WithTimeout(ctx, b.clk(), b.cfg.AdvertiseTimeout)
@@ -86,7 +94,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 		opCfg.OmitSessionIdleInterval = a.OmitIdleInterval
 	}
 	svc := mdns.BuildOperationalService(opCfg)
-	if err := b.advertiser.Publish(pubCtx, svc); err != nil {
+	if err := b.advertiser.Publish(pubCtx, svc, b.operationalEvent(fabricIndex)); err != nil {
 		return fmt.Errorf("bridge: announce fabric %s: %w", svc.InstanceName, err)
 	}
 	b.setOperationalInstance(fabricIndex, svc.InstanceName)
@@ -100,6 +108,18 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 	b.logger.InfoContext(ctx, "matter.mdns.fabric_published",
 		slog.String("instance", svc.InstanceName))
 	return nil
+}
+
+// operationalEvent is the broadcast event of an announcement of
+// fabricIndex's operational service ([Bridge.AnnounceFabric]).
+func (b *Bridge) operationalEvent(fabricIndex datatype.FabricIndex) mdns.BroadcastEvent {
+	b.mu.RLock()
+	m := b.subscriptionManagerLocked()
+	b.mu.RUnlock()
+	if m != nil && m.CountByFabric()[fabricIndex] > 0 {
+		return mdns.EventRetransmit
+	}
+	return mdns.EventStartup
 }
 
 // WithdrawFabric retracts the operational `_matter._tcp` instance for
@@ -264,7 +284,7 @@ func (b *Bridge) AnnounceCommissioning(ctx context.Context, params Commissioning
 		return fmt.Errorf("matter.mdns.commissioning_publish: %w", err)
 	}
 	svc := mdns.BuildCommissionableService(cfg)
-	if err := b.advertiser.Publish(pubCtx, svc); err != nil {
+	if err := b.advertiser.Publish(pubCtx, svc, mdns.EventStartup); err != nil {
 		b.logger.WarnContext(ctx, "matter.mdns.commissioning_publish_err",
 			slog.String("instance", svc.InstanceName),
 			slog.Any("err", err))

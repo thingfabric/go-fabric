@@ -279,7 +279,7 @@ func (r *Responder) receive(buf []byte, ifIndex int, src *net.UDPAddr) {
 
 // Publish implements [Advertiser]: it installs svc's record set, replacing
 // one with the same instance and service type, and announces it on the
-// broadcast schedule. A re-Publish of an unchanged record set only starts
+// broadcast schedule of event. A re-Publish of an unchanged record set only starts
 // the schedule again when none runs (Advertisement.start); a changed one
 // replaces the registration in place and starts the schedule afresh, whose
 // first publication says goodbye to the records that left and announces
@@ -290,7 +290,7 @@ func (r *Responder) receive(buf []byte, ifIndex int, src *net.UDPAddr) {
 //
 // The advertised addresses are the host's, chosen per interface by the
 // advertise policy; the copy [Responder.Active] returns carries the union.
-func (r *Responder) Publish(_ context.Context, svc Service) error {
+func (r *Responder) Publish(_ context.Context, svc Service, event BroadcastEvent) error {
 	if err := svc.Validate(); err != nil {
 		return err
 	}
@@ -327,7 +327,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	if replacing {
 		if prev.fingerprint == fp {
 			prev.svc = svc
-			r.startLocked(prev, eventStartup)
+			r.startLocked(prev, event)
 			return nil
 		}
 		r.stopLocked(prev)
@@ -344,7 +344,7 @@ func (r *Responder) Publish(_ context.Context, svc Service) error {
 	}
 	r.services.Set(key, e)
 	r.resetLocked()
-	r.startLocked(e, eventStartup)
+	r.startLocked(e, event)
 	return nil
 }
 
@@ -455,7 +455,7 @@ func (r *Responder) ServiceDisconnected(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
 	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
-		r.startLocked(e, eventReconnect)
+		r.startLocked(e, EventReconnect)
 	}
 }
 
@@ -467,7 +467,7 @@ func (r *Responder) ServiceRetransmission(instanceName, serviceType string) {
 	r.mu.Lock()
 	defer r.unlock()
 	if e, ok := r.services.Get(noopKey(instanceName, serviceType)); ok {
-		r.startLocked(e, eventRetransmit)
+		r.startLocked(e, EventRetransmit)
 	}
 }
 

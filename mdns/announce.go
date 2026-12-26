@@ -16,21 +16,22 @@ import (
 // names without probing first (MdnsAdvertisement.ts:180-181 at 2fc8945be),
 // and chip does not probe either; the responder announces at once.
 
-// broadcastEvent is what started a broadcast run, matter.js
+// BroadcastEvent is what started a broadcast run, matter.js
 // Advertiser.BroadcastEvent (packages/protocol/src/advertisement/
 // Advertiser.ts:93 at 2fc8945be).
-type broadcastEvent int
+type BroadcastEvent int
 
 const (
-	// eventStartup is a new or changed publish: the full schedule.
-	eventStartup broadcastEvent = iota
-	// eventReconnect follows the loss of the last session of a peer
+	// EventStartup is a service that became available: the full schedule.
+	EventStartup BroadcastEvent = iota
+	// EventReconnect follows the loss of the last session of a peer
 	// (MdnsAdvertisement.ts:134-136 at 2fc8945be, serviceDisconnected):
 	// the full schedule again.
-	eventReconnect
-	// eventRetransmit follows an MRP retransmission: one broadcast
+	EventReconnect
+	// EventRetransmit follows an MRP retransmission, and a publish while a
+	// client is subscribed to the service's node: one broadcast
 	// (MdnsAdvertiser.ts:237-242 RetransmissionBroadcastSchedule).
-	eventRetransmit
+	EventRetransmit
 )
 
 // defaultBroadcastSchedule is matter.js MdnsAdvertiser.DefaultBroadcastSchedule
@@ -52,9 +53,9 @@ var defaultBroadcastSchedule = clock.RetrySchedule{
 // at 2fc8945be) over its built-in list: the retransmit schedule for a
 // retransmission — the default merged with maximumCount 1 (:109-119,
 // RetrySchedule.Configuration) — and the default for every other event.
-func scheduleFor(event broadcastEvent) clock.RetrySchedule {
+func scheduleFor(event BroadcastEvent) clock.RetrySchedule {
 	s := defaultBroadcastSchedule
-	if event == eventRetransmit {
+	if event == EventRetransmit {
 		s.MaximumCount = 1
 	}
 	return s
@@ -75,7 +76,7 @@ type broadcastRun struct {
 // matter.js Advertisement.start (packages/protocol/src/advertisement/
 // Advertisement.ts:78-91 at 2fc8945be) does not reset a running schedule.
 // The first broadcast goes out now. Caller holds r.mu.
-func (r *Responder) startLocked(e *entry, event broadcastEvent) {
+func (r *Responder) startLocked(e *entry, event BroadcastEvent) {
 	if r.closed || e.run != nil {
 		return
 	}

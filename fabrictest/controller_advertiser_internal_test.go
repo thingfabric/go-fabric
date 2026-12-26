@@ -33,7 +33,7 @@ func TestControllerAdvertiser(t *testing.T) {
 	operational := mdns.Service{InstanceName: strings.ToLower("0102030405060708-0000000000000042"), ServiceType: mdns.ServiceTypeOperational, Port: 5540}
 	commissioner := mdns.Service{InstanceName: "ctrl", ServiceType: mdns.ServiceTypeCommissioner, Port: 5540}
 	for _, svc := range []mdns.Service{operational, commissioner, {InstanceName: "ctrl", ServiceType: mdns.ServiceTypeCommissioner, Port: 5541}} {
-		if err := a.Publish(ctx, svc); err != nil {
+		if err := a.Publish(ctx, svc, mdns.EventStartup); err != nil {
 			t.Fatalf("Publish: %v", err)
 		}
 	}
@@ -73,7 +73,7 @@ func TestControllerAdvertiser(t *testing.T) {
 	// On loopback the controller binds its own socket: the advertiser
 	// answers at [::1] and the port the record publishes.
 	loop := (&Site{}).controllerAdvertiser(2, nil)
-	if err := loop.Publish(ctx, mdns.Service{InstanceName: operational.InstanceName, ServiceType: mdns.ServiceTypeOperational, Port: 49999}); err != nil {
+	if err := loop.Publish(ctx, mdns.Service{InstanceName: operational.InstanceName, ServiceType: mdns.ServiceTypeOperational, Port: 49999}, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	if got := loop.answersOperational(cfid, 0x42); got == nil || !got.IP.Equal(net.IPv6loopback) || got.Port != 49999 {

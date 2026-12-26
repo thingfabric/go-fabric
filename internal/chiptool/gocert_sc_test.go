@@ -206,7 +206,7 @@ func caseSC42() goCertCase {
 				svc := mdns.BuildCommissionableService(cfg)
 				svc.TXT = append(svc.TXT, mdns.TXTRecord{Key: "AB", Value: "12345"})
 				alias = mdns.NewResponder()
-				if err := alias.Publish(th.ctx, svc); err != nil {
+				if err := alias.Publish(th.ctx, svc, mdns.EventStartup); err != nil {
 					return err
 				}
 				var seen, ownSeen bool

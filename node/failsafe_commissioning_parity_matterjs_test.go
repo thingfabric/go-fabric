@@ -63,13 +63,13 @@ type adSpy struct {
 	count int
 }
 
-func (a *adSpy) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *adSpy) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeCommissionable {
 		a.mu.Lock()
 		a.count++
 		a.mu.Unlock()
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 func (a *adSpy) arm() {

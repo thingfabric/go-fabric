@@ -52,7 +52,7 @@ type operationalSpy struct {
 	operational, commissionableAt int
 }
 
-func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service) error {
+func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeOperational {
 		commissionable := false
 		active := s.Active()
@@ -68,7 +68,7 @@ func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service) error {
 		}
 		s.mu.Unlock()
 	}
-	return s.Noop.Publish(ctx, svc)
+	return s.Noop.Publish(ctx, svc, event)
 }
 
 func (s *operationalSpy) counts() (operational, commissionableAt int) {

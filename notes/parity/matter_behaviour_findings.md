@@ -67,26 +67,6 @@ remains:
 
 ## matter.js pin 862ad75f — open items (pin lift 2026-10-18)
 
-What the lift from `0ceb202d` to `862ad75f` showed (`pin-lifts.md`, first
-section): upstream fixes this module lacks. Each closes with the wave that
-ports the matter.js test named, or earlier when a consumer needs it.
-
-Device side:
-
-- **A "startup" advertisement is not turned into "retransmit" when the
-  fabric holds a subscription.** matter.js's `#advertiseFabric` converts a
-  "startup" event into "retransmit" — one broadcast instead of the full
-  schedule — when any session of the fabric holds a subscription, and
-  advertises nothing while the advertiser closes
-  (`DeviceAdvertiser.ts:356-380` at `862ad75f`). `bridge.Bridge.AnnounceFabric`
-  publishes the operational service, and the responder starts the full
-  "startup" schedule on every publish (`mdns/responder.go`, `Publish`);
-  `mdns.Advertiser.Publish` carries no event. Fix: an event on the publish
-  (or a `Publish` variant the bridge calls with "retransmit" when the
-  subscription manager holds a subscription of the fabric), with a parity
-  case for a restart that re-establishes subscriptions (issue #362). Read again at `16a8f6e5`: still true as far as read — `Bridge.AnnounceFabric` publishes, and the responder has the retransmit event (`mdns/responder.go`) but the publish carries none. `DeviceAdvertiser.ts:356-380` was cited at `862ad75f` and not re-read at the pin (unverified).
-Controller side:
-
 Found by the port of `packages/protocol/test` (PR #164,
 2026-10-18). Each closes with the fix named, or with the milestone in
 brackets; the feature-sized ones carry an `until` in the test register.

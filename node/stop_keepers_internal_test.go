@@ -166,13 +166,13 @@ type publishUntilDoneAdvertiser struct {
 	entered chan struct{}
 }
 
-func (a *publishUntilDoneAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *publishUntilDoneAdvertiser) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if a.armed.CompareAndSwap(true, false) {
 		close(a.entered)
 		<-ctx.Done()
 		return ctx.Err()
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 // TestStopEndsAReopenWaitingOnTheLifetime: a reopen after the last

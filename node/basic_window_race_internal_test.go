@@ -216,11 +216,11 @@ type hookAdvertiser struct {
 	publish func()
 }
 
-func (a *hookAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *hookAdvertiser) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeCommissionable && a.publish != nil {
 		a.publish()
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 // TestWindowClosedWhileItsRecordIsPublished: a host that closes the window

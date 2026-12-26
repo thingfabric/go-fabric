@@ -262,7 +262,7 @@ func newFakeAdvertiser() *fakeAdvertiser {
 	return &fakeAdvertiser{items: make(map[string]mdns.Service)}
 }
 
-func (f *fakeAdvertiser) Publish(_ context.Context, svc mdns.Service) error {
+func (f *fakeAdvertiser) Publish(_ context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.items[svc.InstanceName+"|"+svc.ServiceType] = svc

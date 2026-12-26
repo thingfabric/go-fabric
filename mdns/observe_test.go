@@ -51,7 +51,7 @@ func TestResponderObserverReportsAnnouncementsAndQueries(t *testing.T) {
 	o := &observed{}
 	t.Cleanup(r.OnObserve(o.add))
 	svc := operationalFixture(port1)
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * time.Second)
@@ -74,7 +74,7 @@ func TestResponderObserverReportsAnnouncementsAndQueries(t *testing.T) {
 
 	w.setFail(func(*dns.Msg) Reach { return ReachFailed })
 	r.ServiceConnected(svc.InstanceName, svc.ServiceType)
-	if err := r.Publish(context.Background(), operationalFixture(port1+1)); err != nil {
+	if err := r.Publish(context.Background(), operationalFixture(port1+1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * time.Second)
@@ -100,7 +100,7 @@ func TestResponderObserverUnset(t *testing.T) {
 	stop := r.OnObserve(o.add)
 	stop()
 	stop()
-	if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+	if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * time.Second)
@@ -137,7 +137,7 @@ func TestResponderObserversOutsideTheLock(t *testing.T) {
 		mu.Unlock()
 		second.add(e)
 	}))
-	if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+	if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	clk.Advance(2 * time.Second)
@@ -149,7 +149,7 @@ func TestResponderObserversOutsideTheLock(t *testing.T) {
 	if len(order) < 2 || order[0] != "first" || order[1] != "second" {
 		t.Fatalf("order %v, want first then second", order)
 	}
-	if err := r.Publish(context.Background(), operationalFixture(port1+1)); err != nil {
+	if err := r.Publish(context.Background(), operationalFixture(port1+1), EventStartup); err != nil {
 		t.Fatalf("the responder after a panicking observer: %v", err)
 	}
 }
@@ -173,7 +173,7 @@ func TestResponderObserverInterfaceChange(t *testing.T) {
 			t.Cleanup(func() { _ = r.Close() })
 			o := &observed{}
 			t.Cleanup(r.OnObserve(o.add))
-			if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+			if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 				t.Fatal(err)
 			}
 			clk.Advance(2 * time.Second)

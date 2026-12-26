@@ -653,7 +653,7 @@ func TestMdnsGoodbyeScopeAcrossAdvertisements(t *testing.T) {
 	publish := func(t *testing.T, r *Responder, svcs ...Service) {
 		t.Helper()
 		for _, svc := range svcs {
-			if err := r.Publish(ctx, svc); err != nil {
+			if err := r.Publish(ctx, svc, EventStartup); err != nil {
 				t.Fatal(err)
 			}
 		}

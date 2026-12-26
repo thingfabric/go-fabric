@@ -17,9 +17,9 @@ type wrappedAdvertiser struct {
 	published int
 }
 
-func (w *wrappedAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+func (w *wrappedAdvertiser) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	w.published++
-	return w.Advertiser.Publish(ctx, svc)
+	return w.Advertiser.Publish(ctx, svc, event)
 }
 
 // TestIsEnabled (issue #119): the Responder publishes, Noop does not, a

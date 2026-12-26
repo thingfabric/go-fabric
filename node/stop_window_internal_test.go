@@ -61,13 +61,13 @@ type publishRecorder struct {
 	published []error // each commissionable publish's ctx.Err()
 }
 
-func (a *publishRecorder) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *publishRecorder) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeCommissionable {
 		a.mu.Lock()
 		a.published = append(a.published, ctx.Err())
 		a.mu.Unlock()
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 func (a *publishRecorder) count() int {

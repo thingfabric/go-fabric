@@ -270,7 +270,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 	t.Run("publishes an address the interface gained after its details were read", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {"192.168.200.1"}})
-		if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+		if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 			t.Fatal(err)
 		}
 		w.take()

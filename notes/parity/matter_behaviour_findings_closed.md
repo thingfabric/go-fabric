@@ -1583,3 +1583,17 @@ Moved here from the open register; text verbatim, the closing note appended.
 
 - **F-effbe2151-2: OTA requestor: a rejected HTTPS fetch ends the download without a DownloadError event.** The state is Downloading by then and returns to Idle with reason Failure, but no DownloadError is emitted (the `otaFetchRejected` branch of `cluster/core/ota_requestor_query.go`), as matter.js rethrows the error to the query's handler (`OtaSoftwareUpdateRequestorServer.ts:934`, `:641-646` at `2fc8945be`). Core §11.20.7.7 asks for the event on an error during a download. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it. Found in the certification wave.
   **Closed at 2fc8945be:** parity, recorded in `by_design.md` BD-Matter-OTARequestor-HTTPS: matter.js's rejected `fetch` passes the DownloadError emission too (`OtaSoftwareUpdateRequestorServer.ts:934-938`, `:1033`), and no certification case fetches over HTTPS.
+
+- **A "startup" advertisement is not turned into "retransmit" when the
+  fabric holds a subscription.** matter.js's `#advertiseFabric` converts a
+  "startup" event into "retransmit" — one broadcast instead of the full
+  schedule — when any session of the fabric holds a subscription, and
+  advertises nothing while the advertiser closes
+  (`DeviceAdvertiser.ts:356-380` at `862ad75f`). `bridge.Bridge.AnnounceFabric`
+  publishes the operational service, and the responder starts the full
+  "startup" schedule on every publish (`mdns/responder.go`, `Publish`);
+  `mdns.Advertiser.Publish` carries no event. Fix: an event on the publish
+  (or a `Publish` variant the bridge calls with "retransmit" when the
+  subscription manager holds a subscription of the fabric), with a parity
+  case for a restart that re-establishes subscriptions (issue #362). Read again at `16a8f6e5`: still true as far as read — `Bridge.AnnounceFabric` publishes, and the responder has the retransmit event (`mdns/responder.go`) but the publish carries none. `DeviceAdvertiser.ts:356-380` was cited at `862ad75f` and not re-read at the pin (unverified).
+  **Closed at 2fc8945be:** `mdns.Advertiser.Publish` names its event, and `Bridge.AnnounceFabric` passes the retransmission's for a fabric with a subscription and publishes nothing once the stop began, as `DeviceAdvertiser.ts:363-391`. Pinned by `bridge:TestDeviceAdvertiserStartupWithASubscription`, `bridge:TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne` and `mdns:TestResponder_BroadcastSchedule`.

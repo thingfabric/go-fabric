@@ -35,7 +35,7 @@ func newHostFixture(t *testing.T) (*Responder, *fakeWire, *fakeClock, Service) {
 	t.Helper()
 	r, w, clk := newWiredResponder(hostLinks)
 	svc := operationalFixture(port1)
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	r.ServiceConnected(svc.InstanceName, svc.ServiceType)

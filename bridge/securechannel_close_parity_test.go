@@ -630,7 +630,7 @@ func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventA
 	t.Cleanup(func() { _ = b.Stop(context.Background()) })
 	b.AnnounceFabric(ctx, 1, [8]byte{0x01}, 0x11)
 	b.AnnounceFabric(ctx, 2, [8]byte{0x02}, 0x22)
-	if err := adv.Publish(ctx, mdns.Service{InstanceName: "co", ServiceType: mdns.ServiceTypeCommissionable, HostName: "h", Port: 5540}); err != nil {
+	if err := adv.Publish(ctx, mdns.Service{InstanceName: "co", ServiceType: mdns.ServiceTypeCommissionable, HostName: "h", Port: 5540}, mdns.EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	op1, _ = b.operationalInstanceFor(1)

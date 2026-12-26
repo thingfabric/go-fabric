@@ -369,7 +369,7 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
 	svc := mdns.BuildOperationalService(opCfg)
-	if err := adv.Publish(ctx, svc); err != nil {
+	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		return fmt.Errorf("controller: operational advertisement: %w", err)
 	}
 	c.served.withdraw = func(ctx context.Context) error {
