@@ -1,6 +1,6 @@
 # UC-02: The OTA requestor reaches Idle sooner than the 300 s TC-SU-2.2 asserts
 
-**Target:** matter.js / connectedhomeip test case. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`; connectedhomeip `043d5633` (harness pin) and HEAD `9a881e527`. Back to the [register](README.md).
+**Target:** matter.js / connectedhomeip test case. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`; connectedhomeip `043d5633` (harness pin) and HEAD `9a881e527`. Back to the [register](README.md).
 
 matter.js
 gives up after three attempts

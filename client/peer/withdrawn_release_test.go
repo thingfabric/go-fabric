@@ -92,6 +92,13 @@ func inFlight(p *Peer) int {
 	return c.candidates.attempts.Len()
 }
 
+// attemptNo is the number of the process's latest attempt.
+func attemptNo(c *connection) int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.addrsAttempted
+}
+
 // TestWithdrawnAttemptReleasesTheStagger: the wait for the next address is
 // counted from the latest start and ends when the address of that attempt is
 // deleted; the address itself waits it out before it starts again, and an
@@ -173,6 +180,32 @@ func TestWithdrawnAttemptReleasesTheStagger(t *testing.T) {
 			r.wantStarts(p, addr1, 0)
 			r.advance(stagger - 20*time.Second)
 			r.wantStarts(p, addr1, 0, stagger)
+		},
+		"a flapping address that cannot be sent to": func(t *testing.T) {
+			t.Helper()
+			r := newRig507(t)
+			p, _ := r.set.For(testAddr)
+			r.udp.failFor.Store(&sendFailure{to: addr1, err: socketError(syscall.ENOBUFS)})
+			r.discover(p, "fd00::1")
+			r.connect(p)
+			first := attemptNo(process(p))
+			for range 4 {
+				r.withdraw(p, "fd00::1")
+				r.advance(time.Second)
+				r.discover(p, "fd00::1")
+				r.advance(time.Second)
+			}
+			if n := attemptNo(process(p)); n != first {
+				t.Errorf("%d attempts began within the first one's wait, want none", n-first)
+			}
+			r.advance(stagger - 8*time.Second - time.Millisecond)
+			if n := attemptNo(process(p)); n != first {
+				t.Errorf("%d attempts began before the wait was over, want none", n-first)
+			}
+			r.advance(time.Millisecond)
+			if n := attemptNo(process(p)); n != first+1 {
+				t.Errorf("%d attempts began once the wait was over, want one", n-first)
+			}
 		},
 		"all withdrawn at once": func(t *testing.T) {
 			t.Helper()

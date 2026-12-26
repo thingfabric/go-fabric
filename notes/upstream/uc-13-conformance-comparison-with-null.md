@@ -1,6 +1,6 @@
 # UC-13: A conformance comparison with `null` never conforms
 
-**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `2fc8945be`. Back to the [register](README.md).
+**Target:** matter.js. **Read at:** matter.js `e988e922b` (HEAD 2026-12-21) and the module pin `effbe2151`. Back to the [register](README.md).
 
 matter.js
 `packages/node/src/behavior/state/validation/conformance-util.ts:198-206`

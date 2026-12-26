@@ -539,7 +539,7 @@ func (c *connection) initiateAttemptLocked(t target) {
 	ctx, cancel := context.WithCancel(c.ctx)
 	c.lastAttemptAt = c.p.set.clock.Now()
 	c.addrsAttempted++
-	att := &attempt{addr: t.addr, tcp: t.tcp, addrNo: c.addrsAttempted, ctx: ctx, cancel: cancel}
+	att := &attempt{addr: t.addr, tcp: t.tcp, addrNo: c.addrsAttempted, startedAt: c.lastAttemptAt, ctx: ctx, cancel: cancel}
 	if fb := c.candidates.fallback(); fb != nil && fb.AddrPort() != key.ap {
 		// A retained fallback is not deleted: its attempt goes on beside
 		// this one (retainLocked).
@@ -567,9 +567,9 @@ func (c *connection) initiateAttemptLocked(t target) {
 //
 // When the latest attempt ends with it, the wait for the next address does too:
 // DelayBeforeNextAddress is a pause behind an attempt that may still succeed, and
-// this one is gone. The address keeps the wait for itself, so that one that
-// comes and goes is sent no more often than before
-// (BD-Matter-PeerAttemptFailAdvance).
+// this one is gone. The address keeps the wait for itself, also when its attempt
+// had failed and ended the wait before, so that one that comes and goes is sent
+// no more often than before (BD-Matter-PeerAttemptFailAdvance).
 func (c *connection) deleteAddressLocked(a discovery.Address, why string, force bool) {
 	ap := a.AddrPort()
 	if c.keptAsFallbackLocked(a, force) {
@@ -578,7 +578,7 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 		return
 	}
 	c.unretainLocked(ap)
-	latest := false
+	var latest *attempt
 	for _, v := range variants(ap) {
 		att, ok := c.candidates.attempts.Delete(v)
 		if !ok {
@@ -586,12 +586,16 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 		}
 		c.p.log.Debug("matter.controller.peer.attempt_aborted", slog.String("address", a.String()), slog.Bool("tcp", v.tcp), slog.String("reason", why))
 		att.cancel()
-		latest = latest || att.addrNo == c.addrsAttempted
+		if att.addrNo == c.addrsAttempted {
+			latest = att
+		}
 	}
-	if latest && !c.lastAttemptAt.IsZero() {
-		c.candidates.returnAt(ap, c.lastAttemptAt.Add(c.timing.DelayBeforeNextAddress), c.p.set.clock.Now())
-		c.lastAttemptAt = time.Time{}
-		c.signal()
+	if latest != nil {
+		c.candidates.returnAt(ap, latest.startedAt.Add(c.timing.DelayBeforeNextAddress), c.p.set.clock.Now())
+		if !c.lastAttemptAt.IsZero() {
+			c.lastAttemptAt = time.Time{}
+			c.signal()
+		}
 	}
 	if c.candidates.unqueue(ap) {
 		c.signal()

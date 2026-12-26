@@ -43,8 +43,11 @@ type attempt struct {
 	addr   discovery.Address
 	tcp    bool
 	addrNo int
-	ctx    context.Context
-	cancel context.CancelFunc
+	// startedAt is when the attempt began; the wait for the next address counts
+	// from it (connection.lastAttemptAt), and so does the address's own.
+	startedAt time.Time
+	ctx       context.Context
+	cancel    context.CancelFunc
 	// exchange is the CASE exchange of the current try, which the kick
 	// reads.
 	exchange atomic.Pointer[exchange.Exchange]
