@@ -723,7 +723,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 		}
 		s, ok := value.(string)
 		if !ok {
-			return false, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
+			return false, wrongWrittenType("NodeLabel", "string", value)
 		}
 		return b.commitLabel(ctx, attrID, s)
 	case basicInfoAttrLocation:
@@ -732,7 +732,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 		}
 		s, ok := value.(string)
 		if !ok {
-			return false, fmt.Errorf("core: Location write expected string, got %T", value)
+			return false, wrongWrittenType("Location", "string", value)
 		}
 		return b.commitLabel(ctx, attrID, s)
 	}

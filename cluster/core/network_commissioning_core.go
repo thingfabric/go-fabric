@@ -261,7 +261,7 @@ func (c *netcommCore) writtenInterfaceEnabled(attrID datatype.AttributeID, value
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return false, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return false, wrongWrittenType("InterfaceEnabled", "bool", value)
 	}
 	return v, nil
 }

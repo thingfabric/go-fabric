@@ -179,8 +179,8 @@ func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
-	if specserver.StatusOf(err) != contract.StatusFailure {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 

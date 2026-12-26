@@ -273,8 +273,8 @@ func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, "yes")
-	if specserver.StatusOf(err) != contract.StatusFailure {
-		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 

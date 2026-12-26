@@ -495,7 +495,7 @@ func (b *BridgedDeviceBasicInformation) MatterWrite(ctx context.Context, attrID 
 	}
 	s, ok := value.(string)
 	if !ok {
-		return nil, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
+		return nil, wrongWrittenType("NodeLabel", "string", value)
 	}
 	// NodeLabel is BasicInformation's by reference
 	// (bridged-device-basic-information.element.ts:30 at 2fc8945be), "max

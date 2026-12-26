@@ -463,6 +463,9 @@ func (i *Identify) writeChanged(ctx context.Context, attrID datatype.AttributeID
 		return false, err
 	}
 	t, err := coerceUint16(value)
+	if errors.Is(err, errIdentifyTimeType) {
+		return false, wrongWrittenType("IdentifyTime", "uint16", value)
+	}
 	if err != nil {
 		return false, fmt.Errorf("core: Identify.IdentifyTime: %w", err)
 	}
@@ -825,9 +828,8 @@ const identifyFieldIdentifyTime uint8 = 0
 // tag-keyed map of the generic salvage path (cluster/wire
 // DecodeGenericTagMap) with IdentifyTime under tag 0 and a bare uint64 /
 // uint32 / uint16 are what a host that decoded the payload itself hands
-// over. nil is 0, the spec's "clear identify"; a value out of range or of
-// another type is refused with the status below, for the attribute write
-// and the Identify command alike.
+// over. nil is 0, the spec's "clear identify"; a value out of range is refused
+// with ConstraintError, one of another type with [errIdentifyTimeType].
 func coerceUint16(v any) (uint16, error) {
 	switch x := v.(type) {
 	case identifydef.IdentifyRequest:
@@ -862,11 +864,15 @@ func coerceUint16(v any) (uint16, error) {
 	case nil:
 		return 0, nil
 	}
-	// A value of another type is a datatype mismatch: InvalidAction, as
-	// matter.js's ValidationDatatypeMismatchError answers it
-	// (packages/types/src/common/ValidationError.ts:35-38 at 2fc8945be).
-	return 0, spec.Errorf(contract.StatusInvalidAction, "core: unsupported IdentifyTime type %T", v)
+	return 0, fmt.Errorf("%w: %T", errIdentifyTimeType, v)
 }
+
+// errIdentifyTimeType is [coerceUint16]'s refusal of a value of another type, a
+// datatype mismatch: InvalidAction for the command, as matter.js's
+// ValidationDatatypeMismatchError answers it
+// (packages/types/src/common/ValidationError.ts:35-38 at 2fc8945be); a write of
+// the attribute answers [wrongWrittenType].
+var errIdentifyTimeType error = spec.Errorf(contract.StatusInvalidAction, "core: unsupported IdentifyTime type")
 
 // boundUint16 refuses a value above the uint16 range with ConstraintError
 // instead of masking it into a different, valid IdentifyTime. Mirrors

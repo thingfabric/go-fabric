@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/thread"
@@ -123,6 +124,17 @@ func newThreadNC(t *testing.T, br *simBorderRouter, armed *bool, crumbs *[]uint6
 	}
 	n.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 0, *armed }, func(v uint64) { *crumbs = append(*crumbs, v) })
 	return n
+}
+
+// TestThreadInterfaceEnabledOfTheWrongType: a value of another Go type is
+// INVALID_DATA_TYPE, as on the Ethernet server.
+func TestThreadInterfaceEnabledOfTheWrongType(t *testing.T) {
+	t.Parallel()
+	armed := false
+	n := newThreadNC(t, &simBorderRouter{}, &armed, &[]uint64{})
+	if _, err := n.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), netcommAttrInterfaceEnabled, "yes"); specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Errorf("status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
+	}
 }
 
 func networksOf(t *testing.T, n *ThreadNetworkCommissioning) spec.List[netcommdef.NetworkInfoStruct] {

@@ -19,11 +19,12 @@ import (
 
 // TestParityMatterJS_IdentifyTimeBounds: an IdentifyTime write above
 // 65535 or below 0 is refused with CONSTRAINT_ERROR and leaves the
-// attribute as it was; a value of another type is INVALID_ACTION —
-// matter.js validate and validateBoundaries
-// (packages/types/src/tlv/TlvNumber.ts:145-156) with the statuses of
-// ValidationError and ValidationDatatypeMismatchError
-// (packages/types/src/common/ValidationError.ts:16-39) at 2fc8945be.
+// attribute as it was — matter.js validateBoundaries
+// (packages/types/src/tlv/TlvNumber.ts:145-156) with the status of
+// ValidationError (packages/types/src/common/ValidationError.ts:16-27); a value
+// of another type, which only a host can write, is INVALID_DATA_TYPE, the
+// status of the DatatypeError of its state validation
+// (packages/protocol/src/action/errors.ts:55-72), all at 2fc8945be.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -37,7 +38,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 		{uint32(65536), contract.StatusConstraintError},
 		{int64(-1), contract.StatusConstraintError},
 		{int(1 << 20), contract.StatusConstraintError},
-		{"bad", contract.StatusInvalidAction},
+		{"bad", contract.StatusInvalidDataType},
 	} {
 		_, err := id.MatterWrite(ctx, 0x0000, c.value)
 		if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != c.want {
@@ -53,8 +54,8 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 }
 
 // TestParityMatterJS_IdentifyCommandTimeBounds: the Identify command
-// refuses the IdentifyTime values the attribute write refuses, with the
-// same status, and leaves a running identify alone; coercing them to 0
+// refuses the IdentifyTime values the attribute write refuses, one out of range
+// with the same status and one of another type with INVALID_ACTION, and leaves a running identify alone; coercing them to 0
 // would stop it and answer success.
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()

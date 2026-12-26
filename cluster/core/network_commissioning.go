@@ -184,7 +184,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return false, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return false, wrongWrittenType("InterfaceEnabled", "bool", value)
 	}
 	n.mu.Lock()
 	changed := n.interfaceEnabled != v

@@ -205,8 +205,8 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "bad")
-	if specserver.StatusOf(err) != contract.StatusInvalidAction {
-		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidAction)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 

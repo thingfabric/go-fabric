@@ -71,3 +71,12 @@ func refusedWrite(sentinel, status error) error {
 	}
 	return spec.Errorf(code, "%w: %w", sentinel, status)
 }
+
+// wrongWrittenType is the refusal of an attribute write whose value is of
+// another Go type than the attribute's: INVALID_DATA_TYPE for the path, the status
+// of the DatatypeError matter.js's state validation throws
+// (packages/protocol/src/action/errors.ts:55-72 at 2fc8945be). Only a host can
+// write one: a controller's value of another TLV type does not reach the server.
+func wrongWrittenType(attribute, want string, value any) error {
+	return spec.Errorf(contract.StatusInvalidDataType, "core: %s write expected %s, got %T", attribute, want, value)
+}
