@@ -294,7 +294,7 @@
   },
   {
     "file": "client/interaction/report.go",
-    "line": 89,
+    "line": 93,
     "citation": "ClientSubscriptionHandler.ts:89",
     "resolved": "packages/protocol/src/action/client/subscription/ClientSubscriptionHandler.ts",
     "identifier": "reportStarted",
@@ -785,7 +785,7 @@
   },
   {
     "file": "controller/client/structure.go",
-    "line": 815,
+    "line": 818,
     "citation": "ClientStructure.ts:1241-1266",
     "resolved": "packages/node/src/node/client/ClientStructure.ts",
     "at": "2fc8945be",
@@ -815,7 +815,7 @@
   },
   {
     "file": "controller/dcl/crl.go",
-    "line": 71,
+    "line": 69,
     "citation": "DclCertificateService.ts:302-306",
     "resolved": "packages/protocol/src/dcl/DclCertificateService.ts",
     "identifier": "parseCrl",

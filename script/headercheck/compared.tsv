@@ -206,6 +206,7 @@ cluster/core/vid_verification.go	connectedhomeip	src/app/clusters/operational-cr
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	111-157, 120-135, 185-190, 487-504, 518-614, 585-591, 607-613	mirrors behaviour	the order and the outcomes of the steps
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	162-200, 202-214, 289-292	portion	the statements of the lines
 cluster/cover/windowcovering_server.go	matter.js	support/chip-testing/src/cluster/TestWindowCoveringServer.ts	20-25, 40-88, 98-135	portion	the statements of the lines
+cluster/custom/unittesting/unittesting.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	23-33, 35-61, 83-106	portion	the declaration of the UnitTesting cluster: SimpleEnum, SimpleStruct without field 8 and with f as uint8, the four attributes chosen (Go :42-51, :98-139)
 cluster/energy/commoditymetering.go	connectedhomeip	src/app/clusters/commodity-metering-server/CommodityMeteringCluster.cpp	218-231, 233-252	mirrors behaviour	the order and the outcomes of the steps
 cluster/energy/commoditymetering.go	connectedhomeip	src/app/clusters/commodity-metering-server/CommodityMeteringCluster.cpp	35-36, 132-139, 173-200	portion	the statements of the lines
 cluster/energy/commodityprice.go	connectedhomeip	src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp	54-70, 73-83, 91-112, 116-137, 337-349, 351-379, 381-389, 391-408, 439-455	portion	the statements of the lines
@@ -455,7 +456,7 @@ examples/reference-bridge/media.go	connectedhomeip	examples/tv-app/tv-common/clu
 examples/reference-bridge/media.go	connectedhomeip	src/app/clusters/application-launcher-server/CodegenIntegration.cpp	256-274, 350-370, 439-456	portion	the statements of the lines
 examples/reference-bridge/messages.go	connectedhomeip	examples/tv-app/tv-common/clusters/messages/MessagesManager.cpp	207-249, 348-357, 401-415	mirrors behaviour	the order and the outcomes of the steps
 examples/reference-bridge/ota.go	matter.js	support/chip-testing/src/OtaRequestorTestInstance.ts	113-124	portion	the statements of the lines
-examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	23-33, 35-61, 70, 83-106	portion	the declaration of the UnitTesting cluster: SimpleEnum, SimpleStruct without field 8 and with f as uint8, the four attributes chosen, their initial state, the entry constant and the four entries (Go :43, :49-58, :97-139, :148-164)
+examples/reference-bridge/unit_testing.go	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	70, 91-106	portion	the initial state of the UnitTesting server: the entry constant, the zero values of the struct and the four entries (Go :35, :44-62)
 fabrictest/controller.go	matter.js	packages/node/src/testing/mock-site.ts	112-129, 144-150, 156-177, 244-254	portion	the statements of the lines
 fabrictest/device.go	matter.js	packages/node/src/testing/mock-site.ts	182-207	mirrors behaviour	the order and the outcomes of the steps
 fabrictest/device.go	matter.js	packages/node/src/testing/mock-site.ts	59-107, 134-139, 212-220	portion	the statements of the lines
@@ -522,6 +523,7 @@ internal/der/der.go	matter.js	packages/general/src/codec/DerCodec.ts	167-172, 42
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts	91-95, 142-156, 181-215, 251-254	portion	the statements of the lines
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	652-804, 668-736	mirrors behaviour	the order and the outcomes of the steps
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	513-533	portion	the statements of the lines
+internal/revocation/names.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	243-279	portion	the string tags and the comparison of two names (Go :29-87)
 mdns/answer.go	matter.js	packages/general/src/net/dns-sd/MdnsSocket.ts	187-247	portion	the statements of the lines
 mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	254-269, 329-398, 700-706, 714-721, 771-787, 911-916, 920-922, 924-932, 945-977	portion	the statements of the lines
 mdns/answer.go	matter.js	packages/protocol/src/mdns/MdnsServer.ts	496-508, 516-558, 523, 548-550	portion	the statements of the lines

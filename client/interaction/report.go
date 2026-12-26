@@ -31,7 +31,7 @@ type AttributeData struct {
 	// conforming node always states one (Core §8.9.2.8). A value without one
 	// can back neither a conditional write nor a DataVersionFilter. Each
 	// AttributeData has its own. matter.js reads an absent version as 0
-	// (InputChunk.ts:318-319 at 2fc8945be).
+	// (dataVersion, InputChunk.ts:318-319 at 2fc8945be).
 	DataVersion *datatype.DataVersion
 	// Value is the value as a node tree; a list reassembled from its chunks.
 	Value spec.Node

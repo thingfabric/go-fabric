@@ -227,7 +227,8 @@ func (t *TrustStore) CDSigner(ctx context.Context, skid []byte) (*ecdsa.PublicKe
 // IsRevoked implements [PAAStore]: revoked when an installed set or a layer
 // says so ([Layered.IsRevoked]). The installed sets answer first, so a lookup
 // that fails hides none of them, as matter.js asks them before its ledger
-// (packages/protocol/src/dcl/DclCertificateService.ts:807-813 at 2fc8945be).
+// (matchRevocation, packages/protocol/src/dcl/DclCertificateService.ts:807-813
+// at 2fc8945be).
 func (t *TrustStore) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	if t.revoked.Lists(akid, serial, issuer) {
 		return true, nil

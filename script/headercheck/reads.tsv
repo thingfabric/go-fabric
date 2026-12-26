@@ -668,6 +668,7 @@ cluster/cover/windowcovering_server.go	e0f09a998fca	mirrors behaviour	matter.js	
 cluster/cover/windowcovering_typed.go	6d4c099eae6e	mirrors behaviour	matter.js	packages/node/src/behavior/Transitions.ts	whole	-
 cluster/cover/windowcovering_unknown_position_parity_matterjs_test.go	df4788f332da	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	passages	-
 cluster/cover/write_commit_test.go	5e7efbdf4bd9	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
+cluster/custom/unittesting/unittesting.go	7bb3782075e4	parallel structure	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	whole	-
 cluster/doc.go	147a5053d850	own	-	-	whole	-
 cluster/energy/clone_test.go	70dc53ceac0c	own	-	-	whole	-
 cluster/energy/cluster_behavior_parity_matterjs_test.go	e85013c868c6	ported test	matter.js	packages/node/test/behavior/cluster/ClusterBehaviorTest.ts	passages	-
@@ -1606,7 +1607,7 @@ examples/reference-bridge/tls.go	deb7defb1dbc	mirrors behaviour	connectedhomeip	
 examples/reference-bridge/tls_keys_test.go	af61799aec16	own	-	-	whole	-
 examples/reference-bridge/tracing.go	74a40a63d6cb	own	-	-	whole	-
 examples/reference-bridge/tracing_test.go	2b6bcfd2132a	own	-	-	whole	-
-examples/reference-bridge/unit_testing.go	1af21acb1e1e	parallel structure	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	passages	-
+examples/reference-bridge/unit_testing.go	2722f4bf6f9b	parallel structure	matter.js	support/chip-testing/src/cert/unit-testing-cluster.ts	passages	-
 examples/reference-bridge/wifi.go	36afe6b04340	mirrors behaviour	connectedhomeip	examples/all-clusters-app/all-clusters-common/src/wifi-diagnostics-stub.cpp	whole	-
 examples/reference-bridge/wifisim.go	03299fbec28c	own	-	-	whole	-
 examples/reference-controller/cli/bind.go	ee70d3ce13b7	own	-	-	whole	-
@@ -1878,6 +1879,7 @@ internal/portbind/taken_windows.go	f210f92fcb7a	mirrors behaviour	matter.js	pack
 internal/reportchunk/invoke.go	bca8f000c9a6	mirrors behaviour	connectedhomeip	src/app/CommandHandlerImpl.cpp	whole	-
 internal/reportchunk/member_size_internal_test.go	4af17ecd1c07	own	-	-	whole	-
 internal/reportchunk/reportchunk.go	94a7e43c96ae	mirrors behaviour	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	whole	-
+internal/revocation/revocation.go	ec6550037a5b	parallel structure	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	passages	-
 internal/sealseam/sealseam.go	0fddf0206ab2	own	-	-	whole	-
 internal/serialqueue/queue.go	08e58c574466	own	-	-	whole	-
 internal/serverlife/serverlife.go	60952ddb169c	own	-	-	whole	-

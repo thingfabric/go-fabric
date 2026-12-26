@@ -1,8 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Structure: parallel to packages/protocol/src/dcl/DclCertificateService.ts (matter.js) — pin lifts are followed function by function.
-
 package revocation
 
 import (
@@ -15,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/der"
 )
 
-// DER tags as DerCodec reports them (DerCodec.ts:18-45).
+// DER tags as DerCodec reports them (DerType, DerCodec.ts:18-45).
 const (
 	tagBitString       = 0x03
 	tagUTF8String      = 0x0c
@@ -89,7 +87,7 @@ func canonicalName(name []byte) ([]string, error) {
 }
 
 // content is a node's content without a BIT STRING's unused-bits octet
-// (DerCodec.ts:467-470).
+// (#decodeRec, DerCodec.ts:465-470).
 func content(n der.Node) []byte {
 	if n.Tag == tagBitString && len(n.Bytes) > 0 {
 		return n.Bytes[1:]

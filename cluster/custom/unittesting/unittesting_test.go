@@ -45,8 +45,9 @@ func TestRegisteredByTheHost(t *testing.T) {
 // its id with the four writable attributes a controller's certification cases
 // use.
 //
-// Mirrors matterjs-server packages/custom-clusters/test/UnitTestingClusterTest.ts:11-25
-// at 0bd06f22.
+// Mirrors "registers the writable attributes the controller certification suite
+// uses" (matterjs-server packages/custom-clusters/test/UnitTestingClusterTest.ts:12-25
+// at 0bd06f22).
 func TestUnitTestingClusterParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	def := spec.Lookup(0xFFF1FC05)
