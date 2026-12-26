@@ -1490,3 +1490,14 @@ Moved here from the open register; text verbatim, the closing note appended.
   `setUserLocked` denies as matter.js does (`authorizeUserLocked`) but
   logs nothing.
   **Closed at 2fc8945be:** `warnIfExpiryUnbounded` in `cluster/lock/users.go` warns at the three places of `DoorLockServer.ts:291`, `:328`, `:480`. Pinned by `cluster/lock:TestExpiringUserWithoutTimeoutWarnsParityMatterJS`.
+
+- **The materialised Switch server runs on the system clock.**
+  `contract.MeasurementContext` carries `EndpointID` only
+  (`contract/matter.go:332-338`), so the MomentarySwitch materialiser
+  (`cluster/measurement/materializers.go` `switchConfig`) builds
+  `cluster/switch` on `clock.System` even under `fabrictest`; matter.js's
+  behaviors take `Time` from the node's environment. A bridged button's
+  long-press and multi-press timers cannot be driven by a fake clock in an
+  in-process test. Fix: the context carries the node's clock (an additive
+  field).
+  **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`.

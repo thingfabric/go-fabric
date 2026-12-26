@@ -41,6 +41,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.
 - `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle. Apple Home ended a pairing once in 2026-05 with the code decoded (`docs/matter-ecosystem-observations.md`); that pairing has not been repeated.
 - `bridge`, `im/subscription`, `node`: a subscription whose session closes while the node runs, by the peer, by the node or by a lost peer, is no longer stored for the re-establishment after a restart, as in matter.js; only the node's stop keeps it. The node opened sessions to controllers that had ended theirs.
 - `secure/sigma`: a CASE peer whose Sigma2 or Sigma3 carries an ICAC of no bytes is refused, as in matter.js. The field was read as absent and left out of the data the peer's signature is checked over.

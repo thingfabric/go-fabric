@@ -371,6 +371,15 @@ func (s *Server) RawPosition() uint8 {
 	return s.rawPosition
 }
 
+// SetClock sets the clock of the timers armed from now on, [Config].Clock
+// for a server someone else built: the assembler hands the node's clock to
+// the server a measurement materialises. nil is [clock.System].
+func (s *Server) SetClock(c clock.Clock) {
+	s.mu.Lock()
+	s.clock = clock.Or(c)
+	s.mu.Unlock()
+}
+
 // SetDebounceDelay sets the debounce delay of [Server.SetRawPosition]; 0
 // decides a raw position at once (matter.js state.debounceDelay,
 // SwitchServer.ts:462).

@@ -163,7 +163,7 @@ var hostCases = map[uint32]hostCase{
 	uint32(h_level.ClusterID): {kit: kitOf[*levelcontrol.Server](), covered: []string{"SetScenes"}},
 	// Binding: Persist is the node's wiring.
 	uint32(h_binding.ClusterID): {kit: kitOf[*core.Binding](), host: hostOf[h_binding.Host](wrapseam.Wrap[h_binding.Server, *h_binding.Server]), covered: []string{"Persist", "SetFabricSource"}},
-	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](wrapseam.Wrap[h_switch.Server, *h_switch.Server]), covered: []string{"CurrentPosition", "Endpoint"}},
+	uint32(h_switch.ClusterID):  {kit: kitOf[*switchserver.Server](), host: hostOf[h_switch.Host](wrapseam.Wrap[h_switch.Server, *h_switch.Server]), covered: []string{"CurrentPosition", "Endpoint", "SetClock"}},
 	uint32(h_lock.ClusterID):    {kit: kitOf[*lock.DoorLockServer](), host: hostOf[h_lock.Host](wrapseam.Wrap[h_lock.Server, *h_lock.Server]), covered: []string{"ReportAlarm", "SetLockState", "User"}},
 	uint32(h_wc.ClusterID):      {kit: kitOf[*cover.WindowCoveringServer](), covered: []string{"SetCurrentPosition", "SetOperationalStatus", "SetTargetPosition"}},
 	// Valve: AttachMatterTime and RequiresMatterTime are the node's wiring.

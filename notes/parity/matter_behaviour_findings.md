@@ -192,15 +192,6 @@ Found by the Thermostat port (PR #175, 2026-10-19). Line numbers at `862ad75f`.
 
 Found by the Switch server (PR #171, 2026-10-19).
 
-- **The materialised Switch server runs on the system clock.**
-  `contract.MeasurementContext` carries `EndpointID` only
-  (`contract/matter.go:332-338`), so the MomentarySwitch materialiser
-  (`cluster/measurement/materializers.go` `switchConfig`) builds
-  `cluster/switch` on `clock.System` even under `fabrictest`; matter.js's
-  behaviors take `Time` from the node's environment. A bridged button's
-  long-press and multi-press timers cannot be driven by a fake clock in an
-  in-process test. Fix: the context carries the node's clock (an additive
-  field).
 - **TC-SWTCH-2.6 is not covered.** It needs ActionSwitch, which excludes
   MomentarySwitchRelease (`switch.element.ts:25-27` at `862ad75f`: MSR
   "[MS & !AS]", MSM "AS, [MS & MSR]"); the daemon's one button serves MSR.

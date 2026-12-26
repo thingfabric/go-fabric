@@ -14,6 +14,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
+	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -271,7 +272,24 @@ func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
 	measured = ep.keepStateful(keptMeasurement, ep.Measurement, measured)
 	battery = ep.keepStateful(keptPowerSource, ep.PowerSource, battery)
-	return append(measured, battery...)
+	return ep.setClock(append(measured, battery...))
+}
+
+// clockSetter is a materialised server whose timers run on the node's
+// clock. [contract.MeasurementContext] cannot carry it: contract names no
+// package of this module but datatype.
+type clockSetter interface{ SetClock(c clock.Clock) }
+
+// setClock hands the node's clock ([Config].Clock) to the servers that take
+// one, matter.js's behaviors taking theirs from the node's environment.
+func (ep *Endpoint) setClock(servers []contract.ClusterServer) []contract.ClusterServer {
+	clk := ep.endpointState().clock
+	for _, srv := range servers {
+		if s, ok := srv.(clockSetter); ok {
+			s.SetClock(clk)
+		}
+	}
+	return servers
 }
 
 // materialize runs the measurement's and the battery's materialisers and
