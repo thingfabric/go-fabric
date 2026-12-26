@@ -821,7 +821,7 @@ the harness image lists; those a family lists carry the same reason on their row
 
 ### matter.js certification cases not run
 
-matter.js automates 121 certification cases at `effbe215178f50e654c72b67f8f1df3b32d4b258` (`support/chip-testing/test/cert/TC-*.test.ts`,
+matter.js automates 121 certification cases at `2fc8945be5066dea9957abb4d86a361b947fb400` (`support/chip-testing/test/cert/TC-*.test.ts`,
 the snapshot's pin, listed in `internal/chiptool/testdata/matterjs-cert-cases.json`). The Go controller
 runs 117 of them, as TH or as DUT (above); 1 controller-role cases carry their reason under "Controller role",
 and 3 are not run yet: the module is unmeasured against them, and each names what a port needs. 1 of them
