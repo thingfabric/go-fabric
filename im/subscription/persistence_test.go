@@ -137,22 +137,27 @@ func TestRestore_Refusals(t *testing.T) {
 
 // TestEndedSeparatesTerminationFromClose pins that every close path tells the
 // subscription's state of its end once, after the subscription closed and left
-// the manager, and which paths end it for good (matter.js `isTerminated`) and
-// which only close it with its session.
+// the manager, and how: matter.js's isTerminated is
+// set by every close but the shutdown's
+// (packages/node/src/node/server/ServerSubscription.ts:788-794 at 2fc8945be).
 func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 	t.Parallel()
 	ep := uint16(7)
 	cases := []struct {
-		name       string
-		close      func(m *Manager, sub *Subscription)
-		terminated bool
+		name  string
+		close func(m *Manager, sub *Subscription)
+		want  End
 	}{
-		{"Close", func(m *Manager, s *Subscription) { _ = m.Close(s.ID) }, true},
-		{"Release", func(m *Manager, s *Subscription) { _ = m.Release(s.ID) }, false},
-		{"ClosePeer", func(m *Manager, s *Subscription) { m.ClosePeer(s.FabricIndex, s.PeerNodeID) }, true},
-		{"CloseFabric", func(m *Manager, s *Subscription) { m.CloseFabric(s.FabricIndex) }, true},
-		{"CloseSession", func(m *Manager, s *Subscription) { m.CloseSession(s.CurrentSessionID()) }, false},
-		{"CloseFabricExcept", func(m *Manager, s *Subscription) { m.CloseFabricExcept(s.FabricIndex, 0) }, false},
+		{"Close", func(m *Manager, s *Subscription) { _ = m.Close(s.ID) }, EndForGood},
+		{"Release", func(m *Manager, s *Subscription) { _ = m.Release(s.ID) }, EndReleased},
+		{"ClosePeer", func(m *Manager, s *Subscription) { m.ClosePeer(s.FabricIndex, s.PeerNodeID) }, EndForGood},
+		{"CloseFabric", func(m *Manager, s *Subscription) { m.CloseFabric(s.FabricIndex) }, EndForGood},
+		{"CloseSession", func(m *Manager, s *Subscription) { m.CloseSession(s.CurrentSessionID()) }, EndWithSession},
+		{"CloseWithSession", func(m *Manager, s *Subscription) { _ = m.CloseWithSession(s.ID) }, EndWithSession},
+		{"CloseFabricExcept", func(m *Manager, s *Subscription) { m.CloseFabricExcept(s.FabricIndex, 0) }, EndWithSession},
+		{"CloseSession at the shutdown", func(m *Manager, s *Subscription) { m.BeginShutdown(); m.CloseSession(s.CurrentSessionID()) }, EndAtShutdown},
+		{"CloseWithSession at the shutdown", func(m *Manager, s *Subscription) { m.BeginShutdown(); _ = m.CloseWithSession(s.ID) }, EndAtShutdown},
+		{"Close at the shutdown", func(m *Manager, s *Subscription) { m.BeginShutdown(); _ = m.Close(s.ID) }, EndForGood},
 		{"ReplaceSessionDuplicate", func(m *Manager, s *Subscription) {
 			if _, err := m.Subscribe(SubscribeArgs{
 				FabricIndex: s.FabricIndex, PeerNodeID: s.PeerNodeID, SessionID: s.CurrentSessionID(),
@@ -161,15 +166,15 @@ func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 			}); err != nil {
 				t.Error(err)
 			}
-		}, true},
+		}, EndForGood},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := newTestManager(Config{})
-			var ends []bool
-			state := EndFunc(func(sub *Subscription, terminated bool) {
-				ends = append(ends, terminated)
+			var ends []End
+			state := EndFunc(func(sub *Subscription, end End) {
+				ends = append(ends, end)
 				if _, err := m.Get(sub.ID); err == nil || !sub.IsClosed() {
 					t.Errorf("told while the manager holds the subscription (%v) or it is open", err)
 				}
@@ -184,8 +189,8 @@ func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 			}
 			tc.close(m, sub)
 			_ = m.Close(sub.ID) // ended already
-			if !slices.Equal(ends, []bool{tc.terminated}) {
-				t.Fatalf("told %v, want one end, terminated %v", ends, tc.terminated)
+			if !slices.Equal(ends, []End{tc.want}) {
+				t.Fatalf("told %v, want one end, %v", ends, tc.want)
 			}
 		})
 	}

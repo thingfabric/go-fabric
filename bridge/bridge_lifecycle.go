@@ -562,6 +562,7 @@ func (b *Bridge) Stop(ctx context.Context) error {
 	// force-closes each session without one (the comment of
 	// operational.Manager.CloseAllGraceful). What the subscriptions owe goes out before the
 	// sessions close.
+	b.beginSubscriptionShutdown()
 	b.flushSubscriptionsForShutdown(ctx)
 	// A revoked PASE session's deferred close ends here: the shutdown
 	// closes every session next, and no deferral timer outlives Stop.
@@ -736,6 +737,15 @@ func (b *Bridge) closeAdvertiser() {
 	}
 }
 
+// beginSubscriptionShutdown keeps the stored records of the subscriptions the
+// stop's session closes end ([subscription.Manager.BeginShutdown]); a node that
+// closes sessions before [Bridge.Stop] says so itself first.
+func (b *Bridge) beginSubscriptionShutdown() {
+	if m := b.subscriptionManagerLocked(); m != nil {
+		m.BeginShutdown()
+	}
+}
+
 // flushSubscriptionsForShutdown reports what every subscription owes —
 // the pending events, the ShutDown event the node emitted a moment before
 // among them, and the dirty attributes — before [Bridge.Stop] closes the
@@ -743,7 +753,7 @@ func (b *Bridge) closeAdvertiser() {
 // ([subscription.Manager.FlushFabric], each report waiting for its
 // answer), bounded by ctx and by [stopSessionCloseBudget]. The
 // subscriptions stay open; they close with their sessions right after,
-// not terminated, so they stay persisted for the re-establishment on the
+// for the shutdown, so they stay persisted for the re-establishment on the
 // next start (ADR 0008). A subscription engine the node stopped before
 // still flushes; without a subscription manager or its flush reporter, or
 // on a bridge that is not started, nothing is sent.

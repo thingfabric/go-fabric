@@ -1949,6 +1949,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// Every live binding is removed before the client stack goes
 	// (BindingServer.ts:52, :160-163).
 	n.bindings.Close()
+	// The client stacks close their sessions before the bridge closes its own:
+	// the subscriptions on them end at the shutdown too, their records kept.
+	n.sec.subs.BeginShutdown()
 	n.closeClientStacks(ctx, work)
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()

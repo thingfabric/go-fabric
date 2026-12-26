@@ -950,9 +950,8 @@ func (b *Bridge) releaseReportCounter(sessionID datatype.SessionID, exchangeID d
 // ([Bridge.reportSubject]); ok is false once sub ended, or when it has no route.
 //
 // A session that is not the subscriber's any more ends sub here, without a
-// message: nothing sent on it would reach the subscriber. sub is closed, not
-// terminated, as at the session's own close, so its stored record stays for the
-// re-establishment.
+// message: nothing sent on it would reach the subscriber. sub ends as with the
+// session's own close, which its stored record outlives at a shutdown only.
 func (b *Bridge) reportTarget(sub *subscription.Subscription) (target subTarget, ok bool) {
 	st := reportStateOf(sub)
 	for {
@@ -974,7 +973,7 @@ func (b *Bridge) reportTarget(sub *subscription.Subscription) (target subTarget,
 			slog.Int("session_id", int(target.sessionID)))
 	}
 	if st.m != nil {
-		_ = st.m.Release(sub.ID) // ErrNotFound is fine: closed at the same moment
+		_ = st.m.CloseWithSession(sub.ID) // ErrNotFound is fine: closed at the same moment
 	}
 	return subTarget{}, false
 }

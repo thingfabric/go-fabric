@@ -354,9 +354,9 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 }
 
 // boundPersistedSubscriptionsLocked keeps the persisted rows of rec's
-// fabric bounded once rec was saved. A row outlives its subscription when the subscription closes with its
-// session, so without a bound each subscribe and session loss would add one, and the next start loads and dials
-// them all. Two rules, ahead of matter.js, whose SubscriptionsServer keeps such an entry as long:
+// fabric bounded once rec was saved. A row goes with its subscription; one whose deletion the store refused
+// stays, and the next start loads and dials it. Two rules, ahead of matter.js, whose SubscriptionsServer has
+// no bound:
 //
 //   - a peer that subscribes with KeepSubscriptions=false gives up its
 //     former subscriptions: its rows whose subscription is not live go;

@@ -92,16 +92,6 @@ Device side:
   (or a `Publish` variant the bridge calls with "retransmit" when the
   subscription manager holds a subscription of the fabric), with a parity
   case for a restart that re-establishes subscriptions (issue #362). Read again at `16a8f6e5`: still true as far as read — `Bridge.AnnounceFabric` publishes, and the responder has the retransmit event (`mdns/responder.go`) but the publish carries none. `DeviceAdvertiser.ts:356-380` was cited at `862ad75f` and not re-read at the pin (unverified).
-- **A subscription that ends while the node runs stays persisted.**
-  `im/subscription/manager.go` (`Manager.Release`, `finishClose`) keeps the former matter.js line: closed
-  on session close = not terminated = re-established after a restart.
-  matter.js #4742 drops the stored subscription whenever it ends while the
-  node runs; only `closeForShutdown` leaves it for re-establishment
-  (`Subscription.ts:21-40`, `ServerSubscription.ts:766-812`,
-  SubscriptionsServerTest "drops the stored subscription when the peer closes
-  its session while the node keeps running"). Fix: terminate on every close
-  except the one `Stop` performs. Read again at `16a8f6e5`: still true — `Manager.CloseSession` closes without terminating (`im/subscription/manager.go`), called for a session that went away (`node/security.go`). matter.js at the pin: `close()` is `#close(true, …)` and marks terminated, only `closeForShutdown` does not (`packages/node/src/node/server/ServerSubscription.ts:768-774`, `:800-809` at `db021da0`); the store's drop on termination (`SubscriptionsServer.ts`) was not re-read (unverified).
-
 Controller side:
 
 Found by the port of `packages/protocol/test` (PR #164,

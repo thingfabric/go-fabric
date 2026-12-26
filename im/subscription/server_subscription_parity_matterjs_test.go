@@ -6,10 +6,8 @@ package subscription
 // A port of matter.js packages/node/test/node/ServerSubscriptionTest.ts at
 // 2fc8945be, the cases of the subscription's own state: which endpoints it
 // selects by its event paths (:1257), and close (terminating) against a
-// close that does not terminate (:261). close is Manager.Close here; for
-// matter.js's closeForShutdown the test takes Manager.Release, one of the
-// closes that leave a subscription unterminated (Manager.CloseSession is the
-// one for a session that goes away).
+// close that does not terminate (:261). close is Manager.Close here,
+// closeForShutdown the close with a session after Manager.BeginShutdown.
 // The wire cases are in node/server_subscription_parity_matterjs_test.go.
 
 import (
@@ -44,7 +42,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 		t.Parallel()
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
-		args := SubscribeArgs{State: EndFunc(func(sub *Subscription, forGood bool) { terminated[sub.ID] = forGood }), FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
+		args := SubscribeArgs{State: EndFunc(func(sub *Subscription, end End) { terminated[sub.ID] = end.Terminated() }), FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		closed, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)
@@ -56,9 +54,8 @@ func TestServerSubscriptionParity(t *testing.T) {
 		if err := m.Close(closed.ID); err != nil {
 			t.Fatal(err)
 		}
-		if err := m.Release(shutDown.ID); err != nil {
-			t.Fatal(err)
-		}
+		m.BeginShutdown()
+		m.CloseSession(args.SessionID)
 		if !terminated[closed.ID] || terminated[shutDown.ID] {
 			t.Fatalf("terminated %v, want only the closed subscription %d", terminated, closed.ID)
 		}

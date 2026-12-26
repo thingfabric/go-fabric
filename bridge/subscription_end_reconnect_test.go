@@ -36,8 +36,10 @@ func subscribeOn(t *testing.T, m *subscription.Manager, fabricIndex datatype.Fab
 // (closeSubscriptionByExchange) and the ack pump's abandonment of the
 // third report in a row (noteReportUndelivered) each start one for that fabric's
 // operational service only. A released subscription (Release, not
-// terminated) starts none, and neither does the CloseFabric of a fabric
-// whose service was already withdrawn.
+// terminated) starts none, nor does one that ends with its session, whose
+// changes the session manager no longer tells
+// (packages/protocol/src/session/SessionManager.ts:325-327), nor the
+// CloseFabric of a fabric whose service was already withdrawn.
 func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 	t.Parallel()
 	op := func(instance string) []string { return []string{instance + "|" + mdns.ServiceTypeOperational} }
@@ -91,6 +93,23 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 			if err := m.Release(sub.ID); err != nil {
 				t.Fatalf("Release: %v", err)
 			}
+			b.reannounces.Wait()
+			if d, _ := adv.events(); len(d) != 0 {
+				t.Errorf("disconnected events %v, want none", d)
+			}
+		})
+	})
+
+	t.Run("ended with its session, whose own close announces", func(t *testing.T) {
+		t.Parallel()
+		inBubble(t, func(t *testing.T) {
+			nw := newTestNet()
+			b, adv, _, _ := startedEventBridge(t, nw)
+			m := subscription.NewManager(subscription.Config{}, nil)
+			b.AttachSubscriptionManager(m)
+			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
+			b.plantTarget(sub.ID, subTarget{sessionID: 0x10})
+			m.CloseSession(0x10)
 			b.reannounces.Wait()
 			if d, _ := adv.events(); len(d) != 0 {
 				t.Errorf("disconnected events %v, want none", d)

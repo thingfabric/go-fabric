@@ -3500,15 +3500,13 @@
       "go": [
         "bridge:TestSubscriptionResumption_RestartEndToEnd",
         "node:TestSubscriptionSurvivesRestart",
-        "im/subscription:TestParityMatterJS_PersistedSubscriptionFields"
+        "im/subscription:TestParityMatterJS_PersistedSubscriptionFields",
+        "node:TestStoredSubscriptionsOfAClosedSessionParityMatterJS"
       ],
       "missing": [
         "re-establishes a subscription after the first restart of a freshly commissioned node",
         "re-establishes a subscription after the first restart of a node commissioned again after a factory reset",
         "drops a subscription it could not re-establish after stop() and start()",
-        "drops the stored subscription when the peer closes its session while the node keeps running",
-        "drops every stored subscription of a session the peer closes",
-        "drops the stored subscription when the node closes the session while it keeps running",
         "re-establishes the newest stored subscription of a peer first",
         "keeps the stored subscriptions of a peer in creation order across restarts",
         "clears stored subscriptions and the old state list at start when persistence is off",
@@ -3519,7 +3517,7 @@
         "starts and deletes a stored entry that is not a list of subscriptions",
         "stores the subscriptions of a peer under that peer"
       ],
-      "reason": "Re-establishing a persisted subscription after a restart is covered; the factory-reset, drop-on-session-close and ordering cases are not.",
+      "reason": "Re-establishing a persisted subscription after a restart is covered; so is the end of a session while the node runs, which drops the stored subscriptions; the factory-reset and ordering cases are not.",
       "snapshotSha": "86d272fb710411ce064ad5981ec52d72b45577f7"
     },
     {

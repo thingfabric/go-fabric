@@ -356,7 +356,7 @@ build while the key is not in a table of this page.
 | group keys, group table, Groupcast properties | the event log's events (their numbers continue past the stored ceiling) |
 | endpoint numbers, labels, ConfigurationVersions, scene tables, bindings, the nonvolatile attributes the module holds (`nonvolatile.` keys) | an open commissioning window (an uncommissioned node opens its own again at `Start`) |
 | CASE resumption records | the diagnostic event ring behind DiagnosticLogs |
-| the subscriptions of active CASE sessions, re-established under their old ids (not on an ICD node, whose controllers re-subscribe on a Check-In) | |
+| the subscriptions the node held when it stopped, on CASE sessions, re-established under their old ids (not on an ICD node, whose controllers re-subscribe on a Check-In) | |
 | UniqueID, RebootCount, operational time, OTA default providers | |
 | an ICD node's Check-In registrations and ICDCounter | |
 

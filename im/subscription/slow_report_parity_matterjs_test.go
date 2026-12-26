@@ -307,21 +307,22 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 // at 2fc8945be ("keeps a subscription that joins a session closing for
 // shutdown"): a subscription closed with its session for shutdown is not
 // terminated, and one that joins the session afterwards is not terminated
-// by the session's later close — Go never terminates on a session close
-// (Manager.CloseSession), matter.js remembers the shutdown on the session.
+// by the session's later close. The manager remembers the shutdown
+// (Manager.BeginShutdown), matter.js the session.
 func TestSessionShutdownParityMatterJS(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
 		var mu sync.Mutex
-		state := EndFunc(func(sub *Subscription, forGood bool) { mu.Lock(); terminated[sub.ID] = forGood; mu.Unlock() })
+		state := EndFunc(func(sub *Subscription, end End) { mu.Lock(); terminated[sub.ID] = end.Terminated(); mu.Unlock() })
 		args := SubscribeArgs{State: state, FabricIndex: 1, PeerNodeID: 1, SessionID: 7, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		first, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)
 		}
-		m.closeSession(args.SessionID, false) // closeSubscriptionsForShutdown
+		m.BeginShutdown()
+		m.CloseSession(args.SessionID) // closeSubscriptionsForShutdown
 		late, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)

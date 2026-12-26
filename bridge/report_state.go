@@ -236,26 +236,28 @@ func (s *reportState) leaveExchangeLocked() {
 // ([Bridge.closeRefusedFlush]).
 //
 // Mirrors matter.js at 2fc8945be: a terminated subscription is forgotten, one
-// closed with its session stays recorded for the re-establishment after a
+// closed for the shutdown stays recorded for the re-establishment after a
 // restart (SubscriptionsServer.ts:168-187), and a terminated one's fabric is
-// advertised again (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
+// advertised again unless its session closes, which the session manager does
+// not tell on (packages/protocol/src/session/SessionManager.ts:325-327) and
+// whose own end advertises (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
 // #advertiseFabric(session.fabric, "reconnect"), whose Advertiser.advertise
 // starts the fabric's advertisement, Advertiser.ts:32-43, without resetting a
 // running schedule, Advertisement.ts:78-91).
-func (s *reportState) Ended(sub *subscription.Subscription, terminated bool) {
+func (s *reportState) Ended(sub *subscription.Subscription, end subscription.End) {
 	cause := ""
-	if terminated {
+	if end == subscription.EndForGood {
 		cause = "terminated"
 	}
 	s.b.signalSubscription(pairsignal.SubscriptionClosed, sub.ID, cause, 0)
 	s.end(false)
 	s.endLife()
 	s.b.recordSubscriptionsActive(s.b.runValues(), s.m)
-	if !terminated {
+	if !end.Terminated() {
 		return
 	}
 	s.b.forgetPersistedSubscription(sub.ID)
-	if !s.quiet {
+	if end == subscription.EndForGood && !s.quiet {
 		s.b.triggerSessionReannounce(sub.FabricIndex)
 	}
 }

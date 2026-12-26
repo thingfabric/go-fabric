@@ -1454,3 +1454,14 @@ Moved here from the open register; text verbatim, the closing note appended.
   (`session/case/CaseServer.ts:302-307`, `TlvSignedData.encode` with `responderIcac`), so a peer
   that sends an empty ICAC (`300200`) signs a TBS this side does not rebuild.
   **Closed at 2fc8945be:** a Sigma2 or Sigma3 whose ICAC field is there and empty is refused where its payload is decoded (`certificate`, `secure/sigma/tlv.go`), so no signed data is built over it. matter.js does the same in effect: it parses an ICAC that is not undefined (`packages/protocol/src/fabric/Fabric.ts:362`), and `Icac.fromTlv` of no bytes throws (DataReadError: read at the pin, and run on an older build of matter.js), at the responder before it encodes the signed data (`CaseServer.ts:300`), at the initiator after the signature (`CaseClient.ts:306-309`). connectedhomeip reads the field as absent (`src/protocols/secure_channel/CASESession.cpp:2398-2401`). Pinned by `secure/sigma:TestTBE2RefusesAMissingOrMalformedMandatoryField` and `secure/sigma:TestTBE3RefusesAMissingOrMalformedMandatoryField`.
+
+- **A subscription that ends while the node runs stays persisted.**
+  `im/subscription/manager.go` (`Manager.Release`, `finishClose`) keeps the former matter.js line: closed
+  on session close = not terminated = re-established after a restart.
+  matter.js #4742 drops the stored subscription whenever it ends while the
+  node runs; only `closeForShutdown` leaves it for re-establishment
+  (`Subscription.ts:21-40`, `ServerSubscription.ts:766-812`,
+  SubscriptionsServerTest "drops the stored subscription when the peer closes
+  its session while the node keeps running"). Fix: terminate on every close
+  except the one `Stop` performs. Read again at `16a8f6e5`: still true — `Manager.CloseSession` closes without terminating (`im/subscription/manager.go`), called for a session that went away (`node/security.go`). matter.js at the pin: `close()` is `#close(true, …)` and marks terminated, only `closeForShutdown` does not (`packages/node/src/node/server/ServerSubscription.ts:768-774`, `:800-809` at `db021da0`); the store's drop on termination (`SubscriptionsServer.ts`) was not re-read (unverified).
+  **Closed at 2fc8945be:** the state is told how a subscription ended (`subscription.End`); one that ends with its session is terminated unless `Manager.BeginShutdown` was called, and its record goes, as `NodeSession.ts:390-402`, `ServerSubscription.ts:788-794` and `SubscriptionsServer.ts:168-187`. The idle reaper needs no rule: it spares a session with a live subscription (BD-Matter-IdleSessionReaper). Pinned by `node:TestStoredSubscriptionsOfAClosedSessionParityMatterJS`, `node:TestStopKeepsTheStoredSubscriptionOfAClientSession` and `im/subscription:TestEndedSeparatesTerminationFromClose`.

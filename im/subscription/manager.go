@@ -153,6 +153,9 @@ type Manager struct {
 	// ticker is the engine's, nil before it runs ([Manager.wake]).
 	ticker atomic.Pointer[restticker.Ticker]
 
+	// shutdown is set by [Manager.BeginShutdown].
+	shutdown atomic.Bool
+
 	startOnce sync.Once
 	stopOnce  sync.Once
 	stopCh    chan struct{}
@@ -235,15 +238,6 @@ type State interface {
 	// Ended is called once, after sub left the manager and closed, whichever
 	// close path got there, outside the manager's lock.
 	//
-	// terminated says that sub ended for good: the peer replaced it
-	// (KeepSubscriptions=false, [Manager.ClosePeer], a same-session
-	// re-subscribe), the peer rejected or stopped acknowledging its reports
-	// ([Manager.Close]), its fabric went away ([Manager.CloseFabric]) or it made
-	// room at the fabric's quota ([SubscribeArgs.EvictAtQuota]). A subscription
-	// that ends because its session closed ([Manager.CloseSession],
-	// [Manager.CloseFabricExcept]), or that the transport released without the
-	// peer having said anything ([Manager.Release]), is not terminated.
-	//
 	// matter.js tells a subscription's end twice, once per subscription, and both
 	// listeners ask isTerminated
 	// (packages/node/src/node/server/ServerSubscription.ts:221-223 at 2fc8945be;
@@ -256,25 +250,55 @@ type State interface {
 	// cancelled (ServerSubscription.ts:872), and the record of a terminated one is
 	// forgotten (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:159,
 	// SubscriptionsServer.ts:168-187). Here both follow from the one call.
-	Ended(sub *Subscription, terminated bool)
+	Ended(sub *Subscription, end End)
 }
+
+// End is how a subscription ended ([State.Ended]).
+type End uint8
+
+const (
+	// EndForGood is the end of a subscription while its session goes on, or
+	// with its fabric. The peer replaced it (KeepSubscriptions=false,
+	// [Manager.ClosePeer], a same-session re-subscribe), rejected its reports or
+	// stopped acknowledging them ([Manager.Close]), its fabric went away
+	// ([Manager.CloseFabric]), or it made room at the fabric's quota
+	// ([SubscribeArgs.EvictAtQuota]).
+	EndForGood End = iota
+	// EndWithSession is the end with a session that closed while the node
+	// runs, whoever closed it ([Manager.CloseSession],
+	// [Manager.CloseWithSession], [Manager.CloseFabricExcept]). It is over for
+	// good as well; the session's own close is what the fabric is announced
+	// again for.
+	EndWithSession
+	// EndAtShutdown is the end with a session that closed because the node
+	// stops ([Manager.BeginShutdown]). The next start may re-establish it.
+	EndAtShutdown
+	// EndReleased is the end of a subscription that never became active
+	// ([Manager.Release]).
+	EndReleased
+)
+
+// Terminated reports whether the subscription is over for good, so that its
+// stored record goes: matter.js's isTerminated, which every close sets but the
+// shutdown's (packages/node/src/node/server/ServerSubscription.ts:788-794 at
+// 2fc8945be; packages/protocol/src/session/NodeSession.ts:390-402 chooses
+// between the two when a session closes).
+func (e End) Terminated() bool { return e == EndForGood || e == EndWithSession }
 
 // finishClose ends every victim a close path removed from the tables. Callers
 // must have released m.mu: the state reaches back into the transport layer.
-// terminated says whether the close ends the subscription for good
-// ([State.Ended]).
-func (m *Manager) finishClose(victims []*Subscription, terminated bool) {
+func (m *Manager) finishClose(victims []*Subscription, end End) {
 	for _, sub := range victims {
-		endSubscription(sub, terminated)
+		endSubscription(sub, end)
 		m.tellSessionChanged(sub.FabricIndex, sub.CurrentSessionID())
 	}
 }
 
 // endSubscription ends a victim without telling its session's listeners.
-func endSubscription(sub *Subscription, terminated bool) {
+func endSubscription(sub *Subscription, end End) {
 	sub.close()
 	if sub.State != nil {
-		sub.State.Ended(sub, terminated)
+		sub.State.Ended(sub, end)
 	}
 }
 
@@ -472,7 +496,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 	}
 	m.admitLocked(sub)
 	m.mu.Unlock()
-	m.finishClose(evicted, true)
+	m.finishClose(evicted, EndForGood)
 	m.tellSessionChanged(req.FabricIndex, req.SessionID)
 
 	m.logger.Debug(
@@ -538,22 +562,29 @@ func (m *Manager) Get(id uint32) (*Subscription, error) {
 }
 
 // Close terminates a single subscription: the peer rejected it, or stopped
-// acknowledging its reports ([State.Ended], terminated).
+// acknowledging its reports ([EndForGood]).
 func (m *Manager) Close(id uint32) error {
-	return m.closeOne(id, true)
+	return m.closeOne(id, EndForGood)
+}
+
+// CloseWithSession closes a single subscription whose session is gone or is not
+// its subscriber's any more, as [Manager.CloseSession] closes all of a
+// session.
+func (m *Manager) CloseWithSession(id uint32) error {
+	return m.closeOne(id, m.sessionEnd())
 }
 
 // Release closes a single subscription without terminating it: one that
 // never became active — a Subscribe whose priming report or
 // SubscribeResponse did not go out, a re-establishment attempt unwound —
-// whose end has nothing persisted to forget and nothing to re-announce.
-// The terminated hook stays silent. A subscription the peer refused or
+// whose end has nothing persisted to forget and nothing to re-announce
+// ([EndReleased]). A subscription the peer refused or
 // the transport gave up on is terminated ([Manager.Close]): at 2fc8945be
 // matter.js marks every refused report terminated
 // (packages/node/src/node/server/ServerSubscription.ts:976-988) and so
 // the third failed update (#closeFromUpdate, :603, :811-813).
 func (m *Manager) Release(id uint32) error {
-	return m.closeOne(id, false)
+	return m.closeOne(id, EndReleased)
 }
 
 // countLocked is how many subscriptions fabric holds: the entries themselves are
@@ -583,7 +614,7 @@ func (m *Manager) take(match func(*Subscription) bool) []*Subscription {
 	return victims
 }
 
-func (m *Manager) closeOne(id uint32, terminated bool) error {
+func (m *Manager) closeOne(id uint32, end End) error {
 	m.mu.Lock()
 	sub, ok := m.byID[id]
 	if !ok {
@@ -592,19 +623,42 @@ func (m *Manager) closeOne(id uint32, terminated bool) error {
 	}
 	delete(m.byID, id)
 	m.mu.Unlock()
-	m.finishClose([]*Subscription{sub}, terminated)
+	m.finishClose([]*Subscription{sub}, end)
 	return nil
 }
 
+// BeginShutdown says that the node stops: from here on a subscription that
+// ends with its session ends at the shutdown ([EndAtShutdown]), so its stored
+// record stays for the next start. Call it before the shutdown's flush and
+// before the first session closes for it; there is no way back, as a stopped
+// manager is not started again.
+//
+// matter.js remembers the shutdown on each session, before the flush, so a
+// subscription that joins the session meanwhile is kept as well
+// (packages/protocol/src/session/NodeSession.ts:395-397, :404-407 at 2fc8945be).
+func (m *Manager) BeginShutdown() { m.shutdown.Store(true) }
+
+// sessionEnd is how a subscription ends whose session closes now.
+func (m *Manager) sessionEnd() End {
+	if m.shutdown.Load() {
+		return EndAtShutdown
+	}
+	return EndWithSession
+}
+
 // CloseSession closes every subscription tied to sessionID. Used when an
-// operational session disappears. The subscriptions are closed, not
-// terminated: a session that went away (peer close, idle reap, shutdown)
-// says nothing about whether the peer still wants them, so a persisted
-// record survives (matter.js SubscriptionsServer keeps a cancelled but
-// not terminated subscription). The [Manager.OnSessionSubscriptionsChanged]
+// operational session disappears: closed by the peer, by this node, by a lost
+// peer or a full table. The subscriptions end for good with it
+// ([EndWithSession]), unless the node stops ([Manager.BeginShutdown]): matter.js
+// closes a session's subscriptions with close, and with closeForShutdown at the
+// shutdown only (packages/protocol/src/session/NodeSession.ts:390-402 at
+// 2fc8945be). The [Manager.OnSessionSubscriptionsChanged]
 // listeners are not told: the session ends with them, and its own close says so.
 func (m *Manager) CloseSession(sessionID datatype.SessionID) {
-	m.closeSession(sessionID, false)
+	end := m.sessionEnd()
+	for _, sub := range m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID }) {
+		endSubscription(sub, end)
+	}
 }
 
 // MoveSession moves every subscription that reports on olderID onto
@@ -661,13 +715,7 @@ func (m *Manager) MoveSession(olderID, newerID datatype.SessionID) []uint32 {
 // asks for, which leaves one still priming as [Manager.ClosePeer] does.
 func (m *Manager) closeSessionEstablished(sessionID datatype.SessionID) {
 	victims := m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID && !sub.isPriming() })
-	m.finishClose(victims, true)
-}
-
-func (m *Manager) closeSession(sessionID datatype.SessionID, terminated bool) {
-	for _, sub := range m.take(func(sub *Subscription) bool { return sub.sessionID == sessionID }) {
-		endSubscription(sub, terminated)
-	}
+	m.finishClose(victims, EndForGood)
 }
 
 // ClosePeer terminates every subscription owned by the (fabric, peer)
@@ -691,7 +739,7 @@ func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatyp
 	victims := m.take(func(sub *Subscription) bool {
 		return sub.FabricIndex == fabricIndex && sub.PeerNodeID == peerNodeID && !sub.isPriming()
 	})
-	m.finishClose(victims, true)
+	m.finishClose(victims, EndForGood)
 	return len(victims)
 }
 
@@ -699,7 +747,7 @@ func (m *Manager) ClosePeer(fabricIndex datatype.FabricIndex, peerNodeID datatyp
 // when OperationalCredentials.RemoveFabric fires.
 func (m *Manager) CloseFabric(fabricIndex datatype.FabricIndex) {
 	victims := m.take(func(sub *Subscription) bool { return sub.FabricIndex == fabricIndex })
-	m.finishClose(victims, true)
+	m.finishClose(victims, EndForGood)
 }
 
 // FlushFabric reports what the fabric's subscriptions owe — the pending
@@ -857,8 +905,8 @@ func (m *Manager) claimReport(ctx context.Context, sub *Subscription) (claimed, 
 }
 
 // CloseFabricExcept closes every subscription on fabricIndex except those
-// bound to exceptSessionID. They are closed with their sessions, not
-// terminated (see [State.Ended]). UpdateNOC tears down the rotated fabric's other
+// bound to exceptSessionID. They end with their sessions, as
+// [Manager.CloseSession] ends them. UpdateNOC tears down the rotated fabric's other
 // CASE sessions but must preserve the invoking session (and the subscriptions
 // it carries) so its NOCResponse reaches the wire and it can re-CASE. Mirrors
 // chip ExchangeContext::AbortAllOtherCommunicationOnFabric
@@ -868,7 +916,7 @@ func (m *Manager) CloseFabricExcept(fabricIndex datatype.FabricIndex, exceptSess
 	victims := m.take(func(sub *Subscription) bool {
 		return sub.FabricIndex == fabricIndex && sub.sessionID != exceptSessionID
 	})
-	m.finishClose(victims, false)
+	m.finishClose(victims, m.sessionEnd())
 }
 
 // Active returns the count of live subscriptions.

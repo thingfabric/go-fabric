@@ -196,10 +196,10 @@ func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 // move onto it ([Bridge.SessionSuperseded]). The node calls it once the
 // session is established, before it hands on a message of the peer.
 //
-// remove ends that, once: the session's subscriptions close, as a session's
-// of the bridge do with it — closed, not terminated, so their stored records
-// stay for the re-establishment. The node calls it when the session begins
-// to close.
+// remove ends that, once: the session's subscriptions end, as those on a
+// session of the bridge do with it, and their stored records with them unless
+// the node stops ([subscription.Manager.BeginShutdown]). The node calls it when
+// the session begins to close.
 //
 // A session that names no CASE subject is refused
 // ([ErrForeignSessionSubject]): a PASE session of the client side, a

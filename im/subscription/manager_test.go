@@ -284,8 +284,8 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
-	state := subscription.EndFunc(func(sub *subscription.Subscription, forGood bool) {
-		if forGood {
+	state := subscription.EndFunc(func(sub *subscription.Subscription, end subscription.End) {
+		if end == subscription.EndForGood {
 			terminated = append(terminated, sub.ID)
 		}
 	})

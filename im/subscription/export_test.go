@@ -27,7 +27,7 @@ func newTestManager(cfg Config) *Manager {
 }
 
 // EndFunc is a [State] that is its Ended.
-type EndFunc func(sub *Subscription, terminated bool)
+type EndFunc func(sub *Subscription, end End)
 
 // Ended implements [State].
-func (f EndFunc) Ended(sub *Subscription, terminated bool) { f(sub, terminated) }
+func (f EndFunc) Ended(sub *Subscription, end End) { f(sub, end) }

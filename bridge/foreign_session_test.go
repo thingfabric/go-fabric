@@ -1094,31 +1094,39 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 // TestPersistOnTheOtherStacksSession: a subscription on the other stack's
 // session is recorded once, by id, fabric and peer node, as every other
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:134-166
-// at 2fc8945be); the record outlives the session, and with persistence off
-// there is none.
+// at 2fc8945be); the record goes with the session while the node runs and
+// outlives it at the shutdown, and with persistence off there is none.
 func TestPersistOnTheOtherStacksSession(t *testing.T) {
 	t.Parallel()
-	for _, on := range []bool{true, false} {
-		t.Run(map[bool]string{true: "on", false: "off"}[on], func(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		on, shutdown   bool
+		wantAfterwards int
+	}{
+		{"on", true, false, 0},
+		{"on, at the shutdown", true, true, 1},
+		{"off", false, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				r := newStackRig(t, subscription.Config{})
 				st := newMemSubscriptionStore()
 				r.b.AttachSubscriptionStore(st)
-				r.b.SetSubscriptionPersistence(on)
+				r.b.SetSubscriptionPersistence(tc.on)
 				sub := r.subscribeOther(t)
-				r.remove()
 				st.mu.Lock()
-				defer st.mu.Unlock()
-				if !on {
-					if len(st.rows) != 0 {
-						t.Fatalf("%d records with persistence off", len(st.rows))
-					}
-					return
-				}
 				row, ok := st.rows[sub.ID]
-				if len(st.rows) != 1 || !ok || row.fabric != 1 || row.node != stackPeer {
-					t.Fatalf("records %+v, want one of subscription %d on fabric 1 for node %#x", st.rows, sub.ID, stackPeer)
+				if ok != tc.on || len(st.rows) > 1 || (ok && (row.fabric != 1 || row.node != stackPeer)) {
+					t.Errorf("records %+v with persistence %v, want subscription %d's on fabric 1 for node %#x alone or none", st.rows, tc.on, sub.ID, stackPeer)
+				}
+				st.mu.Unlock()
+				if tc.shutdown {
+					r.mgr.BeginShutdown()
+				}
+				r.remove()
+				if got := st.ids(); len(got) != tc.wantAfterwards {
+					t.Errorf("records %v after the session, want %d", got, tc.wantAfterwards)
 				}
 			})
 		})
