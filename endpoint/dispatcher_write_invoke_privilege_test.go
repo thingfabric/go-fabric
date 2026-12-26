@@ -489,11 +489,8 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	if aclStore.replaced != 0 {
 		t.Errorf("wildcard-attribute write from an Operate-only subject rewrote the ACL table (%d ReplaceACL calls); the Administer gate was bypassed", aclStore.replaced)
 	}
-	if len(resp.Responses) != 1 {
-		t.Fatalf("want 1 response, got %d", len(resp.Responses))
-	}
-	if got := resp.Responses[0].Status.Status; got != contract.StatusInvalidAction {
-		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X)", got, contract.StatusInvalidAction)
+	if resp.Status != contract.StatusInvalidAction {
+		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X) for the whole write", resp.Status, contract.StatusInvalidAction)
 	}
 }
 
