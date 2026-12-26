@@ -537,17 +537,22 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	if otherNode && (!w.Path.HasEndpoint || !w.Path.HasCluster || !w.Path.HasAttribute) {
 		return elementDone
 	}
-	// A write path must name a concrete cluster and attribute. Matter
-	// reserves wildcards for Read/Subscribe; a wildcard-attribute write
-	// has no per-attribute privilege to gate on, so it would apply one
-	// value — under one flat Operate check — to every attribute the
-	// cluster exposes, AccessControl.ACL included. matter.js refuses
-	// such a path with a StatusResponse of INVALID_ACTION for the whole
-	// write (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292,
-	// :318-319 at 2fc8945be); this side answers the path alone and goes on — an
-	// open finding (notes/parity/matter_behaviour_findings.md).
+	// A write path must name a cluster and an attribute: a
+	// wildcard-attribute write has no per-attribute privilege to gate on,
+	// so it would apply one value — under one flat Operate check — to every
+	// attribute the cluster exposes, AccessControl.ACL included. It ends
+	// the interaction with InvalidAction when it is reached, the elements
+	// before it written. Mirrors matter.js
+	// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
+	// at 2fc8945be (#writeEndpointForWildcard), which no path reaches whose
+	// endpoint the node does not have (:165-172): that one is dropped.
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
-		return h.answer(w.Path, contract.StatusInvalidAction, pairsignal.OriginMessage)
+		if h.endpointMissing(w.Path) {
+			return elementDone
+		}
+		h.wr.Status = contract.StatusInvalidAction
+		pairsignal.MarkEnd(h.ctx, pairsignal.OriginMessage)
+		return elementEnd
 	}
 	// A concrete path this interaction accepts becomes the marker a
 	// following ADD is checked against (matter.js
@@ -560,6 +565,17 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 		return h.answer(w.Path, contract.StatusUnsupportedNode, pairsignal.OriginPath)
 	}
 	return elementNext
+}
+
+// endpointMissing reports whether path names an endpoint the node does not
+// have, whatever else it names.
+func (h *writeHandler) endpointMissing(path ConcreteAttributePath) bool {
+	if !path.HasEndpoint {
+		return false
+	}
+	// A global list, so that no attribute is read for the answer.
+	path.HasCluster, path.HasAttribute, path.Attribute = true, true, globalAttributeList
+	return h.d.AttributePathStatus(h.ctx, h.subject, path) == contract.StatusUnsupportedEndpoint
 }
 
 // accessGate is the element's ACL and accessing-fabric gate, the chunked

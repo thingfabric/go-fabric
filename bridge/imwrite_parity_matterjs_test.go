@@ -180,6 +180,62 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 	})
 }
 
+// TestWritePathWithoutClusterOrAttributeParity: a write path that names no
+// cluster or no attribute ends the write with StatusResponse(INVALID_ACTION)
+// when its turn comes, so the elements before it have been written and those
+// after it not (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
+// at 2fc8945be). One on an endpoint the node does not have reaches no endpoint
+// and is dropped (:165-172).
+func TestWritePathWithoutClusterOrAttributeParity(t *testing.T) {
+	t.Parallel()
+	noCluster := im.ConcreteAttributePath{Endpoint: 0, Attribute: 0x4001, HasEndpoint: true, HasAttribute: true}
+	noAttribute := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0006, HasEndpoint: true, HasCluster: true}
+	anyEndpoint, noEndpoint := noAttribute, noAttribute
+	anyEndpoint.HasEndpoint = false
+	noEndpoint.Endpoint = 77
+	for name, tc := range map[string]struct {
+		path im.ConcreteAttributePath
+		ends bool
+	}{
+		"no cluster":                       {noCluster, true},
+		"no attribute":                     {noAttribute, true},
+		"no attribute, every endpoint":     {anyEndpoint, true},
+		"no attribute, a missing endpoint": {noEndpoint, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			inBubble(t, func(t *testing.T) {
+				b, srv, nw := onTimeBridge(t)
+				p := newIMPeer(t, b, nw)
+				p.send(0x4101, im.OpcodeWriteRequest, writeRequestBytes(t, im.WriteRequest{Writes: []im.AttributeWrite{
+					{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(7)}},
+					{Path: tc.path, Value: im.AttributeValue{Value: uint16(9)}},
+					{Path: onTimePath(), Value: im.AttributeValue{Value: uint16(11)}},
+				}}))
+				want, writes := "7", 1
+				if tc.ends {
+					if got := p.status(); got != contract.StatusInvalidAction {
+						t.Fatalf("status %v, want INVALID_ACTION", got)
+					}
+				} else {
+					want, writes = "11", 2
+					proto, body, ok := p.next(2 * time.Second)
+					if !ok || proto.Opcode != im.OpcodeWriteResponse {
+						t.Fatalf("reply %+v (ok %t), want a WriteResponse", proto, ok)
+					}
+					resp, err := im.UnmarshalWriteResponseTLV(tlv.NewDecoder(body))
+					if err != nil || len(resp.Responses) != 2 {
+						t.Fatalf("responses %+v (%v), want the two of the other elements", resp.Responses, err)
+					}
+				}
+				if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x4001); fmt.Sprint(v) != want || srv.writes() != writes {
+					t.Fatalf("OnTime %v after %d writes, want %s after %d", v, srv.writes(), want, writes)
+				}
+			})
+		})
+	}
+}
+
 // TestWriteNumericListIndexEndsTheInteractionParity: a write path with a
 // numeric ListIndex is answered StatusResponse(INVALID_ACTION) and not
 // written (AttributeWriteResponse.ts:426-431 at 2fc8945be).

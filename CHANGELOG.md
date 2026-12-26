@@ -33,6 +33,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `im`: a write path without its cluster or its attribute ends the write with a StatusResponse of INVALID_ACTION when its turn comes, as in matter.js, the elements before it written; the path was answered alone and the write went on. On an endpoint the node does not have, such a path is dropped.
 - `controller/dcl`: the revocation lists of an issuer are downloaded again an hour after the last download, as in matter.js. A controller that asked about an issuer at least once an hour kept its first lookup for as long as it ran, and never saw a list published since. While the ledger or the distribution points cannot be reached, the answer is the one of the issuer's last lookup; it was "not revoked".
 - `controller/dcl`: a revocation list without a thisUpdate, or whose thisUpdate or nextUpdate is not in a form RFC 5280 allows (seconds and a closing `Z`), is ignored, as in matter.js; it revoked. A list past its nextUpdate still revokes.
 - `controller/dcl`: a revocation list issued before the one accepted from the same distribution point does not replace it, and the one accepted before is used while the download fails or is rejected, as in matter.js; a device it revoked passed attestation. The lists of an issuer are dropped when the ledger names no list for it, when its certificate is deleted, and after 180 days without a check that asked about it.

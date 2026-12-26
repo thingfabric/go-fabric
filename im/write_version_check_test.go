@@ -169,17 +169,15 @@ func TestWriteRequestDecodeRefusals(t *testing.T) {
 }
 
 // TestWriteRequestWithoutClusterOrAttribute: a write whose path names no
-// cluster or no attribute is answered INVALID_ACTION on that path and the
-// request goes on. matter.js answers the whole write with it ("Wildcard path
-// write must specify a clusterId and attributeId",
-// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292 at
-// 2fc8945be); the difference is in notes/parity/matter_behaviour_findings.md.
+// cluster or no attribute ends with INVALID_ACTION for the whole write
+// (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292 at
+// 2fc8945be).
 func TestWriteRequestWithoutClusterOrAttribute(t *testing.T) {
 	t.Parallel()
 	d := &labelDispatcher{values: map[uint32]string{}}
 	req := WriteRequest{Writes: []AttributeWrite{{Path: ConcreteAttributePath{Endpoint: 0, HasEndpoint: true}}}}
 	resp := HandleWrite(context.Background(), d, contract.InternalSubject(), req).Response
-	if len(resp.Responses) != 1 || resp.Responses[0].Status.Status != contract.StatusInvalidAction {
-		t.Fatalf("responses %+v, want one INVALID_ACTION", resp.Responses)
+	if len(resp.Responses) != 0 || resp.Status != contract.StatusInvalidAction {
+		t.Fatalf("status %v with responses %+v, want INVALID_ACTION alone", resp.Status, resp.Responses)
 	}
 }

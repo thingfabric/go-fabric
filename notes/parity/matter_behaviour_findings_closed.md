@@ -1377,3 +1377,15 @@ Moved here from the open register (2026-12-23); text verbatim, the closing note 
 
 - **Commissioning window close: the still-attached PASE acceptor answers until the hook detaches it.** Low. On a close the window's state flips under `w.mu` and the node facade detaches the acceptor in its transition hook afterwards (`attachPase(nil)`, `node/commissioning.go`); in between `Bridge.paseWindowClosed` defers to the attached acceptor and a PBKDFParamRequest begins a handshake. matter.js clears `#window` first (`DeviceCommissioner.ts:323` at db91886c) and then awaits `removePaseCommissioner` (`:327`), which closes the PASE server before it unsets it (`SecureChannelProtocol.ts:112-115`, `PaseServer.ts:224-226` at db91886c): in that interval its gate passes the request (`SecureChannelProtocol.ts:122-130`) and the closed server ignores it (`PaseServer.ts:75-78`) — no answer. Consequence here: a handshake begun in the gap dies at Pake1 once `attachPase(nil)` clears the single-active-PASE claim (`Bridge.AttachPaseHandlerProvider`, `bridge/securechannel.go:196-200`), and the commissioner learns of it by timeout. Not deliberate; not fixed in the #720/#721 pull request.
   **Closed in the wave of 2026-12-22 (K1b):** the window's state and the bridge's PASE acceptor change in one step, under the window's lock (`bridge/commissioning_window.go`, `replaceLocked`), when a window opens as when it closes, so there is no moment in between on either side; the wait for the acceptor of an opening window (#720, #721) is gone with it. Pinned by `bridge:TestWindowOpenNotVisibleBeforeItsAcceptor` and `bridge:TestWindowAndAcceptorAreOneState`.
+
+## Closed with the matter.js pin 2fc8945be
+
+Moved here from the open register; text verbatim, the closing note appended.
+
+- **A write path without cluster or attribute is answered per path.**
+  `im/write.go:549-551` appends an AttributeStatus of INVALID_ACTION for
+  the path and goes on; matter.js and chip refuse the whole interaction
+  with a StatusResponse of INVALID_ACTION
+  (`action/server/AttributeWriteResponse.ts:285-292`, `:312-319`; chip
+  `WriteHandler.cpp` `GetConcreteAttributePath` → `SuccessOrExit`).
+  **Closed at 2fc8945be:** the element ends the interaction with INVALID_ACTION (`im/write.go`, `interactionGate`), the elements before it written, as `AttributeWriteResponse.ts:287-292`; a path on a missing endpoint is dropped (`:165-172`). Pinned by `bridge:TestWritePathWithoutClusterOrAttributeParity` and `im:TestWriteRequestWithoutClusterOrAttribute`.
