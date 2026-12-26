@@ -4371,9 +4371,11 @@ accepted beside them in its environment's storage (`#crlStorage`,
 surface differences: a `CertificateStore` without a `Client` is offline
 and fetches nothing; the GitHub fallback is an option that defaults to
 off; the trust store persists as one JSON value under the host's
-`Store`; the accepted CRLs go to a port of their own, `dcl.CRLStore`, and a
-host that sets none keeps them in memory, so that until it does an older CRL
-served after a restart is used; the age of a CRL lookup is checked at each
+`Store`; the accepted CRLs go to a port of their own, `dcl.CRLStore`, which a store
+with a `Client` must be given (`ErrCRLStoreRequired`), because the module has no
+storage it could take instead, and a host that keeps them in memory
+(`dcl.MemoryCRLStore`), where an older CRL served after a restart is used, says
+so; the age of a CRL lookup is checked at each
 check, with no timer.
 The reference daemon's `--dcl` defaults to `off`, as
 `eligibility/vendor_name.go:5-25` keeps vendor names embedded.
@@ -4385,7 +4387,8 @@ so one failed read can cost a newer CRL for an older one. The answer of that
 lookup is the same in both. A call of the CRL store that does not return is given
 up after 3 s, where matter.js waits. Pinned by
 `controller/dcl:TestUnreadCRLsAreNotReplaced` and
-`controller/dcl:TestDeadCRLStoreIsGivenUp`.
+`controller/dcl:TestDeadCRLStoreIsGivenUp`; the port that is asked for by
+`controller/dcl:TestOpenNeedsACRLStore`.
 
 By design (ADR 0020 stage 6a). No request leaves a host that did not
 construct a client, and no directory is written the host did not name; the

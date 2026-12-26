@@ -65,8 +65,9 @@ type CRLStore interface {
 	Keys(ctx context.Context, ns CRLNamespace) ([]string, error)
 }
 
-// MemoryCRLStore is a [CRLStore] in memory, the default: nothing survives the
-// process. The zero value is ready to use.
+// MemoryCRLStore is a [CRLStore] in memory: nothing survives the process, so
+// after a restart an older list counts again until a newer one is served. The
+// zero value is ready to use.
 type MemoryCRLStore struct {
 	// mu guards values.
 	mu     sync.Mutex

@@ -190,6 +190,7 @@ func TestGitHubRequestsCarryADeadline(t *testing.T) {
 		FetchTestCertificates:   true,
 		FetchGitHubCertificates: true,
 		GitHub:                  GitHubConfig{APIURL: "https://api.github.test"},
+		CRLStore:                &dcl.MemoryCRLStore{},
 		UpdateInterval:          -1,
 	})
 	if err != nil {

@@ -234,3 +234,30 @@ func TestPanicLeavesNothingRunning(t *testing.T) {
 		}
 	})
 }
+
+// TestOpenNeedsACRLStore: a store that asks a ledger is told where to keep the
+// revocation lists, memory included; one that asks none needs no such place.
+func TestOpenNeedsACRLStore(t *testing.T) {
+	t.Parallel()
+	client := &dcl.Client{HTTPClient: &http.Client{Transport: noLedger{}}}
+	for name, c := range map[string]struct {
+		opts CertificateOptions
+		want error
+	}{
+		"a client and no CRL store":      {CertificateOptions{Client: client}, ErrCRLStoreRequired},
+		"a client and a store in memory": {CertificateOptions{Client: client, CRLStore: &dcl.MemoryCRLStore{}}, nil},
+		"no client":                      {CertificateOptions{}, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c.opts.UpdateInterval = -1
+			s, err := OpenCertificateStore(t.Context(), c.opts)
+			if s != nil {
+				s.Close()
+			}
+			if !errors.Is(err, c.want) || (s == nil) != (c.want != nil) {
+				t.Fatalf("OpenCertificateStore = %v, %v; want the error %v", s, err, c.want)
+			}
+		})
+	}
+}

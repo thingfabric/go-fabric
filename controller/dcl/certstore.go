@@ -91,8 +91,11 @@ type CertificateOptions struct {
 	Store dcl.Store
 	// CRLStore keeps the revocation lists in use between runs, so that an
 	// older list served after a restart does not undo a revocation the store
-	// knew of; nil is a [dcl.MemoryCRLStore], which keeps them for the life of
-	// the store. An offline store only deletes from it, with a certificate.
+	// knew of. With a Client it is required ([ErrCRLStoreRequired]):
+	// [dcl.DirectoryCRLStore] keeps them in files, and a [dcl.MemoryCRLStore],
+	// for a host that keeps nothing, for the life of the process. Without a
+	// Client nil is no store; one that is set is only deleted from, with a
+	// certificate.
 	CRLStore dcl.CRLStore
 	// Clock times the refresh and stamps FetchedAt; nil is the system
 	// clock.
@@ -191,7 +194,8 @@ var _ attestation.PAAStore = (*CertificateStore)(nil)
 
 // OpenCertificateStore loads the stored trust store, runs the first update
 // and starts the periodic one — the service's construction
-// (DclCertificateService.ts:405-440). A failed update is logged, not
+// (DclCertificateService.ts:405-440). opts with a Client and without a CRLStore
+// are refused with [ErrCRLStoreRequired]. A failed update is logged, not
 // returned (update :1175-1195); a store that cannot be read is an error, one
 // whose content does not parse is logged and read as empty. The first
 // update runs on ctx: it fetches up to maxRootsPerUpdate roots and
@@ -201,9 +205,16 @@ func OpenCertificateStore(ctx context.Context, opts CertificateOptions) (*Certif
 	return openCertificateStore(ctx, opts, attestation.VerifyCDSignerCertificate)
 }
 
+// ErrCRLStoreRequired is [OpenCertificateStore] with a Client and without a
+// CRLStore.
+var ErrCRLStoreRequired = errors.New("dcl: CertificateOptions.CRLStore is required with a Client; a dcl.MemoryCRLStore forgets the revocation lists with the process")
+
 // openCertificateStore is [OpenCertificateStore] with the check of the CD
 // signers' certificates.
 func openCertificateStore(ctx context.Context, opts CertificateOptions, verify cdSignerCheck) (*CertificateStore, error) {
+	if opts.Client != nil && opts.CRLStore == nil {
+		return nil, ErrCRLStoreRequired
+	}
 	s := &CertificateStore{
 		opts: opts, clock: opts.Clock, log: opts.Logger, store: opts.Store, index: map[string]storedCertificate{},
 		verifyCDSigner: verify, fetching: make(chan struct{}, 1),

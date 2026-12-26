@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/dcl"
 )
 
 // DclCertificateServiceRevocationTest.ts:18-23.
@@ -71,6 +72,9 @@ func dclRevService(t *testing.T, set []RevocationSetEntry) (*CertificateStore, *
 func dclRevOpen(t *testing.T, opts CertificateOptions) *CertificateStore {
 	t.Helper()
 	opts.Clock = clocktest.New(time.Date(2026, 10, 18, 12, 0, 0, 0, time.UTC))
+	if opts.Client != nil && opts.CRLStore == nil {
+		opts.CRLStore = &dcl.MemoryCRLStore{}
+	}
 	s, err := OpenCertificateStore(context.Background(), opts)
 	if err != nil {
 		t.Fatal(err)

@@ -111,7 +111,7 @@ func (s openCRLStore) keys(ctx context.Context, ns dcl.CRLNamespace) ([]string, 
 }
 
 func newCRLRecords(store dcl.CRLStore, clk clock.Clock, log *slog.Logger) *crlRecords {
-	if store == nil {
+	if store == nil { // an offline store accepts no CRL
 		store = &dcl.MemoryCRLStore{}
 	}
 	return &crlRecords{

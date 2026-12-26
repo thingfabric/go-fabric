@@ -342,6 +342,9 @@ func dclCertSvcOpenChecking(t *testing.T, f *dclCertSvcFetch, opts CertificateOp
 	if opts.Clock == nil {
 		opts.Clock = newManualClock()
 	}
+	if opts.Client != nil && opts.CRLStore == nil {
+		opts.CRLStore = &dcl.MemoryCRLStore{}
+	}
 	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)

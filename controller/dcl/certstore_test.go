@@ -25,6 +25,9 @@ func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 // openStoreChecking is [openStore] with the check of the CD signers.
 func openStoreChecking(t *testing.T, opts CertificateOptions, verify cdSignerCheck) *CertificateStore {
 	t.Helper()
+	if opts.Client != nil && opts.CRLStore == nil {
+		opts.CRLStore = &dcl.MemoryCRLStore{}
+	}
 	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)

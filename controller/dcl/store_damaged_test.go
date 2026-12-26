@@ -31,7 +31,7 @@ func TestDamagedStoreIsReadAsEmpty(t *testing.T) {
 			t.Fatal(err)
 		}
 		log := &logRecorder{}
-		s, err := OpenCertificateStore(ctx, CertificateOptions{Client: f.client(), Store: dcl.FileStore{Path: path}, Clock: newManualClock(), Logger: slog.New(log)})
+		s, err := OpenCertificateStore(ctx, CertificateOptions{Client: f.client(), Store: dcl.FileStore{Path: path}, CRLStore: &dcl.MemoryCRLStore{}, Clock: newManualClock(), Logger: slog.New(log)})
 		if err != nil {
 			t.Fatalf("trust store over %q: %v", damaged, err)
 		}
