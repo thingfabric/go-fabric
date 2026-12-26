@@ -4756,6 +4756,10 @@ must not be used again. Pinned by `groups:TestSenderEndsWithItsKey`,
 `groups:TestSenderOfAKeyRemovedMeanwhile`. Retire when matter.js closes the
 sessions of a removed group key.
 
+### BD-Matter-GroupSenderEndsWithItsAddress — a group sender ends when the group's policy moves the group to another multicast address
+
+matter.js reads a group's multicast address once, when it creates the group session (`packages/protocol/src/session/GroupSession.ts:192` at `2fc8945be`), and reuses a session that matches fabric, session id and key (`packages/protocol/src/session/SessionManager.ts:876-883`). After a change of the group's policy (`packages/protocol/src/groups/Groups.ts:91-104`) the group's messages therefore go to the first address as long as the key stays. Here the change ends the group's cached `groups.Sender` with `ErrSenderEnded`, as a change of the key does (`BD-Matter-GroupSenderEndsWithItsKey`), and the next `Manager.Sender` sends to the address of now: `UpdateGroupProperties`, `RemoveGroupProperties` and the removal of a group's last endpoint, which drops its properties. Reason: the members listen on the address the policy names, so the first one reaches nobody. Pinned by `groups:TestSenderEndsWithItsAddress` and `groups:TestSenderOfAnAddressChangedMeanwhile`. Retire when matter.js makes a new session for a changed address.
+
 ### BD-Matter-GroupKeyEpochStartTimeUnits — the group sender compares the key's epoch start as matter.js does
 
 `KeySets.ts:83`, `:126-133` read `epochStartTime` (Matter epoch, µs since

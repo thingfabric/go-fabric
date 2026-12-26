@@ -36,11 +36,12 @@ var (
 	// and its sibling GroupKeySetMissingError
 	// (packages/protocol/src/groups/errors.ts:18-26).
 	ErrKeyNotStarted = errors.New("groups: no epoch key of the group's key set has started")
-	// ErrSenderEnded is returned by a [Sender] whose key is no longer the
-	// group's: the key set was removed or written without that key, or
-	// GroupKeyMap maps the group to no key set or to one without it. A new
-	// [Manager.Sender] has the group's key of now.
-	ErrSenderEnded = errors.New("groups: the sender has ended, its key is no longer the group's")
+	// ErrSenderEnded is returned by a [Sender] whose key or multicast address
+	// is no longer the group's: the key set was removed or written without
+	// that key, GroupKeyMap maps the group to no key set or to one without
+	// it, or the group's policy moved it to another address. A new
+	// [Manager.Sender] has the group's key and address of now.
+	ErrSenderEnded = errors.New("groups: the sender has ended, its key or address is no longer the group's")
 	// ErrNoInterface is returned when no transport can reach the group's
 	// multicast address. Mirrors GroupSession.create's "IPv6 interface not
 	// initialized" (GroupSession.ts:194-198).
@@ -99,14 +100,17 @@ type senderKey struct {
 // MRP: nothing is acknowledged, retransmitted or answered
 // (GroupSession.ts:122-124). Safe for concurrent use.
 //
-// A sender ends with its key: once the group's key set or GroupKeyMap entry
-// changed so that the group no longer has the key, it sends nothing more and
-// answers [ErrSenderEnded]; once its fabric is gone, [ErrNoFabric]. It stays
-// ended, also when the key comes back. The next epoch of the key set
+// A sender ends with its key and with its address: once the group's key set or
+// GroupKeyMap entry changed so that the group no longer has the key, or its
+// policy so that the group is on another multicast address, it sends nothing
+// more and answers [ErrSenderEnded]; once its fabric is gone, [ErrNoFabric]. It
+// stays ended, also when the key or the address comes back. The next epoch of the key set
 // starting, or a KeySetWrite that keeps the key in one of its slots, does
 // not end it. In matter.js a session a caller holds would send on, while
 // connectedhomeip looks the key up for every message
-// (notes/parity/by_design.md BD-Matter-GroupSenderEndsWithItsKey).
+// (notes/parity/by_design.md BD-Matter-GroupSenderEndsWithItsKey), and a
+// session keeps the address it was made with
+// (BD-Matter-GroupSenderEndsWithItsAddress).
 type Sender struct {
 	m *Manager
 
@@ -213,8 +217,8 @@ func (f *fabricGroups) currentKey(groupID datatype.GroupID, nowMs int64) (uint16
 // store for the counter ([ErrNoCounterStore]).
 //
 // The multicast address is the group's policy's at this moment
-// ([Manager.MulticastAddressFor]); a later change of the policy needs a new
-// Sender.
+// ([Manager.MulticastAddressFor]); a later change of the policy that moves the
+// group ends the Sender ([ErrSenderEnded]).
 //
 // Mirrors matter.js SessionManager.groupSessionForAddress
 // (SessionManager.ts:862-894) with GroupSession.create
@@ -228,12 +232,14 @@ func (m *Manager) Sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 		if s != nil || err != nil {
 			return s, err
 		}
-		// The group's keys changed since its key was read: read it again.
+		// The group's keys or its address changed since they were read: read
+		// them again.
 	}
 }
 
 // sender is one try of [Manager.Sender]: nil, nil when the key it read was
-// no longer the group's by the time the session was to be kept.
+// no longer the group's, or the address, by the time the session was to be
+// kept.
 func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (*Sender, error) {
 	// The clock is read before the fabric's read lock, and the counter
 	// is created with no lock of the manager held but its own: a store
@@ -268,12 +274,12 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	if m.transport == nil {
 		return nil, ErrNoInterface
 	}
-	// A change of the keys publishes them first and ends the kept sessions
-	// after, under senderMu (takeSenders): it either is seen here or finds
-	// this session.
+	// A change of the keys or of the policy publishes it first and ends the
+	// kept sessions after, under senderMu (takeSenders): it either is seen
+	// here or finds this session.
 	m.mu.RLock()
 	now, ok := m.fabrics[fabricIndex]
-	current := ok && now.hasKey(groupID, ek.key)
+	current := ok && now.hasKey(groupID, ek.key) && now.multicastAddress(groupID).Equal(address)
 	m.mu.RUnlock()
 	if !current {
 		return nil, nil //nolint:nilnil // nil, nil is "try again" ([Manager.Sender])
@@ -310,6 +316,19 @@ func (m *Manager) cachedSender(key senderKey) (*Sender, error) {
 func (m *Manager) closeSenders(fabricIndex datatype.FabricIndex) {
 	ended := m.takeSenders(fabricIndex, func(*Sender) bool { return true })
 	endSenders(ended, fmt.Errorf("%w: %d (its group session is closed)", ErrNoFabric, fabricIndex))
+}
+
+// endMovedSenders ends the fabric's cached sessions whose group is on another
+// multicast address now. The caller changed the Groupcast properties and holds
+// no lock.
+func (m *Manager) endMovedSenders(fabricIndex datatype.FabricIndex) {
+	ended := m.takeSenders(fabricIndex, func(s *Sender) bool {
+		m.mu.RLock()
+		defer m.mu.RUnlock()
+		f, ok := m.fabrics[fabricIndex]
+		return ok && !f.multicastAddress(s.groupID).Equal(s.address)
+	})
+	endSenders(ended, ErrSenderEnded)
 }
 
 // takeSenders takes the fabric's cached sessions that end says out of the

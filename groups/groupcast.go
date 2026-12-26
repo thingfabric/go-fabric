@@ -149,7 +149,8 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 // not call the manager.
 // Mirrors matter.js GroupcastServer #upsertGroupProperties. A policy change
 // of a group with member endpoints moves its multicast membership, as
-// ServerGroupNetworking rebinds on a policy change.
+// ServerGroupNetworking rebinds on a policy change, and ends the group's
+// [Sender] ([ErrSenderEnded]).
 func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, edit func(p *GroupProperties)) error {
 	var changed, rebind bool
 	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
@@ -181,6 +182,7 @@ func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatyp
 	}); err != nil || !changed {
 		return err
 	}
+	m.endMovedSenders(fabricIndex)
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()
@@ -210,6 +212,7 @@ func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex datatyp
 	}); err != nil || !changed {
 		return err
 	}
+	m.endMovedSenders(fabricIndex)
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()

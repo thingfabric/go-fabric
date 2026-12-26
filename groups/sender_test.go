@@ -19,6 +19,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/store"
@@ -718,5 +719,109 @@ func TestSenderOfAKeyRemovedMeanwhile(t *testing.T) {
 	}
 	if want, _ := OperationalKey(fresh, senderCompressed); !bytes.Equal(s.key[:], want) {
 		t.Error("the sender has the removed key")
+	}
+}
+
+// TestSenderEndsWithItsAddress: a sender ends when the group's policy moves the
+// group to another multicast address — the properties written, removed, or gone
+// with the group's last endpoint — and a new one sends to the address of now.
+// Properties that leave the address leave the sender.
+func TestSenderEndsWithItsAddress(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const group = 257
+	policy := func(p groupcastdef.MulticastAddrPolicyEnum) func(*testing.T, *Manager) {
+		return func(t *testing.T, m *Manager) {
+			t.Helper()
+			if err := m.UpdateGroupProperties(ctx, 1, group, func(g *GroupProperties) { g.McastAddrPolicy = p }); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	iana, perGroup := policy(groupcastdef.MulticastAddrPolicyIanaAddr), policy(groupcastdef.MulticastAddrPolicyPerGroup)
+	own := MulticastAddress(senderFabricID, group)
+	for name, tc := range map[string]struct {
+		before, change func(*testing.T, *Manager)
+		address        net.IP // afterwards
+		stays          bool
+	}{
+		"to the shared address": {change: iana, address: IANAGroupcastAddress},
+		"to its own address":    {before: iana, change: perGroup, address: own},
+		"properties removed": {before: iana, address: own, change: func(t *testing.T, m *Manager) {
+			t.Helper()
+			if err := m.RemoveGroupProperties(ctx, 1, group); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"last endpoint removed": {address: own, before: func(t *testing.T, m *Manager) {
+			t.Helper()
+			iana(t, m)
+			if err := m.AddEndpointForGroup(ctx, 1, group, 1, nil); err != nil {
+				t.Fatal(err)
+			}
+		}, change: func(t *testing.T, m *Manager) {
+			t.Helper()
+			if _, err := m.RemoveEndpoint(ctx, 1, 1, group, false); err != nil {
+				t.Fatal(err)
+			}
+		}},
+		"the policy it had": {change: perGroup, address: own, stays: true},
+		"another group's": {address: own, stays: true, change: func(t *testing.T, m *Manager) {
+			t.Helper()
+			if err := m.UpdateGroupProperties(ctx, 1, 2, func(g *GroupProperties) { g.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr }); err != nil {
+				t.Fatal(err)
+			}
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m, _, tr := senderSetup(t)
+			if tc.before != nil {
+				tc.before(t, m)
+			}
+			s, err := m.Sender(ctx, 1, group)
+			if err != nil {
+				t.Fatal(err)
+			}
+			tc.change(t, m)
+			if err := s.Send(ctx, nil, 1, 8); tc.stays != (err == nil) || err != nil && !errors.Is(err, ErrSenderEnded) {
+				t.Errorf("Send after the change: %v, want the sender to go on: %v", err, tc.stays)
+			}
+			next, err := m.Sender(ctx, 1, group)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := next.Send(ctx, nil, 1, 8); err != nil {
+				t.Fatal(err)
+			}
+			if got := tr.last(t).group; !got.Equal(tc.address) {
+				t.Errorf("a new sender sends to %s, want %s", got, tc.address)
+			}
+		})
+	}
+}
+
+// TestSenderOfAnAddressChangedMeanwhile: the policy moves the group between the
+// read of a new sender's address and its session. The sender returned has the
+// address of now.
+func TestSenderOfAnAddressChangedMeanwhile(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m, _, _ := senderSetup(t)
+	var once sync.Once
+	m.counterRandom = func() (uint32, error) { // the counter is created between the two
+		once.Do(func() {
+			if err := m.UpdateGroupProperties(ctx, 1, 257, func(g *GroupProperties) { g.McastAddrPolicy = groupcastdef.MulticastAddrPolicyIanaAddr }); err != nil {
+				t.Error(err)
+			}
+		})
+		return 1, nil
+	}
+	s, err := m.Sender(ctx, 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !s.Address().Equal(IANAGroupcastAddress) {
+		t.Errorf("the sender sends to %s, want %s", s.Address(), IANAGroupcastAddress)
 	}
 }

@@ -1217,6 +1217,9 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		}
 		return nil
 	})
+	if removed {
+		m.endMovedSenders(fabricIndex) // the group's properties may be gone with it
+	}
 	if applied {
 		m.notifyTable(fabricIndex)
 		m.notifyGroupcast(ctx, fabricIndex)

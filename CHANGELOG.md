@@ -30,6 +30,7 @@ pseudo-version of `main`.
 - `controller/dcl`: a revocation list issued before the one accepted from the same distribution point does not replace it, and the one accepted before is used while the download fails or is rejected, as in matter.js; a device it revoked passed attestation. The lists of an issuer are dropped when the ledger names no list for it, when its certificate is deleted, and after 180 days without a check that asked about it.
 - `controller/attestation`, `controller/dcl`: a DAC, PAI, PAA, CD signer or list signer whose notBefore or notAfter is not in a form RFC 5280 allows does not parse, as in matter.js. `crypto/x509` takes a UTCTime without seconds and a zone offset, and such a certificate passed.
 - `secure/mattercert`: `DecodeDER` holds notBefore and notAfter to the same forms.
+- `groups`: a change of a group's multicast address policy ends the group's `Sender` with `ErrSenderEnded`, and the next `Manager.Sender` sends to the address of now. Before, the kept sender stayed on the first address until the key changed, also for a caller that asked for a sender again.
 - `controller/client`: `UpdateFabricScopedList` writes a list read at data version 0 on the condition of that version; the write was unconditional then, so it could overwrite a change made in between.
 
 ## [0.48.0] — 2026-12-25
