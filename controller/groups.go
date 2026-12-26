@@ -167,6 +167,10 @@ type Groups struct {
 	mgr *groups.Manager
 	// mu keeps one Set or Remove from running into another.
 	mu sync.Mutex
+	// sending is held for reading by a request and for writing by a Set or
+	// Remove, so a request never sees half a change. It is the innermost of
+	// closeMu, mu and sending: nothing takes another of them under it.
+	sending sync.RWMutex
 }
 
 // Groups is the groups the controller sends to. Nil once Close has begun.
@@ -176,9 +180,10 @@ func (c *Controller) Groups() *Groups {
 }
 
 // Set keeps group in the controller's database, in place of what it held for
-// the group before; a key set no group names any more goes. A request made
-// after Set returned uses the key and the address set here, one that is being
-// sent leaves with those before. A group id 0, a key set id 0, an unknown
+// the group before; a key set no group names any more goes. A request that is
+// being sent leaves with the key and the address before, and Set waits for it;
+// one made while Set runs waits for Set, and leaves with those set here, as
+// does every later one. A group id 0, a key set id 0, an unknown
 // address policy and a key set the store refuses — EpochKey0 not 16 bytes, or
 // EpochKey1 or EpochKey2 present and not 16 bytes — are errors, and nothing is
 // written. After another error Set may be called again.
@@ -196,29 +201,24 @@ func (g *Groups) Set(ctx context.Context, group Group) error {
 		return fmt.Errorf("%w: unknown address policy %d of group %d", ErrConfiguration, group.AddressPolicy, group.ID)
 	}
 	return g.change(ctx, func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
-		// The key set first, which the store may refuse; the mapping, which
-		// puts it in force, after the address.
-		group.KeySet.FabricIndex = fabricIndex
-		if err := st.UpsertGroupKeySet(ctx, group.KeySet); err != nil {
-			return err
+		if err := g.store(ctx, st, fabricIndex, group); err != nil {
+			return errors.Join(err, dropUnmappedKeySets(ctx, st, fabricIndex))
 		}
-		if err := g.setAddressPolicy(ctx, fabricIndex, group.ID, group.AddressPolicy); err != nil {
-			return err
-		}
-		before, err := st.ListGroupKeyMappings(ctx, fabricIndex)
-		if err != nil {
-			return err
-		}
-		if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: fabricIndex, GroupID: group.ID, GroupKeySetID: group.KeySet.GroupKeySetID}); err != nil {
-			return err
-		}
-		if old, ok := mappedKeySet(before, group.ID); ok && old != group.KeySet.GroupKeySetID {
-			if err := dropUnusedKeySet(ctx, st, fabricIndex, old); err != nil {
-				return err
-			}
-		}
-		return g.mgr.Reload(ctx, fabricIndex)
+		return errors.Join(dropUnmappedKeySets(ctx, st, fabricIndex), g.mgr.Reload(ctx, fabricIndex))
 	})
+}
+
+// store writes group: the key set first, which the store may refuse; the
+// mapping, which puts it in force, after the address.
+func (g *Groups) store(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex, group Group) error {
+	group.KeySet.FabricIndex = fabricIndex
+	if err := st.UpsertGroupKeySet(ctx, group.KeySet); err != nil {
+		return err
+	}
+	if err := g.setAddressPolicy(ctx, fabricIndex, group.ID, group.AddressPolicy); err != nil {
+		return err
+	}
+	return st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: fabricIndex, GroupID: group.ID, GroupKeySetID: group.KeySet.GroupKeySetID})
 }
 
 // Remove forgets what the controller holds for the group: its key set, unless
@@ -233,16 +233,13 @@ func (g *Groups) Remove(ctx context.Context, id datatype.GroupID) error {
 		if err != nil {
 			return err
 		}
-		if old, ok := mappedKeySet(before, id); ok {
+		if slices.ContainsFunc(before, func(m store.GroupKeyMapping) bool { return m.GroupID == id }) {
 			if err := st.RemoveGroupKeyMapping(ctx, fabricIndex, id); err != nil {
 				return err
 			}
-			if err := dropUnusedKeySet(ctx, st, fabricIndex, old); err != nil {
-				return err
-			}
-			if err := g.mgr.Reload(ctx, fabricIndex); err != nil {
-				return err
-			}
+		}
+		if err := errors.Join(dropUnmappedKeySets(ctx, st, fabricIndex), g.mgr.Reload(ctx, fabricIndex)); err != nil {
+			return err
 		}
 		return g.mgr.RemoveGroupProperties(ctx, fabricIndex, id)
 	})
@@ -301,21 +298,19 @@ func (g *Groups) Write(ctx context.Context, id datatype.GroupID, path client.Att
 	return g.send(ctx, id, func(s *groups.Sender) error { return s.Write(ctx, path, value, opts) })
 }
 
-// send runs request on the group's sender. A sender that ended under it, by a
-// Set in between, sent nothing: the request goes to the one of now.
+// send runs request on the group's sender. A Set or Remove waits until it has
+// left, so no change ends the sender under it.
 func (g *Groups) send(ctx context.Context, id datatype.GroupID, request func(*groups.Sender) error) error {
-	for again := true; ; again = false {
-		if _, ok := g.c.open(); !ok {
-			return ErrClosed
-		}
-		s, err := g.mgr.Sender(ctx, g.c.fabricIndex(), id)
-		if err != nil {
-			return err
-		}
-		if err := request(s); !again || !errors.Is(err, groups.ErrSenderEnded) {
-			return err
-		}
+	if _, ok := g.c.open(); !ok {
+		return ErrClosed
 	}
+	g.sending.RLock()
+	defer g.sending.RUnlock()
+	s, err := g.mgr.Sender(ctx, g.c.fabricIndex(), id)
+	if err != nil {
+		return err
+	}
+	return request(s)
 }
 
 // change runs one change of the stored groups, alone and under the closed gate:
@@ -332,6 +327,8 @@ func (g *Groups) change(ctx context.Context, fn func(ctx context.Context, st *st
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	g.sending.Lock()
+	defer g.sending.Unlock()
 	return fn(context.WithoutCancel(ctx), g.c.st, g.c.fabricIndex())
 }
 
@@ -346,27 +343,26 @@ func (g *Groups) setAddressPolicy(ctx context.Context, fabricIndex datatype.Fabr
 	})
 }
 
-// mappedKeySet is the key set mappings name for the group.
-func mappedKeySet(mappings []store.GroupKeyMapping, id datatype.GroupID) (uint16, bool) {
-	i := slices.IndexFunc(mappings, func(m store.GroupKeyMapping) bool { return m.GroupID == id })
-	if i < 0 {
-		return 0, false
-	}
-	return mappings[i].GroupKeySetID, true
-}
-
-// dropUnusedKeySet removes a key set no group is mapped to. Key set 0 is the
-// fabric's and stays.
-func dropUnusedKeySet(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex, id uint16) error {
-	if id == 0 {
-		return nil
-	}
+// dropUnmappedKeySets removes the key sets of the fabric no group is mapped to,
+// one a failed [Groups.Set] left among them. Key set 0 is the fabric's and
+// stays.
+func dropUnmappedKeySets(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
 	mappings, err := st.ListGroupKeyMappings(ctx, fabricIndex)
 	if err != nil {
 		return err
 	}
-	if slices.ContainsFunc(mappings, func(m store.GroupKeyMapping) bool { return m.GroupKeySetID == id }) {
-		return nil
+	keySets, err := st.ListGroupKeySets(ctx, fabricIndex)
+	if err != nil {
+		return err
 	}
-	return st.RemoveGroupKeySet(ctx, fabricIndex, id)
+	for _, ks := range keySets {
+		id := ks.GroupKeySetID
+		if id == 0 || slices.ContainsFunc(mappings, func(m store.GroupKeyMapping) bool { return m.GroupKeySetID == id }) {
+			continue
+		}
+		if err := st.RemoveGroupKeySet(ctx, fabricIndex, id); err != nil {
+			return err
+		}
+	}
+	return nil
 }

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/interactionseam"
 	"thingfabric.dev/go-fabric/store"
@@ -54,6 +55,12 @@ func SetRetryAddr(fn func(listen string, err error) string) (restore func()) {
 // SessionMigrated runs what the controller does when the address monitor
 // moved a session of addr to another address (Set.OnSessionMigrated).
 func SessionMigrated(c *Controller, addr exchange.PeerAddress) { c.sessionMigrated(addr) }
+
+// OnGroupPolicyChanged runs fn inside a [Groups.Set] that changed the address
+// policy, before the group is mapped to its key set.
+func OnGroupPolicyChanged(c *Controller, fn func()) {
+	c.groups.mgr.OnGroupcastChanged(func(context.Context, datatype.FabricIndex) { fn() })
+}
 
 // PeerSubscriptions are the controller's subscriptions registered as a
 // peer's (by peer and subscription id, the ones CloseForPeer closes).
