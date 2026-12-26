@@ -4409,8 +4409,9 @@ The reference daemon's `--dcl` defaults to `off`, as
 A lookup that could not read what is stored for its issuer leaves it as it is.
 matter.js reads the failure as nothing stored (`:1912-1919`) and writes what the
 downloads gave in its place, or deletes it when they gave nothing (`:1925-1945`),
-so one failed read can cost a newer CRL for an older one. The answer of that
-lookup is the same in both. A call of the CRL store that does not return is given
+so one failed read can cost a newer CRL for an older one. That lookup answers
+from its downloads alone in both, until it is made again an hour later, even when
+a newer CRL was accepted and stored before in the same process. A call of the CRL store that does not return is given
 up after 3 s, where matter.js waits. Pinned by
 `controller/dcl:TestUnreadCRLsAreNotReplaced` and
 `controller/dcl:TestDeadCRLStoreIsGivenUp`; the port that is asked for by

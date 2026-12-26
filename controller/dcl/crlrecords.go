@@ -58,11 +58,15 @@ type crlRecords struct {
 	// them.
 	reading chan struct{}
 
-	// mu guards pending.
+	// mu guards the fields below.
 	mu sync.Mutex
 	// pending is what is still to be stored of each issuer: a lookup answers
 	// before its CRLs are stored, and the next one reads them here.
 	pending map[string]*pendingCRLs
+	// writes counts what save began and has not ended; written is closed when
+	// it is back at 0.
+	writes  int
+	written chan struct{}
 }
 
 // pendingCRLs are the CRLs to store for an issuer; none deletes its records.
@@ -205,6 +209,45 @@ func (r *crlRecords) settled(akid string, p *pendingCRLs) {
 	r.mu.Unlock()
 }
 
+// save is write in a goroutine of its own: a check has its answer without the
+// store. close waits for it.
+func (r *crlRecords) save(ctx context.Context, akid string) {
+	if r.awaiting(akid) == nil {
+		return
+	}
+	r.mu.Lock()
+	if r.writes == 0 {
+		r.written = make(chan struct{})
+	}
+	r.writes++
+	r.mu.Unlock()
+	go func() {
+		defer func() {
+			r.mu.Lock()
+			defer r.mu.Unlock()
+			r.writes--
+			if r.writes == 0 {
+				close(r.written)
+			}
+		}()
+		r.write(ctx, akid)
+	}()
+}
+
+// awaitSaved waits, at most until ctx ends, until no save runs.
+func (r *crlRecords) awaitSaved(ctx context.Context) {
+	r.mu.Lock()
+	writes, written := r.writes, r.written
+	r.mu.Unlock()
+	if writes == 0 {
+		return
+	}
+	select {
+	case <-written:
+	case <-ctx.Done():
+	}
+}
+
 // write is #storeCrls (DclCertificateService.ts:1925-1945 at 2fc8945be) for
 // what keep left for akid, if anything: the newest, whichever call gets the
 // turn. Its time is its own and not the lookup's, so the CRLs of a lookup whose
@@ -304,12 +347,13 @@ func (r *crlRecords) removeIfUnused(ctx context.Context, akid string, lookedUp, 
 	return r.drop(ctx, akid)
 }
 
-// close waits for the uses that run, at most revocationTimeout, and lets the
-// store be asked nothing after it. A call the store does not return from is
-// left behind.
+// close waits for the saves and the uses that run, at most revocationTimeout, and
+// lets the store be asked nothing after it. A call the store does not return from
+// is left behind.
 func (r *crlRecords) close(ctx context.Context) {
 	ctx, cancel := clock.WithTimeout(ctx, r.clock, revocationTimeout)
 	defer cancel()
+	r.awaitSaved(ctx)
 	var held []chan struct{}
 	for _, slots := range []chan struct{}{r.changing, r.reading} {
 		for range cap(slots) {

@@ -212,8 +212,8 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 	c.inflight[akid] = call
 	c.mu.Unlock()
 	c.lookUp(ctx, akid, call)
-	// Storing is no part of the answer: who waited has it already.
-	c.records.write(ctx, akid)
+	// Storing is no part of the answer, neither its time nor its end.
+	c.records.save(ctx, akid)
 	return call.lookup, call.err
 }
 
@@ -289,7 +289,8 @@ func (c *revocationCache) close(ctx context.Context) {
 // answer is not revoked. The lookup after an incomplete one asks again. A ctx that has ended is
 // an error, never "not revoked": the lookup, shared by every caller asking for akid
 // meanwhile, runs bounded by revocationLookupTimeout but detached from this caller's
-// cancellation, and the caller's ctx is checked after it.
+// cancellation, and the caller's ctx is checked after it. The CRLs it accepted are
+// stored after the answer.
 func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err

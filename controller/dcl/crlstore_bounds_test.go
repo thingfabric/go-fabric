@@ -21,7 +21,7 @@ import (
 // without a socket, and the store runs on the bubble's time.
 func newBubbleCRLs(t *testing.T, store dcl.CRLStore) *dclCrlDates {
 	t.Helper()
-	d := &dclCrlDates{f: newMemoryDCL(t), clock: &manualClock{clocktest.New(time.Now())}, log: &logRecorder{}}
+	d := &dclCrlDates{f: newMemoryDCL(t), clock: &manualClock{clocktest.New(time.Now())}, log: &logRecorder{}, unsaved: true}
 	d.paa = dclCrlIssue(t, "Test PAA", dclCrlIssueOptions{ca: true})
 	d.opts = CertificateOptions{Logger: slog.New(d.log), CRLStore: store}
 	return d
@@ -135,8 +135,8 @@ func TestDeadCRLStoreIsGivenUp(t *testing.T) {
 				}
 				within("opening", revocationTimeout, func() { d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)) })
 				for range 3 {
-					// A read and a write of the records at most.
-					within("a check", 2*revocationTimeout, func() { d.want(t, true) })
+					// A read of the records at most; they are written beside it.
+					within("a check", revocationTimeout, func() { d.want(t, true) })
 					time.Sleep(revocationLifetime)
 				}
 				within("Close", revocationTimeout, d.s.Close)
@@ -260,4 +260,37 @@ func TestOpenNeedsACRLStore(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestCheckDoesNotWaitForItsWrite: the check that began a lookup answers with it
+// at once, its context as short as it may be, while the lists are still being
+// stored; Close waits for that write.
+func TestCheckDoesNotWaitForItsWrite(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		store := &laggingSetCRLStore{}
+		d := newBubbleCRLs(t, store)
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second/2)
+		defer cancel()
+		began := time.Now()
+		if revoked, err := d.s.IsRevoked(ctx, d.paa.skid, []byte{0x01, 0xAB}, nil); err != nil || !revoked {
+			t.Errorf("IsRevoked = %v, %v; want revoked", revoked, err)
+		}
+		if took := time.Since(began); took != 0 {
+			t.Errorf("the check took %v, want it not to wait for the store", took)
+		}
+		d.s.Close()
+		if b, err := store.Get(t.Context(), dcl.CRLRecords, hexUpper(d.paa.skid)); err != nil || len(b) == 0 {
+			t.Errorf("after Close %q is stored (%v), want the list", b, err)
+		}
+	})
+}
+
+// laggingSetCRLStore takes a second for each write.
+type laggingSetCRLStore struct{ dcl.MemoryCRLStore }
+
+func (s *laggingSetCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key string, value []byte) error {
+	time.Sleep(time.Second)
+	return s.MemoryCRLStore.Set(ctx, ns, key, value)
 }

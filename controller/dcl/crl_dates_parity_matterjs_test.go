@@ -36,6 +36,8 @@ type dclCrlDates struct {
 	s     *CertificateStore
 
 	writes *dclCrlWrites
+	// unsaved makes want return with the answer, before its CRLs are stored.
+	unsaved bool
 }
 
 // dclCrlWrites records every write to the CRL store, as "set crls" or
@@ -119,6 +121,9 @@ func (d *dclCrlDates) revoked(t *testing.T) bool {
 func (d *dclCrlDates) want(t *testing.T, want bool) {
 	t.Helper()
 	dclCrlWant(t, d.revoked(t), want)
+	if !d.unsaved {
+		d.s.revocations.records.awaitSaved(t.Context())
+	}
 }
 
 func (d *dclCrlDates) pointsPath() string {
