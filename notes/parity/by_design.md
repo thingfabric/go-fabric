@@ -4671,7 +4671,7 @@ keys, bindings, scenes of the fabric) already left with the fabric. By design. A
 a side effect of a controller removing itself.
 The Location goes nevertheless: a commissioner's SetRegulatoryConfig sets it, so it is the
 commissioning's and not the host's, and it returns to the value the server was built with at the
-point matter.js erases (`CommissioningServer.ts:172-201` at `2fc8945be`;
+point matter.js erases (`CommissioningServer.ts:179-202` at `2fc8945be`;
 `node:TestCommissionersCountryCodeLastsWithTheCommissioning`). The NodeLabel stays, as the host may
 have set it (`Node.SetNodeLabel`).
 

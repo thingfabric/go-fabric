@@ -603,7 +603,7 @@ func (g *GeneralCommissioning) countryCodeRefusal(code string) string {
 // Breadcrumb are set. A refusal, or a store that does not take the
 // Location, sets none of them. Mirrors matter.js
 // GeneralCommissioningServer.setRegulatoryConfig
-// (GeneralCommissioningServer.ts:140-213 at 2fc8945be). The Location stays
+// (GeneralCommissioningServer.ts:140-217 at 2fc8945be). The Location stays
 // when the fail-safe expires, whose rollback restores the networks, the
 // fabric and the Breadcrumb
 // (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be:

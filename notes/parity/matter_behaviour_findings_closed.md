@@ -1447,7 +1447,7 @@ Moved here from the open register; text verbatim, the closing note appended.
   keeps the low 16 bits; matter.js refuses the local value
   (`session/SessionManager.ts:376-382`) and takes the fallback for anything
   a uint16 cannot carry (`session/SessionParameters.ts:65-80`). Low.
-  **Closed at 2fc8945be:** no gap on either half. A wire value a uint16 cannot carry refuses the whole structure (`sessionparams.DecodeFields`), as matter.js's strict decode of a TlvUInt16 does (`TlvNumber.ts:145-155`), and 0 reads as 1 (`client/exchange.PeerParameters`), as `SessionParameters.ts:77-90`; what matter.js guards beyond that is a persisted value without a type. A local 0 is the zero value of a Go field, "not set": the encoder leaves the field out, and a peer reads its absence as 1. Pinned by `secure/sessionparams:TestDecodeIsStrict` and `client/exchange:TestSessionParametersMaxPathsPerInvoke`.
+  **Closed at 2fc8945be:** no gap on the wire half, a recorded difference on the local one. A wire value a uint16 cannot carry refuses the whole structure (`sessionparams.DecodeFields`), as matter.js's strict decode of a TlvUInt16 does (`TlvNumber.ts:145-155`), and 0 reads as 1 (`client/exchange.PeerParameters`), as `SessionParameters.ts:77-90`; what matter.js guards beyond that is a persisted value without a type. matter.js refuses a local value below 1 (`SessionManager.ts:84-90`); here a local 0 is the zero value of a Go field, "not set": the encoder leaves the field out, and a peer reads its absence as 1. Pinned by `secure/sessionparams:TestDecodeIsStrict` and `client/exchange:TestSessionParametersMaxPathsPerInvoke`.
 
 - **An empty ICAC is dropped from the CASE signed data.** `secure/sigma/sigma.go:811-822`
   `signedDataBytes` omits tag 2 when the ICAC is empty; matter.js re-encodes the field as received
@@ -1500,7 +1500,7 @@ Moved here from the open register; text verbatim, the closing note appended.
   long-press and multi-press timers cannot be driven by a fake clock in an
   in-process test. Fix: the context carries the node's clock (an additive
   field).
-  **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`.
+  **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`. The sentence on matter.js above does not hold: SwitchServer arms its timers on the process-wide `Time.default` (`SwitchServer.ts:139`, `:293`, `:312`; `packages/general/src/time/Time.ts:26`, `:78`).
 
 - **The group sender keeps its node id after UpdateNOC.**
   `groups/sender.go:208,225` captures the fabric's node id when the sender

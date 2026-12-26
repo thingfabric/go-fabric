@@ -281,7 +281,10 @@ func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 type clockSetter interface{ SetClock(c clock.Clock) }
 
 // setClock hands the node's clock ([Config].Clock) to the servers that take
-// one, matter.js's behaviors taking theirs from the node's environment.
+// one. matter.js's SwitchServer arms its timers on the process-wide Time.default
+// (packages/node/src/behaviors/switch/SwitchServer.ts:139, :293, :312;
+// packages/general/src/time/Time.ts:26, :78 at 2fc8945be), which a test replaces
+// for the whole process; here the clock is the node's.
 func (ep *Endpoint) setClock(servers []contract.ClusterServer) []contract.ClusterServer {
 	clk := ep.endpointState().clock
 	for _, srv := range servers {

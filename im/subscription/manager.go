@@ -635,8 +635,14 @@ func (m *Manager) closeOne(id uint32, end End) error {
 //
 // matter.js remembers the shutdown on each session, before the flush, so a
 // subscription that joins the session meanwhile is kept as well
-// (#closingForShutdown, packages/protocol/src/session/NodeSession.ts:395-397,
-// and closeSubscriptionsForShutdown :404-407 at 2fc8945be).
+// (#closingForShutdown, packages/protocol/src/session/NodeSession.ts:394-396,
+// and closeSubscriptionsForShutdown :404-407 at 2fc8945be). Here it holds for
+// the manager from the stop's begin, not for each session from its close: a
+// session a peer closes while the stop still waits for others ends at the
+// shutdown and keeps its record, which matter.js drops (the mark is set in
+// closeAllSessions, packages/protocol/src/session/SessionManager.ts:1207-1208).
+// The next start then tries one subscription more, which the peer refuses or
+// leaves unanswered.
 func (m *Manager) BeginShutdown() { m.shutdown.Store(true) }
 
 // sessionEnd is how a subscription ends whose session closes now.

@@ -238,12 +238,14 @@ func (s *reportState) leaveExchangeLocked() {
 // Mirrors matter.js at 2fc8945be: a terminated subscription is forgotten, one
 // closed for the shutdown stays recorded for the re-establishment after a
 // restart (SubscriptionsServer.ts:168-187), and a terminated one's fabric is
-// advertised again unless its session closes, which the session manager does
-// not tell on (packages/protocol/src/session/SessionManager.ts:325-327, session.isClosing) and
-// whose own end advertises (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
+// advertised again (packages/protocol/src/protocol/DeviceAdvertiser.ts:181-186:
 // #advertiseFabric(session.fabric, "reconnect"), whose Advertiser.advertise
 // starts the fabric's advertisement, Advertiser.ts:32-43, without resetting a
-// running schedule, Advertisement.ts:78-91).
+// running schedule, Advertisement.ts:78-91) unless its session closes: the
+// session manager does not tell that on
+// (packages/protocol/src/session/SessionManager.ts:325-327, session.isClosing),
+// and the session's own end advertises when it was the peer's last
+// (DeviceAdvertiser.ts:139-155).
 func (s *reportState) Ended(sub *subscription.Subscription, end subscription.End) {
 	cause := ""
 	if end == subscription.EndForGood {
