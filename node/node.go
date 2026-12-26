@@ -1110,7 +1110,8 @@ func (n *Node) reopenWhenIdle() {
 // the last fabric is gone and the node idle. matter.js erases the whole node
 // there (CommissioningServer.ts:200-201 at 2fc8945be, #endPendingReset and erase); the rest of what it
 // erases stays (BD-Matter-LastFabricReopenWithoutErase). A fabric that
-// exists by now keeps the Location, and so does a stopping node.
+// exists by now keeps the Location. A stopping node does too, and resets it when
+// it starts again (settleLocation).
 func (n *Node) resetLocationIfDecommissioned() {
 	if n.stopBegan() || n.root.BasicInformation == nil {
 		return
@@ -1118,8 +1119,38 @@ func (n *Node) resetLocationIfDecommissioned() {
 	if fabrics, err := n.st.ListFabrics(n.windowLife); err != nil || len(fabrics) > 0 {
 		return
 	}
-	if err := n.root.BasicInformation.ResetLocation(n.windowLife); err != nil {
-		n.logger.WarnContext(n.windowLife, "node.location.reset", slog.Any("err", err))
+	n.resetLocation(n.windowLife)
+}
+
+// resetLocation is the reset of resetLocationIfDecommissioned. The mark that it
+// is due goes after it, so one that fails or is cut short is made at the next
+// start.
+func (n *Node) resetLocation(ctx context.Context) {
+	err := n.root.BasicInformation.ResetLocation(ctx)
+	if err == nil {
+		err = n.st.DeleteSettings(ctx, store.Setting(rootLocationCommissionedKey))
+	}
+	if err != nil {
+		n.logger.WarnContext(ctx, "node.location.reset", slog.Any("err", err))
+	}
+}
+
+// settleLocation is what a start does about the Location of a node that holds
+// fabrics or none: with one it is marked as the commissioning's, without one it
+// is reset when it still is, as the node stopped before it was idle.
+func (n *Node) settleLocation(ctx context.Context, fabrics int) {
+	if n.root.BasicInformation == nil {
+		return
+	}
+	if fabrics > 0 {
+		n.persisted.markLocation(ctx)
+		return
+	}
+	switch due, err := n.persisted.locationCommissioned(ctx); {
+	case err != nil:
+		n.logger.WarnContext(ctx, "node.location.reset", slog.Any("err", err))
+	case due:
+		n.resetLocation(ctx)
 	}
 }
 
@@ -1506,6 +1537,7 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.failSafe.completed(ctx, fabricIndex)
 	n.commissioned.Store(true)
+	n.persisted.markLocation(context.WithoutCancel(ctx))
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
 	// Matter §11.10.7.6 step 4, the PASE sessions cleared after the
 	// response, is the bridge's: it reads the command's response on its
@@ -1738,6 +1770,9 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// only on a node already marked commissioned; marking it at the end
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
+	if err == nil {
+		n.settleLocation(ctx, stored)
+	}
 	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
 	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
 	incomplete = append(incomplete, failed...)

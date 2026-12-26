@@ -4675,7 +4675,10 @@ a side effect of a controller removing itself.
 The Location goes nevertheless: a commissioner's SetRegulatoryConfig sets it, so it is the
 commissioning's and not the host's, and it returns to the value the server was built with at the
 point matter.js erases (`CommissioningServer.ts:179-202` at `2fc8945be`;
-`node:TestCommissionersCountryCodeLastsWithTheCommissioning`). The NodeLabel stays, as the host may
+`node:TestCommissionersCountryCodeLastsWithTheCommissioning`). A node that stops before it is idle
+does so at its next start, by a mark it stores with the commissioning
+(`node:TestCountryCodeGoesWithAStopBeforeIdle`); a code a failed commissioning left on a node
+without the mark stays. The NodeLabel stays, as the host may
 have set it (`Node.SetNodeLabel`).
 
 AccessControl reports a fabric drop's shrink of Acl and Extension also when the removed fabric was the last one; matter.js skips the strip then (`packages/node/src/node/server/ServerEnvironment.ts:189-192` at `db91886c`: `if (fabricIndices.length > 0)` `:190` before `limitNodeDataToAllowedFabrics` `:191`). The module keeps the node at its last fabric's removal (above), so the list does shrink and is reported: one version step that no fabric is left to read. GroupKeyManagement's drop report has the same shape; that it fires at the last fabric too was not measured (unverified). Pinned by `cluster/core:TestAccessControlFabricDropReportsWhatShrank`.

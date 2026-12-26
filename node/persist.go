@@ -33,6 +33,7 @@ const (
 	rootNodeLabelKey              = "basic_information.node_label"
 	rootLocationKey               = "basic_information.location"
 	rootConfigVersionKey          = "basic_information.configuration_version"
+	rootLocationCommissionedKey   = "basic_information.location_commissioned"
 	endpointLabelKeyRoot          = "bridged_node_label."
 	endpointConfigVersionKey      = "bridged_configuration_version."
 	scenesKeyRoot                 = "scenes."
@@ -271,6 +272,28 @@ func (p persisted) restoreRoot(ctx context.Context, b *BasicInformationServer) e
 		return err
 	})
 	return nil
+}
+
+// locationCommissioned reports whether the store says that the node was
+// commissioned since its Location was last its own (markLocation).
+func (p persisted) locationCommissioned(ctx context.Context) (bool, error) {
+	_, ok, err := p.st.GetSetting(ctx, store.Setting(rootLocationCommissionedKey))
+	return ok, err
+}
+
+// markLocation stores that the node is commissioned, so that its Location goes
+// with the last fabric. The mark is made with a fabric there and not at the
+// removal of the last one: a node that loses power between the removal and the
+// mark would keep the Location. A node without the mark has had no fabric, and
+// keeps the Location a failed commissioning left.
+func (p persisted) markLocation(ctx context.Context) {
+	marked, err := p.locationCommissioned(ctx)
+	if err == nil && !marked {
+		err = p.st.SetSetting(ctx, store.Setting(rootLocationCommissionedKey), "1")
+	}
+	if err != nil {
+		p.logger.WarnContext(ctx, "node.location.mark", slog.Any("err", err))
+	}
 }
 
 // LoadScenes implements [EndpointState] (endpoint.Persistence): the table

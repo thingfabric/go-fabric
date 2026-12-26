@@ -252,7 +252,8 @@ with its value, in the same transaction, when the value is deleted.
 
 | Key | Written by | Holds |
 | --- | --- | --- |
-| `basic_information.node_label`, `basic_information.location` | the facade | the root's NodeLabel and Location as a controller wrote them, the NodeLabel also as `Node.SetNodeLabel` set it, the Location also as a commissioner's SetRegulatoryConfig set it; both in one write. The Location returns to `XX` once the last fabric is gone and the node idle |
+| `basic_information.node_label`, `basic_information.location` | the facade | the root's NodeLabel and Location as a controller wrote them, the NodeLabel also as `Node.SetNodeLabel` set it, the Location also as a commissioner's SetRegulatoryConfig set it; both in one write. The Location returns to `XX` once the last fabric is gone and the node idle, or at the next start when the node stopped before that |
+| `basic_information.location_commissioned` | the facade | present from a completed commissioning until the Location was returned after the last fabric; a start without a fabric that finds it returns the Location |
 | `basic_information.configuration_version` | the facade | the root's ConfigurationVersion |
 | `basic_information.unique_id` | the facade | UniqueID, derived on the first boot and pinned |
 | `commissioning.rotating_device_id.unique_id` | the facade | with `Commissioning.RotatingDeviceID`: the Rotating Device Identifier's unique id, 16 random bytes in hex, drawn at the first advertised window, sealed under `store.NewSealed`; its lifetime counter is the `matter_metadata` counter `rotating_device_id_lifetime_counter` |
