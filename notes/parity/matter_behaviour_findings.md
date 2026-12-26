@@ -168,13 +168,6 @@ Found by the port. Line numbers at `862ad75f`.
   memory and persists only the event-number ceiling. One
   `EventsBehaviorTest.ts` case is `missing` for this. Read again at `16a8f6e5`: still true — `im/eventlog.go` persists only the number's ceiling, not the records; matter.js has `NonvolatileEventStore.ts` at the pin (file present; not read).
 
-Found by the Binding port (PR #189, 2026-10-20). Line numbers at `862ad75f`.
-
-- **A group write leaves no log line.** matter.js logs every write at
-  info (`ClientInteraction.ts:335`); `groups.Sender.Write` logs nothing,
-  where `Invoke` does since BQ (`matter.groups.invoke`). No case asks for
-  it.
-
 Found by the system-set port (PR #182, 2026-10-19). Line numbers at
 `862ad75f`.
 

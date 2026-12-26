@@ -30,6 +30,7 @@ pseudo-version of `main`.
 
 ### Added
 
+- `groups`: a group write logs `matter.groups.write` at info with the group, its address and the path, without the value, as matter.js logs each write.
 - `node`: `Commissioning.RefuseCountryCodeChange` and `Commissioning.CountryCodeWhitelist`, matter.js's `allowCountryCodeChange = false` and `countryCodeWhitelist`: SetRegulatoryConfig answers ValueOutsideRange to a country code the node does not take. `cluster/core`: the same two in `GeneralCommissioningConfig`, and `BasicInformation.ResetLocation`.
 - `client/interaction`: `StatusError.Received` and `Result.Received` tell a status the peer sent from one made on this side, the `StatusNoCommandResponse` of an unanswered command in a batch, as matter.js's `ResultStatus.received`. `controller/client` and `fabrictest` pass both on.
 - `controller`: `Group`, `GroupAddressPolicy` (`GroupAddressPerGroup`, `GroupAddressIANA`), `GroupRequestOptions`, and the errors of a group request: `ErrGroupNoKey`, `ErrGroupKeyNotStarted`, `ErrGroupInvalidOperation`, `ErrGroupInvalidID`, `ErrGroupNoInterface`. The reference controller's `group create` has `--address group|iana`.

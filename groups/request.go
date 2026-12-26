@@ -97,6 +97,21 @@ func (s *Sender) logInvoke(path im.WildcardCommandPath) {
 		slog.String("command", fmt.Sprintf("0x%02x", path.Command)), slog.Bool("suppress_response", true))
 }
 
+// logWrite logs a group write as it leaves, as [Sender.logInvoke] logs an
+// invoke. Mirrors matter.js packages/protocol/src/action/client/
+// ClientInteraction.ts:443-449 at 2fc8945be, which logs every write at info.
+// The value is left out: it may be a secret.
+func (s *Sender) logWrite(path im.ConcreteAttributePath) {
+	cluster, ok := schema.ClusterName(path.Cluster)
+	if !ok {
+		cluster = fmt.Sprintf("0x%x", path.Cluster)
+	}
+	s.m.logger.Info("matter.groups.write",
+		slog.Int("group_id", int(s.groupID)), slog.String("address", s.address.String()),
+		slog.Int("fabric_index", int(s.fabricIndex)), slog.String("cluster", cluster),
+		slog.String("attribute", fmt.Sprintf("0x%04x", path.Attribute)), slog.Bool("suppress_response", true))
+}
+
 // Write writes one attribute on the group. The path names the cluster and
 // the attribute and no endpoint, or the write is refused, as is a timed
 // write ([ErrInvalidGroupOperation]). The WriteRequest carries
@@ -148,5 +163,6 @@ func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value
 	if err != nil {
 		return fmt.Errorf("groups: encode WriteRequest: %w", err)
 	}
+	s.logWrite(path)
 	return s.Send(ctx, payload, im.InteractionModelProtocolID, im.OpcodeWriteRequest)
 }

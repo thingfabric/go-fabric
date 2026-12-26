@@ -1476,3 +1476,9 @@ Moved here from the open register; text verbatim, the closing note appended.
   `:206-208`). Open: the revert's reason is outside matter.js and needs a
   re-audit with Apple Home before it moves.
   **Closed at 2fc8945be:** as the entry before; the same gap, entered twice.
+
+- **A group write leaves no log line.** matter.js logs every write at
+  info (`ClientInteraction.ts:335`); `groups.Sender.Write` logs nothing,
+  where `Invoke` does since BQ (`matter.groups.invoke`). No case asks for
+  it.
+  **Closed at 2fc8945be:** `groups.Sender.Write` logs `matter.groups.write` at info, after `ClientInteraction.ts:443-449`. Pinned by `groups:TestSenderWriteIsLogged`.
