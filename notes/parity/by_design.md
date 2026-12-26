@@ -4661,6 +4661,11 @@ erases nothing: a bridge host's endpoint numbers, labels and settings are
 the host's model of its devices, and the fabric-scoped state (ACL, group
 keys, bindings, scenes of the fabric) already left with the fabric. By design. A reset of the host's device model is the host's decision, not
 a side effect of a controller removing itself.
+The Location goes nevertheless: a commissioner's SetRegulatoryConfig sets it, so it is the
+commissioning's and not the host's, and it returns to the value the server was built with at the
+point matter.js erases (`CommissioningServer.ts:172-201` at `2fc8945be`;
+`node:TestCommissionersCountryCodeLastsWithTheCommissioning`). The NodeLabel stays, as the host may
+have set it (`Node.SetNodeLabel`).
 
 AccessControl reports a fabric drop's shrink of Acl and Extension also when the removed fabric was the last one; matter.js skips the strip then (`packages/node/src/node/server/ServerEnvironment.ts:189-192` at `db91886c`: `if (fabricIndices.length > 0)` `:190` before `limitNodeDataToAllowedFabrics` `:191`). The module keeps the node at its last fabric's removal (above), so the list does shrink and is reported: one version step that no fabric is left to read. GroupKeyManagement's drop report has the same shape; that it fires at the last fabric too was not measured (unverified). Pinned by `cluster/core:TestAccessControlFabricDropReportsWhatShrank`.
 

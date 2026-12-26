@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors.
+
+package node_test
+
+import (
+	"path/filepath"
+	"testing"
+
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/tlv"
+)
+
+// nodeLocation is the Location the device's node serves.
+func nodeLocation(t *testing.T, d *fabrictest.Device) string {
+	t.Helper()
+	v, err := d.Node().ReadAttribute(parityCtx(t), 0, basicinfo.ClusterID, basicinfo.AttrLocation)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, ok := v.Value.(tlv.BoundedString)
+	if !ok {
+		t.Fatalf("Location reads as %T", v.Value)
+	}
+	return s.Value
+}
+
+// wifiPair is an uncommissioned Wi-Fi device: the commissioner sends
+// SetRegulatoryConfig to a device with a radio.
+func wifiPair(site *fabrictest.Site, configure func(cfg *node.Config)) *fabrictest.Pair {
+	return site.UncommissionedPair(fabrictest.PairOptions{Device: fabrictest.Topology{Configure: func(cfg *node.Config) {
+		cfg.Network.WiFi = &node.WiFi{Driver: acceptingWiFi{}}
+		if configure != nil {
+			configure(cfg)
+		}
+	}}})
+}
+
+func withCountry(code string) fabrictest.CommissionOptions {
+	return fabrictest.CommissionOptions{Edit: func(o *commissioner.Options) {
+		o.WiFiNetwork = &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"}
+		o.RegulatoryCountryCode = code
+	}}
+}
+
+// TestCommissionersCountryCodeLastsWithTheCommissioning: the country code a
+// commissioner sends is the node's Location, over a restart, and goes with
+// the last fabric.
+func TestCommissionersCountryCodeLastsWithTheCommissioning(t *testing.T) {
+	t.Parallel()
+	site := quietSite(t)
+	u := wifiPair(site, nil)
+	ctx := parityCtx(t)
+	p, err := u.Controller.Commission(ctx, u.Device, withCountry("NL"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := nodeLocation(t, p.Device); got != "NL" {
+		t.Fatalf("Location %q after the commissioning, want NL", got)
+	}
+	if err := p.Device.Restart(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if got := nodeLocation(t, p.Device); got != "NL" {
+		t.Fatalf("Location %q after a restart, want NL", got)
+	}
+	infos, err := p.Device.Node().FabricInfos(ctx)
+	if err != nil || len(infos) != 1 {
+		t.Fatalf("fabrics %+v, %v", infos, err)
+	}
+	if err := p.Device.Node().Root().OperationalCredentials.RemoveFabric(ctx, infos[0].FabricIndex); err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Eventually(ctx, "the Location to go with the last fabric", func() bool { return nodeLocation(t, p.Device) == "XX" }); err != nil {
+		t.Fatalf("Location %q: %v", nodeLocation(t, p.Device), err)
+	}
+}
+
+// TestCountryCodeStaysWhenTheFailSafeExpires: the rollback of a
+// commissioning that did not complete leaves the Location, as matter.js's
+// restores the networks, the fabric and the Breadcrumb alone
+// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be).
+func TestCountryCodeStaysWhenTheFailSafeExpires(t *testing.T) {
+	t.Parallel()
+	site := quietSite(t)
+	u := wifiPair(site, nil)
+	ctx := parityCtx(t)
+	p, err := u.Controller.PASE(ctx, u.Device)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(ctx, p, 0, gencomm.ArmFailSafeRequest{ExpiryLengthSeconds: 60, Breadcrumb: 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(ctx, p, 0, gencomm.SetRegulatoryConfigRequest{
+		NewRegulatoryConfig: gencomm.RegulatoryLocationTypeOutdoor, CountryCode: "NL", Breadcrumb: 2,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fabrictest.Invoke(ctx, p, 0, gencomm.ArmFailSafeRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	gc := p.Device.Node().Root().GeneralCommissioning
+	if err := site.Eventually(ctx, "the rollback", func() bool {
+		v, _ := gc.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), gencomm.AttrBreadcrumb)
+		return !gc.FailSafeArmed() && v == uint64(0)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if got := nodeLocation(t, p.Device); got != "NL" {
+		t.Fatalf("Location %q after the fail-safe, want NL", got)
+	}
+}
+
+// TestCountryCodeOptionsReachTheServer: a node that takes no code, or not
+// this one, keeps its Location; the commissioner goes on with "XX".
+func TestCountryCodeOptionsReachTheServer(t *testing.T) {
+	t.Parallel()
+	for name, configure := range map[string]func(cfg *node.Config){
+		"RefuseCountryCodeChange": func(cfg *node.Config) { cfg.Commissioning.RefuseCountryCodeChange = true },
+		"CountryCodeWhitelist":    func(cfg *node.Config) { cfg.Commissioning.CountryCodeWhitelist = []string{"DE"} },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			u := wifiPair(quietSite(t), configure)
+			p, err := u.Controller.Commission(parityCtx(t), u.Device, withCountry("NL"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := nodeLocation(t, p.Device); got != "XX" {
+				t.Errorf("Location %q, want XX", got)
+			}
+		})
+	}
+}
+
+// TestCountryCodeWhitelistIsValidated: a code of another length than two
+// fails the configuration.
+func TestCountryCodeWhitelistIsValidated(t *testing.T) {
+	t.Parallel()
+	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
+	cfg.Commissioning.CountryCodeWhitelist = []string{"DE"}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("DE: %v", err)
+	}
+	cfg.Commissioning.CountryCodeWhitelist = []string{"DEU"}
+	if err := cfg.Validate(); err == nil {
+		t.Fatal("DEU was accepted")
+	}
+}

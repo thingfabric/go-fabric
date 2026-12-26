@@ -38,13 +38,6 @@ write, per the contract.
 
 ---
 
-## Tier 2 — MEDIUM
-
-**Core clusters**
-- SetRegulatoryConfig ignores CountryCode (Location stays "XX"). `cluster/core/general_commissioning.go:627` vs `GeneralCommissioningServer.ts:140-217`. **Still open (2026-10-13):** deferred by batch 1 with its reason (Apple Home sent RemoveFabric after a non-empty Location); `bridge/fields_definition.go` (`decodeSetRegulatoryConfigRequest`) reads the field as octets while a UTF-8 string lands in `el.String`, so CountryCode is always empty, and `general_commissioning.go` (`handleSetRegulatoryConfig`) checks only the length. Fix package: decode the string, store it as Location, and verify against Apple Home before it ships. Still true (the revert's reason is Apple Home, outside matter.js); `bridge/fields_definition.go` still reads `el.Octets` for the UTF-8 field, and `handleSetRegulatoryConfig` is `cluster/core/general_commissioning.go:1133-1173` at `1a0d8ba9`. The matter.js lines of the row were not re-read at the pin (unverified).
-
----
-
 ## Matter 1.6.1 pin — open items
 
 Raised when `parity/schema.json` moved from matter.js `f07365a8` (Matter 1.6.0)
@@ -132,20 +125,6 @@ Controller side:
   allows 10 240 bytes for a PQC chain, `certificate/kinds/common.ts:19`). The
   controller side is ported behind the forward-feature switch
   (`controller/attestation/pqc.go`).
-
-Found by the port of `packages/node/test/node` (PR #168,
-2026-10-19). Line numbers at `862ad75f`.
-
-Device side:
-
-- **SetRegulatoryConfig's CountryCode never reaches Location.**
-  `bridge/fields_definition.go` (`decodeSetRegulatoryConfigRequest`) drops the field on decode, a deliberate
-  revert after an Apple Home regression; matter.js writes it to
-  BasicInformation.Location (`GeneralCommissioningServer.ts:146-170`,
-  `:206-208`). Open: the revert's reason is outside matter.js and needs a
-  re-audit with Apple Home before it moves.
-
-Controller side:
 
 Found by the security and commissioning port (PR #184, 2026-10-19).
 Line numbers at `862ad75f`.

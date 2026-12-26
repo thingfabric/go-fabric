@@ -218,7 +218,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// commit and the rollback of a fail-safe context, given to the server at
 	// construction, never replaced.
 	role := &failSafeRole{participants: d.failSafe, without: cfg.withoutFailSafeHooks}
-	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d, role); err != nil {
+	if r.GeneralCommissioning, err = newGeneralCommissioning(ctx, d, basicInfo, role); err != nil {
 		return nil, err
 	}
 	generalCom := r.GeneralCommissioning
@@ -848,12 +848,15 @@ func buildWiFiDiagnostics(wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
 // newGeneralCommissioning builds the root's GeneralCommissioning server
 // and restores the committed terms-and-conditions acceptance from the
 // node's store ([Commissioning].TermsAndConditions).
-func newGeneralCommissioning(ctx context.Context, d rootDeps, role *failSafeRole) (*GeneralCommissioningServer, error) {
+func newGeneralCommissioning(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer, role *failSafeRole) (*GeneralCommissioningServer, error) {
 	cfg := d.cfg
 	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{
 		Logger:                       d.logger,
 		LocationCapability:           cfg.Commissioning.locationCapability(),
 		SupportsConcurrentConnection: true,
+		BasicInformation:             basicInfo,
+		RefuseCountryCodeChange:      cfg.Commissioning.RefuseCountryCodeChange,
+		CountryCodeWhitelist:         cfg.Commissioning.CountryCodeWhitelist,
 		TermsAndConditions:           cfg.Commissioning.TermsAndConditions.core(),
 		Settings:                     d.st,
 		Clock:                        cfg.Clock,

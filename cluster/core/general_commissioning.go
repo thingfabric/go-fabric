@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -72,6 +73,12 @@ type GeneralCommissioning struct {
 
 	// Static config.
 	failSafeMaxSeconds uint16
+	// basicInfo holds the Location SetRegulatoryConfig sets, never nil; the
+	// two options say which country codes it takes
+	// ([GeneralCommissioningConfig]).
+	basicInfo               *BasicInformation
+	refuseCountryCodeChange bool
+	countryCodeWhitelist    []string
 
 	// inst is the definition bound to the served features: gencommInst, or
 	// gencommInstTC with the terms-and-conditions feature.
@@ -186,6 +193,21 @@ type GeneralCommissioningConfig struct {
 	// fail-safe's control ([FailSafeControl]) before the constructor
 	// returns.
 	FailSafeContext FailSafeContext
+	// BasicInformation is the node's BasicInformation server, whose
+	// Location SetRegulatoryConfig's CountryCode becomes. Required:
+	// [NewGeneralCommissioning] fails without it, so no node answers a
+	// country code Ok and drops it.
+	BasicInformation *BasicInformation
+	// RefuseCountryCodeChange answers ValueOutsideRange to a CountryCode
+	// other than the node's Location and "XX". The zero value lets a
+	// commissioner set the code, matter.js's allowCountryCodeChange = true
+	// (GeneralCommissioningServer.ts:279 at 2fc8945be).
+	RefuseCountryCodeChange bool
+	// CountryCodeWhitelist, when not empty, holds every CountryCode a
+	// commissioner may send besides the node's Location: any other is
+	// answered ValueOutsideRange, "XX" too when the list does not name it
+	// (GeneralCommissioningServer.ts:159-167, :284 at 2fc8945be).
+	CountryCodeWhitelist []string
 	// TermsAndConditions serves the TC feature: the terms a commissioner
 	// acknowledges before CommissioningComplete succeeds
 	// ([TermsAndConditionsConfig]); nil leaves the feature off.
@@ -213,10 +235,17 @@ const (
 // defaults.
 var ErrFailSafeLimitsContradict = errors.New("core: GeneralCommissioning: the cumulative fail-safe limit is below the fail-safe expiry length")
 
+// errNoBasicInformation answers [NewGeneralCommissioning] without the server
+// that holds the node's Location.
+var errNoBasicInformation = errors.New("core: GeneralCommissioning: BasicInformation is required: SetRegulatoryConfig sets its Location")
+
 // NewGeneralCommissioning constructs the cluster.
 func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommissioning, error) {
 	if cfg.FailSafeContext == nil {
 		return nil, errNoFailSafeContext
+	}
+	if cfg.BasicInformation == nil {
+		return nil, errNoBasicInformation
 	}
 	if cfg.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return nil, fmt.Errorf("core: GeneralCommissioning LocationCapability=%d", cfg.LocationCapability)
@@ -249,6 +278,9 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		tc:                           cfg.TermsAndConditions,
 		tcSettings:                   cfg.Settings,
 		log:                          cmp.Or(cfg.Logger, slog.Default()),
+		basicInfo:                    cfg.BasicInformation,
+		refuseCountryCodeChange:      cfg.RefuseCountryCodeChange,
+		countryCodeWhitelist:         slices.Clone(cfg.CountryCodeWhitelist),
 		regulatoryConfig:             cfg.LocationCapability,
 		locationCapability:           cfg.LocationCapability,
 		supportsConcurrentConnection: cfg.SupportsConcurrentConnection,
@@ -469,7 +501,7 @@ func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID datatype.C
 	case gencommCmdArmFailSafe:
 		return g.handleArmFailSafe(ctx, fields)
 	case gencommCmdSetRegulatoryConfig:
-		return g.handleSetRegulatoryConfig(fields)
+		return g.handleSetRegulatoryConfig(ctx, fields)
 	case gencommdef.CmdSetTcAcknowledgements:
 		if g.tc != nil {
 			return g.handleSetTCAcknowledgements(ctx, fields)
@@ -548,28 +580,48 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	return gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
-func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error) {
-	in, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
+// countryCodeRefusal is why SetRegulatoryConfig refuses code, "" for one it
+// takes: the node's Location is taken whatever the options say.
+func (g *GeneralCommissioning) countryCodeRefusal(code string) string {
+	if len(code) != 2 {
+		return fmt.Sprintf("CountryCode length=%d (want 2)", len(code))
+	}
+	if code == g.basicInfo.currentLocation() {
+		return ""
+	}
+	if (g.refuseCountryCodeChange && code != locationUnset) ||
+		(len(g.countryCodeWhitelist) > 0 && !slices.Contains(g.countryCodeWhitelist, code)) {
+		return "Country code change not allowed: " + code
+	}
+	return ""
+}
+
+// handleSetRegulatoryConfig answers SetRegulatoryConfig: a CountryCode
+// other than "XX" becomes BasicInformation's Location, stored as a
+// controller's write of the attribute is, and the configuration and the
+// Breadcrumb are set. A refusal, or a store that does not take the
+// Location, sets none of them. Mirrors matter.js
+// GeneralCommissioningServer.setRegulatoryConfig
+// (GeneralCommissioningServer.ts:140-213 at 2fc8945be). The Location stays
+// when the fail-safe expires, whose rollback restores the networks, the
+// fabric and the Breadcrumb
+// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be).
+func (g *GeneralCommissioning) handleSetRegulatoryConfig(ctx context.Context, fields any) (any, error) {
+	req, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SetRegulatoryConfigRequest expected, got %T", errGencommInvalidArg, fields)
 	}
-	// The definition held CountryCode to its length before the server runs; the
-	// server checks it again and does not store it.
-	req := struct {
-		NewRegulatoryConfig gencommdef.RegulatoryLocationTypeEnum
-		CountryCode         string
-		Breadcrumb          uint64
-	}{in.NewRegulatoryConfig, in.CountryCode, in.Breadcrumb}
 	if req.NewRegulatoryConfig > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return gencommdef.SetRegulatoryConfigResponse{
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d", req.NewRegulatoryConfig),
 		}, nil
 	}
-	if req.CountryCode != "" && len(req.CountryCode) != 2 {
+	// The definition held CountryCode to its length already; a caller of the
+	// server itself is held to it here.
+	if why := g.countryCodeRefusal(req.CountryCode); why != "" {
 		return gencommdef.SetRegulatoryConfigResponse{
-			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
-			DebugText: fmt.Sprintf("CountryCode length=%d (want 0 or 2)", len(req.CountryCode)),
+			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange, DebugText: why,
 		}, nil
 	}
 	// The new configuration must be one the LocationCapability allows:
@@ -585,6 +637,12 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d not allowed by LocationCapability=%d", req.NewRegulatoryConfig, capability),
 		}, nil
+	}
+	// Before g.mu: the store write and the change's observers run in it.
+	if req.CountryCode != locationUnset {
+		if _, err := g.basicInfo.MatterWrite(ctx, basicInfoAttrLocation, req.CountryCode); err != nil {
+			return nil, fmt.Errorf("core: SetRegulatoryConfig: %w", err)
+		}
 	}
 	g.mu.Lock()
 	configured := g.regulatoryConfig != req.NewRegulatoryConfig

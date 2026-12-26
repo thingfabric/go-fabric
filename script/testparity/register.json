@@ -7166,7 +7166,7 @@
       "go": [
         "node:TestRegulatoryConfigCommissioningParity"
       ],
-      "reason": "A Wi-Fi device commissioned to the end on fabrictest with the default and an explicit country code (node:TestRegulatoryConfigCommissioningParity); the device dropping CountryCode on decode is a register candidate.",
+      "reason": "A Wi-Fi device commissioned to the end on fabrictest with the default and an explicit country code (node:TestRegulatoryConfigCommissioningParity); the code sent shows in the device's Location.",
       "snapshotSha": "3d6a1e4de51bd0df4945484284d6b0c9f3a2a235"
     },
     {

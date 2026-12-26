@@ -38,6 +38,7 @@ func (l *trackerLog) get() []string {
 func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 	t.Helper()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		BasicInformation:   core.NewTestBasicInformation(),
 		FailSafeContext:    core.NewTestFailSafe(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900,
 	})

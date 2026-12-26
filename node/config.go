@@ -587,6 +587,21 @@ type Commissioning struct {
 	// IndoorOnly states LocationCapability Indoor: SetRegulatoryConfig then
 	// admits Indoor alone. It excludes a non-zero LocationCapability.
 	IndoorOnly bool
+	// RefuseCountryCodeChange keeps a commissioner from setting the node's
+	// Location: SetRegulatoryConfig answers ValueOutsideRange to a country
+	// code other than the Location held and "XX". The zero value stores
+	// the commissioner's code as BasicInformation's Location, matter.js's
+	// default allowCountryCodeChange = true (GeneralCommissioningServer.ts:279
+	// at 2fc8945be). A commissioner that sends a real code to a node that
+	// refuses it may end the commissioning there.
+	RefuseCountryCodeChange bool
+	// CountryCodeWhitelist, when not empty, holds the two-character country
+	// codes a commissioner may set; SetRegulatoryConfig answers
+	// ValueOutsideRange to any other but the Location held, matter.js's
+	// countryCodeWhitelist (GeneralCommissioningServer.ts:159-167, :284 at
+	// 2fc8945be). "XX", which a commissioner without a country sends, is
+	// refused too on a node with another Location unless the list names it.
+	CountryCodeWhitelist []string
 	// BasicCommissioning serves AdministratorCommissioning's Basic feature
 	// (BC): an administrator's OpenBasicCommissioningWindow opens a
 	// commissioning window against this Passcode under this Discriminator,
@@ -1218,6 +1233,11 @@ func (c *Config) Validate() error {
 	}
 	if cm.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		errs = append(errs, fmt.Errorf("node: LocationCapability %d is not a RegulatoryLocationTypeEnum value", cm.LocationCapability))
+	}
+	for _, code := range cm.CountryCodeWhitelist {
+		if len(code) != 2 {
+			errs = append(errs, fmt.Errorf("node: Commissioning.CountryCodeWhitelist: %q is not a two-character country code", code))
+		}
 	}
 	if cm.IndoorOnly && cm.LocationCapability != gencommdef.RegulatoryLocationTypeIndoor {
 		errs = append(errs, fmt.Errorf("node: Commissioning.IndoorOnly excludes LocationCapability %d", cm.LocationCapability))

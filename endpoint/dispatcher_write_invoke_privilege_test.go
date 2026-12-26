@@ -155,7 +155,7 @@ func privilegeTestTopology(t *testing.T) *Topology {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
+	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}

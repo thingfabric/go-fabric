@@ -80,6 +80,9 @@ type BasicInformation struct {
 	// Mutable.
 	nodeLabel string
 	location  string
+	// factoryLocation is the Location the server was built with
+	// ([BasicInformation.ResetLocation]).
+	factoryLocation string
 	// identityLabel is the NodeLabel the cluster was constructed with.
 	// It feeds [BasicInformation.uniqueID] instead of the live
 	// nodeLabel: UniqueID carries quality F (fixed for the lifetime of
@@ -254,7 +257,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	}
 	loc := cfg.Location
 	if loc == "" {
-		loc = "XX"
+		loc = locationUnset
 	}
 	dmr := cfg.DataModelRevision
 	if dmr == 0 {
@@ -348,6 +351,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		identityLabel:        nodeLabel,
 		pinnedUniqueID:       cfg.UniqueID,
 		location:             loc,
+		factoryLocation:      loc,
 		capabilityMinima:     defaultCapabilityMinima(cfg.CapabilityMinima),
 		configurationVersion: cfgVer,
 		maxPathsPerInvoke:    maxPaths,
@@ -982,6 +986,24 @@ func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint3
 	b.dataVersion.Bump()
 	b.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	return nil
+}
+
+// locationUnset is the Location of a node whose country nobody stated.
+const locationUnset = "XX"
+
+// currentLocation is the Location the server serves.
+func (b *BasicInformation) currentLocation() string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.location
+}
+
+// ResetLocation returns Location to the value the server was built with, as
+// a factory reset does, stored and reported as the host's write. ctx is the
+// host's, entered as [BasicInformation.SetNodeLabel] enters it.
+func (b *BasicInformation) ResetLocation(ctx context.Context) error {
+	_, err := b.MatterWrite(contract.WithOrigin(hostcall.Enter(ctx), contract.OriginHostSet), basicInfoAttrLocation, b.factoryLocation)
+	return err
 }
 
 // RestoreLocation is the boot-time restore of a persisted Location (a

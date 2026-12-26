@@ -123,7 +123,7 @@ func verdictCases() []verdictCase {
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
+			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
 			return must(t, s, err)
 		}, gcdef.AttrBreadcrumb, uint64(7)},
 		{"core.NetworkCommissioning", true, func(*testing.T) contract.ClusterServer {

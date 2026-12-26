@@ -1086,6 +1086,7 @@ func (n *Node) reopenWhenIdle() {
 			armed := n.root.GeneralCommissioning != nil && n.root.GeneralCommissioning.FailSafeArmed()
 			sessions := n.sec.sessions.Active()
 			if !armed && sessions == 0 {
+				n.resetLocationIfDecommissioned()
 				n.reopenUnlessStopping()
 				return
 			}
@@ -1101,6 +1102,24 @@ func (n *Node) reopenWhenIdle() {
 	})
 	if !started {
 		n.reopenPending.Store(false)
+	}
+}
+
+// resetLocationIfDecommissioned returns BasicInformation's Location, which
+// a commissioner's SetRegulatoryConfig may have set, to the node's own once
+// the last fabric is gone and the node idle. matter.js erases the whole node
+// there (CommissioningServer.ts:200-201 at 2fc8945be); the rest of what it
+// erases stays (BD-Matter-LastFabricReopenWithoutErase). A fabric that
+// exists by now keeps the Location, and so does a stopping node.
+func (n *Node) resetLocationIfDecommissioned() {
+	if n.stopBegan() || n.root.BasicInformation == nil {
+		return
+	}
+	if fabrics, err := n.st.ListFabrics(n.windowLife); err != nil || len(fabrics) > 0 {
+		return
+	}
+	if err := n.root.BasicInformation.ResetLocation(n.windowLife); err != nil {
+		n.logger.WarnContext(n.windowLife, "node.location.reset", slog.Any("err", err))
 	}
 }
 

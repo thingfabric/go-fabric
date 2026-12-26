@@ -69,12 +69,30 @@ func (r *Role) FailSafeExpired(ctx context.Context, e core.FailSafeExpiry) {
 	}
 }
 
+// BasicInformation builds the BasicInformation server a GeneralCommissioning
+// server needs, with Location "XX" and no store.
+func BasicInformation(tb testing.TB) *core.BasicInformation {
+	tb.Helper()
+	b, err := core.NewBasicInformation(core.BasicInformationConfig{
+		VendorName: "test", VendorID: 0xFFF1, ProductName: "test", ProductID: 0x8000, UniqueID: "failsafetest",
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return b
+}
+
 // GeneralCommissioning builds a server with cfg and a new [Role], which it
-// returns with the server; cfg.FailSafeContext is replaced.
+// returns with the server; cfg.FailSafeContext is replaced, and
+// cfg.BasicInformation when it is nil ([BasicInformation]).
 func GeneralCommissioning(tb testing.TB, cfg core.GeneralCommissioningConfig) (*core.GeneralCommissioning, *Role) {
 	tb.Helper()
 	r := &Role{}
 	cfg.FailSafeContext = r
+	if cfg.BasicInformation == nil {
+		cfg.BasicInformation = BasicInformation(tb)
+	}
 	gc, err := core.NewGeneralCommissioning(cfg)
 	if err != nil {
 		tb.Fatal(err)
