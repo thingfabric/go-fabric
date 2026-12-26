@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13189,
+  "entry_points": 13195,
   "initializers": 434,
   "entry_packages": [
     ".",
@@ -350,9 +350,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30357,
+    "total_exported": 30359,
     "reachable": 23023,
-    "whitelisted": 7318,
+    "whitelisted": 7320,
     "unreachable": 16
   },
   "by_package": [
@@ -13221,14 +13221,14 @@
       "identifier": "TestAnAddressOnItsWayOutDoesNotStart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 315
+      "line": 348
     },
     {
       "package": "client/peer",
       "identifier": "TestAnAttemptReleasesTheStaggerOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 352
+      "line": 385
     },
     {
       "package": "client/peer",
@@ -13417,7 +13417,7 @@
       "identifier": "TestDeletedAddressesLeaveNoTimes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 392
+      "line": 426
     },
     {
       "package": "client/peer",
@@ -13697,14 +13697,14 @@
       "identifier": "TestIssue865FirstRun",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 240
+      "line": 273
     },
     {
       "package": "client/peer",
       "identifier": "TestIssue865SecondRun",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 266
+      "line": 299
     },
     {
       "package": "client/peer",
@@ -13851,7 +13851,7 @@
       "identifier": "TestNoAttemptBesideASession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 370
+      "line": 403
     },
     {
       "package": "client/peer",
@@ -14334,7 +14334,7 @@
       "identifier": "TestWithdrawnAttemptReleasesTheStagger",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/withdrawn_release_test.go",
-      "line": 100
+      "line": 107
     },
     {
       "package": "clock/clocktest",
@@ -24330,14 +24330,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1449
+      "line": 1447
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1445
+      "line": 1443
     },
     {
       "package": "controller",
@@ -30361,6 +30361,13 @@
     },
     {
       "package": "controller/dcl",
+      "identifier": "TestDeletedIssuerIsNotKeptByARunningLookup",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 301
+    },
+    {
+      "package": "controller/dcl",
       "identifier": "TestDirectoryCRLStoreKeepsRevocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
@@ -30428,6 +30435,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_test.go",
       "line": 513
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestJoinedCheckEndsWithItsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 341
     },
     {
       "package": "controller/dcl",
