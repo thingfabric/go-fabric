@@ -113,9 +113,7 @@ func (b *Bridge) AnnounceFabric(ctx context.Context, fabricIndex datatype.Fabric
 // operationalEvent is the broadcast event of an announcement of
 // fabricIndex's operational service ([Bridge.AnnounceFabric]).
 func (b *Bridge) operationalEvent(fabricIndex datatype.FabricIndex) mdns.BroadcastEvent {
-	b.mu.RLock()
 	m := b.subscriptionManagerLocked()
-	b.mu.RUnlock()
 	if m != nil && m.CountByFabric()[fabricIndex] > 0 {
 		return mdns.EventRetransmit
 	}

@@ -474,7 +474,8 @@ func (b *Bridge) rejectSubscribeStatus(ctx context.Context, rx inbound, stage st
 }
 
 // subscriptionManagerLocked is a small helper to read b.subManager
-// under the bridge's RLock. Returns nil when no manager is wired.
+// under the bridge's RLock. It takes the lock itself: a caller that holds it
+// deadlocks once a writer waits. Returns nil when no manager is wired.
 func (b *Bridge) subscriptionManagerLocked() *subscription.Manager {
 	b.mu.RLock()
 	defer b.mu.RUnlock()
