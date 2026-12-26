@@ -38,7 +38,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/internal/der"
+	dertree "thingfabric.dev/go-fabric/internal/der"
 )
 
 // DclCrlAuthenticationTest.ts:36-37.
@@ -241,7 +241,7 @@ func dclCrlExtension(oidHex string, critical bool, value []byte) []byte {
 }
 
 // dclCrlUTCTime is the tag of a UTCTime.
-const dclCrlUTCTime = der.TagUTCTime
+const dclCrlUTCTime = dertree.TagUTCTime
 
 // dclCrlTime is a time field of a CRL: the test's default when zero, no field
 // at all (matter.js's null), at, or a UTCTime of the content raw.

@@ -13,7 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/attestcert"
-	"thingfabric.dev/go-fabric/internal/der"
+	dertree "thingfabric.dev/go-fabric/internal/der"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 )
 
@@ -76,16 +76,16 @@ func TestParseValidityTimeForm(t *testing.T) {
 		t.Fatal(err)
 	}
 	tbs := cert.Elements[0]
-	var out []byte
+	out := make([]byte, 0, len(tbs.Bytes))
 	for i, el := range tbs.Elements {
 		if i == 4 {
-			el = der.Node{Tag: 0x30, Bytes: append(
-				der.EncodeContent(der.TagUTCTime, []byte(pki.NotBefore.UTC().Format("0601021504Z"))),
-				der.Encode(el.Elements[1])...)}
+			el = dertree.Node{Tag: 0x30, Bytes: append(
+				dertree.EncodeContent(dertree.TagUTCTime, []byte(pki.NotBefore.UTC().Format("0601021504Z"))),
+				dertree.Encode(el.Elements[1])...)}
 		}
-		out = append(out, der.Encode(el)...)
+		out = append(out, dertree.Encode(el)...)
 	}
-	short := der.EncodeContent(0x30, slices.Concat(der.EncodeContent(0x30, out), der.Encode(cert.Elements[1]), der.Encode(cert.Elements[2])))
+	short := dertree.EncodeContent(0x30, slices.Concat(dertree.EncodeContent(0x30, out), dertree.Encode(cert.Elements[1]), dertree.Encode(cert.Elements[2])))
 	if _, err := x509.ParseCertificate(short); err != nil {
 		t.Fatalf("crypto/x509: %v, want it to take the form", err)
 	}

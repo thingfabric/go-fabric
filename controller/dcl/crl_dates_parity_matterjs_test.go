@@ -142,7 +142,7 @@ func TestDclCrlAuthenticationLookupAge(t *testing.T) {
 		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(2)}))
 		d.want(t, false)
 		d.f.bytes("/0.crl", d.crl(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
-		var answers []bool
+		answers := make([]bool, 0, 3)
 		for range 3 {
 			d.clock.advance(30 * time.Minute)
 			answers = append(answers, d.revoked(t))
@@ -490,10 +490,10 @@ func TestDclCrlAuthenticationStoredCRLs(t *testing.T) {
 // after that.
 func TestDclCrlAuthenticationReports(t *testing.T) {
 	t.Parallel()
-	const pastTheHour = 2 * time.Hour
+	const pastLifetime = 2 * time.Hour
 
 	levels := func(lines []logLine) []slog.Level {
-		var ls []slog.Level
+		ls := make([]slog.Level, 0, len(lines))
 		for _, l := range lines {
 			ls = append(ls, l.level)
 		}
@@ -541,7 +541,7 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 			d := newDclCrlDates(t)
 			d.serve(t, d.point(t, tc.dates(d), dclCrlRevokedSerial))
 			d.want(t, true)
-			d.clock.advance(pastTheHour)
+			d.clock.advance(pastLifetime)
 			d.want(t, true)
 			lines := d.log.named("dcl.revocation.outdated")
 			wantLevels(t, lines, slog.LevelWarn, slog.LevelDebug)
@@ -556,7 +556,7 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 		d := newDclCrlDates(t)
 		d.serve(t, d.point(t, dclCrlOptions{withoutSignature: true}, dclCrlRevokedSerial))
 		d.want(t, false)
-		d.clock.advance(pastTheHour)
+		d.clock.advance(pastLifetime)
 		d.want(t, false)
 		lines := d.log.named("dcl.revocation.point_failed")
 		wantLevels(t, lines, slog.LevelWarn, slog.LevelDebug)
@@ -586,7 +586,7 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 		d.serve(t, point)
 		d.want(t, true)
 		for _, available := range []bool{false, false, true, false} {
-			d.clock.advance(pastTheHour)
+			d.clock.advance(pastLifetime)
 			if available {
 				d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(point.crl) })
 			} else {
@@ -615,7 +615,7 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 		second := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(20)}).crl
 		for _, crl := range [][]byte{first, first, second} {
 			d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(crl) })
-			d.clock.advance(pastTheHour)
+			d.clock.advance(pastLifetime)
 			d.want(t, true)
 		}
 		wantLevels(t, d.log.named("dcl.revocation.older"), slog.LevelWarn, slog.LevelDebug, slog.LevelWarn)
