@@ -264,7 +264,7 @@ bridge/subscribe_keepalive_status_parity_matterjs_test.go	f9b344b29474	ported te
 bridge/subscribe_node_path_test.go	8019fa84fd54	mirrors behaviour	matter.js	packages/protocol/src/action/server/AttributeReadResponse.ts	passages	-
 bridge/subscribe_quota_log_test.go	80c1d5c16ccb	own	-	-	whole	-
 bridge/subscribe_reject_test.go	1a794dc4d493	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	-
-bridge/subscribe_report.go	e8b524b6a4d5	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	ServerSubscription.ts: one signal of its own beside two functions of the source
+bridge/subscribe_report.go	bc8c120be556	mirrors behaviour	matter.js	packages/node/src/node/server/ServerSubscription.ts	passages	ServerSubscription.ts: one signal of its own beside two functions of the source
 bridge/subscribe_send_error_parity_matterjs_test.go	fa0f643a9aa5	ported test	matter.js	packages/node/test/node/ServerSubscriptionTest.ts	passages	-
 bridge/subscribe_send_error_test.go	cc2f2bb27f5c	own	-	-	whole	-
 bridge/subscribe_stop_unanswered_chunk_test.go	f6040a2f0f43	own	-	-	whole	-
@@ -522,7 +522,7 @@ cluster/core/administrator_commissioning_pase_reject_test.go	b35b1abeb409	mirror
 cluster/core/administrator_commissioning_spec_parity_matterjs_test.go	d6322a743cbc	mirrors behaviour	matter.js	packages/model/src/standard/elements/administrator-commissioning.element.ts	whole	-
 cluster/core/administrator_commissioning_test.go	b79f83e0e899	ported test	matter.js	packages/node/test/behaviors/administrator-commissioning/AdministratorCommissioningServerTest.ts	passages	-
 cluster/core/ahead.go	853596f74b55	own	-	-	whole	-
-cluster/core/basic_information.go	d1b802b4ff58	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class
+cluster/core/basic_information.go	478c6d93cefb	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class
 cluster/core/basic_information_doc_test.go	5bdcd5bfcfd5	own	-	-	whole	-
 cluster/core/basic_information_ota_test.go	d37d35cf5594	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	passages	-
 cluster/core/basic_information_parity_test.go	ede13bcb66bc	mirrors behaviour	matter.js	packages/model/src/standard/elements/basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case

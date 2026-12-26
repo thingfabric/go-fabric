@@ -374,7 +374,7 @@
     {
       "file": "cluster/core/general_commissioning.go",
       "tree": "connectedhomeip",
-      "line": 316,
+      "line": 349,
       "citation": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:545",
       "resolved": "src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -957,7 +957,7 @@
     {
       "file": "im/subscription/manager.go",
       "tree": "connectedhomeip",
-      "line": 502,
+      "line": 526,
       "citation": "src/app/InteractionModelEngine.cpp:1358-1367",
       "resolved": "src/app/InteractionModelEngine.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

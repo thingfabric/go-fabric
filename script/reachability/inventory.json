@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13160,
+  "entry_points": 13174,
   "initializers": 434,
   "entry_packages": [
     ".",
@@ -350,9 +350,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30327,
-    "reachable": 23007,
-    "whitelisted": 7304,
+    "total_exported": 30347,
+    "reachable": 23022,
+    "whitelisted": 7309,
     "unreachable": 16
   },
   "by_package": [
@@ -1055,14 +1055,14 @@
       "identifier": "TestAbandonedChunkedWriteOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1568
+      "line": 1576
     },
     {
       "package": "bridge",
       "identifier": "TestAbandonedTimedWindowOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1847
+      "line": 1855
     },
     {
       "package": "bridge",
@@ -2889,7 +2889,7 @@
       "identifier": "TestChunkedWritesOpenOnTheOtherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1585
+      "line": 1593
     },
     {
       "package": "bridge",
@@ -3162,7 +3162,7 @@
       "identifier": "TestCommandOfTheOtherStackMovesNoSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1699
+      "line": 1707
     },
     {
       "package": "bridge",
@@ -4030,14 +4030,21 @@
       "identifier": "TestDeviceAdvertiserIcdAdvertisementProvider",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/advertiser_parity_matterjs_test.go",
-      "line": 107
+      "line": 111
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestDeviceAdvertiserStartupWithASubscription",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/advertiser_parity_matterjs_test.go",
+      "line": 135
     },
     {
       "package": "bridge",
       "identifier": "TestDeviceAdvertiserTcpTKey",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/advertiser_parity_matterjs_test.go",
-      "line": 83
+      "line": 87
     },
     {
       "package": "bridge",
@@ -4954,14 +4961,14 @@
       "identifier": "TestForeignSessionEndsWhileARequestIsAdmitted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1173
+      "line": 1181
     },
     {
       "package": "bridge",
       "identifier": "TestForeignSessionEndsWhilePriming",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1130
+      "line": 1138
     },
     {
       "package": "bridge",
@@ -5836,7 +5843,7 @@
       "identifier": "TestInvokeOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1626
+      "line": 1634
     },
     {
       "package": "bridge",
@@ -5864,7 +5871,7 @@
       "identifier": "TestInvokeSessionFacts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1665
+      "line": 1673
     },
     {
       "package": "bridge",
@@ -7152,7 +7159,7 @@
       "identifier": "TestPersistedOrderIsTheActivationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 258
+      "line": 254
     },
     {
       "package": "bridge",
@@ -7628,7 +7635,7 @@
       "identifier": "TestReadOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1339
+      "line": 1347
     },
     {
       "package": "bridge",
@@ -7803,7 +7810,7 @@
       "identifier": "TestReestablishKeepsTheCreationOrder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 184
+      "line": 180
     },
     {
       "package": "bridge",
@@ -7838,14 +7845,14 @@
       "identifier": "TestReestablishStopsWithTheBridge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 304
+      "line": 300
     },
     {
       "package": "bridge",
       "identifier": "TestReestablishTriesTheNewestFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_reestablish_order_test.go",
-      "line": 127
+      "line": 128
     },
     {
       "package": "bridge",
@@ -7867,6 +7874,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_primed_events_test.go",
       "line": 86
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/subscription_reestablish_order_test.go",
+      "line": 383
     },
     {
       "package": "bridge",
@@ -8188,7 +8202,7 @@
       "identifier": "TestRequestOfASessionWhoseIDWasGivenAnother",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1206
+      "line": 1214
     },
     {
       "package": "bridge",
@@ -9399,7 +9413,7 @@
       "identifier": "TestStopDuringAReportOnTheOtherStacksSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1289
+      "line": 1297
     },
     {
       "package": "bridge",
@@ -9749,7 +9763,7 @@
       "identifier": "TestSubscriptionKeepsTheRequestsSubject",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1722
+      "line": 1730
     },
     {
       "package": "bridge",
@@ -9868,7 +9882,7 @@
       "identifier": "TestSubscriptionTerminated_StartsTheFabricsReconnect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscription_end_reconnect_test.go",
-      "line": 41
+      "line": 43
     },
     {
       "package": "bridge",
@@ -10106,7 +10120,7 @@
       "identifier": "TestTimedInteractionOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1756
+      "line": 1764
     },
     {
       "package": "bridge",
@@ -10582,7 +10596,7 @@
       "identifier": "TestWriteHoldAcrossStacks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1455
+      "line": 1463
     },
     {
       "package": "bridge",
@@ -10617,7 +10631,7 @@
       "identifier": "TestWriteRefusalsOnEitherStack",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/foreign_session_test.go",
-      "line": 1515
+      "line": 1523
     },
     {
       "package": "bridge",
@@ -14523,28 +14537,28 @@
       "identifier": "AdministratorCommissioning.SetControllerForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 316
+      "line": 317
     },
     {
       "package": "cluster/core",
       "identifier": "AdministratorCommissioning.SetFabricCounterForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 334
+      "line": 335
     },
     {
       "package": "cluster/core",
       "identifier": "AdministratorCommissioning.SetIsFailSafeArmedForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 322
+      "line": 323
     },
     {
       "package": "cluster/core",
       "identifier": "AdministratorCommissioning.SetVendorIDResolverForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 328
+      "line": 329
     },
     {
       "package": "cluster/core",
@@ -14558,105 +14572,105 @@
       "identifier": "ErrGencommArmFabricUnsettled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 354
+      "line": 355
     },
     {
       "package": "cluster/core",
       "identifier": "ExpiringFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 34
+      "line": 35
     },
     {
       "package": "cluster/core",
       "identifier": "FixedFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 255
+      "line": 256
     },
     {
       "package": "cluster/core",
       "identifier": "FuncFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 271
+      "line": 272
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.Close",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 288
+      "line": 289
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.Ctl",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 135
+      "line": 136
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetCommissioningCompleteSessionCloserForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 237
+      "line": 238
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetFailSafeAttemptTrackerForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 220
+      "line": 221
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetFailSafeCommitForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 111
+      "line": 112
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetFailSafeSessionCloserForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 212
+      "line": 213
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetIsCommissioningWindowOpenForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 245
+      "line": 246
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetOnCommissionedForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 228
+      "line": 229
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetOnFailSafeExpiredForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 127
+      "line": 128
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetOnFailSafeExpiryForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 119
+      "line": 120
     },
     {
       "package": "cluster/core",
       "identifier": "GeneralCommissioning.SetOnFailSafeStartingForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 103
+      "line": 104
     },
     {
       "package": "cluster/core",
@@ -14677,14 +14691,21 @@
       "identifier": "NewAdministratorCommissioningForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 342
+      "line": 343
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "NewTestBasicInformation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/export_failsafe_test.go",
+      "line": 359
     },
     {
       "package": "cluster/core",
       "identifier": "NewTestFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 29
+      "line": 30
     },
     {
       "package": "cluster/core",
@@ -14698,14 +14719,14 @@
       "identifier": "OperationalCredentials.ClearPendingState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 308
+      "line": 309
     },
     {
       "package": "cluster/core",
       "identifier": "OperationalCredentials.CommitFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 300
+      "line": 301
     },
     {
       "package": "cluster/core",
@@ -14726,21 +14747,21 @@
       "identifier": "OperationalCredentials.OnFailSafeExpiry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 304
+      "line": 305
     },
     {
       "package": "cluster/core",
       "identifier": "OperationalCredentials.PrepareFreshFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 296
+      "line": 297
     },
     {
       "package": "cluster/core",
       "identifier": "OperationalCredentials.ReplaceFailSafeForTest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 284
+      "line": 285
     },
     {
       "package": "cluster/core",
@@ -15251,42 +15272,42 @@
       "identifier": "TestFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "cluster/core",
       "identifier": "TestFailSafe.BindFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 39
+      "line": 40
     },
     {
       "package": "cluster/core",
       "identifier": "TestFailSafe.Control",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "cluster/core",
       "identifier": "TestFailSafe.FailSafeCommit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 64
+      "line": 65
     },
     {
       "package": "cluster/core",
       "identifier": "TestFailSafe.FailSafeExpired",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 77
+      "line": 78
     },
     {
       "package": "cluster/core",
       "identifier": "TestFailSafe.FailSafeStarting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 53
+      "line": 54
     },
     {
       "package": "cluster/core",
@@ -16672,42 +16693,42 @@
       "identifier": "TestSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 139
+      "line": 140
     },
     {
       "package": "cluster/core",
       "identifier": "TestSessions.CloseCommissioningSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 188
+      "line": 189
     },
     {
       "package": "cluster/core",
       "identifier": "TestSessions.CloseFailSafeSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 149
+      "line": 150
     },
     {
       "package": "cluster/core",
       "identifier": "TestSessions.CommissioningWindowOpen",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 180
+      "line": 181
     },
     {
       "package": "cluster/core",
       "identifier": "TestSessions.EndCommissioning",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 170
+      "line": 171
     },
     {
       "package": "cluster/core",
       "identifier": "TestSessions.TrackFailSafeAttempt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/export_failsafe_test.go",
-      "line": 160
+      "line": 161
     },
     {
       "package": "cluster/core",
@@ -34848,6 +34869,13 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestMaterialisedSwitchRunsOnTheAssemblersClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/materialize_clock_test.go",
+      "line": 36
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestMeasurementKindsMeetTheirDeviceTypeRequirements",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/devicetype_module_test.go",
@@ -38166,6 +38194,13 @@
     },
     {
       "package": "groups",
+      "identifier": "TestSenderWriteIsLogged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "groups/request_log_test.go",
+      "line": 17
+    },
+    {
+      "package": "groups",
       "identifier": "TestSenderWriteLeavesOutTheFabricIndex",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_chunk_test.go",
@@ -40633,7 +40668,7 @@
       "identifier": "TestPeerSubscription_KeepsWildcardPathFlags",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/persistence_test.go",
-      "line": 199
+      "line": 203
     },
     {
       "package": "im/subscription",
@@ -40661,7 +40696,7 @@
       "identifier": "TestRestore_BoundsThePersistedSendInterval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/persistence_test.go",
-      "line": 234
+      "line": 238
     },
     {
       "package": "im/subscription",
@@ -40682,7 +40717,7 @@
       "identifier": "TestServerSubscriptionParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/subscription/server_subscription_parity_matterjs_test.go",
-      "line": 22
+      "line": 20
     },
     {
       "package": "im/subscription",
@@ -42782,14 +42817,14 @@
       "identifier": "TestResponder_ConcurrentUse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 340
+      "line": 357
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_HostQuestions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 284
+      "line": 301
     },
     {
       "package": "mdns",
@@ -42824,28 +42859,28 @@
       "identifier": "TestResponder_QUThenQMGetsOneMulticast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 319
+      "line": 336
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_RepublishChangedSaysGoodbyeFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 219
+      "line": 236
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_ScheduleEndsAtTheCommissioningTimeout",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 180
+      "line": 197
     },
     {
       "package": "mdns",
       "identifier": "TestResponder_TriggerReannounce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 252
+      "line": 269
     },
     {
       "package": "mdns",
@@ -43860,7 +43895,7 @@
       "identifier": "TestAResumptionRecordWithinOneIdentityStays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_after_update_internal_test.go",
-      "line": 132
+      "line": 131
     },
     {
       "package": "node",
@@ -44448,7 +44483,7 @@
       "identifier": "TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_after_update_internal_test.go",
-      "line": 50
+      "line": 49
     },
     {
       "package": "node",
@@ -47171,7 +47206,7 @@
       "identifier": "TestInitiatorRefusesASigma2WithoutAResumptionID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/sigma/decode_shape_test.go",
-      "line": 178
+      "line": 180
     },
     {
       "package": "secure/sigma",
@@ -47780,7 +47815,7 @@
       "identifier": "TestTBE3RefusesAMissingOrMalformedMandatoryField",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "secure/sigma/decode_shape_test.go",
-      "line": 148
+      "line": 149
     },
     {
       "package": "secure/sigma",
