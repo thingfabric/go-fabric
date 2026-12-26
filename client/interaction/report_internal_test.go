@@ -6,6 +6,7 @@ package interaction
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -110,6 +111,48 @@ func TestAssemblerDataVersion(t *testing.T) {
 	}
 	if a.report.Attributes[0].DataVersion == a.report.Attributes[1].DataVersion {
 		t.Error("two values share one version")
+	}
+}
+
+// TestAssemblerDuplicateVersion: of several values one report has for an
+// attribute that is no list, the version is the one of the value that was
+// chosen, and a value with a version goes before one without.
+func TestAssemblerDuplicateVersion(t *testing.T) {
+	t.Parallel()
+	entry := func(value uint64, version *datatype.DataVersion) im.AttributeReport {
+		e := dataEntry(full(1, 6, 0), uintNode(value))
+		if version != nil {
+			e.DataVersion, e.HasDataVersion = *version, true
+		}
+		return e
+	}
+	v := func(n datatype.DataVersion) *datatype.DataVersion { return &n }
+	for name, tc := range map[string]struct {
+		entries []im.AttributeReport
+		value   uint64
+		version *datatype.DataVersion
+	}{
+		"none, then 0":      {[]im.AttributeReport{entry(1, nil), entry(2, v(0))}, 2, v(0)},
+		"0, then none":      {[]im.AttributeReport{entry(1, v(0)), entry(2, nil)}, 1, v(0)},
+		"3, then 5":         {[]im.AttributeReport{entry(1, v(3)), entry(2, v(5))}, 2, v(5)},
+		"5, then 3":         {[]im.AttributeReport{entry(1, v(5)), entry(2, v(3))}, 1, v(5)},
+		"3 twice":           {[]im.AttributeReport{entry(1, v(3)), entry(2, v(3))}, 1, v(3)},
+		"none of them":      {[]im.AttributeReport{entry(1, nil), entry(2, nil)}, 1, nil},
+		"none between them": {[]im.AttributeReport{entry(1, v(3)), entry(2, nil), entry(3, v(4))}, 3, v(4)},
+	} {
+		a := newAssembler(slog.New(slog.DiscardHandler))
+		a.add(&im.ReportData{Reports: tc.entries})
+		if len(a.report.Attributes) != 1 {
+			t.Errorf("%s: %d values, want 1", name, len(a.report.Attributes))
+			continue
+		}
+		got := a.report.Attributes[0]
+		if !reflect.DeepEqual(got.Value, uintNode(tc.value)) {
+			t.Errorf("%s: value %+v, want %d", name, got.Value, tc.value)
+		}
+		if !reflect.DeepEqual(got.DataVersion, tc.version) {
+			t.Errorf("%s: version %v, want %v", name, got.DataVersion, tc.version)
+		}
 	}
 }
 

@@ -334,9 +334,13 @@ func (a *assembler) flush(g *group) {
 			slog.Uint64("attribute", uint64(g.path.path.Attribute)), slog.Any("err", err))
 		return
 	}
+	version, hasVersion := g.version, g.hasVersion
+	if best, ok := bestDuplicate(g.entries); ok {
+		version, hasVersion = best.DataVersion, best.HasDataVersion
+	}
 	data := AttributeData{Path: g.path.path, Value: value}
-	if g.hasVersion {
-		data.DataVersion = new(g.version)
+	if hasVersion {
+		data.DataVersion = new(version)
 	}
 	a.report.Attributes = append(a.report.Attributes, data)
 }
@@ -396,7 +400,9 @@ func decodeGroup(entries []*im.AttributeReport) (spec.Node, error) {
 // the first of them on a tie. Mirrors matter.js
 // packages/protocol/src/interaction/AttributeDataDecoder.ts:310-344
 // (decodeAttributeValueWithSchema for an attribute that is no list); the
-// schema-blind assembler takes "no list" from the values' TLV type.
+// schema-blind assembler takes "no list" from the values' TLV type. An entry
+// without a version comes after every one that states it, 0 included; matter.js
+// ranks it as 0 (BD-Matter-Client-ReportVersionPresence).
 func bestDuplicate(entries []*im.AttributeReport) (*im.AttributeReport, bool) {
 	var best *im.AttributeReport
 	for _, e := range entries {
@@ -406,7 +412,7 @@ func bestDuplicate(entries []*im.AttributeReport) (*im.AttributeReport, bool) {
 		if n, _ := e.Value.Value.(spec.Node); n.El.Type == tlv.TypeArray {
 			return nil, false
 		}
-		if best == nil || e.DataVersion > best.DataVersion {
+		if best == nil || e.HasDataVersion && (!best.HasDataVersion || e.DataVersion > best.DataVersion) {
 			best = e
 		}
 	}
