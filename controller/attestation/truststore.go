@@ -172,7 +172,7 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 	}
 	outcome := PAAKnown
 	if !known {
-		outcome, have = t.addHostRoot(skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
+		outcome, have = t.addHostRoot(ctx, skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
 	}
 	if outcome == PAAKnown && !hasKeyOf(have, cert.X509) {
 		return 0, fmt.Errorf("attestation: PAA certificate %s: %w", KeyIDOf(skid), ErrPAAKeyMismatch)
@@ -197,14 +197,13 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 // addHostRoot puts root, of certificate cert, among the host's. It is PAAKnown,
 // with the root that stays, when the store has the key identifier as good or
 // for another key.
-func (t *TrustStore) addHostRoot(skid []byte, root PAA, cert *x509.Certificate) (PAAOutcome, PAA) {
+func (t *TrustStore) addHostRoot(ctx context.Context, skid []byte, root PAA, cert *x509.Certificate) (PAAOutcome, PAA) {
 	id := KeyIDOf(skid)
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	have, ok := t.host[id]
 	if !ok {
-		// The CSA test PAAs are a fixed set, no lookup that a context ends.
-		have, ok = t.tests.PAA(context.Background(), skid)
+		have, ok = t.tests.PAA(ctx, skid)
 	}
 	if ok && (have.Production || !root.Production || !hasKeyOf(have, cert)) {
 		return PAAKnown, have

@@ -69,7 +69,7 @@ func TestGroupsAddress(t *testing.T) {
 	_, _, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) { cfg.GroupTransport = sends })
 	ctx, g := t.Context(), c.Groups()
 	own := groups.MulticastAddress(c.Fabric().FabricID, group)
-	var sessions [][2]byte
+	sessions := make([][2]byte, 0, 4)
 	for i, step := range []struct {
 		key    byte
 		policy controller.GroupAddressPolicy

@@ -12,7 +12,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller"
-	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -113,7 +112,7 @@ func TestGroupsKeepNoUnmappedKeySet(t *testing.T) {
 	put := func(id uint16) {
 		t.Helper()
 		ks := groupKeySet(id, 9)
-		ks.FabricIndex = datatype.FabricIndex(idx)
+		ks.FabricIndex = idx
 		if err := db.UpsertGroupKeySet(ctx, ks); err != nil {
 			t.Fatal(err)
 		}
