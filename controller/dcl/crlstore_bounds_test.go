@@ -295,10 +295,11 @@ func (s *laggingSetCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key s
 	return s.MemoryCRLStore.Set(ctx, ns, key, value)
 }
 
-// TestDeletedIssuerIsNotKeptByARunningLookup: a lookup that runs while its
-// issuer's certificate is deleted answers with what it found and leaves nothing
-// of the issuer behind, neither stored nor remembered.
-func TestDeletedIssuerIsNotKeptByARunningLookup(t *testing.T) {
+// TestLookupOutlivesTheDeletionOfItsIssuer: a lookup that runs while its
+// issuer's certificate is deleted is kept when it ends, stored and remembered,
+// as in matter.js (DclCertificateService.ts:912-933 #deleteCertificate and
+// :1925-1928 at 2fc8945be).
+func TestLookupOutlivesTheDeletionOfItsIssuer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		store := &dcl.MemoryCRLStore{}
@@ -323,14 +324,12 @@ func TestDeletedIssuerIsNotKeptByARunningLookup(t *testing.T) {
 			t.Error("the lookup lost the list that revokes")
 		}
 		d.s.revocations.records.awaitSaved(t.Context())
-		for _, ns := range []dcl.CRLNamespace{dcl.CRLRecords, dcl.CRLLookupRecords} {
-			if keys, err := store.Keys(t.Context(), ns); err != nil || len(keys) != 0 {
-				t.Errorf("stored in namespace %v: %v (%v), want nothing", ns, keys, err)
-			}
+		if keys, err := store.Keys(t.Context(), dcl.CRLRecords); err != nil || len(keys) != 1 {
+			t.Errorf("stored: %v (%v), want the lists of the issuer", keys, err)
 		}
 		d.unavailable(d.pointsPath())
-		if d.revoked(t) {
-			t.Error("a lookup made before the deletion answers after it")
+		if !d.revoked(t) {
+			t.Error("the lookup that ended after the deletion does not answer")
 		}
 	})
 }

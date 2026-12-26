@@ -196,7 +196,7 @@ func TestStoredCRLStandsInWhenTheLookupTimesOut(t *testing.T) {
 		d.f.route(dclCrlPath(points[i], i), func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
 	}
 	akid := hexUpper(d.paa.skid)
-	lookup, err := d.s.revocations.fetch(ctx, akid, &inflightLookup{})
+	lookup, err := d.s.revocations.fetch(ctx, akid)
 	if err != nil || !lookup.complete || len(lookup.entries) != len(points) {
 		t.Fatalf("%d entries, complete %v, %v; want all %d of the points", len(lookup.entries), lookup.complete, err, len(points))
 	}

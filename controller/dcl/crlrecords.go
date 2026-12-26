@@ -296,6 +296,13 @@ func (r *crlRecords) replace(ctx context.Context, akid string, crls storedCRLs) 
 	return r.store.set(ctx, dcl.CRLRecords, akid, value)
 }
 
+// remove drops what is stored for akid, with its certificate
+// (DclCertificateService.ts:917-924 at 2fc8945be).
+func (r *crlRecords) remove(ctx context.Context, akid string) {
+	r.keep(akid, nil)
+	r.write(ctx, akid)
+}
+
 // removeUnused is the storage half of #removeUnusedCrls
 // (DclCertificateService.ts:1951-1974 at 2fc8945be): the records of every
 // issuer last asked about before oldest go; lookedUp holds the times of this
