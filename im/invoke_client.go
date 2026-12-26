@@ -197,8 +197,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			}
 			// The server's per-command outcome is no client's: a command
 			// response whose CommandFields is no structure does not decode —
-			// the response is an error, never a Success without fields
-			// (R2-C2-wire-0551).
+			// the response is an error, never a Success without fields.
 			if inv.fieldsNotStructure {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: CommandFields is not a structure",
 					ErrInvalidInvokeRequest, inv.Path)
@@ -209,7 +208,7 @@ func readInvokeResponseIB(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (e
 			// class, and maps none to a per-command status
 			// (packages/protocol/src/action/client/ClientInteraction.ts:580
 			// at 2fc8945be, no catch in #invokeSingle; #executeBatch rejects
-			// every pending command of the batch, :1007-1012; R2-C2-wire-0551).
+			// every pending command of the batch, :1007-1012).
 			if inv.fieldsReject != nil {
 				return InvokeResponseEntry{}, false, fmt.Errorf("%w: command response %v: fields: %w",
 					ErrInvalidInvokeRequest, inv.Path, inv.fieldsReject)

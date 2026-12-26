@@ -51,7 +51,7 @@ var ErrUnchecked = errors.New("attestation: the trust store checks no chain")
 // ErrPAAKeyMismatch is wrapped by the refusal of a certificate
 // [TrustStore.AddPAA] is given with the key identifier of a root the store has
 // and another public key.
-var ErrPAAKeyMismatch = errors.New("the store has a root with this key identifier and another public key")
+var ErrPAAKeyMismatch = errors.New("attestation: the trust store has a root with this key identifier and another public key")
 
 // ErrInvalidRevocationSet wraps every refusal of a set
 // [TrustStore.InstallRevocationSet] cannot read.
@@ -175,7 +175,7 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 		outcome, have = t.addHostRoot(ctx, skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
 	}
 	if outcome == PAAKnown && !hasKeyOf(have, cert.X509) {
-		return 0, fmt.Errorf("attestation: PAA certificate %s: %w", KeyIDOf(skid), ErrPAAKeyMismatch)
+		return 0, fmt.Errorf("%w: %s", ErrPAAKeyMismatch, KeyIDOf(skid))
 	}
 	if production && outcome != PAAKnown {
 		message := "The host trusts this PAA as one of production; every device it attests is genuine to this controller"

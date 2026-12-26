@@ -1440,4 +1440,4 @@ Moved here from the open register; text verbatim, the closing note appended.
   lists the utility component itself (`DeviceTypeConformance.ts:602-620`,
   Core § 9.2.1; Heat Pump and Solar Power examples). A composed product that
   carries its Power Source on the composing endpoint is refused here.
-  **Closed at 2fc8945be:** `candidatesOf` puts the composing endpoint first when it lists the component and the component is a utility device type, and `checkComponentOf` holds it to the nested requirements, the node endpoint included, as `DeviceTypeConformance.ts:602-619`, `:932-996`. Pinned by `endpoint:TestDeviceTypeUtilityComponentParityMatterJS`.
+  **Closed at 2fc8945be:** `candidatesOf` puts the composing endpoint first when it carries a component of the class utility itself, and `checkComponentOf` holds it to the nested requirements, the node endpoint included, as `DeviceTypeConformance.ts:602-619`, `:932-996`. Pinned by `endpoint:TestDeviceTypeUtilityComponentParityMatterJS`.

@@ -38,7 +38,7 @@ func invokeResponseWithFields(t *testing.T, put func(enc *tlv.Encoder)) []byte {
 	return b
 }
 
-// TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse (R2-C2-wire-0551):
+// TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse:
 // a command response whose CommandFields is not a structure does not
 // decode; the response is an error, never an entry that reads as a Success
 // without fields. A typed reject of the client's own fields reader fails it
@@ -96,8 +96,8 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 	}
 }
 
-// TestInvokeResponseFieldsATypedReaderRejectFailTheResponse
-// (R2-C2-wire-0551): a typed reject (a [StatusCodeError]) of the client's
+// TestInvokeResponseFieldsATypedReaderRejectFailTheResponse:
+// a typed reject (a [StatusCodeError]) of the client's
 // fields reader for a structure CommandFields fails the decode with the
 // reader's error, as matter.js's invoke throws from the response's
 // decodeTlv (packages/protocol/src/action/client/ClientInteraction.ts:580

@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"net"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller"
@@ -42,12 +41,11 @@ func TestGroupsRequestDuringSet(t *testing.T) {
 			return
 		}
 		began = true
-		go func() { done <- invoke() }()
-		select {
-		case err := <-done:
-			done <- err
-		case <-time.After(200 * time.Millisecond):
+		if controller.GroupsHoldRequests(c) {
+			go func() { done <- invoke() }()
+			return
 		}
+		done <- invoke()
 	})
 	if err := g.Set(ctx, controller.Group{ID: group, KeySet: groupKeySet(6, 2), AddressPolicy: controller.GroupAddressIANA}); err != nil {
 		t.Fatal(err)

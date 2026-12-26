@@ -86,7 +86,7 @@ var areaKeys = []string{
 	"check", "chunk", "chunks", "cleared", "client_node_id",
 	"camera", "closed", "cluster_set", "code", "color_mode", "command", "command_name",
 	"concurrent", "configured_ms", "conn", "consecutive_errors", "context",
-	"count", "counter", "counter_start", "country",
+	"count", "counter", "counter_start", "country", "csa_test_root",
 	"current", "datagram_bytes", "debug", "delay",
 	"detail", "device_type", "discriminator", "dropped", "duplicate",
 	"endpoint_set", "endpoints", "entries", "event", "event_paths",

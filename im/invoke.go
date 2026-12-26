@@ -429,8 +429,7 @@ func finishCommandFields(inv *CommandInvocation, hasFields bool, fieldsAt tlv.De
 	if err := readAbsentFields(fieldsReader, inv); err != nil {
 		return err
 	}
-	// Absent fields are not a payload that failed to decode
-	// (R2-C2-wire-0551 is about the latter); the reject stays
+	// Absent fields are not a payload that failed to decode; the reject stays
 	// the DecodeStatus a server answers with, and a client
 	// discards the response.
 	inv.absentFieldsRejected = inv.fieldsReject != nil

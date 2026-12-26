@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package bridge
 
@@ -101,8 +101,9 @@ func TestFabricFilteredEventsParity(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, _ := rig(t)
-				var events []im.EventReport
-				for _, rec := range b.eventLog.Query(0, hostCluster, 1, 0) {
+				records := b.eventLog.Query(0, hostCluster, 1, 0)
+				events := make([]im.EventReport, 0, len(records))
+				for _, rec := range records {
 					events = append(events, rec.Report())
 				}
 				target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: filtered}}

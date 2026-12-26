@@ -62,6 +62,16 @@ func OnGroupPolicyChanged(c *Controller, fn func()) {
 	c.groups.mgr.OnGroupcastChanged(func(context.Context, datatype.FabricIndex) { fn() })
 }
 
+// GroupsHoldRequests reports whether a request to a group would wait now for a
+// change of the groups.
+func GroupsHoldRequests(c *Controller) bool {
+	if c.groups.sending.TryRLock() {
+		c.groups.sending.RUnlock()
+		return false
+	}
+	return true
+}
+
 // PeerSubscriptions are the controller's subscriptions registered as a
 // peer's (by peer and subscription id, the ones CloseForPeer closes).
 func PeerSubscriptions(c *Controller) []*interaction.Subscription {

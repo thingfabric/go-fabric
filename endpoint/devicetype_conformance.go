@@ -1293,8 +1293,8 @@ type dtFilling struct {
 }
 
 // fillingsOf: the component requirements of composer's device types that
-// facts' endpoint fills with at least one applying instance; of its own device
-// types, those for a utility device type it lists.
+// facts' endpoint fills with at least one applying instance. Where the
+// two are one endpoint, only a utility component counts (listsUtility).
 func (p *dtPass) fillingsOf(composer datatype.EndpointNumber, facts *dtResolved, conditions map[string]bool) []dtFilling {
 	var filled []dtFilling
 	for _, dt := range p.of(composer).deviceTypes {
