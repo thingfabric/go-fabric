@@ -245,7 +245,7 @@ func (s *reportState) leaveExchangeLocked() {
 // session manager does not tell that on
 // (packages/protocol/src/session/SessionManager.ts:325-327, session.isClosing),
 // and the session's own end advertises when it was the peer's last
-// (DeviceAdvertiser.ts:139-155).
+// (hasSessionForPeer, serviceDisconnected, DeviceAdvertiser.ts:139-155).
 func (s *reportState) Ended(sub *subscription.Subscription, end subscription.End) {
 	cause := ""
 	if end == subscription.EndForGood {

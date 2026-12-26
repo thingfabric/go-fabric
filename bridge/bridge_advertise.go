@@ -57,8 +57,9 @@ func (b *Bridge) publishOperationalRecord(ctx context.Context) error { //nolint:
 // The announcement runs over the full broadcast schedule, and goes out once
 // when a client of the fabric holds a subscription: it is connected, and
 // the one broadcast is for its convenience. One still being established does
-// not count, as matter.js's session lists a subscription from its activation
-// (packages/node/src/node/server/ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
+// not count, as matter.js adds a subscription to its session's when it is
+// activated (activate, unless session.isClosing,
+// packages/node/src/node/server/ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
 // DeviceAdvertiser #advertiseFabric (packages/protocol/src/protocol/
 // DeviceAdvertiser.ts:363-391 at 2fc8945be: the return while closing
 // :364-366, "startup" turned into "retransmit" :374-384).

@@ -132,8 +132,9 @@ func TestDeviceAdvertiserIcdAdvertisementProvider(t *testing.T) {
 // TestDeviceAdvertiserStartupWithASubscription: an announcement of a fabric
 // whose client holds a subscription goes out once instead of over the full
 // schedule, and none goes out once the stop takes the bridge down. A
-// subscription counts from its activation (packages/node/src/node/server/
-// ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
+// subscription counts from its activation (activate adds it to the session's
+// unless session.isClosing,
+// packages/node/src/node/server/ServerSubscription.ts:415-425 at 2fc8945be). Mirrors matter.js
 // packages/protocol/src/protocol/DeviceAdvertiser.ts:363-391 at 2fc8945be
 // (#advertiseFabric), which matter.js has no test for.
 func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {

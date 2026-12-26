@@ -1500,7 +1500,7 @@ Moved here from the open register; text verbatim, the closing note appended.
   long-press and multi-press timers cannot be driven by a fake clock in an
   in-process test. Fix: the context carries the node's clock (an additive
   field).
-  **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`. The sentence on matter.js above does not hold: SwitchServer arms its timers on the process-wide `Time.default` (`SwitchServer.ts:139`, `:293`, `:312`; `packages/general/src/time/Time.ts:26`, `:78`).
+  **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`. The sentence on matter.js above does not hold: SwitchServer arms its timers on the process-wide `Time.default` (`Time.getTimer`, `SwitchServer.ts:139`, `:293`, `:312`; `packages/general/src/time/Time.ts:77-78`).
 
 - **The group sender keeps its node id after UpdateNOC.**
   `groups/sender.go:208,225` captures the fabric's node id when the sender
