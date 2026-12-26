@@ -4,6 +4,7 @@
 package unittesting_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"strings"
@@ -150,7 +151,7 @@ func sameJSON(t *testing.T, got json.RawMessage, want string) bool {
 	}
 	a, _ := json.Marshal(g)
 	b, _ := json.Marshal(w)
-	return string(a) == string(b)
+	return bytes.Equal(a, b)
 }
 
 // TestSimpleStruct: a member that is absent stays absent through a write and

@@ -20,7 +20,6 @@ package unittesting
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -84,9 +83,10 @@ var Definition = definition()
 
 // definition states the cluster (unit-testing-cluster.ts:83-106 at
 // 2fc8945be): revision 1 (no ClusterRevision stated), no features, commands
-// or events, four mandatory attributes, each "writable" — access RW with
-// no privilege stated, so View to read and Operate to write — and not
-// nonvolatile.
+// or events, four attributes, each "writable" — access RW with no privilege
+// stated, so View to read and Operate to write — and not nonvolatile. The source
+// states no conformance for them and neither does the definition, which reads as
+// optional: a server names the ones it has.
 //
 // The definition matterjs-server registers for the same id
 // (packages/custom-clusters/src/clusters/unit-testing.ts:36-86 at 0bd06f22)
@@ -95,7 +95,6 @@ var Definition = definition()
 // it is on the wire, and there is an optional field 8, i, of the enum
 // TestGlobalEnum.
 func definition() *spec.Cluster {
-	mandatory := schema.Conformance{Text: "M", Op: schema.ConfMandatory}
 	rw := spec.Access{RW: spec.RWReadWrite}
 	u8 := spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}
 	octets := spec.Type{Name: "octstr", Kind: spec.KindBytes}
@@ -117,21 +116,21 @@ func definition() *spec.Cluster {
 		Attributes: []spec.Attribute{
 			{
 				ID: AttrFloatSingle, Name: "floatSingle", Type: spec.Type{Name: "single", Kind: spec.KindFloat32},
-				Conformance: mandatory, Access: rw,
+				Access: rw,
 			},
 			{
 				ID: AttrOctetString, Name: "octetString", Type: octets,
-				Conformance: mandatory, Access: rw,
+				Access: rw,
 			},
 			{
 				ID: AttrStructAttr, Name: "structAttr", Type: spec.Type{Name: "SimpleStruct", Kind: spec.KindStruct, Struct: simpleStruct},
-				Conformance: mandatory, Access: rw,
+				Access: rw,
 				Decode: func(n spec.Node) (any, error) { return spec.DecodeStruct[SimpleStruct](n) },
 			},
 			{
 				ID: AttrListLongOctetString, Name: "listLongOctetString",
-				Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Type: octets}},
-				Conformance: mandatory, Access: rw,
+				Type:   spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Type: octets}},
+				Access: rw,
 				Decode: func(n spec.Node) (any, error) { return spec.DecodeList(spec.DecodeBytes)(n) },
 			},
 		},

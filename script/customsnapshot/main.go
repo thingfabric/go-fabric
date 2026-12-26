@@ -23,7 +23,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/custom/unittesting"
 	"thingfabric.dev/go-fabric/cluster/spec"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // source is a project a definition was read from, at the commit of the read.
@@ -63,34 +62,25 @@ var (
 // The snapshot's form, as script/extract-from-matter-js.ts writes the clusters
 // of parity/schema.json.
 type (
-	conformance struct {
-		Text string `json:"text"`
-		AST  ast    `json:"ast"`
-	}
-	ast struct {
-		Type string `json:"type"`
-	}
 	access struct {
 		RW string `json:"rw"`
 	}
 	value struct {
-		ID          *uint32      `json:"id,omitempty"`
-		Name        string       `json:"name,omitempty"`
-		Type        string       `json:"type,omitempty"`
-		Metatype    string       `json:"metatype,omitempty"`
-		Primitive   string       `json:"primitive,omitempty"`
-		Scope       string       `json:"scope,omitempty"`
-		Entry       *value       `json:"entry,omitempty"`
-		Conformance *conformance `json:"conformance,omitempty"`
-		Access      *access      `json:"access,omitempty"`
+		ID        *uint32 `json:"id,omitempty"`
+		Name      string  `json:"name,omitempty"`
+		Type      string  `json:"type,omitempty"`
+		Metatype  string  `json:"metatype,omitempty"`
+		Primitive string  `json:"primitive,omitempty"`
+		Scope     string  `json:"scope,omitempty"`
+		Entry     *value  `json:"entry,omitempty"`
+		Access    *access `json:"access,omitempty"`
 	}
 	attribute struct {
-		ID          uint32 `json:"id"`
-		Name        string `json:"name"`
-		Type        string `json:"type"`
-		Conformance string `json:"conformance"`
-		Access      string `json:"access"`
-		Effective   value  `json:"effective"`
+		ID        uint32 `json:"id"`
+		Name      string `json:"name"`
+		Type      string `json:"type"`
+		Access    string `json:"access"`
+		Effective value  `json:"effective"`
 	}
 	datatype struct {
 		Name      string  `json:"name"`
@@ -186,16 +176,16 @@ func renderCluster(def *spec.Cluster) (cluster, error) {
 	for i := range def.Attributes {
 		a := &def.Attributes[i]
 		if a.Quality != (spec.Quality{}) || !reflect.ValueOf(a.Constraint).IsZero() || a.Default != nil || a.Secret ||
-			a.Access.Read != 0 || a.Access.Write != 0 || a.Access.Timed || a.Access.Fabric != spec.FabricUnaware || a.Conformance.Op != schema.ConfMandatory {
+			a.Access.Read != 0 || a.Access.Write != 0 || a.Access.Timed || a.Access.Fabric != spec.FabricUnaware || a.Conformance.Text != "" {
 			return c, fmt.Errorf("%s: a quality, constraint, default, privilege or conformance: %w", a.Name, errNoForm)
 		}
 		v, err := c.value(a.Type)
 		if err != nil {
 			return c, fmt.Errorf("%s: %w", a.Name, err)
 		}
-		v.Conformance, v.Access = &conformance{Text: a.Conformance.Text, AST: ast{Type: "M"}}, &access{RW: a.Access.RW.String()}
+		v.Access = &access{RW: a.Access.RW.String()}
 		c.Attributes = append(c.Attributes, attribute{
-			ID: uint32(a.ID), Name: a.Name, Type: a.Type.Name, Conformance: a.Conformance.Text, Access: a.Access.RW.String(), Effective: v,
+			ID: uint32(a.ID), Name: a.Name, Type: a.Type.Name, Access: a.Access.RW.String(), Effective: v,
 		})
 	}
 	return c, nil
@@ -256,7 +246,8 @@ func (c *cluster) enum(e *spec.Enum) error {
 		return fmt.Errorf("%s: a range: %w", e.Name, errNoForm)
 	}
 	d := datatype{Name: e.Name, Type: fmt.Sprintf("enum%d", e.Bits), Metatype: "enum", Primitive: fmt.Sprintf("uint%d", e.Bits), Scope: "cluster"}
-	for _, v := range e.Values {
+	for i := range e.Values {
+		v := &e.Values[i]
 		d.Fields = append(d.Fields, value{ID: new(uint32(v.Value)), Name: v.Name}) //nolint:gosec // an enum has at most 16 bits
 	}
 	c.Datatypes = append(c.Datatypes, d)

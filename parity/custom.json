@@ -18,18 +18,11 @@
           "id": 23,
           "name": "floatSingle",
           "type": "single",
-          "conformance": "M",
           "access": "RW",
           "effective": {
             "type": "single",
             "metatype": "float",
             "primitive": "single",
-            "conformance": {
-              "text": "M",
-              "ast": {
-                "type": "M"
-              }
-            },
             "access": {
               "rw": "RW"
             }
@@ -39,18 +32,11 @@
           "id": 25,
           "name": "octetString",
           "type": "octstr",
-          "conformance": "M",
           "access": "RW",
           "effective": {
             "type": "octstr",
             "metatype": "bytes",
             "primitive": "octstr",
-            "conformance": {
-              "text": "M",
-              "ast": {
-                "type": "M"
-              }
-            },
             "access": {
               "rw": "RW"
             }
@@ -60,19 +46,12 @@
           "id": 37,
           "name": "structAttr",
           "type": "SimpleStruct",
-          "conformance": "M",
           "access": "RW",
           "effective": {
             "type": "SimpleStruct",
             "metatype": "object",
             "primitive": "struct",
             "scope": "cluster",
-            "conformance": {
-              "text": "M",
-              "ast": {
-                "type": "M"
-              }
-            },
             "access": {
               "rw": "RW"
             }
@@ -82,7 +61,6 @@
           "id": 42,
           "name": "listLongOctetString",
           "type": "list",
-          "conformance": "M",
           "access": "RW",
           "effective": {
             "type": "list",
@@ -92,12 +70,6 @@
               "type": "octstr",
               "metatype": "bytes",
               "primitive": "octstr"
-            },
-            "conformance": {
-              "text": "M",
-              "ast": {
-                "type": "M"
-              }
             },
             "access": {
               "rw": "RW"

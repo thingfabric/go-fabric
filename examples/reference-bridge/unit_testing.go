@@ -48,7 +48,10 @@ func newUnitTesting() (*specserver.Server, error) {
 	for i := range entries {
 		entries[i] = unitTestingLongOctetStringEntry
 	}
-	return specserver.New(unittesting.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
+	served := specserver.Selection{Attributes: []datatype.AttributeID{
+		unittesting.AttrFloatSingle, unittesting.AttrOctetString, unittesting.AttrStructAttr, unittesting.AttrListLongOctetString,
+	}}
+	return specserver.New(unittesting.Definition, served, specserver.Config{Initial: map[datatype.AttributeID]any{
 		unittesting.AttrFloatSingle: float32(0),
 		unittesting.AttrOctetString: []byte{},
 		unittesting.AttrStructAttr: unittesting.SimpleStruct{
