@@ -13,7 +13,7 @@
 - **Related**:
   `bridge/bridge.go`,
   the analysis item Area 7 [W2]/[P2] in
-  [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom),
+  [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/7dcfa385494154598f2c0f0a784fa8b3da09f520/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom),
   [matter.js as the Matter gold standard](../../CLAUDE.md)
 
 ## Amendment of 2026-12-11 — the decomposition is decided

@@ -13,7 +13,7 @@
   (`ProcessSigma1`, `tryResume`, `processSigma1Locked`; the entry point was once named ProcessSigma1WithResume),
   `secure/sigma/resume_test.go`,
   the analysis items Area 7 [W6]/[P3] in
-  [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom)
+  [`notes/audits/architecture-analysis-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/7dcfa385494154598f2c0f0a784fa8b3da09f520/notes/audits/architecture-analysis-2026-06-15.md) (OpenCCU-Loom)
 
 ## Context
 
