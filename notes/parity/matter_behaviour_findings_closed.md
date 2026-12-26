@@ -1501,3 +1501,85 @@ Moved here from the open register; text verbatim, the closing note appended.
   in-process test. Fix: the context carries the node's clock (an additive
   field).
   **Closed at 2fc8945be:** the assembler hands its clock to a materialised server that takes one (`endpoint/materialize.go`, `setClock`; `cluster/switch` `Server.SetClock`), not through `contract.MeasurementContext`: contract imports no package of the module but datatype. Pinned by `endpoint:TestMaterialisedSwitchRunsOnTheAssemblersClock`.
+
+- **The group sender keeps its node id after UpdateNOC.**
+  `groups/sender.go:208,225` captures the fabric's node id when the sender
+  is created; matter.js reads it per message from the current fabric
+  (`session/GroupSession.ts:191-196`, `:211-213`).
+  **Closed at 2fc8945be:** no gap in the present tree. `Sender.liveNodeID` reads the fabric's node id for each message (`groups/sender.go`), and an UpdateNOC renews it (`Manager.ReloadNodeID`, called in `node/node.go`).
+
+- **A PASE session closed by the peer does not expire the fail-safe.**
+  `ExpireFailSafe` is reached from RevokeCommissioning only
+  (`bridge/commissioning_window.go:723-726`); matter.js expires the
+  fail-safe when the PASE session that armed it is closed by the peer
+  before CommissioningComplete (`common/FailsafeContext.ts:77-86`).
+  Crosses `secure/channel` and `bridge`. Read again at `16a8f6e5`: still true as far as read — matter.js `packages/protocol/src/common/FailsafeContext.ts:77-86` at `db021da0` (`session.closedByPeer` → `#failSafeExpired`); here the PASE close hook is wired to the re-announce only (`bridge/securechannel.go`), and `ExpireFailSafeArmedOverPASE` has one caller, the revoke (`bridge/commissioning_window.go`; no other caller found by grep, inferred). **Pin lift b25ed960:** since a fail-safe's end counts as a failed commissioning attempt, this also delays and merges the count — matter.js counts an abandoned attempt at the peer's close (`FailsafeContext.ts:77-86`, `DeviceCommissioner.ts:167-172` at `db91886c`); here it counts when the fail-safe runs out, and PASE sessions established before that extend the same context and count once together. Undercount only; the path needs the passcode.
+  **Closed at 2fc8945be:** no gap in the present tree. `Bridge.expireFailSafeOnPASEClosed` (`bridge/session_close.go`) reaches `FailSafeControl.ExpireFailSafeOnPASEClosed` (`cluster/core/failsafe_context.go`); closed with F-db91886c-19. The sentence on the attempt count was not re-read (unverified).
+
+- **The device CSR subject is CN=CSR.**
+  `cluster/core/operational_credentials.go:1471-1473` uses commonName,
+  `commissioning/csr.go:84` an empty subject; matter.js uses
+  organizationName "CSR" (`certificate/kinds/Certificate.ts:264-267`). A
+  NOCSR wire difference every controller so far accepted. Low.
+  **Closed at 2fc8945be:** no gap in the present tree. The subject is organizationName "CSR" (`secure/mattercert/csr.go`, OID 2.5.4.10), as `Certificate.ts:262`.
+
+- **A whitespace-only `issuer_name` in an installed revocation set matches
+  every issuer.** `controller/dcl/revocation.go:686-699` decodes it to no
+  issuer and `:166-173` then matches any; matter.js keeps the empty hex
+  string, which matches nothing (`dcl/DclCertificateService.ts:98-110`,
+  `:126-128`). Revokes more, never less. Low.
+  **Closed at 2fc8945be:** no gap in the present tree. `statedIssuerName` (`internal/revocation/revocation.go`) keeps an issuer that decodes to nothing apart from one that is not stated, and only the latter matches every issuer.
+
+- **The groups manager holds no key set 0.** `KeySetsTest.ts` reads the
+  only key of the default key set and the second-newest key of the IPK
+  key set (§4.14.2.6); `groups/manager.go` loads key sets from 1 and the
+  CASE IPK lives in `secure/`, so the two cases stay `missing`.
+  **Closed at 2fc8945be:** no gap in the present tree. The manager holds key set 0 beside the operational ones (`groups/manager.go`, `fabricGroups.ipk`), and `KeySetsTest.ts` is `ported` in `script/testparity/register.json`.
+
+- **A staged Presets write bumps the DataVersion and is re-reported.** A
+  controller's write of Presets inside an atomic write is staged in the
+  write's state and answers SUCCESS (`cluster/thermo/atomic.go`
+  `writeAtomicAttribute`); the dispatcher then treats it as a stored
+  write, bumps the Thermostat's DataVersion and announces Presets, though
+  the stored presets did not change. In matter.js the setter hands the
+  value to the `AtomicWriteHandler` (`ThermostatServer.ts:3197-3211`,
+  `AtomicWriteHandler.ts:251-274`) and the write's transaction has nothing
+  to commit, so neither the version nor a report moves until CommitWrite.
+  Fix: a cluster server's write reports "staged, not stored" and the
+  dispatcher skips the bump.
+  **Closed at 2fc8945be:** no gap in the present tree. `ThermostatServer.writeChanged` reports no change for a write that is staged, and `MatterWrite` names no attribute for it (`cluster/thermo/thermostat_server.go`).
+
+- **Wi-Fi NetworkCommissioning: the fail-safe check is not bound to the
+  accessing fabric.** `core.WiFiNetworkCommissioning` gates its commands on
+  `GeneralCommissioning.FailSafeArmed()` (any fabric), chip on
+  `failSafeContext.IsFailSafeArmed(fabricIndex)`
+  (`NetworkCommissioningCluster.cpp:157` at the harness pin). Fix: carry
+  the accessing fabric into the invoke and expose `FailSafeArmedBy(fabric)`
+  on `GeneralCommissioning` (it already keeps `failSafeFabricIndex`,
+  `general_commissioning.go:50,533`). TESTING ONLY behind `--wifi-sim`
+  today.
+  **Closed at 2fc8945be:** no gap in the present tree. `netcommCore.admit` asks `FailSafeArmedFor` with the command's subject (`cluster/core/network_commissioning_core.go`).
+
+- **F-db021da0-28: BridgedDeviceBasicInformation serves NodeLabel and SerialNumber whatever the host set.** Both are optional in the model (`packages/model/src/standard/elements/bridged-device-basic-information.element.ts:30`, `:40` at `db91886c`); that matter.js lists an optional attribute only when its state holds a value was the fix's reading of `ValidatedElements.ts:247-279` and was not repeated (unverified). Here NodeLabel is always served, empty when the host gave none (`cluster/core/bridged_device_basic_information.go:242`), and SerialNumber is filled from the UniqueID when the host gave none (`:176-178`) — the pair matter.js warns about, "uniqueId and serialNumber shall not be the same" (`basic-information-validators.ts:42-44`). A VendorID of 0 or above 0xFFF4 and a ProductID of 0 are warnings here (`:281-301`) where matter.js's validator, which the bridged server runs (`BridgedDeviceBasicInformationServer.ts:45`), throws (`basic-information-validators.ts:32-40`). The code gives Apple's HAP mapper as the reason for SerialNumber, as the root's `BD-Matter-BasicInfo-SerialNumberAlwaysServed`; for NodeLabel it gives none. Not decided: follow matter.js, or a `by_design` entry with the reason. The NodeLabel and SerialNumber half is closed — the bridged server lists an optional attribute only when its state holds a value, as matter.js (`packages/node/src/behavior/cluster/ValidatedElements.ts:252`, skip `:270-275`, add `:277-278` at `db91886c`), and backfills nothing but UniqueID (`BridgedDeviceBasicInformationServer.ts:39-43`) (`09c32c85`); the root serves SerialNumber only when stated (`5e97e2a1`). The VendorID / ProductID half was not part of the decision and stays open.
+  **Closed at 2fc8945be:** the open half is closed too: `CheckBridgedVendorID` and `CheckBridgedProductID` refuse what `basic-information-validators.ts:32-40` throws for (`cluster/core/bridged_device_basic_information.go`).
+
+- **F-db021da0-46: the hand-off advance of LevelControl and ModeSelect moves a version no controller reads.** A note, not a wire gap. The dispatcher serves a server's own version only on the root and the Aggregator (`ownDataVersion`, `endpoint/dispatcher.go:39-45`); on every other endpoint the served version is the endpoint's (`clusterDataVersionFor`, `:55-63`), and `clusterDataVersion` (`:24-29`) has no caller outside tests. LevelControl and ModeSelect are mounted on neither, so the rule `53c68d85` gave their own trackers — a command handed to the host's port advances when the value it leaves differs from the one the last host notification read — and the tests that pin it hold `MatterDataVersion()`, which the wire does not carry. On the wire the bridge's command commit advances the endpoint's version once for the same case (`BD-Matter-Invoke-HoldsHostReports`). Fix: none for the wire; the tests say which version they hold, or the trackers of servers that are never served by them go. (`c1028573`) `spec.Server`'s `ServerConfig.DataVersion` and `MatterDataVersion` state that the wire carries a server's own version on the root endpoint and the Aggregator only; LevelControl's and ModeSelect's own trackers and the tests that hold their `MatterDataVersion()` say nothing of it yet (`cluster/levelcontrol/levelcontrol_server.go`, `cluster/modeselect/modeselect_server.go`). Every host-owned tracker is `Deprecated:` — LevelControl's, ModeSelect's and modebase's `Config.DataVersion`, `HeldConfig.DataVersion`, `MatterDataVersion`, `spec.ServerConfig.DataVersion` and the server `Config.DataVersion` fields that pass one in; the row closes when they are removed after the deprecation window.
+  **Closed at 2fc8945be:** no gap in the present tree. The trackers of LevelControl and ModeSelect are gone; both say that the server keeps no DataVersion (`cluster/levelcontrol/levelcontrol_server.go`, `cluster/modeselect/modeselect_server.go`).
+
+- **R2-P6-sec-1103 (follow-on): a requester a server's `contract.ClusterDescription.ReadAccess` refuses (`contract.ReadAccessDeclarer` before v0.36.0) is answered UNSUPPORTED_ACCESS for an attribute the server does not list, before its existence is known.** matter.js answers UNSUPPORTED_ATTRIBUTE before the attribute's read-level check (`packages/protocol/src/action/server/AttributeReadResponse.ts:263-266` before `:272` at `db021da0`). Fail-closed; the capability is the module's own (`BD-Matter-ReadAccessCapability`).
+  **Closed at 2fc8945be:** by design, no change: the order is stated in `by_design.md` BD-Matter-ReadAccessCapability.
+
+- **R2-P6-wire-0442 (follow-on): a write to a cluster without a definition hands the server the bridge's undecoded value.** `writtenHeld` answers Success without a definition (`endpoint/dispatcher.go`), so a host server without one receives the bridge-private `undecodedValue`; the module does not refuse it.
+  **Closed at 2fc8945be:** no gap in the present tree. Both makers of an undecoded value need a definition that describes the attribute (`overlongBeforeIS1` and `refusedValue`, `bridge/attribute_value_reader.go`), and the same definition refuses it; without one a structure ends the write interaction (`im.UndecodableValue`). An attribute of kind "any" in a definition was not looked at.
+
+- **R2-P6-sec-2412 (follow-on, client stack): a handshake of an updated fabric that completes after the sweep's context ended is adopted and not closed.** On the client stack the sweep waits for a connection process only as long as its own context lives (`client/peer/connection.go:392-405`); a handshake of the fabric that completes after that is adopted (`:1463-1466`, `:1496-1505`) and not closed (`node/client.go:399-419`). Read, not run. The context is the UpdateNOC command's, or the owed-event delivery's at start; the window is the time the process needs to unwind after its cancel (inferred). Fix: wait on the process's end alone, or walk the sessions again after the wait.
+  **Closed at 2fc8945be:** no gap in the present tree. `closeClientFabricSessions` ends the connection process of each peer first and does not take the command's context for that wait (`node/client.go`, `context.WithoutCancel`).
+
+- **R2-C2-store-1204: the OTA requestor keeps UpdateInProgressDetails.Location of a removed fabric.** `fabricRemoved` drops the removed fabric's defaults, active providers, selection and deferred announcements, not the update in progress: at the next start NotifyUpdateApplied and the Busy-retry query go to whichever node then holds that (fabric index, node id) (`cluster/core/ota_software_update_requestor.go`, `cluster/core/ota_requestor_query.go`). As matter.js: it keeps `updateInProgressDetails` until the next start and then uses its `location` for NotifyUpdateApplied and the Busy-retry query, and the file has no fabric-removal handling (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:241-244`, `:255-278`, `:292-302`, `:1246`, `:1278` at `db91886c`). A gap of matter.js's, mirrored; the row closes when matter.js drops the location with its fabric, and the mirror follows. Recorded.
+  **Closed at 2fc8945be:** no gap in the present tree. `OTASoftwareUpdateRequestor.MatterDropFabric` takes provider and token off the record (`cluster/core/ota_software_update_requestor.go`); `by_design.md` BD-Matter-OTARequestor-FabricRemoval. Pinned by `cluster/core:TestOTARequestorFabricDroppedAfterAnUpdate`.
+
+- **F-db91886c-20: a stated default the base gives without operational support keeps it, where matter.js takes the SelectDefaultValue fallback.** Found in the #822 citation read (block `device/defaults_fallback.go:20`, 2026-12-18); recorded, not fixed. At the pin matter.js's ClusterDerivation takes an explicitly given default first, then a known default when the base states none, and otherwise SelectDefaultValue not only when no base default states a value but also when one does and the scope has no operational support for the attribute (`packages/node/src/behavior/internal/ClusterDerivation.ts:166-180`, the choice `:176-179`, at db91886c). The kit's fallback gives SelectDefaultValue only to an attribute the generated server holds no value for (`fillSelectDefaults`, `device/defaults_fallback.go:98-117` at 1edae214a), so a default the definition states is kept whatever the scope's support. Unverified: which attributes a generated server lists without operational support in matter.js's sense, the only case in which the two differ. The note's second change at the pin — a nullable struct or bitmap without a stated default is null (`packages/model/src/logic/SelectDefaultValue.ts:144-152`) — the kit already follows (`selectDefault`, `:121-124`, null for every nullable attribute without a value). 
+  **Closed at 2fc8945be:** no gap in the present tree. A generated server serves an attribute only when it is mandatory for the selection or declared (`resolve`, `cluster/specserver/instance.go`) and applies the stated default to those alone; matter.js's operational support is the same set (`Scope.ts:202-217`, `SelectDefaultValue.ts:22-34`). A matter.js element marked unsupported though mandatory was not looked for.
+
+- **F-effbe2151-2: OTA requestor: a rejected HTTPS fetch ends the download without a DownloadError event.** The state is Downloading by then and returns to Idle with reason Failure, but no DownloadError is emitted (the `otaFetchRejected` branch of `cluster/core/ota_requestor_query.go`), as matter.js rethrows the error to the query's handler (`OtaSoftwareUpdateRequestorServer.ts:934`, `:641-646` at `2fc8945be`). Core §11.20.7.7 asks for the event on an error during a download. No certification case that checks it was found (only TC-SU-2.2 was read), so ADR 0037 does not reach it. Found in the certification wave.
+  **Closed at 2fc8945be:** parity, recorded in `by_design.md` BD-Matter-OTARequestor-HTTPS: matter.js's rejected `fetch` passes the DownloadError emission too (`OtaSoftwareUpdateRequestorServer.ts:934-938`, `:1033`), and no certification case fetches over HTTPS.

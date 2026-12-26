@@ -7076,7 +7076,8 @@ offers nothing (NotAvailable, a version not newer) is a query that succeeded
 and still ends in Success. chip records a DownloadError event beside it
 (`:720-739`); neither the case nor the specification asks for one after a
 failed query, and none is emitted. The rejected HTTPS fetch is in state
-Downloading and lacks its DownloadError event: F-effbe2151-2. Pinned by
+Downloading and lacks its DownloadError event, as in matter.js
+(`BD-Matter-OTARequestor-HTTPS`). Pinned by
 `TestOTARequestor_FailedQueryReportsFailure` and
 `TestOTARequestorHTTPS_FetchRejected` (`cluster/core`).
 
@@ -10286,7 +10287,7 @@ The controller's own fabric label is held to the same bound. matter.js's `Fabric
 
 ### BD-Matter-ReadAccessCapability — a cluster server may refuse a read or subscription of a requester before it is read
 
-Neither reference refuses a read from inside a cluster: matter.js decides by `session.authorityAt` alone (`packages/protocol/src/action/server/AttributeReadResponse.ts:468` at `db021da0`; the value is a state lookup, `:301`, and the file has no try/catch), connectedhomeip by the ACL (`src/app/reporting/Engine.cpp:65-89` at `6170af84`). A server that implements `contract.ReadAccessDeclarer` is asked by the dispatcher, beside the ACL's read check and before the server is read (`endpoint/dispatcher.go` `readAllowed`): a refused requester gets UNSUPPORTED_ACCESS on a concrete path and the attribute is left out of a wildcard — as both references' access check answers: matter.js `AttributeReadResponse.ts:272` with `:473-475` (concrete path) and `:406-413` (wildcard), chip `Engine.cpp:81-88`. The capability is this module's own; the JointFabricDatastore is its one user (`BD-chip-JointFabricDatastore-RulesInServer`). It covers attribute reads and reports only: a declarer's events go out under the ACL alone, and a subscription whose every path the declarer refuses is accepted and primes with statuses (`bridge` `subjectRefusedEveryPath` judges by the ACL; inferred from the read, not run). Register row above.
+Neither reference refuses a read from inside a cluster: matter.js decides by `session.authorityAt` alone (`packages/protocol/src/action/server/AttributeReadResponse.ts:468` at `db021da0`; the value is a state lookup, `:301`, and the file has no try/catch), connectedhomeip by the ACL (`src/app/reporting/Engine.cpp:65-89` at `6170af84`). A server that implements `contract.ReadAccessDeclarer` is asked by the dispatcher, beside the ACL's read check and before the server is read (`endpoint/dispatcher.go` `readAllowed`): a refused requester gets UNSUPPORTED_ACCESS on a concrete path and the attribute is left out of a wildcard — as both references' access check answers: matter.js `AttributeReadResponse.ts:272` with `:473-475` (concrete path) and `:406-413` (wildcard), chip `Engine.cpp:81-88`. The capability is this module's own; the JointFabricDatastore is its one user (`BD-chip-JointFabricDatastore-RulesInServer`). It covers attribute reads and reports only: a declarer's events go out under the ACL alone, and a subscription whose every path the declarer refuses is accepted and primes with statuses (`bridge` `subjectRefusedEveryPath` judges by the ACL; inferred from the read, not run). The refusal comes before the attribute is looked up, so a requester the declarer refuses gets UNSUPPORTED_ACCESS for an attribute the cluster lacks, where matter.js answers UNSUPPORTED_ATTRIBUTE first (`AttributeReadResponse.ts:263-266` before `:272` at `2fc8945be`): the other order would tell a refused requester what the cluster holds. Register row above.
 
 ### BD-Matter-Spec-HostPatchJudgedWhole — a host `SetAttributes` is judged against the state its whole patch makes
 
