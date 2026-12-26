@@ -15,7 +15,8 @@ import (
 // fabric-sensitive — one of a host's own cluster, the model has none — goes to
 // every fabric, but on a fabric-filtered read to its own alone. One of no
 // fabric goes to every reader. Mirrors matter.js
-// packages/protocol/src/action/server/EventReadResponse.ts:353-364 at 2fc8945be.
+// packages/protocol/src/action/server/EventReadResponse.ts:353-364 at 2fc8945be
+// (isFabricScoped).
 func TestFabricScopedEventParityMatterJS(t *testing.T) {
 	t.Parallel()
 	const own, other = datatype.FabricIndex(2), datatype.FabricIndex(3)

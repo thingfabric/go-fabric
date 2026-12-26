@@ -558,7 +558,8 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 // code and no label, or a null one, is refused and nothing of the call kept,
 // where matter.js lists it; a listed one may be given again without its label.
 // The label is what TC-DESC-2.1 checks
-// (src/python_testing/TC_DeviceBasicComposition.py:1303-1305 at 043d5633).
+// (src/python_testing/TC_DeviceBasicComposition.py:1303-1305 at 043d5633,
+// fail_current_test).
 func TestDescriptorRefusesAManufacturerTagWithoutLabel(t *testing.T) {
 	t.Parallel()
 	standard := descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}

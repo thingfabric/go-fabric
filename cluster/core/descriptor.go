@@ -169,7 +169,7 @@ var ErrTagWithoutLabel = errors.New("core: a semantic tag with a manufacturer co
 // whose Label is missing or null. A standard tag states its MfgCode null
 // (spec.NullOf): the zero value of the field is manufacturer code 0. Core
 // §7.19.2.46 requires the field; matter.js does not
-// (support/models/src/local/semtag.ts:19 at 2fc8945be,
+// (support/models/src/local/semtag.ts:10-22 at 2fc8945be, LocalMatter,
 // BD-Spec-Descriptor-ManufacturerTagLabel).
 func CheckTagList(tags []descdef.Semtag) error {
 	for _, t := range tags {

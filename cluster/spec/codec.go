@@ -436,7 +436,8 @@ func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 // before they send the command. Mirrors matter.js's command builder, which
 // validates the fields it is given unless skipValidation is set
 // (packages/protocol/src/action/request/Invoke.ts:241-243,
-// packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be); its other
+// packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be,
+// INFORMATION_SEPARATOR_1); its other
 // constraints are the device's to judge.
 func CheckRequest(req RequestPayload) error {
 	var fields Encodable = req

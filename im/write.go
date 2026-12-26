@@ -544,8 +544,9 @@ func (h *writeHandler) interactionGate(w AttributeWrite) elementStep {
 	// the interaction with InvalidAction when it is reached, the elements
 	// before it written. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
-	// at 2fc8945be (#writeEndpointForWildcard), which no path reaches whose
-	// endpoint the node does not have (:165-172): that one is dropped.
+	// at 2fc8945be (#writeEndpointForWildcard); the call stands under the
+	// node's having the endpoint (:163-170, writeEndpointForWildcard), so a
+	// path whose endpoint it lacks is dropped.
 	if !w.Path.HasCluster || !w.Path.HasAttribute {
 		if h.endpointMissing(w.Path) {
 			return elementDone

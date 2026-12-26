@@ -1628,7 +1628,7 @@ func TestGroupcastPerFabricQuotaFillParityMatterJS(t *testing.T) {
 // same unless it is set, and JoinGroup admits a fabric's groups up to that
 // limit. Mirrors the relation matter.js states for its two constants
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:953-960 at
-// 2fc8945be: 44, twice 22).
+// 2fc8945be: maxMembershipCount and maxMcastAddrCount 44, twice 22).
 func TestGroupcastMembershipLimitFollowsTheGroupLimit(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

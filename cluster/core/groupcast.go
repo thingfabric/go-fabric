@@ -656,7 +656,7 @@ func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datat
 // maxGroups groups each: twice that, so that half of it, the quota of one fabric,
 // is the group limit. 44 for the default 22, as the constant matter.js states
 // with that reason (packages/node/src/behaviors/groupcast/GroupcastServer.ts:953-958
-// at 2fc8945be).
+// at 2fc8945be, maxMembershipCount).
 func groupcastMaxMembership(maxGroups int) uint16 {
 	return uint16(min(max(2*maxGroups, groupcastMinMembershipCount), groupcastMostMembershipCount)) //nolint:gosec // bounded to an uint16
 }

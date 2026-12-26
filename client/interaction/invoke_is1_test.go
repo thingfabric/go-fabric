@@ -20,7 +20,8 @@ import (
 // beside a command that is fine, typed or as a node read cut; matter.js's
 // command builder validates the fields and refuses it
 // (packages/protocol/src/action/request/Invoke.ts:241-243,
-// packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be).
+// packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be,
+// INFORMATION_SEPARATOR_1).
 func TestInvokeRefusesWhatWouldGoOutCut(t *testing.T) {
 	t.Parallel()
 	cut, err := spec.ReadElement(tlv.NewDecoder([]byte("\x15\x2C\x01\x05ab\x1Fcd\x18")))

@@ -21,10 +21,10 @@ import (
 // 65535 or below 0 is refused with CONSTRAINT_ERROR and leaves the
 // attribute as it was — matter.js validateBoundaries
 // (packages/types/src/tlv/TlvNumber.ts:145-156) with the status of
-// ValidationError (packages/types/src/common/ValidationError.ts:16-27); a value
-// of another type, which only a host can write, is INVALID_DATA_TYPE, the
-// status of the DatatypeError of its state validation
-// (packages/protocol/src/action/errors.ts:55-72), all at 2fc8945be.
+// ValidationError (packages/types/src/common/ValidationError.ts:16-27,
+// Status.ConstraintError); a value of another type, which only a host can
+// write, is INVALID_DATA_TYPE, the status of the DatatypeError of its state
+// validation (packages/protocol/src/action/errors.ts:55-72), all at 2fc8945be.
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

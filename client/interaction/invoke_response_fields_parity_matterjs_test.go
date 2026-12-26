@@ -25,7 +25,7 @@ var emptyStruct = spec.Node{El: tlv.Element{Type: tlv.TypeStructure, IsContainer
 // one, also when a mandatory field is missing, and so is a response of a cluster
 // without a definition. Mirrors matter.js
 // packages/protocol/src/action/client/ClientInteraction.ts:573-580 at
-// 2fc8945be.
+// 2fc8945be (the responseSchema is not TlvVoid).
 func TestInvokeResponseWithoutFieldsParity(t *testing.T) {
 	t.Parallel()
 	answer := armPath

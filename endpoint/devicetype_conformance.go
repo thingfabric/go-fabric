@@ -964,7 +964,7 @@ func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, un
 // component's is not one. The composing endpoint comes first when it carries the
 // component itself (listsUtility). Mirrors matter.js
 // packages/model/src/logic/device-types/DeviceTypeConformance.ts:602-619 at
-// 2fc8945be.
+// 2fc8945be (candidatesOf, listsUtility).
 func (p *dtPass) candidatesOf(facts *dtResolved, comp *dtComponent) []*dtResolved {
 	var out []*dtResolved
 	if facts.listsUtility(comp) {
@@ -1359,7 +1359,7 @@ func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f
 // a component also says what it must have, and so does the endpoint itself of a
 // utility component it carries. unfilled does the comparison. Mirrors matter.js
 // packages/model/src/logic/device-types/DeviceTypeConformance.ts:932-996 at
-// 2fc8945be.
+// 2fc8945be (checkComponentOf).
 func (p *dtPass) checkComponentOf(violations *[]DeviceTypeViolation, facts *dtResolved, collection *dtScopeConditions) {
 	if len(facts.deviceTypes) == 0 {
 		return

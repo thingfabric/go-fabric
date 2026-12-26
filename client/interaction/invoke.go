@@ -135,9 +135,9 @@ type Result struct {
 	// [contract.StatusNoCommandResponse] of a command the peer left
 	// unanswered, which this side makes. Mirrors matter.js
 	// packages/protocol/src/action/client/ClientInteraction.ts:623-634
-	// (received on the peer's status) and :656-666 (none on the synthesized
-	// one) at 2fc8945be; a response command, which carries no status there,
-	// is the peer's too.
+	// at 2fc8945be (received beside clusterStatus on the peer's status) and
+	// :656-666 (none beside its own NoCommandResponse); a response command,
+	// which carries no status there, is the peer's too.
 	Received bool
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
 	// went in a batch that failed: the batch's error, and no answer — its
@@ -431,7 +431,7 @@ func resultOf(e im.InvokeResponseEntry) Result {
 // refuses them. Mirrors matter.js
 // packages/protocol/src/action/client/ClientInteraction.ts:573-580 at 2fc8945be;
 // its decodeTlv leaves a missing field undefined
-// (packages/types/src/tlv/TlvObject.ts:205-251).
+// (packages/types/src/tlv/TlvObject.ts:205-251, decodeTlvInternalValue).
 func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	if !el.IsContainer {
 		return spec.Node{El: el}, nil

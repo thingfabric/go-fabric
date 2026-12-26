@@ -184,8 +184,8 @@ func TestWriteWildcardPathFlagsEndsTheInteractionParity(t *testing.T) {
 // cluster or no attribute ends the write with StatusResponse(INVALID_ACTION)
 // when its turn comes, so the elements before it have been written and those
 // after it not (packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
-// at 2fc8945be). One whose endpoint the node lacks reaches no endpoint
-// and is dropped (:165-172).
+// at 2fc8945be). One whose endpoint the node lacks is dropped
+// (AttributeWriteResponse.ts:163-170, writeEndpointForWildcard not called).
 func TestWritePathWithoutClusterOrAttributeParity(t *testing.T) {
 	t.Parallel()
 	noCluster := im.ConcreteAttributePath{Endpoint: 0, Attribute: 0x4001, HasEndpoint: true, HasAttribute: true}
