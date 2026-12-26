@@ -65,8 +65,8 @@ func TestMethodsAfterClose(t *testing.T) {
 	if got := c.Commissioner(); got != nil {
 		t.Error("Commissioner after Close is not nil")
 	}
-	if got := c.Groups(); got != nil {
-		t.Error("Groups after Close is not nil")
+	if c.Groups() == nil { // its methods: TestGroupsAfterClose
+		t.Error("Groups after Close is nil")
 	}
 	if got := c.BDX(); got != nil {
 		t.Error("BDX after Close is not nil")
