@@ -48,8 +48,8 @@ const testparityPlannedRatchet = 2
 // upstream cases, or a re-check that finds a case not covered after all,
 // raises the missing count and says why.
 const (
-	testparityPortedRatchet  = 194
-	testparityMissingRatchet = 794
+	testparityPortedRatchet  = 195
+	testparityMissingRatchet = 787
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the

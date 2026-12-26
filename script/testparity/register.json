@@ -16,21 +16,13 @@
     },
     {
       "path": "packages/general/test/codec/DerCodecTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "secure/mattercert:TestDerCodecDecodeRefusalsParityMatterJS",
         "secure/mattercert:TestDerCodecTimeParityMatterJS",
         "secure/mattercert:TestDecodeDERRefusesEveryTruncation",
-        "secure/mattercert:TestDecodeDERRefusesEachMalformedPart"
-      ],
-      "missing": [
-        "decodes UTCTime ${text}",
-        "decodes GeneralizedTime",
-        "decodes a GeneralizedTime year below 100 as itself",
-        "encodes ${iso} as ${DerType[tag]} and decodes it back",
-        "decodes what encode wrote",
-        "rejects ${description}",
-        "rejects a missing node"
+        "secure/mattercert:TestDecodeDERRefusesEachMalformedPart",
+        "internal/der:TestTimeParityMatterJS"
       ],
       "left": [
         {
@@ -54,7 +46,7 @@
           "reason": "matter.js's hand-written DER encoder of JavaScript numbers, bigints, raw unsigned bytes and records; the module marshals DER through encoding/asn1 (secure/mattercert tbs_der.go) and builds its CSR through crypto/x509 (commissioning/csr.go)"
         }
       ],
-      "reason": "The six decode refusals (empty data, a length past the buffer, a negative long-form length, the indefinite length, a 7-byte length, a truncated nested element) on the certificate DER reader DecodeDER, and the UTCTime and \"no well-defined expiration\" GeneralizedTime encodings of a certificate's validity.",
+      "reason": "The six decode refusals (empty data, a length past the buffer, a negative long-form length, the indefinite length, a 7-byte length, a truncated nested element) on the certificate DER reader DecodeDER, and the UTCTime and \"no well-defined expiration\" GeneralizedTime encodings of a certificate's validity (encoding/asn1 writes them); describe('decodeDate') on internal/der.Time, the time decoder of the CRL parser and of the certificate checks.",
       "snapshotSha": "2b2165cc1ff550ba94ae4e2cfc23b42c95f2fdaf"
     },
     {
