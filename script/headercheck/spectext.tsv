@@ -3883,11 +3883,11 @@ diagreport/testdata/pairing-public.md	686024d6057b	0
 diagreport/troubleshooting_doc_test.go	8212ad031392	0
 doc.go	35db98728a9f	0
 docs/adr/0001-matter-commissioning-bring-up.md	eca7a572c36c	0
-docs/adr/0002-im-opcode-dispatch-seam.md	993fb820cdf8	0
-docs/adr/0003-sigma-resume-extraction.md	c965f234d2e1	0
-docs/adr/0004-groups-cluster-stays-stub.md	20892eab448c	0
-docs/adr/0005-bridge-decomposition.md	d511449eb260	0
-docs/adr/0006-subscribe-dispatch-seam.md	b107f1909b15	0
+docs/adr/0002-im-opcode-dispatch-seam.md	004a45600b29	0
+docs/adr/0003-sigma-resume-extraction.md	913991991c3e	0
+docs/adr/0004-groups-cluster-stays-stub.md	3447dbd9240b	0
+docs/adr/0005-bridge-decomposition.md	12f1d11d124a	0
+docs/adr/0006-subscribe-dispatch-seam.md	610ae3e4e641	0
 docs/adr/0007-chiptool-send-receive-matrix.md	b83201754208	0
 docs/adr/0008-subscription-resumption.md	1facf5fe04f2	0
 docs/adr/0009-groups-and-group-messaging.md	28f647722763	0
