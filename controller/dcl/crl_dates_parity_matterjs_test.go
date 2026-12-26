@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/dcl"
@@ -627,7 +628,11 @@ func TestDclCrlAuthenticationReports(t *testing.T) {
 // second call waits.
 func TestDclCrlAuthenticationConcurrentUpdates(t *testing.T) {
 	t.Parallel()
-	d := newDclCrlDates(t)
+	synctest.Test(t, testDclCrlConcurrentUpdates)
+}
+
+func testDclCrlConcurrentUpdates(t *testing.T) {
+	d := newBubbleCRLs(t, &dcl.MemoryCRLStore{})
 	d.serve(t)
 	const roots = "/dcl/pki/root-certificates"
 	before := d.f.hit(roots)
@@ -642,7 +647,7 @@ func TestDclCrlAuthenticationConcurrentUpdates(t *testing.T) {
 	wg.Go(func() { errs[0] = d.s.Update(t.Context(), true) })
 	<-asked
 	wg.Go(func() { errs[1] = d.s.Update(t.Context(), true) })
-	time.Sleep(50 * time.Millisecond) // the second call reaches the wait
+	synctest.Wait() // the second call waits
 	close(answer)
 	wg.Wait()
 	if errs[0] != nil || errs[1] != nil {
@@ -657,7 +662,11 @@ func TestDclCrlAuthenticationConcurrentUpdates(t *testing.T) {
 // gave up runs its own.
 func TestUpdateOutlivesTheCallerItJoined(t *testing.T) {
 	t.Parallel()
-	d := newDclCrlDates(t)
+	synctest.Test(t, testUpdateOutlivesTheCallerItJoined)
+}
+
+func testUpdateOutlivesTheCallerItJoined(t *testing.T) {
+	d := newBubbleCRLs(t, &dcl.MemoryCRLStore{})
 	d.serve(t)
 	const roots = "/dcl/pki/root-certificates"
 	asked := make(chan struct{})
@@ -675,7 +684,7 @@ func TestUpdateOutlivesTheCallerItJoined(t *testing.T) {
 	gone, cancel := context.WithCancel(t.Context())
 	cancel()
 	errs[2] = d.s.Update(gone, false)
-	time.Sleep(50 * time.Millisecond) // the second call reaches the wait
+	synctest.Wait() // the second call waits
 	d.f.json(roots, http.StatusOK, map[string]any{"approvedRootCertificates": map[string]any{"schemaVersion": 0, "certs": []any{}}})
 	giveUp()
 	wg.Wait()
