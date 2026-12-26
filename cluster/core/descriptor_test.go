@@ -516,7 +516,9 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	v0 := d.MatterDataVersion()
 
 	label := func(s string) *spec.Nullable[string] { return &spec.Nullable[string]{Value: s} }
-	d.EnableTagList(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("left")})
+	if err := d.EnableTagList(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1, Label: label("left")}); err != nil {
+		t.Fatal(err)
+	}
 	v1 := d.MatterDataVersion()
 	if v1 == v0 {
 		t.Error("selecting the TagList feature kept the version")
@@ -528,7 +530,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Fatalf("an unchanged TagList moved the version %d → %d", v1, v)
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	v2 := d.MatterDataVersion()
@@ -536,7 +538,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("AddTags after the first read kept the version")
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
 		t.Fatal(err)
 	}
 	v3 := d.MatterDataVersion()
@@ -544,10 +546,48 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("a replaced label kept the version")
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if v := d.MatterDataVersion(); v != v3 {
 		t.Errorf("AddTags that changed nothing moved the version %d → %d", v3, v)
+	}
+}
+
+// TestDescriptorRefusesAManufacturerTagWithoutLabel: a tag with a manufacturer
+// code and no label, or a null one, is refused and nothing of the call kept,
+// where matter.js lists it; a listed one may be given again without its label.
+// The label is what TC-DESC-2.1 checks
+// (src/python_testing/TC_DeviceBasicComposition.py:1303-1305 at 043d5633).
+func TestDescriptorRefusesAManufacturerTagWithoutLabel(t *testing.T) {
+	t.Parallel()
+	standard := descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}
+	mfg := func(label *spec.Nullable[string]) descdef.Semtag {
+		return descdef.Semtag{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 7, Tag: 2, Label: label}
+	}
+	tags := func(d *core.Descriptor) int {
+		v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrTagList)
+		if !ok {
+			return -1
+		}
+		return len(v.([]descdef.Semtag))
+	}
+	for name, unlabelled := range map[string]descdef.Semtag{
+		"absent": mfg(nil),
+		"null":   mfg(&spec.Nullable[string]{Null: true}),
+	} {
+		d := defaultDescriptor(t)
+		if err := d.EnableTagList(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != -1 {
+			t.Errorf("%s: EnableTagList %v, %d tags; want ErrTagWithoutLabel and no TagList", name, err, tags(d))
+		}
+		if err := d.EnableTagList(); err != nil {
+			t.Fatal(err)
+		}
+		if err := d.AddTags(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != 0 {
+			t.Errorf("%s: AddTags %v, %d tags; want ErrTagWithoutLabel and none", name, err, tags(d))
+		}
+		if err := d.AddTags(mfg(&spec.Nullable[string]{Value: "Porch"}), unlabelled); err != nil || tags(d) != 1 {
+			t.Errorf("%s: a labelled tag and again without: %v, %d tags; want one", name, err, tags(d))
+		}
 	}
 }

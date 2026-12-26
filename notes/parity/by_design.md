@@ -281,6 +281,7 @@ is reconciled onto matter.js. A conflict on a security path is never a row here 
 | BD-Spec-OTARequestor-BDXIdleTimeOut | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:1007-1027` at `2fc8945be`: the download is given up after three attempts whatever ended them, a transport error included, with no wait; `:939`: the reset to Idle with reason Failure (the row closes when matter.js holds a silent provider to the idle window and reports TimeOut). Borderline on ADR 0037 condition 1, medium confidence | `src/python_testing/TC_SU_2_2.py:898`, `:947`, `:957` at `043d5633` | Core §11.20.3.5 |
 | BD-Spec-OTARequestor-QueryFailureReason | `packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:641-650` at `2fc8945be`: an error of the query is caught, "Handle same as Update unavailable", and `#resetStateToIdle()` reports its default reason Success (the row closes when the catch resets with Failure) | `src/python_testing/TC_SU_2_2.py:1236-1252` at `043d5633` | Core §11.20.7.4 (ChangeReasonEnum), §11.20.7.7 (StateTransition) |
 | BD-Spec-Groupcast-JoinEndpointLimit | `packages/model/src/standard/elements/groupcast.element.ts:66` at `2fc8945be` (`name: "Endpoints"`): the constraint of JoinGroup's list is `"desc"`; `packages/node/src/behaviors/groupcast/GroupcastServer.ts:243-268`: `joinGroup` checks each endpoint's id and the empty list, not the number of endpoints (the row closes when `joinGroup` refuses more than 20) | `src/python_testing/TC_GC_2_2.py:85` (`TestStep`), `:350-367` (`exceeding_endpoint`) at `043d5633` | Core §11.27.7.1 |
+| BD-Spec-Descriptor-ManufacturerTagLabel | `support/models/src/local/semtag.ts:19` at `2fc8945be`: `conformance: "O"` with its TODO on a manufacturer code that is not null; `packages/node/src/behaviors/descriptor/DescriptorServer.ts:122-147`: `addTags` does not look at the label (the row closes when the model requires Label for such a tag and the server holds a tag to it) | `src/python_testing/TC_DeviceBasicComposition.py:1303-1305` at `043d5633` (TC-DESC-2.1, step 5.5) | Core §7.19.2.46 |
 
 ---
 
@@ -492,6 +493,31 @@ MaxTemperature is not required to lie on a Step (:48-51). chip is the
 authority here because matter.js models no behaviour for this cluster.
 Guards: `TestTemperatureControlSetTemperature`,
 `TestParityMatterJS_TemperatureControl` (PR #41).
+
+### BD-Spec-Descriptor-ManufacturerTagLabel — a manufacturer's tag without a label is refused in TagList
+
+*Spec over matter.js* (ADR 0037). Core §7.19.2.46 makes the Label of a semantic
+tag mandatory when its MfgCode is not null. TC-DESC-2.1 checks it on every
+endpoint with a TagList: `TC_DeviceBasicComposition.py:1303-1305` at `043d5633`
+fails a tag whose `mfgCode` is not null and whose `label` is `None`. matter.js
+states the conformance as "O", with a TODO on such a tag (`support/models/src/local/semtag.ts:19`
+at `2fc8945be`), and `addTags` lists it as given
+(`packages/node/src/behaviors/descriptor/DescriptorServer.ts:122-147`); no
+ecosystem adaptation is in play, and it is no security path.
+`core.CheckTagList` refuses the tag with `ErrTagWithoutLabel`:
+`Descriptor.EnableTagList` and `Descriptor.AddTags` return it and keep nothing of
+the call, `device.New` and the endpoint assembler fail with it before the device
+is served. A tag already listed with its label may be given again without one,
+as `addTags` allows. Refusing a null Label like a missing one is this module's
+reading: the case fails an absent label, and a null one names nothing. The zero value of the
+Go field is manufacturer code 0, not null, so a standard tag written without
+`MfgCode: spec.NullOf(…)` is refused too; on the wire it is the tag the case fails.
+The schema snapshot keeps matter.js's conformance (`internal/chipdm/acknowledged.go`,
+`semtag.Label`). Not checked: that a list with a manufacturer's tag holds a
+standard one too (same section). Pinned by
+`cluster/core:TestDescriptorRefusesAManufacturerTagWithoutLabel`,
+`endpoint:TestAssembleRefusesAManufacturerTagWithoutLabel` and
+`device:TestNewRefusesAManufacturerTagWithoutLabel`.
 
 ### BD-Matter-ClosureWithoutTagList — the Closure endpoint omits the TAGLIST feature its device type marks mandatory
 

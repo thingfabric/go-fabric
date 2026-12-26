@@ -14,6 +14,7 @@ import (
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
@@ -86,7 +87,7 @@ func TestDescriptorTagListOnlyWithTags(t *testing.T) {
 	if v, _ := descriptorOf(t, untagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit != 0 {
 		t.Errorf("FeatureMap of an untagged endpoint = %v, want TagList off", v)
 	}
-	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{NamespaceId: 7, Tag: 1}}}
+	tagged := &Endpoint{ID: 3, DeviceType: 0x0100, SourceKey: StringKey("dev"), Source: deviceTypeSource{dt: 0x0100}, Tags: []descdef.Semtag{{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}}}
 	if v, _ := descriptorOf(t, tagged).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); v.(uint32)&tagListBit == 0 {
 		t.Errorf("FeatureMap of a tagged endpoint = %v, want TagList on", v)
 	}

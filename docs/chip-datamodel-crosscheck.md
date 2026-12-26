@@ -304,7 +304,7 @@ CHIP marks 3 cluster ids provisional. A certification run rejects a provisional 
 - **semtag.Label** (conformance): CHIP `mfgcode!=null,o`, snapshot `o` — 1 difference(s).
   - Why: A tag of a manufacturer has to have a Label in CHIP's data model; in matter.js it may, by a TODO in its source.
   - Source: matter.js support/models/src/local/semtag.ts.
-  - Impact: Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go EnableTagList, AddTags; off by default): neither refuses a tag with a manufacturer code and no label, which CHIP's data model makes non-conformant. Finding recorded; known upstream TODO.
+  - Impact: Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go EnableTagList, AddTags; off by default): both refuse a tag with a manufacturer code and no label, as CHIP's data model and TC-DESC-2.1 ask (notes/parity/by_design.md, BD-Spec-Descriptor-ManufacturerTagLabel); the snapshot keeps matter.js's value. Known upstream TODO.
 
 ### (iv) the harness excuses it
 

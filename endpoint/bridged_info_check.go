@@ -112,9 +112,23 @@ func checkIdentifyType(s *Spec) error {
 	if s.IdentifyType <= identifydef.IdentifyTypeActuator {
 		return nil
 	}
-	key := "<no key>"
-	if s.StableKey != nil {
-		key = s.StableKey.String()
+	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", keyName(s), s.IdentifyType)
+}
+
+// checkTags refuses [Spec.Tags] the endpoint's Descriptor would not serve
+// (cluster/core CheckTagList), naming the endpoint. device.New refuses them
+// earlier.
+func checkTags(s *Spec) error {
+	if err := mattercore.CheckTagList(s.Tags); err != nil {
+		return fmt.Errorf("endpoint: %s: %w", keyName(s), err)
 	}
-	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", key, s.IdentifyType)
+	return nil
+}
+
+// keyName is s's stable key for an error.
+func keyName(s *Spec) string {
+	if s.StableKey == nil {
+		return "<no key>"
+	}
+	return s.StableKey.String()
 }

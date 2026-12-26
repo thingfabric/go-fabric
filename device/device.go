@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -228,6 +229,9 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 		if _, ok := schema.DeviceTypeRevision(id); !ok {
 			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in the schema", t.Name, uint32(id))
 		}
+	}
+	if err := core.CheckTagList(opts.Tags); err != nil {
+		return nil, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
 	}
 	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
 	opts.Tags = slices.Clone(opts.Tags)

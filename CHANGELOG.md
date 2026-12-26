@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- **Break:** `cluster/core`, `device`, `endpoint`: a semantic tag with a manufacturer code and no label is refused with `core.ErrTagWithoutLabel`, as the specification and TC-DESC-2.1 ask; matter.js lists it. `Descriptor.EnableTagList` returns an error, `Descriptor.AddTags`, `device.New` and the assembler fail with it; `core.CheckTagList` is the check. **Migration:** handle the error of `EnableTagList`, give a manufacturer's tag its `Label`, and state `MfgCode: spec.NullOf[datatype.VendorID]()` on a standard tag: the zero value is manufacturer code 0, which such a tag must not carry. None of the four consumers uses either.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.48.0` (was `v0.46.0`) and are tagged `ble/bluez/v0.48.0`, `ble/esphome/v0.48.0` and `wifi/wpasupplicant/v0.48.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.48.0`. Their own code is the one of `v0.46.0`; only tests changed.
 - `ble/esphome`: `golang.org/x/crypto` `v0.62.0` (was `v0.61.0`).
 - `parity`, `schema`: the matter.js pin moves effbe2151 → 2fc8945be (`parity/schema.json` `matter.sourceCommit`), and `schema.SchemaSnapshotSHA256` with it. The model is the same: the generated definitions change only in their source line. A host that pins the snapshot updates its copy.

@@ -538,10 +538,11 @@ const identifyClusterID datatype.ClusterID = 0x0003
 // enableTags opts the Descriptor into TagList with ep's [Endpoint.Tags]
 // — matter.js DescriptorServer.with("TagList") and its tagList state
 // (support/chip-testing/src/BridgeTestInstance.ts:310-317); without tags
-// TagList stays off (Descriptor.EnableTagList).
+// TagList stays off (Descriptor.EnableTagList), as it does for tags the
+// Descriptor refuses, which no assembled endpoint has ([checkTags]).
 func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 	if len(ep.Tags) > 0 {
-		descriptor.EnableTagList(ep.Tags...)
+		_ = descriptor.EnableTagList(ep.Tags...)
 	}
 }
 

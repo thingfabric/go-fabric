@@ -66,7 +66,9 @@ type Options struct {
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([endpoint.Spec.Tags]); they tell sibling parts of one
 	// device type apart (BridgeTestInstance.ts:306-317, CommonNumberTag).
-	// Nil leaves the TagList feature off, the default.
+	// Nil leaves the TagList feature off, the default. A standard tag states
+	// its MfgCode null (spec.NullOf); one with a manufacturer code needs a
+	// Label, or [New] fails.
 	Tags []SemanticTag
 	// Surface are the surface policies the device is composed under; the
 	// zero value is no policy — the same form as node.Config.Surface,

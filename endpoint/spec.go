@@ -115,7 +115,9 @@ type Spec struct {
 	// ([Endpoint.DeviceTypes]); nil lists none.
 	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
-	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off.
+	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off. A
+	// manufacturer's tag without a Label refuses the assembly (cluster/core
+	// CheckTagList).
 	Tags []descdef.Semtag
 	// ClientClusters are the client clusters the endpoint declares: the
 	// Descriptor's ClientList, as matter.js MutableEndpoint.ts:53-61

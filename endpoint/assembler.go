@@ -385,6 +385,9 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if err := checkIdentifyType(spec); err != nil {
 		return nil, err
 	}
+	if err := checkTags(spec); err != nil {
+		return nil, err
+	}
 	if spec.Instance != nil {
 		instance = spec.Instance
 	}

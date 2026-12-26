@@ -246,7 +246,9 @@ func TestDescriptorServerAddTags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d.EnableTagList(dsTag(1))
+		if err := d.EnableTagList(dsTag(1)); err != nil {
+			t.Fatal(err)
+		}
 		return d
 	}
 	addTags := func(t *testing.T, d *core.Descriptor, tags ...descdef.Semtag) {
