@@ -15,10 +15,25 @@ import (
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
 
-// hookTransport hands each request to the real transport; before, refuse
-// fails it with a transport error without sending it and pause blocks it
-// until released, and after, hold blocks its answer until released.
+// testTransport is a transport of the test's own, as the default client's
+// (ownTransport): one on http.DefaultTransport loses its connections to every
+// httptest.Server a parallel test closes. Its idle connections are closed at
+// the end of the test.
+func testTransport(t *testing.T) *http.Transport {
+	t.Helper()
+	tr, ok := ownTransport().(*http.Transport)
+	if !ok {
+		t.Fatal("http.DefaultTransport is no *http.Transport")
+	}
+	t.Cleanup(tr.CloseIdleConnections)
+	return tr
+}
+
+// hookTransport hands each request to next, which newHookedBR sets; before,
+// refuse fails it with a transport error without sending it and pause blocks
+// it until released, and after, hold blocks its answer until released.
 type hookTransport struct {
+	next   http.RoundTripper
 	refuse func(*http.Request) bool
 	pause  func(*http.Request) bool
 	hold   func(*http.Request) bool
@@ -34,7 +49,7 @@ func (h *hookTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 		h.held <- struct{}{}
 		<-h.resume
 	}
-	resp, err := http.DefaultTransport.RoundTrip(r)
+	resp, err := h.next.RoundTrip(r)
 	if h.hold != nil && h.hold(r) {
 		h.held <- struct{}{}
 		<-h.resume
@@ -46,6 +61,7 @@ func newHookedBR(t *testing.T, opts otbrtest.Options, h *hookTransport) (*Border
 	t.Helper()
 	srv := otbrtest.New(opts)
 	t.Cleanup(srv.Close)
+	h.next = testTransport(t)
 	c, err := NewClient(Config{Host: srv.Host(), Port: srv.Port(), Clock: clocktest.New(time.Unix(0, 0)), HTTPClient: &http.Client{Transport: h}})
 	if err != nil {
 		t.Fatal(err)
