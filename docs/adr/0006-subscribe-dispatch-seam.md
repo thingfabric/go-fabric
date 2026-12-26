@@ -18,7 +18,7 @@
   `bridge/subscribe_dispatch.go`,
   [ADR 0002](./0002-im-opcode-dispatch-seam.md) (style template),
   the analysis item Area 7 in
-  [`notes/audits/architecture-reassessment-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/main/notes/audits/architecture-reassessment-2026-06-15.md) (OpenCCU-Loom),
+  [`notes/audits/architecture-reassessment-2026-06-15.md`](https://github.com/SukramJ/openccu-loom/blob/7dcfa385494154598f2c0f0a784fa8b3da09f520/notes/audits/architecture-reassessment-2026-06-15.md) (OpenCCU-Loom),
   [matter.js as the Matter gold standard](../../CLAUDE.md)
 
 ## Context
