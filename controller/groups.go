@@ -10,8 +10,9 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
-	"sync"
+	"time"
 
+	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -162,16 +163,29 @@ var (
 // them. It makes no node a member of a group; that is the caller's, on the
 // nodes. Safe for concurrent use; after [Controller.Close] its methods answer
 // [ErrClosed].
+//
+// A request never sees half a change. Invoke, Write and List wait for the Set or
+// Remove that runs and for one that waits its turn; Set and Remove wait for the
+// change before them and for the requests in flight. Each wait ends with the
+// context of the call that waits, with nothing sent or written. A change that
+// has begun is not given up with its context, but the database has a bounded
+// time to take it.
 type Groups struct {
 	c   *Controller
 	mgr *groups.Manager
-	// mu keeps one Set or Remove from running into another.
-	mu sync.Mutex
-	// sending is held for reading by a request and for writing by a Set or
-	// Remove, so a request never sees half a change. It is the innermost of
-	// closeMu, mu and sending: nothing takes another of them under it.
-	sending sync.RWMutex
+	// gate is held by a request and by a change. It is taken before closeMu
+	// and never under it, so that nothing that waits at it holds Close.
+	gate groupGate
 }
+
+// groupChangeTimeout bounds each of the two steps of a change of the groups:
+// the change itself, and the clean-up after it with the reading back. It is
+// longer than a write waits for a database another connection holds
+// (busy_timeout, 5 s), which is no failure yet.
+const groupChangeTimeout = 10 * time.Second
+
+// groupStep is one step of a change on the store.
+type groupStep func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error
 
 // Groups is the groups the controller sends to. Nil once Close has begun.
 func (c *Controller) Groups() *Groups {
@@ -186,7 +200,9 @@ func (c *Controller) Groups() *Groups {
 // does every later one. A group id 0, a key set id 0, an unknown
 // address policy and a key set the store refuses — EpochKey0 not 16 bytes, or
 // EpochKey1 or EpochKey2 present and not 16 bytes — are errors, and nothing is
-// written. After another error Set may be called again.
+// written. After another error, a database that did not answer in its time
+// among them, requests go on with what the database holds, or with the former
+// keys when it cannot be read, and Set may be called again.
 //
 // The policy is kept as the Groupcast properties of the group on the
 // controller's own fabric (notes/parity/by_design.md
@@ -201,10 +217,7 @@ func (g *Groups) Set(ctx context.Context, group Group) error {
 		return fmt.Errorf("%w: unknown address policy %d of group %d", ErrConfiguration, group.AddressPolicy, group.ID)
 	}
 	return g.change(ctx, func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
-		if err := g.store(ctx, st, fabricIndex, group); err != nil {
-			return errors.Join(err, dropUnmappedKeySets(ctx, st, fabricIndex))
-		}
-		return errors.Join(dropUnmappedKeySets(ctx, st, fabricIndex), g.mgr.Reload(ctx, fabricIndex))
+		return g.store(ctx, st, fabricIndex, group)
 	})
 }
 
@@ -238,9 +251,6 @@ func (g *Groups) Remove(ctx context.Context, id datatype.GroupID) error {
 				return err
 			}
 		}
-		if err := errors.Join(dropUnmappedKeySets(ctx, st, fabricIndex), g.mgr.Reload(ctx, fabricIndex)); err != nil {
-			return err
-		}
 		return g.mgr.RemoveGroupProperties(ctx, fabricIndex, id)
 	})
 }
@@ -248,14 +258,12 @@ func (g *Groups) Remove(ctx context.Context, id datatype.GroupID) error {
 // List is the groups the controller holds a key set for, by id, with the keys
 // themselves.
 func (g *Groups) List(ctx context.Context) ([]Group, error) {
-	g.c.closeMu.RLock()
-	defer g.c.closeMu.RUnlock()
-	if g.c.closed {
-		return nil, ErrClosed
+	release, err := g.enter(ctx)
+	if err != nil {
+		return nil, err
 	}
+	defer release()
 	st, fabricIndex := g.c.st, g.c.fabricIndex()
-	g.mu.Lock()
-	defer g.mu.Unlock()
 	mappings, err := st.ListGroupKeyMappings(ctx, fabricIndex)
 	if err != nil {
 		return nil, err
@@ -298,14 +306,14 @@ func (g *Groups) Write(ctx context.Context, id datatype.GroupID, path client.Att
 	return g.send(ctx, id, func(s *groups.Sender) error { return s.Write(ctx, path, value, opts) })
 }
 
-// send runs request on the group's sender. A Set or Remove waits until it has
-// left, so no change ends the sender under it.
+// send runs request on the group's sender under the gate, so no change ends the
+// sender under it.
 func (g *Groups) send(ctx context.Context, id datatype.GroupID, request func(*groups.Sender) error) error {
-	if _, ok := g.c.open(); !ok {
-		return ErrClosed
+	release, err := g.enter(ctx)
+	if err != nil {
+		return err
 	}
-	g.sending.RLock()
-	defer g.sending.RUnlock()
+	defer release()
 	s, err := g.mgr.Sender(ctx, g.c.fabricIndex(), id)
 	if err != nil {
 		return err
@@ -313,23 +321,53 @@ func (g *Groups) send(ctx context.Context, id datatype.GroupID, request func(*gr
 	return request(s)
 }
 
+// enter takes the gate for a request, on a controller that is open before the
+// wait and after it.
+func (g *Groups) enter(ctx context.Context) (release func(), err error) {
+	if _, ok := g.c.open(); !ok {
+		return nil, ErrClosed
+	}
+	if release, err = g.gate.request(ctx); err != nil {
+		return nil, err
+	}
+	if _, ok := g.c.open(); !ok {
+		release()
+		return nil, ErrClosed
+	}
+	return release, nil
+}
+
 // change runs one change of the stored groups, alone and under the closed gate:
 // Close waits for it, and after Close nothing is written. Once begun it is not
-// given up with ctx, or it would leave a part.
-func (g *Groups) change(ctx context.Context, fn func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error) error {
+// given up with ctx, or it would leave a part. Whether fn failed or not, no
+// unmapped key set stays and the manager holds what the store does; that has a
+// time of its own, which a store that used up fn's has not taken.
+func (g *Groups) change(ctx context.Context, fn groupStep) error {
+	if _, ok := g.c.open(); !ok {
+		return ErrClosed
+	}
+	release, err := g.gate.change(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
 	g.c.closeMu.RLock()
 	defer g.c.closeMu.RUnlock()
 	if g.c.closed {
 		return ErrClosed
 	}
-	g.mu.Lock()
-	defer g.mu.Unlock()
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	g.sending.Lock()
-	defer g.sending.Unlock()
-	return fn(context.WithoutCancel(ctx), g.c.st, g.c.fabricIndex())
+	ctx = context.WithoutCancel(ctx)
+	bounded := func(fn groupStep) error {
+		ctx, cancel := clock.WithTimeout(ctx, g.c.clock, groupChangeTimeout)
+		defer cancel()
+		return fn(ctx, g.c.st, g.c.fabricIndex())
+	}
+	return errors.Join(bounded(fn), bounded(func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
+		return errors.Join(dropUnmappedKeySets(ctx, st, fabricIndex), g.mgr.Reload(ctx, fabricIndex))
+	}))
 }
 
 // setAddressPolicy keeps the policy of a group: a group without properties is

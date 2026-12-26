@@ -1403,8 +1403,13 @@ err = g.Invoke(ctx, 0x0101, onoff.ToggleRequest{}, controller.GroupRequestOption
 - `Invoke` and `Write` send once. No member answers a group message, so a nil
   error means that it left. `ErrGroupNoKey`, `ErrGroupKeyNotStarted`,
   `ErrGroupInvalidOperation` and `ErrGroupNoInterface` say why it did not.
+- A request, and `List`, made while `Set` or `Remove` runs waits for it, and a
+  change waits for the requests in flight; each wait ends with the caller's
+  context. A change that has begun is finished, but the database has 10 seconds
+  for it and 10 for the clean-up after it. `Set` may
+  be called again after an error.
 
-*Source: `controller/groups.go`, `controller/groups_test.go`.*
+*Source: `controller/groups.go`, `controller/groupgate.go`, `controller/groups_test.go`, `controller/groups_wait_test.go`.*
 
 ## What is not here yet
 

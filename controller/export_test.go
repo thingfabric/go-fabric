@@ -65,11 +65,9 @@ func OnGroupPolicyChanged(c *Controller, fn func()) {
 // GroupsHoldRequests reports whether a request to a group would wait now for a
 // change of the groups.
 func GroupsHoldRequests(c *Controller) bool {
-	if c.groups.sending.TryRLock() {
-		c.groups.sending.RUnlock()
-		return false
-	}
-	return true
+	c.groups.gate.mu.Lock()
+	defer c.groups.gate.mu.Unlock()
+	return c.groups.gate.changing
 }
 
 // PeerSubscriptions are the controller's subscriptions registered as a
