@@ -485,6 +485,143 @@ func TestDclCrlAuthenticationStoredCRLs(t *testing.T) {
 	})
 }
 
+// TestDclCrlAuthenticationReports: the cases of the group on what is logged: a
+// condition is a warning (matter.js's notice) the first time and a debug line
+// after that.
+func TestDclCrlAuthenticationReports(t *testing.T) {
+	t.Parallel()
+	const pastTheHour = 2 * time.Hour
+
+	levels := func(lines []logLine) []slog.Level {
+		var ls []slog.Level
+		for _, l := range lines {
+			ls = append(ls, l.level)
+		}
+		return ls
+	}
+	wantLevels := func(t *testing.T, lines []logLine, want ...slog.Level) {
+		t.Helper()
+		if got := levels(lines); !slices.Equal(got, want) {
+			t.Fatalf("levels %v, want %v: %v", got, want, lines)
+		}
+	}
+
+	t.Run("does not warn on the first lookup of an issuer", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		// A current CRL: a past next update is a warning here, a notice there.
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1), nextUpdate: d.daysAgo(-30)}, dclCrlRevokedSerial))
+		d.want(t, true)
+		d.log.mu.Lock()
+		defer d.log.mu.Unlock()
+		for _, l := range d.log.lines {
+			if l.level >= slog.LevelWarn {
+				t.Errorf("warned: %v", l)
+			}
+		}
+	})
+
+	for _, tc := range []struct {
+		description string
+		dates       func(d *dclCrlDates) dclCrlOptions
+		want        string
+	}{
+		{"whose next update is past", func(d *dclCrlDates) dclCrlOptions {
+			return dclCrlOptions{thisUpdate: d.daysAgo(60), nextUpdate: d.daysAgo(30)}
+		}, "was due"},
+		{"without nextUpdate", func(d *dclCrlDates) dclCrlOptions {
+			return dclCrlOptions{thisUpdate: d.daysAgo(1), nextUpdate: dclCrlTime{none: true}}
+		}, "states no next update"},
+		{"issued in the future", func(d *dclCrlDates) dclCrlOptions {
+			return dclCrlOptions{thisUpdate: d.daysAgo(-1), nextUpdate: d.daysAgo(-30)}
+		}, "in the future"},
+	} {
+		t.Run("reports a CRL "+tc.description+" as a notice once", func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			d.serve(t, d.point(t, tc.dates(d), dclCrlRevokedSerial))
+			d.want(t, true)
+			d.clock.advance(pastTheHour)
+			d.want(t, true)
+			lines := d.log.named("dcl.revocation.outdated")
+			wantLevels(t, lines, slog.LevelWarn, slog.LevelDebug)
+			if !strings.Contains(lines[0].text, tc.want) {
+				t.Fatalf("%q does not say %q", lines[0].text, tc.want)
+			}
+		})
+	}
+
+	t.Run("reports a rejected distribution point as a notice once", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{withoutSignature: true}, dclCrlRevokedSerial))
+		d.want(t, false)
+		d.clock.advance(pastTheHour)
+		d.want(t, false)
+		lines := d.log.named("dcl.revocation.point_failed")
+		wantLevels(t, lines, slog.LevelWarn, slog.LevelDebug)
+		if !strings.Contains(lines[0].text, "Ignoring revocation point") {
+			t.Fatalf("%q", lines[0].text)
+		}
+	})
+
+	t.Run("reports an unreachable distribution point as a notice once", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{}, dclCrlRevokedSerial))
+		d.unavailable("/0.crl")
+		d.want(t, false)
+		d.want(t, false)
+		lines := d.log.named("dcl.revocation.point_failed")
+		wantLevels(t, lines, slog.LevelWarn, slog.LevelDebug)
+		if !strings.Contains(lines[0].text, "Failed to process revocation point") || !d.log.has("503") {
+			t.Fatalf("%q", lines[0].text)
+		}
+	})
+
+	t.Run("reports the use of the CRL accepted before again after a download succeeded in between", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		point := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+		d.serve(t, point)
+		d.want(t, true)
+		for _, available := range []bool{false, false, true, false} {
+			d.clock.advance(pastTheHour)
+			if available {
+				d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(point.crl) })
+			} else {
+				d.unavailable("/0.crl")
+			}
+			d.want(t, true)
+		}
+		wantLevels(t, d.log.named("dcl.revocation.fallback"), slog.LevelWarn, slog.LevelDebug, slog.LevelWarn)
+	})
+
+	t.Run("does not report a current CRL", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1), nextUpdate: d.daysAgo(-30)}, dclCrlRevokedSerial))
+		d.want(t, true)
+		wantLevels(t, d.log.named("dcl.revocation.outdated"))
+	})
+
+	// This module's own: the older download, once for each list served.
+	t.Run("an older CRL is reported once for its issue date", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+		d.want(t, true)
+		first := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(30)}).crl
+		second := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(20)}).crl
+		for _, crl := range [][]byte{first, first, second} {
+			d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write(crl) })
+			d.clock.advance(pastTheHour)
+			d.want(t, true)
+		}
+		wantLevels(t, d.log.named("dcl.revocation.older"), slog.LevelWarn, slog.LevelDebug, slog.LevelWarn)
+	})
+}
+
 // TestDclCrlAuthenticationConcurrentUpdates: "runs one certificate update for
 // concurrent update calls". The ledger holds the first listing back until the
 // second call waits.

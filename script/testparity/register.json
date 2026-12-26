@@ -9257,20 +9257,15 @@
         "controller/dcl:TestDclCrlAuthenticationCRLTimes",
         "controller/dcl:TestDclCrlAuthenticationNewestCRL",
         "controller/dcl:TestDclCrlAuthenticationStoredCRLs",
-        "controller/dcl:TestDclCrlAuthenticationConcurrentUpdates"
+        "controller/dcl:TestDclCrlAuthenticationConcurrentUpdates",
+        "controller/dcl:TestDclCrlAuthenticationReports"
       ],
       "missing": [
         "verifies a CRL signed with ML-DSA",
         "ignores an ML-DSA CRL signed with another key",
         "ignores an ML-DSA CRL whose algorithm identifier carries parameters",
         "accepts a CRL from an ML-DSA signer the approved PAA delegated",
-        "ignores an EC-signed CRL from an ML-DSA signer",
-        "does not warn on the first lookup of an issuer",
-        "reports a CRL ${description} as a notice once",
-        "reports a rejected distribution point as a notice once",
-        "reports an unreachable distribution point as a notice once",
-        "reports the use of the CRL accepted before again after a download succeeded in between",
-        "does not report a current CRL"
+        "ignores an EC-signed CRL from an ML-DSA signer"
       ],
       "reason": "The CRL-check, authority-name, partition, retry and forward-features-off cases and the signer-form and vendor/product cases are ported against CertificateStore.IsRevoked; the five cases of describe(\"ML-DSA\") run with the pqc-phase-1 forward feature on, which the port does not have (it admits no ML-DSA CRL signer or signature), so the accepting ones would fail and the refusing ones would pass vacuously.",
       "snapshotSha": "e2392d92a83455b2c479ba99247530954d38e12b"

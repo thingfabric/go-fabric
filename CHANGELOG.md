@@ -15,6 +15,7 @@ pseudo-version of `main`.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.48.0` (was `v0.46.0`) and are tagged `ble/bluez/v0.48.0`, `ble/esphome/v0.48.0` and `wifi/wpasupplicant/v0.48.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.48.0`. Their own code is the one of `v0.46.0`; only tests changed.
 - `ble/esphome`: `golang.org/x/crypto` `v0.62.0` (was `v0.61.0`).
 - `parity`, `schema`: the matter.js pin moves effbe2151 → 2fc8945be (`parity/schema.json` `matter.sourceCommit`), and `schema.SchemaSnapshotSHA256` with it. The model is the same: the generated definitions change only in their source line. A host that pins the snapshot updates its copy.
+- `controller/dcl`: a distribution point that fails or is refused is a warning the first time and a debug line until a list from it was accepted again, as in matter.js (`dcl.revocation.point_failed`); it was a warning at every lookup. New warnings, once for each list: a list past its next update, without one, or dated in the future (`dcl.revocation.outdated`), an older list served (`dcl.revocation.older`), and the use of the list accepted before (`dcl.revocation.fallback`).
 - `controller/dcl`: `CertificateStore.Update` called while an update runs waits for that one and returns its result, as in matter.js; it ran a second one after it.
 
 ### Added

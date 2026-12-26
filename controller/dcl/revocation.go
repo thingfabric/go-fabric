@@ -184,6 +184,10 @@ type revocationCache struct {
 	// Unix milliseconds: a check answered from the cache stores no time
 	// (#crlLookups, DclCertificateService.ts:368-372 at 2fc8945be).
 	lookedUp map[string]int64
+	// reported is what was logged of a distribution point, so that a condition
+	// that lasts is a warning once and a debug line after that (#reportedCrls,
+	// DclCertificateService.ts:381 at 2fc8945be).
+	reported map[crlReport]string
 	// installed is #installedRevocations (DclCertificateService.ts:392-393):
 	// revocation information supplied out of band, by normalized AKID, for
 	// the life of the store and never persisted.
@@ -195,7 +199,8 @@ func newRevocationCache(s *CertificateStore) *revocationCache {
 	return &revocationCache{
 		ledger: s.opts.Client, clock: s.clock, log: s.log, trusted: s.lookup,
 		records: newCRLRecords(s.opts.CRLStore, s.clock, s.log), lookedUp: map[string]int64{},
-		values: map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, last: map[string]revocationLookup{},
+		reported: map[crlReport]string{},
+		values:   map[string]*cachedLookup{}, inflight: map[string]*inflightLookup{}, last: map[string]revocationLookup{},
 		installed: map[string][]revocationEntry{},
 	}
 }
@@ -392,17 +397,18 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		if r.err == nil {
 			lookup.entries = append(lookup.entries, r.crl.entry)
 			inUse[p.DataURL] = r.crl.der
+			c.reportOutdated(ctx, p.DataURL, r.crl)
 			continue
 		}
 		rej := isRejected(r.err)
 		if !rej {
 			transient++
 		}
-		verb := "Failed to process"
+		kind, verb := crlFailed, "Failed to process"
 		if rej {
-			verb = "Ignoring"
+			kind, verb = crlRejected, "Ignoring"
 		}
-		c.log.WarnContext(ctx, "dcl.revocation.point_failed", slog.String("akid", p.IssuerSubjectKeyID), slog.String("url", p.DataURL),
+		c.reportOnce(ctx, crlReport{kind, p.DataURL}, "", "dcl.revocation.point_failed", slog.String("akid", p.IssuerSubjectKeyID), slog.String("url", p.DataURL),
 			slog.Any("err", r.err), slog.String("message", verb+" revocation point for "+p.IssuerSubjectKeyID+" at "+p.DataURL))
 	}
 	// What is stored of a listed point without a usable CRL stays, for a later
@@ -507,20 +513,85 @@ func (c *revocationCache) processRevocationPoint(ctx context.Context, p dcl.Revo
 		}
 	}
 	downloaded, err := c.acceptDownload(ctx, p, auth, partitioned)
+	if err == nil {
+		c.forgetFailures(p.DataURL)
+	}
 	switch {
 	case previous == nil:
 		return downloaded, err
 	case err != nil:
-		c.log.WarnContext(ctx, "dcl.revocation.fallback", slog.String("url", p.DataURL), slog.Any("err", err),
+		c.reportOnce(ctx, crlReport{crlFallback, p.DataURL}, "", "dcl.revocation.fallback", slog.String("url", p.DataURL), slog.Any("err", err),
 			slog.String("message", "Using the CRL accepted before from "+p.DataURL+", issued "+previous.thisUpdate.Format(time.RFC3339)))
 		return *previous, nil
 	case previous.thisUpdate.After(downloaded.thisUpdate) && !previous.thisUpdate.After(c.clock.Now()):
-		c.log.WarnContext(ctx, "dcl.revocation.older", slog.String("url", p.DataURL),
+		c.reportOnce(ctx, crlReport{crlOlder, p.DataURL}, downloaded.thisUpdate.Format(time.RFC3339), "dcl.revocation.older", slog.String("url", p.DataURL),
 			slog.String("message", "The CRL downloaded from "+p.DataURL+" was issued "+downloaded.thisUpdate.Format(time.RFC3339)+
 				", before the one accepted from there ("+previous.thisUpdate.Format(time.RFC3339)+"); using the newer one"))
 		return *previous, nil
 	}
 	return downloaded, nil
+}
+
+// crlReport is a condition of a distribution point that is logged.
+type crlReport struct {
+	kind crlReportKind
+	url  string
+}
+
+type crlReportKind uint8
+
+const (
+	crlFailed   crlReportKind = iota // no answer to use, and no stored CRL
+	crlRejected                      // refused under Matter Core §6.2.4.1, and no stored CRL
+	crlFallback                      // the stored CRL stands in
+	crlOlder                         // the download was issued before the stored CRL
+	crlOutdated                      // the CRL in use may not list recent revocations
+)
+
+// reportOnce is #reportOnce (DclCertificateService.ts:1894-1902 at 2fc8945be):
+// a warning the first time r is reported with of, and a debug line while it
+// stays so. Only the last value of of is kept for r, so that what is remembered
+// grows with the distribution points and not with the lists they publish.
+func (c *revocationCache) reportOnce(ctx context.Context, r crlReport, of, name string, attrs ...slog.Attr) {
+	level := slog.LevelWarn
+	c.mu.Lock()
+	if last, ok := c.reported[r]; ok && last == of {
+		level = slog.LevelDebug
+	}
+	c.reported[r] = of
+	c.mu.Unlock()
+	c.log.LogAttrs(ctx, level, name, attrs...)
+}
+
+// forgetFailures is #forgetFailures (DclCertificateService.ts:1905-1909 at
+// 2fc8945be): after a download that was accepted the next failure warns again.
+func (c *revocationCache) forgetFailures(url string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	for _, kind := range []crlReportKind{crlFailed, crlRejected, crlFallback} {
+		delete(c.reported, crlReport{kind, url})
+	}
+}
+
+// reportOutdated is #reportOutdatedCrl (DclCertificateService.ts:1874-1891 at
+// 2fc8945be), the notice Matter Core §6.2.4.2 recommends: crl still revokes, but
+// a device revoked since it was issued passes.
+func (c *revocationCache) reportOutdated(ctx context.Context, url string, crl acceptedCRL) {
+	now := c.clock.Now()
+	var reasons []string
+	if crl.nextUpdate == nil {
+		reasons = append(reasons, "it states no next update")
+	} else if crl.nextUpdate.Before(now) {
+		reasons = append(reasons, "its next update was due "+crl.nextUpdate.Format(time.RFC3339))
+	}
+	if crl.thisUpdate.After(now) {
+		reasons = append(reasons, "it is dated "+crl.thisUpdate.Format(time.RFC3339)+", in the future; check the clock")
+	}
+	if len(reasons) == 0 {
+		return
+	}
+	c.reportOnce(ctx, crlReport{crlOutdated, url}, crl.thisUpdate.Format(time.RFC3339), "dcl.revocation.outdated", slog.String("url", url),
+		slog.String("message", "The CRL of "+url+" may miss recent revocations, so a revoked device may pass attestation: "+strings.Join(reasons, ", ")))
 }
 
 // acceptDownload is #downloadCrl (DclCertificateService.ts:1822-1868 at
