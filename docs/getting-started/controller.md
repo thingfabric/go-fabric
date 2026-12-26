@@ -580,7 +580,8 @@ c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
   (`slog.Default()` when nil), which names
   a CSA test PAA as one: its private key is public. A certificate with the key
   identifier of a root the store has and another key is refused with
-  `attestation.ErrPAAKeyMismatch`.
+  `attestation.ErrPAAKeyMismatch`; when the store's own root does not parse, the
+  error says that instead.
 
 | Outcome of `AddPAA` | Meaning |
 | --- | --- |

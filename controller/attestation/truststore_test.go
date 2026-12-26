@@ -252,6 +252,28 @@ func TestHostRootOfAnotherKey(t *testing.T) {
 	})
 }
 
+// damagedRoot is a store whose root under one key identifier does not parse.
+type damagedRoot struct {
+	attestation.PAAStore
+
+	id []byte
+}
+
+func (d damagedRoot) PAA(_ context.Context, skid []byte) (attestation.PAA, bool) {
+	return attestation.PAA{DER: []byte("no certificate"), Production: true}, bytes.Equal(skid, d.id)
+}
+
+// TestHostRootBesideADamagedOne: a root of the snapshot or the online store that
+// does not parse is what the refusal names, not a key nobody could read.
+func TestHostRootBesideADamagedOne(t *testing.T) {
+	der, id, _ := hostRoot(t, nil)
+	store := mustTrust(t, attestation.Production, damagedRoot{roots(false), id}, nil)
+	got, err := store.AddPAA(context.Background(), der, true)
+	if err == nil || got != 0 || errors.Is(err, attestation.ErrPAAKeyMismatch) || !strings.Contains(err.Error(), "does not parse") {
+		t.Fatalf("AddPAA = %v, %v; want an error that says the held root does not parse", got, err)
+	}
+}
+
 // TestHostRootLogged: every root that becomes one of production is a warning
 // with its key identifier and subject; a test root and a known one are none.
 func TestHostRootLogged(t *testing.T) {

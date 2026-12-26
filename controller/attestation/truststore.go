@@ -139,7 +139,8 @@ func (o PAAOutcome) String() string {
 // root added again as one of production is [PAAUpgraded], also by another
 // certificate of its key. Nothing makes a production root a test root. A
 // certificate with the key identifier of a root the store has and another key
-// is refused with an error that wraps [ErrPAAKeyMismatch].
+// is refused with an error that wraps [ErrPAAKeyMismatch]; one whose key
+// identifier is that of a root that does not parse, with an error that says so.
 //
 // A certificate [Validate] could not use as a root is an error, and nothing
 // is added; so is a ctx that ends before the store is asked. In [None] the
@@ -174,8 +175,13 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 	if !known {
 		outcome, have = t.addHostRoot(ctx, skid, PAA{DER: bytes.Clone(der), Production: production}, cert.X509)
 	}
-	if outcome == PAAKnown && !hasKeyOf(have, cert.X509) {
-		return 0, fmt.Errorf("%w: %s", ErrPAAKeyMismatch, KeyIDOf(skid))
+	if outcome == PAAKnown {
+		switch same, err := sameKey(have, cert.X509); {
+		case err != nil:
+			return 0, fmt.Errorf("attestation: the root the trust store has with the key identifier %s does not parse: %w", KeyIDOf(skid), err)
+		case !same:
+			return 0, fmt.Errorf("%w: %s", ErrPAAKeyMismatch, KeyIDOf(skid))
+		}
 	}
 	if production && outcome != PAAKnown {
 		message := "The host trusts this PAA as one of production; every device it attests is genuine to this controller"
@@ -218,10 +224,21 @@ func (t *TrustStore) addHostRoot(ctx context.Context, skid []byte, root PAA, cer
 	return PAAAdded, root
 }
 
-// hasKeyOf reports whether root is a certificate of cert's public key.
-func hasKeyOf(root PAA, cert *x509.Certificate) bool {
+// sameKey reports whether root is a certificate of cert's public key; an error
+// is a root that does not parse.
+func sameKey(root PAA, cert *x509.Certificate) (bool, error) {
 	have, err := x509.ParseCertificate(root.DER)
-	return err == nil && bytes.Equal(have.RawSubjectPublicKeyInfo, cert.RawSubjectPublicKeyInfo)
+	if err != nil {
+		return false, err
+	}
+	return bytes.Equal(have.RawSubjectPublicKeyInfo, cert.RawSubjectPublicKeyInfo), nil
+}
+
+// hasKeyOf is sameKey for a root that is known to parse, or is not cert's when
+// it does not.
+func hasKeyOf(root PAA, cert *x509.Certificate) bool {
+	same, err := sameKey(root, cert)
+	return err == nil && same
 }
 
 // isCSATestRoot reports whether cert has the key of a CSA test PAA
