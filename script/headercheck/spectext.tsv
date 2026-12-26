@@ -3253,7 +3253,7 @@ controller/client/window_internal_test.go	fd2f1ed865b7	0
 controller/client/writes.go	b09880eabdc8	0
 controller/client_node_tcp_parity_matterjs_test.go	31fafe69d445	0
 controller/close_callbacks_internal_test.go	cc98652f80d0	0
-controller/closed_gate_test.go	9ca079151c56	0
+controller/closed_gate_test.go	2288c6e80b0b	0
 controller/code.go	ac67c6980f16	0
 controller/commissioner/attestation_panic_p10_test.go	9c217bc6400e	0
 controller/commissioner/attestation_policy_test.go	dc357d92793a	0
