@@ -4378,6 +4378,15 @@ check, with no timer.
 The reference daemon's `--dcl` defaults to `off`, as
 `eligibility/vendor_name.go:5-25` keeps vendor names embedded.
 
+A lookup that could not read what is stored for its issuer leaves it as it is.
+matter.js reads the failure as nothing stored (`:1912-1919`) and writes what the
+downloads gave in its place, or deletes it when they gave nothing (`:1925-1945`),
+so one failed read can cost a newer CRL for an older one. The answer of that
+lookup is the same in both. A call of the CRL store that does not return is given
+up after 3 s, where matter.js waits. Pinned by
+`controller/dcl:TestUnreadCRLsAreNotReplaced` and
+`controller/dcl:TestDeadCRLStoreIsGivenUp`.
+
 By design (ADR 0020 stage 6a). No request leaves a host that did not
 construct a client, and no directory is written the host did not name; the
 stored shape and the sweep are private to the store and change no answer.

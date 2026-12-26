@@ -65,6 +65,49 @@ func TestCRLStoreFailureChangesNoAnswer(t *testing.T) {
 	}
 }
 
+// failOnceCRLStore fails the first read of an issuer's CRLs once fail is set.
+type failOnceCRLStore struct {
+	dcl.MemoryCRLStore
+
+	fail atomic.Bool
+}
+
+func (f *failOnceCRLStore) Get(ctx context.Context, ns dcl.CRLNamespace, key string) ([]byte, error) {
+	if ns == dcl.CRLRecords && f.fail.CompareAndSwap(true, false) {
+		return nil, errors.New("not now")
+	}
+	return f.MemoryCRLStore.Get(ctx, ns, key)
+}
+
+// TestUnreadCRLsAreNotReplaced: a lookup that could not read what is stored
+// leaves it alone, so the next one that can has the newer CRL again.
+func TestUnreadCRLsAreNotReplaced(t *testing.T) {
+	t.Parallel()
+	for name, meanwhile := range map[string]func(t *testing.T, d *dclCrlDates){
+		"an older download": func(t *testing.T, d *dclCrlDates) {
+			t.Helper()
+			d.f.bytes("/0.crl", d.crl(t, dclCrlOptions{thisUpdate: d.daysAgo(30)}))
+		},
+		"no download": func(_ *testing.T, d *dclCrlDates) { d.f.bytes("/0.crl", []byte("no list")) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			store := &failOnceCRLStore{}
+			d.opts.CRLStore = store
+			point := d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial)
+			d.serve(t, point)
+			d.want(t, true)
+			d.serve(t, point) // a restart: nothing is remembered
+			meanwhile(t, d)
+			store.fail.Store(true)
+			d.want(t, false)
+			d.clock.advance(time.Hour)
+			d.want(t, true)
+		})
+	}
+}
+
 // TestStoredCRLIsNotTrusted: what the store returns counts only when it reads
 // and its signature verifies. The distribution point serves nothing, so the
 // stored CRL alone could answer.

@@ -365,7 +365,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	}
 	listed := crlPoints
 	crlPoints, perVID, cut := c.boundPoints(akid, listed)
-	stored, _ := c.records.load(ctx, akid)
+	stored, known := c.records.load(ctx, akid)
 	results := c.processPoints(ctx, crlPoints, perVID, stored)
 	var lookup revocationLookup
 	inUse := storedCRLs{}
@@ -397,7 +397,10 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 			inUse[url] = der
 		}
 	}
-	c.records.keep(akid, inUse)
+	// What the store holds but did not give may be newer than the downloads.
+	if known {
+		c.records.keep(akid, inUse)
+	}
 	if len(lookup.entries) == 0 && transient > 0 {
 		return revocationLookup{}, dclErrorf("No CRL of AKID %s could be downloaded", akid)
 	}
