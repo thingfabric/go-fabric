@@ -17,7 +17,8 @@ import (
 
 // The DER reading of a CRL as matter.js does it: its DerCodec
 // (packages/general/src/codec/DerCodec.ts at effbe2151) and
-// DclCertificateService.parseCrl (DclCertificateService.ts:1900-2113).
+// DclCertificateService.parseCrl (DclCertificateService.ts:2224-2418 at
+// 2fc8945be).
 // crypto/x509's ParseRevocationList reads differently — it neither reports
 // an unknown critical extension nor an Issuing Distribution Point URI —
 // so the CRL is walked here node by node, as matter.js walks it.
@@ -33,8 +34,6 @@ const (
 	derPrintableString = 0x13
 	derT16String       = 0x14
 	derIA5String       = 0x16
-	derUTCTime         = 0x17
-	derGeneralizedTime = 0x18
 	derSequence        = 0x30
 	// derContext0 is [0] IMPLICIT/EXPLICIT constructed: a TBSCertList's
 	// crlExtensions; an Issuing Distribution Point's distributionPoint, and
@@ -240,7 +239,7 @@ func canonicalName(name []byte) ([]string, error) {
 }
 
 // crlParseResult is DclCertificateService.CrlParseResult
-// (DclCertificateService.ts:2240-2276).
+// (DclCertificateService.ts:2549-2588 at 2fc8945be).
 type crlParseResult struct {
 	// serials are the revoked serial numbers, the DER INTEGER content.
 	serials serialSet
@@ -260,14 +259,19 @@ type crlParseResult struct {
 	// unsupportedCriticalExtension is the OID hex of the first critical
 	// extension the parser does not support, "" when none.
 	unsupportedCriticalExtension string
-	// nextUpdate is the CRL's nextUpdate, zero when absent; matter.js
-	// parses it and does not use it.
-	nextUpdate time.Time
+	// thisUpdate is when the CRL was issued, nil when it does not say:
+	// authenticateCRL refuses it then.
+	thisUpdate *time.Time
+	// nextUpdate is when the next CRL is due, nil when the CRL does not say. It
+	// refuses no CRL.
+	nextUpdate *time.Time
 }
 
 // parseCRL is DclCertificateService.parseCrl
-// (DclCertificateService.ts:1900-2113). authorityName, when set, drops the
-// entries an indirect CRL names for another issuer (§6.2.4.1 step 10.a).
+// (DclCertificateService.ts:2224-2418 at 2fc8945be). A thisUpdate or nextUpdate
+// that is in no form of RFC 5280 is an error; one that is not there is nil.
+// authorityName, when set, drops the entries an indirect CRL names for another
+// issuer (§6.2.4.1 step 10.a).
 func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 	r := crlParseResult{serials: serialSet{}}
 	decoded, err := derDecode(crlDER)
@@ -307,11 +311,15 @@ func parseCRL(crlDER, authorityName []byte) (crlParseResult, error) {
 		r.issuer = derEncode(tbs[idx])
 		idx++
 	}
-	if at(derUTCTime, derGeneralizedTime) {
-		idx++
-	}
-	if at(derUTCTime, derGeneralizedTime) {
-		r.nextUpdate = parseCRLTime(tbs[idx])
+	for _, field := range []**time.Time{&r.thisUpdate, &r.nextUpdate} {
+		if at(der.TagUTCTime, der.TagGeneralizedTime) {
+			when, err := der.Time(&tbs[idx])
+			if err != nil {
+				return r, err
+			}
+			*field = &when
+			idx++
+		}
 	}
 	if err := r.readExtensions(tbs); err != nil {
 		return r, err
@@ -396,7 +404,7 @@ func (r *crlParseResult) unsupported(oid string) {
 	}
 }
 
-// readEntries reads the revoked serials (DclCertificateService.ts:2067-2100).
+// readEntries reads the revoked serials (DclCertificateService.ts:2371-2404).
 // In an indirect CRL an entry with a certificateIssuer sets the issuer of the
 // following ones too, up to the next such entry (RFC 5280 §5.3.3); an entry of
 // another issuer than authorityName is not the authority's (§6.2.4.1 step
@@ -444,49 +452,4 @@ func (r *crlParseResult) readEntryExtensions(exts []derNode) (certificateIssuer 
 		}
 	}
 	return certificateIssuer
-}
-
-// parseCRLTime reads a UTCTime (YYMMDDHHMMSSZ, a year of 50 and above in the
-// 1900s) or GeneralizedTime (YYYYMMDDHHMMSSZ),
-// DclCertificateService.ts:1964-1989; a value that does not read is the zero
-// time.
-func parseCRLTime(n derNode) time.Time {
-	s := string(n.Bytes)
-	var year int
-	var rest string
-	if n.Tag == derUTCTime {
-		if len(s) < 2 {
-			return time.Time{}
-		}
-		yy, err := strconv.Atoi(s[:2])
-		if err != nil {
-			return time.Time{}
-		}
-		year = 2000 + yy
-		if yy >= 50 {
-			year = 1900 + yy
-		}
-		rest = s[2:]
-	} else {
-		if len(s) < 4 {
-			return time.Time{}
-		}
-		y, err := strconv.Atoi(s[:4])
-		if err != nil {
-			return time.Time{}
-		}
-		year, rest = y, s[4:]
-	}
-	if len(rest) < 10 {
-		return time.Time{}
-	}
-	f := make([]int, 5)
-	for i := range f {
-		v, err := strconv.Atoi(rest[2*i : 2*i+2])
-		if err != nil {
-			return time.Time{}
-		}
-		f[i] = v
-	}
-	return time.Date(year, time.Month(f[0]), f[1], f[2], f[3], f[4], 0, time.UTC)
 }

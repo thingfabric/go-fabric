@@ -38,6 +38,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/der"
 )
 
 // DclCrlAuthenticationTest.ts:36-37.
@@ -239,11 +240,15 @@ func dclCrlExtension(oidHex string, critical bool, value []byte) []byte {
 	return dclCrlSeq(append(parts, dclCrlTLV(derOctetString, value))...)
 }
 
+// dclCrlUTCTime is the tag of a UTCTime.
+const dclCrlUTCTime = der.TagUTCTime
+
 // dclCrlTime is a time field of a CRL: the test's default when zero, no field
-// at all (matter.js's null), or at.
+// at all (matter.js's null), at, or a UTCTime of the content raw.
 type dclCrlTime struct {
 	at   time.Time
 	none bool
+	raw  string
 }
 
 func dclCrlAt(at time.Time) dclCrlTime { return dclCrlTime{at: at} }
@@ -254,10 +259,12 @@ func (d dclCrlTime) tlv(def string) []byte {
 	switch {
 	case d.none:
 		return nil
+	case d.raw != "":
+		return dclCrlTLV(dclCrlUTCTime, []byte(d.raw))
 	case d.at.IsZero():
-		return dclCrlTLV(derUTCTime, []byte(def))
+		return dclCrlTLV(dclCrlUTCTime, []byte(def))
 	}
-	return dclCrlTLV(derUTCTime, []byte(d.at.UTC().Format("060102150405Z")))
+	return dclCrlTLV(dclCrlUTCTime, []byte(d.at.UTC().Format("060102150405Z")))
 }
 
 // dclCrlOptions are buildSignedTestCrl's options (TestHelpers.ts:184-205 at
@@ -319,7 +326,7 @@ func dclCrlBuild(t *testing.T, signer dclCrlSigner, serials []string, o dclCrlOp
 			if err != nil {
 				t.Fatal(err)
 			}
-			entry := [][]byte{dclCrlTLV(derInteger, serial), dclCrlTLV(derUTCTime, []byte("250101000000Z"))}
+			entry := [][]byte{dclCrlTLV(derInteger, serial), dclCrlTLV(dclCrlUTCTime, []byte("250101000000Z"))}
 			entryExts := o.entryExtensions
 			if o.perEntry != nil {
 				entryExts = o.perEntry[i]
@@ -1037,7 +1044,7 @@ func dclCrlDelegatedMLDSASigner(t *testing.T, paa dclCrlIssued) (der, crl []byte
 	sum := sha1.Sum(pub) //nolint:gosec // see the import
 	skid := sum[:]
 	const name = "PQC Delegated CRL Signer"
-	utc := func(s string) []byte { return dclCrlTLV(derUTCTime, []byte(s)) }
+	utc := func(s string) []byte { return dclCrlTLV(dclCrlUTCTime, []byte(s)) }
 	ext := dclCrlExtension
 	tbs := dclCrlSeq(
 		dclCrlTLV(derContext0, dclCrlTLV(derInteger, []byte{2})),

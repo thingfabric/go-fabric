@@ -415,10 +415,9 @@ func TestRevocationPAIDelegated(t *testing.T) {
 	}
 }
 
-// TestRevocationExpiredCRL: a CRL past its nextUpdate still counts.
-// matter.js parses nextUpdate (DclCertificateService.ts:1964-1989) and
-// returns it (nextUpdateMs) but no line of the service reads it; the
-// port does the same.
+// TestRevocationExpiredCRL: a CRL past its nextUpdate still counts, as in
+// matter.js, whose authentication reads no date but asks for a thisUpdate
+// (#authenticateCrl, DclCertificateService.ts:1991-2058 at 2fc8945be).
 func TestRevocationExpiredCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -427,7 +426,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 		t.Fatal("an expired CRL was ignored")
 	}
 	r, err := parseCRL(crl, nil)
-	if err != nil || !r.nextUpdate.Equal(time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)) {
+	if err != nil || r.nextUpdate == nil || !r.nextUpdate.Equal(time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("nextUpdate %v (%v)", r.nextUpdate, err)
 	}
 }

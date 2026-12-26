@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -154,6 +155,51 @@ func TestDclCrlAuthenticationLookupAge(t *testing.T) {
 
 		d.unavailable(d.pointsPath())
 		d.want(t, true)
+	})
+}
+
+// TestDclCrlAuthenticationCRLTimes: the cases of the group on the form of a
+// CRL's times.
+func TestDclCrlAuthenticationCRLTimes(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		field, text string
+		options     func(dclCrlTime) dclCrlOptions
+	}{
+		{"thisUpdate", "250101000000", func(at dclCrlTime) dclCrlOptions { return dclCrlOptions{thisUpdate: at} }},
+		{"nextUpdate", "260101000000", func(at dclCrlTime) dclCrlOptions { return dclCrlOptions{nextUpdate: at} }},
+	} {
+		t.Run("does not parse a CRL whose "+tc.field+" is not in an RFC 5280 form", func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			malformed := tc.options(dclCrlTime{raw: tc.text + "+"})
+			if _, err := parseCRL(d.crl(t, malformed), nil); err == nil || !strings.Contains(err.Error(), "is no time") {
+				t.Fatalf("err = %v, want the time refused", err)
+			}
+			// The point is ignored, not asked again: another download ends the
+			// same way.
+			d.serve(t, d.point(t, malformed, dclCrlRevokedSerial))
+			d.want(t, false)
+			d.want(t, false)
+			if n := d.f.hit("/0.crl"); n != 1 {
+				t.Fatalf("%d downloads, want 1", n)
+			}
+			if !d.log.has("is malformed") {
+				t.Fatalf("no line says the CRL is malformed: %s", d.log.all())
+			}
+		})
+	}
+
+	t.Run("ignores a CRL without thisUpdate (RFC 5280 §5.1.2.4)", func(t *testing.T) {
+		t.Parallel()
+		d := newDclCrlDates(t)
+		none := dclCrlTime{none: true}
+		d.serve(t, d.point(t, dclCrlOptions{thisUpdate: none, nextUpdate: none}, dclCrlRevokedSerial))
+		d.want(t, false)
+		if !d.log.has("no thisUpdate") {
+			t.Fatalf("no line says that thisUpdate is missing: %s", d.log.all())
+		}
 	})
 }
 

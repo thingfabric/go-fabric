@@ -9253,7 +9253,8 @@
         "controller/dcl:TestDclCrlAuthenticationPartitions",
         "controller/dcl:TestDclCrlAuthenticationRetrying",
         "controller/dcl:TestDclCrlAuthenticationMLDSAForwardFeaturesOff",
-        "controller/dcl:TestDclCrlAuthenticationLookupAge"
+        "controller/dcl:TestDclCrlAuthenticationLookupAge",
+        "controller/dcl:TestDclCrlAuthenticationCRLTimes"
       ],
       "missing": [
         "verifies a CRL signed with ML-DSA",
@@ -9261,8 +9262,6 @@
         "ignores an ML-DSA CRL whose algorithm identifier carries parameters",
         "accepts a CRL from an ML-DSA signer the approved PAA delegated",
         "ignores an EC-signed CRL from an ML-DSA signer",
-        "does not parse a CRL whose ${field} is not in an RFC 5280 form",
-        "ignores a CRL without thisUpdate (RFC 5280 §5.1.2.4)",
         "keeps the CRL accepted before when an older one is downloaded later",
         "uses a downloaded CRL issued before one accepted earlier that is dated in the future",
         "uses the CRL accepted before when the download is rejected",

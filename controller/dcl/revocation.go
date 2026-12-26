@@ -528,12 +528,18 @@ type crlAuthority struct {
 	name   []byte
 }
 
-// authenticateCRL is #authenticateCrl (DclCertificateService.ts:1682-1738),
+// authenticateCRL is #authenticateCrl (DclCertificateService.ts:1991-2058 at
+// 2fc8945be),
 // Matter Core §6.2.4.1 steps 7-10.
 func authenticateCRL(p dcl.RevocationPoint, crlDER []byte, auth crlAuthority, partitioned bool) (revocationEntry, error) {
 	crl, err := parseCRL(crlDER, auth.name)
 	if err != nil {
 		return revocationEntry{}, err
+	}
+	// RFC 5280 §5.1.2.4. No date refuses a CRL: one past its nextUpdate, or
+	// issued in the future, still revokes.
+	if crl.thisUpdate == nil {
+		return revocationEntry{}, rejected("CRL from %s has no thisUpdate", p.DataURL)
 	}
 	// RFC 5280 §6.3.3; a delta CRL falls under it too.
 	if crl.unsupportedCriticalExtension != "" {
