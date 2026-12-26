@@ -256,12 +256,12 @@ func TestHostRootOfAnotherKey(t *testing.T) {
 // with its key identifier and subject; a test root and a known one are none.
 func TestHostRootLogged(t *testing.T) {
 	var out bytes.Buffer
-	before := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&out, nil)))
-	defer slog.SetDefault(before)
-
+	opts := attestation.TrustOptions{Logger: slog.New(slog.NewTextHandler(&out, nil))}
 	der, id, _ := hostRoot(t, nil)
-	store := mustTrust(t, attestation.Production, nil, nil)
+	store, err := attestation.Trust(attestation.Production, nil, nil, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
 	add(t, store, der, false, attestation.PAAAdded)
 	if out.Len() != 0 {
 		t.Fatalf("a test root logged %s", out.String())
@@ -276,7 +276,11 @@ func TestHostRootLogged(t *testing.T) {
 	}
 	for _, mode := range checkingModes {
 		out.Reset()
-		if _, err := mustTrust(t, mode, nil, nil).AddPAA(t.Context(), secattestation.TestPAANoVIDCert, true); err != nil {
+		store, err := attestation.Trust(mode, nil, nil, opts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.AddPAA(t.Context(), secattestation.TestPAANoVIDCert, true); err != nil {
 			t.Fatal(err)
 		}
 		if line := out.String(); !strings.Contains(line, "level=WARN") || !strings.Contains(line, "csa_test_root=true") || !strings.Contains(line, "its private key is public") {

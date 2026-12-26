@@ -391,7 +391,7 @@ type da19Run struct {
 }
 
 func (r *da19Run) run(th *goTH) error {
-	trust, err := gocontroller.Trust(attestation.Development)
+	trust, err := gocontroller.Trust(attestation.Development, gocontroller.TrustOptions{})
 	if err != nil {
 		return err
 	}

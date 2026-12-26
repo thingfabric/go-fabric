@@ -28,7 +28,7 @@ func TestTrustRefusesAMalformedSnapshot(t *testing.T) {
 		return s, fmt.Errorf("%w: a test entry", snapshot.ErrMalformed)
 	}
 	for _, mode := range []attestation.TrustMode{attestation.Production, attestation.Development} {
-		trust, err := trustFrom(mode, malformed)
+		trust, err := trustFrom(mode, TrustOptions{}, malformed)
 		if !errors.Is(err, snapshot.ErrMalformed) {
 			t.Fatalf("%v: %v, want snapshot.ErrMalformed", mode, err)
 		}
@@ -40,7 +40,7 @@ func TestTrustRefusesAMalformedSnapshot(t *testing.T) {
 		}
 	}
 	unloadable := func() (*snapshot.Snapshot, error) { return nil, errors.New("unreadable") }
-	if trust, err := trustFrom(attestation.Development, unloadable); err == nil || trust != nil {
+	if trust, err := trustFrom(attestation.Development, TrustOptions{}, unloadable); err == nil || trust != nil {
 		t.Fatalf("an unreadable snapshot: %v, %v; want an error and no store", trust, err)
 	}
 }
@@ -57,7 +57,7 @@ func TestTrustModes(t *testing.T) {
 		{attestation.Production, false, true},
 		{attestation.Development, true, true},
 	} {
-		trust, err := Trust(tc.mode)
+		trust, err := Trust(tc.mode, TrustOptions{})
 		if err != nil || trust == nil {
 			t.Fatalf("Trust(%v) = %v, %v", tc.mode, trust, err)
 		}
@@ -66,7 +66,7 @@ func TestTrustModes(t *testing.T) {
 		}
 	}
 	// None is a store without roots, made without reading the snapshot.
-	if trust, err := trustFrom(attestation.None, func() (*snapshot.Snapshot, error) {
+	if trust, err := trustFrom(attestation.None, TrustOptions{}, func() (*snapshot.Snapshot, error) {
 		t.Fatal("Trust(None) read the snapshot")
 		return nil, nil
 	}); err != nil || trust.AcceptsTestCertificates() {
@@ -76,7 +76,7 @@ func TestTrustModes(t *testing.T) {
 	// store: never the test roots, never the Unchecked store.
 	var unset attestation.TrustMode
 	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99)} {
-		if trust, err := Trust(mode); !errors.Is(err, ErrConfiguration) || trust != nil {
+		if trust, err := Trust(mode, TrustOptions{}); !errors.Is(err, ErrConfiguration) || trust != nil {
 			t.Fatalf("Trust(%v) = %v, %v; want ErrConfiguration and no store", mode, trust, err)
 		}
 	}
@@ -91,7 +91,7 @@ func TestCheckRequiredTakesTheUncheckedStore(t *testing.T) {
 	if err := checkRequired(&Config{DB: db}); !errors.Is(err, ErrConfiguration) {
 		t.Fatalf("no Attestation: %v, want ErrConfiguration", err)
 	}
-	none, err := Trust(attestation.None)
+	none, err := Trust(attestation.None, TrustOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

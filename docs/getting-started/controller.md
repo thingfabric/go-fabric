@@ -41,9 +41,9 @@ the first. `Config` takes:
 - `Attestation` (required): the PAA trust store. There is no default, so
   a controller never trusts the test PAAs by accident.
   `attestation.TestStore()` is for development devices;
-  `controller.ProductionTrust()` is the production set of the DCL snapshot
+  `controller.ProductionTrust(opts)` is the production set of the DCL snapshot
   embedded in the module, without the test roots and without a network;
-  `controller.Trust(mode)` builds the store of any `attestation.TrustMode`
+  `controller.Trust(mode, opts)` builds the store of any `attestation.TrustMode`
   in one call (`Development` adds the CSA test PAAs to the snapshot) and
   returns an error for the zero value or an unknown mode, so a mode left
   unset never becomes a store; `attestation.None` gives a store that
@@ -529,7 +529,7 @@ The commissioner checks the device's attestation against a trust store:
   test PAAs and accepts test certificates, which trusts the Matter test
   CD signer. It accepts the test devices that the reference bridge and
   chip-tool present.
-- **`controller.Trust(mode)`** holds the roots of the snapshot embedded in
+- **`controller.Trust(mode, opts)`** holds the roots of the snapshot embedded in
   the module and takes what the host adds (below).
 - **`attestation.Unchecked()`** checks no chain, as matter.js does without
   its DCL service. A nil store is refused.
@@ -554,7 +554,7 @@ A host that knows more than the snapshot adds it to the
 the controller is built and while it runs; the next pairing sees it.
 
 ```go
-trust, err := controller.Trust(attestation.Production)
+trust, err := controller.Trust(attestation.Production, controller.TrustOptions{Logger: logger})
 // …
 report, err := trust.InstallRevocationSet(data) // the script's JSON
 outcome, err := trust.AddPAA(ctx, der, false)   // false: a root for tests
@@ -576,7 +576,8 @@ c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
   refuses. `true` is a root of production: every device it attests is genuine
   to this controller in both modes. Pass `true` only for an authority whose
   devices you would accept without the CSA's ledger. Each such root is logged
-  as the warning `attestation.paa.production` on `slog.Default()`, which names
+  as the warning `attestation.paa.production` on `TrustOptions.Logger`
+  (`slog.Default()` when nil), which names
   a CSA test PAA as one: its private key is public. A certificate with the key
   identifier of a root the store has and another key is refused with
   `attestation.ErrPAAKeyMismatch`.

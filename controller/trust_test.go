@@ -32,7 +32,7 @@ func TestPairHonoursAnInstalledRevocationSet(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			trust, err := controller.Trust(attestation.Development)
+			trust, err := controller.Trust(attestation.Development, controller.TrustOptions{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -82,7 +82,7 @@ func TestTrustLeavesTheSnapshotsRoots(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, mode := range []controller.TrustMode{attestation.Development, attestation.Production} {
-		trust, err := controller.Trust(mode)
+		trust, err := controller.Trust(mode, controller.TrustOptions{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,7 +99,7 @@ func TestTrustLeavesTheSnapshotsRoots(t *testing.T) {
 // trust store of a controller.
 func TestNilTrustStoreIsNone(t *testing.T) {
 	t.Parallel()
-	trust, err := controller.Trust(0)
+	trust, err := controller.Trust(0, controller.TrustOptions{})
 	if trust != nil || !errors.Is(err, controller.ErrConfiguration) {
 		t.Fatalf("Trust(0) = %v, %v", trust, err)
 	}

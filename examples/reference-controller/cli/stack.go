@@ -156,7 +156,7 @@ func openStack(e *env) (_ *stack, err error) {
 	if s.certs != nil {
 		online = s.certs
 	}
-	trust, err := attestation.Trust(mode, snap, online)
+	trust, err := attestation.Trust(mode, snap, online, attestation.TrustOptions{Logger: e.log})
 	if err != nil {
 		return nil, fmt.Errorf("--trust: %w", err)
 	}

@@ -104,6 +104,9 @@ type (
 	// TrustStore is the [PAAStore] [Trust] builds, to which a host adds
 	// revocation sets and roots of its own ([attestation.TrustStore]).
 	TrustStore = attestation.TrustStore
+	// TrustOptions configures [Trust] and [ProductionTrust]
+	// ([attestation.TrustOptions]).
+	TrustOptions = attestation.TrustOptions
 	// DCLStore keeps what the ledger answered across runs, the store of
 	// [DCLConfig].VendorStore ([dcl.Store]).
 	DCLStore = dcl.Store

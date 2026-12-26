@@ -31,7 +31,8 @@ import (
 //
 // It is safe for concurrent use. The zero value trusts no root.
 type TrustStore struct {
-	mode TrustMode
+	mode   TrustMode
+	logger *slog.Logger // nil is slog.Default
 	// base are the snapshot and the online store, tests the CSA test PAAs of
 	// Development.
 	base, tests Layered
@@ -130,8 +131,8 @@ func (o PAAOutcome) String() string {
 // true it is trusted in both. The caller vouches for it: every device the
 // authority attests is genuine to this store, as one of a CSA-listed vendor
 // is. Each root that becomes one of production is logged as a warning on
-// slog.Default, which says so when it is a CSA test PAA: the private key of
-// those is public.
+// [TrustOptions].Logger, which says so when it is a CSA test PAA: the private
+// key of those is public.
 //
 // A root of the snapshot or the online store is [PAAKnown] and left to them,
 // whatever production says; the online store may ask the ledger for it. A test
@@ -182,7 +183,11 @@ func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (P
 		if csaTest {
 			message = "The host trusts a CSA test PAA as one of production; its private key is public, so anyone can make a device that is genuine to this controller"
 		}
-		slog.Default().WarnContext(ctx, "attestation.paa.production",
+		logger := t.logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		logger.WarnContext(ctx, "attestation.paa.production",
 			slog.String("skid", KeyIDOf(skid).String()), slog.String("subject", cert.X509.Subject.String()),
 			slog.Bool("csa_test_root", csaTest), slog.String("message", message))
 	}

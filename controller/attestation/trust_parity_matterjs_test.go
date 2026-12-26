@@ -27,7 +27,7 @@ import (
 func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 	t.Parallel()
 	var unset attestation.TrustMode
-	if store, err := attestation.Trust(unset, nil, nil); err == nil || store != nil {
+	if store, err := attestation.Trust(unset, nil, nil, attestation.TrustOptions{}); err == nil || store != nil {
 		t.Fatalf("Trust(unset) = %v, %v; want an error and no store", store, err)
 	}
 	for _, c := range []struct {
@@ -38,7 +38,7 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 		{attestation.Production, false},
 		{attestation.None, false},
 	} {
-		store, err := attestation.Trust(c.mode, nil, nil)
+		store, err := attestation.Trust(c.mode, nil, nil, attestation.TrustOptions{})
 		if err != nil {
 			t.Fatalf("Trust(%v): %v", c.mode, err)
 		}
@@ -56,7 +56,7 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 // warning before the test CD's finding.
 func TestTrustParityNoneIsTheValidatorWithoutDCL(t *testing.T) {
 	t.Parallel()
-	store, err := attestation.Trust(attestation.None, nil, nil)
+	store, err := attestation.Trust(attestation.None, nil, nil, attestation.TrustOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

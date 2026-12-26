@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"fmt"
+	"log/slog"
 )
 
 // TrustMode is which roots a controller's attestation check trusts. Its
@@ -50,6 +51,13 @@ func ParseTrustMode(s string) (TrustMode, error) {
 	return 0, fmt.Errorf("attestation: trust mode %q, want development, production or none", s)
 }
 
+// TrustOptions configures [Trust]; the zero value is the default of each.
+type TrustOptions struct {
+	// Logger is where the store tells of a root the host makes one of
+	// production ([TrustStore.AddPAA]); nil is slog.Default.
+	Logger *slog.Logger
+}
+
 // Trust is the trust store of mode: in Development the snapshot, the
 // online store and the CSA test PAAs, in that order; in Production the
 // snapshot and the online store; in None a store that checks no chain, as
@@ -66,8 +74,8 @@ func ParseTrustMode(s string) (TrustMode, error) {
 // (packages/protocol/src/dcl/DclCertificateService.ts:510-512 at
 // 2fc8945be); that an unknown mode is an error is this module's, as
 // matter.js has booleans there.
-func Trust(mode TrustMode, snapshot, online PAAStore) (*TrustStore, error) {
-	t := &TrustStore{mode: mode}
+func Trust(mode TrustMode, snapshot, online PAAStore, opts TrustOptions) (*TrustStore, error) {
+	t := &TrustStore{mode: mode, logger: opts.Logger}
 	for _, s := range []PAAStore{snapshot, online} {
 		if s != nil {
 			t.base = append(t.base, s)
@@ -80,7 +88,7 @@ func Trust(mode TrustMode, snapshot, online PAAStore) (*TrustStore, error) {
 	case Production:
 		return t, nil
 	case None:
-		return &TrustStore{mode: None}, nil
+		return &TrustStore{mode: None, logger: opts.Logger}, nil
 	}
 	return nil, fmt.Errorf("attestation: %v, want development, production or none", mode)
 }
