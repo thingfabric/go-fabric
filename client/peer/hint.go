@@ -172,12 +172,12 @@ func (c *connection) hintedLocked(a discovery.Address) bool {
 // hintBesideLocked reports whether the next pending address starts
 // without the stagger: the exemption is unused in this process, every
 // attempt in flight is at a hinted address and a discovered address is
-// pending. A hint is a guess the device made before it had announced
+// pending that may start (heldLocked). A hint is a guess the device made before it had announced
 // itself; the address discovery delivers is the one matter.js would
 // attempt, and it does not wait DelayBeforeNextAddress behind the guess.
 // One discovered address starts this way, as one starts beside the anchor
 // (anchorBesideLocked); the addresses after it keep the stagger.
-func (c *connection) hintBesideLocked() bool {
+func (c *connection) hintBesideLocked(discovered []discovery.Address) bool {
 	if c.candidates.granted(exemptHint) || c.candidates.attempts.Len() == 0 {
 		return false
 	}
@@ -187,7 +187,7 @@ func (c *connection) hintBesideLocked() bool {
 		}
 	}
 	for a := range c.candidates.queue.Values() {
-		if !c.hintedLocked(a) {
+		if !c.hintedLocked(a) && !c.heldLocked(a, discovered) {
 			return true
 		}
 	}

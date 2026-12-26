@@ -191,15 +191,15 @@ func (c *connection) anchorLocked() bool {
 
 // anchorBesideLocked reports whether the next pending address starts
 // without the stagger: no proven host, the anchored operational address
-// is in flight, another address is pending, and no address has started
-// beside the anchor this way yet. The anchor is a guess from the last
+// is in flight, another address is pending that may start (heldLocked), and no
+// address has started beside the anchor this way yet. The anchor is a guess from the last
 // session, as matter.js treats its fallback — it resets the stagger when
 // it retires the fallback (lastAttemptAt = undefined,
 // packages/protocol/src/peer/PeerConnection.ts:308-311 at 2fc8945be) — so a genuinely new address the
 // discovery offers does not wait DelayBeforeNextAddress behind it; the
 // addresses after it do. With a proven host the stagger stays: the other
 // targets are foreign ones.
-func (c *connection) anchorBesideLocked() bool {
+func (c *connection) anchorBesideLocked(discovered []discovery.Address) bool {
 	if c.candidates.granted(exemptAnchor) || c.p.operationalHost() != "" {
 		return false
 	}
@@ -208,10 +208,15 @@ func (c *connection) anchorBesideLocked() bool {
 		return false
 	}
 	ap := addressOf(op).AddrPort()
-	if !c.retainedLocked(ap) {
+	if !c.retainedLocked(ap) || !c.candidates.attempted(ap) {
 		return false
 	}
-	return c.candidates.attempted(ap) && c.candidates.queuedBeside(ap)
+	for a := range c.candidates.queue.Values() {
+		if a.AddrPort() != ap && !c.heldLocked(a, discovered) {
+			return true
+		}
+	}
+	return false
 }
 
 // advertised reports whether discovered carries ap.

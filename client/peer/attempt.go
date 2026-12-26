@@ -257,7 +257,7 @@ func (c *connection) waitOutBusy(att *attempt) bool {
 			jitter = jitterOf(c.timing, c.p.set.rand)
 		}
 		c.p.log.Debug("matter.controller.peer.busy_wait", slog.String("address", att.addr.String()), slog.Duration("delay", d+jitter))
-		if !c.sleep(att.ctx, d+jitter, nil) {
+		if !c.sleep(att.ctx, d+jitter) {
 			return false
 		}
 	}
@@ -278,7 +278,7 @@ func (c *connection) afterFailure(att *attempt, a *contactAttempt, err error) er
 		log.Info("matter.controller.peer.sigma1_refresh", slog.Any("err", err))
 		// The node never acknowledged: the next address starts at once
 		// (advanceAfterFailure; refreshes after this do not advance again).
-		c.advanceAfterFailure()
+		c.advanceAfterFailure(att)
 		return nil
 	case contactRefreshed:
 		log.Debug("matter.controller.peer.sigma1_refresh_again")
@@ -395,7 +395,7 @@ func (c *connection) handleConnectionError(err error, att *attempt) {
 		p.status.SetReachable(false)
 	}
 	if advancesOnFailure(err, category) {
-		c.advanceAfterFailure()
+		c.advanceAfterFailure(att)
 	}
 	log := p.log.With(slog.String("address", att.addr.String()))
 	if hasDelay && c.handleError != nil {
@@ -423,7 +423,7 @@ func (c *connection) handleConnectionError(err error, att *attempt) {
 	if att.ctx.Err() != nil || delay <= 0 {
 		return
 	}
-	c.sleep(att.ctx, delay, nil)
+	c.sleep(att.ctx, delay)
 }
 
 // advancesOnFailure reports whether a failed attempt starts the next
@@ -439,13 +439,14 @@ func advancesOnFailure(err error, category failure) bool {
 // address queued after the failure starts as soon as it arrives, as
 // connectedhomeip's ResolvingAddress state takes the next result the
 // resolver delivers. DelayBeforeNextAddress stays the stagger between
-// attempts still in flight. Besides the errors of advancesOnFailure, an
+// attempts still in flight; a withdrawn address ends it too
+// (deleteAddressLocked). Besides the errors of advancesOnFailure, an
 // unacknowledged Sigma1 whose contact schedule switches to fresh ones
 // (afterFailure, contactSwitched) advances: in connectedhomeip that is
 // the CHIP_ERROR_TIMEOUT the exchange's response timer reports once the
 // retransmissions are exhausted (src/messaging/ReliableMessageMgr.cpp:186-205,
 // src/protocols/secure_channel/CASESession.cpp:610-619 at connectedhomeip
-// 6170af84).
+// 043d5633).
 //
 // A deviation from matter.js, which starts the next address
 // delayBeforeNextAddress after the previous attempt started, whatever
@@ -455,13 +456,19 @@ func advancesOnFailure(err error, category failure) bool {
 // (packages/protocol/src/peer/PeerConnection.ts:308-311). connectedhomeip moves to the
 // next resolved address at once when CASE fails with a timeout or busy
 // (OperationalSessionSetup::OnSessionEstablishmentError → TryNextResult,
-// src/app/OperationalSessionSetup.cpp:454-477 at connectedhomeip
-// 6170af84). Reason: a dead first candidate — issue 478, a border
+// src/app/OperationalSessionSetup.cpp:454-484 at connectedhomeip
+// 043d5633). Reason: a dead first candidate — issue 478, a border
 // router's address published for a Thread node — otherwise costs every
 // reconnect the full stagger.
-func (c *connection) advanceAfterFailure() {
+//
+// An attempt whose address was deleted meanwhile advances nothing: its deletion
+// did (deleteAddressLocked), and the wait that runs now is another attempt's.
+func (c *connection) advanceAfterFailure(att *attempt) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if running, _ := c.candidates.attempts.Get(target{addr: att.addr, tcp: att.tcp}.key()); running != att {
+		return
+	}
 	c.lastAttemptAt = time.Time{}
 	c.signal()
 }

@@ -288,21 +288,26 @@ func TestHintAddressesDiscoveredFirst(t *testing.T) {
 }
 
 // TestHintAddressesBesideOnce: the stagger exemption behind a hinted
-// attempt is one-shot. A hinted attempt H is in flight; the first
-// discovered address D1 starts beside it at once; D1 is withdrawn (its
-// attempt deleted, H alone in flight again); the next discovered address
-// D2 waits out DelayBeforeNextAddress from D1's start.
+// attempt is one-shot. A hinted attempt H1 is in flight; the first
+// discovered address D1 starts beside it at once; a second hinted address
+// H2 follows DelayBeforeNextAddress later; D1 is withdrawn, so hinted
+// attempts alone are in flight again; the next discovered address D2 waits
+// out DelayBeforeNextAddress from H2's start, the latest.
 func TestHintAddressesBesideOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
+		const second = "[fd00::8]:5540"
 		h := newHarness(t, withoutRetention)
 		p, _ := h.set.For(testAddr)
 		connectAsync(p, ConnectOptions{ConnectionTimeout: -1})
 		eventually(t, "the process", func() bool { return process(p) != nil && p.status.IsResolving() })
-		p.HintAddresses(netip.MustParseAddrPort(addr9))
+		p.HintAddresses(netip.MustParseAddrPort(addr9), netip.MustParseAddrPort(second))
 		h.sigma1(t, addr9)
 		h.announceAddrs(t, "fd00::1")
 		h.sigma1(t, addr1)
+		h.clock.waitTimer(t, 45*time.Second)
+		h.clock.Advance(45 * time.Second)
+		h.sigma1(t, second)
 		h.expire(t, "fd00::1")
 		eventually(t, "D1 deleted", func() bool { return attemptOf(p, addr1) == nil })
 		h.clock.Advance(10 * time.Second)
@@ -314,8 +319,8 @@ func TestHintAddressesBesideOnce(t *testing.T) {
 		h.noSigma1(t, addr2)
 		h.clock.Advance(time.Millisecond)
 		h.sigma1(t, addr2)
-		if attemptOf(p, addr9) == nil {
-			t.Fatal("the hinted attempt ended")
+		if attemptOf(p, addr9) == nil || attemptOf(p, second) == nil {
+			t.Fatal("a hinted attempt ended")
 		}
 		p.Close(context.Background())
 	})

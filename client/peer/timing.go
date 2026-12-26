@@ -23,7 +23,9 @@ type Timing struct {
 	// (initialContactSchedule).
 	MaxDelayBetweenInitialContactRetries time.Duration
 	// DelayBeforeNextAddress is the time from the start of the attempt at one
-	// address to that at the next; the earlier attempt goes on.
+	// address to that at the next; the earlier attempt goes on. The next one
+	// starts sooner when the earlier attempt ended: it failed without reaching
+	// the node, or its address was withdrawn.
 	DelayBeforeNextAddress time.Duration
 	// DelayAfterNetworkError is the pause at an address after an error that
 	// may pass: the peer was not reached, or fell silent.
