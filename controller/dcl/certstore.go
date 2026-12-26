@@ -160,10 +160,12 @@ type CertificateStore struct {
 	store  dcl.Store
 	github *githubClient
 
-	// mu guards index and timer.
+	// mu guards index, timer and updating.
 	mu    sync.Mutex
 	index map[string]storedCertificate
 	timer clock.Timer
+	// updating is the running Update, which another caller joins; nil without.
+	updating *updateRun
 	// fetching holds the in-flight update (#fetchPromise,
 	// DclCertificateService.ts:387): a slot of one, taken by lockFetch, which
 	// a waiter leaves when its context ends.
@@ -858,14 +860,55 @@ func (s *CertificateStore) storeCertificateLocked(id string, der []byte, m Certi
 
 // Update fetches the ledger's roots (and, with the options, the test ledger's
 // and GitHub's) — update (DclCertificateService.ts:1175-1195); force fetches
-// those the store holds as well. One update runs at a time; an offline or
-// closed store does nothing. A failed update is logged and returned. One the
+// those the store holds as well. One update runs at a time: a call while one
+// runs waits for it and returns its result, whatever either's force; an offline
+// or closed store does nothing. A failed update is logged and returned. One the
 // end of ctx cuts short saves what it fetched and returns ctx's error; one
 // Close cuts short saves nothing and returns [ErrStoreClosed].
 func (s *CertificateStore) Update(ctx context.Context, force bool) error {
 	if s.isClosed() || s.offline() {
 		return nil
 	}
+	for {
+		s.mu.Lock()
+		run := s.updating
+		if run == nil {
+			run = &updateRun{done: make(chan struct{})}
+			s.updating = run
+			s.mu.Unlock()
+			run.err = s.update(ctx, force)
+			run.cut = ctx.Err() != nil
+			s.mu.Lock()
+			s.updating = nil
+			s.mu.Unlock()
+			close(run.done)
+			return run.err
+		}
+		s.mu.Unlock()
+		select {
+		case <-run.done:
+		case <-s.life.Done():
+			return ErrStoreClosed
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+		// The end of the other caller's context is no result of this one.
+		if !run.cut || s.isClosed() {
+			return run.err
+		}
+	}
+}
+
+// updateRun is one running [CertificateStore.Update]: its result, once done is
+// closed, and whether the context of its caller cut it short.
+type updateRun struct {
+	done chan struct{}
+	err  error
+	cut  bool
+}
+
+// update is [CertificateStore.Update] without another running.
+func (s *CertificateStore) update(ctx context.Context, force bool) error {
 	run := certificateUpdate{s: s, scope: fetchMissing}
 	if force {
 		run.scope = fetchAgain

@@ -10,6 +10,7 @@ package dcl
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -482,6 +483,68 @@ func TestDclCrlAuthenticationStoredCRLs(t *testing.T) {
 		d.serve(t, older(t, d))
 		d.want(t, false)
 	})
+}
+
+// TestDclCrlAuthenticationConcurrentUpdates: "runs one certificate update for
+// concurrent update calls". The ledger holds the first listing back until the
+// second call waits.
+func TestDclCrlAuthenticationConcurrentUpdates(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	d.serve(t)
+	const roots = "/dcl/pki/root-certificates"
+	before := d.f.hit(roots)
+	asked, answer := make(chan struct{}, 2), make(chan struct{})
+	d.f.route(roots, func(w http.ResponseWriter, _ *http.Request) {
+		asked <- struct{}{}
+		<-answer
+		_, _ = w.Write([]byte(`{"approvedRootCertificates":{"schemaVersion":0,"certs":[]}}`))
+	})
+	errs := make([]error, 2)
+	var wg sync.WaitGroup
+	wg.Go(func() { errs[0] = d.s.Update(t.Context(), true) })
+	<-asked
+	wg.Go(func() { errs[1] = d.s.Update(t.Context(), true) })
+	time.Sleep(50 * time.Millisecond) // the second call reaches the wait
+	close(answer)
+	wg.Wait()
+	if errs[0] != nil || errs[1] != nil {
+		t.Fatalf("updates: %v", errs)
+	}
+	if n := d.f.hit(roots) - before; n != 1 {
+		t.Fatalf("%d listings of the roots, want 1", n)
+	}
+}
+
+// TestUpdateOutlivesTheCallerItJoined: a call that joined an update whose caller
+// gave up runs its own.
+func TestUpdateOutlivesTheCallerItJoined(t *testing.T) {
+	t.Parallel()
+	d := newDclCrlDates(t)
+	d.serve(t)
+	const roots = "/dcl/pki/root-certificates"
+	asked := make(chan struct{})
+	d.f.route(roots, func(_ http.ResponseWriter, r *http.Request) {
+		close(asked)
+		<-r.Context().Done()
+	})
+	first, giveUp := context.WithCancel(t.Context())
+	defer giveUp()
+	errs := make([]error, 3)
+	var wg sync.WaitGroup
+	wg.Go(func() { errs[0] = d.s.Update(first, false) })
+	<-asked
+	wg.Go(func() { errs[1] = d.s.Update(t.Context(), false) })
+	gone, cancel := context.WithCancel(t.Context())
+	cancel()
+	errs[2] = d.s.Update(gone, false)
+	time.Sleep(50 * time.Millisecond) // the second call reaches the wait
+	d.f.json(roots, http.StatusOK, map[string]any{"approvedRootCertificates": map[string]any{"schemaVersion": 0, "certs": []any{}}})
+	giveUp()
+	wg.Wait()
+	if !errors.Is(errs[0], context.Canceled) || errs[1] != nil || !errors.Is(errs[2], context.Canceled) {
+		t.Fatalf("updates: %v; want canceled, none, canceled", errs)
+	}
 }
 
 // TestRevocationForgetsADeletedIssuer: with an issuer's certificate the last

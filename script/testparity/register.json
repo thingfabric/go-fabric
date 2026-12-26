@@ -9256,7 +9256,8 @@
         "controller/dcl:TestDclCrlAuthenticationLookupAge",
         "controller/dcl:TestDclCrlAuthenticationCRLTimes",
         "controller/dcl:TestDclCrlAuthenticationNewestCRL",
-        "controller/dcl:TestDclCrlAuthenticationStoredCRLs"
+        "controller/dcl:TestDclCrlAuthenticationStoredCRLs",
+        "controller/dcl:TestDclCrlAuthenticationConcurrentUpdates"
       ],
       "missing": [
         "verifies a CRL signed with ML-DSA",
@@ -9265,7 +9266,6 @@
         "accepts a CRL from an ML-DSA signer the approved PAA delegated",
         "ignores an EC-signed CRL from an ML-DSA signer",
         "does not warn on the first lookup of an issuer",
-        "runs one certificate update for concurrent update calls",
         "reports a CRL ${description} as a notice once",
         "reports a rejected distribution point as a notice once",
         "reports an unreachable distribution point as a notice once",
