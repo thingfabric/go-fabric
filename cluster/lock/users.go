@@ -10,6 +10,7 @@ package lock
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"time"
 
@@ -66,7 +67,23 @@ func (s *DoorLockServer) handleSetUser(ctx context.Context, fields any) (any, er
 	}
 	s.op.Lock()
 	defer s.op.Unlock()
-	return nil, s.commit(ctx, func() error { return s.setUserLocked(ctx, req) })
+	if err := s.commit(ctx, func() error { return s.setUserLocked(ctx, req) }); err != nil {
+		return nil, err
+	}
+	s.warnIfExpiryUnbounded(ctx, req.UserType)
+	return nil, nil //nolint:nilnil // SetUser answers a status alone
+}
+
+// warnIfExpiryUnbounded warns that the user a command provisioned as an
+// ExpiringUser is denied until ExpiringUserTimeout is served. Mirrors
+// matter.js DoorLockServer.ts:1233-1239 at 2fc8945be, which asks for the type
+// the request names: a Modify that keeps an ExpiringUser's type is silent.
+func (s *DoorLockServer) warnIfExpiryUnbounded(ctx context.Context, userType spec.Nullable[lockdef.UserTypeEnum]) {
+	if userType.Null || userType.Value != lockdef.UserTypeExpiringUser || s.Serves(lockdef.AttrExpiringUserTimeout) {
+		return
+	}
+	s.logger().WarnContext(ctx, "matter.doorlock.expiring_user_denied",
+		slog.String("reason", "ExpiringUserTimeout is not served"))
 }
 
 // setUserLocked mirrors matter.js DoorLockServer.ts:261-339 (setUser).

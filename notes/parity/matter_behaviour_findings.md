@@ -176,15 +176,6 @@ Found by the system-set port (PR #182, 2026-10-19). Line numbers at
   key set (§4.14.2.6); `groups/manager.go` loads key sets from 1 and the
   CASE IPK lives in `secure/`, so the two cases stay `missing`.
 
-Found by the DoorLock port (PR #176, 2026-10-19). Line numbers at `862ad75f`.
-
-- **An ExpiringUser provisioned without ExpiringUserTimeout logs no
-  warning.** `#warnIfExpiryUnbounded` (`DoorLockServer.ts:1233-1240`, run
-  by SetUser Add and Modify, `:291`, `:328`, `:480`) warns that the user's PIN is
-  denied until the attribute is set; `cluster/lock/users.go`
-  `setUserLocked` denies as matter.js does (`authorizeUserLocked`) but
-  logs nothing.
-
 Found by the Thermostat port (PR #175, 2026-10-19). Line numbers at `862ad75f`.
 
 - **A staged Presets write bumps the DataVersion and is re-reported.** A

@@ -35,6 +35,10 @@ func (s *DoorLockServer) handleSetCredential(ctx context.Context, fields any) (a
 	if err != nil {
 		return nil, err
 	}
+	// UserIndex names the user the command created, and none otherwise.
+	if !resp.UserIndex.Null {
+		s.warnIfExpiryUnbounded(ctx, req.UserType)
+	}
 	return resp, nil
 }
 

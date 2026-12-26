@@ -30,6 +30,7 @@ pseudo-version of `main`.
 
 ### Added
 
+- `cluster/lock`: SetUser and SetCredential warn (`matter.doorlock.expiring_user_denied`) when they provision an ExpiringUser on a lock that serves no ExpiringUserTimeout, whose PIN is then denied, as matter.js warns.
 - `groups`: a group write logs `matter.groups.write` at info with the group, its address and the path, without the value, as matter.js logs each write.
 - `node`: `Commissioning.RefuseCountryCodeChange` and `Commissioning.CountryCodeWhitelist`, matter.js's `allowCountryCodeChange = false` and `countryCodeWhitelist`: SetRegulatoryConfig answers ValueOutsideRange to a country code the node does not take. `cluster/core`: the same two in `GeneralCommissioningConfig`, and `BasicInformation.ResetLocation`.
 - `client/interaction`: `StatusError.Received` and `Result.Received` tell a status the peer sent from one made on this side, the `StatusNoCommandResponse` of an unanswered command in a batch, as matter.js's `ResultStatus.received`. `controller/client` and `fabrictest` pass both on.

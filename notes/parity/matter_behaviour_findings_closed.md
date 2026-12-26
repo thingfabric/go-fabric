@@ -1482,3 +1482,11 @@ Moved here from the open register; text verbatim, the closing note appended.
   where `Invoke` does since BQ (`matter.groups.invoke`). No case asks for
   it.
   **Closed at 2fc8945be:** `groups.Sender.Write` logs `matter.groups.write` at info, after `ClientInteraction.ts:443-449`. Pinned by `groups:TestSenderWriteIsLogged`.
+
+- **An ExpiringUser provisioned without ExpiringUserTimeout logs no
+  warning.** `#warnIfExpiryUnbounded` (`DoorLockServer.ts:1233-1240`, run
+  by SetUser Add and Modify, `:291`, `:328`, `:480`) warns that the user's PIN is
+  denied until the attribute is set; `cluster/lock/users.go`
+  `setUserLocked` denies as matter.js does (`authorizeUserLocked`) but
+  logs nothing.
+  **Closed at 2fc8945be:** `warnIfExpiryUnbounded` in `cluster/lock/users.go` warns at the three places of `DoorLockServer.ts:291`, `:328`, `:480`. Pinned by `cluster/lock:TestExpiringUserWithoutTimeoutWarnsParityMatterJS`.
