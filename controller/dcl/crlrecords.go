@@ -310,16 +310,20 @@ func (r *crlRecords) removeIfUnused(ctx context.Context, akid string, lookedUp, 
 func (r *crlRecords) close(ctx context.Context) {
 	ctx, cancel := clock.WithTimeout(ctx, r.clock, revocationTimeout)
 	defer cancel()
+	var held []chan struct{}
 	for _, slots := range []chan struct{}{r.changing, r.reading} {
 		for range cap(slots) {
 			select {
 			case slots <- struct{}{}:
-				defer func() { <-slots }()
+				held = append(held, slots)
 			case <-ctx.Done():
 			}
 		}
 	}
 	r.store.closed.Store(true)
+	for _, slots := range held {
+		<-slots
+	}
 }
 
 // change runs do in the slot of the changes, for at most revocationTimeout.
