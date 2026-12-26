@@ -19,7 +19,6 @@ import (
 	"slices"
 	"sync"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -194,11 +193,12 @@ func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {
 
 // TestAnnounceFabricBesideAWriter: announcements go on beside whoever takes the
 // bridge's lock to write. A goroutine that reads under the lock and asks for it
-// again waits for the writer that came between, which waits for it.
+// again waits for the writer that came between, which waits for it, and the test
+// ends at go test's timeout with both stacks.
 func TestAnnounceFabricBesideAWriter(t *testing.T) {
 	t.Parallel()
 	b, _ := deviceAdvertiserBridge(t, TCPConfig{})
-	stop, writer, readers := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	stop, writer := make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(writer)
 		for {
@@ -207,20 +207,12 @@ func TestAnnounceFabricBesideAWriter(t *testing.T) {
 				return
 			default:
 				b.mu.Lock()
-				b.mu.Unlock() //nolint:staticcheck // SA2001: the lock is what is waited for
+				b.mu.Unlock() //nolint:gocritic,staticcheck // badLock, SA2001: a writer that only waits for the lock is the case
 			}
 		}
 	}()
-	go func() {
-		defer close(readers)
-		for range 200_000 {
-			b.operationalEvent(1)
-		}
-	}()
-	select {
-	case <-readers:
-	case <-time.After(20 * time.Second):
-		t.Fatal("the bridge's lock is stuck")
+	for range 200_000 {
+		b.operationalEvent(1)
 	}
 	close(stop)
 	<-writer
