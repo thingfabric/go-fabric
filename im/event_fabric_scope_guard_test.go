@@ -10,16 +10,15 @@ import (
 	"thingfabric.dev/go-fabric/parity"
 )
 
-// TestEveryFabricScopedEventIsFabricSensitive (R2-P6-par-0444) guards the
-// one filter AuthorizeEventReports applies to event records: the
-// fabric-sensitive one. An event whose payload carries a FabricIndex
+// TestEveryFabricScopedEventIsFabricSensitive guards the
+// rule the model's events fall under. An event whose payload carries a FabricIndex
 // (field 254) is fabric-scoped; matter.js filters a fabric-scoped event
 // that is not fabric-sensitive too when the read asks for fabric
 // filtering (packages/protocol/src/action/server/EventReadResponse.ts:353-364
-// at 2fc8945be), a branch this module does not have. At the pinned snapshot
-// every such event is fabric-sensitive, so the branch has no case; this
-// test fails when a snapshot brings one that is not, naming the event —
-// the branch is then owed in AuthorizeEventReports.
+// at 2fc8945be), as AuthorizeEventReports does with a record that names its
+// fabric. At the pinned snapshot every such event is fabric-sensitive; this
+// test fails when a snapshot brings one that is not, naming the event — its
+// generated payload then has to name its fabric ([contract.FabricEvent]).
 func TestEveryFabricScopedEventIsFabricSensitive(t *testing.T) {
 	t.Parallel()
 	var snap struct {
@@ -55,7 +54,7 @@ func TestEveryFabricScopedEventIsFabricSensitive(t *testing.T) {
 			}
 			scoped++
 			if e.Effective.Access.Fabric != "S" {
-				t.Errorf("%s.%s is fabric-scoped (field 254) but not fabric-sensitive (access fabric %q): AuthorizeEventReports has no filter for it",
+				t.Errorf("%s.%s is fabric-scoped (field 254) but not fabric-sensitive (access fabric %q): see that its payload names its fabric",
 					c.Name, e.Name, e.Effective.Access.Fabric)
 			}
 		}

@@ -1064,8 +1064,11 @@ type EventEmitter interface {
 // FabricEvent is the payload of an event that belongs to one fabric. An event
 // whose access is fabric-sensitive in the model is disclosed to that fabric
 // alone; one whose payload does not implement FabricEvent, or answers 0, has
-// no owner and is disclosed to nobody. The generated payloads implement it; a
-// host that emits a payload type of its own for such an event does too.
+// no owner and is disclosed to nobody. Any other event goes to every fabric that
+// may read it, but on a fabric-filtered request to the fabric it belongs to
+// alone, or to every one when it belongs to none. The generated payloads
+// implement it; a host that emits a payload type of its own for such an event
+// does too.
 type FabricEvent interface {
 	// EventFabric is the fabric the event belongs to.
 	EventFabric() datatype.FabricIndex

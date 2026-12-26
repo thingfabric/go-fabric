@@ -761,9 +761,7 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // (#readAllowedEvents :335-367 over
 // packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
 // where this function queries the log per path, sorts, and judges each
-// record. One difference in result, without effect at this pin: the
-// fabric-filtered rule for a fabric-scoped event that is not
-// fabric-sensitive (:353-364) is not carried (R2-P6-par-0444).
+// record.
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)
@@ -835,7 +833,8 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 }
 
 // AuthorizeEventReports filters events down to those the accessing subject may
-// read and drops fabric-sensitive records that belong to another fabric.
+// read and drops the records of another fabric that are fabric-sensitive or that
+// the request filters out.
 // Denied paths/records are SILENTLY OMITTED — a wildcard event read discloses
 // only authorized events (Matter §8.4.3.2), never an error status. A PASE
 // subject ([datatype.AuthModePASE], also once AddNOC adopted it onto a
@@ -863,6 +862,14 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //	NO_FABRIC, and for an event whose limits are fabric-sensitive
 //	#readAllowedEvents skips a record whose payload.fabricIndex differs; the
 //	file has no auth-mode exception.
+//
+// (c) Fabric filter: a record of an event that is not fabric-sensitive but
+//
+//	belongs to a fabric goes to every fabric, and on a fabric-filtered
+//	request (auth.Subject.FabricFiltered) to its own alone; one of no fabric
+//	goes to every reader. Mirrors :353-364 of the same function. The model has
+//	no such event; one of a host's own cluster can be one
+//	([contract.FabricEvent]).
 func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events []EventReport) []EventReport {
 	aclBypass := auth.Subject.IsPASE()
 	if !aclBypass && auth.Checker == nil {
@@ -876,8 +883,13 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive && !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
-			continue // fabric-sensitive record of another fabric, or of none — omit
+		own := ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric)
+		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
+			if !own {
+				continue // of another fabric, or of none — omit
+			}
+		} else if auth.Subject.FabricFiltered && ev.HasFabric && !own {
+			continue // of another fabric — omit
 		}
 		out = append(out, ev)
 	}

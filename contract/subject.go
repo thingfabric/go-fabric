@@ -57,7 +57,8 @@ type Subject struct {
 	// not this node's to answer.
 	LocalNodeID datatype.NodeID
 	// FabricFiltered is the request's FabricFiltered flag: a fabric-scoped
-	// list is read down to Fabric's entries.
+	// list is read down to Fabric's entries, and an event of another fabric is
+	// left out ([FabricEvent]).
 	FabricFiltered bool
 	// Timed reports that the request runs inside a valid timed interaction:
 	// a TimedRequest preceded it on the exchange and its window has not
