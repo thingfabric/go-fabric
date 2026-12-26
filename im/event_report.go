@@ -147,7 +147,7 @@ type EventReport struct {
 	Status    StatusIB
 	IsStatus  bool
 
-	// Fabric is the fabric the event belongs to, while HasFabric
+	// Fabric is the fabric the event states, while HasFabric
 	// ([EventRecord].Fabric). It decides who is told and is not encoded; a
 	// received report leaves it unset, its payload names the fabric.
 	Fabric    datatype.FabricIndex

@@ -42,10 +42,10 @@ type EventRecord struct {
 	// payloads vary per (cluster, event) pair and cannot be expressed in
 	// a single Go type without fragmenting the interface.
 	Payload any
-	// Fabric is the fabric the event belongs to, while HasFabric: the node
-	// sets both where the event is emitted ([contract.FabricEvent]). A
-	// record of a fabric-sensitive event without it is disclosed to nobody
-	// ([AuthorizeEventReports]).
+	// Fabric is the fabric the event states, while HasFabric; 0 is a statement
+	// too, of no fabric. The node sets both where the event is emitted
+	// ([contract.FabricEvent]). A record of a fabric-sensitive event without
+	// a fabric, or of fabric 0, is disclosed to nobody ([AuthorizeEventReports]).
 	Fabric    datatype.FabricIndex
 	HasFabric bool
 }

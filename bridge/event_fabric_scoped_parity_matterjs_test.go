@@ -29,21 +29,32 @@ func (e hostFabricEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 	_ = enc.EndContainer()
 }
 
+// hostPlainEvent is the payload of an event of the same cluster that states no
+// fabric.
+type hostPlainEvent struct{}
+
+// EncodeTLV implements the payload's wire form: an empty structure.
+func (hostPlainEvent) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
+	enc.StartStruct(tag)
+	_ = enc.EndContainer()
+}
+
 // TestFabricFilteredEventsParity: the request's FabricFiltered flag reaches the
 // events of a Read, of a Subscribe's priming report and of the reports after
-// it: a fabric's record of an event that is not fabric-sensitive is left out for
-// a session of another fabric, here of none, when the request is filtered, and
-// only then (packages/protocol/src/action/server/EventReadResponse.ts:353-364 at
-// 2fc8945be).
+// it: a record that states another fabric than the reader's, 0 included, is left
+// out when the request is filtered, and only then; one that states none goes to
+// every reader (packages/protocol/src/action/server/EventReadResponse.ts:353-364
+// at 2fc8945be). The reader is a session without a fabric and, for the reports
+// after, one of fabric 2 too.
 func TestFabricFilteredEventsParity(t *testing.T) {
 	t.Parallel()
 	const hostCluster datatype.ClusterID = 0xFFF1FC77
 	paths := []im.ConcreteEventPath{{Endpoint: 0, Cluster: hostCluster, HasEndpoint: true, HasCluster: true}}
 	attrs := []im.ConcreteAttributePath{onTimePath()}
 	for _, filtered := range []bool{true, false} {
-		want := 2 // the fabric's and the one of no fabric
+		want := 3
 		if filtered {
-			want = 1
+			want = 2 // the one that states fabric 0 and the one that states none
 		}
 		rig := func(t *testing.T) (*Bridge, *imPeer) {
 			t.Helper()
@@ -54,6 +65,7 @@ func TestFabricFilteredEventsParity(t *testing.T) {
 			})
 			b.EmitEvent(context.Background(), 0, hostCluster, 1, hostFabricEvent{2}, contract.EventPriorityInfo)
 			b.EmitEvent(context.Background(), 0, hostCluster, 1, hostFabricEvent{0}, contract.EventPriorityInfo)
+			b.EmitEvent(context.Background(), 0, hostCluster, 1, hostPlainEvent{}, contract.EventPriorityInfo)
 			return b, newIMPeer(t, b, nw)
 		}
 		report := func(t *testing.T, p *imPeer) int {
@@ -106,9 +118,17 @@ func TestFabricFilteredEventsParity(t *testing.T) {
 				for _, rec := range records {
 					events = append(events, rec.Report())
 				}
-				target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE, FabricFiltered: filtered}}
-				if got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, events); len(got) != want {
-					t.Errorf("filtered %v: %d of %d events, want %d", filtered, len(got), len(events), want)
+				for _, fabric := range []datatype.FabricIndex{0, 2} { // each states one record's fabric
+					target := subTarget{subject: contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: fabric, FabricFiltered: filtered}}
+					got := b.authorizedEventReports(context.Background(), b.Dispatcher(), target, events)
+					if len(got) != want {
+						t.Errorf("filtered %v, fabric %d: %d of %d events, want %d", filtered, fabric, len(got), len(events), want)
+					}
+					for _, ev := range got {
+						if e, states := ev.Data.Value.(contract.FabricEvent); filtered && states && e.EventFabric() != fabric {
+							t.Errorf("fabric %d is told the event of fabric %d", fabric, e.EventFabric())
+						}
+					}
 				}
 			})
 		})

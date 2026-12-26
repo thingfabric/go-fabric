@@ -865,9 +865,10 @@ func (a EventReadAuthorizer) allowsAt(ctx context.Context, endpoint datatype.End
 //
 // (c) Fabric filter: a record of an event that is not fabric-sensitive but
 //
-//	belongs to a fabric goes to every fabric, and on a fabric-filtered
-//	request (auth.Subject.FabricFiltered) to its own alone; one of no fabric
-//	goes to every reader. Mirrors #readAllowedEvents
+//	states a fabric goes to every fabric, and on a fabric-filtered
+//	request (auth.Subject.FabricFiltered) only to a reader whose accessing
+//	fabric is the stated one: one that states 0 goes to a session without a
+//	fabric alone. One that states none goes to every reader. Mirrors #readAllowedEvents
 //	(packages/protocol/src/action/server/EventReadResponse.ts:335-364 at
 //	2fc8945be). The model has no such event; one of a host's own cluster can
 //	be one ([contract.FabricEvent]).
@@ -884,13 +885,12 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		own := ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric)
 		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
-			if !own {
+			if !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
 				continue // of another fabric, or of none — omit
 			}
-		} else if auth.Subject.FabricFiltered && ev.HasFabric && !own {
-			continue // of another fabric — omit
+		} else if auth.Subject.FabricFiltered && ev.HasFabric && ev.Fabric != auth.Subject.Fabric {
+			continue // it states another fabric, or 0 to a reader that has one — omit
 		}
 		out = append(out, ev)
 	}

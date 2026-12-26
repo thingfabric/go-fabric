@@ -206,8 +206,7 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		Payload:  data,
 	}
 	if e, ok := data.(contract.FabricEvent); ok && !nilPointer(data) {
-		rec.Fabric = e.EventFabric()
-		rec.HasFabric = rec.Fabric != datatype.NoFabric
+		rec.Fabric, rec.HasFabric = e.EventFabric(), true
 	}
 	// Append and fan-out as one step: subscriptions see numbers in
 	// ascending order, so a report never skips an event that lost the
