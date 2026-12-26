@@ -29,18 +29,39 @@ func (b brokenCRLStore) Delete(context.Context, dcl.CRLNamespace, string) error 
 
 func (b brokenCRLStore) Keys(context.Context, dcl.CRLNamespace) ([]string, error) { return nil, b.err }
 
+// readOnlyCRLStore fails every write.
+type readOnlyCRLStore struct {
+	dcl.MemoryCRLStore
+
+	err error
+}
+
+func (r *readOnlyCRLStore) Set(context.Context, dcl.CRLNamespace, string, []byte) error { return r.err }
+
 // TestCRLStoreFailureChangesNoAnswer: with a store that fails the lookup
 // answers from its downloads, and each failure is logged.
 func TestCRLStoreFailureChangesNoAnswer(t *testing.T) {
 	t.Parallel()
-	d := newDclCrlDates(t)
-	d.opts.CRLStore = brokenCRLStore{errors.New("disk on fire")}
-	d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
-	d.want(t, true)
-	for _, name := range []string{"dcl.revocation.unused_kept", "dcl.revocation.stored_unreadable", "dcl.revocation.store_failed"} {
-		if !d.log.hasMessage(name) {
-			t.Errorf("no line %s", name)
-		}
+	failure := errors.New("disk on fire")
+	for name, tc := range map[string]struct {
+		store dcl.CRLStore
+		lines []string
+	}{
+		"every call": {brokenCRLStore{failure}, []string{"dcl.revocation.unused_kept", "dcl.revocation.stored_unreadable"}},
+		"writes":     {&readOnlyCRLStore{err: failure}, []string{"dcl.revocation.store_failed"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			d.opts.CRLStore = tc.store
+			d.serve(t, d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial))
+			d.want(t, true)
+			for _, line := range tc.lines {
+				if !d.log.hasMessage(line) {
+					t.Errorf("no line %s", line)
+				}
+			}
+		})
 	}
 }
 
@@ -145,34 +166,50 @@ type countingCRLStore struct {
 	calls atomic.Int64
 }
 
+func (c *countingCRLStore) Get(ctx context.Context, ns dcl.CRLNamespace, key string) ([]byte, error) {
+	c.calls.Add(1)
+	return c.MemoryCRLStore.Get(ctx, ns, key)
+}
+
 func (c *countingCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key string, value []byte) error {
 	c.calls.Add(1)
 	return c.MemoryCRLStore.Set(ctx, ns, key, value)
 }
 
 // TestCRLStoreAfterClose: a lookup that was running when the store closed
-// writes nothing after Close returned.
+// asks the store nothing after Close returned, wherever it was.
 func TestCRLStoreAfterClose(t *testing.T) {
 	t.Parallel()
-	d := newDclCrlDates(t)
-	store := &countingCRLStore{}
-	d.opts.CRLStore = store
-	point := d.point(t, dclCrlOptions{}, dclCrlRevokedSerial)
-	d.serve(t, point)
-	asked, answer := make(chan struct{}), make(chan struct{})
-	d.f.route("/0.crl", func(w http.ResponseWriter, _ *http.Request) {
-		close(asked)
-		<-answer
-		_, _ = w.Write(point.crl)
-	})
-	var wg sync.WaitGroup
-	wg.Go(func() { _, _ = d.s.IsRevoked(t.Context(), d.paa.skid, []byte{1}, nil) })
-	<-asked
-	d.s.Close()
-	close(answer)
-	wg.Wait()
-	if n := store.calls.Load(); n != 0 {
-		t.Fatalf("%d writes after Close", n)
+	for name, held := range map[string]func(d *dclCrlDates) string{
+		"before the stored CRLs are read": (*dclCrlDates).pointsPath,
+		"before the CRLs are stored":      func(*dclCrlDates) string { return "/0.crl" },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d := newDclCrlDates(t)
+			store := &countingCRLStore{}
+			d.opts.CRLStore = store
+			d.serve(t, d.point(t, dclCrlOptions{}, dclCrlRevokedSerial))
+			asked, answer := make(chan struct{}), make(chan struct{})
+			d.f.mu.Lock()
+			serve := d.f.routes[held(d)]
+			d.f.mu.Unlock()
+			d.f.route(held(d), func(w http.ResponseWriter, r *http.Request) {
+				close(asked)
+				<-answer
+				serve(w, r)
+			})
+			var wg sync.WaitGroup
+			wg.Go(func() { _, _ = d.s.IsRevoked(t.Context(), d.paa.skid, []byte{1}, nil) })
+			<-asked
+			d.s.Close()
+			before := store.calls.Load()
+			close(answer)
+			wg.Wait()
+			if n := store.calls.Load() - before; n != 0 {
+				t.Fatalf("%d calls after Close", n)
+			}
+		})
 	}
 }
 

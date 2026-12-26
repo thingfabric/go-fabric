@@ -115,6 +115,8 @@ type cachedLookup struct {
 	loadedAt time.Time
 }
 
+// inflightLookup is a lookup that runs; lookup and err are its result once done
+// is closed.
 type inflightLookup struct {
 	done   chan struct{}
 	lookup revocationLookup
@@ -199,29 +201,42 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 		c.mu.Unlock()
 		return v.lookup, nil
 	}
-	call, ok := c.inflight[akid]
-	if !ok {
-		call = &inflightLookup{done: make(chan struct{})}
-		c.inflight[akid] = call
+	if call, ok := c.inflight[akid]; ok {
 		c.mu.Unlock()
-		call.lookup, call.err = c.fetch(ctx, akid)
+		// The lookup has a bound of its own. One of the waiter's would end
+		// close behind it, and answer in its place when it takes a moment more.
+		<-call.done
+		return call.lookup, call.err
+	}
+	call := &inflightLookup{done: make(chan struct{}), err: errLookupAborted}
+	c.inflight[akid] = call
+	c.mu.Unlock()
+	c.lookUp(ctx, akid, call)
+	// Storing is no part of the answer: who waited has it already.
+	c.records.write(ctx, akid)
+	return call.lookup, call.err
+}
+
+// errLookupAborted is the result of a lookup that did not return.
+var errLookupAborted = errors.New("dcl: the revocation lookup was aborted")
+
+// lookUp makes the lookup call of akid and hands it to those who wait for it.
+// It is shared, so it does not end with the caller that began it, only at
+// revocationLookupTimeout.
+func (c *revocationCache) lookUp(ctx context.Context, akid string, call *inflightLookup) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
+	defer cancel()
+	defer func() {
 		c.mu.Lock()
+		defer c.mu.Unlock()
 		delete(c.inflight, akid)
 		if call.err == nil {
 			c.values[akid] = &cachedLookup{lookup: call.lookup, loadedAt: c.clock.Now()}
 			c.last[akid] = call.lookup
 		}
 		close(call.done)
-		c.mu.Unlock()
-		return call.lookup, call.err
-	}
-	c.mu.Unlock()
-	select {
-	case <-call.done:
-		return call.lookup, call.err
-	case <-ctx.Done():
-		return revocationLookup{}, ctx.Err()
-	}
+	}()
+	call.lookup, call.err = c.fetch(ctx, akid)
 }
 
 // forget drops what is remembered and stored of the issuer akid with its
@@ -258,11 +273,11 @@ func (c *revocationCache) delete(akid string) {
 	c.mu.Unlock()
 }
 
-func (c *revocationCache) close() {
+func (c *revocationCache) close(ctx context.Context) {
 	c.mu.Lock()
 	c.values = map[string]*cachedLookup{}
 	c.mu.Unlock()
-	c.records.close()
+	c.records.close(ctx)
 }
 
 // IsRevoked implements attestation.PAAStore — isRevoked
@@ -303,9 +318,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 	c.mu.Lock()
 	c.lookedUp[id] = c.clock.Now().UnixMilli()
 	c.mu.Unlock()
-	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revocationLookupTimeout)
-	defer cancel()
-	lookup, err := c.current(lctx, id)
+	lookup, err := c.current(ctx, id)
 	if cerr := ctx.Err(); cerr != nil {
 		return false, cerr
 	}
@@ -322,7 +335,7 @@ func (c *revocationCache) revoked(ctx context.Context, akid, serial, issuer []by
 
 // fetch is #fetchAndValidateRevocation (DclCertificateService.ts:1664-1753 at
 // 2fc8945be): the issuer's CRL distribution points, each processed, and the
-// CRLs in use stored. NOT_FOUND is no CRL (cached); a transient failure that
+// CRLs in use kept for the records to write. NOT_FOUND is no CRL (cached); a transient failure that
 // left nothing usable is an error (not cached). A point whose stored CRL stands
 // in for its download did not fail.
 func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLookup, error) {
@@ -332,7 +345,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 	if err != nil {
 		if dcl.IsNotFound(err) {
 			c.log.DebugContext(ctx, "dcl.revocation.none", slog.String("akid", akid))
-			c.records.remove(ctx, akid)
+			c.records.keep(akid, nil)
 			return empty, nil
 		}
 		c.log.WarnContext(ctx, "dcl.revocation.lookup_failed", slog.String("akid", akid), slog.Any("err", err),
@@ -347,12 +360,12 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 		}
 	}
 	if len(crlPoints) == 0 {
-		c.records.remove(ctx, akid)
+		c.records.keep(akid, nil)
 		return empty, nil
 	}
 	listed := crlPoints
 	crlPoints, perVID, cut := c.boundPoints(akid, listed)
-	stored := c.records.load(ctx, akid)
+	stored, _ := c.records.load(ctx, akid)
 	results := c.processPoints(ctx, crlPoints, perVID, stored)
 	var lookup revocationLookup
 	inUse := storedCRLs{}
@@ -384,7 +397,7 @@ func (c *revocationCache) fetch(ctx context.Context, akid string) (revocationLoo
 			inUse[url] = der
 		}
 	}
-	c.records.save(ctx, akid, inUse)
+	c.records.keep(akid, inUse)
 	if len(lookup.entries) == 0 && transient > 0 {
 		return revocationLookup{}, dclErrorf("No CRL of AKID %s could be downloaded", akid)
 	}

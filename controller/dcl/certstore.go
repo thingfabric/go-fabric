@@ -269,7 +269,8 @@ func (s *CertificateStore) scheduleUpdate() {
 // Close stops the periodic update, cancels a running update — a caller's
 // too, which ends with [ErrStoreClosed] — and waits for it to return, as close
 // (DclCertificateService.ts:1119-1129) waits for #fetchPromise. A lookup that
-// still runs stores no CRL once Close returned.
+// still runs asks nothing of the CRLStore once Close returned; a call the
+// CRLStore does not return from holds Close for 3 seconds at most.
 func (s *CertificateStore) Close() {
 	s.end()
 	s.mu.Lock()
@@ -278,8 +279,9 @@ func (s *CertificateStore) Close() {
 		s.timer = nil
 	}
 	s.mu.Unlock()
-	_ = s.awaitUpdate(context.Background())
-	s.revocations.close()
+	ctx := context.Background()
+	_ = s.awaitUpdate(ctx)
+	s.revocations.close(ctx)
 }
 
 func (s *CertificateStore) isClosed() bool { return s.life.Err() != nil }

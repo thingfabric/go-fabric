@@ -44,9 +44,16 @@ const (
 //
 // The CertificateStore calls from several goroutines: Get at any time, Set,
 // Delete and Keys one after another. It calls while a certificate is checked,
-// for at most a few seconds, after which ctx ends. An error is logged and
-// changes no answer; the lookup goes on as if nothing were stored. After
-// CertificateStore.Close returned it calls no more.
+// and an error is logged and changes no answer; the lookup goes on as if nothing
+// were stored.
+//
+// A store owes an answer within 3 seconds, after which ctx ends. One that does
+// not return then, because it does not watch ctx or waits on a device that is
+// gone, is left behind: the check, the update or the Close goes on without it.
+// Until such a call returns nothing else is changed, so that a late write
+// overtakes no newer one, and what a check accepts meanwhile is stored with a
+// later lookup of its issuer. After CertificateStore.Close returned nothing more
+// is called.
 type CRLStore interface {
 	// Get returns the value under key; nil and no error when there is none.
 	Get(ctx context.Context, ns CRLNamespace, key string) ([]byte, error)

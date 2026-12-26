@@ -234,11 +234,37 @@ func newFakeDCL(t *testing.T) *fakeDCL {
 	return f
 }
 
+// newMemoryDCL is newFakeDCL without a socket, for a synctest bubble: a request
+// is answered in the goroutine that makes it.
+func newMemoryDCL(t *testing.T) *fakeDCL {
+	t.Helper()
+	return &fakeDCL{t: t, hits: map[string]int{}, routes: map[string]func(http.ResponseWriter, *http.Request){}, failPath: map[string]int{}}
+}
+
+// RoundTrip implements http.RoundTripper for newMemoryDCL. A request whose
+// context ended has no answer.
+func (f *fakeDCL) RoundTrip(r *http.Request) (*http.Response, error) {
+	w := httptest.NewRecorder()
+	f.serve(w, r)
+	if err := r.Context().Err(); err != nil {
+		return nil, err
+	}
+	return w.Result(), nil
+}
+
 func (f *fakeDCL) client() *dcl.Client {
+	if f.srv == nil {
+		return &dcl.Client{BaseURL: f.url(""), HTTPClient: &http.Client{Transport: f}}
+	}
 	return &dcl.Client{BaseURL: f.srv.URL, HTTPClient: f.srv.Client()}
 }
 
-func (f *fakeDCL) url(path string) string { return f.srv.URL + path }
+func (f *fakeDCL) url(path string) string {
+	if f.srv == nil {
+		return "https://ledger.test" + path
+	}
+	return f.srv.URL + path
+}
 
 func (f *fakeDCL) hit(path string) int {
 	f.mu.Lock()

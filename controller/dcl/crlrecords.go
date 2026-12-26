@@ -7,8 +7,11 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"strconv"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -26,6 +29,13 @@ const crlRetention = 180 * 24 * time.Hour
 // costs writes.
 const crlLookupPrecision = 24 * time.Hour
 
+// maxCRLReads bounds the reads the store works on at once: one that never
+// returns keeps its goroutine, and further checks do not add to them.
+const maxCRLReads = 4
+
+// errCRLRecordsClosed is the end of a use of the records after close.
+var errCRLRecordsClosed = errors.New("dcl: the CRL records are closed")
+
 // storedCRLs are the CRLs in use for one issuer, by the URL of their
 // distribution point.
 type storedCRLs map[string][]byte
@@ -33,97 +43,232 @@ type storedCRLs map[string][]byte
 // crlRecords is what a revocation cache keeps in its [dcl.CRLStore]: under an
 // issuer's authority key identifier its CRLs, as a JSON object of URL and
 // base64 DER, and the time it was last asked about, as Unix milliseconds in
-// decimal. A store that fails is logged and costs what it would have given.
+// decimal. A store that fails is logged and costs what it would have given; one
+// that does not return within revocationTimeout is given up, and what waits for
+// it goes on without it.
 type crlRecords struct {
-	store dcl.CRLStore
+	store openCRLStore
 	clock clock.Clock
 	log   *slog.Logger
 	// changing is a slot of one, held while the records change, so that what
 	// one change read no other replaces before it wrote (#changeStoredCrls,
 	// DclCertificateService.ts:1980-1988 at 2fc8945be).
 	changing chan struct{}
-	// closed is guarded by the slot: a store that closed changes nothing.
-	closed bool
+	// reading holds a slot for each read of a check, so that close can wait for
+	// them.
+	reading chan struct{}
+
+	// mu guards pending.
+	mu sync.Mutex
+	// pending is what is still to be stored of each issuer: a lookup answers
+	// before its CRLs are stored, and the next one reads them here.
+	pending map[string]*pendingCRLs
+}
+
+// pendingCRLs are the CRLs to store for an issuer; none deletes its records.
+type pendingCRLs struct{ crls storedCRLs }
+
+// openCRLStore is a store that is asked nothing after closed is set, nor on
+// behalf of a context that ended: a use that was given up ends at its next call.
+type openCRLStore struct {
+	store  dcl.CRLStore
+	closed *atomic.Bool
+}
+
+func (s openCRLStore) usable(ctx context.Context) error {
+	if s.closed.Load() {
+		return errCRLRecordsClosed
+	}
+	return ctx.Err()
+}
+
+func (s openCRLStore) get(ctx context.Context, ns dcl.CRLNamespace, key string) ([]byte, error) {
+	if err := s.usable(ctx); err != nil {
+		return nil, err
+	}
+	return s.store.Get(ctx, ns, key)
+}
+
+func (s openCRLStore) set(ctx context.Context, ns dcl.CRLNamespace, key string, value []byte) error {
+	if err := s.usable(ctx); err != nil {
+		return err
+	}
+	return s.store.Set(ctx, ns, key, value)
+}
+
+func (s openCRLStore) remove(ctx context.Context, ns dcl.CRLNamespace, key string) error {
+	if err := s.usable(ctx); err != nil {
+		return err
+	}
+	return s.store.Delete(ctx, ns, key)
+}
+
+func (s openCRLStore) keys(ctx context.Context, ns dcl.CRLNamespace) ([]string, error) {
+	if err := s.usable(ctx); err != nil {
+		return nil, err
+	}
+	return s.store.Keys(ctx, ns)
 }
 
 func newCRLRecords(store dcl.CRLStore, clk clock.Clock, log *slog.Logger) *crlRecords {
 	if store == nil {
 		store = &dcl.MemoryCRLStore{}
 	}
-	return &crlRecords{store: store, clock: clk, log: log, changing: make(chan struct{}, 1)}
+	return &crlRecords{
+		store: openCRLStore{store, &atomic.Bool{}}, clock: clk, log: log, pending: map[string]*pendingCRLs{},
+		changing: make(chan struct{}, 1), reading: make(chan struct{}, maxCRLReads),
+	}
 }
 
-// bounded is ctx for one use of the records on behalf of a check: a store
-// that hangs holds a check no longer than a request does, and one that answers
-// still keeps the CRLs of a lookup whose own time is up.
-func (r *crlRecords) bounded(ctx context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(context.WithoutCancel(ctx), revocationTimeout)
+// use runs do in one of slots and waits for it, at most until ctx ends. A do
+// that a store holds longer is given up: it keeps its slot until it returns, so
+// that no change overtakes one that may still be written, and what it leaves
+// behind is not to be read.
+func (r *crlRecords) use(ctx context.Context, slots chan struct{}, do func() error) error {
+	select {
+	case slots <- struct{}{}:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	done := make(chan error, 1)
+	go func() {
+		defer func() { <-slots }()
+		done <- do()
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // load is #loadStoredCrls (DclCertificateService.ts:1912-1919 at 2fc8945be):
-// the CRLs stored for akid, none when they cannot be read.
-func (r *crlRecords) load(ctx context.Context, akid string) storedCRLs {
-	ctx, cancel := r.bounded(ctx)
+// the CRLs stored for akid, those still to be stored included; none for a
+// record that does not parse. ok is false when the store did not answer, and
+// what it holds is then unknown. ctx is the lookup's, which load does not
+// outlast.
+func (r *crlRecords) load(ctx context.Context, akid string) (_ storedCRLs, ok bool) {
+	if p := r.awaiting(akid); p != nil {
+		return p.crls, true
+	}
+	ctx, cancel := clock.WithTimeout(ctx, r.clock, revocationTimeout)
 	defer cancel()
-	b, err := r.store.Get(ctx, dcl.CRLRecords, akid)
-	if err == nil && len(b) == 0 {
-		return nil
+	var b []byte
+	err := r.use(ctx, r.reading, func() (err error) {
+		b, err = r.store.get(ctx, dcl.CRLRecords, akid)
+		return err
+	})
+	switch {
+	case errors.Is(err, errCRLRecordsClosed):
+		return nil, false
+	case err != nil:
+		r.unreadable(ctx, akid, err)
+		return nil, false
+	case len(b) == 0:
+		return nil, true
 	}
 	var crls storedCRLs
-	if err == nil {
-		err = json.Unmarshal(b, &crls)
+	if err := json.Unmarshal(b, &crls); err != nil {
+		r.unreadable(ctx, akid, err)
+		return nil, true
 	}
-	if err != nil {
-		r.log.WarnContext(ctx, "dcl.revocation.stored_unreadable", slog.String("akid", akid), slog.Any("err", err),
-			slog.String("message", "What is stored for AKID "+akid+" cannot be read; its CRLs are not used"))
-		return nil
-	}
-	return crls
+	return crls, true
 }
 
-// save is #storeCrls (DclCertificateService.ts:1925-1945 at 2fc8945be): crls
-// in place of what is stored for akid, written only when it differs, and the
-// time of the lookup that gave them; without any CRL both records go.
-func (r *crlRecords) save(ctx context.Context, akid string, crls storedCRLs) {
-	ctx, cancel := r.bounded(ctx)
-	defer cancel()
-	err := r.change(ctx, func() error {
-		if len(crls) == 0 {
-			return r.drop(ctx, akid)
+func (r *crlRecords) unreadable(ctx context.Context, akid string, err error) {
+	r.log.WarnContext(ctx, "dcl.revocation.stored_unreadable", slog.String("akid", akid), slog.Any("err", err),
+		slog.String("message", "What is stored for AKID "+akid+" cannot be read; its CRLs are not used"))
+}
+
+// keep makes crls what is stored for akid, at the next write; without any CRL
+// both records go. It asks nothing of the store.
+func (r *crlRecords) keep(akid string, crls storedCRLs) {
+	r.mu.Lock()
+	r.pending[akid] = &pendingCRLs{crls}
+	r.mu.Unlock()
+}
+
+// awaiting is what is still to be stored for akid, or nil.
+func (r *crlRecords) awaiting(akid string) *pendingCRLs {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.pending[akid]
+}
+
+// settled ends the wait of p, unless newer CRLs took its place.
+func (r *crlRecords) settled(akid string, p *pendingCRLs) {
+	r.mu.Lock()
+	if r.pending[akid] == p {
+		delete(r.pending, akid)
+	}
+	r.mu.Unlock()
+}
+
+// write is #storeCrls (DclCertificateService.ts:1925-1945 at 2fc8945be) for
+// what keep left for akid, if anything: the newest, whichever call gets the
+// turn. Its time is its own and not the lookup's, so the CRLs of a lookup whose
+// time is up are stored too. What a store that fails refuses is not tried
+// again; what found no time, here or behind another change, waits for the next
+// write.
+func (r *crlRecords) write(ctx context.Context, akid string) {
+	if r.awaiting(akid) == nil {
+		return
+	}
+	err := r.change(context.WithoutCancel(ctx), func(ctx context.Context) error {
+		p := r.awaiting(akid)
+		if p == nil {
+			return nil
 		}
-		// The time first: CRLs without one count as unused.
-		if err := r.saveLookupTime(ctx, akid, r.clock.Now().UnixMilli()); err != nil {
-			return err
+		err := r.replace(ctx, akid, p.crls)
+		if err == nil || ctx.Err() == nil {
+			r.settled(akid, p)
 		}
-		value, err := json.Marshal(crls)
-		if err != nil {
-			return err
-		}
-		stored, err := r.store.Get(ctx, dcl.CRLRecords, akid)
-		if err != nil || bytes.Equal(stored, value) {
-			return err
-		}
-		return r.store.Set(ctx, dcl.CRLRecords, akid, value)
+		return err
 	})
-	if err != nil {
+	if err != nil && !errors.Is(err, errCRLRecordsClosed) {
 		r.log.WarnContext(ctx, "dcl.revocation.store_failed", slog.String("akid", akid), slog.Any("err", err),
 			slog.String("message", "The CRLs of AKID "+akid+" are not stored"))
 	}
 }
 
+// replace puts crls in place of what is stored for akid, written only when it
+// differs, with the time of the lookup that gave them.
+func (r *crlRecords) replace(ctx context.Context, akid string, crls storedCRLs) error {
+	if len(crls) == 0 {
+		return r.drop(ctx, akid)
+	}
+	// The time first: CRLs without one count as unused.
+	if err := r.saveLookupTime(ctx, akid, r.clock.Now().UnixMilli()); err != nil {
+		return err
+	}
+	value, err := json.Marshal(crls)
+	if err != nil {
+		return err
+	}
+	stored, err := r.store.get(ctx, dcl.CRLRecords, akid)
+	if err != nil || bytes.Equal(stored, value) {
+		return err
+	}
+	return r.store.set(ctx, dcl.CRLRecords, akid, value)
+}
+
 // remove drops what is stored for akid, with its certificate
 // (DclCertificateService.ts:917-924 at 2fc8945be).
-func (r *crlRecords) remove(ctx context.Context, akid string) { r.save(ctx, akid, nil) }
+func (r *crlRecords) remove(ctx context.Context, akid string) {
+	r.keep(akid, nil)
+	r.write(ctx, akid)
+}
 
 // removeUnused is the storage half of #removeUnusedCrls
 // (DclCertificateService.ts:1951-1974 at 2fc8945be): the records of every
 // issuer last asked about before oldest go; lookedUp holds the times of this
 // process, which a check answered from the cache does not store.
 func (r *crlRecords) removeUnused(ctx context.Context, lookedUp map[string]int64, oldest int64) {
-	err := r.change(ctx, func() error {
-		issuers := map[string]struct{}{}
+	issuers := map[string]struct{}{}
+	err := r.change(ctx, func(ctx context.Context) error {
 		for _, ns := range []dcl.CRLNamespace{dcl.CRLRecords, dcl.CRLLookupRecords} {
-			keys, err := r.store.Keys(ctx, ns)
+			keys, err := r.store.keys(ctx, ns)
 			if err != nil {
 				return err
 			}
@@ -131,54 +276,63 @@ func (r *crlRecords) removeUnused(ctx context.Context, lookedUp map[string]int64
 				issuers[akid] = struct{}{}
 			}
 		}
-		for akid := range issuers {
-			stored, err := r.lookupTime(ctx, akid)
-			if err != nil {
-				return err
-			}
-			if last := max(stored, lookedUp[akid]); last >= oldest {
-				err = r.saveLookupTime(ctx, akid, last)
-			} else {
-				err = r.drop(ctx, akid)
-			}
-			if err != nil {
-				return err
-			}
-		}
 		return nil
 	})
-	if err != nil && ctx.Err() == nil {
+	if err == nil {
+		for akid := range issuers {
+			if err = r.change(ctx, func(ctx context.Context) error { return r.removeIfUnused(ctx, akid, lookedUp[akid], oldest) }); err != nil {
+				break
+			}
+		}
+	}
+	if err != nil && ctx.Err() == nil && !errors.Is(err, errCRLRecordsClosed) {
 		r.log.WarnContext(ctx, "dcl.revocation.unused_kept", slog.Any("err", err),
 			slog.String("message", "The stored CRLs nobody asks for cannot be removed"))
 	}
 }
 
-// close waits for a change that runs and lets none run after it.
-func (r *crlRecords) close() {
-	r.changing <- struct{}{}
-	r.closed = true
-	<-r.changing
+// removeIfUnused drops the records of akid when neither the stored time of its
+// last lookup nor lookedUp reaches oldest, and stores the later one otherwise.
+func (r *crlRecords) removeIfUnused(ctx context.Context, akid string, lookedUp, oldest int64) error {
+	stored, err := r.lookupTime(ctx, akid)
+	if err != nil {
+		return err
+	}
+	if last := max(stored, lookedUp); last >= oldest {
+		return r.saveLookupTime(ctx, akid, last)
+	}
+	return r.drop(ctx, akid)
 }
 
-// change runs do in the slot, unless ctx ends first; after close it runs
-// nothing.
-func (r *crlRecords) change(ctx context.Context, do func() error) error {
-	select {
-	case r.changing <- struct{}{}:
-	case <-ctx.Done():
-		return ctx.Err()
+// close waits for the uses that run, at most revocationTimeout, and lets the
+// store be asked nothing after it. A call the store does not return from is
+// left behind.
+func (r *crlRecords) close(ctx context.Context) {
+	ctx, cancel := clock.WithTimeout(ctx, r.clock, revocationTimeout)
+	defer cancel()
+	for _, slots := range []chan struct{}{r.changing, r.reading} {
+		for range cap(slots) {
+			select {
+			case slots <- struct{}{}:
+				defer func() { <-slots }()
+			case <-ctx.Done():
+			}
+		}
 	}
-	defer func() { <-r.changing }()
-	if r.closed {
-		return nil
-	}
-	return do()
+	r.store.closed.Store(true)
+}
+
+// change runs do in the slot of the changes, for at most revocationTimeout.
+func (r *crlRecords) change(ctx context.Context, do func(ctx context.Context) error) error {
+	ctx, cancel := clock.WithTimeout(ctx, r.clock, revocationTimeout)
+	defer cancel()
+	return r.use(ctx, r.changing, func() error { return do(ctx) })
 }
 
 // lookupTime is the stored time of the last lookup of akid; 0 for none, or for
 // one that does not read.
 func (r *crlRecords) lookupTime(ctx context.Context, akid string) (int64, error) {
-	b, err := r.store.Get(ctx, dcl.CRLLookupRecords, akid)
+	b, err := r.store.get(ctx, dcl.CRLLookupRecords, akid)
 	if err != nil {
 		return 0, err
 	}
@@ -196,21 +350,21 @@ func (r *crlRecords) saveLookupTime(ctx context.Context, akid string, at int64) 
 	if err != nil || at-stored < crlLookupPrecision.Milliseconds() {
 		return err
 	}
-	return r.store.Set(ctx, dcl.CRLLookupRecords, akid, strconv.AppendInt(nil, at, 10))
+	return r.store.set(ctx, dcl.CRLLookupRecords, akid, strconv.AppendInt(nil, at, 10))
 }
 
 // drop deletes the records of akid that are there (deleteIfStored,
 // DclCertificateService.ts:203-207 at 2fc8945be).
 func (r *crlRecords) drop(ctx context.Context, akid string) error {
 	for _, ns := range []dcl.CRLNamespace{dcl.CRLRecords, dcl.CRLLookupRecords} {
-		b, err := r.store.Get(ctx, ns, akid)
+		b, err := r.store.get(ctx, ns, akid)
 		if err != nil {
 			return err
 		}
 		if len(b) == 0 {
 			continue
 		}
-		if err := r.store.Delete(ctx, ns, akid); err != nil {
+		if err := r.store.remove(ctx, ns, akid); err != nil {
 			return err
 		}
 	}
