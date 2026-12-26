@@ -430,7 +430,30 @@ func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 	return nil
 }
 
-// onlyElement is the one element v writes, for a write: no string in it is cut
+// CheckRequest is [im.ErrUnencodableValue] when the fields of req are not one
+// element, or hold a character string with U+001F (IS1) or one that was read cut
+// at one, which the peer would end there. A client and a group sender run it
+// before they send the command. Mirrors matter.js's command builder, which
+// validates the fields it is given unless skipValidation is set
+// (packages/protocol/src/action/request/Invoke.ts:241-243,
+// packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be); its other
+// constraints are the device's to judge.
+func CheckRequest(req RequestPayload) error {
+	var fields Encodable = req
+	if c, ok := req.(CustomRequest); ok {
+		if c.Fields == nil {
+			return nil
+		}
+		fields = c.Fields
+	}
+	if _, err := onlyElement(fields); err != nil {
+		cluster, command := req.RequestCommand()
+		return fmt.Errorf("%w: fields of command 0x%04X/0x%02X: %w", im.ErrUnencodableValue, uint32(cluster), uint32(command), err)
+	}
+	return nil
+}
+
+// onlyElement is the one element v writes, for a write or a command: no string in it is cut
 // ([wholeStrings]), and every entry of a [List] is one element too.
 func onlyElement(v Encodable) (Node, error) {
 	if n, ok := v.(Node); ok {

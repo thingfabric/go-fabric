@@ -150,7 +150,8 @@ type Result struct {
 // request — a generated <Command>Request, or a [spec.CustomRequest] — and
 // names the cluster and the command; the path is derived from it and ep
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
-// is [ErrNoCommands].
+// is [ErrNoCommands], and one whose fields hold a character string with U+001F is
+// [im.ErrUnencodableValue] before anything is sent ([spec.CheckRequest]).
 // Mirrors matter.js ClientInteraction.#invokeSingle
 // (ClientInteraction.ts:506-672) with InteractionClientMessenger
 // .sendInvokeCommand (interaction/InteractionMessenger.ts:1275-1323) at
@@ -188,6 +189,9 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	defer func() { endClient(sp, err) }()
 	if req == nil {
 		return Result{}, ErrNoCommands
+	}
+	if err := spec.CheckRequest(req); err != nil {
+		return Result{}, err
 	}
 	cmd := CommandRequest{Endpoint: ep, Request: req}
 	path := cmd.Path()

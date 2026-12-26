@@ -34,6 +34,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `client/interaction`, `groups`: a command whose fields hold a character string with U+001F is refused with `im.ErrUnencodableValue` before anything is sent, as a write is and as matter.js's command builder does; the device would end the string there. `spec.CheckRequest` is the check.
 - `client/interaction`: a response command that comes without its CommandFields is no longer a Success when the cluster's definition has the response: the command has no answer (`ErrNoResponse`, `StatusNoCommandResponse` in a batch), as in matter.js. `controller/client` passes both on.
 - `im`: a fabric-filtered Read or Subscribe leaves out an event that belongs to another fabric (`contract.FabricEvent`) also when the event is not fabric-sensitive, as in matter.js. Only an event of a host's own cluster can be one; it was reported to every fabric.
 - `im`: a write path without its cluster or its attribute ends the write with a StatusResponse of INVALID_ACTION when its turn comes, as in matter.js, the elements before it written; the path was answered alone and the write went on. On an endpoint the node does not have, such a path is dropped.

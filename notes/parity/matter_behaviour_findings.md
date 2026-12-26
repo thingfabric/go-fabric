@@ -348,17 +348,6 @@ Cases of the six register roots (`notes/parity/matterjs_tests.md`)
 the Go tests do not cover and no `by_design.md` entry explains. Each closes
 with a port of the named case.
 
-- **A command's fields and a reported value may hold an IS1.** matter.js's
-  `TlvString.validate` refuses a character string containing Information
-  Separator 1 (0x1F) (`packages/types/src/tlv/TlvString.ts:88-91` at
-  `2fc8945be`), and its command builder runs it before it encodes
-  unless `skipValidation` is set (`requestSchema.validate`,
-  `packages/protocol/src/action/request/Invoke.ts:241-243`). A write of ours
-  refuses such a string (`spec.EncodeWritten`,
-  BD-Matter-ClientWriteRefusesIS1); `tlv.Encoder.PutUTF8` writes it into the
-  fields of an invoke and into a report, and a peer reading it cuts it
-  there. Route: refuse it in the client's invoke and decide what a host value
-  with an IS1 becomes.
 - **Defaults matter.js derives without a stated one.** matter.js's
   `DefaultValue` gives a list whose type permits no entries the empty list,
   builds a bitmap's default from its members' defaults (bit placement

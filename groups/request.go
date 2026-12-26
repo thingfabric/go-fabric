@@ -47,7 +47,8 @@ type RequestOptions struct {
 // command; the path carries no endpoint, a group path has none. A timed
 // invoke is refused ([ErrInvalidGroupOperation]), as is a nil req. The
 // InvokeRequest carries SuppressResponse: invoking on a group yields no
-// response by definition.
+// response by definition. Fields a unicast invoke refuses are refused
+// ([spec.CheckRequest]).
 // Mirrors ClientGroupInteraction.invoke (ClientGroupInteraction.ts:70-81)
 // and the InvokeRequest encoding of im.MarshalInvokeRequestTLV.
 func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts RequestOptions) error {
@@ -56,6 +57,9 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 	}
 	if opts.Timed {
 		return fmt.Errorf("%w: a group invoke cannot be timed", ErrInvalidGroupOperation)
+	}
+	if err := spec.CheckRequest(req); err != nil {
+		return fmt.Errorf("groups: %w", err)
 	}
 	cluster, command := req.RequestCommand()
 	path := im.WildcardCommandPath{Cluster: cluster, Command: command}

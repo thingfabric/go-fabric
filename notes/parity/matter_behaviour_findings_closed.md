@@ -1403,3 +1403,16 @@ Moved here from the open register; text verbatim, the closing note appended.
   `client/interaction/interaction.go:56` `StatusError`; matter.js #4750
   `ResultStatus.received` (`ResultStatus.ts:1-35`). Low.
   **Closed at 2fc8945be:** `StatusError.Received` and `Result.Received` are set for what the peer sent and clear for the NoCommandResponse this side makes, as `ResultStatus.ts:14-23` and `ClientInteraction.ts:623-634`, `:656-666`; a write status had the mark already. Pinned by `client/interaction:TestClientInteractionInvokeStatusOrigin` and `client/interaction:TestInvokeBatchOneExchange`.
+
+- **A command's fields and a reported value may hold an IS1.** matter.js's
+  `TlvString.validate` refuses a character string containing Information
+  Separator 1 (0x1F) (`packages/types/src/tlv/TlvString.ts:88-91` at
+  `2fc8945be`), and its command builder runs it before it encodes
+  unless `skipValidation` is set (`requestSchema.validate`,
+  `packages/protocol/src/action/request/Invoke.ts:241-243`). A write of ours
+  refuses such a string (`spec.EncodeWritten`,
+  BD-Matter-ClientWriteRefusesIS1); `tlv.Encoder.PutUTF8` writes it into the
+  fields of an invoke and into a report, and a peer reading it cuts it
+  there. Route: refuse it in the client's invoke and decide what a host value
+  with an IS1 becomes.
+  **Closed at 2fc8945be:** the invoke half: `spec.CheckRequest` refuses such fields in a unicast and in a group invoke before anything is sent. The report half is no gap as far as read: matter.js's encoder writes the character too (`TlvString.ts:59-64`), stated in BD-Matter-ClientWriteRefusesIS1. Pinned by `client/interaction:TestInvokeRefusesWhatWouldGoOutCut` and `groups:TestSenderInvokeRefusesAStringWithAnIS1`.

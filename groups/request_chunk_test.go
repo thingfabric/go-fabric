@@ -100,6 +100,25 @@ func TestSenderWriteRefusesAValueOfNoElement(t *testing.T) {
 	}
 }
 
+// TestSenderInvokeRefusesAStringWithAnIS1: a group command whose fields hold a
+// character string with U+001F is refused, as a unicast one.
+func TestSenderInvokeRefusesAStringWithAnIS1(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m, _, _ := senderSetup(t)
+	s, err := m.Sender(ctx, 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := spec.CustomRequest{Cluster: 0x0030, Command: 2, Fields: spec.Node{
+		El:       tlv.Element{Type: tlv.TypeStructure, IsContainer: true},
+		Children: []spec.Node{{El: tlv.Element{Tag: tlv.ContextTag(1), Type: tlv.TypeUTF8Str1, String: "a\x1F"}}},
+	}}
+	if err := s.Invoke(ctx, req, RequestOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Errorf("a string with an IS1: %v, want ErrUnencodableValue", err)
+	}
+}
+
 // TestSenderWriteLeavesOutTheFabricIndex: a group write sends no entry's
 // field 254, whole list and append alike, as a unicast write.
 func TestSenderWriteLeavesOutTheFabricIndex(t *testing.T) {

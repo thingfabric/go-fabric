@@ -93,6 +93,9 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		if cmd.Request == nil {
 			return nil, fmt.Errorf("%w: command %d has no request", ErrNoCommands, i)
 		}
+		if err := spec.CheckRequest(cmd.Request); err != nil {
+			return nil, fmt.Errorf("command %d: %w", i, err)
+		}
 		paths[i] = cmd.Path()
 	}
 	opts = opts.inferLargeMessage(paths...)
