@@ -961,15 +961,27 @@ func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, un
 }
 
 // candidatesOf goes by the exact device type; a type derived from the
-// component's is not one.
+// component's is not one. The composing endpoint comes first when it carries the
+// component itself (listsUtility). Mirrors matter.js
+// packages/model/src/logic/device-types/DeviceTypeConformance.ts:602-619 at
+// 2fc8945be.
 func (p *dtPass) candidatesOf(facts *dtResolved, comp *dtComponent) []*dtResolved {
 	var out []*dtResolved
+	if facts.listsUtility(comp) {
+		out = append(out, facts)
+	}
 	for _, ep := range facts.compositionScope() {
 		if r := p.of(ep); r.listsDeviceType(comp.deviceType.ID) {
 			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// listsUtility reports whether comp is a utility device type the endpoint lists:
+// one an endpoint may have beside its application device type (Core § 9.2.1).
+func (r *dtResolved) listsUtility(comp *dtComponent) bool {
+	return comp.deviceType.Classification == schema.DeviceClassUtility && r.listsDeviceType(comp.deviceType.ID)
 }
 
 // failuresOf: the departures of candidate from the requirements nested in
@@ -1281,12 +1293,17 @@ type dtFilling struct {
 }
 
 // fillingsOf: the component requirements of composer's device types that
-// facts' endpoint fills with at least one applying instance.
+// facts' endpoint fills with at least one applying instance; of its own device
+// types, those for a utility device type it lists.
 func (p *dtPass) fillingsOf(composer datatype.EndpointNumber, facts *dtResolved, conditions map[string]bool) []dtFilling {
 	var filled []dtFilling
 	for _, dt := range p.of(composer).deviceTypes {
 		for _, comp := range p.componentsOf(composer, dt, conditions) {
-			if !facts.listsDeviceType(comp.deviceType.ID) {
+			fills := facts.listsDeviceType(comp.deviceType.ID)
+			if composer == facts.ep {
+				fills = facts.listsUtility(comp)
+			}
+			if !fills {
 				continue
 			}
 			var insts []dtInstance
@@ -1339,14 +1356,17 @@ func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f
 }
 
 // checkComponentOf looks up from the endpoint: whichever ancestor needs it as
-// a component also says what it must have. unfilled does the comparison.
+// a component also says what it must have, and so does the endpoint itself of a
+// utility component it carries. unfilled does the comparison. Mirrors matter.js
+// packages/model/src/logic/device-types/DeviceTypeConformance.ts:932-996 at
+// 2fc8945be.
 func (p *dtPass) checkComponentOf(violations *[]DeviceTypeViolation, facts *dtResolved, collection *dtScopeConditions) {
-	if len(facts.deviceTypes) == 0 || facts.isNodeEndpoint() {
+	if len(facts.deviceTypes) == 0 {
 		return
 	}
-	for composer, ok := p.facts.parentOf(facts.ep); ok; composer, ok = p.facts.parentOf(composer) {
+	for composer, ok := facts.ep, true; ok; composer, ok = p.facts.parentOf(composer) {
 		filled := p.fillingsOf(composer, facts, collection.conditionsOf(composer))
-		if len(filled) > 0 && p.of(composer).composes(facts.ep) {
+		if len(filled) > 0 && (composer == facts.ep || p.of(composer).composes(facts.ep)) {
 			for _, f := range filled {
 				if v, bad := p.unfilled(composer, facts, f, collection); bad {
 					*violations = append(*violations, v)

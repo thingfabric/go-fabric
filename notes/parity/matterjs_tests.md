@@ -435,7 +435,7 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 | file | lines | status | Go tests or class | note |
 | --- | ---: | --- | --- | --- |
 | ConditionAssertionsTest.ts | 600 | excluded | `js-runtime-only` | Assertions over device-type conditions in matter.js's model-level device-type validation pass; the Go device layer checks its compositions in device/ and node/. |
-| DeviceTypeConformanceTest.ts | 1224 | excluded | `js-runtime-only` | matter.js's model-level device-type conformance over node facts (endpoints, clusters, features); the Go device layer checks its compositions in device/ and node/. |
+| DeviceTypeConformanceTest.ts | 1224 | excluded | `js-runtime-only` | matter.js's model-level device-type conformance over node facts (endpoints, clusters, features); the Go device layer checks its compositions in device/ and node/. The four cases of the utility component on the composing endpoint are ported all the same, over fake facts: endpoint:TestDeviceTypeUtilityComponentParityMatterJS. |
 
 ## model/test/models
 

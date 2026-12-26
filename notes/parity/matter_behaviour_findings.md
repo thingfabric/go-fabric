@@ -101,12 +101,6 @@ Device side:
   SubscriptionsServerTest "drops the stored subscription when the peer closes
   its session while the node keeps running"). Fix: terminate on every close
   except the one `Stop` performs. Read again at `16a8f6e5`: still true — `Manager.CloseSession` closes without terminating (`im/subscription/manager.go`), called for a session that went away (`node/security.go`). matter.js at the pin: `close()` is `#close(true, …)` and marks terminated, only `closeForShutdown` does not (`packages/node/src/node/server/ServerSubscription.ts:768-774`, `:800-809` at `db021da0`); the store's drop on termination (`SubscriptionsServer.ts`) was not re-read (unverified).
-- **Utility component on the composing endpoint is not a candidate.**
-  `endpoint/devicetype_conformance.go:840-848` `candidatesOf` iterates the
-  composition scope; matter.js #4745 prepends the composing endpoint when it
-  lists the utility component itself (`DeviceTypeConformance.ts:602-620`,
-  Core § 9.2.1; Heat Pump and Solar Power examples). A composed product that
-  carries its Power Source on the composing endpoint is refused here.
 
 Controller side:
 

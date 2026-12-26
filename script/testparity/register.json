@@ -2163,7 +2163,7 @@
       "path": "packages/model/test/logic/device-types/DeviceTypeConformanceTest.ts",
       "status": "excluded",
       "class": "js-runtime-only",
-      "reason": "matter.js's model-level device-type conformance over node facts (endpoints, clusters, features); the Go device layer checks its compositions in device/ and node/.",
+      "reason": "matter.js's model-level device-type conformance over node facts (endpoints, clusters, features); the Go device layer checks its compositions in device/ and node/. The four cases of the utility component on the composing endpoint are ported all the same, over fake facts: endpoint:TestDeviceTypeUtilityComponentParityMatterJS.",
       "snapshotSha": "239a786dd2e4ff9142f6bda54f0ebe96c4b3ce75"
     },
     {

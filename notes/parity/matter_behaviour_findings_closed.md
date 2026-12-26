@@ -1433,3 +1433,11 @@ Moved here from the open register; text verbatim, the closing note appended.
 - GeneralCommissioning (Breadcrumb) and GroupKeyManagement (GroupKeyMap) answer an attribute write's value of the wrong Go type with INVALID_DATA_TYPE for the path, the status matter.js's write validation gives a value of the wrong datatype (`packages/protocol/src/action/errors.ts:55-57` at `db021da0`); a command payload of the wrong Go type keeps INVALID_COMMAND. Whether a wrong TLV type from the wire reaches these servers as a wrong Go type was not traced (unverified). The other sites under "Where" are unchanged.
 
 **Closed at 2fc8945be:** every site above that tells a wrong Go type itself answers INVALID_DATA_TYPE (`wrongWrittenType`, `cluster/core/definitions.go`; AccessControl, GeneralCommissioning and GroupKeyManagement with their own errors), the status of matter.js's DatatypeError (`packages/protocol/src/action/errors.ts:55-72`); BasicInformation and Binding, whose definition judges the value first, keep the convention's CONSTRAINT_ERROR (`cluster/specserver/write.go`), which the ported cases named above assert. Measured now: no value of another TLV type reaches these servers (`bridge:TestNoWrongTypeFromTheWireReachesACoreServer`); a scalar to a list attribute is a finding of its own in the open register. Pinned by `cluster/core:TestBridgedBasicInfo_WriteNodeLabelWrongType`, `cluster/core:TestNetcomm_WriteInterfaceEnabled_WrongType`, `cluster/core:TestThreadInterfaceEnabledOfTheWrongType` and `cluster/core:TestParityMatterJS_IdentifyTimeBounds`.
+
+- **Utility component on the composing endpoint is not a candidate.**
+  `endpoint/devicetype_conformance.go:840-848` `candidatesOf` iterates the
+  composition scope; matter.js #4745 prepends the composing endpoint when it
+  lists the utility component itself (`DeviceTypeConformance.ts:602-620`,
+  Core § 9.2.1; Heat Pump and Solar Power examples). A composed product that
+  carries its Power Source on the composing endpoint is refused here.
+  **Closed at 2fc8945be:** `candidatesOf` puts the composing endpoint first when it lists the component and the component is a utility device type, and `checkComponentOf` holds it to the nested requirements, the node endpoint included, as `DeviceTypeConformance.ts:602-619`, `:932-996`. Pinned by `endpoint:TestDeviceTypeUtilityComponentParityMatterJS`.
