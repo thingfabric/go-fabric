@@ -4081,7 +4081,7 @@ endpoint/invoke_gates_parity_matterjs_test.go	5d6b1e1fb513	0
 endpoint/kept_servers.go	9627838744e1	0
 endpoint/kept_servers_test.go	f776338b20fa	0
 endpoint/key_state_fields_r5_test.go	3fb68ab8fc62	0
-endpoint/materialize.go	512c32123e1b	0
+endpoint/materialize.go	5adaabb0e262	0
 endpoint/materialize_clock_test.go	c450c9d2cf37	0
 endpoint/materialize_edges_test.go	5cf6d8dbc856	0
 endpoint/materialize_test.go	dfc2428c0471	0
