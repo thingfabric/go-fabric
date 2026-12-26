@@ -294,3 +294,43 @@ func (s *laggingSetCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key s
 	time.Sleep(time.Second)
 	return s.MemoryCRLStore.Set(ctx, ns, key, value)
 }
+
+// TestDeletedIssuerIsNotKeptByARunningLookup: a lookup that runs while its
+// issuer's certificate is deleted answers with what it found and leaves nothing
+// of the issuer behind, neither stored nor remembered.
+func TestDeletedIssuerIsNotKeptByARunningLookup(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		store := &dcl.MemoryCRLStore{}
+		d := newBubbleCRLs(t, store)
+		points := []dclCrlPoint{
+			d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}, dclCrlRevokedSerial),
+			d.point(t, dclCrlOptions{thisUpdate: d.daysAgo(1)}),
+		}
+		points[1].vid = u16(0xFFF2)
+		d.serve(t, points...)
+		late := make(chan struct{})
+		d.f.route(dclCrlPath(points[1], 1), func(w http.ResponseWriter, _ *http.Request) {
+			<-late
+			_, _ = w.Write(points[1].crl)
+		})
+		answer := make(chan bool, 1)
+		go func() { answer <- d.revoked(t) }()
+		synctest.Wait() // the first list is accepted, the second on its way
+		d.s.DeleteCertificate(t.Context(), hexUpper(d.paa.skid))
+		close(late)
+		if !<-answer {
+			t.Error("the lookup lost the list that revokes")
+		}
+		d.s.revocations.records.awaitSaved(t.Context())
+		for _, ns := range []dcl.CRLNamespace{dcl.CRLRecords, dcl.CRLLookupRecords} {
+			if keys, err := store.Keys(t.Context(), ns); err != nil || len(keys) != 0 {
+				t.Errorf("stored in namespace %v: %v (%v), want nothing", ns, keys, err)
+			}
+		}
+		d.unavailable(d.pointsPath())
+		if d.revoked(t) {
+			t.Error("a lookup made before the deletion answers after it")
+		}
+	})
+}
