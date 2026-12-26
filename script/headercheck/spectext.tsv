@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	cbe1f1c07ed9	0
+CHANGELOG.md	4afb1dac69a5	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3319,7 +3319,7 @@ controller/controller_test.go	395eecbae425	0
 controller/dcl/background_guard_test.go	6f4695fe0444	0
 controller/dcl/bounds_net_test.go	9d247be6eb00	0
 controller/dcl/cert.go	4fe363b3708c	0
-controller/dcl/certstore.go	07c0c61114df	0
+controller/dcl/certstore.go	b28a49afb383	0
 controller/dcl/certstore_bounds_test.go	0c0756a88a09	0
 controller/dcl/certstore_close_test.go	406129076426	0
 controller/dcl/certstore_parity_matterjs_test.go	86a946a8a4d6	0
@@ -3331,11 +3331,12 @@ controller/dcl/commission_test.go	81f8a6d488ce	0
 controller/dcl/config_parity_matterjs_test.go	904c80f87547	0
 controller/dcl/crl.go	9a1715bf6022	0
 controller/dcl/crl_budget_test.go	5bd93816a3aa	0
-controller/dcl/crl_dates_parity_matterjs_test.go	a49ccb33b3be	0
+controller/dcl/crl_dates_parity_matterjs_test.go	2828e5af7a6a	0
 controller/dcl/crl_length_test.go	47fb0b5558b9	0
 controller/dcl/crlauthentication_parity_matterjs_test.go	37aaeef1ae18	0
-controller/dcl/crlrecords.go	fd09c55f54b0	0
-controller/dcl/crlrecords_test.go	e3f781ba1539	0
+controller/dcl/crlrecords.go	5d05cca03024	0
+controller/dcl/crlrecords_test.go	1dafa0632022	0
+controller/dcl/crlstore_bounds_test.go	67c74adfa5a7	0
 controller/dcl/doc.go	a42f190e58a3	0
 controller/dcl/export_harness_test.go	1826de85f4ac	0
 controller/dcl/found_helper_test.go	95638e81884a	0
@@ -3344,9 +3345,9 @@ controller/dcl/github.go	1f3bb4275d9d	0
 controller/dcl/github_test.go	d0998dc6f8d6	0
 controller/dcl/guard_proxy_dial_test.go	ddd4f6e74652	0
 controller/dcl/harness_node_test.go	c9f47bf0161a	0
-controller/dcl/helpers_test.go	7e50fb8084bf	0
+controller/dcl/helpers_test.go	0495c5977caf	0
 controller/dcl/ledger.go	267a01704e03	0
-controller/dcl/revocation.go	d055a9626462	0
+controller/dcl/revocation.go	bbf14866f262	0
 controller/dcl/revocation_bounds_test.go	94d251010460	0
 controller/dcl/revocation_parity_matterjs_test.go	12289ac55cc0	0
 controller/dcl/revocation_test.go	585ab79d808c	0
@@ -3594,7 +3595,7 @@ dcl/client_revocation_parity_matterjs_test.go	8c33ce8e028c	0
 dcl/client_test.go	a1f7ce825b1f	0
 dcl/config_parity_matterjs_test.go	a032dc480a3d	0
 dcl/connect_target_ascii_test.go	9be49aebacd1	0
-dcl/crlstore.go	5ee23edd065b	0
+dcl/crlstore.go	4f0566caffb6	0
 dcl/crlstore_test.go	7c52532584cf	0
 dcl/doc.go	29047b33d80b	0
 dcl/found_helper_test.go	e2820a843bf3	0
@@ -3935,7 +3936,7 @@ docs/architecture.md	974006dae84a	0
 docs/certifiability.md	266a49810a0c	0
 docs/chip-datamodel-crosscheck.md	1727a4666ff2	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
-docs/getting-started/controller.md	24ab993e2721	0
+docs/getting-started/controller.md	f9dd5c10e455	0
 docs/getting-started/device.md	fd8528f0b93a	0
 docs/guides/advanced-seams.md	de38484340d2	0
 docs/guides/ble-proxies.md	5bfaee44997e	0
@@ -3947,13 +3948,13 @@ docs/guides/first-boot-without-network.md	0ed0a2c713fa	0
 docs/guides/host-view.md	97a4d1f8b653	0
 docs/guides/icd.md	06269e55a6f0	0
 docs/guides/joint-fabric.md	f2efdc0fbb7b	0
-docs/guides/limits.md	7df5eb32c136	0
+docs/guides/limits.md	b8493d16fbe9	0
 docs/guides/linking.md	c303a695621c	0
 docs/guides/migrating-to-the-facade.md	b95e5249bcdb	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
 docs/guides/observability.md	f331675faf2b	0
 docs/guides/operations.md	25aeb1e29320	0
-docs/guides/persistence.md	431a0aabd6c4	0
+docs/guides/persistence.md	ca908b4d9114	0
 docs/guides/ports.md	de927eaafb3b	0
 docs/guides/sensing.md	11d191694154	0
 docs/guides/testing-in-process.md	ed82da945402	0
@@ -4845,7 +4846,7 @@ internal/restticker/restticker.go	f38f2066381d	0
 internal/restticker/restticker_test.go	f38fc79ebe5d	0
 internal/revocation/names.go	cab97beb77a5	0
 internal/revocation/names_test.go	24da4f76829b	0
-internal/revocation/revocation.go	7db6867729a0	0
+internal/revocation/revocation.go	81aedc95cf7e	0
 internal/revocation/revocation_test.go	7eb2d6275a8b	0
 internal/sealseam/sealseam.go	bc5d9a530ee8	0
 internal/serialqueue/queue.go	36d947c45594	0
@@ -5358,7 +5359,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	2b8de9257078	0
+notes/parity/by_design.md	ed8b11ae6601	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5610,7 +5611,7 @@ script/headercheck/chip.tsv	85e307e7a33e	0
 script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
-script/headercheck/decided.tsv	e71a88d8ae95	0
+script/headercheck/decided.tsv	85daadcc5775	0
 script/headercheck/exempt.tsv	a882d47bb189	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
@@ -5640,7 +5641,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	2d5562c6cd6b	0
+script/headercheck/lists.tsv	a6b06fe7e9e8	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0

@@ -382,6 +382,7 @@ controller/commissioner/errors.go	matter.js	packages/protocol/src/peer/Controlle
 controller/commissioner/fabric.go	matter.js	packages/protocol/src/fabric/Fabric.ts	193-201	mirrors behaviour	the order and the outcomes of the steps
 controller/commissioner/fabric.go	matter.js	packages/protocol/src/fabric/Fabric.ts	514-516	portion	the statements of the lines
 controller/dcl/cert.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	57-61, 2206	portion	the statements of the lines
+controller/dcl/crlrecords.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	197-207, 1925-1945, 1951-1974	portion	the statements of the lines
 controller/dcl/github.go	matter.js	packages/general/src/util/Github.ts	29-41, 67-76, 90-102, 120-141	portion	the statements of the lines
 controller/dcl/snapshot/snapshot.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	1466-1537	portion	the statements of the lines
 controller/internal/updates/announcements.go	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	56-72, 146-199, 208-250	portion	the statements of the lines
@@ -520,6 +521,7 @@ internal/chiptool/fabricsync_test.go	connectedhomeip	src/python_testing/TC_ECOIN
 internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/mdns-probe.ts	372-387	portion	the checks of an absence and their order
 internal/dclcert/dclcert.go	matter.js	packages/general/src/crypto/Pem.ts	44-72	portion	the decoding of a PEM block, statement by statement
 internal/der/der.go	matter.js	packages/general/src/codec/DerCodec.ts	167-172, 429-463	portion	the reading of tag and length and the node it yields
+internal/der/time.go	matter.js	packages/general/src/codec/DerCodec.ts	291-318	portion	the steps of decodeDate in their order
 internal/netwatch/netwatch.go	matter.js	packages/general/src/net/Network.ts	91-95, 142-156, 181-215, 251-254	portion	the statements of the lines
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	652-804, 668-736	mirrors behaviour	the order and the outcomes of the steps
 internal/reportchunk/reportchunk.go	matter.js	packages/protocol/src/interaction/InteractionMessenger.ts	513-533	portion	the statements of the lines
