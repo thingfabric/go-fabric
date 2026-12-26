@@ -1393,7 +1393,7 @@ Bei jeder Änderung an einer der oben gelisteten Stellen ist zu prüfen, ob die 
 
 ### L00 Schema Audit — cluster revisions (2026-05-12)
 
-Revisions of clusters where matter.js and connectedhomeip differed on the audit's date. Re-read as a whole on 2026-12-22: matter.js `packages/model/src/standard/elements/<name>.element.ts` at `2fc8945be` (the ClusterRevision default), connectedhomeip `zzz_generated/app-common/clusters/<Name>/Metadata.h:20` at `043d5633` (`kRevision`). The module's revision is generated from matter.js's model (`cluster/spec/<name>/definition_gen.go`).
+Revisions of clusters where matter.js and connectedhomeip differed on the audit's date. Re-read as a whole on 2026-12-22: matter.js `packages/model/src/standard/elements/<name>.element.ts` at `effbe2151` (the ClusterRevision default), connectedhomeip `zzz_generated/app-common/clusters/<Name>/Metadata.h:20` at `043d5633` (`kRevision`). The module's revision is generated from matter.js's model (`cluster/spec/<name>/definition_gen.go`).
 
 - **L00-D04** TemperatureMeasurement — **Closed**: 6 in both (`temperature-measurement.element.ts:14`).
 - **L00-D05** RelativeHumidityMeasurement — **Closed**: 5 in both (`relative-humidity-measurement.element.ts:14`).
@@ -10525,7 +10525,7 @@ matter.js's commissioning flow re-arms the fail-safe on BLE only, on a constant 
 
 ### BD-chip-ColorControl-LoopTimeZero — ColorLoopTime 0 turns the colour loop once a second, as connectedhomeip
 
-matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1294-1305`, `:1301` at `2fc8945be`; re-read at the pin lift, the marker holds), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:260-263` at `2fc8945be`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic).
+matter.js divides by the loop time (`Math.floor(MAX_ENHANCED_HUE_VALUE / this.state.colorLoopTime)`, `packages/node/src/behaviors/color-control/ColorControlServer.ts:1294-1305`, `:1301` at `effbe2151`; re-read at the pin lift, the marker holds), and its engine takes the non-finite rate as immediate and, without a target, drops it (`packages/node/src/behavior/Transitions.ts:260-263` at `2fc8945be`), so ColorLoopSet or a scene with Time 0 sets ColorLoopActive over nothing. connectedhomeip guards it: `loopTimeSec = (mColorLoop.timeSec == 0) ? 1u : mColorLoop.timeSec` (`src/app/clusters/color-control-server/ColorControlCluster.cpp:913` at `6170af84`, in `TickColorLoop`, `:902`). Here ColorLoopTime 0 turns the loop once a second; the attribute keeps reading 0 (`cluster/light/colorcontrol_commands.go` startColorLoopLogic).
 
 ### BD-chip-ServiceArea-MapMembership — with SupportedMaps non-empty every area's MapID names a supported map, as connectedhomeip
 

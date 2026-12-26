@@ -37,9 +37,9 @@ var (
 	// rePyTestMethod is a test method of a Python case file. The generator
 	// lists what mobly's get_existing_test_names() returns on an instance
 	// of each loaded MatterBaseTest subclass (matter.js
-	// support/chip/support/generate-test-descriptor:341 at 2fc8945be, the
+	// support/chip/support/generate-test-descriptor:341 at effbe2151, the
 	// base image's matter.js commit; that the image's
-	// /bin/generate-test-descriptor is 2fc8945be's is not measured);
+	// /bin/generate-test-descriptor is effbe2151's is not measured);
 	// read statically, that is each indented `def test_…` of the file. The static
 	// read can only list more than mobly does — a nested function, a method
 	// of a class that is no MatterBaseTest, a method no CI run names — never
