@@ -107,7 +107,7 @@ func (w WriteStatuses) Err() error {
 			continue
 		}
 		p := w[i].Path
-		errs = append(errs, &StatusError{Status: w[i].Status, ClusterStatus: w[i].ClusterStatus, Path: &p})
+		errs = append(errs, &StatusError{Status: w[i].Status, ClusterStatus: w[i].ClusterStatus, Path: &p, Received: w[i].Received})
 	}
 	switch len(errs) {
 	case 0:
@@ -293,7 +293,7 @@ func statusOf(msg *exchange.Message) error {
 		return fmt.Errorf("%w: StatusResponse: %w", ErrUnexpectedMessage, err)
 	}
 	if sr.Status != contract.StatusSuccess {
-		return &StatusError{Status: sr.Status}
+		return &StatusError{Status: sr.Status, Received: true}
 	}
 	return nil
 }

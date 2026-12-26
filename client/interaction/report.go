@@ -839,7 +839,7 @@ func (m *messenger) nextReport(ctx context.Context) (*exchange.Message, error) {
 		if err != nil {
 			return nil, fmt.Errorf("%w: StatusResponse: %w", ErrUnexpectedMessage, err)
 		}
-		return nil, &StatusError{Status: sr.Status}
+		return nil, &StatusError{Status: sr.Status, Received: true}
 	}
 	if msg.ProtocolID != im.InteractionModelProtocolID {
 		return nil, fmt.Errorf("%w: protocol 0x%04X", ErrUnexpectedMessage, msg.ProtocolID)

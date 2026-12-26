@@ -82,7 +82,7 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 	for _, st := range r.Statuses {
 		if st.Status != contract.StatusSuccess {
 			at := st.Path
-			return client.AttributeData{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
+			return client.AttributeData{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
 		}
 	}
 	if len(r.Attributes) == 0 {
@@ -120,7 +120,7 @@ func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber,
 	for _, st := range r.Statuses {
 		if st.Status != contract.StatusSuccess {
 			at := st.Path
-			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
+			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
 		}
 	}
 	return r.Values(endpoint, cluster), nil
@@ -136,7 +136,7 @@ func Events(ctx context.Context, p *Pair, paths ...client.EventPath) ([]client.E
 	}
 	for _, st := range r.EventStatuses {
 		if st.Status != contract.StatusSuccess {
-			return r.Events, &eventStatusError{StatusError: client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus}, path: st.Path}
+			return r.Events, &eventStatusError{StatusError: client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Received: true}, path: st.Path}
 		}
 	}
 	return r.Events, nil

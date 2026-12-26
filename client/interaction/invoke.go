@@ -130,10 +130,18 @@ type Result struct {
 	// (src/app/CommandSender.cpp:526-530 at 043d5633), as matter.js copies
 	// it into its result (ClientInteraction.ts:596-600 at 2fc8945be).
 	Path im.ConcreteCommandPath
+	// Received is set when the peer answered the command, with a status or
+	// with a response command. It is clear on the
+	// [contract.StatusNoCommandResponse] of a command the peer left
+	// unanswered, which this side makes. Mirrors matter.js
+	// packages/protocol/src/action/client/ClientInteraction.ts:623-634
+	// (received on the peer's status) and :656-666 (none on the synthesized
+	// one) at 2fc8945be; a response command, which carries no status there,
+	// is the peer's too.
+	Received bool
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
 	// went in a batch that failed: the batch's error, and no answer — its
-	// Status and fields mean nothing. A Result with Err nil is the peer's
-	// answer.
+	// Status and fields mean nothing.
 	Err error
 }
 
@@ -201,7 +209,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 		case !answered:
 			return Result{}, ErrNoResponse
 		case res.Status != contract.StatusSuccess:
-			return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
+			return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus, Received: res.Received}
 		}
 		return res, nil
 	}
@@ -214,7 +222,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	res := resultOf(entries[0])
 	if res.Status != contract.StatusSuccess {
-		return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
+		return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus, Received: res.Received}
 	}
 	return res, nil
 }
@@ -396,14 +404,14 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 // command and its fields, or the status and cluster status.
 func resultOf(e im.InvokeResponseEntry) Result {
 	if e.IsStatus {
-		res := Result{Status: e.Status.Status, Path: e.Path}
+		res := Result{Status: e.Status.Status, Path: e.Path, Received: true}
 		if e.Status.HasClusterStatus {
 			cs := e.Status.ClusterStatus
 			res.ClusterStatus = &cs
 		}
 		return res
 	}
-	res := Result{Command: e.Path.Command, Status: contract.StatusSuccess, Path: e.Path}
+	res := Result{Command: e.Path.Command, Status: contract.StatusSuccess, Path: e.Path, Received: true}
 	if n, ok := e.Response.(spec.Node); ok {
 		res.HasFields, res.Fields = true, n
 	}

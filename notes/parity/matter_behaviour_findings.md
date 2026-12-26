@@ -111,9 +111,6 @@ Device side:
 
 Controller side:
 
-- **A status the peer sent is not told from a local one.**
-  `client/interaction/interaction.go:56` `StatusError`; matter.js #4750
-  `ResultStatus.received` (`ResultStatus.ts:1-35`). Low.
 
 Found by the port of `packages/protocol/test` (PR #164,
 2026-10-18). Each closes with the fix named, or with the milestone in

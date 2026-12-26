@@ -385,7 +385,7 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 			Path: ciPath(1, ciOn), IsStatus: true, Status: im.StatusIB{Status: contract.StatusFailure}, CommandRef: 1, HasCommandRef: true,
 		}))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusFailure {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusFailure || !se.Received || !r.res.Received {
 			t.Fatalf("err %v, want the received Failure", r.err)
 		}
 	})
@@ -414,7 +414,7 @@ func TestClientInteractionInvokeStatusOrigin(t *testing.T) {
 		ciRequest(t, m)
 		s.reply(t, m, im.InteractionModelProtocolID, im.OpcodeStatusResponse, statusResponse(t, contract.StatusUnsupportedAccess))
 		var se *interaction.StatusError
-		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusUnsupportedAccess {
+		if r := await(t, done); !errors.As(r.err, &se) || se.Status != contract.StatusUnsupportedAccess || !se.Received {
 			t.Fatalf("err %v, want the received UnsupportedAccess", r.err)
 		}
 	})

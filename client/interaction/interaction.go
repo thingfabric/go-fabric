@@ -72,6 +72,11 @@ type StatusError struct {
 	// (matter.js PathError, action/response/WriteResult.ts:40-60) — nil for
 	// an interaction-level status.
 	Path *im.ConcreteAttributePath
+	// Received is set when the peer sent the status; clear, it was made on
+	// this side, or its origin is not known. Mirrors matter.js
+	// ResultStatus.received
+	// (packages/protocol/src/action/response/ResultStatus.ts:14-23 at 2fc8945be).
+	Received bool
 }
 
 func (e *StatusError) Error() string {
@@ -502,7 +507,7 @@ func (m *messenger) next(ctx context.Context, want uint8, ept time.Duration) (*e
 			return nil, fmt.Errorf("%w: StatusResponse: %w", ErrUnexpectedMessage, err)
 		}
 		if sr.Status != contract.StatusSuccess {
-			return nil, &StatusError{Status: sr.Status}
+			return nil, &StatusError{Status: sr.Status, Received: true}
 		}
 	}
 	if msg.Opcode != want {

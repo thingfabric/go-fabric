@@ -63,6 +63,9 @@ func TestInvokeBatchOneExchange(t *testing.T) {
 	if len(r.res) != 3 || r.res[0].Status != contract.StatusSuccess || r.res[1].Status != contract.StatusBusy || r.res[2].Status != contract.StatusNoCommandResponse {
 		t.Fatalf("results %+v", r.res)
 	}
+	if !r.res[0].Received || !r.res[1].Received || r.res[2].Received {
+		t.Errorf("results %+v, want the peer's two answers marked and the missing one not", r.res)
+	}
 }
 
 // TestInvokeBatchRefusals: no command, and a batch size below one.
