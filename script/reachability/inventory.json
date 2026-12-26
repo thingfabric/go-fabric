@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13133,
+  "entry_points": 13140,
   "initializers": 434,
   "entry_packages": [
     ".",
@@ -350,9 +350,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30300,
-    "reachable": 23001,
-    "whitelisted": 7283,
+    "total_exported": 30308,
+    "reachable": 23002,
+    "whitelisted": 7290,
     "unreachable": 16
   },
   "by_package": [
@@ -29776,7 +29776,7 @@
       "identifier": "TestCRLDownloadConnectsToPublicDestinationsOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/bounds_net_test.go",
-      "line": 279
+      "line": 280
     },
     {
       "package": "controller/dcl",
@@ -29790,42 +29790,49 @@
       "identifier": "TestCRLStoreAfterClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 155
+      "line": 224
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCRLStoreFailureChangesNoAnswer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 34
+      "line": 43
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestCRLsWaitingToBeStoredCount",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 156
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreCDSigner",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 214
+      "line": 217
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreCloseCancelsPeriodicUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 413
+      "line": 416
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreDailyRefresh",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 81
+      "line": 84
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreGitHub",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 307
+      "line": 310
     },
     {
       "package": "controller/dcl",
@@ -29839,7 +29846,7 @@
       "identifier": "TestCertificateStorePeriodicCarriesOpenValues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 444
+      "line": 447
     },
     {
       "package": "controller/dcl",
@@ -29853,28 +29860,28 @@
       "identifier": "TestCertificateStoreRejectsBadRoots",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 182
+      "line": 185
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 39
+      "line": 42
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreSelfHeal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 265
+      "line": 268
     },
     {
       "package": "controller/dcl",
       "identifier": "TestCertificateStoreTestNet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 122
+      "line": 125
     },
     {
       "package": "controller/dcl",
@@ -29944,140 +29951,140 @@
       "identifier": "TestDclCertificateServiceAddCertificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1047
+      "line": 1050
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceBytesSubjectKeyIDs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 852
+      "line": 855
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCertificateDeletion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 694
+      "line": 697
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCertificateRetrieval",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 585
+      "line": 588
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCustomDclConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 901
+      "line": 904
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceCustomGithubConfig",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 966
+      "line": 969
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceErrorHandling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 512
+      "line": 515
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceFetchGithubCertificatesOption",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 941
+      "line": 944
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceGetOrFetchCertificate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 782
+      "line": 785
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceGitHubRateLimitLogging",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1664
+      "line": 1667
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceInitialization",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 389
+      "line": 392
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceIsProductionFlag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 996
+      "line": 999
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceLookupCdSigner",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1096
+      "line": 1099
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceManualUpdate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 744
+      "line": 747
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServicePeriodicUpdates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 410
+      "line": 413
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceRevocationOffline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_parity_matterjs_test.go",
-      "line": 284
+      "line": 288
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceRevocationOutsideTheDCL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_parity_matterjs_test.go",
-      "line": 113
+      "line": 117
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceRevocationParseRevocationSet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/revocation_parity_matterjs_test.go",
-      "line": 325
+      "line": 329
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceRevocationSupport",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1312
+      "line": 1315
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCertificateServiceTestCertificateVisibility",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_parity_matterjs_test.go",
-      "line": 1461
+      "line": 1464
     },
     {
       "package": "controller/dcl",
@@ -30105,14 +30112,14 @@
       "identifier": "TestDclCrlAuthenticationCRLTimes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 206
+      "line": 207
     },
     {
       "package": "controller/dcl",
       "identifier": "TestDclCrlAuthenticationConcurrentUpdates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 628
+      "line": 629
     },
     {
       "package": "controller/dcl",
@@ -30126,7 +30133,7 @@
       "identifier": "TestDclCrlAuthenticationLookupAge",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 136
+      "line": 137
     },
     {
       "package": "controller/dcl",
@@ -30140,7 +30147,7 @@
       "identifier": "TestDclCrlAuthenticationNewestCRL",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 251
+      "line": 252
     },
     {
       "package": "controller/dcl",
@@ -30154,7 +30161,7 @@
       "identifier": "TestDclCrlAuthenticationReports",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 491
+      "line": 492
     },
     {
       "package": "controller/dcl",
@@ -30175,7 +30182,7 @@
       "identifier": "TestDclCrlAuthenticationStoredCRLs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 368
+      "line": 369
     },
     {
       "package": "controller/dcl",
@@ -30183,6 +30190,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlauthentication_parity_matterjs_test.go",
       "line": 673
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestDeadCRLStoreIsGivenUp",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 112
     },
     {
       "package": "controller/dcl",
@@ -30196,7 +30210,7 @@
       "identifier": "TestDirectoryCRLStoreKeepsRevocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 100
+      "line": 164
     },
     {
       "package": "controller/dcl",
@@ -30217,7 +30231,7 @@
       "identifier": "TestGitHubNamedURLsConnectToPublicDestinationsOnly",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/bounds_net_test.go",
-      "line": 367
+      "line": 368
     },
     {
       "package": "controller/dcl",
@@ -30231,14 +30245,14 @@
       "identifier": "TestGuardBehindAProxy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/bounds_net_test.go",
-      "line": 308
+      "line": 309
     },
     {
       "package": "controller/dcl",
       "identifier": "TestGuardJudgesTheHostAsSent",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/bounds_net_test.go",
-      "line": 436
+      "line": 437
     },
     {
       "package": "controller/dcl",
@@ -30263,6 +30277,27 @@
     },
     {
       "package": "controller/dcl",
+      "identifier": "TestJoinedLookupAnswersBeforeItIsStored",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 58
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestJoinedUpdateOfAClosedStore",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 177
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestOpenNeedsACRLStore",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 240
+    },
+    {
+      "package": "controller/dcl",
       "identifier": "TestPAAIsOneRow",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_row_test.go",
@@ -30281,6 +30316,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_row_test.go",
       "line": 85
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestPanicLeavesNothingRunning",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 199
     },
     {
       "package": "controller/dcl",
@@ -30315,7 +30357,7 @@
       "identifier": "TestRevocationConcurrentChecks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 181
+      "line": 261
     },
     {
       "package": "controller/dcl",
@@ -30336,7 +30378,7 @@
       "identifier": "TestRevocationForgetsADeletedIssuer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 690
+      "line": 699
     },
     {
       "package": "controller/dcl",
@@ -30413,21 +30455,28 @@
       "identifier": "TestStoredCRLIsNotTrusted",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 50
+      "line": 114
     },
     {
       "package": "controller/dcl",
       "identifier": "TestStoredCRLStandsInWhenTheLookupTimesOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
-      "line": 119
+      "line": 183
     },
     {
       "package": "controller/dcl",
       "identifier": "TestStores",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/certstore_test.go",
-      "line": 372
+      "line": 375
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestUnreadCRLsAreNotReplaced",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlrecords_test.go",
+      "line": 84
     },
     {
       "package": "controller/dcl",
@@ -30441,7 +30490,7 @@
       "identifier": "TestUpdateOutlivesTheCallerItJoined",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crl_dates_parity_matterjs_test.go",
-      "line": 658
+      "line": 663
     },
     {
       "package": "controller/dcl/snapshot",
