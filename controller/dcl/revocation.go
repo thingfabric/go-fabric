@@ -207,9 +207,14 @@ func (c *revocationCache) get(ctx context.Context, akid string) (revocationLooku
 	if call, ok := c.inflight[akid]; ok {
 		c.mu.Unlock()
 		// The lookup has a bound of its own. One of the waiter's would end
-		// close behind it, and answer in its place when it takes a moment more.
-		<-call.done
-		return call.lookup, call.err
+		// close behind it, and answer in its place when it takes a moment more;
+		// only the caller's context ends the wait earlier.
+		select {
+		case <-call.done:
+			return call.lookup, call.err
+		case <-ctx.Done():
+			return revocationLookup{}, ctx.Err()
+		}
 	}
 	call := &inflightLookup{done: make(chan struct{}), err: errLookupAborted}
 	c.inflight[akid] = call
@@ -305,10 +310,11 @@ func (c *revocationCache) close(ctx context.Context) {
 // the DER issuer, or under any with a nil one. While a new lookup fails, the
 // last one of the authority answers; without one, and in an offline store, the
 // answer is not revoked. The lookup after an incomplete one asks again. A ctx that has ended is
-// an error, never "not revoked": the lookup, shared by every caller asking for akid
-// meanwhile, runs bounded by revocationLookupTimeout but detached from this caller's
-// cancellation, and the caller's ctx is checked after it. The CRLs it accepted are
-// stored after the answer.
+// an error that wraps ctx's, never "not revoked". The lookup is shared by every
+// caller asking for akid meanwhile and bounded by revocationLookupTimeout: a caller
+// that waits for one another began leaves it when its ctx ends, and the lookup goes
+// on; the caller that began it has its ctx checked after it. The CRLs it accepted
+// are stored after the answer.
 func (s *CertificateStore) IsRevoked(ctx context.Context, akid, serial, issuer []byte) (bool, error) {
 	if err := ctx.Err(); err != nil {
 		return false, err

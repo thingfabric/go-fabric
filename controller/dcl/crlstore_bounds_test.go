@@ -334,3 +334,39 @@ func TestDeletedIssuerIsNotKeptByARunningLookup(t *testing.T) {
 		}
 	})
 }
+
+// TestJoinedCheckEndsWithItsContext: a check that waits for the lookup of another
+// ends with its own context, with that error and no answer; the lookup goes on,
+// and the others have its answer.
+func TestJoinedCheckEndsWithItsContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		store := &dcl.MemoryCRLStore{}
+		d := newBubbleCRLs(t, store)
+		d.hangingPoints(t, store)
+		answers := make(chan bool, 2)
+		for range 2 {
+			go func() { answers <- d.revoked(t) }()
+			synctest.Wait()
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		time.AfterFunc(100*time.Millisecond, cancel)
+		began := time.Now()
+		revoked, err := d.s.IsRevoked(ctx, d.paa.skid, []byte{0x01, 0xAB}, nil)
+		if !errors.Is(err, context.Canceled) || revoked {
+			t.Errorf("IsRevoked = %v, %v; want the context's error", revoked, err)
+		}
+		if took := time.Since(began); took != 100*time.Millisecond {
+			t.Errorf("the check ended after %v, want at its cancel", took)
+		}
+		for range 2 {
+			if !<-answers {
+				t.Error("a check that did not end lost the lookup's answer")
+			}
+		}
+		if took := time.Since(began); took != revocationLookupTimeout {
+			t.Errorf("the lookup ended after %v, want its own bound", took)
+		}
+	})
+}
