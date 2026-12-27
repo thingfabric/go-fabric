@@ -5474,7 +5474,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	7b18cbc7d081	0
+notes/parity/matter_behaviour_findings.md	870ae0e2ab8d	0
 notes/parity/matter_behaviour_findings_closed.md	bc74f920ac14	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
 notes/parity/matterjsserver_tests.md	931c6f091b33	0
