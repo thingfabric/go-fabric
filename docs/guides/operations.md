@@ -273,6 +273,12 @@ the check refuses:
 - a unicast query from across a router. A query an mDNS reflector re-sends
   from its own address on the link is answered.
 
+A question that asks for a unicast answer (the QU bit of RFC 6762 §5.4) is
+answered to its sender. While the records were not sent by multicast lately,
+or when another question of the query does not ask for unicast, the answer
+goes by multicast too. A packet capture that only listens on the multicast
+groups does not show the direct answers.
+
 A host that already runs avahi-daemon keeps it: this project's own
 chip-tool harness runs the node on hosts with a running avahi-daemon. A
 host that must not answer mDNS sets `Network.MDNS` to `node.MDNSOff{}`; no controller

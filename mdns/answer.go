@@ -40,6 +40,12 @@ import (
 //   - a query whose every question carries the unicast-response bit is
 //     answered by unicast, unless an answer has not gone out by multicast
 //     on the interface within a quarter of its TTL while peers cache it;
+//   - where the answer goes by multicast instead, the questions with that
+//     bit are answered to the query's source as well, in a packet of their
+//     own that no rule of the multicast holds back. This is not matter.js's
+//     (BD-Matter-MdnsQUAnsweredToSender);
+//   - a source gets one unicast answer per service a second
+//     (unicastAllowed);
 //   - a multicast answer obeys the one-second rule with its deferral
 //     (hold.go);
 //   - a truncated query waits 400–500 ms for its continuation packets and
@@ -112,12 +118,13 @@ type answerState struct {
 // so QU queries whose source is spoofed are not each reflected to it.
 // matter.js answers every QU query by unicast while the quarter-TTL rule
 // allows (InterfaceResponder.ts:352-354 at 2fc8945be); within the interval
-// this responder answers by multicast instead, which the one-second rule
-// paces.
+// this responder answers by multicast alone, which the one-second rule
+// paces. The direct copy beside a multicast answer draws on the same
+// interval.
 const unicastInterval = time.Second
 
 // maxUnicastSources bounds the sources answered by unicast within
-// unicastInterval; past it a query is answered by multicast. It follows
+// unicastInterval; past it a query is answered by multicast alone. It follows
 // maxTruncatedQueries, this file's bound on another per-source table.
 const maxUnicastSources = maxTruncatedQueries
 
@@ -463,37 +470,44 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 	}
 	link := r.recordsForLocked(ifIndex, r.addrsOf(ifIndex))
 	st := r.linkStateLocked(ifIndex)
-	onlyAddressQuestions := !slices.ContainsFunc(query.Question, func(q dns.Question) bool {
-		return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA
-	})
-	allUnicast := !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Qclass&classCacheFlush == 0 })
+	var unicastQuestions []dns.Question
+	for _, q := range query.Question {
+		if q.Qclass&classCacheFlush != 0 {
+			unicastQuestions = append(unicastQuestions, q)
+		}
+	}
+	allUnicast := len(unicastQuestions) == len(query.Question)
 	for key := range r.services.Keys() {
 		if visited[key] {
 			continue
 		}
 		visited[key] = true
 		all := link.byService[key]
-		var answers []dns.RR
-		for _, q := range query.Question {
-			answers = append(answers, queryRecords(q, all)...)
-		}
-		answers = slices.DeleteFunc(uniqueRecords(answers), func(rr dns.RR) bool { return knownTo(query.Answer, rr) })
+		answers, additional := answerSections(query.Question, query.Answer, all)
 		if len(answers) == 0 {
 			continue
 		}
-		var additional []dns.RR
-		if !onlyAddressQuestions {
-			for _, rr := range all {
-				if rr.Header().Rrtype != dns.TypePTR && !slices.Contains(answers, rr) && !knownTo(query.Answer, rr) {
-					additional = append(additional, rr)
+
+		now := r.clock.Load().Now()
+		l := r.linkLocked(ifIndex)
+		unicast := false
+		if src != nil && len(unicastQuestions) > 0 {
+			recent := allUnicast && !slices.ContainsFunc(answers, func(rr dns.RR) bool {
+				return st.sinceCachedMulticast(rr, now) > time.Duration(rr.Header().Ttl)*time.Second/4
+			})
+			direct, directAdditional := answerSections(unicastQuestions, query.Answer, all)
+			if len(direct) > 0 && r.answers.unicastAllowed(ifIndex, src, key, now) {
+				unicast = recent
+				if !recent {
+					// The questions with the bit are answered to their
+					// sender as well, whatever becomes of the multicast.
+					// matter.js answers by multicast alone here (isUnicast,
+					// InterfaceResponder.ts:352-354 at 2fc8945be;
+					// BD-Matter-MdnsQUAnsweredToSender).
+					r.sendLocked(splitResponse(query.Id, sendable(direct, all, true), sendable(directAdditional, all, true)), l, src, nil)
 				}
 			}
 		}
-
-		now := r.clock.Load().Now()
-		unicast := allUnicast && src != nil && !slices.ContainsFunc(answers, func(rr dns.RR) bool {
-			return st.sinceCachedMulticast(rr, now) > time.Duration(rr.Header().Ttl)*time.Second/4
-		}) && r.answers.unicastAllowed(ifIndex, src, key, now)
 		sentAnswers, sentAdditional := answers, additional
 		if !unicast {
 			packet := append(slices.Clone(answers), additional...)
@@ -508,7 +522,6 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		if unicast {
 			dst = src
 		}
-		l := r.linkLocked(ifIndex)
 		r.sendLocked(splitResponse(query.Id, sendable(sentAnswers, all, unicast), sendable(sentAdditional, all, unicast)), l, dst, sentAnswers)
 		more := false
 		for key := range r.services.Keys() {
@@ -527,6 +540,27 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		})
 		return
 	}
+}
+
+// answerSections are the answers and the additional records one service's
+// records all make for questions, without what the querier knows: the records
+// that match a question, and the rest of the set except its PTRs, none when
+// every question asks for A or AAAA (#sendAnswer, InterfaceResponder.ts:325-396,
+// and additionalRecordsFor, :910-916, at 2fc8945be).
+func answerSections(questions []dns.Question, known, all []dns.RR) (answers, additional []dns.RR) {
+	for _, q := range questions {
+		answers = append(answers, queryRecords(q, all)...)
+	}
+	answers = slices.DeleteFunc(uniqueRecords(answers), func(rr dns.RR) bool { return knownTo(known, rr) })
+	if !slices.ContainsFunc(questions, func(q dns.Question) bool { return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA }) {
+		return answers, nil
+	}
+	for _, rr := range all {
+		if rr.Header().Rrtype != dns.TypePTR && !slices.Contains(answers, rr) && !knownTo(known, rr) {
+			additional = append(additional, rr)
+		}
+	}
+	return answers, additional
 }
 
 // queryRecords is matter.js queryRecords (InterfaceResponder.ts:924-932 at

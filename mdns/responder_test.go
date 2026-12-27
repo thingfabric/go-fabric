@@ -332,7 +332,8 @@ func TestResponder_HostQuestions(t *testing.T) {
 
 // TestResponder_QUThenQMGetsOneMulticast: the python-zeroconf resolver the
 // CHIP cases use sends a QU and then a QM copy of the same question back
-// to back; the link gets one multicast answer.
+// to back; the link gets one multicast answer, and the querier a direct one
+// to the QU copy.
 func TestResponder_QUThenQMGetsOneMulticast(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -344,11 +345,9 @@ func TestResponder_QUThenQMGetsOneMulticast(t *testing.T) {
 	host := serverHost + ".local."
 	deliver(t, r, queryMsg([]dns.Question{question(host, dns.TypeAAAA, true)}), 1, dummySource)
 	deliver(t, r, queryMsg([]dns.Question{question(host, dns.TypeAAAA, false)}), 1, dummySource)
-	got := w.take()
-	expectSent(t, got, 1)
-	if got[0].dst != nil {
-		t.Errorf("first answer unicast to %v, want multicast", got[0].dst)
-	}
+	multicast, direct := splitSent(w.take())
+	expectSent(t, multicast, 1)
+	expectSent(t, direct, 1)
 }
 
 // TestResponder_ConcurrentUse drives Publish, Withdraw, queries, events and

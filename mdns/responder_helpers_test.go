@@ -348,6 +348,19 @@ func expectResponse(t *testing.T, p sentPacket, ifIndex int, dst *net.UDPAddr, a
 	expectRRs(t, "additionals", p.msg.Extra, additional...)
 }
 
+// splitSent sorts packets by where they went: the multicasts, and the direct
+// answers to a query's source.
+func splitSent(got []sentPacket) (multicast, direct []sentPacket) {
+	for _, p := range got {
+		if p.dst == nil {
+			multicast = append(multicast, p)
+		} else {
+			direct = append(direct, p)
+		}
+	}
+	return multicast, direct
+}
+
 func expectSent(t *testing.T, got []sentPacket, n int) {
 	t.Helper()
 	if len(got) != n {

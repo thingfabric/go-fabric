@@ -379,8 +379,8 @@ func (s *sockets) multicast(pkt []byte, l link) (Reach, error) {
 }
 
 // unicast implements [wire]: the packet goes to dst, the query's source
-// address and port. The responder answers by unicast only a query whose
-// every question carries the QU bit (answer.go); it does not branch on the
+// address and port. The responder answers by unicast only questions that
+// carry the QU bit (answer.go); it does not branch on the
 // source port, so a legacy querier (RFC 6762 §6.7, a source port other
 // than 5353) is not recognised and gets no answer in that section's
 // legacy shape — a query of its without the QU bit is answered by

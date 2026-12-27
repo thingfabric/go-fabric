@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13349,
+  "entry_points": 13357,
   "initializers": 462,
   "entry_packages": [
     ".",
@@ -378,9 +378,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31639,
+    "total_exported": 31647,
     "reachable": 24198,
-    "whitelisted": 7425,
+    "whitelisted": 7433,
     "unreachable": 16
   },
   "by_package": [
@@ -43038,6 +43038,62 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestDirectAnswerLeavesOutKnownAnswers",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 61
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerPerService",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 180
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerRightAfterAnAnnouncement",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 46
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerToAMixedQuery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 32
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerToATruncatedQuery",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 162
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerToAnAddressQuestion",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 80
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerWhileTheMulticastIsHeld",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 94
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswersToOneSourceAreBounded",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 115
+    },
+    {
+      "package": "mdns",
       "identifier": "TestFilterPrimaryHostIPs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/socket_internal_test.go",
@@ -43244,28 +43300,28 @@
       "identifier": "TestMdnsServerClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
-      "line": 543
+      "line": 552
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerCloseStopsTruncatedQueries",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 551
+      "line": 556
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerCloseWithdrawQuiet",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 639
+      "line": 644
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerDuplicateQuestionSuppression",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
-      "line": 385
+      "line": 394
     },
     {
       "package": "mdns",
@@ -43286,7 +43342,7 @@
       "identifier": "TestMdnsServerGoodbyeClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_goodbye_parity_matterjs_test.go",
-      "line": 506
+      "line": 505
     },
     {
       "package": "mdns",
@@ -43300,35 +43356,35 @@
       "identifier": "TestMdnsServerGoodbyeHostAddressAfterReregistration",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 593
+      "line": 598
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerGoodbyeIgnoresQueryOnUnreadableInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 575
+      "line": 580
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerGoodbyeKnownAnswers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 422
+      "line": 427
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerGoodbyeRegistrationAndClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 459
+      "line": 464
     },
     {
       "package": "mdns",
       "identifier": "TestMdnsServerGoodbyeSendFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_goodbye_parity_matterjs_test.go",
-      "line": 362
+      "line": 361
     },
     {
       "package": "mdns",
@@ -43342,7 +43398,7 @@
       "identifier": "TestMdnsServerHostName",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
-      "line": 593
+      "line": 602
     },
     {
       "package": "mdns",
@@ -43370,7 +43426,7 @@
       "identifier": "TestMdnsServerRefusedPublishKeepsNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/mdns_server_deferred_parity_matterjs_test.go",
-      "line": 663
+      "line": 668
     },
     {
       "package": "mdns",
@@ -43398,7 +43454,7 @@
       "identifier": "TestMdnsServerSplitsResponse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
-      "line": 349
+      "line": 358
     },
     {
       "package": "mdns",
@@ -43419,7 +43475,7 @@
       "identifier": "TestMdnsServerUnknownNameQueryRejection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_server_parity_matterjs_test.go",
-      "line": 407
+      "line": 416
     },
     {
       "package": "mdns",
@@ -43517,7 +43573,7 @@
       "identifier": "TestReachCombine",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/transport_parity_matterjs_test.go",
-      "line": 348
+      "line": 352
     },
     {
       "package": "mdns",
@@ -43601,7 +43657,7 @@
       "identifier": "TestResponder_ConcurrentUse",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 357
+      "line": 356
     },
     {
       "package": "mdns",
@@ -43643,7 +43699,7 @@
       "identifier": "TestResponder_QUThenQMGetsOneMulticast",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/responder_test.go",
-      "line": 336
+      "line": 337
     },
     {
       "package": "mdns",

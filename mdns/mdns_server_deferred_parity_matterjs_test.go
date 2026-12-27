@@ -165,11 +165,16 @@ func TestMdnsServerGoodbyeDeferredAnswer(t *testing.T) {
 		clk.Advance(time.Second)
 		gbQuery(t, r, gbQ{name: gbWindow, qtype: dns.TypeSRV, qu: true}, gbQ{name: gbWindow, qtype: dns.TypePTR})
 		clk.Advance(200 * time.Millisecond)
-		got := w.take()
-		expectSent(t, got, 1)
-		if got[0].dst != nil {
-			t.Fatalf("unicast to %v, want multicast", got[0].dst)
+		// matter.js sends the multicast alone; here the client gets the SRV
+		// it asked for with the QU bit as well
+		// (BD-Matter-MdnsQUAnsweredToSender).
+		multicast, direct := splitSent(w.take())
+		expectSent(t, multicast, 1)
+		expectSent(t, direct, 1)
+		if !direct[0].dst.IP.Equal(clientSource.IP) {
+			t.Errorf("direct answer to %v, want %v", direct[0].dst, clientSource)
 		}
+		expectStrings(t, "direct answers", summarize(direct[0].msg.Answer), []string{"SRV " + gbWindow + " ttl=120"})
 	})
 	t.Run("notices a failing deferred send once per outage", func(t *testing.T) {
 		t.Parallel()
