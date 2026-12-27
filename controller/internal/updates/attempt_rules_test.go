@@ -6,6 +6,7 @@ package updates
 import (
 	"bytes"
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -207,12 +208,36 @@ func TestManagerApplyUnderATokenOfAnEndedAttemptProceeds(t *testing.T) {
 type orderedStore struct {
 	mu    sync.Mutex
 	saved []string
+	// panics is the set whose next save panics, "" for none.
+	panics string
 }
 
 func (s *orderedStore) add(set string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.panics == set {
+		s.panics = ""
+		panic(errStorePanicked)
+	}
 	s.saved = append(s.saved, set)
+}
+
+// errStorePanicked is what a save of [orderedStore] panics with.
+var errStorePanicked = errors.New("the store panicked")
+
+// recovered runs change as a caller does that survives a panic of the host's store,
+// and reports whether there was one.
+func recovered(change func()) (panicked bool) {
+	defer func() {
+		if r := recover(); r != nil {
+			if err, ok := r.(error); !ok || !errors.Is(err, errStorePanicked) {
+				panic(r)
+			}
+			panicked = true
+		}
+	}()
+	change()
+	return false
 }
 
 // take returns what was saved since the last call.
@@ -329,6 +354,57 @@ func TestManagerChangeSavedByAnotherOperation(t *testing.T) {
 			t.Errorf("saved %v, want %v", got, want)
 		}
 	})
+}
+
+// TestManagerSavePanics: a store that panics while an operation saves the snapshots it
+// took of both sets leaves neither untried. An operation whose change they carry
+// returns, and so does Close.
+func TestManagerSavePanics(t *testing.T) {
+	t.Parallel()
+	for set, want := range map[string][]string{"consents": {"available"}, "available": {"consents"}} {
+		t.Run(set, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				st := &orderedStore{}
+				m := orderedManager(t, st)
+				present := m.seams().nodesPresent()
+				panicked := false
+				m.seams().presenceOf = func() func(exchange.PeerAddress) bool {
+					if !panicked {
+						// Another operation ends here, with the snapshots of both sets.
+						st.mu.Lock()
+						st.panics = set
+						st.mu.Unlock()
+						panicked = recovered(func() { m.mu.Lock(); m.unlock() })
+					}
+					return present
+				}
+				var returned, closed atomic.Bool
+				go func() {
+					m.NodeDeleted(testPeer)
+					returned.Store(true)
+				}()
+				synctest.Wait()
+				if !panicked {
+					t.Fatal("the other operation did not save the set")
+				}
+				if !returned.Load() {
+					t.Error("NodeDeleted did not return")
+				}
+				if got := st.take(); !slices.Equal(got, want) {
+					t.Errorf("saved %v, want %v", got, want)
+				}
+				go func() {
+					m.Close()
+					closed.Store(true)
+				}()
+				synctest.Wait()
+				if !closed.Load() {
+					t.Error("Close did not return")
+				}
+			})
+		})
+	}
 }
 
 // TestManagerKnownUpdatesWaitForAnotherOperationsConsents: an operation that changes

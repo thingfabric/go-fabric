@@ -633,9 +633,11 @@ func (m *Manager) Close() {
 	}
 	m.work.Wait()
 	m.saves.Wait()
+	// Deferred, so that a store that panics in one save keeps neither the other set
+	// from its last save nor the observers from their end.
+	defer m.obs.close()
+	defer m.knownKept.saveLast()
 	m.consentsKept.saveLast()
-	m.knownKept.saveLast()
-	m.obs.close()
 }
 
 // closedErr is [ErrClosed] when Close has begun, nil otherwise.

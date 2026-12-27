@@ -439,20 +439,29 @@ func (m *Manager) unlock() {
 	// The stored set was read meanwhile: that wrote the change, and no snapshot has it.
 	consents, known = min(consents, m.consentsKept.seq), min(known, m.knownKept.seq)
 	m.mu.Unlock()
-	if save != nil {
-		save()
-	}
-	if consents != 0 {
-		m.consentsKept.awaitTried(consents)
-	}
-	if saveKnown != nil {
-		saveKnown()
-	}
+	m.saveTaken(save, saveKnown, consents)
 	if known != 0 {
 		m.knownKept.awaitTried(known)
 	}
 	for _, fn := range post {
 		fn()
+	}
+}
+
+// saveTaken runs the saves of the snapshots an operation took, nil for none: the
+// consents' first, then, once a save of the consents' snapshot numbered consents
+// (0 for none) was tried, that of the updates found. The latter is tried also when
+// the host's store panics in the former: other operations and Close wait for every
+// snapshot taken. Called without m.mu.
+func (m *Manager) saveTaken(save, saveKnown func(), consents uint64) {
+	if saveKnown != nil {
+		defer saveKnown()
+	}
+	if save != nil {
+		save()
+	}
+	if consents != 0 {
+		m.consentsKept.awaitTried(consents)
 	}
 }
 
