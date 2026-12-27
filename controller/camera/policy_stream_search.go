@@ -100,8 +100,9 @@ func (l boundedLimits) of(d videoRetryDimension) int {
 // 1280x720.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:48-70
-// at 9df552b, frameSizeSteps. It is worked out once for a plan, and from no more point sizes
-// than a search can ask for: a camera's list has no bound in the model.
+// at 9df552b, frameSizeSteps. It is worked out once for a plan, and from no
+// more point sizes than a search can ask for, the largest ones: a camera's
+// list has no bound in the model.
 func frameSizeSteps(plan *videoPlan) []resolution {
 	if plan.sizeSteps != nil {
 		return plan.sizeSteps
@@ -110,20 +111,23 @@ func frameSizeSteps(plan *videoPlan) []resolution {
 	once := halveResolution(ceiling, floor)
 	twice := halveResolution(once, floor)
 	steps := []resolution{ceiling}
-	add := func(r resolution) {
+	for _, r := range []resolution{once, twice} {
 		if !slices.Contains(steps, r) {
 			steps = append(steps, r)
 		}
 	}
-	add(once)
-	add(twice)
-	most := len(steps) + maxVideoAsks
+	seen := make(map[resolution]bool, len(plan.frameSizes))
+	var between []resolution
 	for _, r := range plan.frameSizes {
-		if len(steps) < most && r.fitsUnder(ceiling) && floor.fitsUnder(r) && r.pixels() < ceiling.pixels() && r.pixels() > twice.pixels() {
-			add(r)
+		if !seen[r] && !slices.Contains(steps, r) && r.fitsUnder(ceiling) && floor.fitsUnder(r) && r.pixels() < ceiling.pixels() && r.pixels() > twice.pixels() {
+			seen[r] = true
+			between = append(between, r)
 		}
 	}
-	slices.SortStableFunc(steps, func(a, b resolution) int { return cmp.Compare(b.pixels(), a.pixels()) })
+	largestFirst := func(a, b resolution) int { return cmp.Compare(b.pixels(), a.pixels()) }
+	slices.SortStableFunc(between, largestFirst)
+	steps = append(steps, between[:min(len(between), maxVideoAsks)]...)
+	slices.SortStableFunc(steps, largestFirst)
 	plan.sizeSteps = steps
 	return steps
 }

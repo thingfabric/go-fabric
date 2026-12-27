@@ -183,13 +183,14 @@ func scaleToCodedPixels(r resolution, maxPixels float64, codec csdef.VideoCodecE
 		return a.pixels() >= b.pixels()
 	}
 	r = scaleToPixels(r, maxPixels)
+	frame := func(step resolution) bool { return step.width > 0 && step.height > 0 }
 	for !fits(r) {
 		narrower := resolution{width: blockLess(r.width), height: r.height}
 		lower := resolution{width: r.width, height: blockLess(r.height)}
 		switch {
-		case narrower.width <= 0 && lower.height <= 0:
+		case !frame(narrower) && !frame(lower):
 			return r
-		case lower.height <= 0, narrower.width > 0 && better(narrower, lower):
+		case !frame(lower), frame(narrower) && better(narrower, lower):
 			r = narrower
 		default:
 			r = lower

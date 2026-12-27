@@ -220,6 +220,16 @@ func TestFrameSizeStepsAreBounded(t *testing.T) {
 	if len(steps) != 3+maxVideoAsks || steps[len(steps)-1] != (resolution{640, 360}) {
 		t.Errorf("%d steps, the last %v", len(steps), steps[len(steps)-1])
 	}
+
+	// A camera may list its smallest points first: the large ones are kept.
+	p = searchPlan()
+	for i := range 100 {
+		p.frameSizes = append(p.frameSizes, resolution{2360 + 2*i, 1438}, resolution{2360 + 2*i, 1438})
+	}
+	steps = frameSizeSteps(&p)
+	if len(steps) != 3+maxVideoAsks || steps[1] != (resolution{2558, 1438}) || steps[maxVideoAsks] != (resolution{2558 - 2*(maxVideoAsks-1), 1438}) {
+		t.Errorf("%d steps, from %v to %v", len(steps), steps[1], steps[len(steps)-3])
+	}
 }
 
 // TestVideoWindowSearchCapacityParityMatterjsServer is describe("a window
