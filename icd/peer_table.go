@@ -314,6 +314,7 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 		}
 		cur, handler := &n.registration.peer, n.registration.handler
 		var v checkin.Validation
+		underPendingKey := false
 		switch {
 		case bytes.Equal(key, cur.Key):
 			v = checkin.ValidateCounter(counter, cur.CounterStart, cur.LastOffset)
@@ -332,15 +333,23 @@ func (t *PeerTable) ProcessCheckIn(payload []byte) (bool, error) {
 				t.logger.Info("icd.peer.replayed_checkin", slog.Uint64("node_id", uint64(id)))
 				return true, nil
 			}
-			t.logger.Info("icd.peer.refreshed_key_checkin", slog.Uint64("node_id", uint64(id)))
 			cur.Key, cur.PendingKey, cur.CounterStart = bytes.Clone(key), nil, start
+			underPendingKey = true
 		default:
 			// Neither is the key by now: it was changed in between.
 			t.mu.Unlock()
 			continue
 		}
 		cur.LastOffset = v.Offset
+		start := cur.CounterStart
 		t.mu.Unlock()
+		if underPendingKey {
+			t.logger.Info("icd.peer.refreshed_key_checkin", slog.Uint64("node_id", uint64(id)),
+				slog.Uint64("counter", uint64(counter)), slog.Uint64("counter_start", uint64(start)))
+		}
+		t.logger.Debug("icd.peer.checkin_accepted", slog.Uint64("node_id", uint64(id)),
+			slog.Uint64("counter", uint64(counter)), slog.Uint64("last_offset", uint64(v.Offset)),
+			slog.Int("active_mode_threshold", int(threshold)), slog.Bool("under_pending_key", underPendingKey))
 		active := time.Duration(threshold) * time.Millisecond
 		n.wakefulness.NoteCheckIn(&active)
 		if handler != nil { // its panic is logged and goes no further (FabricIcd.ts:244-252)

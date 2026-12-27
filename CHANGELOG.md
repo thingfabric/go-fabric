@@ -23,6 +23,9 @@ pseudo-version of `main`.
   - `bdx`: `bdx.message` is one line for each message of a served transfer: the direction, the type, the peer, the session and the exchange, the counter and the length of a block, the fields of the Init and the Accept.
   - `bdx`: `Peer.ExchangeID` is the exchange a transfer runs on, for an observer of `Responder.OnSessionStarted` too. The scopes of a peer are kept without it, as without the session.
   - `cluster/core`: the OTA provider writes a line for each command and each answer: `ota.provider.query_image`, `.query_image_response`, `.apply_update_request`, `.apply_update_response` and `.notify_update_applied`. The update token appears as `token_id`, a fingerprint, and `token_bytes`, its length.
+- The debug log follows the registration of the controller with an intermittently connected device. No line has a key, in no form (#879):
+  - `controller/client`: `matter.controller.client.icd_registered` and `matter.controller.client.icd_key_refreshed` state the peer, the node id its Check-Ins go to, the monitored subject, the client type and the counter in force. The lines of a refresh that failed name the peer.
+  - `icd`: `icd.peer.checkin_accepted` is the line of every Check-In that counts, with its counter, the active mode threshold and whether the pending key of a refresh decrypted it. `icd.peer.refreshed_key_checkin` has the counter and the new counter start. Every line of the table names the fabric of the controller.
 
 ### Changed
 

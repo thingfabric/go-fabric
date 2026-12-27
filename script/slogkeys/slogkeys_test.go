@@ -148,6 +148,8 @@ var areaKeys = []string{
 	// fingerprint of an update token, never the token.
 	"can_consent", "hw_version", "image_uri", "protocols", "sw_version_string",
 	"token_id", "user_consent_needed",
+	// controller/client, icd: what an ICD registration and a Check-In state.
+	"active_mode_threshold", "check_in_node_id", "under_pending_key",
 	// bdx: the fields of a transfer's messages (bdx.message).
 	"block_counter", "direction", "drive", "file_designator", "length",
 	"max_block_size", "max_length", "metadata_bytes", "skip_bytes", "start_offset",
