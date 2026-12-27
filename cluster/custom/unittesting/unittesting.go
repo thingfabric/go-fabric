@@ -86,7 +86,7 @@ var Definition = definition()
 // "writable" — access RW, View to read and Operate to write — and not
 // nonvolatile. The source states no ClusterRevision; 1 is what matter.js serves
 // for such a cluster (packages/model/src/logic/SelectDefaultValue.ts:28-31, the
-// revision of packages/model/src/models/ClusterModel.ts:154-161), as its test
+// ClusterRevision of packages/model/src/models/ClusterModel.ts:154-161), as its test
 // application does for this one. The source
 // states no conformance for them and neither does the definition, which reads as
 // optional: a server names the ones it has.

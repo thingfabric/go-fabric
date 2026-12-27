@@ -134,8 +134,8 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 // A chip Linux app that finds no Ethernet interface reports one connected
 // entry with an empty NetworkID (connectedhomeip
 // src/platform/Linux/NetworkCommissioningEthernetDriver.cpp:39-46,
-// Linux/NetworkCommissioningDriver.h:218-240 at 043d5633), where the model
-// asks for 1..32 bytes.
+// EthernetNetworkIterator Linux/NetworkCommissioningDriver.h:218-240 at
+// 043d5633), where the model asks for 1..32 bytes.
 func decodeNetworks(n spec.Node) ([]netcomm.NetworkInfoStruct, error) {
 	networksType := spec.Type{Kind: spec.KindList, Entry: &spec.Field{Type: spec.Type{Kind: spec.KindStruct, Struct: netcomm.NetworkInfoStructDef}}}
 	v, err := spec.DecodeValue(networksType, n)

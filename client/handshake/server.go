@@ -238,11 +238,12 @@ func (c *CASEServer) forget(random [sigma.RandomSize]byte) {
 // takes the acknowledgement along. After a standalone acknowledgement the
 // initiator sends nothing again and its handshake ends at its own timeout. Both
 // as in matter.js: a refused first transmission is an error nothing retransmits
-// (packages/protocol/src/protocol/MessageExchange.ts:830-832, :844-846),
-// CaseServer sends no report and closes the session
-// (packages/protocol/src/session/case/CaseServer.ts:84-88, :97-101), and a
-// Sigma1 that comes again opens a new one
-// (packages/protocol/src/protocol/ExchangeManager.ts:311-328, at 2fc8945be). A
+// (channel.send, packages/protocol/src/protocol/MessageExchange.ts:830-832,
+// #retransmissionTimer, :844-846), CaseServer sends no report (hasUnackedMessage,
+// packages/protocol/src/session/case/CaseServer.ts:84-88) and closes the
+// session (initiateClose, :97-101), and a Sigma1 that comes again opens a new one
+// (createUnsecuredSession,
+// packages/protocol/src/protocol/ExchangeManager.ts:311-328, at 2fc8945be). A
 // Sigma2 that left and was not acknowledged keeps the Sigma1 remembered, as a
 // copy of it would.
 func (c *CASEServer) sendAnswer(ctx context.Context, x *exchange.Exchange, random [sigma.RandomSize]byte, reply mrp.HandshakeReply) error {

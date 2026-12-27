@@ -30,8 +30,9 @@ const (
 // has no room for (an integer wider than the field), another TLV type than the
 // field's, and a mandatory field that is missing. In a report an integer of the
 // other signedness counts as the field's type, and only such a one is held to
-// the field's minimum and maximum, as in matter.js
-// (packages/types/src/tlv/TlvNumber.ts:126-141, :151-156 at 2fc8945be).
+// the field's minimum and maximum, as in matter.js (relaxNumberTypeChecks,
+// packages/types/src/tlv/TlvNumber.ts:126-141, validateBoundaries :151-156 at
+// 2fc8945be).
 //
 // So a caller that relies on a bound (an index, the size of a key, a
 // certificate) checks it.
