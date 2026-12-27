@@ -285,6 +285,11 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 			t.Errorf("rate %v", got)
 		}
 	})
+	t.Run("keeps the offer's frame rate at a stated max_resolution above the offer's frame size", func(t *testing.T) {
+		if got := firstRate(func(b *videoRangeBounds) { b.maxResolution, b.maxFrameRate = resolution{1920, 1080}, 120 }); got != [2]uint16{30, 30} {
+			t.Errorf("rate %v", got)
+		}
+	})
 	t.Run("finds a window without an offer, starting at the default bit rate, not the network bandwidth", func(t *testing.T) {
 		rs, r, err := vaResolve(vaFixedState(), vaCamera(), nil, h264)
 		if err != nil || r.streamID != 3 {

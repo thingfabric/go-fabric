@@ -436,10 +436,6 @@
       ],
       "missing": [
         "logs how the offer lowers the video window",
-        "asks for the stated max_resolution past the offer's frame size at the offer's frame rate, and logs it",
-        "reuses a stream above the offer's frame size when it fits the stated max_resolution",
-        "logs nothing when the stated max_resolution is within the offer's frame size",
-        "logs nothing when the offer allows the full window",
         "counts a referenced snapshot stream as holding its encoder",
         "counts an unreferenced snapshot stream when eviction is not allowed",
         "searches when an unreferenced snapshot stream could be freed",
@@ -499,7 +495,6 @@
         "controller/camera:TestVideoAllocateFixedProfilesParityMatterjsServer"
       ],
       "missing": [
-        "keeps the offer's frame rate at a stated max_resolution above the offer's frame size",
         "steps the frame size to a trade-off point size before halving it"
       ],
       "reason": "All 24 cases: the video allocate ladder of the manager against the fake camera with the fixed profiles a tested camera showed, the probes of the fake included.",
@@ -742,12 +737,6 @@
         "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer"
       ],
       "missing": [
-        "asks for a stated max_resolution past the offer's level, at the full frame rate",
-        "keeps the offer's limits without a stated max_resolution, or one within them",
-        "raises the frame size to the coded stated size and the pixel rate in proportion",
-        "keeps an offer that states a frame size of 0",
-        "raises the frame size of an offer without a pixel rate limit",
-        "keeps an offer without a frame size limit",
         "states the camera's ceiling when H.264 level 3.1 lowers the frame size",
         "is absent when only the default frame rate cap is below the offer's frame rate",
         "states the default frame rate cap when the offer's frame rate is below it",

@@ -232,6 +232,31 @@ func offerFrameRateCeiling(limits videoCodecLimits, codec csdef.VideoCodecEnum, 
 	return floorInt(slices.Min(ceilings)), true
 }
 
+// requestVideoLimits are the offer's limits for a request with these hints. A
+// maximum size the caller states is taken at its word where the offer's level
+// is below it: a browser offers H.264 at level 3.1, which ends at 1280x720, and
+// decodes more. The limit on the size then is the stated one, and the pixel
+// rate grows by the same factor, for as many frames per second as before.
+// Without that the limits come back as they are.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:203-227
+// at 9df552b.
+func requestVideoLimits(limits selectedVideoCodecLimits, hints *videoHints) selectedVideoCodecLimits {
+	if hints == nil || hints.maxResolution == (resolution{}) || !limits.maxPixels.set || limits.maxPixels.value <= 0 {
+		return limits
+	}
+	wanted := float64(codedPixels(hints.maxResolution, limits.codec))
+	if wanted <= limits.maxPixels.value {
+		return limits
+	}
+	raised := limits
+	raised.maxPixels = stated(wanted)
+	if limits.maxPixelsPerSecond.set {
+		raised.maxPixelsPerSecond = stated(math.Floor(limits.maxPixelsPerSecond.value * wanted / limits.maxPixels.value))
+	}
+	return raised
+}
+
 // videoPlan holds the window a search starts from and the limits below which
 // it does not go.
 //

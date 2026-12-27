@@ -313,6 +313,64 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestRequestVideoLimitsParityMatterjsServer is describe("requestVideoLimits")
+// and describe("a stated max_resolution against the offer's level")
+// (StreamPolicyTest.ts:185-255, matterjs-server at 9df552b).
+func TestRequestVideoLimitsParityMatterjsServer(t *testing.T) {
+	level31 := selectedVideoCodecLimits{codec: spH264, videoCodecLimits: videoCodecLimits{
+		maxPixels: stated(3600 * 256), maxPixelsPerSecond: stated(108000 * 256), maxFrameRate: stated(60), maxBitRate: stated(4),
+	}}
+	with := func(edit func(*selectedVideoCodecLimits)) selectedVideoCodecLimits {
+		l := level31
+		edit(&l)
+		return l
+	}
+	fullHD := rangeHints(videoRangeBounds{maxResolution: resolution{1920, 1080}})
+	noSize := with(func(l *selectedVideoCodecLimits) { l.maxPixels = ceiling{} })
+	zero := with(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(0) })
+	noRate := with(func(l *selectedVideoCodecLimits) { l.maxPixelsPerSecond = ceiling{} })
+	cases := []struct {
+		name   string
+		limits selectedVideoCodecLimits
+		hints  *videoHints
+		want   selectedVideoCodecLimits
+	}{
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, nil, level31},
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, rangeHints(videoRangeBounds{minResolution: resolution{1920, 1080}}), level31},
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, rangeHints(videoRangeBounds{maxResolution: resolution{1280, 720}}), level31},
+		// 1088 coded lines; 30 frames of 3600 macroblocks are the 108000 per second.
+		{"raises the frame size to the coded stated size and the pixel rate in proportion", level31, fullHD, with(func(l *selectedVideoCodecLimits) {
+			l.maxPixels, l.maxPixelsPerSecond = stated(1920*1088), stated(1920*1088*30)
+		})},
+		{"keeps an offer that states a frame size of 0", zero, fullHD, zero},
+		{"raises the frame size of an offer without a pixel rate limit", noRate, fullHD, with(func(l *selectedVideoCodecLimits) {
+			l.maxPixels, l.maxPixelsPerSecond = stated(1920*1088), ceiling{}
+		})},
+		{"keeps an offer without a frame size limit", noSize, fullHD, noSize},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := requestVideoLimits(c.limits, c.hints); got != c.want {
+				t.Errorf("limits = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+	t.Run("asks for a stated max_resolution past the offer's level, at the full frame rate", func(t *testing.T) {
+		caps := videoCapabilities{
+			sensor: resolution{3840, 2160}, maxFrameRate: 20, minViewport: resolution{640, 360}, maxNetworkBandwidth: stated(128000000),
+			rateDistortionPoints: []rateDistortionPoint{
+				{codec: spH264, resolution: resolution{640, 360}, minBitRate: 512000},
+				{codec: spH264, resolution: resolution{1920, 1080}, minBitRate: 1280000},
+				{codec: spH264, resolution: resolution{3840, 2160}, minBitRate: 5120000},
+			},
+		}
+		e := envelopeOf(t, caps, requestVideoLimits(firefoxLimits, fullHD), fullHD)
+		if e.maxResolution != (resolution{1920, 1080}) || e.maxFrameRate != 20 || e.minBitRate != 1280000 {
+			t.Errorf("envelope = %+v", e)
+		}
+	})
+}
+
 // TestCodedFrameParityMatterjsServer is describe("the coded frame against the
 // offer's limits") (StreamPolicyTest.ts:324-482, matterjs-server at 9df552b).
 // mb is the 256 pixels of a macroblock.

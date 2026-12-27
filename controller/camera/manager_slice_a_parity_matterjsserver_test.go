@@ -4,10 +4,13 @@
 package camera
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 
@@ -219,6 +222,76 @@ func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 
 // sliceAHalfSensorBudget is half of the sensor's 2560x1440 at 30 fps.
 const sliceAHalfSensorBudget = 55296000
+
+// sliceALogged gives m a log of its own and returns the lines that begin with
+// "INFO " and prefix, each with its attributes.
+func sliceALogged(m *manager, prefix string) func() []string {
+	var buf bytes.Buffer
+	m.log = slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{ReplaceAttr: func(_ []string, a slog.Attr) slog.Attr {
+		if a.Key == slog.TimeKey {
+			return slog.Attr{}
+		}
+		return a
+	}}))
+	return func() []string {
+		var out []string
+		for line := range strings.Lines(buf.String()) {
+			if strings.HasPrefix(line, "level=INFO msg="+prefix) {
+				out = append(out, strings.TrimSpace(line))
+			}
+		}
+		return out
+	}
+}
+
+// TestSliceAOfferDecodeLimitsParityMatterjsServer is describe("the offer's
+// decode limits") (CameraStreamManagerTest.ts:554-629, matterjs-server at
+// 9df552b). What a line says is in its attributes here.
+func TestSliceAOfferDecodeLimitsParityMatterjsServer(t *testing.T) {
+	const events = "camera.video.offer_limits_"
+	resolve := func(t *testing.T, state *cameraState, limits videoCodecLimits, hints *videoHints) (*resolvedStream, *fakeIO, []string) {
+		t.Helper()
+		m, io, _ := managerWith(state, allocateVideo(9))
+		logged := sliceALogged(m, events)
+		req := sliceARequest(hints)
+		req.limits.videoCodecLimits = limits
+		r, err := m.resolveVideoStream(t.Context(), req)
+		sliceANoErr(t, err)
+		return r, io, logged()
+	}
+	hd := videoCodecLimits{maxPixels: stated(1280 * 720)}
+	max1080p := sliceAHints(videoRangeBounds{maxResolution: resolution{1920, 1080}})
+
+	t.Run("asks for the stated max_resolution past the offer's frame size at the offer's frame rate, and logs it", func(t *testing.T) {
+		limits := hd
+		limits.maxPixelsPerSecond = stated(1280 * 720 * 30)
+		_, io, logged := resolve(t, sliceAWithStreams(), limits, max1080p)
+		f := sliceAVideoAllocates(io)[0]
+		if f.MaxResolution != (csdef.VideoResolutionStruct{Width: 1920, Height: 1080}) || f.MaxFrameRate != 30 {
+			t.Errorf("asked %+v", f)
+		}
+		want := []string{`level=INFO msg=camera.video.offer_limits_raised node_id=5 endpoint=1 codec=H265 max_resolution=1920x1080 offer.max_pixels=921600 offer.max_pixels_per_second=27648000 used.max_pixels=2073600 used.max_pixels_per_second=62208000`}
+		if !slices.Equal(logged, want) {
+			t.Errorf("logged %q, want %q", logged, want)
+		}
+	})
+	t.Run("reuses a stream above the offer's frame size when it fits the stated max_resolution", func(t *testing.T) {
+		r, io, _ := resolve(t, sliceAWithStreams(sliceAContained()), hd, max1080p)
+		if r.streamID != 7 || len(sliceAVideoAllocates(io)) != 0 {
+			t.Errorf("stream %d after %v, want 7 without an allocate", r.streamID, io.commands())
+		}
+	})
+	t.Run("logs nothing when the stated max_resolution is within the offer's frame size", func(t *testing.T) {
+		if _, _, logged := resolve(t, sliceAWithStreams(), hd, sliceAMax720p()); len(logged) != 0 {
+			t.Errorf("logged %q", logged)
+		}
+	})
+	t.Run("logs nothing when the offer allows the full window", func(t *testing.T) {
+		if _, _, logged := resolve(t, sliceAWithStreams(), videoCodecLimits{maxPixels: stated(2560 * 1440)}, nil); len(logged) != 0 {
+			t.Errorf("logged %q", logged)
+		}
+	})
+}
 
 // The getCapabilities cases (CameraStreamManagerTest.ts:342-481,
 // matterjs-server at 9df552b).

@@ -199,7 +199,8 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 	if err != nil {
 		return nil, err
 	}
-	l := &videoLadder{m: m, req: req, scope: scope, st: st, bounds: newVideoCallerBounds(req.limits, req.hints)}
+	limits := requestVideoLimits(req.limits, req.hints)
+	l := &videoLadder{m: m, req: req, scope: scope, st: st, bounds: newVideoCallerBounds(limits, req.hints)}
 	if codecs := st.codecs(); len(codecs) > 0 && !slices.Contains(codecs, req.limits.codec) {
 		return nil, l.incompatible(ReasonCodec)
 	}
@@ -210,7 +211,10 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 		e.Feature = featureName(overlays.unsupported)
 		return nil, e
 	}
-	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: req.limits, hints: req.hints, overlays: overlays.overlays})
+	if limits != req.limits {
+		l.log(ctx, "camera.video.offer_limits_raised", slog.String("max_resolution", req.hints.maxResolution.String()), limitsAttr("offer", req.limits), limitsAttr("used", limits))
+	}
+	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: limits, hints: req.hints, overlays: overlays.overlays})
 	if selection.plan == nil {
 		e := l.incompatible(ReasonBounds)
 		e.Bound = selection.unsatisfiable
@@ -238,6 +242,28 @@ func videoCapabilitiesOf(st *cameraState) videoCapabilities {
 		caps.minViewport = *st.minViewport
 	}
 	return caps
+}
+
+// log writes an info line about the request's video track.
+func (l *videoLadder) log(ctx context.Context, event string, attrs ...slog.Attr) {
+	l.m.log.LogAttrs(ctx, slog.LevelInfo, event, append([]slog.Attr{
+		slog.Uint64("node_id", uint64(l.req.t.nodeID)), slog.Int("endpoint", int(l.req.t.endpointID)), slog.String("codec", VideoCodecName(l.req.limits.codec)),
+	}, attrs...)...)
+}
+
+// limitsAttr is a log's group of what an offer's limits allow. The pixels
+// are those of the coded frame ([codedPixels]).
+func limitsAttr(key string, limits selectedVideoCodecLimits) slog.Attr {
+	var attrs []any
+	for _, c := range []struct {
+		name string
+		ceiling
+	}{{"max_pixels", limits.maxPixels}, {"max_pixels_per_second", limits.maxPixelsPerSecond}, {"max_frame_rate", limits.maxFrameRate}} {
+		if c.set {
+			attrs = append(attrs, slog.String(c.name, formatNumber(c.value)))
+		}
+	}
+	return slog.Group(key, attrs...)
 }
 
 func (l *videoLadder) incompatible(reason IncompatibleReason) *IncompatibleError {

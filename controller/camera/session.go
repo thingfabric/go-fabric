@@ -131,7 +131,11 @@ const (
 type VideoBounds struct {
 	// Codecs are the codecs the host accepts, in its order of preference;
 	// nil is any.
-	Codecs                       []csdef.VideoCodecEnum
+	Codecs []csdef.VideoCodecEnum
+	// MaxResolution above the frame size of the offer's level is asked for
+	// all the same, at the frame rate the level allows at its own size: a
+	// browser decodes more than the level it offers. Without a MaxResolution
+	// the level is the ceiling.
 	MinResolution, MaxResolution *csdef.VideoResolutionStruct
 	MinFrameRate, MaxFrameRate   *uint16
 	MinBitRate, MaxBitRate       *uint32

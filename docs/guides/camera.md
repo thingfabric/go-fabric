@@ -644,6 +644,19 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
 
+How large a frame the camera is asked for follows from three things: its
+sensor, the level the offer states for the codec, and
+`VideoBounds.MaxResolution`. Without a `MaxResolution` the offer's level is a
+ceiling, and a browser states a low one: H.264 at level 3.1 ends at 1280x720. A
+`MaxResolution` above it takes its place, as in matterjs-server, because
+browsers decode more than they offer; the frame rate stays what the offer
+allows at its own size. So a host that shows the picture at 1920x1080 states
+that, and one that hands the stream to a decoder that ends at the offered level
+states no `MaxResolution`, or one within it. The log has
+`camera.video.offer_limits_raised` when that happens. What a level allows is
+counted by the coded frame, whose sides are whole blocks of 16 (H.264) or 8
+(H.265).
+
 *Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_route.go`, `provider_arguments.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
 
 **The camera's signals on the controller.** The camera's commands reach
