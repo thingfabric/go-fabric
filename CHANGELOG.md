@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.49.0] — 2026-12-27
+
+After v0.48.0, a minor release with several breaks for a controller host and the matter.js pin at 2fc8945be. `Controller.Pair` takes a target, a pairing code, a discovery identifier with a passcode or a discovered device, and `PairDiscovered` is gone. Revocation lists are kept in a store the host names, are downloaded again after an hour, and an older list no longer undoes a revocation. `cluster/custom` has the definitions of 25 vendor clusters. A value a device sends is no longer refused for a bound of the model. On the device side the CountryCode of a commissioning is stored as the Location, and an mDNS question that asks for a unicast answer gets one also beside a multicast; Apple Home paired the reference bridge with both. Each break has its migration under *Changed*. The store schema stays 13.
+
 ### Changed
 
 - `mdns`: a question with the unicast-response bit (QU) is answered to its sender also when the answer goes by multicast: in a query that mixes such questions with others, and for records not sent by multicast within a quarter of their TTL, as right after an announcement. The multicast answer is unchanged. A source gets at most one such copy per service a second, beside the one unicast answer it could get before; the bound of 64 is now on sources, not on pairs of source and service. matter.js sends the multicast alone. An iPhone was observed failing to pair while it asked this way; with the direct answer a pairing completed.
@@ -70,7 +74,7 @@ pseudo-version of `main`.
 - `controller`: a pairing whose search ends just as a device is found, before its attempt has started, returns the search's error (`discovery.ErrDiscoveryIncomplete`, or the cancel's reason) and no longer `ErrNoDevice`: a device did answer, as in matter.js.
 - `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` takes the bridge down.
 - `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.
-- `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle, or at the next start when the node stopped before that. With the code decoded, Apple Home sent RemoveFabric about 80 s after the initial subscribe (`docs/matter-ecosystem-observations.md`); the pairing has not been repeated since the code is stored.
+- `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle, or at the next start when the node stopped before that. In May 2026 Apple Home sent RemoveFabric about 80 s after the initial subscribe when the code was decoded; on 2026-12-27 it paired the reference bridge with the code stored (`docs/matter-ecosystem-observations.md`).
 - `bridge`, `im/subscription`, `node`: a subscription whose session closes while the node runs, by the peer, by the node or by a lost peer, is no longer stored for the re-establishment after a restart, as in matter.js; only the node's stop keeps it. The node opened sessions to controllers that had ended theirs.
 - `secure/sigma`: a CASE peer whose Sigma2 or Sigma3 carries an ICAC of no bytes is refused, as in matter.js. The field was read as absent and left out of the data the peer's signature is checked over.
 - `bridge`, `cluster/wire`: the `FabricIndex` a client writes is dropped from a value of every attribute, not only of one whose definition says fabric-scoped. A fabric-sensitive list, and a list only the server's `ClusterDescription.FabricScopes` scopes, handed the server the client's index in a structure inside an entry. In an attribute that is not fabric-scoped at all such a field now arrives as 0, no fabric.
@@ -3508,7 +3512,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...HEAD
+[0.49.0]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/thingfabric/go-fabric/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/thingfabric/go-fabric/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/thingfabric/go-fabric/compare/v0.45.0...v0.46.0
