@@ -5309,7 +5309,7 @@ node/nonvolatile_test.go	7552a5eeb1d7	0
 node/nonvolatile_unwritable_test.go	95c83e0a4e0e	0
 node/observability_test.go	3575c87f3c1e	0
 node/observers.go	fa98901ff6e2	0
-node/observers_test.go	ed9b50009b70	0
+node/observers_test.go	1007a5d267ab	0
 node/operational_credentials_server_parity_matterjs_test.go	610494c26e32	0
 node/operational_resolver_internal_test.go	39d6eabb41f5	0
 node/ota.go	7b1396cc9931	0
@@ -5349,7 +5349,7 @@ node/read_privilege_sweep_test.go	4be4df28b809	0
 node/reannounce.go	9df4520444e3	0
 node/reannounce_test.go	eb1bbd6db2ee	0
 node/regulatory_config_commissioning_parity_matterjs_test.go	ee9006d64b31	0
-node/remove_fabric_hostcall_test.go	9557238c0321	0
+node/remove_fabric_hostcall_test.go	10852d137001	0
 node/replace_announce_test.go	aceef8a4ba13	0
 node/reported_session_parameters_parity_matterjs_test.go	d7cb63fa178b	0
 node/requestor_acl_reentry_p10_test.go	f0a8cecd661e	0
