@@ -879,7 +879,7 @@ client/handshake/server_peer_timing_test.go	fda6c5d00039	0
 client/handshake/server_replay_test.go	fc37412a0091	0
 client/handshake/server_resume_claim_test.go	8d83e7c4885d	0
 client/handshake/server_sigma1_memory_test.go	c235e8dc8670	0
-client/handshake/server_test.go	bbdacde5d054	0
+client/handshake/server_test.go	ab192519ec70	0
 client/handshake/store_resumption.go	3ec0fa24281f	0
 client/handshake/store_resumption_test.go	521b22193ed7	0
 client/handshake/tracing_test.go	79c1ed2f6985	0
@@ -5460,7 +5460,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	e6a658fb5fa8	0
+notes/parity/by_design.md	7fc4731b8c35	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
