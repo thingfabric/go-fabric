@@ -5,6 +5,10 @@ package discovery
 
 import (
 	"fmt"
+	"maps"
+	"net/netip"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -166,8 +170,8 @@ func TestNames_StagedAddressGoesWhenACachedRecordWould(t *testing.T) {
 
 // TestNames_CachedAddressesPerHostAreBounded: a host in the cache holds at
 // most maxCachedAddressesPerHost A/AAAA records, whatever a sender
-// announces for it; past it the address installed longest ago goes, as the
-// staging drops its oldest.
+// announces for it; of addresses of one kind the one installed longest ago
+// goes, as in the staging.
 func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -204,6 +208,86 @@ func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 				t.Fatalf("records %v: want the newest %s kept and the first fd00::1 gone", recs, last)
 			}
 		})
+	}
+}
+
+// TestNames_AHostsAddressKindsShareItsBound (#883): a host with more addresses
+// than its bound keeps some of every kind, the same number whatever order they
+// arrive in, cached and staged, and a service on it has them all to connect to.
+func TestNames_AHostsAddressKindsShareItsBound(t *testing.T) {
+	t.Parallel()
+	const linkLocal, ula, ipv4 = 10, 2, 20
+	ipv6First := make([]string, 0, linkLocal+ula+ipv4)
+	for i := range linkLocal {
+		ipv6First = append(ipv6First, fmt.Sprintf("fe80::%x", i+1))
+	}
+	for i := range ula {
+		ipv6First = append(ipv6First, fmt.Sprintf("fd00::%x", i+1))
+	}
+	for i := range ipv4 {
+		ipv6First = append(ipv6First, fmt.Sprintf("192.0.2.%d", i+1))
+	}
+	ipv4First := slices.Clone(ipv6First)
+	slices.Reverse(ipv4First)
+	for _, order := range []struct {
+		name string
+		ips  []string
+	}{{"IPv6 first", ipv6First}, {"IPv4 first", ipv4First}} {
+		for _, staged := range []bool{false, true} {
+			t.Run(fmt.Sprintf("%s, staged %t", order.name, staged), func(t *testing.T) {
+				t.Parallel()
+				n, _, clk := testNames(t)
+				s := n.Service(opCFID, datatype.NodeID(opNode))
+				defer s.Close()
+				srv := srvRR(opQ, "many.local", 5540, 120, true)
+				if !staged {
+					deliver(t, n, 1, []dns.RR{srv})
+				}
+				for _, ip := range order.ips {
+					clk.Advance(time.Millisecond)
+					rr := aRR("many.local", ip, 120, false)
+					if strings.Contains(ip, ":") {
+						rr = aaaaRR("many.local", ip, 120, false)
+					}
+					deliver(t, n, 1, []dns.RR{txtRR(instQ, 120, true, "D=1")}, rr)
+				}
+				if staged {
+					deliver(t, n, 1, []dns.RR{srv})
+				}
+				got := map[int]int{}
+				for _, a := range s.Addresses() {
+					got[SelectionPreference(a.IP)]++
+				}
+				want := map[int]int{PreferenceIPv6LinkLocal: 7, PreferenceIPv6ULA: ula, PreferenceIPv4: 7}
+				if !maps.Equal(got, want) {
+					t.Fatalf("the service has %v addresses by kind, want %v", got, want)
+				}
+			})
+		}
+	}
+}
+
+// TestCrowdedOut: the kind with the most addresses gives way, of two as large
+// the less preferred, and in it the address held longest, so a fresh one
+// replaces a stale one.
+func TestCrowdedOut(t *testing.T) {
+	t.Parallel()
+	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
+	held := []heldAddress{
+		{netip.MustParseAddr("fe80::1"), at(1)},
+		{netip.MustParseAddr("fe80::2"), at(4)},
+		{netip.MustParseAddr("192.0.2.1"), at(3)},
+		{netip.MustParseAddr("192.0.2.2"), at(2)},
+	}
+	for incoming, want := range map[string]int{
+		"fe80::3":     0, // three link-local with it: the older one
+		"192.0.2.3":   3,
+		"fd00::1":     3, // two and two: IPv4 is the less preferred
+		"2001:db8::1": 3,
+	} {
+		if got := crowdedOut(held, netip.MustParseAddr(incoming)); got != want {
+			t.Errorf("crowdedOut for %s = %d, want %d", incoming, got, want)
+		}
 	}
 }
 

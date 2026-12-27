@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"math/rand/v2"
 	"net"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,19 +45,17 @@ const (
 	stagedIPMinHosts      = 200
 	stagedIPPruneInterval = time.Minute
 	// maxStagedAddressesPerHost is how many addresses one host not yet in
-	// the cache stages; past it the address received longest ago goes.
-	// connectedhomeip keeps as many addresses per resolved node:
-	// src/lib/dnssd/Types.h:94 (kMaxIPAddresses =
-	// CHIP_DEVICE_CONFIG_MAX_DISCOVERED_IP_ADDRESSES) and
-	// src/platform/BUILD.gn:90 (chip_max_discovered_ip_addresses = 5) at
-	// 043d5633. matter.js bounds only the staged hosts.
-	maxStagedAddressesPerHost = 5
+	// the cache stages; past it [crowdedOut] says which one goes. It is this
+	// module's own bound: four for each of the four kinds of
+	// [SelectionPreference], so that a host with containers, whose every
+	// bridge has a link-local and an IPv4 address, keeps the few that reach
+	// it. matter.js bounds only the staged hosts.
+	maxStagedAddressesPerHost = 16
 	// maxCachedAddressesPerHost is how many A/AAAA records one host in the
-	// cache holds; past it the address installed or refreshed longest ago
-	// goes, as the staging drops its oldest. Every cached address becomes
-	// a peer's connection target, so a sender that announces many for a
-	// host it can see named in an SRV would otherwise set the number of a
-	// peer's attempts. This module's own bound, at the staging's number.
+	// cache holds, by the same rule. Every cached address becomes a peer's
+	// connection target, so a sender that announces many for a host it can
+	// see named in an SRV would otherwise set the number of a peer's
+	// attempts. This module's own bound, at the staging's number.
 	maxCachedAddressesPerHost = maxStagedAddressesPerHost
 	// maxServiceTargets is how many SRV targets one Service tracks; past
 	// it the target discovered or refreshed longest ago goes, as a host's
@@ -633,7 +632,11 @@ func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time
 			staged[idx] = entry
 		} else {
 			if len(staged) >= maxStagedAddressesPerHost {
-				i := oldestStaged(staged)
+				held := make([]heldAddress, len(staged))
+				for i, s := range staged {
+					held[i] = heldAddress{ip: s.record.IP, at: s.receivedAt}
+				}
+				i := crowdedOut(held, rec.IP)
 				staged = slices.Delete(slices.Clone(staged), i, i+1)
 			}
 			staged = append(staged, entry)
@@ -646,6 +649,38 @@ func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time
 			n.armExpiry(entry.expiresAt)
 		}
 	}
+}
+
+// heldAddress is one address of a host that is at its bound, and when it was
+// received or last refreshed.
+type heldAddress struct {
+	ip netip.Addr
+	at time.Time
+}
+
+// crowdedOut is the index of the address in held that makes room for incoming:
+// of the kind ([SelectionPreference]) with the most addresses, incoming
+// counted, the one received longest ago; of two kinds with as many, the less
+// preferred gives way. So the kinds share a host's places whatever order its
+// addresses arrive in, none of them is lost to the others, and within a kind a
+// fresh address replaces a stale one. held is not empty.
+func crowdedOut(held []heldAddress, incoming netip.Addr) int {
+	oldest := map[int]int{} // by kind, the index in held
+	count := map[int]int{SelectionPreference(incoming): 1}
+	for i, h := range held {
+		kind := SelectionPreference(h.ip)
+		count[kind]++
+		if o, ok := oldest[kind]; !ok || h.at.Before(held[o].at) {
+			oldest[kind] = i
+		}
+	}
+	victim := -1
+	for kind := range oldest {
+		if victim == -1 || count[kind] > count[victim] || count[kind] == count[victim] && kind > victim {
+			victim = kind
+		}
+	}
+	return oldest[victim]
 }
 
 // oldestStaged is the index of the address in staged received longest ago.

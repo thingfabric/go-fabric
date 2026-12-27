@@ -426,7 +426,7 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	if old, ok := n.records.get(key); ok {
 		n.names.ages.remove(old)
 	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
-		n.boundAddresses()
+		n.boundAddresses(rec.IP)
 	}
 
 	// Now, and not sooner: a record that was not installed must not take the
@@ -464,29 +464,26 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	return true
 }
 
-// boundAddresses makes room for one more A/AAAA record: while the name
-// holds [maxCachedAddressesPerHost] of them, the one installed or refreshed
-// longest ago is deleted, as the staging drops its oldest
+// boundAddresses makes room for incoming, one more address of the name's A/AAAA
+// records: while the name holds [maxCachedAddressesPerHost] of them, the one
+// [crowdedOut] names is deleted, as the staging drops one
 // ([Names.stageAddresses]). Called only for an address not yet installed,
 // so the record being refreshed is never the one that goes.
-func (n *Name) boundAddresses() {
+func (n *Name) boundAddresses(incoming netip.Addr) {
 	for {
-		var oldest *Record
-		count := 0
+		var records []*Record
+		var held []heldAddress
 		for _, r := range n.records.values() {
-			if r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA {
-				continue
-			}
-			count++
-			if oldest == nil || r.InstalledAt.Before(oldest.InstalledAt) {
-				oldest = r
+			if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
+				records = append(records, r)
+				held = append(held, heldAddress{ip: r.IP, at: r.InstalledAt})
 			}
 		}
-		if count < maxCachedAddressesPerHost {
+		if len(records) < maxCachedAddressesPerHost {
 			return
 		}
 		before := n.records.len()
-		n.deleteRecord(oldest)
+		n.deleteRecord(records[crowdedOut(held, incoming)])
 		if n.records.len() == before {
 			return
 		}
