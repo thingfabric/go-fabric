@@ -42061,7 +42061,7 @@
       "identifier": "TestMutateWorkflowWideInput",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 933
+      "line": 946
     },
     {
       "package": "internal/chiptool",
@@ -42166,7 +42166,7 @@
       "identifier": "TestWorkflowFilterVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 754
+      "line": 756
     },
     {
       "package": "internal/chiptool",
@@ -42250,7 +42250,7 @@
       "identifier": "TestWorkflowNoGoCacheOverACheckedOutRef",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 975
+      "line": 988
     },
     {
       "package": "internal/chiptool",
