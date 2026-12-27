@@ -30,7 +30,7 @@ import (
 // ThreadNetworkDiagnostics and ThreadBorderRouterManagement. The TH is the
 // daemon on a simulated border router (thread/otbr/otbrtest), whose endpoint
 // carries both clusters; matter.js's THs are chip's apps, with
-// ThreadNetworkDiagnostics on the root (ENDPOINT, TC-DGTHREAD-3.4.test.ts:22-30) and
+// ThreadNetworkDiagnostics on the root (`ENDPOINT`, TC-DGTHREAD-3.4.test.ts:22-30) and
 // ThreadBorderRouterManagement on the network-manager app
 // (certTest, TC-TBRM-3.1.test.ts:133-141).
 
@@ -158,7 +158,7 @@ func caseTBRM31() goCertCase {
 	if err != nil {
 		panic(err)
 	}
-	const breadcrumb = uint64(2) // BREADCRUMB, TC-TBRM-3.1.test.ts:45
+	const breadcrumb = uint64(2) // `BREADCRUMB`, TC-TBRM-3.1.test.ts:45
 	general := func(th *goTH, cmd datatype.CommandID, name string, fields spec.Encodable) error {
 		if _, err := th.invoke(d.node, cmdPath(0, generalcommissioning.ClusterID, cmd), fields, true, client.InvokeOptions{}); err != nil {
 			return fmt.Errorf("%s: %w", name, err)
