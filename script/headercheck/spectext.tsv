@@ -5669,7 +5669,7 @@ script/clustergen/testdata/pumpconfigurationandcontrol_test.go.golden	655bc7d4d7
 script/clustergen/testdata/rvcrunmode.go.golden	0d4e85ac89dd	0
 script/clustergen/testdata/rvcrunmode_server.go.golden	f20efcc72bdc	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
-script/coverfloor/floors.go	5d5b2ba6883b	0
+script/coverfloor/floors.go	2e61ba0a498b	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
 script/customsnapshot/main.go	b12c622bff07	0

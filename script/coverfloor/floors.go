@@ -153,8 +153,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry"},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/exchange",
-		min: 91,
-		why: "measures 91.9-92.1 from run to run, a timing-dependent tenth either side of 92, so the floor sits one point under the measurement",
+		min: 93,
+		why: "measures 94.0-94.1 from run to run, a timing-dependent tenth above 94, so the floor sits one point under the measurement",
 	},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/interaction",
