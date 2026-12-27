@@ -80,7 +80,7 @@ func reOffer9() offer {
 
 // TestSignalHoldParityMatterjsServer is describe("signal hold")
 // (WebRtcSessionStreamsTest.ts:903-1029, matterjs-server at 9df552b) and the
-// hold's case of WebRtcProviderSessionsTest.ts:318-329.
+// hold's case of describe("establish") (WebRtcProviderSessionsTest.ts:318-329).
 func TestSignalHoldParityMatterjsServer(t *testing.T) {
 	refused := &interaction.StatusError{Status: contract.StatusInvalidInState}
 	t.Run("holds the camera's signals from before a new session's request until the requestor took the session", func(t *testing.T) {

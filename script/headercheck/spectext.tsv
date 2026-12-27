@@ -3018,7 +3018,7 @@ controller/camera/session.go	b81b288bfebe	0
 controller/camera/session_streams_parity_matterjsserver_test.go	a9945c1ac237	0
 controller/camera/session_watch.go	6b494fba4c1b	0
 controller/camera/session_watch_parity_matterjsserver_test.go	b0f8c4faea58	0
-controller/camera/signal_hold_parity_matterjsserver_test.go	5c19852c478e	0
+controller/camera/signal_hold_parity_matterjsserver_test.go	51d0935bf724	0
 controller/camera/signal_mailbox_bound_internal_test.go	984a88fd1447	0
 controller/camera/signalling_parity_matterjsserver_test.go	ee8f96e6f457	0
 controller/camera/start_after_stop_internal_test.go	89f792ea82de	0

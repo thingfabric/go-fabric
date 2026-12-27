@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13217,
+  "entry_points": 13219,
   "initializers": 434,
   "entry_packages": [
     ".",
@@ -350,9 +350,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30374,
+    "total_exported": 30376,
     "reachable": 23028,
-    "whitelisted": 7330,
+    "whitelisted": 7332,
     "unreachable": 16
   },
   "by_package": [
@@ -25419,31 +25419,38 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestCameraAnswerAheadOfTheResponseOnTheFabric",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/answer_race_internal_test.go",
+      "line": 555
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestCameraAnswerAtArrival",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
-      "line": 236
+      "line": 348
     },
     {
       "package": "controller/camera",
       "identifier": "TestCameraAnswerAtEstablishing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
-      "line": 137
+      "line": 145
     },
     {
       "package": "controller/camera",
       "identifier": "TestCameraAnswerBeforeTheResponseParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
-      "line": 209
+      "line": 253
     },
     {
       "package": "controller/camera",
       "identifier": "TestCameraArrivalOnTheFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
-      "line": 392
+      "line": 504
     },
     {
       "package": "controller/camera",
@@ -25506,7 +25513,7 @@
       "identifier": "TestCameraRefusalReachesTheObserver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/answer_race_internal_test.go",
-      "line": 339
+      "line": 451
     },
     {
       "package": "controller/camera",
@@ -25569,7 +25576,7 @@
       "identifier": "TestCloseEndsRawSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 287
+      "line": 291
     },
     {
       "package": "controller/camera",
@@ -25660,7 +25667,7 @@
       "identifier": "TestDeviceIOImageParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 399
+      "line": 409
     },
     {
       "package": "controller/camera",
@@ -25807,7 +25814,7 @@
       "identifier": "TestNewRawSessionCloseWindowLeavesNoEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 254
+      "line": 258
     },
     {
       "package": "controller/camera",
@@ -25933,7 +25940,7 @@
       "identifier": "TestProviderDeviceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/device_fabrictest_internal_test.go",
-      "line": 252
+      "line": 262
     },
     {
       "package": "controller/camera",
@@ -25961,28 +25968,28 @@
       "identifier": "TestProviderSessionsAbandonParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/provider_sessions_parity_matterjsserver_test.go",
-      "line": 644
+      "line": 649
     },
     {
       "package": "controller/camera",
       "identifier": "TestProviderSessionsClockParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/provider_sessions_parity_matterjsserver_test.go",
-      "line": 561
+      "line": 566
     },
     {
       "package": "controller/camera",
       "identifier": "TestProviderSessionsEstablishParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/provider_sessions_parity_matterjsserver_test.go",
-      "line": 444
+      "line": 449
     },
     {
       "package": "controller/camera",
       "identifier": "TestProviderSessionsWatchParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/provider_sessions_parity_matterjsserver_test.go",
-      "line": 301
+      "line": 306
     },
     {
       "package": "controller/camera",
@@ -26003,7 +26010,7 @@
       "identifier": "TestReOfferCloseWindowLeavesNoEntry",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/close_inflight_internal_test.go",
-      "line": 221
+      "line": 225
     },
     {
       "package": "controller/camera",
@@ -26276,14 +26283,14 @@
       "identifier": "TestSessionStreamsEstablishParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/session_streams_parity_matterjsserver_test.go",
-      "line": 313
+      "line": 317
     },
     {
       "package": "controller/camera",
       "identifier": "TestSessionStreamsRecordedOffersParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/session_streams_parity_matterjsserver_test.go",
-      "line": 546
+      "line": 550
     },
     {
       "package": "controller/camera",
@@ -26311,7 +26318,7 @@
       "identifier": "TestSessionStreamsTrackedSessionOfParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/session_streams_parity_matterjsserver_test.go",
-      "line": 609
+      "line": 613
     },
     {
       "package": "controller/camera",
@@ -26326,6 +26333,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/cleanup_deadline_internal_test.go",
       "line": 25
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestSignalHoldParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/signal_hold_parity_matterjsserver_test.go",
+      "line": 84
     },
     {
       "package": "controller/camera",
