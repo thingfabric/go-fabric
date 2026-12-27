@@ -144,6 +144,13 @@ var areaKeys = []string{
 	"violation", "what", "with_paths",
 	// cluster/core: the id of a message of the Messages cluster.
 	"cluster_message_id",
+	// cluster/core: what the OTA provider's commands carry; token_id is the
+	// fingerprint of an update token, never the token.
+	"can_consent", "hw_version", "image_uri", "protocols", "sw_version_string",
+	"token_id", "user_consent_needed",
+	// bdx: the fields of a transfer's messages (bdx.message).
+	"block_counter", "direction", "drive", "file_designator", "length",
+	"max_block_size", "max_length", "metadata_bytes", "skip_bytes", "start_offset",
 	// bridge: whether the StatusResponse answering a flushed report could
 	// not be decoded (matter.tx.*.flush_answered).
 	"undecodable",

@@ -19,6 +19,10 @@ pseudo-version of `main`.
   - `client/interaction`: `matter.controller.interaction.invoke` has the fabric index, the peer's node id, the session and the exchange. New are `matter.controller.interaction.invoke_response`, the status of each command or the one status of a refused request, and the same pair for an invoke the controller serves, `matter.controller.interaction.server.invoke` and `matter.controller.interaction.server.invoke_response`, which also state the request's message counter as `message_id`. An answer with data names the response command.
   - `controller`: `controller.fabric.ready` names the controller's own fabric at every start: fabric index, fabric id, node id.
   - `client/discovery`: `matter.controller.discovery.initiating` has the discriminator as `discriminator`, or as `short_discriminator` for a short one.
+- A software update a node loads can be followed in the debug log, message by message. No line has block data, metadata or an update token (#878):
+  - `bdx`: `bdx.message` is one line for each message of a served transfer: the direction, the type, the peer, the session and the exchange, the counter and the length of a block, the fields of the Init and the Accept.
+  - `bdx`: `Peer.ExchangeID` is the exchange a transfer runs on, for an observer of `Responder.OnSessionStarted` too. The scopes of a peer are kept without it, as without the session.
+  - `cluster/core`: the OTA provider writes a line for each command and each answer: `ota.provider.query_image`, `.query_image_response`, `.apply_update_request`, `.apply_update_response` and `.notify_update_applied`. The update token appears as `token_id`, a fingerprint, and `token_bytes`, its length.
 
 ### Changed
 

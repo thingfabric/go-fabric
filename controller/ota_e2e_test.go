@@ -49,7 +49,9 @@ type otaRig struct {
 	mu       sync.Mutex
 	statuses []mattercore.OTAUpdateStatus
 	// logs are the messages the controller logged.
-	logs     []string
+	logs []string
+	// text is the controller's whole log, at debug.
+	text     bytes.Buffer
 	done     []exchange.PeerAddress
 	failed   []exchange.PeerAddress
 	applying []exchange.PeerAddress
@@ -118,7 +120,7 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 	if cfg.Logger != nil {
 		next = cfg.Logger.Handler()
 	}
-	cfg.Logger = slog.New(&logCapture{next: next, r: r})
+	cfg.Logger = slog.New(newLogCapture(next, r))
 	r.run(t, func(ctx context.Context) (err error) {
 		r.c, err = controller.New(ctx, cfg)
 		return err
@@ -139,11 +141,16 @@ func newOTARigHarness(t *testing.T, edit func(*controller.OTAConfig), devOTA *no
 	return r
 }
 
-// logCapture records the message of every log record for the rig and
-// passes the record on.
+// logCapture records the message and the text of every log record for the rig
+// and passes the record on.
 type logCapture struct {
 	next slog.Handler
+	text slog.Handler
 	r    *otaRig
+}
+
+func newLogCapture(next slog.Handler, r *otaRig) *logCapture {
+	return &logCapture{next: next, text: slog.NewTextHandler(&r.text, &slog.HandlerOptions{Level: slog.LevelDebug}), r: r}
 }
 
 func (h *logCapture) Enabled(context.Context, slog.Level) bool { return true }
@@ -151,6 +158,7 @@ func (h *logCapture) Enabled(context.Context, slog.Level) bool { return true }
 func (h *logCapture) Handle(ctx context.Context, rec slog.Record) error {
 	h.r.mu.Lock()
 	h.r.logs = append(h.r.logs, rec.Message)
+	_ = h.text.Handle(ctx, rec)
 	h.r.mu.Unlock()
 	if !h.next.Enabled(ctx, rec.Level) {
 		return nil
@@ -159,11 +167,18 @@ func (h *logCapture) Handle(ctx context.Context, rec slog.Record) error {
 }
 
 func (h *logCapture) WithAttrs(attrs []slog.Attr) slog.Handler {
-	return &logCapture{next: h.next.WithAttrs(attrs), r: h.r}
+	return &logCapture{next: h.next.WithAttrs(attrs), text: h.text.WithAttrs(attrs), r: h.r}
 }
 
 func (h *logCapture) WithGroup(name string) slog.Handler {
-	return &logCapture{next: h.next.WithGroup(name), r: h.r}
+	return &logCapture{next: h.next.WithGroup(name), text: h.text.WithGroup(name), r: h.r}
+}
+
+// logText is the controller's log so far, every level, as text.
+func (r *otaRig) logText() string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.text.String()
 }
 
 // logged reports whether the controller logged msg.

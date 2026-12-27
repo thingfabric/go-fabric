@@ -4,9 +4,12 @@
 package bridge
 
 import (
+	"context"
 	"fmt"
 	"net"
 
+	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/logattrs"
 	"thingfabric.dev/go-fabric/transport"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -193,6 +196,23 @@ type inbound struct {
 	src   peerRoute
 	hdr   *message.Header
 	proto message.ProtocolHeader
+}
+
+// withLogged is ctx with the message as a served cluster's log line names it.
+func (rx inbound) withLogged(ctx context.Context, subject contract.Subject) context.Context {
+	return logattrs.WithRequest(ctx, rx.logged(subject))
+}
+
+// logged is the message as a log line names it, from the peer subject stands
+// for. Another stack's session hands on no message counter ([ForeignExchange]).
+func (rx inbound) logged(subject contract.Subject) logattrs.Request {
+	fabric, _ := subject.AccessingFabric()
+	r := logattrs.Request{Exchange: logattrs.Exchange{FabricIndex: fabric, NodeID: subject.NodeID, SessionID: rx.hdr.SessionID, ExchangeID: rx.proto.ExchangeID}}
+	if foreignOf(rx.src) == nil {
+		counter := rx.hdr.MessageCounter
+		r.MessageID = &counter
+	}
+	return r
 }
 
 // exchange is the message's exchange as this node keys it.

@@ -49,7 +49,7 @@ func TestOTAForgetsADeletedNodeItNeverObserved(t *testing.T) {
 	again.DB = cfg.DB
 	again.ManualStart = true
 	logs := &otaRig{site: site}
-	again.Logger = slog.New(&logCapture{next: slog.DiscardHandler, r: logs})
+	again.Logger = slog.New(newLogCapture(slog.DiscardHandler, logs))
 	var c *controller.Controller
 	run(func(ctx context.Context) (err error) { c, err = controller.New(ctx, again); return err })
 	t.Cleanup(func() { run(c.Close) })

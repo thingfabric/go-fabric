@@ -673,7 +673,7 @@ func (b *Bridge) dispatchInvokeRequest(ctx context.Context, rx inbound, dispatch
 	// OperationalCredentials AddNOC PASE-only guard.
 	invokeSubject := b.sessionSubjectOn(rx.hdr.SessionID, false, rx.src)
 	b.imTraceOf(ctx).noteSubject(invokeSubject)
-	invokeCtx := b.withInvokeSession(ctx, rx.src, rx.hdr.SessionID)
+	invokeCtx := rx.withLogged(b.withInvokeSession(ctx, rx.src, rx.hdr.SessionID), invokeSubject)
 	// The session's owner, as the root's OperationalCredentials reaches it
 	// to move the PASE session onto the fabric an AddNOC installed
 	// (contract.CommissioningSession): stamped for that server's commands

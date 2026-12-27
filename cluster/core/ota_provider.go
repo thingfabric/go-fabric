@@ -405,12 +405,14 @@ func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequ
 	if err != nil {
 		return provdef.QueryImageResponse{}, err
 	}
+	p.logQuery(ctx, peer, req)
 	attempt := p.mgr.BeginQuery(ctx, peer)
 	defer p.mgr.EndQuery(ctx, attempt)
 	start := p.cfg.Clock.Now()
 	var q queryNote
 	resp, err := p.answerQuery(ctx, req, peer, sessionID, attempt, &q)
 	if err == nil {
+		p.logQueryAnswer(ctx, peer, resp)
 		p.signalQuery(peer, req, resp, q.why, p.cfg.Clock.Now().Sub(start))
 	}
 	if q.cancel {
@@ -740,6 +742,7 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 	if err != nil {
 		return provdef.ApplyUpdateResponse{}, err
 	}
+	p.logApply(ctx, peer, req)
 	attempt := p.mgr.AttemptFor(ctx, peer, req.UpdateToken)
 	if p.cfg.BDX != nil {
 		// OtaSoftwareUpdateProviderServer.ts:341-351: a transfer not known as completed is forced closed. A
@@ -764,6 +767,7 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionDiscontinue, DelayedActionTime: *seconds(otaBusyRetry)}
 		// The signal before the status: the status ends the attempt's
 		// record, which then holds the refusal's reason.
+		p.logApplyAnswer(ctx, peer, resp)
 		p.signalApply(peer, req, resp, applyRefusal(attempt, req.NewVersion))
 		if attempt != nil {
 			p.observe(ctx, peer, OTAUpdateCancelled, version)
@@ -771,6 +775,7 @@ func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyU
 		return resp, nil
 	}
 	resp := provdef.ApplyUpdateResponse{Action: provdef.ApplyUpdateActionProceed, DelayedActionTime: delayed}
+	p.logApplyAnswer(ctx, peer, resp)
 	p.signalApply(peer, req, resp, "allowed")
 	p.observe(ctx, peer, OTAUpdateApplying, version)
 	return resp, nil
@@ -810,6 +815,7 @@ func (p *OTAProvider) NotifyUpdateApplied(ctx context.Context, req provdef.Notif
 	if err != nil {
 		return err
 	}
+	p.logApplied(ctx, peer, req)
 	p.mgr.UpdateApplied(ctx, peer, req.UpdateToken, req.SoftwareVersion)
 	// The signal before the status, which ends the attempt's record.
 	if sink := p.diagSink.Load(); sink != nil {
