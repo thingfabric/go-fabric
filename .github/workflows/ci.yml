@@ -380,6 +380,11 @@ jobs:
       # comparisons skip there.
       - name: pinned examples
         run: make pinned-examples-check MATTERJS_DIR="$RUNNER_TEMP/matter.js"
+      # parity/custom.json against the clusters and extensions the files of
+      # packages/custom-clusters declare at the matterjs-server pin; every
+      # other job sees no clone and the comparison skips there.
+      - name: custom clusters
+        run: make custom-clusters-check MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server"
 
   chipdm:
     name: chip data model cross-check

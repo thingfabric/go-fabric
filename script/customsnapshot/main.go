@@ -3,23 +3,34 @@
 
 // Command customsnapshot writes parity/custom.json, the snapshot of the
 // cluster definitions the module ships for clusters outside the Matter model
-// (cluster/custom), and schema/custom_provenance_gen.go with its digest. The
-// Go definitions are the source; a definition with something the snapshot has
-// no form for here is refused, naming it.
+// (cluster/custom), and schema/custom_provenance_gen.go with its digest. It is
+// the file's only writer, for entries of two origins:
 //
-//	go generate ./parity
+//   - "definition": rendered from a hand-written Go definition. One with
+//     something the snapshot has no form for here is refused, naming it.
+//   - "extract": read from another project's definitions by
+//     script/generate-custom-clusters.sh. The Go definition is generated from
+//     the entry (script/clustergen).
+//
+// go generate ./parity renders the definitions again and keeps the extracted
+// entries as they are. make generate-custom-clusters replaces those:
+//
+//	customsnapshot -extract <file> -commit <matterjs-server commit>
 package main
 
 import (
 	"bytes"
+	"cmp"
 	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/custom/unittesting"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -100,32 +111,160 @@ type (
 		Events     []struct{}  `json:"events"`
 		Features   []struct{}  `json:"features"`
 		Datatypes  []datatype  `json:"datatypes"`
-		Source     place       `json:"source"`
+	}
+	// entry is a cluster as the file holds it. What an extracted cluster's
+	// source does not state is absent: Revision, and FeatureMap, the default
+	// of that attribute. The element lists stay as the extractor wrote them.
+	entry struct {
+		ID         uint32          `json:"id"`
+		Name       string          `json:"name"`
+		Origin     string          `json:"origin,omitempty"`
+		Class      string          `json:"class,omitempty"`
+		Revision   *uint16         `json:"revision,omitempty"`
+		FeatureMap *uint32         `json:"featureMap,omitempty"`
+		Attributes json.RawMessage `json:"attributes"`
+		Commands   json.RawMessage `json:"commands"`
+		Events     json.RawMessage `json:"events"`
+		Features   json.RawMessage `json:"features"`
+		Datatypes  json.RawMessage `json:"datatypes"`
+		Source     place           `json:"source"`
+	}
+	// extension is what a source adds to a standard cluster.
+	extension struct {
+		ID         uint32          `json:"id"`
+		Name       string          `json:"name"`
+		Attributes json.RawMessage `json:"attributes"`
+		Commands   json.RawMessage `json:"commands"`
+		Datatypes  json.RawMessage `json:"datatypes"`
+		Source     place           `json:"source"`
 	}
 	snapshot struct {
-		Sources  []source  `json:"sources"`
-		Clusters []cluster `json:"clusters"`
+		Sources    []source    `json:"sources"`
+		Clusters   []entry     `json:"clusters"`
+		Extensions []extension `json:"extensions"`
+	}
+	// extract is the output of script/extract-from-matter-js.ts --custom.
+	extract struct {
+		MatterCommit string      `json:"matterCommit"`
+		Clusters     []entry     `json:"clusters"`
+		Extensions   []extension `json:"extensions"`
 	}
 )
 
+// The origins and classes of an entry.
+const (
+	originDefinition = "definition"
+	originExtract    = "extract"
+
+	classVendor = "vendor" // under a vendor's id
+	classTest   = "test"   // under one of the vendor ids for tests
+	classDraft  = "draft"  // in the range of the standard clusters, which do not have it
+)
+
+// extracted is the project the extracted entries come from.
+const extracted = "matterjs-server"
+
+// classOf is the class of a cluster by the vendor id its id begins with.
+func classOf(id uint32) (string, error) {
+	switch vendor := id >> 16; {
+	case vendor == 0:
+		return classDraft, nil
+	case vendor <= 0xFFF0:
+		return classVendor, nil
+	case vendor <= 0xFFF4:
+		return classTest, nil
+	}
+	return "", fmt.Errorf("0x%08X: no vendor has the id 0x%04X", id, id>>16)
+}
+
 func main() {
 	root := flag.String("root", ".", "the module root")
+	from := flag.String("extract", "", "an extract that replaces the extracted entries; - reads it from the standard input")
+	commit := flag.String("commit", "", "the "+extracted+" commit the extract was read at")
 	flag.Parse()
-	if err := run(*root); err != nil {
+	if err := run(*root, *from, *commit); err != nil {
 		fmt.Fprintln(os.Stderr, "customsnapshot:", err)
 		os.Exit(1)
 	}
 }
 
-func run(root string) error {
-	out, err := render(sources, customs)
+func run(root, from, commit string) error {
+	path := filepath.Join(root, "parity", "custom.json")
+	raw, err := os.ReadFile(path) //nolint:gosec // a source file of the module
 	if err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(root, "parity", "custom.json"), out, 0o644); err != nil { //nolint:gosec // a source file of the module
+	held, err := heldEntries(raw)
+	if err != nil {
+		return err
+	}
+	if from != "" {
+		if from == "-" {
+			raw, err = io.ReadAll(os.Stdin)
+		} else {
+			raw, err = os.ReadFile(from) //nolint:gosec // the file the caller names
+		}
+		if err != nil {
+			return err
+		}
+		if held, err = readExtract(raw, commit); err != nil {
+			return err
+		}
+	}
+	out, err := render(sources, customs, held)
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(path, out, 0o644); err != nil { //nolint:gosec // a source file of the module
 		return err
 	}
 	return os.WriteFile(filepath.Join(root, "schema", "custom_provenance_gen.go"), provenance(out), 0o644) //nolint:gosec // a source file of the module
+}
+
+// heldEntries are the parts of the snapshot raw that are not rendered from a
+// Go definition: the extracted clusters and extensions with their source.
+func heldEntries(raw []byte) (snapshot, error) {
+	var s snapshot
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return s, fmt.Errorf("parity/custom.json: %w", err)
+	}
+	s.Sources = slices.DeleteFunc(s.Sources, func(src source) bool { return src.Name != extracted })
+	s.Clusters = slices.DeleteFunc(s.Clusters, func(c entry) bool { return c.Origin != originExtract })
+	return s, nil
+}
+
+// readExtract is the extract raw as entries of the snapshot. It was read from
+// the source at commit, by the model of the matter.js commit it names, which is
+// to be the one the module's own snapshot is of.
+func readExtract(raw []byte, commit string) (snapshot, error) {
+	var in extract
+	if err := json.Unmarshal(raw, &in); err != nil {
+		return snapshot{}, fmt.Errorf("the extract: %w", err)
+	}
+	if want := sources[0].Commit; in.MatterCommit != want {
+		return snapshot{}, fmt.Errorf("the extract was made in matter.js at %q, the pin is %s", in.MatterCommit, want)
+	}
+	if len(commit) != 40 {
+		return snapshot{}, fmt.Errorf("-commit %q: want the full commit the extract was read at", commit)
+	}
+	if len(in.Clusters) == 0 {
+		return snapshot{}, errors.New("the extract has no cluster")
+	}
+	s := snapshot{
+		Sources: []source{{
+			Name: extracted, Repository: "https://github.com/matter-js/matterjs-server",
+			Commit: commit, Licence: "Apache-2.0",
+		}},
+		Clusters: in.Clusters, Extensions: in.Extensions,
+	}
+	for i := range s.Clusters {
+		c := &s.Clusters[i]
+		c.Origin, c.Source.Name = originExtract, extracted
+	}
+	for i := range s.Extensions {
+		s.Extensions[i].Source.Name = extracted
+	}
+	return s, nil
 }
 
 // provenance is the Go file that states the digest of the snapshot.
@@ -133,7 +272,7 @@ func provenance(snapshot []byte) []byte {
 	return fmt.Appendf(nil, `// SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors.
 
-// Code generated by script/customsnapshot from cluster/custom — DO NOT EDIT.
+// Code generated by script/customsnapshot from parity/custom.json — DO NOT EDIT.
 // Run `+"`go generate ./parity`"+` to regenerate.
 
 package schema
@@ -144,16 +283,41 @@ const CustomSnapshotSHA256 = "%x"
 `, sha256.Sum256(snapshot))
 }
 
-// render is the snapshot of defs.
-func render(srcs []source, defs []custom) ([]byte, error) {
-	s := snapshot{Sources: srcs}
+// render is the snapshot of defs and of the held entries, by cluster id.
+func render(srcs []source, defs []custom, held snapshot) ([]byte, error) {
+	s := snapshot{
+		Sources:    slices.Concat(srcs, held.Sources),
+		Clusters:   slices.Clone(held.Clusters),
+		Extensions: held.Extensions,
+	}
 	for _, d := range defs {
 		c, err := renderCluster(d.def)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", d.def.Name, err)
 		}
-		c.Source = d.at
-		s.Clusters = append(s.Clusters, c)
+		raw, err := json.Marshal(c)
+		if err != nil {
+			return nil, err
+		}
+		e := entry{Origin: originDefinition, Source: d.at}
+		if err := json.Unmarshal(raw, &e); err != nil {
+			return nil, err
+		}
+		s.Clusters = append(s.Clusters, e)
+	}
+	slices.SortStableFunc(s.Clusters, func(a, b entry) int { return cmp.Compare(a.ID, b.ID) })
+	for i := range s.Clusters {
+		c := &s.Clusters[i]
+		if i > 0 && s.Clusters[i-1].ID == c.ID {
+			return nil, fmt.Errorf("%s and %s have the id 0x%08X", s.Clusters[i-1].Name, c.Name, c.ID)
+		}
+		var err error
+		if c.Class, err = classOf(c.ID); err != nil {
+			return nil, fmt.Errorf("%s: %w", c.Name, err)
+		}
+	}
+	if s.Extensions == nil {
+		s.Extensions = []extension{}
 	}
 	var out bytes.Buffer
 	enc := json.NewEncoder(&out)
