@@ -22,10 +22,11 @@ func unicastTo(w *fakeWire, ip net.IP) int {
 	return n
 }
 
-// TestUnicastAnswersToOneSourceAreBounded: per service a source gets one
-// unicast answer to its QU queries within a second, the rate RFC 6762 §6 has
-// for multicast. So the responder cannot be used to reflect queries at a
-// spoofed source. After the second it answers by unicast again.
+// TestUnicastAnswersToOneSourceAreBounded: per service a source gets two
+// unicast answers to its QU queries within a second, however many it sends: the
+// one matter.js's rule sends in place of a multicast, and one copy beside a
+// multicast. So the responder cannot be used to reflect queries at a spoofed
+// source. After the second it answers by unicast again.
 func TestUnicastAnswersToOneSourceAreBounded(t *testing.T) {
 	t.Parallel()
 	r, w, clk := newServerFixture()
@@ -38,8 +39,8 @@ func TestUnicastAnswersToOneSourceAreBounded(t *testing.T) {
 	for range queries {
 		deliver(t, r, q, 1, dummySource)
 	}
-	if n := unicastTo(w, dummySource.IP); n != 1 {
-		t.Fatalf("%d unicast answers to one source within one instant for %d queries, want 1", n, queries)
+	if n := unicastTo(w, dummySource.IP); n != 2 {
+		t.Fatalf("%d unicast answers to one source within one instant for %d queries, want 2", n, queries)
 	}
 	// Another source is answered on its own budget.
 	other := &net.UDPAddr{IP: net.ParseIP("1.2.3.5"), Port: 5353}
@@ -52,5 +53,36 @@ func TestUnicastAnswersToOneSourceAreBounded(t *testing.T) {
 	deliver(t, r, q, 1, dummySource)
 	if n := unicastTo(w, dummySource.IP); n != 1 {
 		t.Errorf("%d unicast answers to the first source a second later, want 1", n)
+	}
+}
+
+// TestUnicastBudgetCountsSources: the bound is on sources, whatever the number
+// of services each is answered with; a source it has room for keeps its own
+// budget per service, and the expired ones make room.
+func TestUnicastBudgetCountsSources(t *testing.T) {
+	t.Parallel()
+	b, now := unicastBudget{}, time.Unix(1000, 0)
+	source := func(i int) *net.UDPAddr { return &net.UDPAddr{IP: net.IPv4(10, 0, 0, byte(i)), Port: 5353} }
+	for i := range maxUnicastSources {
+		for _, service := range []string{"a", "b", "c"} {
+			if !b.allow(1, source(i), service, now) {
+				t.Fatalf("source %d, service %s refused", i, service)
+			}
+			if b.allow(1, source(i), service, now) {
+				t.Fatalf("source %d, service %s allowed twice", i, service)
+			}
+		}
+	}
+	if b.allow(1, source(maxUnicastSources), "a", now) || b.allow(2, source(0), "a", now) {
+		t.Error("a source beyond the bound was allowed")
+	}
+	if !b.allow(1, source(0), "d", now) {
+		t.Error("a source in the full table was refused another service")
+	}
+	if !b.allow(1, source(maxUnicastSources), "a", now.Add(unicastInterval)) {
+		t.Error("no room after the interval")
+	}
+	if len(b) != 1 {
+		t.Errorf("%d sources remembered after the interval, want 1", len(b))
 	}
 }

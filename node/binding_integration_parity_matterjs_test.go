@@ -500,7 +500,10 @@ func (s *boundLightSite) switchLight(t *testing.T, on bool) {
 // acknowledged the switch's status to the last report. switchLight can
 // return as soon as the report is delivered, before that status is sent: a
 // light cut off then leaves it unacknowledged, which ends the subscription
-// before its timeout.
+// before its timeout. As matter.js: "report status delivery",
+// BindingIntegrationTest.ts:430-431 at 2fc8945be, for the lost peer. For the
+// restarting one: "report status delivery", BindingIntegrationTest.ts:491-492
+// at 2fc8945be.
 func (s *boundLightSite) deliverReportStatus(t *testing.T) {
 	t.Helper()
 	if err := s.sw.site.Advance(parityCtx(t), time.Second); err != nil {

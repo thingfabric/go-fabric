@@ -109,27 +109,33 @@ func TestDirectAnswerWhileTheMulticastIsHeld(t *testing.T) {
 	expectResponse(t, got[0], 1, nil, []dns.RR{fooSRV(), fooTXT(), fooPTR()}, []dns.RR{fooA()})
 }
 
-// TestDirectAnswersToOneSourceAreBounded: the direct answer draws on the one
-// unicast answer a source gets per service a second; past it the query is
-// answered by multicast alone.
+// TestDirectAnswersToOneSourceAreBounded: a source gets one direct answer per
+// service a second, and beside it the one unicast answer in place of a
+// multicast; past them the query is answered by multicast alone.
 func TestDirectAnswersToOneSourceAreBounded(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
 		name  string
 		query *dns.Msg
+		// more is how many unicast answers the queries after the first get.
+		more int
 	}{
-		{"mixed", resolveQuery()},
-		{"every question QU, never multicast before", queryMsg([]dns.Question{question(dummyQName, dns.TypeANY, true)})},
+		{"mixed", resolveQuery(), 0},
+		{"every question QU, never multicast before", queryMsg([]dns.Question{question(dummyQName, dns.TypeANY, true)}), 1},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			r, w, clk := newServerFixture()
-			for range 100 {
-				deliver(t, r, c.query, 1, dummySource)
-			}
+			deliver(t, r, c.query, 1, dummySource)
 			multicast, direct := splitSent(w.take())
 			expectSent(t, multicast, 1)
 			expectSent(t, direct, 1)
+			for range 100 {
+				deliver(t, r, c.query, 1, dummySource)
+			}
+			multicast, direct = splitSent(w.take())
+			expectSent(t, multicast, 0)
+			expectSent(t, direct, c.more)
 			other := &net.UDPAddr{IP: net.ParseIP("1.2.3.5"), Port: 5353}
 			deliver(t, r, c.query, 1, other)
 			if n := unicastTo(w, other.IP); n != 1 {
@@ -197,4 +203,125 @@ func TestDirectAnswerPerService(t *testing.T) {
 	if !slices.ContainsFunc(direct[0].msg.Answer, func(rr dns.RR) bool { return rr.Header().Name == third }) {
 		t.Errorf("direct answers %v, want the third service's SRV", rrStrings(direct[0].msg.Answer))
 	}
+}
+
+// TestDirectAnswerLeavesTheUnicastAnswer: the copy uses nothing of the unicast
+// answer matter.js's rule sends in place of a multicast. A query that rule
+// answers by unicast is answered so within the second of a copy, and no
+// multicast is deferred for it.
+func TestDirectAnswerLeavesTheUnicastAnswer(t *testing.T) {
+	t.Parallel()
+	srvTXT := func() *dns.Msg {
+		return queryMsg([]dns.Question{question(dummyQName, dns.TypeSRV, true), question(dummyQName, dns.TypeTXT, true)})
+	}
+	t.Run("the same QU query again", func(t *testing.T) {
+		t.Parallel()
+		r, w, clk := newServerFixture()
+		deliver(t, r, srvTXT(), 1, dummySource)
+		multicast, direct := splitSent(w.take())
+		expectSent(t, multicast, 1)
+		expectSent(t, direct, 1)
+		clk.Advance(300 * time.Millisecond)
+		deliver(t, r, srvTXT(), 1, dummySource)
+		got := w.take()
+		expectSent(t, got, 1)
+		expectResponse(t, got[0], 1, dummySource, []dns.RR{fooSRV(), fooTXT()}, []dns.RR{fooA()})
+		clk.Advance(2 * time.Second)
+		expectSent(t, w.take(), 0)
+	})
+	t.Run("a QU query after a mixed one", func(t *testing.T) {
+		t.Parallel()
+		r, w, clk := newServerFixture()
+		deliver(t, r, resolveQuery(), 1, dummySource)
+		expectSent(t, w.take(), 2)
+		clk.Advance(300 * time.Millisecond)
+		deliver(t, r, queryMsg([]dns.Question{question(dummyQName, dns.TypeSRV, true)}), 1, dummySource)
+		got := w.take()
+		expectSent(t, got, 1)
+		expectResponse(t, got[0], 1, dummySource, []dns.RR{fooSRV()}, []dns.RR{fooTXT(), fooA()})
+	})
+	t.Run("a second mixed query gets no second copy", func(t *testing.T) {
+		t.Parallel()
+		r, w, clk := newServerFixture()
+		deliver(t, r, resolveQuery(), 1, dummySource)
+		expectSent(t, w.take(), 2)
+		clk.Advance(300 * time.Millisecond)
+		deliver(t, r, resolveQuery(), 1, dummySource)
+		expectSent(t, w.take(), 0)
+		clk.Advance(700 * time.Millisecond)
+		multicast, direct := splitSent(w.take())
+		expectSent(t, multicast, 1)
+		expectSent(t, direct, 0)
+	})
+}
+
+// TestDirectAnswerThenAnotherQuestion: within the second of a copy another QU
+// question for the service, whose records were not multicast in an answer yet,
+// gets the multicast alone. After a PTR question the first copy had what it
+// asks for; after an address question, or for the PTR, it had not.
+func TestDirectAnswerThenAnotherQuestion(t *testing.T) {
+	t.Parallel()
+	ptr, srv, a := question(dummyQName, dns.TypePTR, true), question(dummyQName, dns.TypeSRV, true), question("abcd.local", dns.TypeA, true)
+	for _, c := range []struct {
+		name          string
+		first, second dns.Question
+		asked         dns.RR
+		had           bool
+	}{
+		{"PTR, then SRV", ptr, srv, fooSRV(), true},
+		{"address, then SRV", a, srv, fooSRV(), false},
+		{"SRV, then PTR", srv, ptr, fooPTR(), false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			r, w, clk := newServerFixture()
+			deliver(t, r, queryMsg([]dns.Question{c.first}), 1, dummySource)
+			_, direct := splitSent(w.take())
+			expectSent(t, direct, 1)
+			sent := append(slices.Clone(direct[0].msg.Answer), direct[0].msg.Extra...)
+			if had := slices.Contains(rrStrings(sent), rrStrings([]dns.RR{c.asked})[0]); had != c.had {
+				t.Errorf("the first copy %v carries %v: %v, want %v", rrStrings(sent), c.asked, had, c.had)
+			}
+			clk.Advance(300 * time.Millisecond)
+			deliver(t, r, queryMsg([]dns.Question{c.second}), 1, dummySource)
+			multicast, direct := splitSent(w.take())
+			expectSent(t, direct, 0)
+			expectSent(t, multicast, 1)
+			expectRRs(t, "answers", multicast[0].msg.Answer, c.asked)
+		})
+	}
+}
+
+// TestDirectAnswerIsSplit: a copy that outgrows one message is split like the
+// multicast, and all of it goes to the source.
+func TestDirectAnswerIsSplit(t *testing.T) {
+	t.Parallel()
+	r, w, _ := newServerFixture()
+	records, _, _ := quadruples(16)
+	setRecords(r, "foo", records...)
+	deliver(t, r, resolveQuery(), 1, dummySource)
+	multicast, direct := splitSent(w.take())
+	if len(direct) < 2 || len(multicast) < 2 {
+		t.Fatalf("%d direct and %d multicast packets, want at least 2 each", len(direct), len(multicast))
+	}
+	var srvTXT, a, sent, extra []dns.RR
+	for _, rr := range records {
+		switch rr.Header().Rrtype {
+		case dns.TypeSRV, dns.TypeTXT:
+			srvTXT = append(srvTXT, rr)
+		case dns.TypeA:
+			a = append(a, rr)
+		}
+	}
+	for _, p := range direct {
+		if n := p.msg.Len(); n > maxMessageSize {
+			t.Errorf("a direct packet of %d bytes, want at most %d", n, maxMessageSize)
+		}
+		if !p.dst.IP.Equal(dummySource.IP) {
+			t.Errorf("a direct packet to %v, want %v", p.dst, dummySource)
+		}
+		sent, extra = append(sent, p.msg.Answer...), append(extra, p.msg.Extra...)
+	}
+	expectStrings(t, "answers", sortedRRStrings(sent), sortedRRStrings(srvTXT))
+	expectStrings(t, "additionals", sortedRRStrings(extra), sortedRRStrings(a))
 }

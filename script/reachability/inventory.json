@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13357,
+  "entry_points": 13361,
   "initializers": 462,
   "entry_packages": [
     ".",
@@ -378,9 +378,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31647,
+    "total_exported": 31651,
     "reachable": 24198,
-    "whitelisted": 7433,
+    "whitelisted": 7437,
     "unreachable": 16
   },
   "by_package": [
@@ -43038,6 +43038,13 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestDirectAnswerIsSplit",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 297
+    },
+    {
+      "package": "mdns",
       "identifier": "TestDirectAnswerLeavesOutKnownAnswers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/answer_direct_test.go",
@@ -43045,10 +43052,17 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestDirectAnswerLeavesTheUnicastAnswer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 212
+    },
+    {
+      "package": "mdns",
       "identifier": "TestDirectAnswerPerService",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/answer_direct_test.go",
-      "line": 180
+      "line": 186
     },
     {
       "package": "mdns",
@@ -43056,6 +43070,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/answer_direct_test.go",
       "line": 46
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestDirectAnswerThenAnotherQuestion",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_direct_test.go",
+      "line": 262
     },
     {
       "package": "mdns",
@@ -43069,7 +43090,7 @@
       "identifier": "TestDirectAnswerToATruncatedQuery",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/answer_direct_test.go",
-      "line": 162
+      "line": 168
     },
     {
       "package": "mdns",
@@ -43783,7 +43804,14 @@
       "identifier": "TestUnicastAnswersToOneSourceAreBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/answer_unicast_budget_test.go",
-      "line": 29
+      "line": 30
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestUnicastBudgetCountsSources",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/answer_unicast_budget_test.go",
+      "line": 62
     },
     {
       "package": "mdns",
