@@ -34,8 +34,8 @@ func (x *Extension) Attribute(id datatype.AttributeID) *Attribute {
 	return nil
 }
 
-// Command returns the added command with id in direction dir, or nil: a request
-// and its response may share an id.
+// Command returns the added command with id in direction dir, or nil. The
+// direction is needed because an id can stand for both of a pair.
 func (x *Extension) Command(id datatype.CommandID, dir Direction) *Command {
 	if i := slices.IndexFunc(x.Commands, func(c Command) bool { return c.ID == id && c.Direction == dir }); i >= 0 {
 		return &x.Commands[i]

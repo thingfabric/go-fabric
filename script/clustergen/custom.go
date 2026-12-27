@@ -226,7 +226,7 @@ func (g *generator) customHead(w *writer) {
 	if c.Extension {
 		w.p("// Package %s is the generated form of what %s", g.pkg, c.Source.Name)
 		w.p("// adds to the standard %s cluster (0x%04X): elements with a vendor's", c.Name, c.ID)
-		w.p("// ids (%s:%s at %s).", c.Source.Path, c.Source.Lines, short(c.Source.commit))
+		w.p("// ids (clusterExtension, %s:%s at %s).", c.Source.Path, c.Source.Lines, short(c.Source.commit))
 		w.p("//")
 		w.p("// The elements are that project's description, not one a maker of a")
 		w.p("// device has published, and a device may differ from it.")

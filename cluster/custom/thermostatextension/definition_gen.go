@@ -5,7 +5,7 @@
 
 // Package thermostatextension is the generated form of what matterjs-server
 // adds to the standard Thermostat cluster (0x0201): elements with a vendor's
-// ids (packages/custom-clusters/src/extensions/thermostat.ts:21-164 at 9df552b).
+// ids (clusterExtension, packages/custom-clusters/src/extensions/thermostat.ts:21-164 at 9df552b).
 //
 // The elements are that project's description, not one a maker of a
 // device has published, and a device may differ from it.

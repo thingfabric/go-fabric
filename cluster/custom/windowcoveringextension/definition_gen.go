@@ -5,7 +5,7 @@
 
 // Package windowcoveringextension is the generated form of what matterjs-server
 // adds to the standard WindowCovering cluster (0x0102): elements with a vendor's
-// ids (packages/custom-clusters/src/extensions/window-covering.ts:20-56 at 9df552b).
+// ids (clusterExtension, packages/custom-clusters/src/extensions/window-covering.ts:20-56 at 9df552b).
 //
 // The elements are that project's description, not one a maker of a
 // device has published, and a device may differ from it.

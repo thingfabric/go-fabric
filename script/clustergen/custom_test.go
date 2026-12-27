@@ -87,7 +87,7 @@ func TestCustomClusterStatesWhatItsSourceStates(t *testing.T) {
 	src := string(o.Source)
 	for _, want := range []string{
 		"= 0 // the source states none", "= 0x12330000 // uint8\n", "EventSeen datatype.EventID = 0x00\n",
-		"Priority: spec.PriorityUnstated", "without a stated revision", "(a.ts:1-2 at 0123456)",
+		"Priority: spec.PriorityUnstated", "without a stated revision", "(a.ts:" + "1-2 at 0123456)",
 	} {
 		if !strings.Contains(src, want) {
 			t.Errorf("the source lacks %q:\n%s", want, src)
