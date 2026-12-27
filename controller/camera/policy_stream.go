@@ -131,6 +131,73 @@ func scaleToPixels(r resolution, maxPixels float64) resolution {
 	return resolution{width: even(r.width), height: even(r.height)}
 }
 
+// codedBlockSize is the side of the blocks a codec's frame is made of. What an
+// offer's level allows is counted in whole blocks: macroblocks of 16 by 16 for
+// H.264 (ITU-T H.264 Table A-1), for H.265 the coded picture (ITU-T H.265
+// §A.4.1), in units of at least 8 (§7.4.3.2.1). An H.265 encoder may use larger
+// units, which nothing states here. For another codec nothing is rounded.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:117-132
+// at 9df552b.
+func codedBlockSize(codec csdef.VideoCodecEnum) int {
+	switch codec {
+	case csdef.VideoCodecH264:
+		return 16
+	case csdef.VideoCodecHevc:
+		return 8
+	default:
+		return 1
+	}
+}
+
+// codedPixels is what a frame counts against the offer's limits: its pixels
+// with both sides filled up to whole blocks.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:134-139
+// at 9df552b.
+func codedPixels(r resolution, codec csdef.VideoCodecEnum) int64 {
+	block := codedBlockSize(codec)
+	coded := func(v int) int { return (v + block - 1) / block * block }
+	return resolution{width: coded(r.width), height: coded(r.height)}.pixels()
+}
+
+// scaleToCodedPixels is scaleToPixels for the coded frame: what rounding puts
+// over maxPixels is taken off again, a block of one side at a time. Of the two
+// sides it takes the one that leaves the caller's floor (the zero resolution
+// for none) alone, then the one that is enough, then the one that costs fewer
+// pixels. A frame of a single block stays, too large or not.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:141-172
+// at 9df552b.
+func scaleToCodedPixels(r resolution, maxPixels float64, codec csdef.VideoCodecEnum, floor resolution) resolution {
+	block := codedBlockSize(codec)
+	blockLess := func(v int) int { return ((v+block-1)/block - 1) * block }
+	fits := func(step resolution) bool { return float64(codedPixels(step, codec)) <= maxPixels }
+	better := func(a, b resolution) bool {
+		if ka, kb := floor.fitsUnder(a), floor.fitsUnder(b); ka != kb {
+			return ka
+		}
+		if fa, fb := fits(a), fits(b); fa != fb {
+			return fa
+		}
+		return a.pixels() >= b.pixels()
+	}
+	r = scaleToPixels(r, maxPixels)
+	for !fits(r) {
+		narrower := resolution{width: blockLess(r.width), height: r.height}
+		lower := resolution{width: r.width, height: blockLess(r.height)}
+		switch {
+		case narrower.width <= 0 && lower.height <= 0:
+			return r
+		case lower.height <= 0, narrower.width > 0 && better(narrower, lower):
+			r = narrower
+		default:
+			r = lower
+		}
+	}
+	return r
+}
+
 // clampDown cuts width and height to the ceiling's, each on its own.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:174-180
@@ -146,14 +213,15 @@ func clampUp(r, floor resolution) resolution {
 }
 
 // offerFrameRateCeiling is the most frames per second the offer decodes at r,
-// rounded down, down to 0 too, for a fractional max-fps.
+// counted by the coded frame and rounded down, down to 0 too, for a fractional
+// max-fps.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:135-143
-// at 0bd06f2.
-func offerFrameRateCeiling(limits videoCodecLimits, r resolution) (int, bool) {
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:193-201
+// at 9df552b.
+func offerFrameRateCeiling(limits videoCodecLimits, codec csdef.VideoCodecEnum, r resolution) (int, bool) {
 	var ceilings []float64
 	if limits.maxPixelsPerSecond.set {
-		ceilings = append(ceilings, math.Floor(limits.maxPixelsPerSecond.value/float64(r.pixels())))
+		ceilings = append(ceilings, math.Floor(limits.maxPixelsPerSecond.value/float64(codedPixels(r, codec))))
 	}
 	if limits.maxFrameRate.set {
 		ceilings = append(ceilings, limits.maxFrameRate.value)
@@ -223,10 +291,10 @@ func certificationWindowOf(envelope videoEnvelope, frameRateFloor int, point *ra
 // planFrameRate is the highest rate to ask for at size r. The offer's decoder
 // may manage more frames when they are smaller.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:200-204
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:286-290
+// at 9df552b.
 func planFrameRate(plan *videoPlan, r resolution) int {
-	if offer, ok := offerFrameRateCeiling(plan.limits, r); ok {
+	if offer, ok := offerFrameRateCeiling(plan.limits, plan.envelope.codec, r); ok {
 		return min(plan.frameRateCeiling, offer)
 	}
 	return plan.frameRateCeiling
@@ -312,15 +380,13 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	if hints.maxResolution != (resolution{}) {
 		maxResolution = clampDown(maxResolution, hints.maxResolution)
 	}
-	if limits.maxPixels.set {
-		maxResolution = scaleToPixels(maxResolution, limits.maxPixels.value)
-	}
-	if limits.maxPixelsPerSecond.set {
-		// At least one frame per second has to fit the pixel rate.
-		maxResolution = scaleToPixels(maxResolution, limits.maxPixelsPerSecond.value)
+	// One frame per second has to fit the pixel rate, so it bounds the size
+	// as well.
+	if limit := limits.maxPixels.tighter(limits.maxPixelsPerSecond); limit.set {
+		maxResolution = scaleToCodedPixels(maxResolution, limit.value, limits.codec, hints.minResolution)
 	}
 	underOffer := func(rate int) int {
-		if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, maxResolution); ok {
+		if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, limits.codec, maxResolution); ok {
 			return min(rate, offer)
 		}
 		return rate
@@ -579,17 +645,17 @@ func resolutionContains(outerMin, outerMax, innerMin, innerMax resolution) bool 
 // satisfiesVideoCallerBounds is the caller's veto on a stream that is
 // allocated already.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:446-462
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:550-568
+// at 9df552b.
 func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) bool {
 	limits := b.limits
 	switch {
 	case c.videoCodec != limits.codec,
 		!overlaysMatch(c.overlays, b.overlays),
-		limits.maxPixels.set && float64(c.maxResolution.pixels()) > limits.maxPixels.value:
+		limits.maxPixels.set && float64(codedPixels(c.maxResolution, limits.codec)) > limits.maxPixels.value:
 		return false
 	}
-	if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, c.maxResolution); ok && c.maxFrameRate > offer {
+	if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, limits.codec, c.maxResolution); ok && c.maxFrameRate > offer {
 		return false
 	}
 	switch {

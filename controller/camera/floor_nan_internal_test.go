@@ -18,7 +18,7 @@ func TestFloorIntOfNaN(t *testing.T) {
 	}
 	limits := videoCodecLimits{}
 	limits.maxPixelsPerSecond.set, limits.maxPixelsPerSecond.value = true, 0
-	if got, ok := offerFrameRateCeiling(limits, resolution{}); !ok || got != 0 {
+	if got, ok := offerFrameRateCeiling(limits, spH264, resolution{}); !ok || got != 0 {
 		t.Fatalf("offerFrameRateCeiling(max-mbps 0, 0x0) = %d, %v; want 0, true", got, ok)
 	}
 }

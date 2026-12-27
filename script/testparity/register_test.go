@@ -65,7 +65,7 @@ const testparityLeftRatchet = 875
 const (
 	serverPlannedRatchet = 6
 	serverPortedRatchet  = 13
-	serverMissingRatchet = 78
+	serverMissingRatchet = 61
 	serverLeftRatchet    = 115
 )
 

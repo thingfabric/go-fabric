@@ -30,6 +30,7 @@ pseudo-version of `main`.
 - `controller/dcl`: the text of `ErrInvalidRevocationSet` begins with `attestation:` (was `dcl:`); `errors.Is` is unchanged.
 - `controller/dcl`: a distribution point that fails or is refused is reported once, as in matter.js, here as a warning, and is a debug line until a list from it was accepted again (`dcl.revocation.point_failed`); it was a warning at every lookup. New warnings, once for each list: a list past its next update, without one, or dated in the future (`dcl.revocation.outdated`), an older list served (`dcl.revocation.older`), and the use of the list accepted before (`dcl.revocation.fallback`).
 - `controller/dcl`: `CertificateStore.Update` called while an update runs waits for that one and returns its result, as in matter.js; it ran a second one after it.
+- `controller/camera`: what an offer's H.264 or H.265 level allows is counted by the coded frame, both sides filled up to whole blocks of 16 or 8, as in matterjs-server. A window that passed the limit by its pixels alone is a few pixels smaller or a frame per second slower, and a running stream above the limit by that count is not reused.
 - `client/peer`: when the address of the latest connection attempt is withdrawn, the next address starts at once; it waited out the rest of `Timing.DelayBeforeNextAddress` with no attempt in flight, which cost a reconnect after commissioning up to 15 s per withdrawn address. The withdrawn address itself starts again no earlier than before, and an address that discovery has already dropped does not start.
 
 ### Added
