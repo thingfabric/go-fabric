@@ -127,9 +127,11 @@ var areaKeys = []string{
 	"sw_version", "target", "targets", "tcp", "test", "timed", "timeout",
 	"timeout_ms", "to", "token_bytes", "took", "total", "total_endpoints",
 	"trimmed_bytes", "type", "uri_node", "url", "valid",
-	// controller/camera: a camera's WebRTC session and stream ids and the
-	// track of a session start.
-	"stream_id", "track", "webrtc_session_id",
+	// controller/camera: a camera's WebRTC session and stream ids, the
+	// track of a session start, and what narrowed or widened the video a
+	// session asks for.
+	"codec", "from_frame_rate", "max_concurrent_encoders", "max_resolution",
+	"stream_id", "to_frame_rate", "track", "webrtc_session_id",
 	// node/tracing/logtrace: the stdlib tracing adapter.
 	"span_id", "links",
 	// controller/commissioner: the reconnect probe's report of the device's
