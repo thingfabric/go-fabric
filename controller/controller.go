@@ -1371,10 +1371,12 @@ type PairOptions struct {
 	// [DefaultPairTimeout] — so that a device which announces addresses
 	// nobody answers at is still reached at a later one; for a device at a
 	// known address it is [commissioner.DefaultPASETimeout]. Mirrors
-	// matter.js, whose commissioning discovery hands its timeout to each
-	// device's commissioning
-	// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:71-75,
-	// packages/node/src/behavior/system/commissioning/CommissioningClient.ts:314
+	// matter.js, whose CommissioningDiscovery.onDiscovered hands its
+	// options to each node's commissioning
+	// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:62-79
+	// at 2fc8945be), whose timeout is the budget of the
+	// LocatedNodeCommissioningOptions
+	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:300-317
 	// at 2fc8945be).
 	PASETimeout time.Duration
 	// CASEConnectionTimeout bounds the operational CASE connection after
@@ -1420,8 +1422,8 @@ type PairOptions struct {
 	// commissioning of a device that was found; [PairOptions].
 	// CommissionTimeout bounds that, so the two compose: the search's
 	// bound, then the commissioning's. Zero (or less) is
-	// [DefaultPairTimeout]. ctx still bounds the whole pairing. It mirrors matter.js's
-	// discovery timeout, which bounds the scanners of one discovery
+	// [DefaultPairTimeout]. ctx still bounds the whole pairing. It mirrors
+	// matter.js's discovery timeout, which bounds the scanners of one discovery
 	// together (packages/node/src/behavior/system/controller/discovery/
 	// Discovery.ts:290-306 at 2fc8945be) and no longer stops the device
 	// that won PASE (ParallelPaseDiscovery.ts:167-171, :208-209). Address

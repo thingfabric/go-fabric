@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -41,8 +41,8 @@ func (l *lateCentral) IsPeripheralReachable(string) bool {
 
 // TestPairDeviceFoundAsTheSearchEnds: a device that is found and whose
 // attempt has not started when the search ends did answer, so the error is
-// the search's own and not ErrNoDevice — as in matter.js, which counts the
-// attempts registered and not those started
+// the search's own and not ErrNoDevice — as in matter.js, whose
+// attemptCount holds the attempts registered and not those started
 // (packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:224-235
 // at 2fc8945be). A device whose advertisement names another product than the
 // code is passed over, registers none, and leaves ErrNoDevice.

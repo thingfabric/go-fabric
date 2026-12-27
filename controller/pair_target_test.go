@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -158,8 +158,8 @@ func TestPairFindsTheDeviceOfThePasscode(t *testing.T) {
 // TestPairNobodyTakesThePasscode (go-fabric#866): devices answer and none
 // takes the passcode. The search runs to its end, on the controller's clock,
 // and its error holds each device's refusal; it is not ErrNoDevice. It is
-// the parity case at the facade of matter.js's aggregate of the failed
-// attempts
+// the parity case at the facade of matter.js's DiscoveryAggregateError of the
+// failed attempts
 // (packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:227-232
 // at 2fc8945be).
 func TestPairNobodyTakesThePasscode(t *testing.T) {

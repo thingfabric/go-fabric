@@ -82,12 +82,12 @@ func ByCode(code string) PairTarget {
 // id is not checked, as a code's discriminator is not. There is no
 // onboarding code, so [Config].KeepOnboardingCodes keeps none.
 //
-// Mirrors matter.js Peers.commission with an identifier and a passcode
+// Mirrors matter.js Peers.commission() with an identifier and a passcode
 // (packages/node/src/node/client/Peers.ts:217-219 at 2fc8945be), which
 // CommissioningDiscovery runs
 // (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:24-92
-// at 2fc8945be) on every installed scanner when no discovery capabilities
-// are stated
+// at 2fc8945be) on every scanner of the ScannerSet when no
+// discoveryCapabilities are stated
 // (packages/node/src/behavior/system/controller/discovery/Discovery.ts:277-280
 // at 2fc8945be).
 func ByPasscode(id DiscoveryIdentifier, passcode uint32) PairTarget {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package controller_test
 
@@ -50,7 +50,9 @@ func (c *manyAddressConn) Send(msg []byte) error {
 	hdr := func(name string, typ uint16) dns.RR_Header {
 		return dns.RR_Header{Name: name, Rrtype: typ, Class: dns.ClassINET, Ttl: 120}
 	}
-	for _, svc := range fabrictestseam.DeviceOf(dev).Advertiser().Active() {
+	services := fabrictestseam.DeviceOf(dev).Advertiser().Active()
+	for i := range services {
+		svc := &services[i]
 		typeName, host := svc.ServiceType+".local.", own
 		if svc.ServiceType == "_matterc._udp" {
 			host = many

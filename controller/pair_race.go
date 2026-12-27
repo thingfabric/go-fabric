@@ -298,8 +298,9 @@ func (r *pairRace) report(id commissioner.StepID, phase PairingPhase, err error)
 }
 
 // progressed is how far the race got: whether an attempt started, and whether
-// a device answered at all, which decides on [ErrNoDevice] as matter.js's
-// count of the registered attempts decides on its error
+// a device answered at all, which decides on [ErrNoDevice] as in matter.js
+// the attemptCount of the registered attempts decides on
+// DeviceNotDiscoveredError
 // (packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:224-235
 // at 2fc8945be).
 func (r *pairRace) progressed() (started, answered bool) {
