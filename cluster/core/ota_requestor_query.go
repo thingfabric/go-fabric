@@ -598,7 +598,8 @@ func otaCode(v int64) *int64 { return &v }
 // https:// URI whose protocol the requestor announces moves to
 // Downloading and is fetched, any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
-// (:1153) and progress set to 100.
+// (:1153) and progress set to 100. The URI is the provider's as sent, of any
+// length: nothing holds it to the model's 256.
 func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OTAProviderSession, uri string, version uint32) (string, error) {
 	v := version
 	switch {

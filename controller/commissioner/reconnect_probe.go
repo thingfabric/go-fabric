@@ -387,8 +387,8 @@ func (r *deviceNetworkReport) addInterfaceList(n spec.Node, proven netip.Addr) {
 }
 
 // The bounds of an interface's address lists in the generated NetworkInterface,
-// which connectedhomeip sizes the same
-// (src/include/platform/DiagnosticDataProvider.h:42-43 at 043d5633).
+// which connectedhomeip sizes the same, the length of an address included
+// (src/include/platform/DiagnosticDataProvider.h:40-43 at 043d5633).
 const (
 	maxInterfaceIPv4 = 4
 	maxInterfaceIPv6 = 8

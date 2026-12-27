@@ -141,7 +141,9 @@ type StepData struct {
 	// NetworkingStatus is a NetworkCommissioning response's, nil when the
 	// step got none; NetworkCommand (AddOrUpdateWiFiNetwork,
 	// AddOrUpdateThreadNetwork or ConnectNetwork) is the command it
-	// answers, NetworkErrorValue and NetworkDebugText what else it said.
+	// answers, NetworkErrorValue and NetworkDebugText what else it said. The
+	// text's length is the device's, bounded by the message and not by the
+	// model.
 	NetworkCommand    datatype.CommandID
 	NetworkingStatus  *netcomm.NetworkCommissioningStatusEnum
 	NetworkErrorValue *int32
