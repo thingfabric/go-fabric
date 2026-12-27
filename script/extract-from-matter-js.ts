@@ -348,9 +348,10 @@ function declaredType(m: any): string | undefined {
     }
     if (x?.type !== undefined || custom === undefined) return x?.type;
     // An element made by a decorator states no type: a datatype it is based on
-    // names it, as matterjs-server's own generators read it
-    // (packages/python_client/scripts/generate-python-clusters.ts:361-372 at
-    // 9df552b); a list's base is a nameless model of its own.
+    // names it, read through operationalBase as matterjs-server's python
+    // generator does (typeNameOf,
+    // python_client/scripts/generate-python-clusters.ts:361-376 at 9df552b),
+    // here for every base; a list's base is a nameless model of its own.
     const base = m.operationalBase;
     if (base instanceof DatatypeModel) return base.name;
     return m.effectiveMetatype === "array" ? m.primitiveBase?.name : undefined;
@@ -663,8 +664,10 @@ function customClusterOut(model: any): any {
     return o;
 }
 
-// placeIn finds the lines of one definition in the sources: from the line that
-// opens matches to the next line that end does. The definitions come from the
+// placeIn finds the lines of one definition in the sources: from the first
+// decorator of the class whose line opens matches, since the revision and the
+// features stand in decorators of their own above it, to the next line that end
+// matches; what the block begins with is a decorator or the line itself. The definitions come from the
 // model; the text is searched for the line numbers alone.
 function placeIn(sources: string, dir: string, opens: RegExp, end: RegExp): { path: string; lines: string } {
     const found: { path: string; lines: string }[] = [];
@@ -672,8 +675,12 @@ function placeIn(sources: string, dir: string, opens: RegExp, end: RegExp): { pa
         const text = readFileSync(join(sources, dir, name), "utf8");
         const m = opens.exec(text);
         if (m === null) continue;
-        const first = text.slice(0, m.index).split("\n").length;
-        const last = text.split("\n").findIndex((line, i) => i >= first && end.test(line));
+        const lines = text.split("\n");
+        let first = text.slice(0, m.index).split("\n").length;
+        const last = lines.findIndex((line, i) => i >= first && end.test(line));
+        for (let i = first - 1; i > 0 && lines[i - 1].trim() !== "" && !lines[i - 1].trimEnd().endsWith("*/"); i--) {
+            if (lines[i - 1].startsWith("@")) first = i;
+        }
         if (last < 0) throw new Error(`${name}:${first}: no end of the definition`);
         found.push({ path: `packages/custom-clusters/src/${dir}/${name}`, lines: `${first}-${last + 1}` });
     }

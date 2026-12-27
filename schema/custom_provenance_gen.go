@@ -8,4 +8,4 @@ package schema
 
 // CustomSnapshotSHA256 is the SHA-256 hex digest of parity/custom.json
 // (parity.CustomJSON), for a host that pins the definitions it was built with.
-const CustomSnapshotSHA256 = "830ebedcded4d42ffa2095527e35ea1b695a7c430d6cd122bb5254fb3c588152"
+const CustomSnapshotSHA256 = "ef355221674e6a8a9639e1d287289343c9c001a5718448807f296beb90ad53bb"

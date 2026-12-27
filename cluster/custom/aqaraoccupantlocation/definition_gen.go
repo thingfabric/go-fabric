@@ -5,7 +5,7 @@
 
 // Package aqaraoccupantlocation is the generated definition of the custom cluster
 // AqaraOccupantLocationCluster (0x115FFC0C, revision 2), from matterjs-server
-// (packages/custom-clusters/src/clusters/aqara.ts:752-806 at 9df552b).
+// (packages/custom-clusters/src/clusters/aqara.ts:747-806 at 9df552b).
 //
 // The definition is that project's, not one the maker of a device has
 // published, and a device may differ from it. What the source leaves out

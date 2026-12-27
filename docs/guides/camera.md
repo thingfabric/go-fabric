@@ -682,8 +682,8 @@ right after the response finds it. A signal that comes ahead of the
 response, because the camera signals while it handles the offer or the
 response was lost and sent again, is held until the session is registered
 (at most `EarlySignalHoldTime`, 5 s, of `cluster/camera`) and refused as
-soon as the request fails; so is one during a re-offer
-whose session the requestor lacks.
+soon as the request fails, unless another request to the same camera is under
+way; so is one during a re-offer whose session the requestor lacks.
 
 **The host's JSON.** A host that speaks matterjs-server's JSON to its own
 clients takes the names from the package rather than writing them out:

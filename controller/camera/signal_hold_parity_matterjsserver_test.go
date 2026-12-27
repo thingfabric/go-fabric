@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -30,7 +31,7 @@ type holdRecorder struct {
 func (h *holdRecorder) holdUnknown(fabric datatype.FabricIndex, node datatype.NodeID) (release func()) {
 	h.steps = append(h.steps, "hold")
 	h.peers = append(h.peers, fmt.Sprintf("%d/%d", fabric, node))
-	return func() { h.steps = append(h.steps, "release") }
+	return sync.OnceFunc(func() { h.steps = append(h.steps, "release") }) // idempotent, as the requestor's
 }
 
 func (h *holdRecorder) upsert(ctx context.Context, s wrdef.WebRTCSessionStruct) error {
@@ -163,5 +164,15 @@ func TestSignalHoldParityMatterjsServer(t *testing.T) {
 			t.Fatalf("err %v", err)
 		}
 		h.want(t, "hold", callProvideOffer, "upsert", "release", callEndSession)
+	})
+	t.Run("a panic below the request releases the hold", func(t *testing.T) {
+		h := newHoldRecorder(nil)
+		h.held = func(any) error { panic("test") }
+		func() {
+			defer func() { _ = recover() }()
+			_ = h.offer(provideOffer(psOfferRequest(nil)))
+			t.Error("the offer returned")
+		}()
+		h.want(t, "hold", callProvideOffer, "upsert", "release")
 	})
 }

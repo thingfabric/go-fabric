@@ -82,9 +82,12 @@ func (v *SimpleStruct) DecodeTLV(n spec.Node) error {
 var Definition = definition()
 
 // definition states the cluster (unit-testing-cluster.ts:83-106 at
-// 2fc8945be): revision 1 (no ClusterRevision stated), no features, commands
-// or events, four attributes, each "writable" — access RW with no privilege
-// stated, so View to read and Operate to write — and not nonvolatile. The source
+// 2fc8945be): no features, commands or events, four attributes, each
+// "writable" — access RW, View to read and Operate to write — and not
+// nonvolatile. The source states no ClusterRevision; 1 is what matter.js serves
+// for such a cluster (packages/model/src/logic/SelectDefaultValue.ts:28-31, the
+// revision of packages/model/src/models/ClusterModel.ts:154-161), as its test
+// application does for this one. The source
 // states no conformance for them and neither does the definition, which reads as
 // optional: a server names the ones it has.
 //

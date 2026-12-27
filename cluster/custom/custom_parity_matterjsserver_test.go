@@ -730,7 +730,7 @@ func TestZimiClustersParityMatterjsServer(t *testing.T) {
 
 // Mirrors "registered extensions" of matterjs-server
 // packages/custom-clusters/test/ClusterExtensionTest.ts at 9df552b. The
-// refusals of its extension function are specjson's
+// refusals of its extension function are cluster/spec's
 // TestRegisterExtensionRefuses.
 func TestClusterExtensionParityMatterjsServer(t *testing.T) {
 	t.Parallel()

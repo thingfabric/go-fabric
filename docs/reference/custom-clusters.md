@@ -43,16 +43,18 @@ basis and is not necessarily validated by the vendors. Where its files say
 what a definition follows, it is this: a repository the vendor publishes
 (Heiman), the device firmware's definitions (ZIMI), the vendor app's names and the
 firmware's decoders (Yeelight), one device with one firmware (TCL), a community
-write-up for Apple's Thermostat attributes, some of them inferred. The other files
-state no origin.
+write-up for Apple's Thermostat attributes, some of them inferred, the device the
+WindowCovering attributes were found on (WAGO). Aqara's file speaks of an extension
+its definitions follow, without naming it. The other files state no origin.
 
 What the source does not state is left out rather than filled in:
 
 - `Revision` is 0. The device's own ClusterRevision attribute has the number.
 - An event's `Priority` is `spec.PriorityUnstated`.
 - An element without a conformance reads as optional.
-- A value the source types as a plain `enum8` has no names here. The names
-  exist in the source as TypeScript constants, which are not part of its model.
+- A value the source types as a plain `enum8` or `uint8` has no names here, also
+  where the source has names for it: they are TypeScript constants, which are not
+  part of its model.
 
 A server cannot be built on a definition with such a gap: `specserver.New`
 answers `specserver.ErrUnstated`, because both numbers go on the wire.
@@ -68,17 +70,17 @@ commands and events, the last names the class in the source.
 | Id | Vendor | Package | Revision | A / C / E | Source |
 | --- | --- | --- | --- | --- | --- |
 | 0x00000B04 | none (draft) | `draftelectricalmeasurement` | not stated | 9 / 0 / 0 | [DraftElectricalMeasurementCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/draft-electrical-measurement.ts#L9-L37) |
-| 0x115FFC0A | Aqara | `aqaraambientsensingconfiguration` | 2 | 49 / 13 / 5 | [AqaraAmbientSensingConfigurationCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L376-L691) |
-| 0x115FFC0B | Aqara | `aqaraambientsensingunion` | 2 | 3 / 0 / 6 | [AqaraAmbientSensingUnionCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L703-L740) |
-| 0x115FFC0C | Aqara | `aqaraoccupantlocation` | 2 | 8 / 2 / 1 | [AqaraOccupantLocationCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L752-L806) |
-| 0x115FFC0F | Aqara | `aqaralighting` | 10 | 35 / 20 / 0 | [AqaraLightingCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L1200-L1419) |
+| 0x115FFC0A | Aqara | `aqaraambientsensingconfiguration` | 2 | 49 / 13 / 5 | [AqaraAmbientSensingConfigurationCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L369-L691) |
+| 0x115FFC0B | Aqara | `aqaraambientsensingunion` | 2 | 3 / 0 / 6 | [AqaraAmbientSensingUnionCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L698-L740) |
+| 0x115FFC0C | Aqara | `aqaraoccupantlocation` | 2 | 8 / 2 / 1 | [AqaraOccupantLocationCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L747-L806) |
+| 0x115FFC0F | Aqara | `aqaralighting` | 10 | 35 / 20 / 0 | [AqaraLightingCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/aqara.ts#L1186-L1419) |
 | 0x117CFC01 | IKEA | `ikeavalvecalibration` | not stated | 2 / 1 / 0 | [IkeaValveCalibrationCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/ikea.ts#L24-L36) |
 | 0x120BFC01 | Heiman | `heiman` | not stated | 8 / 2 / 0 | [HeimanCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L62-L99) |
-| 0x120BFE90 | Heiman | `heimantemperaturehumidity` | 1 | 18 / 0 / 0 | [HeimanTemperatureHumidityCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L106-L183) |
-| 0x120BFE91 | Heiman | `heimansmokeco` | 1 | 2 / 0 / 0 | [HeimanSmokeCoCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L199-L209) |
-| 0x120BFE92 | Heiman | `heimanvisualindicator` | 1 | 2 / 0 / 0 | [HeimanVisualIndicatorCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L213-L222) |
-| 0x120BFE93 | Heiman | `heimansound` | 1 | 3 / 3 / 0 | [HeimanSoundCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L269-L294) |
-| 0x120BFEFF | Heiman | `heimansystemsettings` | 1 | 3 / 1 / 0 | [HeimanSystemSettingsCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L321-L337) |
+| 0x120BFE90 | Heiman | `heimantemperaturehumidity` | 1 | 18 / 0 / 0 | [HeimanTemperatureHumidityCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L105-L183) |
+| 0x120BFE91 | Heiman | `heimansmokeco` | 1 | 2 / 0 / 0 | [HeimanSmokeCoCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L194-L209) |
+| 0x120BFE92 | Heiman | `heimanvisualindicator` | 1 | 2 / 0 / 0 | [HeimanVisualIndicatorCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L212-L222) |
+| 0x120BFE93 | Heiman | `heimansound` | 1 | 3 / 3 / 0 | [HeimanSoundCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L268-L294) |
+| 0x120BFEFF | Heiman | `heimansystemsettings` | 1 | 3 / 1 / 0 | [HeimanSystemSettingsCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/heiman.ts#L320-L337) |
 | 0x122FFC31 | Inovelli | `inovelli` | not stated | 3 / 0 / 0 | [InovelliCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/inovelli.ts#L9-L19) |
 | 0x125DFC11 | NEO | `neo` | not stated | 4 / 0 / 0 | [NeoCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/neo.ts#L9-L22) |
 | 0x130AFC01 | Eve | `eve` | not stated | 21 / 0 / 0 | [EveCluster](https://github.com/matter-js/matterjs-server/blob/9df552b14ab837cdc2480477dee1aeaa57225ae7/packages/custom-clusters/src/clusters/eve.ts#L10-L73) |

@@ -1983,7 +1983,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/aqara.ts",
-        "lines": "376-691"
+        "lines": "369-691"
       }
     },
     {
@@ -2336,7 +2336,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/aqara.ts",
-        "lines": "703-740"
+        "lines": "698-740"
       }
     },
     {
@@ -2934,7 +2934,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/aqara.ts",
-        "lines": "752-806"
+        "lines": "747-806"
       }
     },
     {
@@ -5417,7 +5417,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/aqara.ts",
-        "lines": "1200-1419"
+        "lines": "1186-1419"
       }
     },
     {
@@ -6029,7 +6029,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/heiman.ts",
-        "lines": "106-183"
+        "lines": "105-183"
       }
     },
     {
@@ -6163,7 +6163,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/heiman.ts",
-        "lines": "199-209"
+        "lines": "194-209"
       }
     },
     {
@@ -6213,7 +6213,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/heiman.ts",
-        "lines": "213-222"
+        "lines": "212-222"
       }
     },
     {
@@ -6459,7 +6459,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/heiman.ts",
-        "lines": "269-294"
+        "lines": "268-294"
       }
     },
     {
@@ -6603,7 +6603,7 @@
       "source": {
         "name": "matterjs-server",
         "path": "packages/custom-clusters/src/clusters/heiman.ts",
-        "lines": "321-337"
+        "lines": "320-337"
       }
     },
     {

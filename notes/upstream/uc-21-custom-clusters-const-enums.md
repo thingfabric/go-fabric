@@ -13,7 +13,9 @@ Files: `packages/custom-clusters/src/clusters/ikea.ts`, `tcl.ts`, `yeelight.ts`.
 - **Effect:** what is generated from the model — here `parity/custom.json` and
   the packages below `cluster/custom` — has the numbers without the names.
 - **Suggestion:** `enumeration(…)` in the three files as well. The comment of `TclMode` (`tcl.ts:14`)
-  gives the wire form as the reason for the `const enum`; an `enumeration` of `enum8` is encoded in one byte too.
+  gives the wire form as the reason for the `const enum`; an `enumeration` of `enum8` is encoded in one byte too:
+  matter.js maps every model of the metatype enum to `TlvEnum()` (`packages/types/src/tlv/TlvOfModel.ts:221-224` at `2fc8945be`), which writes
+  the length the value needs (`TlvNumber.ts:118-121`, `:289-291`, `:303`; `TlvCodec.ts:117-127`, one byte up to 255).
 - **Evidence kind:** code reading and an extraction run of the model.
 - **Duplicates:** not searched.
 - **Source spots:** `BD-matterjs-server-CustomClusters` in `notes/parity/by_design.md`.

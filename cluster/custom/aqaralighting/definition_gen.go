@@ -5,7 +5,7 @@
 
 // Package aqaralighting is the generated definition of the custom cluster
 // AqaraLightingCluster (0x115FFC0F, revision 10), from matterjs-server
-// (packages/custom-clusters/src/clusters/aqara.ts:1200-1419 at 9df552b).
+// (packages/custom-clusters/src/clusters/aqara.ts:1186-1419 at 9df552b).
 //
 // The definition is that project's, not one the maker of a device has
 // published, and a device may differ from it. What the source leaves out

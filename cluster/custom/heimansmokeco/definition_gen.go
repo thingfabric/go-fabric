@@ -5,7 +5,7 @@
 
 // Package heimansmokeco is the generated definition of the custom cluster
 // HeimanSmokeCoCluster (0x120BFE91, revision 1), from matterjs-server
-// (packages/custom-clusters/src/clusters/heiman.ts:199-209 at 9df552b).
+// (packages/custom-clusters/src/clusters/heiman.ts:194-209 at 9df552b).
 //
 // The definition is that project's, not one the maker of a device has
 // published, and a device may differ from it. What the source leaves out

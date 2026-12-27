@@ -5,7 +5,7 @@
 
 // Package heimansound is the generated definition of the custom cluster
 // HeimanSoundCluster (0x120BFE93, revision 1), from matterjs-server
-// (packages/custom-clusters/src/clusters/heiman.ts:269-294 at 9df552b).
+// (packages/custom-clusters/src/clusters/heiman.ts:268-294 at 9df552b).
 //
 // The definition is that project's, not one the maker of a device has
 // published, and a device may differ from it. What the source leaves out

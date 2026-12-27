@@ -428,6 +428,7 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // at 9df552b, newSession.
 func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
 	release := p.requestor.holdUnknown(p.fabricIndex, t.nodeID)
+	defer release() // a panic below; the release is idempotent
 	answer, givenUp, err := p.registerNewSession(ctx, t, o, registered)
 	release()
 	for _, id := range givenUp {
