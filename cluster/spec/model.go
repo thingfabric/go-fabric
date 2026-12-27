@@ -512,6 +512,11 @@ const (
 	PriorityDebug Priority = iota
 	PriorityInfo
 	PriorityCritical
+	// PriorityUnstated is the priority of an event whose source states none,
+	// as a vendor cluster's may (cluster/custom). It is no priority of the
+	// wire: a definition with it is refused for a server that has the event
+	// (specserver.ErrUnstated).
+	PriorityUnstated
 )
 
 // Event is a cluster event.
@@ -553,8 +558,10 @@ type FeatureBit interface {
 
 // Cluster is a generated cluster definition.
 type Cluster struct {
-	ID       datatype.ClusterID
-	Name     string
+	ID   datatype.ClusterID
+	Name string
+	// Revision is the cluster's revision, 0 when the definition's source
+	// states none, as a vendor cluster's may (cluster/custom).
 	Revision uint16
 	// Base names the cluster this one derives from ("ModeBase"), empty
 	// for a cluster that derives from none.

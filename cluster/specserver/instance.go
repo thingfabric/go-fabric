@@ -26,6 +26,11 @@ var (
 	// ErrDisallowed: a declared element whose conformance disallows it for
 	// the feature selection.
 	ErrDisallowed = errors.New("specserver: element disallowed by its conformance")
+	// ErrUnstated: the definition leaves out what a server puts on the wire,
+	// the cluster's revision or the priority of an event it has
+	// ([spec.PriorityUnstated]). A host that serves such a cluster states them
+	// in a copy of the definition.
+	ErrUnstated = errors.New("specserver: the definition does not state it")
 	// ErrIllegalBound: a constraint whose bound is an expression no value can
 	// be held to — a node without an operation, or with the wrong operands.
 	ErrIllegalBound = errors.New("specserver: illegal bound expression")
@@ -70,7 +75,8 @@ type Elements struct {
 // server will not. A definition whose cluster, attribute, command or event
 // id is illegal is refused with every illegal id named ([spec.ErrIllegalID]),
 // and one with a bound that is no expression with [ErrIllegalBound]: such a
-// bound has no number and would admit every value.
+// bound has no number and would admit every value. One that leaves out its
+// revision, or the priority of an event the server has, is [ErrUnstated].
 func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 	if def == nil {
 		return nil, ErrNoDefinition
@@ -80,6 +86,9 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 	}
 	if err := checkBounds(def); err != nil {
 		return nil, err
+	}
+	if def.Revision == 0 {
+		return nil, fmt.Errorf("%w: %s, its revision", ErrUnstated, def.Name)
 	}
 	if err := spec.CheckFeatures(def, opts.Features); err != nil {
 		return nil, err
@@ -141,6 +150,9 @@ func NewElements(def *spec.Cluster, opts Selection) (*Elements, error) {
 			return nil, err
 		}
 		if present {
+			if e.Priority > spec.PriorityCritical {
+				return nil, fmt.Errorf("%w: %s, the priority of event %s", ErrUnstated, def.Name, e.Name)
+			}
 			inst.events = append(inst.events, e.ID)
 		}
 	}
