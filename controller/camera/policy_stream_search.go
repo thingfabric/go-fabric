@@ -173,7 +173,7 @@ var retryDimensions = []retryDimension{
 }
 
 // videoRetryWindow makes the window out of steps, each ceiling stopping at its
-// floor. What the offer decodes at the window's size is applied last, so a rate
+// floor. The offer's limit for the size reached is applied last, so a rate
 // that fits after halving stays: a point size can have fewer pixels than the
 // step before it and still take more blocks.
 //

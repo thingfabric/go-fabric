@@ -64,8 +64,8 @@ type videoHints struct {
 	overlays overlayBounds
 }
 
-// videoCallerBounds are what no rung may give up: the caller's bounds and the
-// offer's limits for the codec chosen.
+// videoCallerBounds are what no rung may give up: what the caller bounds and
+// what the offer decodes of the codec chosen.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:63-67
 // at 9df552b.
@@ -133,8 +133,8 @@ func scaleToPixels(r resolution, maxPixels float64) resolution {
 
 // codedBlockSize is the side of the blocks a codec's frame is made of. What an
 // offer's level allows is counted in whole blocks: macroblocks of 16 by 16 for
-// H.264 (ITU-T H.264 Table A-1), for H.265 the coded picture (ITU-T H.265
-// §A.4.1), in units of at least 8 (§7.4.3.2.1). An H.265 encoder may use larger
+// H.264 (ITU-T H.264 Table A-1), for H.265 units of at least 8 (ITU-T
+// H.265 §7.4.3.2.1), as its levels count the picture as coded (§A.4.1). An H.265 encoder may use larger
 // units, which nothing states here. For another codec nothing is rounded.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:117-132
@@ -280,7 +280,7 @@ type videoPlan struct {
 	// bitRatePoints are for planBitRateFloor; the caller's min_bit_rate, being
 	// a floor for all sizes, leaves them empty.
 	bitRatePoints []rateDistortionPoint
-	// frameSizes are the sizes of the codec's trade-off points, which a search
+	// frameSizes are the resolutions of the published points, which a search
 	// may step to (frameSizeSteps).
 	frameSizes []resolution
 	// sizeSteps is frameSizeSteps' answer once it was asked for.

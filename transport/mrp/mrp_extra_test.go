@@ -51,7 +51,7 @@ func TestEncodeStatusReportMinimalPayload(t *testing.T) {
 
 // TestEncodeStatusReportWithPayload verifies that the protocol data is
 // appended after the 8-byte header, and that a vendor id lands in the
-// upper 16 bits of the protocol id word.
+// high half of the protocol id word.
 func TestEncodeStatusReportWithPayload(t *testing.T) {
 	t.Parallel()
 

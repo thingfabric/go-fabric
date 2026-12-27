@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/SchedulesAtomicWriteTest.ts
-// at b25ed960: schedules written through BeginWrite, the write and
+// at b25ed960: schedules written between a BeginWrite and its
 // CommitWrite or RollbackWrite, the writes the device declines, the
 // active and the built-in schedule, and Presets written in the same
 // atomic write.

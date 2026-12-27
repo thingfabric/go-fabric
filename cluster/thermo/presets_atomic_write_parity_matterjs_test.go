@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/thermostat/PresetsAtomicWriteTest.ts
-// at 2fc8945be: presets written through BeginWrite, the write and
+// at 2fc8945be: presets written between a BeginWrite and its
 // CommitWrite or RollbackWrite, and the writes the device declines.
 //
 // matter.js commissions a MockSite pair and drives a subscribedPeer
@@ -84,8 +84,8 @@ func TestParityMatterJS_PresetsAtomicWriteTest(t *testing.T) {
 		// matter.js checks the Write request it formulates; the port writes
 		// the same assignment and reads the paths of the device's answer,
 		// one per AttributeDataIB: the REPLACE-ALL without a list index, then
-		// the append with a null one (ListAppend). Outside an atomic write
-		// the device refuses both, which leaves the paths to compare.
+		// the append with a null one (ListAppend). With no BeginWrite
+		// before them the device refuses both, which leaves the paths to compare.
 		p := presetsThermostat(t)
 		statuses, err := p.writePresets(parityCtx(t), p.pair, []tdef.PresetStruct{newPreset()})
 		if err != nil {

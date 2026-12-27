@@ -566,6 +566,8 @@ connectedhomeip	src/transport/tests/TestCryptoContext.cpp	2022 Project CHIP Auth
 connectedhomeip	src/transport/tests/TestSessionManagerDispatch.cpp	2020-2021 Project CHIP Authors
 matterjs-server	*	2025-2026 Open Home Foundation
 matterjs-server	packages/ws-controller/.mocharc.cjs	2022-2023 Project CHIP Authors
+matterjs-server	packages/ws-controller/test/ModelMapperTest.ts	2026 Open Home Foundation
+matterjs-server	packages/ws-controller/test/ResponseSecretFieldsTest.ts	2026 Open Home Foundation
 zigbee-herdsman-converters	*	2018 Koen Kanters
 cie-rgb-converter	*	2017 www.usolved.net
 aioesphomeapi	*	2018 Otto Winter

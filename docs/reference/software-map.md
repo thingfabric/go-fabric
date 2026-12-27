@@ -294,7 +294,7 @@ flowchart TD
 | `cluster/closure` | Package closure contains the Matter ClosureControl cluster server (0x0104) for the Positioning + Ventilation feature profile. |
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
-| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes of data types no standard cluster has. |
+| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes with data types absent from the standard clusters. |
 | `cluster/energy` | Package energy holds the servers of the Matter energy-management clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for the WaterHeater device type, and EnergyPreference (0x009B), optional on the Thermostat device type. |
 | `cluster/fan` | Package fan contains the Matter FanControl cluster server (0x0202), the mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D) and ExtractorHood (0x007A) device types. |
 | `cluster/filter` | Package filter contains one server for the Matter ResourceMonitoring cluster family, instantiated for the two derivations the AirPurifier and ExtractorHood device types offer: HepaFilterMonitoring (0x0071) and ActivatedCarbonFilterMonitoring (0x0072). |

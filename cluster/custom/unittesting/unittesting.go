@@ -5,7 +5,7 @@
 
 // Package unittesting is the UnitTesting cluster (0xFFF1FC05),
 // connectedhomeip's cluster for tests, as far as matter.js states it: four
-// writable attributes of data types no standard cluster has. It is in no
+// writable attributes with data types absent from the standard clusters. It is in no
 // Matter specification and not in the module's snapshot of the Matter model
 // (parity/schema.json); parity/custom.json holds it.
 //
