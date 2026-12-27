@@ -61,6 +61,7 @@ CHANGELOG.md	4d50dfa8fe32ae66
 CHANGELOG.md	4de5162d6cf48394
 CHANGELOG.md	4df2e3cb4d89175e
 CHANGELOG.md	4e6b2d6346b8a75e
+CHANGELOG.md	4f5322790b49eeb0
 CHANGELOG.md	50b4caaf27d3a125
 CHANGELOG.md	51477465f9e0f793
 CHANGELOG.md	51cac88792797734
@@ -479,6 +480,7 @@ bridge/reply_test.go	5cd111dac100e953
 bridge/reply_test.go	5cf47d14f47d87dd
 bridge/reply_test.go	e8ec3489c727398c
 bridge/report_state_ends_test.go	a19307f366b0c2f1
+bridge/request_log_test.go	ff380ea3e2bd227f
 bridge/required_ports_test.go	08dba100902e0bd4
 bridge/review2_r3_test.go	6e09754bb398c7ee
 bridge/review2_r3_test.go	8d9bfede45a50d46
@@ -654,10 +656,12 @@ client/jcm/vendorid.go	39efdb085da7d3d1
 client/jcm/vendorid.go	6376cc3d09087900
 client/peer/attempt.go	6dbe3c65b6b8ea81
 client/peer/candidate_order_test.go	710b1fc2d540a6f9
+client/peer/candidates.go	719e3e7f86be30a0
 client/peer/candidates.go	a54765bc4c7abb93
 client/peer/connection_test.go	28296d653fd80ba0
 client/peer/doc.go	21e46fe4465403b5
 client/peer/helpers_test.go	4e2e9dc7e3354327
+client/peer/interfaces_test.go	d8aa347497bf7e1d
 client/peer/issue507_test.go	23fb999ccc82081c
 client/peer/issue507_test.go	61756cd317c9696a
 client/peer/issue507_test.go	8d5bd737c4f7214c
@@ -1080,6 +1084,7 @@ cluster/core/ota_provider.go	8a208643a272c650
 cluster/core/ota_provider.go	c60425bdc1c615e2
 cluster/core/ota_provider.go	d6d55bc5508c4c65
 cluster/core/ota_provider.go	f4bcf799a3dca686
+cluster/core/ota_provider_log.go	0154242a62cd7972
 cluster/core/ota_provider_scope_parity_matterjs_test.go	54aa682b35d28ce0
 cluster/core/ota_requestor_query.go	0db31efa9b6929d3
 cluster/core/ota_requestor_query.go	1fcf6415abdee4bc
@@ -1823,6 +1828,7 @@ controller/client/peers_commissioned_parity_matterjs_test.go	e1f8d3398d808390
 controller/client/peers_load_failure_parity_matterjs_test.go	7271237955b9586e
 controller/client/physical_device_properties_parity_matterjs_internal_test.go	9d10809f282626ca
 controller/client/physical_device_properties_parity_matterjs_internal_test.go	a233f097119091df
+controller/client/ping.go	85d22c37d627c130
 controller/client/properties.go	0646e88a5ec76e1d
 controller/client/properties.go	606a7639ad91968f
 controller/client/properties.go	d8162ff856f3a49c
@@ -1937,6 +1943,7 @@ controller/controller.go	4e8a97e78cc2bb3c
 controller/controller.go	7be075fe9f1fc154
 controller/controller.go	9a4b271613893ef9
 controller/controller.go	c85ff1dd5bb3a9a8
+controller/controller.go	fd55fc552b4ab812
 controller/controller.go	fd862dfd641fbf19
 controller/dcl/certstore.go	4817e3749d4152df
 controller/dcl/certstore.go	5bf554c476153d5c
@@ -2354,6 +2361,7 @@ docs/architecture.md	4f1f5b6385d0ba81
 docs/architecture.md	c7f8a7f97e4317cb
 docs/certifiability.md	014e139a5bb7a749
 docs/certifiability.md	2eac724180cf8127
+docs/certifiability.md	66dcae441e5b9b0d
 docs/certifiability.md	73c164eeff58446a
 docs/certifiability.md	8ce61d8de796d25d
 docs/certifiability.md	a054aaac998eb220
@@ -2831,12 +2839,12 @@ examples/reference-bridge/README.md	20ae2a21adbca9a2
 examples/reference-bridge/README.md	20c4d99899e76128
 examples/reference-bridge/README.md	3554afe370405b80
 examples/reference-bridge/README.md	62e16978133f9e5a
-examples/reference-bridge/README.md	83dc8c2f07a34a8d
 examples/reference-bridge/README.md	85dbfe89e819f71e
 examples/reference-bridge/README.md	86e9107a961a05f1
 examples/reference-bridge/README.md	b41ee810730dffca
 examples/reference-bridge/README.md	b9392302ae414694
 examples/reference-bridge/README.md	bbd178c591679366
+examples/reference-bridge/README.md	cfd468d1e98fe72a
 examples/reference-bridge/attestation_test.go	16ad87b461a6cd3d
 examples/reference-bridge/bridge_sim.go	143a60de2e65f2f5
 examples/reference-bridge/bridge_sim.go	aafc8293e25b9d4e
@@ -2931,7 +2939,6 @@ examples/reference-bridge/main.go	fed06dea8027c592
 examples/reference-bridge/media.go	7a988dbba091f6f6
 examples/reference-bridge/media.go	d271972e89ca39fa
 examples/reference-bridge/observe.go	7c44ea78523b01c9
-examples/reference-bridge/observe.go	d6686e2ac88abab7
 examples/reference-bridge/ota_provider.go	7dc89e1a48a84b9a
 examples/reference-bridge/otbr.go	139e2c14f1183187
 examples/reference-bridge/otbr.go	15d22d64d5dfadf6
@@ -3072,6 +3079,8 @@ groups/manager_test.go	e010e96fc9603b09
 groups/reception_forget_round4_test.go	3a62bd4979a6f3aa
 groups/request.go	0a6984386923546f
 groups/request.go	721af0465b2f27ff
+groups/request.go	b53374d11e82d67b
+groups/request_log_test.go	cabbc10f422e9aee
 groups/sender.go	0c38f558b93c8e35
 groups/sender.go	3758a045874bd40f
 groups/sender.go	66ee6810c9e7151a
@@ -3381,6 +3390,8 @@ internal/exchangeseam/exchangeseam.go	86e15ad62232aa86
 internal/exchangeseam/exchangeseam.go	e0b0ac292e10b07f
 internal/fabrictestseam/fabrictestseam.go	623be7b2be921103
 internal/keysetrule/keysetrule.go	ab858b33871fbf13
+internal/logattrs/logattrs.go	3a44cf5c4d4e67e7
+internal/logattrs/logattrs.go	e9b4427206263dc2
 internal/metriclabel/metriclabel.go	7e903e01026e989f
 internal/metriclabel/metriclabel.go	d73347e415ff9b66
 internal/pairsignal/origin.go	00d30c77f02d4731
@@ -3871,6 +3882,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	d238b219e5ce0433
 notes/parity/matter_behaviour_findings.md	0338f55029b72dfd
 notes/parity/matter_behaviour_findings.md	09be3a63a3629293
 notes/parity/matter_behaviour_findings.md	3e085f876dee9ccc
+notes/parity/matter_behaviour_findings.md	496f58abcce69d9e
 notes/parity/matter_behaviour_findings.md	87d14410305c1733
 notes/parity/matter_behaviour_findings.md	aa70e9656757c668
 notes/parity/matter_behaviour_findings.md	e5144951b510793d

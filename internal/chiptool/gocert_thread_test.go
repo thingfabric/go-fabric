@@ -30,9 +30,9 @@ import (
 // ThreadNetworkDiagnostics and ThreadBorderRouterManagement. The TH is the
 // daemon on a simulated border router (thread/otbr/otbrtest), whose endpoint
 // carries both clusters; matter.js's THs are chip's apps, with
-// ThreadNetworkDiagnostics on the root (TC-DGTHREAD-3.4.test.ts:22-30) and
+// ThreadNetworkDiagnostics on the root (ENDPOINT, TC-DGTHREAD-3.4.test.ts:22-30) and
 // ThreadBorderRouterManagement on the network-manager app
-// (TC-TBRM-3.1.test.ts:133-141).
+// (certTest, TC-TBRM-3.1.test.ts:133-141).
 
 func init() {
 	registerGoCert(caseDGTHREAD34)
@@ -74,8 +74,8 @@ func (d *threadDUT) finalize(th *goTH) {
 	}
 }
 
-// invokeSeen has the DUT invoke a command on the border router's endpoint and
-// returns the answer and the fields the TH received.
+// invokeSeen sends cmd from the DUT to the border router's endpoint and returns
+// the answer and the fields the TH received.
 func (d *threadDUT) invokeSeen(th *goTH, cluster datatype.ClusterID, cmd datatype.CommandID, name string, fields spec.Encodable, opts client.InvokeOptions) (client.Result, observedInvoke, error) {
 	if d.node == nil {
 		return client.Result{}, observedInvoke{}, errors.New("the DUT commissioned no TH")
@@ -97,7 +97,7 @@ func caseDGTHREAD34() goCertCase {
 	d := &threadDUT{}
 	return goCertCase{
 		tc: "TC-DGTHREAD-3.4", line: 27, role: roleDUT, pics: []string{"DGTHREAD.C"}, companion: borderRouter, observe: true, finalize: d.finalize,
-		// InProcessControllerAdapter.ts:350-352.
+		// MATTERJS_CONTROLLER_PICS, InProcessControllerAdapter.ts:350-352.
 		declare: map[string]string{"DGTHREAD.C": "1", "DGTHREAD.C.C00.Tx": "1", "DGTHREAD.C.A0006": "1"},
 		steps: []goStep{
 			{n: "1", line: 35, title: "Commission TH to DUT", run: d.commission},
@@ -186,7 +186,7 @@ func caseTBRM31() goCertCase {
 	}
 	return goCertCase{
 		tc: "TC-TBRM-3.1", line: 133, role: roleDUT, pics: []string{"TBRM.C"}, companion: borderRouter, observe: true, finalize: d.finalize,
-		// InProcessControllerAdapter.ts:395-399.
+		// MATTERJS_CONTROLLER_PICS, InProcessControllerAdapter.ts:395-399.
 		declare: map[string]string{"TBRM.C": "1", "TBRM.C.C00.Tx": "1", "TBRM.C.C01.Tx": "1", "TBRM.C.C03.Tx": "1", "TBRM.C.C04.Tx": "1"},
 		steps: []goStep{
 			{n: "0", line: 142, title: "Preconditions: the DUT commissions the TH", run: d.commission},

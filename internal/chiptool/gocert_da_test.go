@@ -586,9 +586,11 @@ func (r *daRun) refusesCSR(f csrFault) func(*goTH) error {
 // (src/app/tests/suites/certification/Test_TC_DA_1_6.yaml:18-353 at
 // connectedhomeip 043d5633); it has no step 4. The TH is its all-clusters app,
 // which puts each fault of step 6 into the CSRResponse on a switch
-// (examples/platform/linux/Options.cpp:237-239 there). The app changes the
+// (kOptionCSRResponseCSRNonceTooLong,
+// examples/platform/linux/Options.cpp:237-239 there). The app changes the
 // elements after they were signed and sends the signature as it was
-// (examples/platform/linux/testing/CustomCSRResponse.cpp:148-164 there), so in
+// (EncodeResponseCommandPayload,
+// examples/platform/linux/testing/CustomCSRResponse.cpp:148-164 there), so in
 // both nonce faults the DUT reports the signature, which
 // attestation.ValidateNOCSR checks before it looks at the nonce.
 func caseDA16() goCertCase {

@@ -68,6 +68,7 @@ var chipCasesNotRun = map[string]gap{
 		"(`controller/commissioner/flow.go`) and ML-DSA chains are switched off (`internal/forward/forward.go`)"},
 	"SC/4.4": {class: classDefect, reason: "controller role: after the TH changed its address, the DUT's first read goes to the old one and fails after 13 to 15 s; " +
 		"the second reaches the new one (F-2fc8945be-9 in `notes/parity/matter_behaviour_findings.md`). Step 4 asks for one read"},
+	// CHIP_DEVICE_CONFIG_SUPPORTS_CONCURRENT_CONNECTION,
 	// examples/all-clusters-app/linux/include/CHIPProjectAppConfig.h:30-33,
 	// src/include/platform/CHIPDeviceConfig.h:336-338 at 043d5633.
 	"DD/3.6": {class: classHarness, reason: "controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, " +

@@ -262,7 +262,7 @@ unit removes the line with the row.
 | BD-Matter-ControllerLinkOperation | `BindingServer.ts:114` at `2fc8945be` leaves the grant a binding needs to whoever wrote it: no controller code writes Binding and ACL together (presence: the doc sentence) | `packages/node/src/behaviors/binding/BindingServer.ts` | `"may be rejected by the peer"` | connectedhomeip `src/app/app-platform/ContentAppPlatform.cpp:668-853` (`ManageClientAccess`) at `6170af84`, for the order and the entry shape | no |
 | BD-Matter-FabricEndsItsWork | `GroupcastServer.ts:573-576` at `2fc8945be` leaves the test period of a deleted fabric to its timer (presence: what the deletion runs) | `packages/node/src/behaviors/groupcast/GroupcastServer.ts` | `"    #handleFabricDeleted(fabric: Fabric) {\n        this.internal.pendingFabricCleanups.add(fabric.fabricIndex);\n        this.#deriveNow();\n    }"` | this module's own rule (`cluster/core/groupcast.go`, `cluster/core/commissioner_control.go`) | no |
 | BD-Matter-Event-GoneFabric | `FabricScopedDataHandler.ts:142-158` at `2fc8945be` removes a departed fabric's fabric-sensitive occurrences once, at the deletion, and an occurrence recorded afterwards stays (presence: the one sweep) | `packages/node/src/behavior/cluster/FabricScopedDataHandler.ts` | `"!allowedIndices.includes(event.payload.fabricIndex as FabricIndex)"` | this module's own rule (`im/eventlog.go`); connectedhomeip at `043d5633` rewrites the fabric index of a removed fabric's records (`src/app/EventManagement.cpp:693-745`) | no |
-| BD-Matter-ControllerInterfaces | `MdnsService.ts:71-81` at `2fc8945be`: `mdns.networkInterface` is one name and goes to the mDNS socket alone (presence); `ServerNetworkRuntime.ts:170-175`, `:185-190`: the operational sockets, group messages among their traffic, are opened without an interface (presence) | `packages/protocol/src/mdns/MdnsService.ts`<br>`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts` | `"        this.limitedToNetInterface = vars.get(\"mdns.networkInterface\", options?.networkInterface);"`<br>`"                ipv6Interface = await UdpTransport.create(\n                    network,\n                    \"udp6\",\n                    port ? port : undefined,\n                    netconf.listeningAddressIpv6,\n                );"` | this module's own rule: a list of names, applied to discovery, link-local addresses and group messages alike | no |
+| BD-Matter-ControllerInterfaces | `MdnsService.ts:71-81` at `2fc8945be` (`limitedToNetInterface`): `mdns.networkInterface` is one name and goes to the mDNS socket alone (presence); `ServerNetworkRuntime.ts:170-175`, `:185-190` (`addTransports`): the operational sockets, group messages among their traffic, are opened without an interface (presence) | `packages/protocol/src/mdns/MdnsService.ts`<br>`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts` | `"        this.limitedToNetInterface = vars.get(\"mdns.networkInterface\", options?.networkInterface);"`<br>`"                ipv6Interface = await UdpTransport.create(\n                    network,\n                    \"udp6\",\n                    port ? port : undefined,\n                    netconf.listeningAddressIpv6,\n                );"` | this module's own rule: a list of names, applied to discovery, link-local addresses and group messages alike | no |
 
 ## Spec over matter.js — register
 
@@ -8067,16 +8067,16 @@ Retire when matter.js's server takes a list of interfaces.
 
 matter.js limits its mDNS service to one interface by name (`mdns.networkInterface`,
 `packages/protocol/src/mdns/MdnsService.ts:48`, `:71-81` at `2fc8945be`;
-`UdpMulticastServer.netInterface`, `packages/general/src/net/udp/UdpMulticastServer.ts:25`,
+`UdpMulticastServerOptions.netInterface`, `packages/general/src/net/udp/UdpMulticastServer.ts:25`,
 `:183-229`), which matterjs-server sets from `--primary-interface`
-(`packages/matter-server/src/cli.ts:250-252`, `packages/matter-server/src/MatterServer.ts:96-98`
+(`PRIMARY_INTERFACE`, `packages/matter-server/src/cli.ts:250-252`; `primaryInterface`, `packages/matter-server/src/MatterServer.ts:96-98`
 at `9df552b`). The limit ends there. The operational sockets are opened without it
-(`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:170-175`, `:185-190`), a
+(`addTransports`, `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:170-175`, `:185-190`), a
 group message leaves on an interface the socket chooses without regard to it
-(`packages/nodejs/src/net/NodeJsUdpSocket.ts:298-325`), the groups are joined on every
-interface (`packages/nodejs/src/net/NodeJsNetwork.ts:77-91`), and a received datagram is
-labelled with the named interface, not compared with it (`NodeJsUdpSocket.ts:225-232`).
-A name the host does not have fails the start of mDNS (`NodeJsNetwork.ts:103-106`).
+(`send`, `packages/nodejs/src/net/NodeJsUdpSocket.ts:298-325`), the groups are joined on every
+interface (`getMembershipMulticastInterfaces`, `packages/nodejs/src/net/NodeJsNetwork.ts:77-91`), and a received datagram is
+labelled with the named interface, not compared with it (`onData`, `NodeJsUdpSocket.ts:225-232`).
+A name the host does not have fails the start of mDNS (`getNetInterfaceZoneIpv6`, `NodeJsNetwork.ts:103-106`).
 
 `controller.Config.Interfaces` differs in three points. It is a list: queries go out on each
 named interface, and an answer received on another, or on one that is not known, is dropped
