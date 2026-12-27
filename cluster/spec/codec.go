@@ -469,8 +469,10 @@ func EncodeWritten(enc *tlv.Encoder, tag tlv.Tag, v Encodable) error {
 // validates the fields it is given unless skipValidation is set
 // (packages/protocol/src/action/request/Invoke.ts:241-243,
 // packages/types/src/tlv/TlvString.ts:88-91 at 2fc8945be,
-// INFORMATION_SEPARATOR_1); its other
-// constraints are the device's to judge.
+// INFORMATION_SEPARATOR_1). matter.js holds the fields to their bounds, lengths
+// and mandatory members there too; this check does not, so a request that breaks
+// one of these goes out and the device refuses it
+// (notes/parity/matter_behaviour_findings.md, F-2fc8945be-7).
 func CheckRequest(req RequestPayload) error {
 	var fields Encodable = req
 	if c, ok := req.(CustomRequest); ok {
