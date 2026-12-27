@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package main
 
@@ -61,12 +61,13 @@ func compareSource(t *testing.T, own snapshot, files map[string]string) []string
 	var diff []string
 	report := func(format string, args ...any) { diff = append(diff, fmt.Sprintf(format, args...)) }
 	clusters, elements := map[uint32]*stated{}, map[uint32]*stated{}
-	for _, c := range own.Clusters {
-		if c.Source.Name == extracted {
+	for i := range own.Clusters {
+		if c := &own.Clusters[i]; c.Source.Name == extracted {
 			clusters[c.ID] = &stated{at: c.Source}
 		}
 	}
-	for _, x := range own.Extensions {
+	for i := range own.Extensions {
+		x := &own.Extensions[i]
 		var added []struct{ ID uint32 }
 		if err := json.Unmarshal(x.Attributes, &added); err != nil {
 			t.Fatal(err)
@@ -142,7 +143,7 @@ func TestExtractCoversTheSource(t *testing.T) {
 		if os.Getenv("GOFABRIC_MATTERJS_SERVER_REQUIRED") != "" {
 			t.Fatal(missing)
 		}
-		t.Skip(missing)
+		t.Skipf("not run, no matterjs-server checkout to read: %s; make custom-clusters-check runs it", missing)
 	}
 	list, err := git("ls-tree", "-r", "--name-only", commit, packageSource)
 	if err != nil {

@@ -328,7 +328,7 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 	}
 	w.p("type State struct {")
 	for _, f := range fields {
-		w.p("\t%s %s // attribute 0x%04X: %s", f.goName, f.goType, f.a.ID, describe(&f.a.Effective.value, confText(f.a.Effective.value.Conformance)))
+		w.p("\t%s %s // attribute 0x%04X: %s", f.goName, f.goType, f.a.ID, describe(&f.a.Effective.value, confText(f.a.Effective.Conformance)))
 	}
 	w.p("}")
 	w.p("")

@@ -2453,6 +2453,55 @@ func checkLogicOperand(op string, raw json.RawMessage) error {
 func (g *generator) test() ([]byte, error) {
 	w := &writer{}
 	served := !g.definitionOnly && !g.custom()
+	g.snapshotTest(w, served)
+	if !g.c.Extension || g.hasNamedValues() {
+		g.constantsTest(w)
+	}
+	trips := g.roundTrips()
+	if len(trips) > 0 {
+		w.p("")
+		w.p("// TestCodecsRoundTrip encodes a populated value of every generated")
+		w.p("// struct and payload and decodes it back.")
+		w.p("func TestCodecsRoundTrip(t *testing.T) {")
+		w.p("\tt.Parallel()")
+		for _, line := range trips {
+			w.p("%s", line)
+		}
+		w.p("}")
+	}
+	if clones := g.clones(); len(clones) > 0 {
+		w.p("")
+		w.p("// TestCloneIsDeep holds every generated Clone to a deep copy:")
+		w.p("// spectest.CheckClone fills a value to every depth, clones it and")
+		w.p("// overwrites the clone through its lists and pointers.")
+		w.p("func TestCloneIsDeep(t *testing.T) {")
+		w.p("\tt.Parallel()")
+		w.p("\tfor _, check := range []func(testing.TB){")
+		for _, name := range clones {
+			w.p("\t\tspectest.CheckClone[%s],", name)
+		}
+		w.p("\t} {")
+		w.p("\t\tcheck(t)")
+		w.p("\t}")
+		w.p("}")
+	}
+	switch {
+	case served:
+		g.serverTest(w)
+	case g.definitionOnly:
+		g.stateTest(w)
+	}
+	out, err := formatGo(w.Bytes(), g.aliasImports()...)
+	if err != nil {
+		return nil, fmt.Errorf("gofmt test: %w\n%s", err, w.String())
+	}
+	return out, nil
+}
+
+// snapshotTest writes the head of the test file and the test that holds the
+// definition, or the extension, against the snapshot; served adds the imports
+// of the server's test.
+func (g *generator) snapshotTest(w *writer, served bool) {
 	check, from := "CheckDefinition", "the matter.js snapshot"
 	if g.custom() {
 		check, from = "CheckCustomDefinition", "the entry of parity/custom.json"
@@ -2498,48 +2547,6 @@ func (g *generator) test() ([]byte, error) {
 		w.p("\tspectest.%s(t, Definition)", check)
 		w.p("}")
 	}
-	if !g.c.Extension || g.hasNamedValues() {
-		g.constantsTest(w)
-	}
-	trips := g.roundTrips()
-	if len(trips) > 0 {
-		w.p("")
-		w.p("// TestCodecsRoundTrip encodes a populated value of every generated")
-		w.p("// struct and payload and decodes it back.")
-		w.p("func TestCodecsRoundTrip(t *testing.T) {")
-		w.p("\tt.Parallel()")
-		for _, line := range trips {
-			w.p("%s", line)
-		}
-		w.p("}")
-	}
-	if clones := g.clones(); len(clones) > 0 {
-		w.p("")
-		w.p("// TestCloneIsDeep holds every generated Clone to a deep copy:")
-		w.p("// spectest.CheckClone fills a value to every depth, clones it and")
-		w.p("// overwrites the clone through its lists and pointers.")
-		w.p("func TestCloneIsDeep(t *testing.T) {")
-		w.p("\tt.Parallel()")
-		w.p("\tfor _, check := range []func(testing.TB){")
-		for _, name := range clones {
-			w.p("\t\tspectest.CheckClone[%s],", name)
-		}
-		w.p("\t} {")
-		w.p("\t\tcheck(t)")
-		w.p("\t}")
-		w.p("}")
-	}
-	switch {
-	case served:
-		g.serverTest(w)
-	case g.definitionOnly:
-		g.stateTest(w)
-	}
-	out, err := formatGo(w.Bytes(), g.aliasImports()...)
-	if err != nil {
-		return nil, fmt.Errorf("gofmt test: %w\n%s", err, w.String())
-	}
-	return out, nil
 }
 
 // constantsTest writes TestConstantsMatchTheDefinition: the Feature

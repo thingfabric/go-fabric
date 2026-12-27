@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package custom_test
 
@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -40,13 +41,20 @@ func typeOf(ty spec.Type) string {
 	return ty.Name
 }
 
+// lines is one line per element of list.
+func lines[E any](list []E, line func(*E) string) []string {
+	out := make([]string, len(list))
+	for i := range list {
+		out[i] = line(&list[i])
+	}
+	return out
+}
+
 // attributeLines are the attributes as "id name type write", with a "?" behind
 // a nullable type; write is the privilege a write needs, "W" for a writable
 // attribute without a stated one and "-" for a read-only one.
 func attributeLines(def *spec.Cluster) []string {
-	var out []string
-	for i := range def.Attributes {
-		a := &def.Attributes[i]
+	return lines(def.Attributes, func(a *spec.Attribute) string {
 		ty, write := typeOf(a.Type), "-"
 		if a.Quality.Nullable {
 			ty += "?"
@@ -57,51 +65,33 @@ func attributeLines(def *spec.Cluster) []string {
 				write = "W"
 			}
 		}
-		out = append(out, fmt.Sprintf("%04x %s %s %s", a.ID, a.Name, ty, write))
-	}
-	return out
+		return fmt.Sprintf("%04x %s %s %s", a.ID, a.Name, ty, write)
+	})
 }
 
 // commandLines are the commands as "id name field…", a response with "<"
 // before its id, a field with its id.
 func commandLines(def *spec.Cluster) []string {
-	var out []string
-	for i := range def.Commands {
-		c := &def.Commands[i]
-		line := fmt.Sprintf("%02x %s", c.ID, c.Name)
+	return lines(def.Commands, func(c *spec.Command) string {
+		name := fmt.Sprintf("%02x %s", c.ID, c.Name)
 		if c.Direction == spec.Response {
-			line = "<" + line
+			name = "<" + name
 		}
-		for _, f := range c.Fields {
-			line += fmt.Sprintf(" %x", f.ID)
-		}
-		out = append(out, line)
-	}
-	return out
+		ids := lines(c.Fields, func(f *spec.Field) string { return strconv.FormatUint(uint64(f.ID), 16) })
+		return strings.Join(append([]string{name}, ids...), " ")
+	})
 }
 
 func featureLines(def *spec.Cluster) []string {
-	var out []string
-	for _, f := range def.Features {
-		out = append(out, fmt.Sprintf("%d %s", f.Bit, f.Name))
-	}
-	return out
+	return lines(def.Features, func(f *spec.Feature) string { return fmt.Sprintf("%d %s", f.Bit, f.Name) })
 }
 
 func eventLines(def *spec.Cluster) []string {
-	var out []string
-	for _, e := range def.Events {
-		out = append(out, fmt.Sprintf("%02x %s", e.ID, e.Name))
-	}
-	return out
+	return lines(def.Events, func(e *spec.Event) string { return fmt.Sprintf("%02x %s", e.ID, e.Name) })
 }
 
 func fieldNames(fields []spec.Field) []string {
-	var out []string
-	for _, f := range fields {
-		out = append(out, f.Name)
-	}
-	return out
+	return lines(fields, func(f *spec.Field) string { return f.Name })
 }
 
 func same(t *testing.T, what string, got []string, want ...string) {
@@ -211,12 +201,10 @@ func refusal(t *testing.T, what string, dec func(spec.Node) (any, error), b []by
 func TestAqaraClustersParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	t.Run("models the configuration cluster from the ambient sensing extension", func(t *testing.T) {
+		t.Parallel()
 		config := defOf(t, 0x115FFC0A, 2)
 		same(t, "features", featureLines(config), "0 ZONE", "1 INSTALL", "2 Fall", "3 SMODE")
-		var attrs []string
-		for _, a := range config.Attributes {
-			attrs = append(attrs, fmt.Sprintf("%02x %s", a.ID, a.Name))
-		}
+		attrs := lines(config.Attributes, func(a *spec.Attribute) string { return fmt.Sprintf("%02x %s", a.ID, a.Name) })
 		contains(t, "attributes", attrs,
 			"00 installModeSelection", "02 sideInstallSelection", "04 installHeightSetting", "07 installStatus",
 			"10 zones", "11 maxDetectionZones", "15 interferenceSourceRecognitionReportingTimeout",
@@ -237,6 +225,7 @@ func TestAqaraClustersParityMatterjsServer(t *testing.T) {
 			"03 aiSpaceBackgroundLearningComplete", "04 detectionRangeTargetPosition")
 	})
 	t.Run("types a zone as ZoneID, ZoneType, a 40-byte bitmask and proximity enable", func(t *testing.T) {
+		t.Parallel()
 		zone := attribute(t, defOf(t, 0x115FFC0A, 2), "zones").Type.Entry.Type
 		if zone.Name != "AqaraZoneInfoStruct" || zone.Struct == nil {
 			t.Fatalf("an entry is %+v", zone)
@@ -247,6 +236,7 @@ func TestAqaraClustersParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("splits the union cluster into leader and child features", func(t *testing.T) {
+		t.Parallel()
 		union := defOf(t, 0x115FFC0B, 2)
 		if union.Name != "AqaraAmbientSensingUnionCluster" {
 			t.Errorf("name %s", union.Name)
@@ -263,13 +253,11 @@ func TestAqaraClustersParityMatterjsServer(t *testing.T) {
 		if first["occupancyDurationDelta"].Name != "uint16" || first["walkingDistanceDelta"].Name != "uint32" {
 			t.Errorf("the deltas are %s and %s", first["occupancyDurationDelta"].Name, first["walkingDistanceDelta"].Name)
 		}
-		var motions []string
-		for _, v := range first["motionState"].Enum.Values {
-			motions = append(motions, v.Name)
-		}
+		motions := lines(first["motionState"].Enum.Values, func(v *spec.EnumValue) string { return v.Name })
 		same(t, "motions", motions, "Enter", "Leave", "LeftIn", "RightOut", "RightIn", "LeftOut", "Approach", "Depart")
 	})
 	t.Run("reports a target as coordinates, point counts, tracking state, type and posture", func(t *testing.T) {
+		t.Parallel()
 		location := defOf(t, 0x115FFC0C, 2)
 		if e := location.Event(0); e == nil || e.Name != "location" {
 			t.Fatalf("event 0 is %+v", e)
@@ -313,6 +301,7 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	lighting := defOf(t, 0x115FFC0F, 10)
 	t.Run("follows revision 10 of the lighting extension", func(t *testing.T) {
+		t.Parallel()
 		if lighting.Name != "AqaraLightingCluster" {
 			t.Errorf("name %s", lighting.Name)
 		}
@@ -341,21 +330,23 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 			"startEffect", "getEffectData", "addUserDefinedEffect", "updateUserDefinedEffect", "removeUserDefinedEffect",
 			"previewEffect", "stopPreview", "previewTransition", "enterConfigurationMode", "removeUserDefinedEffects",
 		}
-		var got, want []string
-		for _, c := range lighting.Commands {
-			got = append(got, fmt.Sprintf("%d %s %t", c.ID, c.Name, c.Direction == spec.Request))
-		}
+		got := lines(lighting.Commands, func(c *spec.Command) string {
+			return fmt.Sprintf("%d %s %t", c.ID, c.Name, c.Direction == spec.Request)
+		})
+		want := make([]string, 0, 2*len(requests))
 		for i, name := range requests {
 			want = append(want, fmt.Sprintf("%d %s true", 2*i, name), fmt.Sprintf("%d %sResponse false", 2*i+1, name))
 		}
 		same(t, "commands", got, want...)
 	})
 	t.Run("bounds brightness by the other brightness limit and requires Manage to write it", func(t *testing.T) {
+		t.Parallel()
 		constraints(t, lighting, map[string]string{"maxBrightness": "minBrightness to 100", "minBrightness": "1 to maxBrightness"})
 		contains(t, "attributes", attributeLines(lighting),
 			"0001 maxBrightness uint8 M", "0002 minBrightness uint8 M", "0004 lightingCurvePower single W")
 	})
 	t.Run("types effects as built-in labels, nullable user-defined names and a nullable current id", func(t *testing.T) {
+		t.Parallel()
 		builtIn := attribute(t, lighting, "builtInEffects").Type.Entry.Type
 		if builtIn.Name != "AqaraBuiltInEffectStruct" {
 			t.Errorf("a built-in effect is a %s", builtIn.Name)
@@ -382,6 +373,7 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 		same(t, "user-defined effect", fieldNames(user.Type.Entry.Type.Struct.Fields), "effectId", "effectName")
 	})
 	t.Run("keeps music sync engine IDs, write privileges and constraints", func(t *testing.T) {
+		t.Parallel()
 		engine := attribute(t, lighting, "musicSyncEffect").Type
 		if engine.Name != "MusicSyncEffectIdEnum" || attribute(t, lighting, "supportedMusicSyncEffects").Type.Entry.Type.Enum != engine.Enum {
 			t.Errorf("the engine is a %s, not that of the supported ones", engine.Name)
@@ -397,6 +389,7 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 		})
 	})
 	t.Run("leaves every installation configuration field optional and nullable", func(t *testing.T) {
+		t.Parallel()
 		fields := attribute(t, lighting, "installationConfiguration").Type.Struct.Fields
 		same(t, "fields", fieldNames(fields),
 			"eavesWhiteLightCount", "eavesBlueLightCount", "stringLightLengthSelection", "lightStripTrimSegmentCount")
@@ -407,6 +400,7 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("answers effect commands with a StatusCodeEnum and requires Manage to edit user-defined effects", func(t *testing.T) {
+		t.Parallel()
 		start := command(t, lighting, "startEffectResponse").Fields
 		same(t, "startEffectResponse", fieldNames(start), "status", "effectId")
 		if start[0].Type.Name != "StatusCodeEnum" || start[1].Conformance.Text != "M" {
@@ -431,11 +425,7 @@ func TestAqaraLightingParityMatterjsServer(t *testing.T) {
 }
 
 func enumLines(e *spec.Enum) []string {
-	var out []string
-	for _, v := range e.Values {
-		out = append(out, fmt.Sprintf("%d %s", v.Value, v.Name))
-	}
-	return out
+	return lines(e.Values, func(v *spec.EnumValue) string { return fmt.Sprintf("%d %s", v.Value, v.Name) })
 }
 
 // Mirrors matterjs-server packages/custom-clusters/test/HeimanClusterTest.ts at
@@ -447,21 +437,26 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 	heiman, climate, smoke := defOf(t, 0x120BFC01, 0), defOf(t, 0x120BFE90, 1), defOf(t, 0x120BFE91, 1)
 	indicator, sound, system := defOf(t, 0x120BFE92, 1), defOf(t, 0x120BFE93, 1), defOf(t, 0x120BFEFF, 1)
 	t.Run("encodes the mutingSensor field with tag 0 (characterization)", func(t *testing.T) {
+		t.Parallel()
 		encodes(t, heiman, "mutingSensor", `{"mutingTime":30}`, "1524001e18")
 	})
 	t.Run("refuses a mutingSensor request without mutingTime", func(t *testing.T) {
+		t.Parallel()
 		incomplete(t, "mutingSensor", command(t, heiman, "mutingSensor").Decode, `{}`, "mutingTime")
 	})
 	t.Run("encodes each sirenActivate field with its own tag", func(t *testing.T) {
+		t.Parallel()
 		if id := command(t, heiman, "sirenActivate").ID; id != 1 {
 			t.Errorf("id %d, want 1", id)
 		}
 		encodes(t, heiman, "sirenActivate", `{"sirenType":1,"volume":50,"duration":60}`, "1524000124013224023c18")
 	})
 	t.Run("refuses a sirenActivate request without duration", func(t *testing.T) {
+		t.Parallel()
 		incomplete(t, "sirenActivate", command(t, heiman, "sirenActivate").Decode, `{"0":1,"1":50}`, "duration")
 	})
 	t.Run("models the temperature and humidity cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(climate),
 			"0000 temperatureOffset int16 M", "0001 humidityOffset int16 M", "0002 dewPointTemperature int16? -",
 			"0003 dewPointHighThreshold int16 M", "0004 dewPointLowThreshold int16 M",
@@ -472,12 +467,14 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 			"0010 vpdHighThreshold uint16 M", "0011 vpdLowThreshold uint16 M")
 	})
 	t.Run("declares a range of 0 to 100.00 for both humidity thresholds, of -15.00 to 15.00 for both offsets", func(t *testing.T) {
+		t.Parallel()
 		constraints(t, climate, map[string]string{
 			"humidityHighThreshold": "0 to 10000", "humidityLowThreshold": "0 to 10000",
 			"temperatureOffset": "-1500 to 1500", "humidityOffset": "-1500 to 1500",
 		})
 	})
 	t.Run("models the smoke and CO cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "features", featureLines(smoke), "0 SMOKE", "1 CO")
 		for _, f := range smoke.Features {
 			if f.Conformance.Text != "O.a+" {
@@ -492,9 +489,11 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("models the visual indicator cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(indicator), "0000 indicatorLightOnOffControl bool M", "0001 indicatorLightLevelControl uint8 M")
 	})
 	t.Run("models the sound cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(sound), "0000 volumePercent percent M", "0001 volumeLevel VolumeLevelEnum M", "0002 supportedSounds SoundBitmap -")
 		same(t, "commands", commandLines(sound), "00 startSiren 0 1", "01 stopSiren", "02 mute 0 1")
 		// The source reads Operate, its model's default for an access the
@@ -507,21 +506,24 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 		constraints(t, sound, map[string]string{"volumePercent": "max 100"})
 	})
 	t.Run("maps each sound to its published mask", func(t *testing.T) {
-		var bits []string
-		for _, m := range attribute(t, sound, "supportedSounds").Type.Bitmap.Members {
-			bits = append(bits, fmt.Sprintf("%s %02x", strings.ToLower(m.Name), m.Mask()))
-		}
+		t.Parallel()
+		bits := lines(attribute(t, sound, "supportedSounds").Type.Bitmap.Members, func(m *spec.BitmapMember) string {
+			return fmt.Sprintf("%s %02x", strings.ToLower(m.Name), m.Mask())
+		})
 		same(t, "sounds", bits, "smokealarm 01", "coalarm 02", "doorbell 04", "tone110 08", "tone119 10", "tone120 20", "tone911 40")
 	})
 	t.Run("encodes startSiren with field tags 0 and 1", func(t *testing.T) {
+		t.Parallel()
 		encodes(t, sound, "startSiren", `{"sound":4,"duration":60}`, "1524000424013c18")
 		judge(t, sound, "startSiren", `{"sound":4,"duration":0}`, "duration")
 	})
 	t.Run("encodes mute with field tags 0 and 1", func(t *testing.T) {
+		t.Parallel()
 		encodes(t, sound, "mute", `{"muted":true,"duration":60}`, "15290024013c18")
 		encodes(t, sound, "mute", `{"muted":false,"duration":0}`, "15280024010018")
 	})
 	t.Run("models the system settings cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(system),
 			"0000 doNotDisturbEnabled bool M", "0001 doNotDisturbSchedule HeimanDoNotDisturbScheduleStruct M", "0002 diagnosticsEnable bool M")
 		same(t, "commands", commandLines(system), "00 permitChildDeviceJoin 0")
@@ -531,6 +533,7 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 	})
 	schedule := attribute(t, system, "doNotDisturbSchedule")
 	t.Run("declares the minutes of a day as range of the Do Not Disturb schedule", func(t *testing.T) {
+		t.Parallel()
 		f := client.AttributeField(system.ID, schedule.ID)
 		if got := hex.EncodeToString(tlvOf(t, f, `{"startMinute":1200,"endMinute":480}`)); got != "152500b0042501e00118" {
 			t.Errorf("encoded %s", got)
@@ -539,15 +542,18 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 		refusal(t, "endMinute", schedule.Decode, tlvOf(t, f, `{"startMinute":1200,"endMinute":1440}`), "endMinute")
 	})
 	t.Run("refuses an unlimited child device join window", func(t *testing.T) {
+		t.Parallel()
 		encodes(t, system, "permitChildDeviceJoin", `{"duration":254}`, "152400fe18")
 		judge(t, system, "permitChildDeviceJoin", `{"duration":254}`, "")
 		judge(t, system, "permitChildDeviceJoin", `{"duration":255}`, "duration")
 	})
 	t.Run("uses the published enum values", func(t *testing.T) {
+		t.Parallel()
 		same(t, "particles", enumLines(attribute(t, smoke, "smokeParticleType").Type.Enum), "0 Normal", "1 WaterMist", "2 CookingFumes", "3 Wood", "4 Foam")
 		same(t, "volumes", enumLines(attribute(t, sound, "volumeLevel").Type.Enum), "0 Low", "1 Medium", "2 High")
 	})
 	t.Run("refuses a value with any field missing", func(t *testing.T) {
+		t.Parallel()
 		startSiren, mute := command(t, sound, "startSiren").Decode, command(t, sound, "mute").Decode
 		incomplete(t, "startSiren", startSiren, `{"0":4,"1":60}`, "")
 		incomplete(t, "startSiren", startSiren, `{"1":60}`, "sound")
@@ -561,6 +567,7 @@ func TestHeimanClustersParityMatterjsServer(t *testing.T) {
 		incomplete(t, "schedule", schedule.Decode, `{"0":1200}`, "endMinute")
 	})
 	t.Run("accepts the full range of both sound durations", func(t *testing.T) {
+		t.Parallel()
 		judge(t, sound, "startSiren", `{"sound":4,"duration":4294967295}`, "")
 		judge(t, sound, "mute", `{"muted":true,"duration":65535}`, "")
 		if _, err := client.EncodeJSON(client.CommandField(sound.ID, 2), json.RawMessage(`{"muted":true,"duration":65536}`)); err == nil {
@@ -586,22 +593,21 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 	basic, config, cube := defOf(t, 0x1312FC00, 0), defOf(t, 0x1312FC01, 0), defOf(t, 0x1312FC02, 0)
 	effects, update := defOf(t, 0x1312FC05, 0), defOf(t, 0x1312FC11, 0)
 	writable := func(def *spec.Cluster) []string {
-		var out []string
-		for _, a := range def.Attributes {
-			out = append(out, fmt.Sprintf("%08x %s %t", a.ID, a.Name, a.Writable()))
-		}
-		return out
+		return lines(def.Attributes, func(a *spec.Attribute) string { return fmt.Sprintf("%08x %s %t", a.ID, a.Name, a.Writable()) })
 	}
 	t.Run("registers the basic information and configuration clusters", func(t *testing.T) {
+		t.Parallel()
 		same(t, "basic", writable(basic), "13120000 yeelightId false", "13120001 softwareVersion false", "13120002 softwareVersionString false")
 		same(t, "configuration", writable(config), "13120001 lanControl true", "13120002 micMusicOnOff false", "13120003 micMusicEffectId false")
 		same(t, "commands", commandLines(config), "13120000 setMicMusicMode 0 1 2")
 	})
 	t.Run("registers the writable rotation of the cube control cluster", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", writable(cube), "13120000 cubeTopology false", "13120001 rotationAngle true")
 		same(t, "commands", commandLines(cube), "13120002 updateTopology 0")
 	})
 	t.Run("registers the effect commands with their responses", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", writable(effects), "13120000 effectId false", "13120001 customId false")
 		// The source lists a response behind its request; the snapshot is in
 		// the order of the ids, so the lines are compared as a set.
@@ -622,10 +628,12 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("registers the firmware update state without its update command", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", writable(update), "13120000 yeeUpdateState false", "13120001 progress false")
 		same(t, "commands", commandLines(update))
 	})
 	t.Run("types an effect as a struct with a list of effect configs", func(t *testing.T) {
+		t.Parallel()
 		effect := command(t, effects, "setEffect").Fields[1]
 		if effect.Name != "effect" {
 			t.Fatalf("field 1 is %s", effect.Name)
@@ -643,6 +651,7 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 		return "[" + strings.TrimSuffix(strings.Repeat("4294901760,", n), ",") + "]"
 	}
 	t.Run("refuses color lists the device's buffers cannot take, before sending them", func(t *testing.T) {
+		t.Parallel()
 		// Here the definition's decoder refuses them: it is what a served
 		// cluster is held to, and nothing holds the controller's requests.
 		for name, value := range map[string]string{
@@ -659,11 +668,13 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 		judge(t, config, "setMicMusicMode", `{"on":true,"effectId":85,"palette":`+colors(17)+`}`, "palette")
 	})
 	t.Run("refuses a topology with a module type the device cannot read back, before sending it", func(t *testing.T) {
+		t.Parallel()
 		judge(t, cube, "updateTopology", `{"topology":[2,2,2,3]}`, "")
 		judge(t, cube, "updateTopology", `{"topology":[2,2,2,4]}`, "topology")
 		judge(t, cube, "updateTopology", `{"topology":[2,2,2,5]}`, "topology")
 	})
 	t.Run("decodes a reply with any number of colors, as the controller does", func(t *testing.T) {
+		t.Parallel()
 		b, err := hex.DecodeString("15350024002a36021524032a3606040104021818181818")
 		if err != nil {
 			t.Fatal(err)
@@ -679,6 +690,7 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("encodes requests as the device decodes them", func(t *testing.T) {
+		t.Parallel()
 		encodes(t, effects, "setPresetsEffect", `{"apply":1,"effectId":39,"rate":200,"direction":2}`, "152400012401272404c824060218")
 		encodes(t, config, "setMicMusicMode", `{"on":true,"effectId":85}`, "15290024015518")
 		encodes(t, effects, "setEffect",
@@ -693,20 +705,24 @@ func TestZimiClustersParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	senoa, sw := defOf(t, 0x1522FC00, 0), defOf(t, 0x1522FC01, 0)
 	t.Run("models the device-wide Senoa settings", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(senoa),
 			"0001 proxEnable bool W", "0002 proxIdleBrightness percent W", "0010 ledMode LedModeEnum W",
 			"0012 minBrightness percent W", "0013 maxBrightness percent W", "0020 onColor uint8 W",
 			"0021 onSoftTone uint8 W", "0022 offColor uint8 W", "0023 offSoftTone uint8 W")
 	})
 	t.Run("models the per-endpoint Switch settings with nullable button colors", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(sw),
 			"0010 powerLockEnable bool W", "0011 autoOffEnable bool W", "0012 autoOffTimeSecond uint32 W",
 			"0020 onColor uint8? W", "0021 onSoftTone uint8? W", "0022 offColor uint8? W", "0023 offSoftTone uint8? W")
 	})
 	t.Run("names the LED modes", func(t *testing.T) {
+		t.Parallel()
 		same(t, "modes", enumLines(attribute(t, senoa, "ledMode").Type.Enum), "0 Ambient", "1 Fixed")
 	})
 	t.Run("refuses a brightness above 100 percent, limits the auto-off time to 1 second to 1 day", func(t *testing.T) {
+		t.Parallel()
 		constraints(t, senoa, map[string]string{"proxIdleBrightness": "max 100", "minBrightness": "max 100", "maxBrightness": "max 100"})
 		constraints(t, sw, map[string]string{"autoOffTimeSecond": "1 to 86400"})
 	})
@@ -720,24 +736,26 @@ func TestClusterExtensionParityMatterjsServer(t *testing.T) {
 	t.Parallel()
 	added := func(t *testing.T, id datatype.ClusterID) *spec.Cluster {
 		t.Helper()
-		for _, x := range spec.ExtensionsOf(id) {
-			def := &spec.Cluster{ID: id, Name: x.Name, Attributes: x.Attributes, Commands: x.Commands}
-			for _, a := range x.Attributes {
-				if a.Conformance.Text != "O" {
-					t.Errorf("%s: conformance %q, want O", a.Name, a.Conformance.Text)
-				}
-			}
-			return def
+		all := spec.ExtensionsOf(id)
+		if len(all) != 1 {
+			t.Fatalf("%d extensions of 0x%04X, want 1", len(all), id)
 		}
-		t.Fatalf("no extension of 0x%04X", id)
-		return nil
+		x := all[0]
+		for i := range x.Attributes {
+			if a := &x.Attributes[i]; a.Conformance.Text != "O" {
+				t.Errorf("%s: conformance %q, want O", a.Name, a.Conformance.Text)
+			}
+		}
+		return &spec.Cluster{ID: id, Name: x.Name, Attributes: x.Attributes, Commands: x.Commands}
 	}
 	t.Run("adds the WAGO attributes to the Window Covering cluster as optional writable attributes", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(added(t, 0x0102)),
 			"15340001 WagoTravelTimeUp uint32 M", "15340002 WagoTravelTimeDown uint32 M",
 			"15340003 WagoSlatRotationTime uint32 M", "15340004 WagoManualMode bool M", "15340005 WagoBlindType uint8 M")
 	})
 	t.Run("adds the Apple Adaptive Temperature attributes, nullable where a device reports null, the structs by name", func(t *testing.T) {
+		t.Parallel()
 		same(t, "attributes", attributeLines(added(t, 0x0201)),
 			"13490002 AppleAdaptiveTemperatureEnabled bool O", "13490009 AppleScheduledPresetHandle octstr? -",
 			"1349000a AppleNextScheduledPresetHandle octstr? -", "1349000b AppleScheduledPresetHoldExpiry epoch-s? -",
@@ -748,6 +766,7 @@ func TestClusterExtensionParityMatterjsServer(t *testing.T) {
 			"13490012 AppleAllowSystemModeChange bool O", "13490013 AppleArrivalPredictionDisabled bool O")
 	})
 	t.Run("decodes the fields of the Apple Thermostat structs", func(t *testing.T) {
+		t.Parallel()
 		for id, value := range map[datatype.AttributeID]string{
 			0x13490010: `[{"enabled":true,"presetHandle":"AQ==","systemMode":4}]`,
 			0x13490011: `{"field0":true,"field1":3}`,
