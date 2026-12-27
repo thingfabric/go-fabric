@@ -42,6 +42,18 @@ func TestConformance(t *testing.T) {
 	}
 }
 
+// TestCustomSnapshots: the clusters outside the Matter model and what is added
+// to the standard ones are read from the snapshot of their own.
+func TestCustomSnapshots(t *testing.T) {
+	t.Parallel()
+	if c := CustomClusterSnapshot(t, 0xFFF1_FC05); c.Name != "UnitTesting" || len(c.Attributes) == 0 {
+		t.Errorf("0xFFF1FC05 = %+v", c)
+	}
+	if c := CustomExtensionSnapshot(t, 0x0102); c.Name != "WindowCovering" || c.Revision != 0 || len(c.Attributes) != 5 {
+		t.Errorf("the extension of 0x0102 = %+v", c)
+	}
+}
+
 func TestClusterSnapshot(t *testing.T) {
 	t.Parallel()
 	c := ClusterSnapshot(t, 0x0060)

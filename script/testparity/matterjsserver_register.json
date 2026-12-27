@@ -16,7 +16,7 @@
       "go": [
         "cluster/custom:TestClusterExtensionParityMatterjsServer",
         "cluster/spec/specjson:TestExtensionElementsAreTyped",
-        "cluster/spec/specjson:TestRegisterExtensionRefuses",
+        "cluster/spec:TestRegisterExtensionRefuses",
         "cluster/spec/specjson:TestExtensionAccepts"
       ],
       "left": [
@@ -143,7 +143,7 @@
         {
           "it": "rejects attributes that conflict within one extension",
           "class": "by-design",
-          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing; two of one id are refused (specjson:TestRegisterExtensionRefuses)"
+          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing; two of one id are refused (cluster/spec:TestRegisterExtensionRefuses)"
         }
       ],
       "reason": "The two extensions as generated, the lookup of an added attribute, request and response, and the refused ids; the source's checks of a hand-built model are left.",

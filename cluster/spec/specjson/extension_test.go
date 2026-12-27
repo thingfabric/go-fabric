@@ -108,50 +108,6 @@ func TestExtensionAccepts(t *testing.T) {
 	}
 }
 
-// TestRegisterExtensionRefuses: an id that could be a standard element's, and
-// an element two extensions define, panic and leave the table as it was.
-func TestRegisterExtensionRefuses(t *testing.T) {
-	const cluster datatype.ClusterID = 0x1234_FC0D
-	attr := func(id datatype.AttributeID) *spec.Extension {
-		return &spec.Extension{Cluster: cluster, Attributes: []spec.Attribute{{ID: id}}}
-	}
-	cmd := func(ids ...datatype.CommandID) *spec.Extension {
-		x := &spec.Extension{Cluster: cluster}
-		for _, id := range ids {
-			x.Commands = append(x.Commands, spec.Command{ID: id, Direction: spec.Request})
-		}
-		return x
-	}
-	spec.RegisterExtension(attr(0x1234_0000), cmd(0x1234_0000))
-	const outside, twice = "manufacturer-specific range", "registered twice"
-	for _, tc := range []struct {
-		name string
-		x    *spec.Extension
-		want string
-	}{
-		{"a standard attribute id", attr(0x0000), outside},
-		{"a global attribute id", attr(0xFFFC), outside},
-		{"a vendor that is none", attr(0xFFF5_0000), outside},
-		{"an attribute suffix too large", attr(0x1234_5000), outside},
-		{"a command suffix too large", cmd(0x1234_0100), outside},
-		{"an attribute of another extension", attr(0x1234_0000), twice},
-		{"a command of another extension", cmd(0x1234_0000), twice},
-		{"a command two times in one", cmd(0x1234_0001, 0x1234_0001), twice},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			defer func() {
-				if got, _ := recover().(string); !strings.Contains(got, tc.want) {
-					t.Errorf("panic %q, want one with %q", got, tc.want)
-				}
-				if n := len(spec.ExtensionsOf(cluster)); n != 2 {
-					t.Errorf("%d extensions after the refusal, want 2", n)
-				}
-			}()
-			spec.RegisterExtension(attr(0x1234_4FFF), tc.x)
-		})
-	}
-}
-
 // TestExtensionsHaveOneReader: only this package reads the registered
 // extensions, so no server is decoded, checked or stored by one.
 func TestExtensionsHaveOneReader(t *testing.T) {
