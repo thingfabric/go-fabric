@@ -6,6 +6,8 @@ package core
 import (
 	"context"
 	"log/slog"
+	"net/url"
+	"strings"
 	"time"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -75,7 +77,7 @@ func (p *OTAProvider) logQueryAnswer(ctx context.Context, peer OTAPeer, resp pro
 			attrs = append(attrs, delayAttr(*resp.DelayedActionTime))
 		}
 		if resp.ImageUri != nil {
-			attrs = append(attrs, slog.String("image_uri", *resp.ImageUri))
+			attrs = append(attrs, slog.String("image_uri", loggedImageURI(*resp.ImageUri)))
 		}
 		if resp.SoftwareVersion != nil {
 			attrs = append(attrs, slog.Uint64("sw_version", uint64(*resp.SoftwareVersion)))
@@ -91,6 +93,21 @@ func (p *OTAProvider) logQueryAnswer(ctx context.Context, peer OTAPeer, resp pro
 		}
 		return append(attrs, metadataAttr(resp.MetadataForRequestor)...)
 	})
+}
+
+// loggedImageURI is an ImageURI as a line may state it. A BDX URI names a node
+// and a file and stays whole. Any other is the host's, whose user info, query
+// or fragment may carry a credential: it is stated without them, and one that
+// does not parse into a host and a path is not stated.
+func loggedImageURI(uri string) string {
+	if strings.HasPrefix(uri, "bdx://") {
+		return uri
+	}
+	u, err := url.Parse(uri)
+	if err != nil || u.Host == "" {
+		return "(not stated)"
+	}
+	return (&url.URL{Scheme: u.Scheme, Host: u.Host, Path: u.Path, RawPath: u.RawPath}).String()
 }
 
 // metadataAttr is the length of a command's metadata, nothing for a command

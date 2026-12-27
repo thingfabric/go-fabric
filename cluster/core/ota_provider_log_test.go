@@ -90,3 +90,27 @@ func TestOTAProviderCommandsAreLogged(t *testing.T) {
 		t.Errorf("a line at info: %q", log.String())
 	}
 }
+
+// TestOTAProviderLogsNoCredentialOfAnImageURI: an HTTPS URI a host offers is
+// stated without its user info, query and fragment, a BDX URI whole.
+func TestOTAProviderLogsNoCredentialOfAnImageURI(t *testing.T) {
+	t.Parallel()
+	const marker = "marker-credential"
+	for uri, want := range map[string]string{
+		"https://" + marker + ":" + marker + "@ota.example:8443/a%2Fb/fw.ota?token=" + marker + "#" + marker: "https://ota.example:8443/a%2Fb/fw.ota",
+		"https://ota.example/fw.ota?":            "https://ota.example/fw.ota",
+		"https:" + marker + "@ota.example/fw":    "(not stated)",
+		"https://ota.example/%zz?key=" + marker:  "(not stated)",
+		"bdx://00000000000000AB/fw.ota?part=1#2": "bdx://00000000000000AB/fw.ota?part=1#2",
+	} {
+		var log bytes.Buffer
+		p := &OTAProvider{logger: slog.New(slog.NewJSONHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))}
+		p.logQueryAnswer(context.Background(), otaTestPeer, provdef.QueryImageResponse{ImageUri: &uri})
+		if !strings.Contains(log.String(), `"image_uri":"`+want+`"`) {
+			t.Errorf("%s: want image_uri %q in %s", uri, want, log.String())
+		}
+		if strings.Contains(log.String(), marker) {
+			t.Errorf("%s: the credential is in %s", uri, log.String())
+		}
+	}
+}
