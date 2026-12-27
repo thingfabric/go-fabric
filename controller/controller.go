@@ -860,6 +860,13 @@ func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.St
 	return st, nodes, nil
 }
 
+// noneDialable reports whether a device has addresses and a controller held to
+// interfaces may dial none of them. A device without an address is not the
+// interfaces' to refuse.
+func noneDialable(interfaces []string, addrs []discovery.Address) bool {
+	return len(addrs) > 0 && !slices.ContainsFunc(addrs, func(a discovery.Address) bool { return netiface.Dialable(interfaces, a.IP) })
+}
+
 // namesOpener opens the DNS-SD cache: the host's Names, else the module's on
 // the interfaces the controller is held to.
 func namesOpener(cfg *Config) func(*slog.Logger) (*DiscoveryNames, error) {
@@ -1624,7 +1631,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	if err != nil {
 		return nil, err
 	}
-	if known != nil && !slices.ContainsFunc(known.Addresses, func(a discovery.Address) bool { return netiface.Dialable(c.interfaces, a.IP) }) {
+	if known != nil && noneDialable(c.interfaces, known.Addresses) {
 		return nil, fmt.Errorf("%w: the device's address %v is on none of the interfaces %v (Config.Interfaces)", ErrConfiguration, known.Addresses, c.interfaces)
 	}
 	rec.input(opts, req.input)
