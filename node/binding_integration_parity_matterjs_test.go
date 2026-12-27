@@ -496,6 +496,18 @@ func (s *boundLightSite) switchLight(t *testing.T, on bool) {
 	})
 }
 
+// deliverReportStatus moves the site a second on, so the light has
+// acknowledged the switch's status to the last report. switchLight can
+// return as soon as the report is delivered, before that status is sent: a
+// light cut off then leaves it unacknowledged, which ends the subscription
+// before its timeout.
+func (s *boundLightSite) deliverReportStatus(t *testing.T) {
+	t.Helper()
+	if err := s.sw.site.Advance(parityCtx(t), time.Second); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func (s *boundLightSite) takeStatuses() []bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -550,6 +562,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		before := len(s.takeStatuses())
 		mark := s.sw.log.mark()
 		s.switchLight(t, true)
+		s.deliverReportStatus(t)
 		s.isolate(true)
 		lostAt := s.sw.site.Clock().Now()
 		s.sw.eventually(t, "the subscription inactive", func() bool { return !sub.Active() })
@@ -579,6 +592,7 @@ func TestBindingDefaultSubscriptionParityMatterJS(t *testing.T) {
 		sub := s.subscribeToOnOff(t)
 		mark := s.sw.log.mark()
 		s.switchLight(t, true)
+		s.deliverReportStatus(t)
 		// As a light that is unplugged: no CloseSession reaches the switch.
 		s.isolate(true)
 		stopCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
