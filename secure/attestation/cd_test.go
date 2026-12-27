@@ -70,7 +70,7 @@ func TestBuildTestCertificationDeclaration_RoundTrip(t *testing.T) {
 
 func TestEncodeCDInnerTLV_NonEmpty(t *testing.T) {
 	t.Parallel()
-	out, err := encodeCDInnerTLV(0xFFF1, 0x8001)
+	out, err := encodeCDInnerTLV(0xFFF1, 0x8001, certificationTypeTest)
 	if err != nil {
 		t.Fatalf("encodeCDInnerTLV: %v", err)
 	}

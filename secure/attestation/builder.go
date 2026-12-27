@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/attestids"
+	"thingfabric.dev/go-fabric/internal/attestseam"
 )
 
 // Matter Attestation Certificate Subject DN attributes
@@ -119,15 +120,6 @@ func BuildTestChain(vid datatype.VendorID, pid uint16) (*Chain, error) {
 // anchored at now instead of the system clock's time — the seam a host
 // that injects a [clock.Clock] uses.
 func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain, error) {
-	paiKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, fmt.Errorf("pai keygen: %w", err)
-	}
-	dacKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
-	if err != nil {
-		return nil, fmt.Errorf("dac keygen: %w", err)
-	}
-
 	// The PAI is rooted at the VID-less CSA test PAA, never at the
 	// VID-0xFFF1 one: the attestation validator compares the PAA's
 	// subject VID with the PAI's when the PAA carries one (matter.js
@@ -143,6 +135,29 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 	if err != nil {
 		return nil, fmt.Errorf("parse PAA: %w", err)
 	}
+	c, err := buildChain(paaCert, TestPAANoVIDPrivateKey, vid, pid, now)
+	if err != nil {
+		return nil, err
+	}
+	return &Chain{DACSigner: c.DACKey, DAC: c.DAC, PAI: c.PAI}, nil
+}
+
+func init() {
+	attestseam.BuildChain = buildChain
+	attestseam.BuildDeclaration = buildDeclaration
+}
+
+// buildChain makes a DAC and its PAI under the authority paaCert.
+func buildChain(paaCert *x509.Certificate, paaKey *ecdsa.PrivateKey, vid datatype.VendorID, pid uint16, now time.Time) (attestseam.Chain, error) {
+	var none attestseam.Chain
+	paiKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return none, fmt.Errorf("pai keygen: %w", err)
+	}
+	dacKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		return none, fmt.Errorf("dac keygen: %w", err)
+	}
 
 	now = now.UTC().Truncate(time.Second)
 	notBefore := now.Add(-time.Hour)
@@ -150,7 +165,7 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 
 	paiSerial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
 	if err != nil {
-		return nil, fmt.Errorf("pai serial: %w", err)
+		return none, fmt.Errorf("pai serial: %w", err)
 	}
 	paiSubject := matterAttCertName(fmt.Sprintf("Matter Dev PAI 0x%04X", vid), vid, 0, false)
 	paiSKID := computeSKID(&paiKey.PublicKey)
@@ -165,22 +180,22 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 		MaxPathLen:            0,
 		MaxPathLenZero:        true,
 		SubjectKeyId:          paiSKID,
-		AuthorityKeyId:        TestPAANoVIDSKID,
+		AuthorityKeyId:        paaCert.SubjectKeyId,
 		SignatureAlgorithm:    x509.ECDSAWithSHA256,
 	}
-	paiDER, err := x509.CreateCertificate(rand.Reader, paiTmpl, paaCert, &paiKey.PublicKey, TestPAANoVIDPrivateKey)
+	paiDER, err := x509.CreateCertificate(rand.Reader, paiTmpl, paaCert, &paiKey.PublicKey, paaKey)
 	if err != nil {
-		return nil, fmt.Errorf("pai sign: %w", err)
+		return none, fmt.Errorf("pai sign: %w", err)
 	}
 	// Re-parse to obtain an Issuer DN structure for the DAC template.
 	paiCert, err := x509.ParseCertificate(paiDER)
 	if err != nil {
-		return nil, fmt.Errorf("re-parse PAI: %w", err)
+		return none, fmt.Errorf("re-parse PAI: %w", err)
 	}
 
 	dacSerial, err := rand.Int(rand.Reader, big.NewInt(1<<62))
 	if err != nil {
-		return nil, fmt.Errorf("dac serial: %w", err)
+		return none, fmt.Errorf("dac serial: %w", err)
 	}
 	dacSubject := matterAttCertName(fmt.Sprintf("Matter Dev DAC 0x%04X/0x%04X", vid, pid), vid, pid, true)
 	dacSKID := computeSKID(&dacKey.PublicKey)
@@ -203,11 +218,7 @@ func BuildTestChainAt(vid datatype.VendorID, pid uint16, now time.Time) (*Chain,
 	}
 	dacDER, err := x509.CreateCertificate(rand.Reader, dacTmpl, paiCert, &dacKey.PublicKey, paiKey)
 	if err != nil {
-		return nil, fmt.Errorf("dac sign: %w", err)
+		return none, fmt.Errorf("dac sign: %w", err)
 	}
-	return &Chain{
-		DACSigner: dacKey,
-		DAC:       dacDER,
-		PAI:       paiDER,
-	}, nil
+	return attestseam.Chain{DACKey: dacKey, DAC: dacDER, PAI: paiDER}, nil
 }

@@ -223,6 +223,17 @@ func TestGroupsSetRefusal(t *testing.T) {
 	}
 	short := groupKeySet(5, 2)
 	short.EpochKey0 = short.EpochKey0[:15]
+	epochs := func(start0, start1, start2 uint64) controller.GroupKeySet {
+		ks := groupKeySet(5, 2)
+		ks.EpochStart0 = start0
+		if start1 != 0 {
+			ks.EpochKey1, ks.EpochStart1 = ks.EpochKey0, start1
+		}
+		if start2 != 0 {
+			ks.EpochKey2, ks.EpochStart2 = ks.EpochKey0, start2
+		}
+		return ks
+	}
 	for name, group := range map[string]controller.Group{
 		"no group id":       {KeySet: groupKeySet(5, 2), AddressPolicy: controller.GroupAddressIANA},
 		"the IPK's key set": {ID: 1, KeySet: groupKeySet(0, 2), AddressPolicy: controller.GroupAddressIANA},
@@ -235,6 +246,30 @@ func TestGroupsSetRefusal(t *testing.T) {
 		list, err := g.List(ctx)
 		if err != nil || len(list) != 1 || list[0].KeySet.EpochKey0[0] != 1 || list[0].AddressPolicy != controller.GroupAddressPerGroup {
 			t.Errorf("%s: the groups are %+v (%v) afterwards", name, list, err)
+		}
+	}
+	for name, ks := range map[string]controller.GroupKeySet{
+		"a short epoch key":              short,
+		"a start time 0":                 epochs(0, 0, 0),
+		"a second epoch not after first": epochs(7, 7, 0),
+		"a third epoch not after second": epochs(7, 9, 8),
+		"a third epoch without a second": epochs(7, 0, 8),
+	} {
+		if err := g.Set(ctx, controller.Group{ID: 1, KeySet: ks, AddressPolicy: controller.GroupAddressIANA}); !errors.Is(err, controller.ErrGroupKeySet) {
+			t.Errorf("%s: %v, want ErrGroupKeySet", name, err)
+		}
+		list, err := g.List(ctx)
+		if err != nil || len(list) != 1 || list[0].KeySet.EpochKey0[0] != 1 || list[0].AddressPolicy != controller.GroupAddressPerGroup {
+			t.Errorf("%s: the groups are %+v (%v) afterwards", name, list, err)
+		}
+	}
+	for n, ks := range []controller.GroupKeySet{epochs(7, 0, 0), epochs(7, 8, 0), epochs(7, 8, 9)} {
+		if err := g.Set(ctx, controller.Group{ID: 1, KeySet: ks}); err != nil {
+			t.Errorf("%d ascending epochs: %v", n+1, err)
+		}
+		list, err := g.List(ctx)
+		if err != nil || len(list) != 1 || list[0].KeySet.EpochStart0 != 7 || list[0].KeySet.EpochStart1 != ks.EpochStart1 || list[0].KeySet.EpochStart2 != ks.EpochStart2 {
+			t.Errorf("%d ascending epochs: the groups are %+v (%v)", n+1, list, err)
 		}
 	}
 	if err := g.Set(ctx, controller.Group{KeySet: groupKeySet(5, 1)}); !errors.Is(err, controller.ErrGroupInvalidID) {

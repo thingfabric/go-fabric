@@ -323,6 +323,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "the two decoder-error returns of the one-element check are not reached by the tests"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/keysetrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/attestseam", min: 0, unmeasurable: true, why: "function variables only: secure/attestation installs them, fabrictest calls them"},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclsubject", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},

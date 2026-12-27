@@ -113,3 +113,71 @@ func TestDatatypeBoundsParityMatterJS(t *testing.T) {
 		}
 	}
 }
+
+// TestNodeIDGroupID: packages/types/src/datatype/GroupId.ts:60-68 (fromNodeId).
+// The null group is no group to act on, and an id of another class has none.
+func TestNodeIDGroupID(t *testing.T) {
+	for _, c := range []struct {
+		in    NodeID
+		group GroupID
+		ok    bool
+	}{
+		{0xFFFF_FFFF_FFFF_0001, 1, true},
+		{0xFFFF_FFFF_FFFF_FEFF, 0xFEFF, true},
+		{0xFFFF_FFFF_FFFF_FFFF, AllNodesGroupID, true},
+		{0xFFFF_FFFF_FFFF_0000, NoGroupID, false},
+		{0xFFFF_FFFF_FFFE_FFFF, NoGroupID, false},
+		{0xFFFF_FFFD_0001_0001, NoGroupID, false},
+		{1, NoGroupID, false},
+		{0, NoGroupID, false},
+	} {
+		if g, ok := c.in.GroupID(); g != c.group || ok != c.ok {
+			t.Errorf("%#x.GroupID() = %d, %v; want %d, %v", uint64(c.in), g, ok, c.group, c.ok)
+		}
+	}
+}
+
+func TestNodeIDClassNames(t *testing.T) {
+	seen := map[string]bool{}
+	for c := NodeIDReserved; c <= NodeIDPAKEKey; c++ {
+		if n := c.String(); n == "" || n == "unknown" || seen[n] {
+			t.Errorf("class %d is named %q", uint8(c), n)
+		} else {
+			seen[n] = true
+		}
+	}
+	if n := (NodeIDPAKEKey + 1).String(); n != "unknown" {
+		t.Errorf("a class that is none is named %q", n)
+	}
+}
+
+func TestNodeIDClass(t *testing.T) {
+	for _, c := range []struct {
+		in   NodeID
+		want NodeIDClass
+	}{
+		// packages/types/src/datatype/NodeId.ts:27-28, :34, :62-64, :71-76, :82-92, :117-122.
+		{0, NodeIDUnspecified},
+		{1, NodeIDOperational},
+		{0xFFFFFFEFFFFFFFFF, NodeIDOperational},
+		{0xFFFFFFF000000000, NodeIDReserved},
+		{0xFFFFFFFAFFFFFFFF, NodeIDReserved},
+		{0xFFFFFFFB00000000, NodeIDPAKEKey},
+		{0xFFFFFFFBFFFFFFFF, NodeIDPAKEKey},
+		{0xFFFFFFFC00000000, NodeIDReserved},
+		{0xFFFFFFFCFFFFFFFF, NodeIDReserved},
+		{0xFFFFFFFD00000000, NodeIDCASEAuthenticatedTag},
+		{0xFFFFFFFDFFFFFFFF, NodeIDCASEAuthenticatedTag},
+		{0xFFFFFFFE00000000, NodeIDTemporaryLocal},
+		{0xFFFFFFFEFFFFFFFF, NodeIDTemporaryLocal},
+		{0xFFFFFFFF00000000, NodeIDReserved},
+		{0xFFFFFFFFFFFEFFFF, NodeIDReserved},
+		{0xFFFFFFFFFFFF0000, NodeIDNullGroup},
+		{0xFFFFFFFFFFFF0001, NodeIDGroup},
+		{0xFFFFFFFFFFFFFFFF, NodeIDGroup},
+	} {
+		if got := c.in.Class(); got != c.want {
+			t.Errorf("%#x is %v, want %v", uint64(c.in), got, c.want)
+		}
+	}
+}

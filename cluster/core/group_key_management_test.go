@@ -464,14 +464,14 @@ func TestGKM_KeySetWriteValidation(t *testing.T) {
 		},
 		{
 			name: "rule2_starttime0_equals_ipk_default",
-			// ipkDefaultEpochStartTime is 0. The server refuses a missing
+			// the IPK's start time is 0. The server refuses a missing
 			// EpochKey0 and a start time at or below it in one check, so
 			// this is rule1_starttime0_zero's request again; matter.js
 			// keeps the two apart (GroupKeyManagementServer.ts:461-467).
 			gks: keySet{
 				GroupKeySecurityPolicy: 0,
 				EpochKey0:              key0,
-				EpochStartTime0:        0, // <= ipkDefaultEpochStartTime
+				EpochStartTime0:        0, // <= the IPK's start time
 			},
 			wantError:     true,
 			wantSubstring: "invalid command argument",

@@ -144,14 +144,17 @@ its error on stderr.
   reference-controller events 0x4321 0/BasicInformation/StartUp
   ```
 
-- `group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--keyset N] [--address group|iana]`
+- `group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--keyset N] [--address auto|group|iana]`
   — writes the key set (GroupKeyManagement KeySetWrite) on each node and
   joins the group on its endpoints with Groupcast JoinGroup and the
   auxiliary ACL entry; the controller keeps the key set and the address in its
   own database, as the sender. The key set id defaults to the group id.
-  `--address iana` puts the group on the address all such groups share
-  (FF05::FA, Groupcast's IanaAddr policy) in place of its own; a node without
-  Groupcast's PerGroup feature listens on that one only. A node whose
+  Each member is told the address the controller sends to. By default
+  (`--address auto`) that is the group's own, unless a member serves Groupcast
+  without the PerGroupAddr feature: it listens on the address all such groups
+  share only (FF05::FA, Groupcast's IanaAddr policy), and the group is put
+  there. `group` and `iana` name one of the two; an address a member cannot
+  listen on is refused before any node is written to. A node whose
   root ServerList lacks Groupcast (before Matter 1.5) is provisioned the
   pre-1.5 way instead: GroupKeyMap entry, Groups AddGroup on each endpoint
   and a Group ACL entry granting the group Operate on them.
