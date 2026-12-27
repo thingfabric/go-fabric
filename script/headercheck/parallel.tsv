@@ -329,7 +329,6 @@ mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
 mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 node/binding_integration_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingIntegrationTest.ts	order
-node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	order
 node/commissioning_window_lifetime_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/commissioning/CommissioningWindowLifetimeTest.ts	order
 node/groupcast_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/groupcast/GroupcastServerTest.ts	order
 node/label_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/user-label/UserLabelServerTest.ts	order

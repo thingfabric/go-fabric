@@ -85,6 +85,26 @@
     "error": "ambiguous"
   },
   {
+    "file": "notes/parity/by_design.md",
+    "tree": "matterjs-server",
+    "line": 10836,
+    "citation": "packages/model/src/logic/SelectDefaultValue.ts:28-31",
+    "error": "no matterjs-server commit"
+  },
+  {
+    "file": "notes/parity/by_design.md",
+    "tree": "matterjs-server",
+    "line": 10836,
+    "citation": "packages/model/src/models/ClusterModel.ts:154-161",
+    "error": "no matterjs-server commit"
+  },
+  {
+    "file": "notes/parity/by_design.md",
+    "line": 10851,
+    "citation": "packages/custom-clusters/test/YeelightClusterTest.ts:148-155",
+    "error": "file not found"
+  },
+  {
     "file": "notes/parity/matter_behaviour_findings.md",
     "line": 55,
     "citation": "ValueValidator.ts:392-467",
