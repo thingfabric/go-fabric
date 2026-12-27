@@ -453,9 +453,13 @@ type peerTurns struct {
 	stored uint64
 }
 
-// recordTurn is a handshake's place among those of its peer. It is taken before the
-// handshake's Success goes out, so before the peer can begin its next one. A nil turn
-// has no place.
+// recordTurn is a handshake's place among those of its peer. The responder takes it at
+// the session's install: before the Success of a full handshake or the Sigma2_Resume
+// goes out, so before the peer can end the handshake and begin its next one. The
+// initiator takes it once its handshake ended, which orders its own handshakes; against
+// one the peer began with this node meanwhile the order is that of this node's
+// scheduling, not the peer's, and a mismatch costs one full CASE. A nil turn has no
+// place (BD-Matter-CASE-ResumptionRecordInHandshakeOrder).
 type recordTurn struct {
 	turns *recordTurns
 	key   recordPeer
@@ -1404,8 +1408,10 @@ func newCaseEstablishment(ctx context.Context, sessions *operational.Manager, id
 // from a copy (SessionManager.ts:976-986) and never saves for it. One
 // instant differs: the bridge completes a full handshake at the Success's
 // first transmission, so the record is saved then, where matter.js saves
-// it once the send's acknowledgement wait ended; the outcome is the same in
-// every branch.
+// it once the send's acknowledgement wait ended; for one handshake the
+// outcome is the same in every branch. Of two handshakes of one peer the
+// later one's record stays here, where matter.js keeps the one saved last
+// (BD-Matter-CASE-ResumptionRecordInHandshakeOrder).
 func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed bool) bool {
 	p := s.take(sessionID)
 	if p == nil {
