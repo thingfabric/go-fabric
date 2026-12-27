@@ -85,13 +85,13 @@ func TestPairDiscoveredCommissionTimeoutPastTheCommit(t *testing.T) {
 	defer cancel()
 	var n *client.Node
 	err := site.Run(ctx, func(ctx context.Context) (err error) {
-		n, err = c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{
+		n, err = c.Pair(ctx, controller.Discovered(found, dev.Passcode()), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: pastTheCommit(site),
 		})
 		return err
 	})
 	if err != nil {
-		t.Fatalf("PairDiscovered with the bound passed past the commit: %v, want nil", err)
+		t.Fatalf("Pair of a discovered device with the bound passed past the commit: %v, want nil", err)
 	}
 	if !n.IsCommissioned() {
 		t.Fatal("the node is not commissioned after a bound that passed past the commit")

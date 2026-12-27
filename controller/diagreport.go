@@ -37,7 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/thread"
 )
 
-// pairRecorder records one pairing attempt (Pair or PairDiscovered) into
+// pairRecorder records one pairing attempt ([Controller.Pair]) into
 // a [diagreport.Report] of [diagreport.KindPairing]: its steps through
 // the progress hook, its candidates, its messages through the exchange
 // manager's observer, its log through the controller's capture handler,
@@ -223,7 +223,7 @@ func codeInput(pc PairingCode) func(*diagreport.Input) {
 	}
 }
 
-// deviceInput is the input of PairDiscovered for dev.
+// deviceInput is the input of a pairing of dev, a [Discovered] target.
 func deviceInput(dev client.Device) func(*diagreport.Input) {
 	return func(in *diagreport.Input) {
 		d := dev.D

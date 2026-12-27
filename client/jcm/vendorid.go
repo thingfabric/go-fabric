@@ -15,6 +15,7 @@ import (
 	"math/big"
 	"slices"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/attestation"
@@ -56,6 +57,29 @@ const (
 // (VendorIdVerificationClient.cpp:127-187).
 type Signer interface {
 	SignVIDVerification(ctx context.Context, fabricIndex datatype.FabricIndex, clientChallenge []byte) (resp opcreds.SignVidVerificationResponse, attestationChallenge []byte, err error)
+}
+
+// DecodeSignVIDVerificationResponse decodes the peer's answer to
+// SignVIDVerificationRequest for a [Signer]. The response of a peer is not held
+// to its fields' constraints by the decoder ([spec.Received]), so what they say
+// of a response a verification may rest on is checked here: a fabric index a
+// fabric has, a binding version from 1, a signature that is not empty. [Verify]
+// judges the signature itself.
+func DecodeSignVIDVerificationResponse(n spec.Node) (opcreds.SignVidVerificationResponse, error) {
+	r, err := spec.DecodeStruct[opcreds.SignVidVerificationResponse](n)
+	switch {
+	case err != nil:
+	case !r.FabricIndex.IsValid():
+		err = fmt.Errorf("jcm: SignVIDVerificationResponse names fabric index %d, which no fabric has", r.FabricIndex)
+	case r.FabricBindingVersion == 0:
+		err = errors.New("jcm: SignVIDVerificationResponse with fabric binding version 0")
+	case len(r.Signature) == 0:
+		err = errors.New("jcm: SignVIDVerificationResponse without a signature")
+	}
+	if err != nil {
+		return opcreds.SignVidVerificationResponse{}, err
+	}
+	return r, nil
 }
 
 // TrustAnchorLookup finds the globally trusted root of vendorID whose

@@ -186,16 +186,31 @@ type Pairing struct {
 // onboarding payload (QR string, manual code) are never recorded: they
 // are the passcode.
 type Input struct {
-	// Entry is the API the attempt came through: "pair" or
-	// "pair-discovered" on the commissioner.
+	// Entry is what the attempt was given on the commissioner: "pair" for
+	// an onboarding code (controller.ByCode), "pair-passcode" for an
+	// identifier and a passcode (controller.ByPasscode), "pair-discovered"
+	// for a device a discovery had found (controller.Discovered).
 	Entry string `json:"entry"`
 	// CodeKind is "qr" or "manual" for an onboarding code, "" without.
 	CodeKind string `json:"code_kind,omitempty"`
-	// Discriminator is the code's discriminator (4 bits for a manual
-	// code, ShortDiscriminator then true) or the discovered device's.
+	// Identifier is what an attempt by identifier and passcode selected the
+	// device by: "instance", "long-discriminator", "short-discriminator",
+	// "vendor" (with a ProductID, vendor and product), "product",
+	// "device-type" or "any"; "" for another entry. Its values are in the
+	// fields below.
+	Identifier string `json:"identifier,omitempty"`
+	// Instance is the DNS-SD instance name an identifier selected by; the
+	// public variant hashes it, as a candidate's.
+	Instance string `json:"instance,omitempty"`
+	// DeviceType is the device type an identifier selected by.
+	DeviceType *uint32 `json:"device_type,omitempty"`
+	// Discriminator is the discriminator of the code or the identifier (4
+	// bits for a manual code or a short discriminator, ShortDiscriminator
+	// then true) or the discovered device's.
 	Discriminator      *uint16 `json:"discriminator,omitempty"`
 	ShortDiscriminator bool    `json:"short_discriminator,omitempty"`
-	// VendorID and ProductID are the code's, nil when it names none.
+	// VendorID and ProductID are the code's or the identifier's, nil when it
+	// names none.
 	VendorID  *uint16 `json:"vendor_id,omitempty"`
 	ProductID *uint16 `json:"product_id,omitempty"`
 	// Capabilities is a QR code's discovery capabilities bit map.

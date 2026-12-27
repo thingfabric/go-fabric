@@ -14,6 +14,10 @@
 // behaviors by hand; so does this module. See
 // docs/adr/0013-generated-cluster-definitions.md.
 //
+// It also generates the packages of the extracted clusters of
+// parity/custom.json under cluster/custom/ and the index package there
+// (custom.go).
+//
 // Usage, from the module root (make generate-matter-schema runs it):
 //
 //	go run ./script/clustergen            # regenerate the committed clusters
@@ -75,7 +79,10 @@ func run(args []string, stdout io.Writer) error {
 	if *all {
 		names = sortedClusterNames(snap)
 	}
-	return emit(stdout, dir, snap, names)
+	if err := emit(stdout, dir, snap, names); err != nil || *out != "" {
+		return err
+	}
+	return emitCustom(stdout, root, snap)
 }
 
 // emit generates the named clusters and writes their packages into dir.
@@ -91,6 +98,11 @@ func emit(stdout io.Writer, dir string, snap *snapshot, names []string) error {
 		}
 		outs = append(outs, o)
 	}
+	return writeAll(stdout, dir, outs)
+}
+
+// writeAll writes the packages of outs into dir.
+func writeAll(stdout io.Writer, dir string, outs []*output) error {
 	for _, o := range outs {
 		changed, err := write(dir, o)
 		if err != nil {

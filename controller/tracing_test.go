@@ -43,7 +43,7 @@ func TestPairTracing(t *testing.T) {
 	var n *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		var err error
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
+		n, err = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)
@@ -126,7 +126,7 @@ func TestPairTracingFailure(t *testing.T) {
 	defer cancel()
 	var pairErr error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, pairErr = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{})
+		_, pairErr = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{})
 		return nil
 	})
 	if pairErr == nil {
@@ -166,7 +166,7 @@ func TestPairTracingHostileTracer(t *testing.T) {
 			defer cancel()
 			l := &progressLog{}
 			if err := site.Run(ctx, func(ctx context.Context) error {
-				_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
+				_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 				return err
 			}); err != nil {
 				t.Fatalf("Pair: %v", err)
@@ -217,7 +217,7 @@ func TestPairTracingOverBLE(t *testing.T) {
 	if err := site.Run(ctx, func(ctx context.Context) error {
 		// Without the IP search, as TestPairingReportOverBLE: the device
 		// also advertises on IP, and a race would let either transport win.
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.WithoutIPSearch(controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.WithoutIPSearch(controller.PairOptions{
 			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		}))

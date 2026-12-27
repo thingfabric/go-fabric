@@ -136,7 +136,7 @@ func newOrigin(name, dir, env, now string, before []string) (*origin, error) {
 
 // serverPin is the matterjs-server commit read when a sentence names none,
 // the one script/testparity follows (matterjsServerCommit).
-const serverPin = "0bd06f222a3d51415980022c5f207705de57b8aa"
+const serverPin = "9df552b14ab837cdc2480477dee1aeaa57225ae7"
 
 // sources are the three clones and the commits read in them beside the ones
 // the module itself names.

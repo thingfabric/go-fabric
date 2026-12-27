@@ -65,7 +65,7 @@ func TestObserveInvokes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		_, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
 		t.Fatal(err)

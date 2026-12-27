@@ -39,7 +39,7 @@ func TestPairByAddress(t *testing.T) {
 		if found, err = c.DiscoverWith(ctx, discovery.ByLongDiscriminator(dev.Discriminator()), 2*time.Second, controller.DiscoverOptions{First: true}); err != nil {
 			return err
 		}
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		n, err = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair by address: %v", err)
@@ -69,11 +69,11 @@ func TestDeviceAt(t *testing.T) {
 		}
 	}
 	_, _, c := siteController(t, fabrictest.Topology{}, nil)
-	_, err = c.Pair(context.Background(), "34970112332", controller.PairOptions{Address: &net.UDPAddr{IP: net.ParseIP("192.0.2.7"), Port: 5540}, BLE: bletest.NewCentral()})
+	_, err = c.Pair(context.Background(), controller.ByCode("34970112332"), controller.PairOptions{Address: &net.UDPAddr{IP: net.ParseIP("192.0.2.7"), Port: 5540}, BLE: bletest.NewCentral()})
 	if !errors.Is(err, controller.ErrConfiguration) {
 		t.Fatalf("Pair with BLE and Address: %v", err)
 	}
-	if _, err := c.Pair(context.Background(), "34970112332", controller.PairOptions{Address: &net.UDPAddr{Port: 5540}}); !errors.Is(err, controller.ErrConfiguration) {
+	if _, err := c.Pair(context.Background(), controller.ByCode("34970112332"), controller.PairOptions{Address: &net.UDPAddr{Port: 5540}}); !errors.Is(err, controller.ErrConfiguration) {
 		t.Fatalf("Pair with an address without an IP: %v", err)
 	}
 }

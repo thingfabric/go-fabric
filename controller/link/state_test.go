@@ -389,4 +389,14 @@ func TestReadACLSaysTheFabric(t *testing.T) {
 	if got, err := acl(); err == nil {
 		t.Errorf("an entry without its FabricIndex: %+v, want an error", got.Entries)
 	}
+	// The decoder takes any index of a reported entry; the ACL does not.
+	for _, index := range []uint64{0, 255} {
+		entry.Children = append(entry.Children, spec.Node{El: tlv.Element{Type: tlv.TypeUnsignedInt1, Tag: tlv.ContextTag(254), Uint: index}})
+		n = spec.Received(n, spec.InReport)
+		entry = &n.Children[0]
+		if got, err := acl(); err == nil {
+			t.Errorf("an entry of fabric index %d: %+v, want an error", index, got.Entries)
+		}
+		entry.Children = entry.Children[:len(entry.Children)-1]
+	}
 }

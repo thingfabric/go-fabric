@@ -149,7 +149,7 @@ func (o PAAOutcome) String() string {
 // Mirrors matter.js packages/protocol/src/dcl/DclCertificateService.ts:
 // 947-973 at 2fc8945be (addCertificate) for a "PAA" and, for the upgrade,
 // matterjs-server packages/matter-server/src/certificates.ts:109-120 at
-// 0bd06f22 (storePaa). BD-Matter-Attestation-HostPAAInMemory.
+// 9df552b (storePaa). BD-Matter-Attestation-HostPAAInMemory.
 func (t *TrustStore) AddPAA(ctx context.Context, der []byte, production bool) (PAAOutcome, error) {
 	if t.mode == None {
 		return 0, ErrUnchecked

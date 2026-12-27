@@ -35,7 +35,7 @@ import (
 //     within ABSENT_DEVICE_GIVE_UP (tc-dd-support.ts:928; requireGiveUp :837,
 //     isCommissioningGiveUp :1486): Pair returns gocontroller.ErrNoDevice
 //     when its context, set to that bound, ends with no attempt
-//     (controller/pair_race.go pairDiscovered), the TH having been seen
+//     (controller/pair_race.go searchAndPair), the TH having been seen
 //     advertising first;
 //   - a commissioning parses the code first, then commissions and holds
 //     the TH's completion line (commissionByTarget :1804, commissionChecked
@@ -92,7 +92,7 @@ func (d *dutRun) setup(th *goTH) error {
 // accepted, as its judgeAttestation does without an attestation option
 // (InProcessControllerAdapter.ts:3170-3172).
 func (d *dutRun) pair(ctx context.Context, code string) (*client.Node, error) {
-	return d.ctrl.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+	return d.ctrl.Pair(ctx, gocontroller.ByCode(code), gocontroller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 }
 
 // mark is where the TH's log stands now.

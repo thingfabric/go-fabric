@@ -26,7 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 )
 
-// The defaults of [Config] — matterjs-server's at 0bd06f22
+// The defaults of [Config] — matterjs-server's at 9df552b
 // (NetworkTopologyService.ts:133-136).
 const (
 	DefaultDebounce           = 2 * time.Second
@@ -78,14 +78,14 @@ type Config struct {
 
 // BorderRouters is what the service reads of a border-router registry —
 // matterjs-server's Pick<BorderRouterRegistry, "list" | "events"> at
-// 0bd06f22 (NetworkTopologyService.ts:88-89): *brdiscovery.Registry.
+// 9df552b (NetworkTopologyService.ts:88-89): *brdiscovery.Registry.
 type BorderRouters interface {
 	List() []brdiscovery.Entry
 	OnChange(fn func(brdiscovery.Event)) (unsubscribe func())
 }
 
 // The refresh paths, endpoint 0 — matterjs-server's THREAD_REFRESH_PATHS and
-// WIFI_REFRESH_PATHS at 0bd06f22 (NetworkTopologyService.ts:55, :61): a Thread
+// WIFI_REFRESH_PATHS at 9df552b (NetworkTopologyService.ts:55, :61): a Thread
 // node's neighbour and route tables, RLOC16, role, extended PAN id, network
 // name and interfaces; a Wi-Fi node's BSSID, channel, RSSI and network list.
 // The route table is read as there, for the supplement this port leaves out.
@@ -128,13 +128,13 @@ func (m clientMember) read(ctx context.Context, paths []client.AttributePath) er
 
 // Service keeps the graph of a controller's commissioned nodes current
 // and tells its observers when it moved — matterjs-server's
-// NetworkTopologyService at 0bd06f22 (NetworkTopologyService.ts:132-303).
+// NetworkTopologyService at 9df552b (NetworkTopologyService.ts:132-303).
 // It is safe for concurrent use; [Service.Close] stops it.
 //
 // A rebuild runs after a node's change (a report or read applied, a
 // connection-state change, a commission, a decommission) once
 // [Config].Debounce passed without another, every [Config].Periodic, and
-// after a [Service.Refresh]. matterjs-server at 0bd06f22 schedules a
+// after a [Service.Refresh]. matterjs-server at 9df552b schedules a
 // rebuild for an attribute change of NetworkCommissioning,
 // GeneralDiagnostics, ThreadNetworkDiagnostics and WiFiNetworkDiagnostics
 // only (NetworkTopologyService.ts:46, :161-166); a node's changed event carries no
@@ -190,7 +190,7 @@ type flight struct {
 // built, whenever that is — a node's applied report or read, its
 // connection-state change, its commission and its decommission schedule a
 // rebuild — matterjs-server's attributeChanged, nodeAvailabilityChanged,
-// nodeAdded and nodeDecommissioned at 0bd06f22
+// nodeAdded and nodeDecommissioned at 9df552b
 // (NetworkTopologyService.ts:161-169) — and so does its leaving the
 // registry (a Forget, an Erase, a cull), which no decommission announces.
 // The controller's border-router registry, unless cfg.BorderRouters names
@@ -265,14 +265,14 @@ func newService(members func() []member, watch func(changed func()) (stop func()
 	}
 	if cfg.BorderRouters != nil {
 		// A border router added, updated or removed schedules a rebuild
-		// (NetworkTopologyService.ts:170-172, matterjs-server at 0bd06f22).
+		// (NetworkTopologyService.ts:170-172, matterjs-server at 9df552b).
 		s.unwatchBR = cfg.BorderRouters.OnChange(func(brdiscovery.Event) { s.changed() })
 	}
 	return s
 }
 
 // armPeriodicLocked arms the next periodic rebuild
-// (NetworkTopologyService.ts:174, matterjs-server at 0bd06f22).
+// (NetworkTopologyService.ts:174, matterjs-server at 9df552b).
 func (s *Service) armPeriodicLocked() {
 	s.periodic = s.clk.AfterFunc(s.cfg.Periodic, func() {
 		if !s.enter() {
@@ -289,7 +289,7 @@ func (s *Service) armPeriodicLocked() {
 }
 
 // Topology builds a snapshot from the nodes' images as they stand, without
-// telling the observers — matterjs-server's getTopology at 0bd06f22
+// telling the observers — matterjs-server's getTopology at 9df552b
 // (NetworkTopologyService.ts:179-182). What it returns never enters the
 // change gate: a host that hands a snapshot to a client and then relies on
 // [Service.OnChanged] reads through [Service.Snapshot] instead.
@@ -326,7 +326,7 @@ func (s *Service) logCollisions(collisions []collision) {
 }
 
 // images lists the members' images, then every source's in registration
-// order — matterjs-server's #build at 0bd06f22
+// order — matterjs-server's #build at 9df552b
 // (NetworkTopologyService.ts:307).
 func (s *Service) images() []Image {
 	var out []Image
@@ -345,7 +345,7 @@ func (s *Service) images() []Image {
 }
 
 // Source is an additional provider of graph nodes — matterjs-server's
-// TopologyNodeSource at 0bd06f22 (NetworkTopologyService.ts:72-81): its
+// TopologyNodeSource at 9df552b (NetworkTopologyService.ts:72-81): its
 // images are derivation inputs only, [Service.Refresh] never reads them.
 // go-fabric-server's imported test nodes are one.
 type Source interface {
@@ -356,7 +356,7 @@ type Source interface {
 // AddSource registers src; it returns the function that removes it
 // again. Registering schedules a rebuild; a source already registered
 // is not added twice — the second registration's remove does nothing
-// (NetworkTopologyService.ts:188-194, matterjs-server at 0bd06f22).
+// (NetworkTopologyService.ts:188-194, matterjs-server at 9df552b).
 // Registrations are compared with ==, so src is a comparable value, a
 // pointer as a rule. The host calls [Service.Changed] when its source's
 // node set changes — the rebuild is debounced like any other
@@ -399,7 +399,7 @@ func (s *Service) Changed() { s.changed() }
 // goroutine before Snapshot returns, one call at a time with every other
 // emit; an observer must not call it. After [Service.Close] it returns a
 // snapshot without telling anyone. matterjs-server's getTopology is a
-// pure read (NetworkTopologyService.ts:179-182 at 0bd06f22); this goes
+// pure read (NetworkTopologyService.ts:179-182 at 9df552b); this goes
 // ahead of it.
 func (s *Service) Snapshot() Topology { return s.emitBuilt() }
 
@@ -418,7 +418,7 @@ func (s *Service) OnChanged(fn func(ctx context.Context, t Topology)) (unsubscri
 // Refresh re-reads the network diagnostics of every available Thread and
 // Wi-Fi node, at most [Config].RefreshConcurrency at once, then rebuilds,
 // tells the observers when the graph moved and returns the snapshot —
-// matterjs-server's refresh at 0bd06f22 (NetworkTopologyService.ts:207-244).
+// matterjs-server's refresh at 9df552b (NetworkTopologyService.ts:207-244).
 // Callers that arrive while a refresh runs share it. A failed read is
 // skipped. Once [Config].RefreshTimeout passed no further read starts and
 // the refresh builds from what it has; the reads in flight run on (until
@@ -504,7 +504,7 @@ func (s *Service) runRefresh(f *flight) {
 
 // runWithDeadline runs tasks on RefreshConcurrency workers until all
 // returned or the deadline passed; after it no worker starts a task —
-// matterjs-server's runWithConcurrency at 0bd06f22
+// matterjs-server's runWithConcurrency at 9df552b
 // (NetworkTopologyService.ts:550-564). A task still running at the
 // deadline is not waited for here, but the workers count in work: Close,
 // which cancels the reads (life), waits for them, so no read outlives the
@@ -556,7 +556,7 @@ func (s *Service) runWithDeadline(tasks []func()) {
 const maxDebounceBursts = 5
 
 // changed schedules a rebuild after the debounce, restarting a pending
-// one — matterjs-server's #scheduleRebuild at 0bd06f22
+// one — matterjs-server's #scheduleRebuild at 9df552b
 // (NetworkTopologyService.ts:260-268) — but no later than
 // maxDebounceBursts debounces after the burst's first change.
 func (s *Service) changed() {
@@ -595,7 +595,7 @@ func (s *Service) rebuild() { s.emitBuilt() }
 
 // emitBuilt builds a snapshot under emitMu, tells the observers when its
 // hash differs from the last one told and returns it — matterjs-server's
-// #emitIfChanged at 0bd06f22 (NetworkTopologyService.ts:279-285), with the
+// #emitIfChanged at 9df552b (NetworkTopologyService.ts:279-285), with the
 // build inside the lock: built before it, a rebuild that waited on a newer
 // one would announce the older graph last and set the gate to it
 // (go-fabric#676). A closed service tells no one (:240-242).
@@ -620,7 +620,7 @@ func (s *Service) emitBuilt() Topology {
 
 // Close stops the timers, cancels the reads of a refresh in flight, drops
 // the sources and stops observing the nodes; nothing is told afterwards
-// (NetworkTopologyService.ts:247-258, matterjs-server at 0bd06f22). It
+// (NetworkTopologyService.ts:247-258, matterjs-server at 9df552b). It
 // returns once no observer is being called and every refresh and timer
 // rebuild has returned, so an observer must not call it. It is
 // idempotent.
@@ -655,7 +655,7 @@ func (s *Service) Close() {
 
 // hashTopology is the graph's identity without CollectedAt: the nodes
 // sorted by id, the connections by source, target and network —
-// matterjs-server's hashTopology at 0bd06f22
+// matterjs-server's hashTopology at 9df552b
 // (NetworkTopologyService.ts:530-539). Reordering is not a change.
 func hashTopology(t Topology) string {
 	nodes := slices.Clone(t.Nodes)

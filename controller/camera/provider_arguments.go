@@ -21,7 +21,7 @@ import (
 // EndSession is absent on purpose: stopping a stream owns it, so the
 // session records end with it ([Provider.EndSession]). Mirrors
 // matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:18-32
-// at 0bd06f2.
+// at 9df552b.
 const (
 	cmdProvideOffer         = "ProvideOffer"
 	cmdSolicitOffer         = "SolicitOffer"
@@ -45,7 +45,7 @@ type fieldCheck func(n spec.Node, name string) error
 // The structs the provider commands carry; a struct without a check panics
 // in checkFor when the contracts are built. Mirrors matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:110-117 at
-// 0bd06f2.
+// 9df552b.
 const (
 	iceServerStruct    = "WebRtcTransportDefinitions.ICEServerStruct"
 	iceCandidateStruct = "WebRtcTransportDefinitions.ICECandidateStruct"
@@ -55,7 +55,7 @@ const (
 // providerSessions.establish writes its own value.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:119-120
-// at 0bd06f2.
+// at 9df552b.
 const originatingEndpointID = "OriginatingEndpointId"
 
 // propertyName is a model field's name as matter.js spells the property:
@@ -72,10 +72,10 @@ func propertyName(f *spec.Field) string {
 // UTF-8 bytes (spec.StringLength): a ceiling with the floor of one
 // (matterjs-server
 // packages/ws-controller/src/camera/wireArgumentChecks.ts:38-43 at
-// 0bd06f2), or a floor alone. A string whose field states neither is not
+// 9df552b), or a floor alone. A string whose field states neither is not
 // the controller's to judge. The rule follows matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:122-137 at
-// 0bd06f2, which counts UTF-16 code units; the byte as the unit is this
+// 9df552b, which counts UTF-16 code units; the byte as the unit is this
 // module's.
 func stringCheck(f *spec.Field) fieldCheck {
 	if b := f.Constraint.Max; b.IsInt() {
@@ -101,7 +101,7 @@ func stringCheck(f *spec.Field) fieldCheck {
 // entry's type and the constraint the field states for its entries. The
 // length and per-entry rule follows matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:139-160
-// at 0bd06f2; the constraint the field states for its entries is this
+// at 9df552b; the constraint the field states for its entries is this
 // module's addition, and the array type test has no counterpart on an
 // encoded request.
 func listCheck(f *spec.Field) fieldCheck {
@@ -153,7 +153,7 @@ func numberCheck(f *spec.Field) fieldCheck {
 // panics, which stops the package from loading. The rule follows
 // matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:162-186 at
-// 0bd06f2; its boolean type test belongs to the JSON form and has no
+// 9df552b; its boolean type test belongs to the JSON form and has no
 // counterpart on an encoded request.
 func checkFor(f *spec.Field) fieldCheck {
 	switch f.Type.Kind {
@@ -204,7 +204,7 @@ func iceServerOf(n spec.Node) wpdef.ICEServerStruct {
 
 // fieldContract is what the boundary owes one field. Mirrors
 // matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:188-195
-// at 0bd06f2.
+// at 9df552b.
 type fieldContract struct {
 	id        uint32
 	property  string
@@ -222,7 +222,7 @@ type fieldContract struct {
 // comparisons that stand alone or under & are gates.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:197-226
-// at 0bd06f2.
+// at 9df552b.
 func nullComparedNames(c schema.Conformance, into *[]string) {
 	switch c.Op {
 	case schema.ConfOtherwise:
@@ -272,7 +272,7 @@ func isMandatory(c schema.Conformance) bool {
 // fieldsContract is the contract of a command or struct: its fields in
 // model order and the one field it leaves to the controller. Mirrors
 // matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:228-235
-// at 0bd06f2.
+// at 9df552b.
 type fieldsContract struct {
 	fields  []*fieldContract
 	byID    map[uint32]*fieldContract
@@ -284,7 +284,7 @@ type fieldsContract struct {
 // controller owns, which the contract leaves alone. The rule follows
 // matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:237-269 at
-// 0bd06f2; its collision check of canonical keys belongs to the JSON form
+// 9df552b; its collision check of canonical keys belongs to the JSON form
 // and has no counterpart here, where fields are known by id.
 func contractFor(fields []spec.Field, skip string) *fieldsContract {
 	c := &fieldsContract{byID: map[uint32]*fieldContract{}}
@@ -312,7 +312,7 @@ func contractFor(fields []spec.Field, skip string) *fieldsContract {
 // structCheck holds a struct's members to the struct's own contract. The
 // rule follows matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:271-278
-// at 0bd06f2; its record type test and its key spelling belong to the
+// at 9df552b; its record type test and its key spelling belong to the
 // JSON form.
 func structCheck(f *spec.Field) fieldCheck {
 	contract := contractFor(f.Type.Struct.Fields, "")
@@ -329,7 +329,7 @@ func structCheck(f *spec.Field) fieldCheck {
 // prefix goes before a member's property name ("" for a command's own
 // fields). The rules follow matterjs-server's toFields
 // (packages/ws-controller/src/camera/webRtcProviderArguments.ts:280-316
-// at 0bd06f2): a member the contract does not know is refused, null only
+// at 9df552b): a member the contract does not know is refused, null only
 // where the field is nullable, every value by its field's check, every
 // mandatory field stated. Its key matching, its refusal of a key stated
 // twice (:298-301) and its reading of null on an optional non-nullable
@@ -375,7 +375,7 @@ func requestFields(name string) []spec.Field {
 // shows at the start and not at the first offer.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:318-329
-// at 0bd06f2.
+// at 9df552b.
 var providerContracts = func() map[string]*fieldsContract {
 	contracts := make(map[string]*fieldsContract, len(providerCommandNames))
 	for _, name := range providerCommandNames {
@@ -405,7 +405,7 @@ func requireNoGates(name string, c *fieldsContract) {
 // argumentError ([ErrInvalidArgument]). target names the device in
 // notices ("" for none). The checks follow matterjs-server's
 // toProviderCommandFields (packages/ws-controller/src/camera/webRtcProviderArguments.ts:331-344
-// at 0bd06f2) on the typed request; its JSON key matching is the host's.
+// at 9df552b) on the typed request; its JSON key matching is the host's.
 func checkRequest(name string, req spec.Encodable, target string) ([]string, error) {
 	enc := tlv.NewEncoder()
 	req.EncodeTLV(enc, tlv.AnonymousTag())
@@ -446,7 +446,7 @@ type ProviderRequest interface {
 // the camera and belong to [Provider.ProvideOffer]. The checks follow
 // matterjs-server's toProviderCommandFields
 // (packages/ws-controller/src/camera/webRtcProviderArguments.ts:331-344
-// at 0bd06f2), as checkRequest does.
+// at 9df552b), as checkRequest does.
 func CheckProviderRequest[R ProviderRequest](req R) error {
 	_, _, err := checkProviderRequest(req, "")
 	return err
@@ -475,7 +475,7 @@ func checkProviderRequest[R ProviderRequest](req R, target string) (name string,
 // re-offer (§11.5.6.3). They are notices only; the request goes out as it is.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/webRtcProviderArguments.ts:346-373
-// at 0bd06f2.
+// at 9df552b.
 func fieldsPastTheirGate(name string, contract *fieldsContract, stated map[uint32]spec.Node, target string) []string {
 	var notices []string
 	for _, gate := range contract.fields {

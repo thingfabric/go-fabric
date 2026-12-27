@@ -17,14 +17,14 @@ import (
 // allocation has to state (§11.2.8.8). It is the reference SDK's.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:11-12
-// at 0bd06f2.
+// at 9df552b.
 const snapshotQuality = 90
 
 // snapshotCapability is one SnapshotCapabilities entry; a missing
 // RequiresHardwareEncoder is read as false, like by the reference server.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:14-21
-// at 0bd06f2.
+// at 9df552b.
 type snapshotCapability struct {
 	resolution              resolution
 	maxFrameRate            int
@@ -35,7 +35,7 @@ type snapshotCapability struct {
 
 // reachesTarget reports whether r reaches target in every stated
 // dimension. Mirrors matterjs-server
-// packages/ws-controller/src/camera/snapshotPolicy.ts:31-36 at 0bd06f2.
+// packages/ws-controller/src/camera/snapshotPolicy.ts:31-36 at 9df552b.
 func reachesTarget(r resolution, target resolutionTarget) bool {
 	return (target.width == 0 || r.width >= target.width) && (target.height == 0 || r.height >= target.height)
 }
@@ -46,7 +46,7 @@ func reachesTarget(r resolution, target resolutionTarget) bool {
 // largest.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:38-53
-// at 0bd06f2.
+// at 9df552b.
 func orderForTarget[T any](items []T, resolutionOf func(T) resolution, target *resolutionTarget) []T {
 	largestFirst := func(a, b T) int { return cmp.Compare(resolutionOf(b).pixels(), resolutionOf(a).pixels()) }
 	if target == nil {
@@ -77,7 +77,7 @@ func jsRound(v float64) int { return floorInt(v + 0.5) }
 // of 0 it is 1, which the camera refuses.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:55-71
-// at 0bd06f2.
+// at 9df552b.
 func requestedResolution(available resolution, target *resolutionTarget) resolution {
 	if target == nil {
 		return available
@@ -100,7 +100,7 @@ func requestedResolution(available resolution, target *resolutionTarget) resolut
 // (§11.2.6.9.5).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:73-76
-// at 0bd06f2.
+// at 9df552b.
 func usesHardwareEncoder(c snapshotCapability) bool {
 	return c.requiresEncodedPixels && c.requiresHardwareEncoder
 }
@@ -110,7 +110,7 @@ func usesHardwareEncoder(c snapshotCapability) bool {
 // result. The caller adds the streams that are not reported yet.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:78-94
-// at 0bd06f2.
+// at 9df552b.
 func encodersExhausted(maxConcurrentEncoders ceiling, videoStreams []allocatedVideoStream, snapshotStreams []allocatedSnapshotStream) bool {
 	taken := 0
 	for _, s := range videoStreams {
@@ -134,7 +134,7 @@ func encodersExhausted(maxConcurrentEncoders ceiling, videoStreams []allocatedVi
 // is set instead when no capability has the codec or fits the maximum.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:96-102
-// at 0bd06f2.
+// at 9df552b.
 type snapshotSelection struct {
 	capabilities           []snapshotCapability
 	bestWithinCallerBounds *snapshotCapability
@@ -146,7 +146,7 @@ type snapshotSelection struct {
 // not poor, for the streams may differ in shape.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:104-123
-// at 0bd06f2.
+// at 9df552b.
 func isDegradedFrom(chosen resolution, best *snapshotCapability, target *resolutionTarget) bool {
 	if best == nil {
 		return false
@@ -166,7 +166,7 @@ func isDegradedFrom(chosen resolution, best *snapshotCapability, target *resolut
 // from them (§11.2.8.10.2).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:125-146
-// at 0bd06f2.
+// at 9df552b.
 func chooseSnapshotStreamToFree(candidates []allocatedSnapshotStream, maxEncodedPixelRate ceiling) *allocatedSnapshotStream {
 	freesPixelRate := func(s *allocatedSnapshotStream) bool { return s.encodedPixels && maxEncodedPixelRate.set }
 	footprint := func(s *allocatedSnapshotStream) int64 {
@@ -208,7 +208,7 @@ func chooseSnapshotStreamToFree(candidates []allocatedSnapshotStream, maxEncoded
 // allows is a valid picture (§11.2.8.13.3).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:148-158
-// at 0bd06f2.
+// at 9df552b.
 func guaranteedFrame(s *allocatedSnapshotStream, target *resolutionTarget) resolution {
 	requested := requestedResolution(s.maxResolution, target)
 	return resolution{width: min(requested.width, s.minResolution.width), height: min(requested.height, s.minResolution.height)}
@@ -229,7 +229,7 @@ type snapshotBounds struct {
 // sides, or both when there is no target.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:160-184
-// at 0bd06f2.
+// at 9df552b.
 func findAdoptableSnapshotStream(streams []allocatedSnapshotStream, best snapshotCapability, bounds snapshotBounds) *allocatedSnapshotStream {
 	needed := requestedResolution(best.resolution, bounds.target)
 	checksWidth := bounds.target == nil || bounds.target.width != 0
@@ -271,7 +271,7 @@ type snapshotOptions struct {
 // that an encoder is free after all.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/snapshotPolicy.ts:186-224
-// at 0bd06f2.
+// at 9df552b.
 func selectSnapshotCapabilities(capabilities []snapshotCapability, opts snapshotOptions) snapshotSelection {
 	eligible := capabilities
 	if opts.codec != nil {

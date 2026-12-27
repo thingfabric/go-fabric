@@ -13,7 +13,7 @@ import (
 
 // TestWireNamesParityMatterjsServer holds the exported wire names against
 // matterjs-server packages/ws-controller/src/camera/wireNames.ts at
-// 0bd06f2: the codec tables (:16-31), the decimal spelling of a value
+// 9df552b: the codec tables (:16-31), the decimal spelling of a value
 // without a name (wireName, :44-46), the case-insensitive byName
 // (wireValue, :48-54) and imageCodecByName's decimal fallback (:68-73).
 // There any run of digits is a codec (`Number(name)`, :72); here one past
@@ -110,7 +110,7 @@ func TestWireNamesParityMatterjsServer(t *testing.T) {
 
 	t.Run("the decimal spelling is accepted back for a codec", func(t *testing.T) {
 		t.Parallel()
-		if got, ok := camera.ImageCodecByName("7"); !ok || got != 7 { // matterjs-server packages/ws-controller/src/camera/wireNames.ts:72 at 0bd06f2
+		if got, ok := camera.ImageCodecByName("7"); !ok || got != 7 { // matterjs-server packages/ws-controller/src/camera/wireNames.ts:72 at 9df552b
 			t.Errorf("ImageCodecByName(7) = %d, %v", got, ok)
 		}
 		if got, ok := camera.ImageCodecByName(camera.ImageCodecName(200)); !ok || got != 200 {

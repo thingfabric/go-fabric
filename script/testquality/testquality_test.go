@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // Package testquality guards two habits that let a test pass without
 // testing anything.
@@ -159,6 +159,7 @@ var environmentSkips = map[string]int{
 	// A checkout or tool that is not there: matter.js, connectedhomeip,
 	// chip-tool, git, node, and MATTERJS_DIR for the ahead-of register.
 	"controller/attestation/pqcannexhcertificates_parity_matterjs_test.go:TestPqcAnnexHCertificatesParityMatterJS": 1, // the three fail in make pinned-examples-check
+	"script/customsnapshot/source_test.go:TestExtractCoversTheSource":                                              1, // fails in make custom-clusters-check
 	"secure/mattercert/certificates_pinned_parity_matterjs_test.go:TestCertificatesPinnedSetParityMatterJS":        1,
 	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,
 	"internal/chipdm/crosscheck_test.go:chipModel":                                                                 1,
@@ -209,7 +210,7 @@ const minTests = 5000
 // envSkip matches a skip reason that names the environment: the -short
 // flag, the host's network (multicast, sockets, its interfaces, its
 // name), a tool or checkout that is not there (docker, chip-tool, git,
-// node, a matter.js or connectedhomeip checkout), the race detector, the
+// node, a matter.js, matterjs-server or connectedhomeip checkout), the race detector, the
 // effective user, symlinks, and the case classes of the CHIP harness. The
 // reason is the skip's arguments and the conditions of the if statements
 // around it — what the skip tests — never its file or function name.
@@ -226,7 +227,7 @@ const minTests = 5000
 var (
 	envSkip = regexp.MustCompile(`(?i)testing short|-short|skipped in|skipped under|load test|goos|advertiser|` +
 		`multicast|ipv6|ipv4|socket|loopback|udp 5353|mdns|dns-sd|network interface|no interface|os host name|cannot run on this host|` +
-		`docker|chip-?tool|chipToolErr|chipOnce|connectedhomeip|harness|matter\.js checkout|checkout not present|behind the checkout|built matter\.js|` +
+		`docker|chip-?tool|chipToolErr|chipOnce|connectedhomeip|harness|matter\.js checkout|matterjs-server checkout|checkout not present|behind the checkout|built matter\.js|` +
 		`on path|not installed|git |node is not|race detector|geteuid|symlink|` +
 		`not applicable|selfSkip|failsAs|classHarness|classNotSupported|manualClass|goCertEnv|border router`)
 	envVar   = regexp.MustCompile(`\bGetenv\b|\bLookupEnv\b|\b(GOFABRIC|MATTERJS|CHIP[A-Z]*)_[A-Z0-9_]+\b|\benv[A-Z]\w*|[a-z]Env\b`)

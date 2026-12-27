@@ -1,7 +1,13 @@
 {
-  "commit": "0bd06f222a3d51415980022c5f207705de57b8aa",
+  "commit": "9df552b14ab837cdc2480477dee1aeaa57225ae7",
   "roots": [
+    "packages/custom-clusters/test/AqaraClusterTest.ts",
+    "packages/custom-clusters/test/ClusterExtensionTest.ts",
+    "packages/custom-clusters/test/HeimanClusterTest.ts",
+    "packages/custom-clusters/test/IkeaClusterTest.ts",
     "packages/custom-clusters/test/UnitTestingClusterTest.ts",
+    "packages/custom-clusters/test/YeelightClusterTest.ts",
+    "packages/custom-clusters/test/ZimiClusterTest.ts",
     "packages/ws-client/test/TopologyUtilsTest.ts",
     "packages/ws-controller/test/CameraCommandsTest.ts",
     "packages/ws-controller/test/CameraErrorsTest.ts",
@@ -27,11 +33,61 @@
   ],
   "files": [
     {
+      "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
+      "lines": 350,
+      "sha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d",
+      "describes": [
+        "Aqara ambient sensing clusters",
+        "Aqara lighting cluster"
+      ]
+    },
+    {
+      "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
+      "lines": 621,
+      "sha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e",
+      "describes": [
+        "clusterExtension"
+      ]
+    },
+    {
+      "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
+      "lines": 249,
+      "sha": "d7b993b539b0664b915d7473cc08d15ab45e38fe",
+      "describes": [
+        "Heiman cluster",
+        "Heiman function-specific clusters"
+      ]
+    },
+    {
+      "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
+      "lines": 32,
+      "sha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0",
+      "describes": [
+        "IKEA ValveCalibration cluster"
+      ]
+    },
+    {
       "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
       "lines": 26,
       "sha": "aa3849200ff7cbf1157e0dabec57c054e293e540",
       "describes": [
         "CHIP UnitTesting cluster"
+      ]
+    },
+    {
+      "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
+      "lines": 173,
+      "sha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b",
+      "describes": [
+        "Yeelight Cube Lite clusters"
+      ]
+    },
+    {
+      "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
+      "lines": 89,
+      "sha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a",
+      "describes": [
+        "Zimi clusters"
       ]
     },
     {
@@ -60,8 +116,8 @@
     },
     {
       "path": "packages/ws-controller/test/CameraStreamManagerTest.ts",
-      "lines": 10369,
-      "sha": "56f452c0535ca2bfc1d69af935636eb1dbc20aef",
+      "lines": 10590,
+      "sha": "08472905c6d87a2a993dca89c7cc004ba147d53d",
       "describes": [
         "CameraStreamManager",
         "CameraStreamManager reuse before the device has reported",
@@ -79,8 +135,8 @@
     },
     {
       "path": "packages/ws-controller/test/CameraVideoAllocateTest.ts",
-      "lines": 611,
-      "sha": "4506f229c6a033503cd407378205c3dd183fe51f",
+      "lines": 659,
+      "sha": "94709b79a8f1ee882a203a6642afe1f85ce00d8e",
       "describes": [
         "VideoStreamAllocate against a camera with fixed stream profiles"
       ]
@@ -96,7 +152,7 @@
     {
       "path": "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
       "lines": 909,
-      "sha": "4982d64c2ec3a967908bc7c7feb570d34c7fb99a",
+      "sha": "2c50f8b107b9717d05b2f3e9a33889cd5aeee0ac",
       "describes": [
         "toCameraState",
         "MatterCameraDeviceIo.invoke (webrtcProvider routing)",
@@ -166,16 +222,16 @@
     },
     {
       "path": "packages/ws-controller/test/StreamPolicyTest.ts",
-      "lines": 1608,
-      "sha": "c28e500ec75811c295936ec0a64a390826733a55",
+      "lines": 2065,
+      "sha": "faa42d0c973258101436538c54bd0584a59cc538",
       "describes": [
         "streamPolicy"
       ]
     },
     {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",
-      "lines": 646,
-      "sha": "71366af59a2b9321a245af33273feb2dc86d77f5",
+      "lines": 741,
+      "sha": "2a4e7b1f137a65a5c7cdf080bcc8754459a0ed65",
       "describes": [
         "VideoWindowSearch"
       ]
@@ -183,7 +239,7 @@
     {
       "path": "packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
       "lines": 326,
-      "sha": "4f82aaf875180f1f7bdd8654fd44596adc369b63",
+      "sha": "6dfb0c94b53903bfd0a00c0a087bd038be08a118",
       "describes": [
         "WebRtcCallbackBridge"
       ]
@@ -198,8 +254,8 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderDeviceTest.ts",
-      "lines": 392,
-      "sha": "7755b13a8ae651c08431ef663ac97bc0a29fad96",
+      "lines": 466,
+      "sha": "fede306093118b51042ecf598431c1f3427149a9",
       "describes": [
         "WebRTC provider sessions against a simulated camera"
       ]
@@ -214,16 +270,16 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderSessionsTest.ts",
-      "lines": 464,
-      "sha": "2c8374c2bfd42cc178cbf70e75ad7e6327039227",
+      "lines": 484,
+      "sha": "918769ac973ef5da585bc77db02d28f2fd60c1d7",
       "describes": [
         "WebRtcProviderSessions"
       ]
     },
     {
       "path": "packages/ws-controller/test/WebRtcSessionStreamsTest.ts",
-      "lines": 933,
-      "sha": "545b9556d5be11ccd58351411085f02d46c466e3",
+      "lines": 1086,
+      "sha": "6eee3794995d2a56c7c1fe8099c004a629e6a656",
       "describes": [
         "resolveWebRtcSessionStreams",
         "selectWebRtcStreamFields",

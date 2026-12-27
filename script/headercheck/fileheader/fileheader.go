@@ -39,6 +39,9 @@ const (
 	// FromMatterJS opens a file generated from parity/schema.json, the
 	// matter.js model extract. Its notice is the "*" row of [NoticesFile].
 	FromMatterJS = "// " + SPDX + "\n// " + Copyright + portions + matterJSClaim + ".\n"
+	// FromMatterJSServer opens a file generated from the entries of
+	// parity/custom.json that are extracted from matterjs-server.
+	FromMatterJSServer = "// " + SPDX + "\n// " + Copyright + portions + "matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.\n"
 )
 
 // FromMatterJSAndCHIP opens a file generated from the matter.js model extract

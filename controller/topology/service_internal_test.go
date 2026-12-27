@@ -36,7 +36,7 @@ func (m *fakeMember) read(ctx context.Context, paths []client.AttributePath) err
 }
 
 // harness is matterjs-server's makeHarness (NetworkTopologyServiceTest.ts:166-203,
-// matterjs-server at 0bd06f22) on a fake clock: a member list the test
+// matterjs-server at 9df552b) on a fake clock: a member list the test
 // swaps, every emitted snapshot recorded.
 type harness struct {
 	t       *testing.T
@@ -127,7 +127,7 @@ func router(id uint64, rloc uint16) Image {
 // TestServiceDebounce ports "collapses a burst of attribute reports into a
 // single debounced emit" and "does not re-emit when a rebuild produces an
 // identical graph" (NetworkTopologyServiceTest.ts:462-488, matterjs-server
-// at 0bd06f22), and holds the debounce trailing: each change restarts it
+// at 9df552b), and holds the debounce trailing: each change restarts it
 // (#scheduleRebuild, NetworkTopologyService.ts:260-268).
 func TestServiceDebounce(t *testing.T) {
 	h := newHarness(t, Config{Debounce: 10 * time.Millisecond}, router(1, 1024))
@@ -168,7 +168,7 @@ func TestServiceDebounceBoundsABurst(t *testing.T) {
 // TestServiceLifecycle ports "does not re-emit when only node/connection
 // ordering changes" and "re-emits when node lifecycle events change the
 // graph" (NetworkTopologyServiceTest.ts:490-533, matterjs-server at
-// 0bd06f22).
+// 9df552b).
 func TestServiceLifecycle(t *testing.T) {
 	a := mkThread(1, threadOpts{role: role(5), rloc16: ptr[uint16](1024), neighbours: fullMesh()[1].ThreadNetworkDiagnostics.NeighborTable})
 	b := mkThread(2, threadOpts{role: role(5), rloc16: ptr[uint16](1025), neighbours: fullMesh()[0].ThreadNetworkDiagnostics.NeighborTable[:1]})
@@ -206,7 +206,7 @@ func TestServiceLifecycle(t *testing.T) {
 
 // TestServicePeriodic ports "emits once from the periodic rebuild and
 // stays quiet while the graph is stable" (NetworkTopologyServiceTest.ts:572-580,
-// matterjs-server at 0bd06f22).
+// matterjs-server at 9df552b).
 func TestServicePeriodic(t *testing.T) {
 	h := newHarness(t, Config{Periodic: 15 * time.Millisecond}, router(1, 1024))
 	h.fake.Advance(60 * time.Millisecond)
@@ -218,7 +218,7 @@ func TestServicePeriodic(t *testing.T) {
 
 // TestServiceRefreshFanOut ports "fans out reads to online Thread/Wi-Fi
 // nodes and skips offline/other nodes" (NetworkTopologyServiceTest.ts:636-658,
-// matterjs-server at 0bd06f22) and "emits after a refresh that changes
+// matterjs-server at 9df552b) and "emits after a refresh that changes
 // the graph" (:706-719).
 func TestServiceRefreshFanOut(t *testing.T) {
 	h := newHarness(t, Config{})
@@ -304,7 +304,7 @@ func recv(t *testing.T, ch chan uint64) uint64 {
 
 // TestServiceRefreshConcurrency ports "caps the number of concurrent reads
 // at refreshConcurrency" (NetworkTopologyServiceTest.ts:660-678,
-// matterjs-server at 0bd06f22).
+// matterjs-server at 9df552b).
 func TestServiceRefreshConcurrency(t *testing.T) {
 	h := newHarness(t, Config{RefreshConcurrency: 2})
 	b := newBlocking()
@@ -332,7 +332,7 @@ func TestServiceRefreshConcurrency(t *testing.T) {
 
 // TestServiceRefreshDeadline ports "stops starting reads once the refresh
 // deadline expires" (NetworkTopologyServiceTest.ts:680-704, matterjs-server
-// at 0bd06f22).
+// at 9df552b).
 func TestServiceRefreshDeadline(t *testing.T) {
 	h := newHarness(t, Config{RefreshConcurrency: 1, RefreshTimeout: 20 * time.Millisecond})
 	b := newBlocking()
@@ -374,7 +374,7 @@ func TestServiceCloseWaitsForAReadPastTheDeadline(t *testing.T) {
 
 // TestServiceRefreshShared ports "coalesces concurrent callers onto a
 // single read fan-out" (NetworkTopologyServiceTest.ts:721-746,
-// matterjs-server at 0bd06f22). The callers join synchronously through
+// matterjs-server at 9df552b). The callers join synchronously through
 // joinRefresh, so the second joins while the first's reads still wait:
 // the ordering is the test's, not the scheduler's (#476), and a caller
 // that opened a refresh of its own fails here, before anything blocks.
@@ -436,7 +436,7 @@ func TestServiceRefreshShared(t *testing.T) {
 
 // TestServiceClose ports "stops emitting and refresh() returns a snapshot
 // without emitting" and "does not emit when stop() lands mid-refresh"
-// (NetworkTopologyServiceTest.ts:750-794, matterjs-server at 0bd06f22).
+// (NetworkTopologyServiceTest.ts:750-794, matterjs-server at 9df552b).
 func TestServiceClose(t *testing.T) {
 	h := newHarness(t, Config{}, router(1, 1024))
 	h.svc.changed()
@@ -563,7 +563,7 @@ func nodeIDs(t Topology) []string {
 
 // TestServiceSourceMerges ports "merges aux-source nodes into the graph,
 // with edges resolving across sources" (NetworkTopologyServiceTest.ts:584-602,
-// matterjs-server at 0bd06f22): a primary node's neighbour matched by
+// matterjs-server at 9df552b): a primary node's neighbour matched by
 // RLOC16 to a source's node gives a strong link, and registering
 // schedules the rebuild.
 func TestServiceSourceMerges(t *testing.T) {
@@ -586,7 +586,7 @@ func TestServiceSourceMerges(t *testing.T) {
 
 // TestServiceSourceChanged ports "rebuilds when the aux source reports a
 // node added" (NetworkTopologyServiceTest.ts:604-618, matterjs-server at
-// 0bd06f22): the host's Changed is the source's nodeAdded.
+// 9df552b): the host's Changed is the source's nodeAdded.
 func TestServiceSourceChanged(t *testing.T) {
 	h := newHarness(t, Config{})
 	src := &fakeSource{imgs: []Image{router(2, 1025)}}
@@ -604,7 +604,7 @@ func TestServiceSourceChanged(t *testing.T) {
 
 // TestServiceSourceNotRead ports "never issues refresh() reads to
 // aux-source nodes and is idempotent per source"
-// (NetworkTopologyServiceTest.ts:620-633, matterjs-server at 0bd06f22).
+// (NetworkTopologyServiceTest.ts:620-633, matterjs-server at 9df552b).
 func TestServiceSourceNotRead(t *testing.T) {
 	h := newHarness(t, Config{})
 	var mu sync.Mutex
@@ -664,7 +664,7 @@ func TestServiceSourceClosed(t *testing.T) {
 }
 
 // fakeBorderRouters is the test's BrEvents and makeBrEvents with its brs list
-// (NetworkTopologyServiceTest.ts:108-119, matterjs-server at 0bd06f22).
+// (NetworkTopologyServiceTest.ts:108-119, matterjs-server at 9df552b).
 type fakeBorderRouters struct {
 	mu      sync.Mutex
 	entries []brdiscovery.Entry
@@ -716,7 +716,7 @@ func (f *fakeBorderRouters) observers() int {
 // TestServiceBorderRouters ports "rebuilds against the current Border
 // Router registry when a BR is discovered" and "rebuilds when a Border
 // Router entry is updated (e.g. its network name resolves)"
-// (NetworkTopologyServiceTest.ts:535-570, matterjs-server at 0bd06f22):
+// (NetworkTopologyServiceTest.ts:535-570, matterjs-server at 9df552b):
 // the registry's events schedule a debounced rebuild
 // (NetworkTopologyService.ts:170-172), and Close stops listening.
 func TestServiceBorderRouters(t *testing.T) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // Package topology is the network graph of the controller's commissioned
-// nodes, with the behaviour of matterjs-server's NetworkTopologyService at 0bd06f22
+// nodes, with the behaviour of matterjs-server's NetworkTopologyService at 9df552b
 // (github.com/matter-js/matterjs-server,
 // packages/ws-controller/src/controller/NetworkTopologyService.ts) and the
 // derivation it shares with its dashboard

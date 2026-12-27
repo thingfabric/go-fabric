@@ -250,7 +250,7 @@ func (s *demoFabricSync) CommissionNode(ctx context.Context, rc mattercore.Rever
 		return fmt.Errorf("the node in the window is 0x%04X/0x%04X, the request named 0x%04X/0x%04X",
 			uint16(id.VendorID), id.ProductID, uint16(rc.Request.VendorID), rc.Request.ProductID)
 	}
-	n, err := c.PairDiscovered(ctx, found[0], rc.Passcode, controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
+	n, err := c.Pair(ctx, controller.Discovered(found[0], rc.Passcode), controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
 	if err != nil {
 		return err
 	}
@@ -394,7 +394,7 @@ func (s *demoFabricSync) pair(ctx context.Context, code string) (*client.Node, e
 	if code == "" {
 		return nil, errors.New("needs SetupCode")
 	}
-	return c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
+	return c.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
 }
 
 // newWindow is a commissioning window of its own passcode and discriminator:

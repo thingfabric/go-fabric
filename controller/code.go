@@ -18,7 +18,7 @@ import (
 )
 
 // ErrPairingCode is a pairing code [ParsePairingCode] refuses; [Controller.Pair]
-// wraps it the same way. The wrapped error names the rule the code breaks
+// with a [ByCode] target wraps it the same way. The wrapped error names the rule the code breaks
 // in matter.js's words (PairingCodeSchema.ts).
 var ErrPairingCode = errors.New("controller: pairing code")
 
@@ -52,8 +52,8 @@ type PairingCode struct {
 	HasExtra bool
 }
 
-// ValidatePasscode refuses a setup passcode [Controller.PairDiscovered]
-// would refuse, with the same error — [ErrConfiguration], the value left
+// ValidatePasscode refuses a setup passcode a [ByPasscode] or [Discovered]
+// target would refuse, with the same error — [ErrConfiguration], the value left
 // out, as the passcode is the secret — so that a host refuses a request's
 // passcode before it searches for the device, as it refuses a pairing
 // code with [ParsePairingCode]. The rule is [setup.IsValidPasscode]'s:

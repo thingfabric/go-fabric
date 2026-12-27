@@ -23,7 +23,7 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/WebRtcProviderSessionWatchTest.ts:77-559 at
-// 0bd06f2, ported by meaning: MockTime is the fake clock, a microtask wait
+// 9df552b, ported by meaning: MockTime is the fake clock, a microtask wait
 // is wait() on the watch's sweeps, a logged message is a slog record
 // (notice is Info).
 
@@ -35,7 +35,7 @@ const (
 )
 
 // watchFixture is the Fixture of WebRtcProviderSessionWatchTest.ts:25-65,
-// matterjs-server at 0bd06f2.
+// matterjs-server at 9df552b.
 type watchFixture struct {
 	mu          sync.Mutex
 	sessions    map[uint16][]sessionPeer
@@ -182,7 +182,7 @@ func newWatchFixture() (*watchFixture, *sessionWatch, *clocktest.Fake, func() []
 
 // pastFirstBatch gets the reports of the first batch out of a test's way
 // (pastFirstBatch, WebRtcProviderSessionWatchTest.ts:72-75, matterjs-server
-// at 0bd06f2).
+// at 9df552b).
 func pastFirstBatch(f *watchFixture, w *sessionWatch) {
 	w.reportCompleted(datatype.NodeID(wCamera))
 	w.wait()
@@ -217,7 +217,7 @@ func wantEnded(t *testing.T, f *watchFixture, want ...uint16) {
 }
 
 // TestSessionWatchParityMatterjsServer is describe("WebRtcProviderSessionWatch")
-// (WebRtcProviderSessionWatchTest.ts:77-559, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionWatchTest.ts:77-559, matterjs-server at 9df552b).
 func TestSessionWatchParityMatterjsServer(t *testing.T) {
 	t.Run("reports a changed CurrentSessions at the batch end with this server's ids only", func(t *testing.T) {
 		f, w, _, _ := newWatchFixture()

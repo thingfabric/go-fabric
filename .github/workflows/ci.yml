@@ -323,16 +323,16 @@ jobs:
           git -C "$MATTERJS_DIR" sparse-checkout set examples packages support
           git -C "$MATTERJS_DIR" -c advice.detachedHead=false checkout -q "$PIN"
       # The second tree: a sentence naming matterjs-server is checked against
-      # it at its own `at <sha>` (controller/topology cites 0bd06f22). The same
-      # blob-filtered sparse clone, on the two packages cited; the sha is the
+      # it at its own `at <sha>` (controller/topology cites 9df552b). The same
+      # blob-filtered sparse clone, on the three packages cited; the sha is the
       # one the Go code names.
       - name: clone matterjs-server
         env:
           MATTERJS_SERVER_DIR: ${{ runner.temp }}/matterjs-server
         run: |
           git clone -q --filter=blob:none --no-checkout https://github.com/matter-js/matterjs-server.git "$MATTERJS_SERVER_DIR"
-          git -C "$MATTERJS_SERVER_DIR" sparse-checkout set packages/ws-controller packages/ws-client
-          git -C "$MATTERJS_SERVER_DIR" -c advice.detachedHead=false checkout -q 0bd06f22
+          git -C "$MATTERJS_SERVER_DIR" sparse-checkout set packages/ws-controller packages/ws-client packages/custom-clusters
+          git -C "$MATTERJS_SERVER_DIR" -c advice.detachedHead=false checkout -q 9df552b
       # The third tree: connectedhomeip at the
       # harness commit, the Makefile's CHIP_TEST_IMAGE_COMMIT, where every
       # chip citation is resolved and, with a line part, checked; its hard
@@ -380,6 +380,11 @@ jobs:
       # comparisons skip there.
       - name: pinned examples
         run: make pinned-examples-check MATTERJS_DIR="$RUNNER_TEMP/matter.js"
+      # parity/custom.json against the clusters and extensions the files of
+      # packages/custom-clusters declare at the matterjs-server pin; every
+      # other job sees no clone and the comparison skips there.
+      - name: custom clusters
+        run: make custom-clusters-check MATTERJS_SERVER_DIR="$RUNNER_TEMP/matterjs-server"
 
   chipdm:
     name: chip data model cross-check

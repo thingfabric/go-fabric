@@ -109,7 +109,8 @@ is the canonical construction order.
   [`device`](https://github.com/thingfabric/go-fabric/tree/main/device): generated from it — lookups, every cluster
   definition, every device type. Never hand-edited.
 - [`cluster/custom`](https://github.com/thingfabric/go-fabric/tree/main/cluster/custom): definitions of clusters outside
-  the Matter model, written by hand, one package per cluster. A host registers the one it uses;
+  the Matter model, one package per cluster, generated from matterjs-server's (one, `unittesting`, by hand), and what
+  vendors add to standard clusters. A host registers those it uses ([custom clusters](reference/custom-clusters.md));
   [`parity/custom.json`](https://github.com/thingfabric/go-fabric/blob/main/parity/custom.json) (`parity.CustomJSON`) is
   their snapshot, each cluster with its source.
 - [`cluster`](https://github.com/thingfabric/go-fabric/tree/main/cluster): the servers, hand-written where a cluster has

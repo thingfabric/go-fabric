@@ -1085,7 +1085,7 @@ controller/camera/camera_internal_test.go	17c7b78231ba	mirrors behaviour	matterj
 controller/camera/cameratest/cameratest.go	98a71198d484	mirrors behaviour	-	-	whole	-
 controller/camera/cameratest/reoffer_test.go	31703a6490dc	own	-	-	whole	-
 controller/camera/capabilities.go	9c84affe4a54	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
-controller/camera/client_io.go	804421b20d3c	own	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	whole	one typed function per command over a generic allocation
+controller/camera/client_io.go	ea6be8fe7151	own	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	whole	one typed function per command over a generic allocation
 controller/camera/commands_errors_parity_matterjsserver_test.go	a9e33862f383	ported test	matterjs-server	packages/ws-controller/test/CameraCommandsTest.ts	passages	-
 controller/camera/device_fabrictest_internal_test.go	15377f4af149	ported test	matterjs-server	packages/ws-controller/test/WebRtcProviderDeviceTest.ts	passages	-
 controller/camera/device_io.go	a2a7b0f3040d	mirrors behaviour	-	-	whole	-
@@ -2180,6 +2180,7 @@ script/devicegen/servers.go	84b78d17ab48	own	-	-	whole	-
 script/devicegen/snapshot.go	bf213471bec9	mirrors behaviour	matter.js	packages/model/src/logic/RequirementResolver.ts	whole	-
 script/docscheck/symbols_test.go	7afeb81c574c	own	-	-	whole	-
 script/fabricscopecheck/doc.go	ab55cd1b3f6e	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/FabricScopedDataHandler.ts	whole	-
+script/generate-custom-clusters.sh	cd5f686350dd	own	-	-	whole	-
 script/generate-level.sh	2ec3fae85499	own	-	-	whole	-
 script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-

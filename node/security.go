@@ -88,6 +88,9 @@ type caseIdentities struct {
 	// claims hands each resumption id to one resume at a time
 	// ([resumeClaims]).
 	claims resumeClaims
+	// recordTurns orders the writes of a peer's resumption record by its
+	// handshakes ([caseIdentities.persistAdmitted]).
+	recordTurns recordTurns
 	// testAfterStake, a test seam, runs in a responder's install right
 	// after its stake was taken; nil outside tests.
 	testAfterStake func()
@@ -405,20 +408,112 @@ func (c *caseIdentities) admitSessionAt(sessions *operational.Manager, fabricInd
 // admission once more after the store: an UpdateNOC whose identity load
 // and RemoveResumptionsByFabric both ran between the admit and the store
 // would leave a record made under the replaced NOC, which
-// [caseIdentities.dropIfReplaced] removes again.
+// [caseIdentities.dropIfReplaced] removes again. A record whose turn is older than
+// that of the peer's stored one is left out: the messages of two handshakes are
+// handled concurrently, and the later record is the one the peer resumes from. A
+// nil turn stores rec whatever the order.
 // matter.js deletes a fabric's records when it replaces the fabric
 // (packages/protocol/src/common/FailsafeContext.ts:171-174 at 2fc8945be);
 // the update's own sweep (node.fabricUpdated) closes the session. The
 // error is the store's.
-func (c *caseIdentities) persistAdmitted(ctx context.Context, gen uint64, rec store.ResumptionRecord) error {
+func (c *caseIdentities) persistAdmitted(ctx context.Context, gen uint64, turn *recordTurn, rec store.ResumptionRecord) error {
 	if c.resumptions == nil {
 		return nil
 	}
-	if err := c.resumptions.UpsertResumption(ctx, rec); err != nil {
+	return turn.take(func() error {
+		if err := c.resumptions.UpsertResumption(ctx, rec); err != nil {
+			return err
+		}
+		c.dropIfReplaced(ctx, gen, rec)
+		return nil
+	})
+}
+
+// recordTurns numbers the handshakes that will store a resumption record, and
+// remembers of a peer with such a handshake which of them stored last. The zero value
+// is ready. It holds the peers of handshakes in progress alone.
+type recordTurns struct {
+	mu    sync.Mutex
+	last  uint64
+	peers map[recordPeer]*peerTurns
+}
+
+// recordPeer names a resumption record in the store.
+type recordPeer struct {
+	fabricIndex datatype.FabricIndex
+	nodeID      datatype.NodeID
+}
+
+// peerTurns is one peer's part of [recordTurns].
+type peerTurns struct {
+	// open counts the turns not ended, under recordTurns.mu.
+	open int
+	// mu is held over a write; stored is the newest turn that wrote.
+	mu     sync.Mutex
+	stored uint64
+}
+
+// recordTurn is a handshake's place among those of its peer. The responder takes it at
+// the session's install: before the Success of a full handshake or the Sigma2_Resume
+// goes out, so before the peer can end the handshake and begin its next one. The
+// initiator takes it once its handshake ended, which orders its own handshakes; against
+// one the peer began with this node meanwhile the order is that of this node's
+// scheduling, not the peer's, and a mismatch costs one full CASE. A nil turn has no
+// place (BD-Matter-CASE-ResumptionRecordInHandshakeOrder).
+type recordTurn struct {
+	turns *recordTurns
+	key   recordPeer
+	peer  *peerTurns
+	seq   uint64
+}
+
+// begin gives a handshake of the peer its turn, which [recordTurn.end] gives back.
+func (r *recordTurns) begin(fabricIndex datatype.FabricIndex, nodeID datatype.NodeID) *recordTurn {
+	key := recordPeer{fabricIndex: fabricIndex, nodeID: nodeID}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	p := r.peers[key]
+	if p == nil {
+		if r.peers == nil {
+			r.peers = map[recordPeer]*peerTurns{}
+		}
+		p = &peerTurns{}
+		r.peers[key] = p
+	}
+	p.open++
+	r.last++
+	return &recordTurn{turns: r, key: key, peer: p, seq: r.last}
+}
+
+// take runs write unless a later handshake of the peer has written; one whose write
+// failed has not.
+func (t *recordTurn) take(write func() error) error {
+	if t == nil {
+		return write()
+	}
+	t.peer.mu.Lock()
+	defer t.peer.mu.Unlock()
+	if t.seq < t.peer.stored {
+		return nil
+	}
+	if err := write(); err != nil {
 		return err
 	}
-	c.dropIfReplaced(ctx, gen, rec)
+	t.peer.stored = t.seq
 	return nil
+}
+
+// end gives the turn back. It is called once per turn.
+func (t *recordTurn) end() {
+	if t == nil {
+		return
+	}
+	t.turns.mu.Lock()
+	defer t.turns.mu.Unlock()
+	t.peer.open--
+	if t.peer.open == 0 {
+		delete(t.turns.peers, t.key)
+	}
 }
 
 // dropIfReplaced removes rec from the store when its handshake's identity
@@ -798,6 +893,8 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 			CompressedFabricID:  fabric.identity.CompressedFabricID,
 			KnownPeerParameters: recordParams,
 			OnEstablished: func(ctx context.Context, res sigma.InitiatorResult, known *sessionparams.Parameters) error {
+				turn := ids.recordTurns.begin(fabricIndex, res.PeerNodeID)
+				defer turn.end()
 				entry, err := ids.admitSessionAt(sessions, fabricIndex, gen, func() (*operational.Entry, error) {
 					// The install takes the stake, not the bare id: a stake an
 					// allocation at a full table took over installs nothing
@@ -829,7 +926,7 @@ func caseInitiatorProvider(st store.Resumption, sessions *operational.Manager, i
 					FabricIndex: fabricIndex, PeerNodeID: res.PeerNodeID, ResumptionID: res.ResumptionID,
 					SharedSecret: res.SharedSecret, PeerCATs: res.PeerCATs,
 				}, initiatorRecordParameters(res, recordParams, known))
-				if err := ids.persistAdmitted(ctx, gen, rec); err != nil {
+				if err := ids.persistAdmitted(ctx, gen, turn, rec); err != nil {
 					logger.DebugContext(ctx, "case.initiator.resumption_persist", slog.Any("err", err))
 				}
 				return nil
@@ -1187,6 +1284,7 @@ func buildCaseAdapter(life context.Context, sessions *operational.Manager, ids *
 				SharedSecret: secret, PeerCATs: peerCATs,
 			}, params)
 			pending.hasRec = true
+			pending.turn = ids.recordTurns.begin(fabricIndex, peerNodeID)
 		}
 		establishing.put(pending)
 		// Installed, not yet established: the bridge's report of the
@@ -1261,13 +1359,15 @@ type caseEstablishment struct {
 
 // pendingCASE is a session installed establishing with what its
 // establishment saves: the resumption record built at the install (hasRec),
-// the identity load gen the handshake answered under, and the resumption
-// id a resume presented, claimed until the record is replaced or the
-// resume ends without a session ([resumeClaims]).
+// its turn among the peer's records, the identity load gen the handshake
+// answered under, and the resumption id a resume presented, claimed until
+// the record is replaced or the resume ends without a session
+// ([resumeClaims]).
 type pendingCASE struct {
 	entry     *operational.Entry
 	rec       store.ResumptionRecord
 	hasRec    bool
+	turn      *recordTurn
 	gen       uint64
 	presented []byte
 }
@@ -1276,6 +1376,7 @@ type pendingCASE struct {
 // copy of the shared secret is cleared.
 func (p *pendingCASE) discard(claims *resumeClaims) {
 	claims.release(p.presented)
+	p.turn.end()
 	clear(p.rec.SharedSecret)
 }
 
@@ -1307,8 +1408,10 @@ func newCaseEstablishment(ctx context.Context, sessions *operational.Manager, id
 // from a copy (SessionManager.ts:976-986) and never saves for it. One
 // instant differs: the bridge completes a full handshake at the Success's
 // first transmission, so the record is saved then, where matter.js saves
-// it once the send's acknowledgement wait ended; the outcome is the same in
-// every branch.
+// it once the send's acknowledgement wait ended; for one handshake the
+// outcome is the same in every branch. Of two handshakes of one peer the
+// later one's record stays here, where matter.js keeps the one saved last
+// (BD-Matter-CASE-ResumptionRecordInHandshakeOrder).
 func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed bool) bool {
 	p := s.take(sessionID)
 	if p == nil {
@@ -1324,6 +1427,9 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 		p.discard(&s.ids.claims)
 		return false
 	}
+	// Deferred, so that a logger or an OnSessionOpened of the host's that panics
+	// leaves the record saved and neither the turn nor the presented id taken.
+	defer s.save(p)
 	// Logged as the session is established — the state the pickers, the
 	// per-peer cap and OnSessionOpened see — not as it was installed:
 	// one meaning of "established" for state and log.
@@ -1340,21 +1446,22 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 	if s.onOpened != nil {
 		s.onOpened(entry.SessionID())
 	}
-	s.save(p)
 	return true
 }
 
 // save stores p's record, its session established, and gives back the id
-// its resume presented — the record holding it is replaced. A record the
-// store refuses leaves the presented record in place, its id claimed, so
-// it resumes nothing more; the session stays established (matter.js
+// its resume presented — the record holding it is replaced, by this one or
+// a later handshake's. A record the store refuses leaves the presented
+// record in place, its id claimed, so it resumes nothing more; the session
+// stays established (matter.js
 // CaseServer.ts:66-97 at 2fc8945be logs a failing save).
 func (s *caseEstablishment) save(p *pendingCASE) {
+	defer p.turn.end()
 	if s.ids.testBeforeRecord != nil {
 		s.ids.testBeforeRecord()
 	}
 	if p.hasRec {
-		if err := s.ids.persistAdmitted(s.ctx, p.gen, p.rec); err != nil {
+		if err := s.ids.persistAdmitted(s.ctx, p.gen, p.turn, p.rec); err != nil {
 			if s.logger != nil {
 				s.logger.Warn("case.resumption.persist_failed", slog.Any("err", err))
 			}

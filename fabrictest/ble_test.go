@@ -60,7 +60,7 @@ func TestDeviceBLE(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, code, controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 			BLE: bletest.NewCentral(p), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		})

@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/netip"
 	"slices"
 	"strings"
@@ -373,20 +374,39 @@ func maxProbedInterfaces() int {
 // every interface its platform lists
 // (src/app/clusters/general-diagnostics-server/GeneralDiagnosticsCluster.cpp:437-446
 // at 043d5633), so a device with more than the bound is not left out for
-// it. An entry is decoded by the generated NetworkInterface, which holds
-// its address lists to their bounds (8 IPv6, 4 IPv4, each of its exact
-// length; connectedhomeip sizes them the same,
-// src/include/platform/DiagnosticDataProvider.h:42-43): a value with an
-// entry past them does not decode and is left out as a whole.
+// it. The address lists of an entry are held to their bounds here
+// (withinAddressBounds), as the decoder does not hold a device's value to
+// them ([spec.Received]): a value with an entry past them is left out as a
+// whole.
 func (r *deviceNetworkReport) addInterfaceList(n spec.Node, proven netip.Addr) {
-	if ifaces, err := spec.DecodeList(spec.DecodeStruct[gendiag.NetworkInterface])(n); err == nil {
-		r.addInterfaces(ifaces, proven)
+	ifaces, err := spec.DecodeList(spec.DecodeStruct[gendiag.NetworkInterface])(n)
+	if err != nil || slices.ContainsFunc(ifaces, func(i gendiag.NetworkInterface) bool { return !withinAddressBounds(i) }) {
+		return
 	}
+	r.addInterfaces(ifaces, proven)
+}
+
+// The bounds of an interface's address lists in the generated NetworkInterface,
+// which connectedhomeip sizes the same, the length of an address included
+// (src/include/platform/DiagnosticDataProvider.h:40-43 at 043d5633).
+const (
+	maxInterfaceIPv4 = 4
+	maxInterfaceIPv6 = 8
+)
+
+// withinAddressBounds reports whether i lists no more addresses than an
+// interface has, each of its family's length. The number of addresses the probe
+// logs and hands to the connection rests on it (addInterfaces).
+func withinAddressBounds(i gendiag.NetworkInterface) bool {
+	hold := func(list [][]byte, most, size int) bool {
+		return len(list) <= most && !slices.ContainsFunc(list, func(a []byte) bool { return len(a) != size })
+	}
+	return hold(i.IPv4Addresses, maxInterfaceIPv4, net.IPv4len) && hold(i.IPv6Addresses, maxInterfaceIPv6, net.IPv6len)
 }
 
 // addInterfaces takes the addresses of at most maxProbedInterfaces
 // operational interfaces, each address once, the routable ones marked.
-// With the generated entry's own bounds that is at most
+// With the bounds of an entry (withinAddressBounds) that is at most
 // peer.MaxHintedAddresses addresses per report: the report is the
 // device's statement, and what the probe takes from it is logged, named
 // in the step's failure and attempted.

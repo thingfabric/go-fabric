@@ -96,7 +96,7 @@ func TestNewKeepsTheFabric(t *testing.T) {
 // TestBorderRouterRegistry: the controller keeps a border-router registry
 // on its DNS-SD cache by default, as matterjs-server's controller creates
 // one (BorderRouterRegistry, MatterController.ts:315 of matterjs-server at
-// 0bd06f22), and none when the configuration disables it; Close closes it.
+// 9df552b), and none when the configuration disables it; Close closes it.
 func TestBorderRouterRegistry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -144,12 +144,12 @@ func TestPairErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close(context.Background()) }()
-	if _, err := c.Pair(context.Background(), "not a code", controller.PairOptions{}); err == nil || errors.Is(err, controller.ErrNoDevice) {
+	if _, err := c.Pair(context.Background(), controller.ByCode("not a code"), controller.PairOptions{}); err == nil || errors.Is(err, controller.ErrNoDevice) {
 		t.Errorf("malformed code: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if _, err := c.Pair(ctx, "34970112332", controller.PairOptions{}); !errors.Is(err, controller.ErrNoDevice) {
+	if _, err := c.Pair(ctx, controller.ByCode("34970112332"), controller.PairOptions{}); !errors.Is(err, controller.ErrNoDevice) {
 		t.Errorf("silent network: %v, want ErrNoDevice", err)
 	}
 }

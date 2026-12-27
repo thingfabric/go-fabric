@@ -112,7 +112,7 @@ type EndCause string
 
 // The causes, spelled as matterjs-server's camera_session_ended spells
 // them (packages/ws-client/src/models/model.ts:816-836 of matterjs-server
-// at 0bd06f2).
+// at 9df552b).
 const (
 	// EndPeer: the camera sent End; SessionEnd.Reason is its reason.
 	EndPeer EndCause = EndCause(endPeer)
@@ -193,7 +193,7 @@ type SessionEnd struct {
 // routes each camera signal to its [Session], and ends the sessions a
 // camera holds for this controller that nothing here does. It is safe for
 // concurrent use; [Service.Close] ends it. Mirrors matterjs-server's
-// camera stream management at 0bd06f2 (packages/ws-controller/src/camera,
+// camera stream management at 9df552b (packages/ws-controller/src/camera,
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts).
 type Service struct {
 	ctrl *controller.Controller
@@ -295,9 +295,9 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 
 // streamEvicted tells the observer of an eviction, and sessionVanished takes a
 // session a report dropped out of the requestor's table. Mirrors
-// matterjs-server at 0bd06f2:
+// matterjs-server at 9df552b:
 // packages/ws-controller/src/server/WebSocketControllerHandler.ts:743 for the
-// first, packages/ws-controller/src/controller/MatterController.ts:581-585 for
+// first, packages/ws-controller/src/controller/MatterController.ts:588-592 for
 // the second.
 func (s *Service) streamEvicted(e StreamEvicted) {
 	if s.cfg.Observer.StreamEvicted != nil {
@@ -428,7 +428,7 @@ func targetOf(node *client.Node, endpoint datatype.EndpointNumber) (target, erro
 
 // Capabilities reads what the camera endpoint states and holds; after
 // Close it is [ErrClosed]. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:969-1034 at 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:985-1050 at 9df552b.
 func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber) (*Capabilities, error) {
 	if s.isClosed() {
 		return nil, ErrClosed
@@ -444,8 +444,8 @@ func (s *Service) Capabilities(ctx context.Context, node *client.Node, endpoint 
 // a stream the camera still references is [ErrStreamInUse] (an
 // [*InUseError]). After Close it is [ErrClosed] and sends nothing.
 // Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2702-2736 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2745-2779 at
+// 9df552b.
 func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, kind StreamKind, id uint16) error {
 	if s.isClosed() {
 		return ErrClosed
@@ -468,7 +468,7 @@ func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint
 // none: the zero Owner); the end is announced to the session's owner naming it. After
 // Close, which ended the service's sessions, it is [ErrClosed] and sends
 // nothing. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2242-2265 at 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2285-2308 at 9df552b.
 func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, id uint16, requestedBy Owner) (bool, error) {
 	if s.isClosed() {
 		return false, ErrClosed
@@ -486,8 +486,8 @@ func (s *Service) StopSession(ctx context.Context, node *client.Node, endpoint d
 // of the owner, or the camera held none; false, without a search, for the
 // zero Owner, which holds no key ([SessionRef]). After Close, which ended the
 // service's sessions, it is [ErrClosed] and sends nothing. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2213-2230 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2256-2273 at
+// 9df552b.
 func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint datatype.EndpointNumber, ref SessionRef) (bool, error) {
 	if s.isClosed() {
 		return false, ErrClosed
@@ -507,9 +507,9 @@ func (s *Service) StopByKey(ctx context.Context, node *client.Node, endpoint dat
 // ReferenceCount. After Close it stays callable — the one camera-acting
 // method that does: Close claimed every session, so it finds none, or
 // retries the EndSession of one whose end failed at Close. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2327-2330 at
-// 0bd06f2. The zero Owner ends nothing: matterjs-server starts no session
-// without a connection (StartStreamArgs.connectionId, :540), so that case
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2370-2373 at
+// 9df552b. The zero Owner ends nothing: matterjs-server starts no session
+// without a connection (StartStreamArgs.connectionId, :556), so that case
 // is this module's, and a session started without an owner is no one's
 // to release — it ends by its id or Close. The EndSessions that
 // failed, and the cleanup budget's end when sessions were still ending,
@@ -655,8 +655,8 @@ type imageReader interface {
 }
 
 // serviceWatch is the watch's view of the service. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:92-117
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:109-127
+// at 9df552b.
 type serviceWatch struct{ s *Service }
 
 func (w serviceWatch) localNodeID() datatype.NodeID { return w.s.localNodeID() }
@@ -678,8 +678,8 @@ func (w serviceWatch) requestorSessionIDs(t target) map[uint16]bool {
 
 // endSession ends a leftover with UnknownReason: no reason states "this
 // controller lost its record". Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:107-113
-// at 0bd06f2.
+// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:119-125
+// at 9df552b.
 func (w serviceWatch) endSession(ctx context.Context, k sessionKey) error {
 	return w.s.ps.nodes.sendEndSession(ctx, k, endReasonUnknown)
 }
@@ -692,8 +692,8 @@ func (w serviceWatch) reported(t target, present map[uint16]bool, restarted bool
 // route's entries (providerSessions.reconcileUntracked). restarted picks the
 // cause of what ends by it: camera_restarted or camera_dropped.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2283-2296
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2326-2339
+// at 9df552b.
 func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 	cause := endCameraDropped
 	if restarted {
@@ -708,8 +708,8 @@ func (s *Service) reconcile(t target, present map[uint16]bool, restarted bool) {
 // then the watch reports and sweeps. The first value seen of an endpoint is
 // this module's baseline and no change; matterjs-server forwards every update of
 // a peer once it is reporting
-// (packages/ws-controller/src/controller/PeerChangeBus.ts:57-63,
-// PeerChangeBus.ts:113-122, PeerChangeBus.ts:172-174 at 0bd06f2).
+// (packages/ws-controller/src/controller/PeerChangeBus.ts:84-90,
+// PeerChangeBus.ts:132-141, PeerChangeBus.ts:191-193 at 9df552b).
 // BD-matterjs-server-Camera-SessionWatch.
 func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 	for _, ep := range s.image.providerEndpoints(nodeID) {
@@ -731,7 +731,7 @@ func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 
 // validateStreamID refuses a stream id outside its kind's range. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraCommands.ts:62-65
-// at 0bd06f2. The refusal names the field of the deallocate command whose
+// at 9df552b. The refusal names the field of the deallocate command whose
 // range it is (VideoStreamId, AudioStreamId, SnapshotStreamId), as the
 // module's other field checks name the Matter field, not a wire key of
 // matterjs-server's.
@@ -752,7 +752,7 @@ func validateStreamID(kind StreamKind, id uint16) error {
 
 // usageAllowed reports whether a session may ask for the usage: Internal is
 // device-only. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:441-445 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts:441-445 at 9df552b.
 func usageAllowed(u csdef.StreamUsageEnum) bool {
 	return u == csdef.StreamUsageRecording || u == csdef.StreamUsageAnalysis || u == csdef.StreamUsageLiveView
 }

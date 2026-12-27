@@ -195,6 +195,12 @@ func decodeValue(b []byte) (spec.Node, error) {
 	return spec.ReadElement(tlv.NewDecoder(b))
 }
 
+// decodeReported reads a stored value of the image. It is what the node once
+// reported, so it is read as a report's value is ([spec.InReport]).
+func decodeReported(b []byte) (spec.Node, error) {
+	return spec.InReport.ReadElement(tlv.NewDecoder(b))
+}
+
 // persister writes a node's caches to its store — the node's half of
 // matter.js ClientCacheBuffer (storage/client/ClientCacheBuffer.ts:21-174)
 // and LocalWriter: with an interval, dirty caches are written by one timer

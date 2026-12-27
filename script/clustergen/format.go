@@ -41,7 +41,7 @@ func formatGo(src []byte, extra ...string) ([]byte, error) {
 		}
 		return true
 	})
-	paths := make([]string, 0, 3+len(extra))
+	paths := make([]string, 0, len(extra))
 	paths = append(paths, autoImports["contract"], autoImports["datatype"], autoImports["schema"])
 	paths = append(paths, extra...)
 	added := false

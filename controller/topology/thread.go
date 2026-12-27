@@ -14,14 +14,14 @@ import (
 
 // threadMaps resolve a neighbour-table entry to a commissioned node: by
 // extended address, and by RLOC16 as the fallback — matterjs-server's
-// buildExtAddrMap and buildRloc16Map at 0bd06f22
+// buildExtAddrMap and buildRloc16Map at 9df552b
 // (topology-utils.ts:385-398, :405-418). A node without a known extended
 // address or RLOC16 is absent from that map.
 //
 // An extended address is global; an RLOC16 is unique only within one
 // Thread network, so its claim is keyed by the claimant's extended PAN id
 // and looked up with the observer's — matterjs-server's own pattern for
-// its diagnostics path (buildMatterRloc16ByXp, topology-utils.ts:442-451 at 0bd06f22);
+// its diagnostics path (buildMatterRloc16ByXp, topology-utils.ts:442-451 at 9df552b);
 // a node without an extended PAN id keeps a claim across networks. Two
 // nodes that claim one extended address, or one RLOC16 within one network,
 // resolve to neither: both are self-reported diagnostics and nothing tells
@@ -154,7 +154,7 @@ type external struct {
 
 // unknowns are the neighbours no commissioned node matches, one per
 // extended address in the order first seen — matterjs-server's
-// findUnknownDevices at 0bd06f22 (topology-utils.ts:539-633): a neighbour
+// findUnknownDevices at 9df552b (topology-utils.ts:539-633): a neighbour
 // the registry knows is its border router, id br_<EXTADDR> (:603-615);
 // any other is unknown_<EXTADDR>, named by the registry's network for its
 // extended PAN id (:592-600, :616-629); a neighbour seen rx-on-when-idle
@@ -205,7 +205,7 @@ type pair struct {
 // pairs folds every neighbour entry into pairs, in the order first seen:
 // the target by extended address, by a non-zero RLOC16, else the
 // external; no self-links; per direction the first entry wins —
-// matterjs-server's buildThreadEdgePairs at 0bd06f22
+// matterjs-server's buildThreadEdgePairs at 9df552b
 // (topology-utils.ts:843-908, the pair key makePairKey at :816-818) without
 // the route-table supplement. A direction's RSSI is the entry's average,
 // else its last.
@@ -265,7 +265,7 @@ func neighbourRSSI(nb *threaddiagdef.NeighborTableStruct) *int8 {
 
 // connectionOf folds a pair into one connection: dropped when no
 // direction was observed alive, its strength the strongest direction —
-// matterjs-server's mapThreadPair and strongestLevel at 0bd06f22
+// matterjs-server's mapThreadPair and strongestLevel at 9df552b
 // (NetworkTopologyService.ts:486-501, :509-511).
 func connectionOf(p *pair) (Connection, bool) {
 	best := StrengthNone

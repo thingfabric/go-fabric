@@ -26,8 +26,8 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/WebRtcProviderSessionsTest.ts:159-464 at
-// 0bd06f2, ported by meaning onto the service's session layer, its watch
+// packages/ws-controller/test/WebRtcProviderSessionsTest.ts:166-484 at
+// 9df552b, ported by meaning onto the service's session layer, its watch
 // and its signal routing: attributeChanged is a changed CurrentSessions in
 // the image at the batch end, eventTriggered the StartUp filter of the
 // reports, an answer event a requestor signal routed through the service.
@@ -49,8 +49,8 @@ const (
 	psNarrowed = "v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=sendonly\r\n"
 )
 
-// psFixture is the fixture of WebRtcProviderSessionsTest.ts:61-131,
-// matterjs-server at 0bd06f2: a camera's CurrentSessions per endpoint, the
+// psFixture is the fixture of WebRtcProviderSessionsTest.ts:61-138,
+// matterjs-server at 9df552b: a camera's CurrentSessions per endpoint, the
 // requestor's table, every invoke and time push, the reports, and the
 // signals the service routes.
 type psFixture struct {
@@ -198,6 +198,11 @@ func (f *psFixture) remove(_ context.Context, k wrdef.SessionKey) {
 	f.requestor = slices.DeleteFunc(f.requestor, func(o wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(o) == k })
 }
 
+// holdUnknown holds nothing: the fixture's camera signals no session.
+func (*psFixture) holdUnknown(datatype.FabricIndex, datatype.NodeID) (release func()) {
+	return func() {}
+}
+
 func (f *psFixture) setCamera(ep datatype.EndpointNumber, s []sessionPeer) {
 	f.mu.Lock()
 	f.camera[uint16(ep)] = s
@@ -217,7 +222,7 @@ func (f *psFixture) reportsNow() []string {
 }
 
 // trackedSession is the fixture's trackedSession
-// (WebRtcProviderSessionsTest.ts:48-59, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionsTest.ts:48-59, matterjs-server at 9df552b).
 func trackedSession(edit func(*wrdef.WebRTCSessionStruct)) wrdef.WebRTCSessionStruct {
 	s := wrdef.WebRTCSessionStruct{Id: 9, PeerNodeId: datatype.NodeID(psCamera), PeerEndpointId: datatype.EndpointNumber(psEndpoint), StreamUsage: 3, VideoStreams: &[]uint16{1}, FabricIndex: datatype.FabricIndex(psFabric)}
 	if edit != nil {
@@ -256,8 +261,8 @@ func newPSFixture() *psFixture {
 }
 
 // pastFirstBatch runs one batch end and forgets its reports, so a case sees
-// only what follows (WebRtcProviderSessionsTest.ts:134-137, matterjs-server
-// at 0bd06f2).
+// only what follows (WebRtcProviderSessionsTest.ts:141-144, matterjs-server
+// at 9df552b).
 func (f *psFixture) pastFirstBatch() {
 	f.batch()
 	f.mu.Lock()
@@ -272,8 +277,8 @@ func (f *psFixture) batch() {
 }
 
 // answerSDP routes the camera's Answer for the session and returns the
-// SDP the service passed on (WebRtcProviderSessionsTest.ts:149-153,
-// matterjs-server at 0bd06f2).
+// SDP the service passed on (WebRtcProviderSessionsTest.ts:156-160,
+// matterjs-server at 9df552b).
 func (f *psFixture) answerSDP(s wrdef.WebRTCSessionStruct) string {
 	f.svc.onSignal(context.Background(), controller.CameraSignal{Kind: controller.CameraSignalAnswer, Session: s, SDP: psAnswer})
 	f.mu.Lock()
@@ -296,8 +301,8 @@ func (f *psFixture) establish(t *testing.T, ep datatype.EndpointNumber, req spec
 }
 
 // TestProviderSessionsWatchParityMatterjsServer is describe("CurrentSessions
-// watch") (WebRtcProviderSessionsTest.ts:160-294, matterjs-server at
-// 0bd06f2).
+// watch") (WebRtcProviderSessionsTest.ts:167-301, matterjs-server at
+// 9df552b).
 func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 	t.Run("reports a CurrentSessions change at the end of the report batch", func(t *testing.T) {
 		f := newPSFixture()
@@ -440,7 +445,7 @@ func TestProviderSessionsWatchParityMatterjsServer(t *testing.T) {
 }
 
 // TestProviderSessionsEstablishParityMatterjsServer is describe("establish")
-// (WebRtcProviderSessionsTest.ts:296-383, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionsTest.ts:303-403, matterjs-server at 9df552b).
 func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 	t.Run("stores the session with the requestor and sends the requestor endpoint as originating endpoint", func(t *testing.T) {
 		f := newPSFixture()
@@ -556,8 +561,8 @@ func TestProviderSessionsEstablishParityMatterjsServer(t *testing.T) {
 }
 
 // TestProviderSessionsClockParityMatterjsServer is describe("clock for a TLS
-// ICE server") (WebRtcProviderSessionsTest.ts:385-445, matterjs-server at
-// 0bd06f2).
+// ICE server") (WebRtcProviderSessionsTest.ts:405-465, matterjs-server at
+// 9df552b).
 func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 	turns := &[]wpdef.ICEServerStruct{{Urls: []string{"turns:turn.example.org"}}}
 	refuseFirst := func(f *psFixture) {
@@ -615,7 +620,7 @@ func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("hands the camera's second INVALID_IN_STATE refusal to the caller", func(t *testing.T) {
-		// WebRtcProviderDeviceTest.ts:340-349, matterjs-server at 0bd06f2.
+		// WebRtcProviderDeviceTest.ts:414-423, matterjs-server at 9df552b.
 		f := newPSFixture()
 		f.respond = func(string) (any, error) { return nil, statusErr(contract.StatusInvalidInState) }
 		_, err := f.establish(t, datatype.EndpointNumber(psEndpoint), psOfferRequest(func(r *wpdef.ProvideOfferRequest) { r.IceServers = turns }))
@@ -640,7 +645,7 @@ func TestProviderSessionsClockParityMatterjsServer(t *testing.T) {
 }
 
 // TestProviderSessionsAbandonParityMatterjsServer is describe("abandon")
-// (WebRtcProviderSessionsTest.ts:447-463, matterjs-server at 0bd06f2).
+// (WebRtcProviderSessionsTest.ts:467-483, matterjs-server at 9df552b).
 func TestProviderSessionsAbandonParityMatterjsServer(t *testing.T) {
 	t.Run("stops tracking the session and ends it at the next batch end if the camera still lists it", func(t *testing.T) {
 		f := newPSFixture()

@@ -20,7 +20,7 @@ import (
 )
 
 // The fixtures of matterjs-server's NetworkTopologyServiceTest.ts at
-// 0bd06f22 (packages/ws-controller/test/NetworkTopologyServiceTest.ts:26-36).
+// 9df552b (packages/ws-controller/test/NetworkTopologyServiceTest.ts:26-36).
 const (
 	extPan   = uint64(0x1122334455667788)
 	node1Ext = uint64(0xAABBCCDDEEFF0001)
@@ -35,7 +35,7 @@ const (
 var bssidBytes = []byte{0x11, 0x22, 0x33, 0x44, 0x55, 0x66}
 
 // makeBr is the test's makeBr (NetworkTopologyServiceTest.ts:93-106,
-// matterjs-server at 0bd06f22), the registry entry of the border router
+// matterjs-server at 9df552b), the registry entry of the border router
 // node 1 neighbours.
 func makeBr() brdiscovery.Entry {
 	return brdiscovery.Entry{
@@ -55,7 +55,7 @@ func be8(v uint64) []byte {
 }
 
 // neighbour is one NeighborTable entry (the test's neighbor,
-// NetworkTopologyServiceTest.ts:39-47, matterjs-server at 0bd06f22); rssi nil
+// NetworkTopologyServiceTest.ts:39-47, matterjs-server at 9df552b); rssi nil
 // is null.
 func neighbour(ext uint64, rloc uint16, lqi uint8, rssi *int8, rxOn bool) threaddiagdef.NeighborTableStruct {
 	n := threaddiagdef.NeighborTableStruct{ExtAddress: ext, Rloc16: rloc, Lqi: lqi, RxOnWhenIdle: rxOn, LastRssi: spec.Nullable[int8]{Null: true}}
@@ -68,7 +68,7 @@ func neighbour(ext uint64, rloc uint16, lqi uint8, rssi *int8, rxOn bool) thread
 }
 
 // threadOpts is the test's ThreadNodeOpts
-// (NetworkTopologyServiceTest.ts:49-57, matterjs-server at 0bd06f22).
+// (NetworkTopologyServiceTest.ts:49-57, matterjs-server at 9df552b).
 type threadOpts struct {
 	role        *threaddiagdef.RoutingRoleEnum
 	rloc16      *uint16
@@ -80,7 +80,7 @@ type threadOpts struct {
 }
 
 // mkThread is the test's mkThread (NetworkTopologyServiceTest.ts:59-70,
-// matterjs-server at 0bd06f22): the Thread feature and the extended PAN id
+// matterjs-server at 9df552b): the Thread feature and the extended PAN id
 // always, the rest when given.
 func mkThread(id uint64, o threadOpts) Image {
 	img := Image{NodeID: datatype.NodeID(id), Available: !o.offline, IsBridge: o.bridge, NetworkFeatures: netcommdef.FeatureThreadNetworkInterface}
@@ -94,7 +94,7 @@ func mkThread(id uint64, o threadOpts) Image {
 }
 
 // mkWifi is the test's mkWifi (NetworkTopologyServiceTest.ts:72-87,
-// matterjs-server at 0bd06f22): SSID "MyWiFi" unless noSSID, the BSSID
+// matterjs-server at 9df552b): SSID "MyWiFi" unless noSSID, the BSSID
 // 11:22:33:44:55:66, the RSSI given (nil is null).
 func mkWifi(id uint64, rssi *int8, noSSID bool) Image {
 	img := Image{NodeID: datatype.NodeID(id), Available: true, NetworkFeatures: netcommdef.FeatureWiFiNetworkInterface}
@@ -109,7 +109,7 @@ func mkWifi(id uint64, rssi *int8, noSSID bool) Image {
 func role(r threaddiagdef.RoutingRoleEnum) *threaddiagdef.RoutingRoleEnum { return &r }
 
 // fullMesh is the test's fullMeshHarness
-// (NetworkTopologyServiceTest.ts:215-233, matterjs-server at 0bd06f22): a
+// (NetworkTopologyServiceTest.ts:215-233, matterjs-server at 9df552b): a
 // leader and a router that see each other (node 2 matched by RLOC16), the
 // leader's border-router neighbour, a Wi-Fi station.
 func fullMesh() []Image {
@@ -146,7 +146,7 @@ func connection(t Topology, source, target string) (Connection, bool) {
 
 // TestBuildSyntheticMesh ports "maps a synthetic mesh to matter /
 // border_router / wifi_ap wire nodes" (NetworkTopologyServiceTest.ts:235-282,
-// matterjs-server at 0bd06f22): the neighbour the registry knows is its
+// matterjs-server at 9df552b): the neighbour the registry knows is its
 // border_router node, its host name stripped to a label, and node 1's
 // network name is the registry's for its extended PAN id.
 func TestBuildSyntheticMesh(t *testing.T) {
@@ -185,7 +185,7 @@ func TestBuildSyntheticMesh(t *testing.T) {
 // TestBuildThreadPair ports "folds both directions of a Thread link and
 // summarises the strongest" and "links a Matter node to the external
 // Border Router it neighbours" (NetworkTopologyServiceTest.ts:347-368,
-// matterjs-server at 0bd06f22).
+// matterjs-server at 9df552b).
 func TestBuildThreadPair(t *testing.T) {
 	topo := Build(fullMesh(), []brdiscovery.Entry{makeBr()}, at)
 	link, ok := connection(topo, "1", "2")
@@ -210,7 +210,7 @@ func TestBuildThreadPair(t *testing.T) {
 // when the device reports no NetworkCommissioning network" and "names the
 // AP from a later station when the first one reports no network"
 // (NetworkTopologyServiceTest.ts:284-311, :370-388, matterjs-server at
-// 0bd06f22).
+// 9df552b).
 func TestBuildWiFiStar(t *testing.T) {
 	topo := Build(fullMesh(), nil, at)
 	c, ok := connection(topo, "5", apID)
@@ -243,7 +243,7 @@ func TestBuildWiFiStar(t *testing.T) {
 // TestBuildExternals ports "classifies an unmatched neighbour as
 // thread_unknown when no BR matches" and "drops an external whose only
 // neighbour record is a dead link" (NetworkTopologyServiceTest.ts:390-416,
-// matterjs-server at 0bd06f22) and findUnknownDevices' "classifies an
+// matterjs-server at 9df552b) and findUnknownDevices' "classifies an
 // unmatched neighbor as an unknown device" (TopologyUtilsTest.ts:238-246):
 // plus one neighbour two nodes see, which is one external with the first
 // observer's extended PAN id, a router if either saw it rx-on-when-idle,
@@ -288,7 +288,7 @@ func TestBuildExternals(t *testing.T) {
 // TestBuildNodeFlags ports "prefers the node's own Thread network name",
 // "marks an offline node unavailable and passes the bridge flag through"
 // and "emits an unlinked node for an ethernet device"
-// (NetworkTopologyServiceTest.ts:418-444, matterjs-server at 0bd06f22),
+// (NetworkTopologyServiceTest.ts:418-444, matterjs-server at 9df552b),
 // and a node without the clusters, whose network is unknown.
 func TestBuildNodeFlags(t *testing.T) {
 	m := byID(Build([]Image{mkThread(1, threadOpts{networkName: ptr("OwnNet")})}, nil, at))
@@ -353,7 +353,7 @@ func TestBuildLikeTheServerPort(t *testing.T) {
 
 // TestNetworkTypeAndThresholds ports getNetworkType and
 // getSignalLevelFromLqi (TopologyUtilsTest.ts:48-75, matterjs-server at
-// 0bd06f22) and pins rssiToStrength's -70/-85 boundaries
+// 9df552b) and pins rssiToStrength's -70/-85 boundaries
 // (NetworkTopologyService.ts:517-522) and mapThreadRole
 // (NetworkTopologyService.ts:435-452).
 func TestNetworkTypeAndThresholds(t *testing.T) {
@@ -393,11 +393,11 @@ func TestNetworkTypeAndThresholds(t *testing.T) {
 // TestThreadMatching ports buildExtAddrMap / buildRloc16Map and
 // buildThreadEdgePairs' "merges the two directions" and "does not create
 // self-edges" (TopologyUtilsTest.ts:179-227, matterjs-server at
-// 0bd06f22), and the extended address getThreadExtendedAddress reads
+// 9df552b), and the extended address getThreadExtendedAddress reads
 // (topology-utils.ts:197-222): the Thread interface before the first, the
 // last eight bytes of a longer hardware address, 0 for none. Not ported:
 // "prefers the neighbor-table entry over the route-table entry per
-// direction" (TopologyUtilsTest.ts:204-219, matterjs-server at 0bd06f22);
+// direction" (TopologyUtilsTest.ts:204-219, matterjs-server at 9df552b);
 // the build reads no route table.
 func TestThreadMatching(t *testing.T) {
 	one := mkThread(1, threadOpts{rloc16: ptr[uint16](1024), ext: 0xAABBCCDDEEFF0011})
@@ -446,7 +446,7 @@ func TestThreadMatching(t *testing.T) {
 }
 
 // TestWiFiFields ports getWiFiDiagnostics' BSSID and getWiFiSsid
-// (TopologyUtilsTest.ts:578-656, matterjs-server at 0bd06f22): the
+// (TopologyUtilsTest.ts:578-656, matterjs-server at 9df552b): the
 // connected network's id when it is 1 to 32 bytes of UTF-8 without
 // control characters. The two binary cases are connected here: there the
 // list's entry is not marked connected, which alone makes the result null.
@@ -484,7 +484,7 @@ func TestWiFiFields(t *testing.T) {
 // no mDNS hostname", "omits host_name when the mDNS hostname strips to
 // nothing" and "prefers the node's own Thread network name over the Border
 // Router registry" (NetworkTopologyServiceTest.ts:313-345, :418-423,
-// matterjs-server at 0bd06f22), "promotes a neighbor that matches the
+// matterjs-server at 9df552b), "promotes a neighbor that matches the
 // border-router registry" (TopologyUtilsTest.ts:248-262), and an unknown
 // neighbour named by the registry's network for its extended PAN id
 // (topology-utils.ts:592-600, :616-629).

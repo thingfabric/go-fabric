@@ -78,7 +78,7 @@ func ClusterServers(ep *Endpoint) []contract.ClusterServer {
 		// OTA provider), matter.js's plain Endpoint under its node, as
 		// matterjs-server composes them
 		// (packages/ws-controller/src/controller/ControllerNode.ts:140-147
-		// at 0bd06f2). It carries no bridged-device identity.
+		// at 9df552b). It carries no bridged-device identity.
 		return ep.AttachedClusterServers()
 	}
 	inner, ok := ep.innerClusterServers()

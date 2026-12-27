@@ -4,7 +4,7 @@
     "tree": "matterjs-server",
     "line": 133,
     "citation": "camera-controller.ts:133",
-    "at": "0bd06f2",
+    "at": "9df552b",
     "error": "file not found"
   },
   {
@@ -12,7 +12,7 @@
     "tree": "matterjs-server",
     "line": 143,
     "citation": "NetworkClient.ts:35",
-    "at": "0bd06f22",
+    "at": "9df552b",
     "error": "file not found"
   },
   {
@@ -20,7 +20,7 @@
     "tree": "matterjs-server",
     "line": 144,
     "citation": "ClientEventEmitter.ts:45-74",
-    "at": "0bd06f22",
+    "at": "9df552b",
     "error": "file not found"
   },
   {
@@ -28,7 +28,7 @@
     "tree": "matterjs-server",
     "line": 145,
     "citation": "LogDestination.ts:77-91",
-    "at": "0bd06f22",
+    "at": "9df552b",
     "error": "file not found"
   },
   {
@@ -36,7 +36,7 @@
     "tree": "matterjs-server",
     "line": 151,
     "citation": "PeerSet.ts:218",
-    "at": "0bd06f2",
+    "at": "9df552b",
     "error": "file not found"
   },
   {
@@ -44,7 +44,7 @@
     "tree": "matterjs-server",
     "line": 151,
     "citation": "SessionManager.ts:376",
-    "at": "0bd06f2",
+    "at": "9df552b",
     "error": "file not found"
   },
   {

@@ -29,6 +29,7 @@ func TestCites(t *testing.T) {
 		{"matter.js", "a/x_test.go", "The value matter.js answers.", derivedFrom(usualClaim)},
 		{"a file of it", "a/x_test.go", "As InteractionServer." + "ts:12 has it.", derivedFrom(usualClaim)},
 		{"matterjs-server by a path", "a/x_test.go", "See packages/ws-controller/src/x." + "ts:3.", derivedFrom(server)},
+		{"matterjs-server by its other package", "a/x_test.go", "See packages/custom-clusters/src/x." + "ts:3.", derivedFrom(server)},
 		{"matterjs-server by a test", "a/x_test.go", "Cases of ServerThing.test.ts.", derivedFrom(server)},
 		{"connectedhomeip", "a/x_test.go", "As connectedhomeip answers.", derivedFrom(general)},
 		{"chip", "a/x_test.go", "What chip's server does.", derivedFrom(general)},

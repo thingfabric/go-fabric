@@ -119,7 +119,9 @@ type GeneralCommissioningError struct {
 	Command string
 	// Code is the response's ErrorCode.
 	Code gencomm.CommissioningErrorEnum
-	// DebugText is the response's DebugText, "" when it carries none.
+	// DebugText is the response's DebugText, "" when it carries none. It is
+	// the device's text as sent: its length is the device's too, bounded by
+	// the message and not by the model. The error's message cuts it.
 	DebugText string
 }
 

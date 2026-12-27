@@ -27,9 +27,8 @@ const (
 )
 
 // fabricDescriptor is one FabricDescriptorStruct of the peer's Fabrics, read
-// without the lengths and the range the generated struct asks for. That one
-// would refuse an entry that breaks one of them, and the entry would be
-// missing where the registry looks for another administrator of the peer or
+// whatever its lengths and its index: an entry refused for one of them would
+// be missing where the registry looks for another administrator of the peer or
 // for its own fabric.
 type fabricDescriptor struct {
 	RootPublicKey []byte

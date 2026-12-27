@@ -30,7 +30,7 @@ func TestPairTimeoutBoundsTheSearchOnly(t *testing.T) {
 	defer cancel()
 	var once sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(context.WithoutCancel(ctx), manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(context.WithoutCancel(ctx), controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, s controller.PairingStep) {
 				// CommissioningComplete has disarmed the fail-safe and the
@@ -71,7 +71,7 @@ func TestPairTimeoutEndsASilentSearch(t *testing.T) {
 	defer cancel()
 	start := site.Clock().Now()
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(context.WithoutCancel(ctx), absent, controller.PairOptions{})
+		_, err := c.Pair(context.WithoutCancel(ctx), controller.ByCode(absent), controller.PairOptions{})
 		return err
 	})
 	if !errors.Is(err, controller.ErrNoDevice) {

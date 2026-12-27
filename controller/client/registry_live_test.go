@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -117,7 +118,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(serveCtx, func(buf []byte, src *net.UDPAddr) { lr.mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
+		_ = l.ServeOrdered(serveCtx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { lr.mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	conn := &fakeMDNS{out: make(chan mdns.QueryResponse, 64)}
 	names := discovery.NewNames(conn, discardLog())

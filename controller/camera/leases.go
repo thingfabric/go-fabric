@@ -18,8 +18,8 @@ import (
 // handed out again although the camera does not list it: a camera answers
 // an allocation before its list has the stream, and the next request would
 // allocate the same stream once more. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:339-343 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:355-359 at
+// 9df552b.
 const unreportedLeaseGrace = 10 * time.Second
 
 // streamRef names one stream of a camera endpoint: stream ids are counted
@@ -50,7 +50,7 @@ func (s allocatedSnapshotStream) references() int { return s.referenceCount }
 // then until the camera or this controller lets the stream go. The camera
 // reissues freed ids, so a lease is known by its address, not by its ref.
 // Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:96-121 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraTypes.ts:96-121 at 9df552b.
 type streamLease struct {
 	// ref does not change; the fields below are guarded by leases.mu.
 	ref streamRef
@@ -108,8 +108,8 @@ func (l *leases) put(t target, lease *streamLease) {
 
 // allocated leases a stream this controller just allocated. Mirrors
 // matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:716-730 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:732-746 at
+// 9df552b.
 func (l *leases) allocated(t target, s allocatedStream) *streamLease {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -121,8 +121,8 @@ func (l *leases) allocated(t target, s allocatedStream) *streamLease {
 // reused leases a stream handed out as it is and reports whether this
 // controller allocated it; a lease the stream has keeps its grace window
 // and what the camera reported. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:732-746, :883-907
-// at 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:748-762, :899-923
+// at 9df552b.
 func (l *leases) reused(t target, s allocatedStream) (ours bool) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -138,8 +138,8 @@ func (l *leases) reused(t target, s allocatedStream) (ours bool) {
 // reconcile applies the camera's list of streams: a lease goes when the
 // camera listed its stream before and does not now. A stream it has not
 // listed yet keeps its lease, however long that takes. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:748-771 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:764-787 at
+// 9df552b.
 func (l *leases) reconcile(t target, st *cameraState) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -161,8 +161,8 @@ func (l *leases) drop(t target, ref streamRef) {
 // dropLease drops this very lease: the answer to a give-back can come when
 // the camera has issued the id again and a newer lease holds it, which
 // stays. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:860-868 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:876-884 at
+// 9df552b.
 func (l *leases) dropLease(t target, lease *streamLease) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -172,8 +172,8 @@ func (l *leases) dropLease(t target, lease *streamLease) {
 // forgetNode drops every lease of a node that left the fabric: they are
 // dead state, which a camera commissioned later under the same node id
 // would inherit as this controller's allocations. matterjs-server drops
-// such a node's sessions only (CameraStreamManager.ts:2297-2300 at
-// 0bd06f2) and keeps its leases; dropping them is the module's own
+// such a node's sessions only (CameraStreamManager.ts:2340-2343 at
+// 9df552b) and keeps its leases; dropping them is the module's own
 // rule.
 func (l *leases) forgetNode(nodeID datatype.NodeID) {
 	l.mu.Lock()
@@ -187,8 +187,8 @@ func (l *leases) forgetNode(nodeID datatype.NodeID) {
 
 // own is the stream as this controller allocated it, nil when it did not.
 // Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:909-914 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:925-930 at
+// 9df552b.
 func (l *leases) own(t target, ref streamRef) allocatedStream {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -204,8 +204,8 @@ func (l *leases) owns(t target, ref streamRef) bool { return l.own(t, ref) != ni
 // unreported are the streams of kind S this controller allocated and the
 // camera's list, reported, lacks, each while its grace lasts. Mirrors
 // matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:773-816 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:789-832 at
+// 9df552b.
 func unreported[S allocatedStream](l *leases, t target, reported []S) []S {
 	l.mu.Lock()
 	defer l.mu.Unlock()

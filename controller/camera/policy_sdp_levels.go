@@ -11,14 +11,14 @@ import (
 // pixelsPerMacroblock turns H.264's macroblock counts into pixels.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:17-18
-// at 0bd06f2.
+// at 9df552b.
 const pixelsPerMacroblock = 256
 
 // bitsPerKilobit is the unit of max-br and MaxBR (RFC 6184 §8.1, RFC 7798
 // §7.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:19
-// at 0bd06f2.
+// at 9df552b.
 const bitsPerKilobit = 1000
 
 // h264Level is a row of Table A-1 in H.264's Annex A (edition V15, 08/2021):
@@ -31,7 +31,7 @@ type h264Level struct {
 }
 
 // h264LevelLimits is Table A-1 by level name. Mirrors matterjs-server
-// packages/ws-controller/src/camera/codecLevels.ts:21-47 at 0bd06f2.
+// packages/ws-controller/src/camera/codecLevels.ts:21-47 at 9df552b.
 var h264LevelLimits = map[string]h264Level{
 	"1":   {1485, 99, 64},
 	"1b":  {1485, 99, 128},
@@ -60,7 +60,7 @@ var h264LevelLimits = map[string]h264Level{
 // level 1b for the profiles without the flag (H.264 §A.3.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:49-73
-// at 0bd06f2.
+// at 9df552b.
 var h264LevelIDCNames = map[int64]string{
 	9: "1b", 10: "1", 12: "1.2", 13: "1.3",
 	20: "2", 21: "2.1", 22: "2.2",
@@ -73,14 +73,14 @@ var h264LevelIDCNames = map[int64]string{
 // constraintSet3Flag is the bit of constraint_set3_flag in profile_iop (H.264
 // §7.3.2.1.1).
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:75-76
-// at 0bd06f2.
+// at 9df552b.
 const constraintSet3Flag = 0x10
 
 // h264Level1bProfiles are the profile_idc values with which
 // constraint_set3_flag turns level_idc 11 into level 1b (RFC 6184 §8.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:78-82
-// at 0bd06f2.
+// at 9df552b.
 var h264Level1bProfiles = map[int64]bool{66: true, 77: true, 88: true}
 
 var (
@@ -91,7 +91,7 @@ var (
 // h264ProfileLevelIDLimits reads a profile-level-id (RFC 6184 §8.1) as its
 // level's hard bounds; ok false means unreadable, not unlimited. Mirrors
 // matterjs-server packages/ws-controller/src/camera/codecLevels.ts:84-103 at
-// 0bd06f2.
+// 9df552b.
 func h264ProfileLevelIDLimits(profileLevelID string) (videoCodecLimits, bool) {
 	if !profileLevelIDPattern.MatchString(profileLevelID) {
 		return videoCodecLimits{}, false
@@ -129,7 +129,7 @@ type h265Level struct {
 // h265LevelLimits is Tables A.8 and A.9 by general_level_idc, which is 30
 // times the level.
 // Mirrors matterjs-server packages/ws-controller/src/camera/codecLevels.ts:105-124
-// at 0bd06f2.
+// at 9df552b.
 var h265LevelLimits = map[int64]h265Level{
 	30:  {36864, 552960},
 	60:  {122880, 3686400},
@@ -149,7 +149,7 @@ var h265LevelLimits = map[int64]h265Level{
 // h265LevelIDLimits reads a level-id, which is general_level_idc
 // (RFC 7798 §7.1); ok false means unreadable, not unlimited. Mirrors
 // matterjs-server packages/ws-controller/src/camera/codecLevels.ts:126-132
-// at 0bd06f2.
+// at 9df552b.
 func h265LevelIDLimits(levelID string) (videoCodecLimits, bool) {
 	if !h265LevelIDPattern.MatchString(levelID) {
 		return videoCodecLimits{}, false

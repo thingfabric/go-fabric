@@ -315,6 +315,13 @@ func (r *OTASoftwareUpdateRequestor) updateAvailableFromProvider(ctx context.Con
 	return r.offeredUpdate(ctx, resp, delayed, query, loc)
 }
 
+// The length of an update token, in bytes (UpdateToken in the generated
+// definitions of ApplyUpdateRequest and NotifyUpdateApplied).
+const (
+	otaMinUpdateToken = 8
+	otaMaxUpdateToken = 32
+)
+
 // offeredUpdate holds an UpdateAvailable answer to the checks of
 // #updateAvailableFromProvider (imageUri to userConsentNeeded, OtaSoftwareUpdateRequestorServer.ts:710-770).
 func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp provdef.QueryImageResponse, delayed uint32, query provdef.QueryImageRequest, loc otadef.ProviderLocation) (*updateDetails, queryOutcome, error) {
@@ -325,6 +332,13 @@ func (r *OTASoftwareUpdateRequestor) offeredUpdate(ctx context.Context, resp pro
 		r.markActiveOtaProviderNoUpdate(ctx, loc)
 		r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)
 		return nil, outcomeFinished, nil
+	}
+	// The token goes back to the provider with ApplyUpdateRequest and
+	// NotifyUpdateApplied, which take none of another length, and is kept across
+	// the restart; one that cannot is refused before the download. Nothing else
+	// held it to that: it is a received value ([spec.Received]).
+	if l := len(*resp.UpdateToken); l < otaMinUpdateToken || l > otaMaxUpdateToken {
+		return nil, outcomeFinished, fmt.Errorf("core: QueryImageResponse with an update token of %d bytes, not %d to %d", l, otaMinUpdateToken, otaMaxUpdateToken)
 	}
 	uri := *resp.ImageUri
 	// OtaSoftwareUpdateRequestorServer.ts:722-735: a BDX URI names the provider itself.
@@ -584,7 +598,8 @@ func otaCode(v int64) *int64 { return &v }
 // https:// URI whose protocol the requestor announces moves to
 // Downloading and is fetched, any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
-// (:1153) and progress set to 100.
+// (:1153) and progress set to 100. The URI is the provider's as sent, of any
+// length: nothing holds it to the model's 256.
 func (r *OTASoftwareUpdateRequestor) handleDownload(ctx context.Context, sess OTAProviderSession, uri string, version uint32) (string, error) {
 	v := version
 	switch {

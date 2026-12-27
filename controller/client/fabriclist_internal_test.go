@@ -42,4 +42,11 @@ func TestReportedEntriesSayTheirFabric(t *testing.T) {
 	if got, err := reportedEntries[bindingdef.TargetStruct](list(func(*tlv.Encoder) {})); err == nil {
 		t.Errorf("an entry without its FabricIndex: %+v, want an error", got)
 	}
+	// The decoder takes any index of a reported entry; the list does not.
+	for _, index := range []uint64{0, 255} {
+		n := spec.Received(list(func(enc *tlv.Encoder) { enc.PutUint(tlv.ContextTag(254), index) }), spec.InReport)
+		if got, err := reportedEntries[bindingdef.TargetStruct](n); err == nil {
+			t.Errorf("an entry of fabric index %d: %+v, want an error", index, got)
+		}
+	}
 }

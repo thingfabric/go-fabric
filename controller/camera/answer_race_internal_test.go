@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package camera
 
@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"runtime"
 	"slices"
 	"strings"
 	"sync"
@@ -17,7 +18,9 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
@@ -96,9 +99,15 @@ func cameraAnswers(r *clustercamera.Requestor, id uint16) error {
 // raceFixture is the provider-sessions fixture with the real requestor.
 func raceFixture(t *testing.T) (*psFixture, *racePort, *clustercamera.Requestor, *raceRequestor) {
 	t.Helper()
+	return raceFixtureOn(t, clock.System{})
+}
+
+// raceFixtureOn is raceFixture with the clock a held signal's wait runs on.
+func raceFixtureOn(t *testing.T, clk clock.Clock) (*psFixture, *racePort, *clustercamera.Requestor, *raceRequestor) {
+	t.Helper()
 	f := newPSFixture()
 	port := &racePort{svc: f.svc}
-	r, err := clustercamera.NewRequestor(clustercamera.RequestorConfig{Port: port})
+	r, err := clustercamera.NewRequestor(clustercamera.RequestorConfig{Port: port, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -180,23 +189,154 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			t.Errorf("steps %v", steps)
 		}
 	})
-	t.Run("an Answer before the requestor holds the session is refused NOT_FOUND and observed", func(t *testing.T) {
-		// The controller registers the session as the response arrives
-		// (BD-Matter-Camera-RequestorRegistersAtArrival); for an Answer
-		// ahead of that the requestor refuses, and the refusal is what
-		// the controller's cameraPort reports.
-		f, port, r, _ := raceFixture(t)
-		var answerErr error
-		establishing := func(id uint16) { answerErr = cameraAnswers(r, id) }
+	t.Run("an Answer before the requestor holds the session waits for it", func(t *testing.T) {
+		clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+		f, port, r, _ := raceFixtureOn(t, clk)
+		var out <-chan error
+		establishing := func(id uint16) { out = earlyAnswer(t, clk, r, id) }
 		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, provideOffer(psOfferRequest(nil)), unregistered(establishing)); err != nil {
 			t.Fatal(err)
 		}
-		var status *spec.StatusError
-		if !errors.As(answerErr, &status) || status.Status != contract.StatusNotFound {
-			t.Fatalf("the early Answer answered %v, want NOT_FOUND", answerErr)
+		if err := answered(t, out); err != nil {
+			t.Fatalf("the early Answer: %v", err)
 		}
-		if got := port.refusals(); !slices.Equal(got, []uint16{9}) {
+		if got := port.refusals(); len(got) != 0 {
 			t.Errorf("refusals %v", got)
+		}
+	})
+}
+
+// earlyAnswer sends the camera's Answer while the caller stands in for the
+// camera, ahead of its response, and returns once the requestor holds it or
+// has answered it. clk is the requestor's: a held signal arms its only timer.
+func earlyAnswer(t *testing.T, clk *clocktest.Fake, r *clustercamera.Requestor, id uint16) <-chan error {
+	t.Helper()
+	out := make(chan error, 1)
+	go func() { out <- cameraAnswers(r, id) }()
+	for deadline := time.Now().Add(10 * time.Second); clk.Pending() == 0 && len(out) == 0; runtime.Gosched() {
+		if time.Now().After(deadline) {
+			t.Error("the Answer was neither held nor answered")
+			break
+		}
+	}
+	return out
+}
+
+// answered is the outcome of an earlyAnswer. The clock stands still, so a
+// signal that would wait for its limit fails here.
+func answered(t *testing.T, out <-chan error) error {
+	t.Helper()
+	if out == nil {
+		t.Fatal("the camera got no offer")
+	}
+	timer := time.NewTimer(10 * time.Second)
+	defer timer.Stop()
+	select {
+	case err := <-out:
+		return err
+	case <-timer.C:
+		t.Fatal("the Answer is still held")
+		return nil
+	}
+}
+
+func isNotFound(err error) bool {
+	var status *spec.StatusError
+	return errors.As(err, &status) && status.Status == contract.StatusNotFound
+}
+
+// TestCameraAnswerBeforeTheResponseParityMatterjsServer is the camera that
+// signals while it handles the offer, describe("camera signals before the
+// ProvideOffer response") (WebRtcProviderDeviceTest.ts:282-345, matterjs-server
+// at 9df552b), against the served requestor, with the untracked re-offer and
+// the offer whose session is not kept beside its cases.
+func TestCameraAnswerBeforeTheResponseParityMatterjsServer(t *testing.T) {
+	at := target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	t.Run("relays the camera's answer once the session is registered", func(t *testing.T) {
+		clk := clocktest.New(start)
+		f, port, r, _ := raceFixtureOn(t, clk)
+		sess := &Session{box: newMailbox(t.Context(), nil)}
+		var out <-chan error
+		f.respond = func(string) (any, error) {
+			out = earlyAnswer(t, clk, r, 9)
+			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
+		}
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(nil)), unregistered(startEstablishing(f, sess))); err != nil {
+			t.Fatal(err)
+		}
+		if err := answered(t, out); err != nil {
+			t.Fatalf("the Answer ahead of the response: %v", err)
+		}
+		if got := port.refusals(); len(got) != 0 {
+			t.Errorf("the requestor refused %v", got)
+		}
+		if sig := awaitSessionSignal(t, sess); sig.Kind != controller.CameraSignalAnswer || sig.Session.Id != 9 || sig.SDP != psNarrowed {
+			t.Errorf("the session's signal %+v", sig)
+		}
+	})
+	t.Run("relays the answer to a re-offer of a session the requestor does not have", func(t *testing.T) {
+		clk := clocktest.New(start)
+		f, port, r, _ := raceFixtureOn(t, clk)
+		var out <-chan error
+		f.respond = func(string) (any, error) {
+			out = earlyAnswer(t, clk, r, 9)
+			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
+		}
+		if _, err := f.svc.ps.establish(context.Background(), at, reOffer9(), nil); err != nil {
+			t.Fatal(err)
+		}
+		if err := answered(t, out); err != nil {
+			t.Fatalf("the Answer ahead of the response: %v", err)
+		}
+		if got := port.refusals(); len(got) != 0 {
+			t.Errorf("the requestor refused %v", got)
+		}
+	})
+	for _, c := range []struct {
+		name string
+		o    offer
+	}{
+		{"refuses the camera's answer with NOT_FOUND right away when the offer fails", provideOffer(psOfferRequest(nil))},
+		{"refuses the answer to a refused re-offer right away", reOffer9()},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			clk := clocktest.New(start)
+			f, port, r, _ := raceFixtureOn(t, clk)
+			var out <-chan error
+			f.respond = func(string) (any, error) {
+				out = earlyAnswer(t, clk, r, 9)
+				return nil, &interaction.StatusError{Status: contract.StatusInvalidInState}
+			}
+			if _, err := f.svc.ps.establish(context.Background(), at, c.o, nil); err == nil {
+				t.Fatal("the refused offer succeeded")
+			}
+			if err := answered(t, out); !isNotFound(err) {
+				t.Fatalf("the Answer during the offer answered %v, want NOT_FOUND", err)
+			}
+			if got := port.refusals(); !slices.Equal(got, []uint16{9}) {
+				t.Errorf("refusals %v", got)
+			}
+		})
+	}
+	t.Run("refuses a held answer before the untrackable session is ended", func(t *testing.T) {
+		clk := clocktest.New(start)
+		f, _, r, _ := raceFixtureOn(t, clk)
+		var out <-chan error
+		var atEnd error
+		f.respond = func(command string) (any, error) {
+			if command == callEndSession {
+				atEnd = answered(t, out)
+				return nil, nil //nolint:nilnil // EndSession is answered by a status alone
+			}
+			out = earlyAnswer(t, clk, r, 9)
+			return wpdef.ProvideOfferResponse{WebRtcSessionId: 9}, nil
+		}
+		if _, err := f.svc.ps.establish(context.Background(), at, provideOffer(psOfferRequest(func(q *wpdef.ProvideOfferRequest) { q.StreamUsage = nil })), nil); err == nil {
+			t.Fatal("the untrackable session was established")
+		}
+		if !isNotFound(atEnd) {
+			t.Errorf("the Answer at the EndSession answered %v, want NOT_FOUND", atEnd)
 		}
 	})
 }
@@ -387,4 +527,68 @@ func TestCameraArrivalOnTheFabric(t *testing.T) {
 	if arrivals != 1 || !held {
 		t.Fatalf("the response was heard at its arrival %d times; the requestor held session %d before the result: %v", arrivals, id, held)
 	}
+}
+
+// heldClock tells when the requestor starts the wait of a held signal, the
+// controller's only timer of that length.
+type heldClock struct {
+	clock.Clock
+	held chan struct{}
+}
+
+func (c heldClock) NewTimer(d time.Duration) clock.Timer {
+	t := c.Clock.NewTimer(d)
+	if d == clustercamera.EarlySignalHoldTime {
+		select {
+		case c.held <- struct{}{}:
+		default:
+		}
+	}
+	return t
+}
+
+// TestCameraAnswerAheadOfTheResponseOnTheFabric: over one CASE session the
+// camera's Answer is at the controller's requestor before the camera has
+// answered the ProvideOffer. The held Answer keeps neither that response nor
+// its registration back, and is delivered once the session is there.
+// Without the hold nothing reports a wait, and the request runs out of time.
+func TestCameraAnswerAheadOfTheResponseOnTheFabric(t *testing.T) {
+	t.Parallel()
+	held, answers := make(chan struct{}, 1), make(chan error, 1)
+	d := newDevSiteWith(t, false, func(d *devSite) {
+		d.port.duringOffer = func(ctx context.Context, session wpdef.WebRTCSessionStruct) {
+			// The provider signals sessions in its table only; the command
+			// stores this one again when the port returns.
+			if err := d.provider().UpsertSession(context.WithoutCancel(ctx), session); err != nil {
+				answers <- err
+				return
+			}
+			out := make(chan error, 1)
+			go func() { out <- d.provider().Answer(context.Background(), session.Id, psAnswer) }()
+			select {
+			case <-held:
+				go func() { answers <- <-out }()
+			case err := <-out:
+				answers <- fmt.Errorf("answered before the response: %w", err)
+			case <-ctx.Done():
+				answers <- ctx.Err()
+			}
+		}
+	}, func(cfg *controller.Config) { cfg.Clock = heldClock{Clock: cfg.Clock, held: held} })
+	d.startService()
+	p, err := d.svc.Provider(d.n, d.ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.run(func(ctx context.Context) error {
+		if _, _, err := p.ProvideOffer(ctx, rawOffer(spec.NullOf[uint16](), psOffer, 1)); err != nil {
+			return err
+		}
+		return <-answers
+	})
+	d.eventually("the Answer at the service", func() bool {
+		return slices.ContainsFunc(d.signals(), func(s controller.CameraSignal) bool {
+			return s.Kind == controller.CameraSignalAnswer && s.SDP == psNarrowed
+		})
+	})
 }

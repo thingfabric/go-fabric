@@ -11,6 +11,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/client/interaction"
+	"thingfabric.dev/go-fabric/client/jcm"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -122,7 +123,65 @@ func (r commissionerReach) ReadFabrics(ctx context.Context, p jfadef.Peer) ([]op
 	if err != nil {
 		return nil, err
 	}
-	return spec.DecodeList(spec.DecodeStruct[opcreds.FabricDescriptorStruct])(v)
+	return commissionerFabrics(v)
+}
+
+// The lengths of the certificates and of a root public key in the generated
+// NOCStruct and FabricDescriptorStruct, in bytes.
+const (
+	maxReportedCertificate = 400
+	rootPublicKeyLength    = 65
+)
+
+// commissionerFabrics decodes a commissioner's Fabrics. The trust verification
+// finds the administrator's fabric in them by its index and takes the root
+// public key every certificate is judged by, so both are checked here: the
+// decoder does not hold what a peer reports to its constraints
+// ([spec.Received]).
+func commissionerFabrics(v spec.Node) ([]opcreds.FabricDescriptorStruct, error) {
+	list, err := fabricEntries[opcreds.FabricDescriptorStruct](v)
+	if err != nil {
+		return nil, err
+	}
+	for i, f := range list {
+		if len(f.RootPublicKey) != rootPublicKeyLength {
+			return nil, fmt.Errorf("node: entry %d of a commissioner's Fabrics: a root public key of %d bytes", i, len(f.RootPublicKey))
+		}
+	}
+	return list, nil
+}
+
+// commissionerNOCs is [commissionerFabrics] for the NOCs: the index and the
+// length of the certificates.
+func commissionerNOCs(v spec.Node) ([]opcreds.NOCStruct, error) {
+	list, err := fabricEntries[opcreds.NOCStruct](v)
+	if err != nil {
+		return nil, err
+	}
+	for i, c := range list {
+		if l := max(len(c.Noc), len(c.Icac.Value)); l > maxReportedCertificate {
+			return nil, fmt.Errorf("node: entry %d of a commissioner's NOCs: a certificate of %d bytes", i, l)
+		}
+	}
+	return list, nil
+}
+
+// fabricEntries decodes a reported fabric-scoped list, each entry of a fabric
+// ([spec.RequireFabricIndex]).
+func fabricEntries[T any, P interface {
+	*T
+	DecodeTLV(spec.Node) error
+}](v spec.Node) ([]T, error) {
+	list, err := spec.DecodeList(spec.DecodeStruct[T, P])(v)
+	if err != nil {
+		return nil, err
+	}
+	for i, c := range v.Children {
+		if err := spec.RequireFabricIndex(c); err != nil {
+			return nil, fmt.Errorf("node: entry %d of a commissioner's list: %w", i, err)
+		}
+	}
+	return list, nil
 }
 
 // ReadTrustedRootCertificates reads the commissioner's
@@ -141,7 +200,7 @@ func (r commissionerReach) ReadNOCs(ctx context.Context, p jfadef.Peer) ([]opcre
 	if err != nil {
 		return nil, err
 	}
-	return spec.DecodeList(spec.DecodeStruct[opcreds.NOCStruct])(v)
+	return commissionerNOCs(v)
 }
 
 // SignVIDVerification sends SignVIDVerificationRequest to the commissioner
@@ -167,7 +226,7 @@ func (r commissionerReach) SignVIDVerification(ctx context.Context, p jfadef.Pee
 	if res.Status != contract.StatusSuccess || !res.HasFields {
 		return opcreds.SignVidVerificationResponse{}, nil, fmt.Errorf("node: SignVIDVerificationRequest answered %v", res.Status)
 	}
-	resp, err := spec.DecodeStruct[opcreds.SignVidVerificationResponse](res.Fields)
+	resp, err := jcm.DecodeSignVIDVerificationResponse(res.Fields)
 	if err != nil {
 		return opcreds.SignVidVerificationResponse{}, nil, err
 	}

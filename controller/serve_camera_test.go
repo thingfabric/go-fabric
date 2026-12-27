@@ -33,7 +33,7 @@ import (
 // controller's own WebRtcTransportRequestor over the session the
 // controller opened — RootNodeID the camera's PeerNodeID, as matter.js's
 // one-node controller receives it (matterjs-server ControllerNode.ts:147,
-// ControllerCommandHandler.ts:768-771 at 0bd06f2). connectedhomeip's
+// ControllerCommandHandler.ts:906-909 at 9df552b). connectedhomeip's
 // camera-app sends it on an existing session as well
 // (AttachToExistingSecureSession, OperationalSessionSetup.cpp:75-94 at
 // 043d5633): of the TCP sessions with the peer, the one last heard from
@@ -46,7 +46,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	// The SDP travels over TCP: a large-message command requires it
 	// (ClientInteraction.ts:1260 at 2fc8945be), and a requestor refuses one
 	// on any other session (InvalidTransportType). matterjs-server runs its
-	// controller with TCP (ControllerNode.ts:113-114 at 0bd06f2). Both take
+	// controller with TCP (ControllerNode.ts:113-114 at 9df552b). Both take
 	// both roles: the controller opens TCP for its ProvideOffer, the camera
 	// for its signals once the controller's session is gone.
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{cam}, Configure: func(cfg *node.Config) {
@@ -80,7 +80,7 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 
 	var n *client.Node
 	run(func(ctx context.Context) (err error) {
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		n, err = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	ep, ok := dev.EndpointOf("camera")

@@ -27,7 +27,7 @@ func TestStatusReportLayoutParityMatterJS(t *testing.T) {
 			[]byte{0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x03, 0x00},
 		},
 		{
-			// The vendor id in the upper 16 bits of the protocol id.
+			// The vendor id is the high half of the protocol id.
 			"vendor shift",
 			mrp.StatusReport{General: mrp.GeneralStatusFailure, ProtocolID: 0x0002, VendorID: 0xFFF1, Protocol: 0x0052},
 			[]byte{0x01, 0x00, 0x02, 0x00, 0xF1, 0xFF, 0x52, 0x00},

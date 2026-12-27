@@ -31,7 +31,7 @@ func pairReport(t *testing.T, site *fabrictest.Site, c *controller.Controller, c
 	defer cancel()
 	var err error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, err = c.Pair(ctx, code, opts)
+		_, err = c.Pair(ctx, controller.ByCode(code), opts)
 		return nil
 	})
 	sums := c.DiagnosticReports(diagreport.KindPairing)
@@ -99,7 +99,7 @@ func TestPairingReportOnASite(t *testing.T) {
 	_ = site.Run(cctx, func(ctx context.Context) error {
 		pctx, cancel := context.WithCancel(ctx)
 		defer cancel()
-		_, err = c.Pair(pctx, manualCode(t, dev), controller.PairOptions{Progress: func(_ context.Context, st controller.PairingStep) {
+		_, err = c.Pair(pctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{Progress: func(_ context.Context, st controller.PairingStep) {
 			if st.Name == "PASE" && st.Phase == controller.PairingStarted {
 				cancel()
 			}
@@ -251,7 +251,7 @@ func TestPairingReportArgumentErrors(t *testing.T) {
 	defer cancel()
 	var err error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, err = c.Pair(ctx, "not a code", controller.PairOptions{})
+		_, err = c.Pair(ctx, controller.ByCode("not a code"), controller.PairOptions{})
 		return nil
 	})
 	if err == nil || len(c.DiagnosticReports(diagreport.KindPairing)) != 0 {

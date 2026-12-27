@@ -16,8 +16,8 @@ import (
 // the streams allocated on it and the WebRTC sessions it reports for this
 // fabric. A pointer field is nil when the camera does not state it.
 // Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:500-535 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:516-551 at
+// 9df552b.
 type Capabilities struct {
 	// Features are the advertised AVSM features in bit order, nil while the
 	// camera has not stated its FeatureMap.
@@ -98,8 +98,8 @@ type AllocatedSnapshot struct {
 }
 
 // capabilities reads what the camera states and holds. Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:969-1034
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:985-1050
+// at 9df552b.
 func (m *manager) capabilities(ctx context.Context, t target) (*Capabilities, error) {
 	st, err := m.requireState(ctx, t)
 	if err != nil {

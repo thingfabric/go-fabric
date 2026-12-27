@@ -644,6 +644,21 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
 
+How large a frame the camera is asked for follows from three things: its
+sensor, the level the offer states for the codec, and
+`VideoBounds.MaxResolution`. Without a `MaxResolution` the offer's level is a
+ceiling, and a browser states a low one: H.264 at level 3.1 ends at 1280x720. A
+`MaxResolution` above it takes its place, as in matterjs-server, because
+browsers decode more than they offer; the frame rate stays what the offer
+allows at its own size. So a host that shows the picture at 1920x1080 states
+that, and one that hands the stream to a decoder that ends at the offered level
+states no `MaxResolution`, or one within it. The log has
+`camera.video.offer_limits_raised` when that happens, and
+`camera.video.offer_limits_window` when the offer makes the picture smaller or
+slower than the camera and the host allow. What a level allows is
+counted by the coded frame, whose sides are whole blocks of 16 (H.264) or 8
+(H.265).
+
 *Source: `controller/serve.go`, `controller/camera/service.go`, `session.go`, `manager*.go`, `provider_route.go`, `provider_arguments.go`, `provider_sessions.go`, `session_watch.go`, `errors.go`; `client/interaction/server.go`.*
 
 **The camera's signals on the controller.** The camera's commands reach
@@ -662,8 +677,13 @@ the command, the session id and the node) and surfaces as
 `CameraSignal.Refused`; the service passes it to `Observer.Signal`. A new
 session is registered with the requestor when the ProvideOffer or
 SolicitOffer response arrives, on the receive path
-(`client.InvokeOptions.ResponseArrived`), so the camera's Answer, which it
-sends right after the response on the same session, finds it held.
+(`client.InvokeOptions.ResponseArrived`), so an Answer the camera sends
+right after the response finds it. A signal that comes ahead of the
+response, because the camera signals while it handles the offer or the
+response was lost and sent again, is held until the session is registered
+(at most `EarlySignalHoldTime`, 5 s, of `cluster/camera`) and refused as
+soon as the request fails, unless another request to the same camera is under
+way; so is one during a re-offer whose session the requestor lacks.
 
 **The host's JSON.** A host that speaks matterjs-server's JSON to its own
 clients takes the names from the package rather than writing them out:

@@ -1036,6 +1036,13 @@ func (m *Manager) cleanupSessionExchanges(s *Session) {
 // exchange, which acknowledges it), every decoded message marks the peer
 // active, and a message no exchange of ours accepts is acknowledged when
 // it asks for it and dropped otherwise.
+//
+// The caller hands over the messages of one session one after the other, in
+// the order they arrived — transport/udp ServeOrdered with
+// message.SessionOrderKey does, the unsecured session of a handshake
+// included. A message that overtakes the acknowledgement before it is
+// dropped, and its retransmissions are duplicates, acknowledged and not
+// delivered: the exchange then waits until its timeout.
 func (m *Manager) HandleMessage(buf []byte, src route.Route) {
 	hdr, hl, err := message.UnmarshalHeader(buf)
 	if err != nil {

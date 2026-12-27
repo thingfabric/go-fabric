@@ -16,15 +16,15 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/CameraVideoAllocateTest.ts:196-611 at
-// 0bd06f2, "VideoStreamAllocate against a camera with fixed stream profiles":
+// packages/ws-controller/test/CameraVideoAllocateTest.ts:196-659 at
+// 9df552b, "VideoStreamAllocate against a camera with fixed stream profiles":
 // the video allocate ladder against a fake camera with the fixed stream
 // profiles a tested camera showed.
 
 const vaH264 = csdef.VideoCodecH264
 
 // vaFixedState is FIXED_PROFILE_STATE (CameraVideoAllocateTest.ts:22-31,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaFixedState() *cameraState {
 	return fixtureState().with(func(s *cameraState) {
 		s.maxConcurrentEncoders, s.maxEncodedPixelRate, s.maxNetworkBandwidth = stated(1), stated(248832000), stated(128000000)
@@ -43,7 +43,7 @@ type vaProfile struct {
 }
 
 // vaProfiles is FIXED_PROFILES (CameraVideoAllocateTest.ts:53-72,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 var vaProfiles = []vaProfile{
 	{1, 30, 60, resolution{640, 480}, resolution{1280, 720}, 10000, 2000000},
 	{2, 60, 120, resolution{1280, 720}, resolution{1920, 1080}, 10000, 2000000},
@@ -67,7 +67,7 @@ func vaCompatible(r csdef.VideoStreamAllocateRequest) []vaProfile {
 }
 
 // vaCamera is fixedProfileCamera (CameraVideoAllocateTest.ts:112-127,
-// matterjs-server at 0bd06f2): profiles first (DynamicConstraintError), then
+// matterjs-server at 9df552b): profiles first (DynamicConstraintError), then
 // the one encoder and the free profiles (ResourceExhausted), the reference
 // app's order.
 func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
@@ -97,7 +97,7 @@ func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
 }
 
 // vaRecording is recordingStream (CameraVideoAllocateTest.ts:129-149,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaRecording(refs int, spendsBudget bool) allocatedVideoStream {
 	maxRes := resolution{640, 480}
 	if spendsBudget {
@@ -152,7 +152,7 @@ func vaCommands(rs []recordedInvoke) []string {
 }
 
 // vaResolve is resolveOn (CameraVideoAllocateTest.ts:175-194,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaResolve(state *cameraState, respond func(*recordedInvoke) (any, error), hints *videoHints, limits *selectedVideoCodecLimits) ([]recordedInvoke, *resolvedStream, error) {
 	l := vaFirefoxLimits()
 	if limits != nil {
@@ -178,7 +178,7 @@ func vaWantSummaries(t *testing.T, got []string, want ...string) {
 
 // TestVideoAllocateFakeCameraParityMatterjsServer checks vaCamera itself
 // against what was measured on a real camera: describe("the fake camera")
-// (CameraVideoAllocateTest.ts:197-263, matterjs-server at 0bd06f2).
+// (CameraVideoAllocateTest.ts:197-263, matterjs-server at 9df552b).
 func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 	base := csdef.VideoStreamAllocateRequest{
 		StreamUsage: liveView, VideoCodec: vaH264, MinFrameRate: 30, MaxFrameRate: 120,
@@ -236,7 +236,7 @@ func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 
 // TestVideoAllocateFixedProfilesParityMatterjsServer is describe("VideoStreamAllocate
 // against a camera with fixed stream profiles")
-// (CameraVideoAllocateTest.ts:196-611, matterjs-server at 0bd06f2) without
+// (CameraVideoAllocateTest.ts:196-659, matterjs-server at 9df552b) without
 // "the fake camera", which stands above.
 func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 	h264 := &selectedVideoCodecLimits{codec: vaH264}
@@ -282,6 +282,11 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("follows the caller's max_frame_rate above the default, up to the offer's decode ceiling", func(t *testing.T) {
 		if got := firstRate(func(b *videoRangeBounds) { b.maxResolution, b.maxFrameRate = vga, 120 }); got != [2]uint16{90, 90} {
+			t.Errorf("rate %v", got)
+		}
+	})
+	t.Run("keeps the offer's frame rate at a stated max_resolution above the offer's frame size", func(t *testing.T) {
+		if got := firstRate(func(b *videoRangeBounds) { b.maxResolution, b.maxFrameRate = resolution{1920, 1080}, 120 }); got != [2]uint16{30, 30} {
 			t.Errorf("rate %v", got)
 		}
 	})
@@ -340,6 +345,32 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 			t.Fatalf("result %+v %v", r, err)
 		}
 		if last := vaAllocates(rs)[len(vaAllocates(rs))-1]; last.MinBitRate != 10000 || last.MaxBitRate != 10000 {
+			t.Errorf("last %+v", last)
+		}
+	})
+	t.Run("steps the frame size to a trade-off point size before halving it", func(t *testing.T) {
+		points := []rateDistortionPoint{{vaH264, resolution{640, 360}, 512000}, {vaH264, resolution{1920, 1080}, 1280000}, {vaH264, resolution{3840, 2160}, 5120000}}
+		st := vaFixedState().with(func(s *cameraState) {
+			s.sensor = &sensorParams{width: 3840, height: 2160, maxFPS: 20}
+			s.minViewport = &resolution{640, 360}
+			s.rateDistortionPoints = points
+		})
+		// The camera takes a window only if it ends at the size of a point.
+		rs, r, err := vaResolve(st, func(rec *recordedInvoke) (any, error) {
+			f, ok := rec.fields.(csdef.VideoStreamAllocateRequest)
+			if !ok {
+				return nil, nil
+			}
+			ends := resolution{int(f.MaxResolution.Width), int(f.MaxResolution.Height)}
+			if !slices.ContainsFunc(points, func(p rateDistortionPoint) bool { return p.resolution == ends }) {
+				return nil, statusErr(contract.StatusDynamicConstraintError)
+			}
+			return csdef.VideoStreamAllocateResponse{VideoStreamId: 2}, nil
+		}, vaHints(func(b *videoRangeBounds) { b.maxResolution = resolution{2560, 1440} }), h264)
+		if err != nil || r.streamID != 2 {
+			t.Fatalf("result %+v %v", r, err)
+		}
+		if last := vaAllocates(rs)[len(vaAllocates(rs))-1]; last.MaxResolution != (csdef.VideoResolutionStruct{Width: 1920, Height: 1080}) {
 			t.Errorf("last %+v", last)
 		}
 	})
@@ -489,7 +520,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		vaWantSummaries(t, vaCommands(rs), "1280x720@30-30 8000000", "1280x720@30-30 4000000", "1280x720@30-30 2000000", "640x480@30-30 2000000", cmdVideoStreamDeallocate, "1280x720@30-30 2000000")
 	})
 	t.Run("never turns a capacity refusal into an incompatibility when nothing can be taken", func(t *testing.T) {
-		st := vaFixedState().with(func(s *cameraState) { s.video = []allocatedVideoStream{vaRecording(1, false)} })
+		st := vaFixedState().withTwoEncoders().with(func(s *cameraState) { s.video = []allocatedVideoStream{vaRecording(1, false)} })
 		rs, _, err := vaResolve(st, vaCamera(3), nil, nil)
 		var exh *ExhaustedError
 		if !errors.As(err, &exh) {
@@ -526,7 +557,9 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		if !errors.As(err, &inc) {
 			t.Fatalf("err = %v", err)
 		}
-		if n := len(vaAllocates(rs)); n != 13 {
+		// Four of the bit rate, two of the frame rate, and three for each of
+		// the sizes below the sensor's: the 1920x1080 point and two halvings.
+		if n := len(vaAllocates(rs)); n != 16 {
 			t.Errorf("%d sent", n)
 		}
 	})

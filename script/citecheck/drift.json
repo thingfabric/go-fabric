@@ -256,7 +256,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 327,
+    "line": 378,
     "citation": "CaseServer.ts:317",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "2fc8945be",
@@ -266,7 +266,7 @@
   },
   {
     "file": "client/handshake/server_test.go",
-    "line": 497,
+    "line": 548,
     "citation": "SessionManager.ts:214",
     "resolved": "packages/protocol/src/session/SessionManager.ts",
     "at": "2fc8945be",
@@ -805,7 +805,7 @@
   },
   {
     "file": "controller/commissioner/node_test.go",
-    "line": 303,
+    "line": 304,
     "citation": "ControllerCommissioningFlow.ts:2149-2155",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "at": "2fc8945be",
@@ -1100,7 +1100,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1097,
+    "line": 1194,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "2fc8945be",

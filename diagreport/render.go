@@ -266,6 +266,15 @@ func inputLine(in Input) string {
 	if in.CodeKind != "" {
 		parts = append(parts, in.CodeKind+" code")
 	}
+	if in.Identifier == "any" {
+		parts = append(parts, "any commissionable device")
+	}
+	if in.Instance != "" {
+		parts = append(parts, "instance "+in.Instance)
+	}
+	if in.DeviceType != nil {
+		parts = append(parts, fmt.Sprintf("device type 0x%04X", *in.DeviceType))
+	}
 	if in.Discriminator != nil {
 		s := fmt.Sprintf("discriminator %d", *in.Discriminator)
 		if in.ShortDiscriminator {
@@ -273,8 +282,13 @@ func inputLine(in Input) string {
 		}
 		parts = append(parts, s)
 	}
-	if in.VendorID != nil && in.ProductID != nil {
+	switch {
+	case in.VendorID != nil && in.ProductID != nil:
 		parts = append(parts, fmt.Sprintf("VID/PID 0x%04X/0x%04X", *in.VendorID, *in.ProductID))
+	case in.VendorID != nil:
+		parts = append(parts, fmt.Sprintf("VID 0x%04X", *in.VendorID))
+	case in.ProductID != nil:
+		parts = append(parts, fmt.Sprintf("PID 0x%04X", *in.ProductID))
 	}
 	parts = append(parts, "transport "+in.Transport)
 	if in.BLE {

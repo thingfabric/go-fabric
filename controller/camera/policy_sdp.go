@@ -30,7 +30,7 @@ func stated(v float64) ceiling { return ceiling{value: v, set: true} }
 
 // tighter keeps the smaller of two ceilings, either of which may be unset.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:194-198
-// at 0bd06f2.
+// at 9df552b.
 func (c ceiling) tighter(o ceiling) ceiling {
 	switch {
 	case !c.set:
@@ -47,7 +47,7 @@ func (c ceiling) tighter(o ceiling) ceiling {
 // parameters leave out (RFC 6184 §8.1, RFC 7798 §7.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:20-31
-// at 0bd06f2.
+// at 9df552b.
 type videoCodecLimits struct {
 	maxPixels          ceiling
 	maxPixelsPerSecond ceiling
@@ -61,7 +61,7 @@ type videoCodecLimits struct {
 // can be seen.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:33-36
-// at 0bd06f2.
+// at 9df552b.
 type selectedVideoCodecLimits struct {
 	codec csdef.VideoCodecEnum
 	videoCodecLimits
@@ -84,7 +84,7 @@ const (
 // direction is set for mediaNotReceiving only.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:38-48
-// at 0bd06f2.
+// at 9df552b.
 type mediaDisposition struct {
 	state     dispositionState
 	direction string
@@ -94,7 +94,7 @@ type mediaDisposition struct {
 // sendingAudioSection is where the client's voice would come in.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:50-56
-// at 0bd06f2.
+// at 9df552b.
 type sendingAudioSection struct {
 	// index counts the offer's sections of any kind, from 0.
 	index int
@@ -104,7 +104,7 @@ type sendingAudioSection struct {
 
 // sdpVideoConstraints is what an SDP offer constrains. Mirrors
 // matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:58-70
-// at 0bd06f2.
+// at 9df552b.
 type sdpVideoConstraints struct {
 	video mediaDisposition
 	audio mediaDisposition
@@ -125,7 +125,7 @@ type sdpVideoConstraints struct {
 // does not.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:72-90
-// at 0bd06f2.
+// at 9df552b.
 func mediaRefusal(offer *sdpVideoConstraints, kind string) (mediaDisposition, bool) {
 	if offer == nil {
 		return mediaDisposition{}, false
@@ -144,7 +144,7 @@ func mediaRefusal(offer *sdpVideoConstraints, kind string) (mediaDisposition, bo
 // mediaRefusal before it: nil alone does not say why.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:92-95
-// at 0bd06f2.
+// at 9df552b.
 func receivableCodecs(d mediaDisposition) []string {
 	if d.state != mediaReceiving {
 		return nil
@@ -156,7 +156,7 @@ func receivableCodecs(d mediaDisposition) []string {
 // §6.15, RFC 6838 §4.3).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:97-101
-// at 0bd06f2.
+// at 9df552b.
 func fmtpValue(params, key string) (string, bool) {
 	pattern, ok := fmtpPatterns[key]
 	if !ok {
@@ -190,7 +190,7 @@ var fmtpPatterns = func() map[string]*regexp.Regexp {
 // read.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:103-109
-// at 0bd06f2.
+// at 9df552b.
 type fmtpReading struct {
 	present    bool
 	unreadable bool
@@ -201,7 +201,7 @@ type fmtpReading struct {
 var digitsPattern = regexp.MustCompile(`^\d+$`)
 
 // fmtpNumber reads one numeric fmtp parameter. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:111-120 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:111-120 at 9df552b.
 func fmtpNumber(params, key string) fmtpReading {
 	value, ok := fmtpValue(params, key)
 	if !ok {
@@ -224,7 +224,7 @@ func (r fmtpReading) statedNumber() ceiling {
 
 // maxBitRateParameter is the bit-rate parameter of both RFC 6184 §8.1 and
 // RFC 7798 §7.1. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:131 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:131 at 9df552b.
 const maxBitRateParameter = "max-br"
 
 // codecFmtpParameters say under which names a codec's fmtp has its limits (RFC
@@ -232,7 +232,7 @@ const maxBitRateParameter = "max-br"
 // frames per second.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:133-144
-// at 0bd06f2.
+// at 9df552b.
 type codecFmtpParameters struct {
 	levelName        string
 	readLevel        func(string) (videoCodecLimits, bool)
@@ -247,7 +247,7 @@ type codecFmtpParameters struct {
 // H.264, but nothing is concluded from a level.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:146-153
-// at 0bd06f2.
+// at 9df552b.
 var defaultFmtpParameters = codecFmtpParameters{
 	maxFrameSize:     "max-fs",
 	maxSampleRate:    "max-mbps",
@@ -259,11 +259,11 @@ var defaultFmtpParameters = codecFmtpParameters{
 // frameRatePeriodSeconds turns H.265's max-fps into a rate (RFC 7798 §7.1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:17-18
-// at 0bd06f2.
+// at 9df552b.
 const frameRatePeriodSeconds = 100
 
 // fmtpParametersOf are the per-codec fmtp names. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:155-174 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:155-174 at 9df552b.
 func fmtpParametersOf(codec string) codecFmtpParameters {
 	switch codec {
 	case "H264":
@@ -290,7 +290,7 @@ func fmtpParametersOf(codec string) codecFmtpParameters {
 // at level 1 no 1080p stream would pass.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:176-192
-// at 0bd06f2.
+// at 9df552b.
 type levelStatement struct {
 	read       bool
 	unreadable bool
@@ -316,7 +316,7 @@ func statedLevel(p codecFmtpParameters, config string) levelStatement {
 // tighten merges the limits of two payload types.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:200-213
-// at 0bd06f2.
+// at 9df552b.
 func tighten(into map[string]videoCodecLimits, codec string, limits videoCodecLimits) {
 	known := into[codec]
 	into[codec] = videoCodecLimits{
@@ -328,7 +328,7 @@ func tighten(into map[string]videoCodecLimits, codec string, limits videoCodecLi
 }
 
 // mediaSections gathers the sections of one kind. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:215-221 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:215-221 at 9df552b.
 type mediaSections struct {
 	receiving bool
 	// notReceiving is for the refusal's text: the direction that kept the
@@ -341,7 +341,7 @@ type mediaSections struct {
 // disposition sums up the sections of one kind, by the most willing.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:223-232
-// at 0bd06f2.
+// at 9df552b.
 func (s *mediaSections) disposition() mediaDisposition {
 	switch {
 	case s.receiving:
@@ -361,7 +361,7 @@ func (s *mediaSections) disposition() mediaDisposition {
 // decodableVideoCodecs splits the offer's receivable video codecs into
 // those whose ceilings it can read and those it cannot; ok false when the
 // offer names no video codec to narrow by. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:234-243 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:234-243 at 9df552b.
 func decodableVideoCodecs(sdp *sdpVideoConstraints) (decodable, unreadable []string, ok bool) {
 	offered := receivableCodecs(sdp.video)
 	if offered == nil {
@@ -381,7 +381,7 @@ func decodableVideoCodecs(sdp *sdpVideoConstraints) (decodable, unreadable []str
 // videoCodecLimitsOf picks codec's limits out of the offer's.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:245-249
-// at 0bd06f2.
+// at 9df552b.
 func videoCodecLimitsOf(sdp *sdpVideoConstraints, codec csdef.VideoCodecEnum) selectedVideoCodecLimits {
 	out := selectedVideoCodecLimits{codec: codec}
 	if sdp != nil {
@@ -396,7 +396,7 @@ func videoCodecLimitsOf(sdp *sdpVideoConstraints, codec csdef.VideoCodecEnum) se
 // for both kinds.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:251-359
-// at 0bd06f2.
+// at 9df552b.
 func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 	out := sdpVideoConstraints{
 		limitsByCodec:           map[string]videoCodecLimits{},
@@ -458,7 +458,7 @@ func parseSdpVideoConstraints(sdp string) sdpVideoConstraints {
 
 // readVideoFmtp folds the a=fmtp records of one receiving video section
 // into the per-codec limits. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:299-348 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:299-348 at 9df552b.
 func (out *sdpVideoConstraints) readVideoFmtp(records []payloadParameters, codecsByPayload *ordered.Map[string, string]) {
 	for _, entry := range records {
 		codec, ok := codecsByPayload.Get(entry.payload)
@@ -522,7 +522,7 @@ func effectiveDirection(section, session string) string {
 
 // talkbackRefused is the non-sending direction for each sending one.
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:365-368
-// at 0bd06f2.
+// at 9df552b.
 var talkbackRefused = map[string]string{"sendrecv": "recvonly", "sendonly": "inactive"}
 
 // withoutTalkback makes an offer that does not send audio out of one that
@@ -530,7 +530,7 @@ var talkbackRefused = map[string]string{"sendrecv": "recvonly", "sendonly": "ina
 // parseSdpVideoConstraints's for this sdp.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:370-382
-// at 0bd06f2.
+// at 9df552b.
 func withoutTalkback(sdp string, sections []sendingAudioSection) string {
 	if len(sections) == 0 {
 		return sdp
@@ -575,7 +575,7 @@ func splitSDPLines(sdp string) []sdpLine {
 // session's direction gets a line of its own (RFC 4566 §5).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:384-422
-// at 0bd06f2.
+// at 9df552b.
 func withSectionDirections(sdp string, directions map[int]string) string {
 	lines := splitSDPLines(sdp)
 	var sectionStarts []int
@@ -638,16 +638,16 @@ func withSectionDirections(sdp string, directions map[int]string) string {
 }
 
 // sends reports whether a direction sends. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:424-426 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:424-426 at 9df552b.
 func sends(direction string) bool { return direction == "sendrecv" || direction == "sendonly" }
 
 // receives reports whether a direction receives. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sdpConstraints.ts:428-430 at 0bd06f2.
+// packages/ws-controller/src/camera/sdpConstraints.ts:428-430 at 9df552b.
 func receives(direction string) bool { return direction == "sendrecv" || direction == "recvonly" }
 
 // directionOf is the direction that sends and receives as stated. Mirrors
 // matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:432-435
-// at 0bd06f2.
+// at 9df552b.
 func directionOf(send, receive bool) string {
 	switch {
 	case send && receive:
@@ -668,7 +668,7 @@ func directionOf(send, receive bool) string {
 // from 0.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sdpConstraints.ts:437-467
-// at 0bd06f2.
+// at 9df552b.
 func answerWithinOfferedDirections(answer, offer string) (sdp string, corrected []int) {
 	offered := readSDP(offer)
 	answered := readSDP(answer)

@@ -397,29 +397,8 @@ func TestConsentsGivenBeforeStartWin(t *testing.T) {
 	}
 }
 
-// awaitFailedSave waits until the failing save has failed and the manager
-// has handled the failure: the save may run on a goroutine of the manager
-// that took the change's snapshot, so the operation can return before it.
-// The failure is handled under saveMu, which the failing Save holds.
-func awaitFailedSave(t *testing.T, s *memConsents, m *Manager) {
-	t.Helper()
-	for deadline := time.Now().Add(5 * time.Second); ; runtime.Gosched() {
-		s.mu.Lock()
-		pending := s.failSaves
-		s.mu.Unlock()
-		if pending == 0 {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("no save failed")
-		}
-	}
-	m.saveMu.Lock()
-	m.saveMu.Unlock() //nolint:staticcheck,gocritic // an empty critical section: waits for the save under way
-}
-
-// awaitStored waits until the stored consents satisfy ok: the save of an
-// operation may run on a goroutine of the manager that took its snapshot.
+// awaitStored waits until the stored consents satisfy ok: the store is tried again
+// on a goroutine of the manager.
 func awaitStored(t *testing.T, s *memConsents, ok func([]softwareupdate.StoredConsent) bool) {
 	t.Helper()
 	for deadline := time.Now().Add(5 * time.Second); ; runtime.Gosched() {
@@ -449,11 +428,13 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		m := r.start(t)
 		r.store.failNext(1)
 		addConsent(t, m, 2)
-		awaitFailedSave(t, r.store, m)
+		if stored, _ := r.store.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %+v by a failed save", stored)
+		}
 		m.NodeDeleted(otherPeer)
-		awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool {
-			return len(stored) == 1 && stored[0].Target.TargetSoftwareVersion == 2
-		})
+		if stored, _ := r.store.snapshot(); len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 2 {
+			t.Fatalf("stored %+v, want the consent to 2 saved by the next operation", stored)
+		}
 	})
 	t.Run("revoked", func(t *testing.T) {
 		t.Parallel()
@@ -462,9 +443,10 @@ func TestConsentsSaveFailureRetriedByTheNextOperation(t *testing.T) {
 		addConsent(t, m1, 2)
 		r.store.failNext(1)
 		m1.RemoveConsent(testPeer, 0)
-		awaitFailedSave(t, r.store, m1)
 		m1.NodeDeleted(otherPeer)
-		awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool { return len(stored) == 0 })
+		if stored, _ := r.store.snapshot(); len(stored) != 0 {
+			t.Fatalf("stored %+v, want the consent gone with the next operation", stored)
+		}
 		m1.Close()
 		if r.start(t).HasConsent(testPeer, 0) {
 			t.Fatal("the revoked consent came back after a restart")
@@ -793,9 +775,9 @@ func TestConsentsReadLate(t *testing.T) {
 		t.Errorf("queued %+v, want the update consented to", q)
 	}
 	addConsent(t, m, 3)
-	awaitStored(t, r.store, func(stored []softwareupdate.StoredConsent) bool {
-		return len(stored) == 1 && stored[0].Target.TargetSoftwareVersion == 3
-	})
+	if stored, _ := r.store.snapshot(); len(stored) != 1 || stored[0].Target.TargetSoftwareVersion != 3 {
+		t.Errorf("stored %+v, want the consent to 3", stored)
+	}
 }
 
 // TestConsentsSaveFailureRetriedWithoutActivity: a removal the store refused is
@@ -1000,7 +982,6 @@ func TestConsentsGivenBesideAFailedConfirmationAreStored(t *testing.T) {
 	addConsent(t, m, 2)
 	r.store.failNext(1)
 	m.Start()
-	awaitFailedSave(t, r.store, m)
 	r.store.mu.Lock()
 	r.store.stored = nil
 	r.store.mu.Unlock()

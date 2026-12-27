@@ -423,7 +423,8 @@ func resultOf(e im.InvokeResponseEntry) Result {
 }
 
 // readFields keeps a response command's fields as a node tree, for the caller to
-// decode. A response without CommandFields, which reach a reader as an empty
+// decode, marked as the peer's ([spec.InResponse]): no decoder holds them to the
+// model. A response without CommandFields, which reach a reader as an empty
 // structure without a tag ([im.CommandFieldsReader]), is refused when the
 // cluster's registered definition has the response command: it is no answer
 // ([im.UnmarshalInvokeResponseTLV]). Without a definition it stands as the peer
@@ -434,9 +435,9 @@ func resultOf(e im.InvokeResponseEntry) Result {
 // (packages/types/src/tlv/TlvObject.ts:205-251, decodeTlvInternalValue).
 func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
 	if !el.IsContainer {
-		return spec.Node{El: el}, nil
+		return spec.Received(spec.Node{El: el}, spec.InResponse), nil
 	}
-	n, err := spec.ReadContainer(dec, el)
+	n, err := spec.InResponse.ReadContainer(dec, el)
 	if err != nil {
 		return nil, err
 	}

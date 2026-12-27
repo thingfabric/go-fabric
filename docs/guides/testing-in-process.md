@@ -211,7 +211,7 @@ dev := site.AddDevice(fabrictest.Topology{Configure: func(cfg *node.Config) {
 	cfg.Network.WiFi = &node.WiFi{Driver: wifi}
 }})
 err := site.Run(ctx, func(ctx context.Context) error {
-	_, err := ctl.Pair(ctx, code, controller.PairOptions{
+	_, err := ctl.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 		BLE:  bletest.NewCentral(dev.BLE()),
 		WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 	})
@@ -252,7 +252,7 @@ _ = site.Run(ctx, func(ctx context.Context) (err error) { c, err = controller.Ne
 defer site.Run(ctx, c.Close)
 code, _ := setup.ManualCode(dev.Discriminator(), dev.Passcode())
 _ = site.Run(ctx, func(ctx context.Context) error {
-	_, err := c.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+	_, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 	return err
 })
 ```

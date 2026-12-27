@@ -20,8 +20,8 @@ func (m *manager) hold(t target, s allocatedStream, scope *allocationScope) {
 // although it was there already (§11.2.8.1, §11.2.8.4, §11.2.8.8), read again,
 // as the allocation may have changed it.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:818-859
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:834-875
+// at 9df552b.
 func matchedStream[S allocatedStream](ctx context.Context, m *manager, t target, ref streamRef, listed func(*cameraState) []S) (S, error) {
 	var none S
 	st, err := m.io.readCameraState(ctx, t)

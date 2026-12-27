@@ -56,7 +56,7 @@ func TestPairProgress(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)
@@ -97,7 +97,7 @@ func TestPairProgressAttestationFailure(t *testing.T) {
 	l := &progressLog{}
 	var pairErr error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, pairErr = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Progress: l.add})
+		_, pairErr = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{Progress: l.add})
 		return nil
 	})
 	if pairErr == nil {
@@ -133,7 +133,7 @@ func TestPairProgressSubscribeFailure(t *testing.T) {
 	}
 	var pairErr error
 	_ = site.Run(ctx, func(ctx context.Context) error {
-		_, pairErr = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: progress})
+		_, pairErr = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: progress})
 		return nil
 	})
 	site.Net().Filter(nil)
@@ -160,7 +160,7 @@ func TestPairProgressByAddress(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{Address: dev.Addr(), OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add})
 		return err
 	}); err != nil {
 		t.Fatalf("Pair: %v", err)

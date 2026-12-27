@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
@@ -98,7 +99,8 @@ func lookup(cluster datatype.ClusterID) (*spec.Cluster, error) {
 // names (:76-79); here FeatureMap takes the cluster-independent bitmap
 // type on every cluster.
 // Any other attribute is the registered definition's
-// (spec.AttributeField). A miss is an [*UnknownError] of [KindCluster] or
+// (spec.AttributeField), or one a registered extension adds to the cluster
+// ([spec.RegisterExtension]). A miss is an [*UnknownError] of [KindCluster] or
 // [KindAttribute].
 func AttributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) (*spec.Field, error) {
 	if t, ok := spec.GlobalAttributeType(attribute); ok {
@@ -110,16 +112,44 @@ func AttributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) 
 	}
 	a := def.Attribute(attribute)
 	if a == nil {
+		a = addedAttribute(cluster, attribute)
+	}
+	if a == nil {
 		return nil, unknown(KindAttribute, cluster, uint32(attribute))
 	}
 	return spec.AttributeField(a), nil
+}
+
+// addedAttribute is the attribute a registered extension adds to cluster
+// ([spec.RegisterExtension]), or nil. Only this package reads the extensions:
+// what a server is held to is the cluster's definition alone.
+func addedAttribute(cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Attribute {
+	for _, x := range spec.ExtensionsOf(cluster) {
+		if a := x.Attribute(attribute); a != nil {
+			return a
+		}
+	}
+	return nil
+}
+
+// addedCommand is the command a registered extension adds to cluster, and what
+// a response it names is looked up in: the extension's commands, then the
+// cluster's.
+func addedCommand(def *spec.Cluster, command datatype.CommandID, dir spec.Direction) (*spec.Command, *spec.Cluster) {
+	for _, x := range spec.ExtensionsOf(def.ID) {
+		if c := x.Command(command, dir); c != nil {
+			return c, &spec.Cluster{ID: def.ID, Commands: slices.Concat(x.Commands, def.Commands)}
+		}
+	}
+	return nil, nil
 }
 
 // CommandFields is the field of the request command request's payload
 // and of its response's. resp is nil, with no error, for a command
 // answered with a status only. The response is the command of the
 // definition that the request names, in the response direction
-// (spec.Cluster.ResponseOf). A miss is an [*UnknownError]: [KindCluster],
+// (spec.Cluster.ResponseOf). A command a registered extension adds to the
+// cluster is found as well. A miss is an [*UnknownError]: [KindCluster],
 // [KindCommand] for an id that is no request command of the cluster (a
 // response command's id included), or [KindResponse] when the request
 // names a response its definition does not define — then req is
@@ -130,6 +160,9 @@ func CommandFields(cluster datatype.ClusterID, request datatype.CommandID) (req,
 		return nil, nil, err
 	}
 	c := def.Command(request, spec.Request)
+	if c == nil {
+		c, def = addedCommand(def, request, spec.Request)
+	}
 	if c == nil {
 		return nil, nil, unknown(KindCommand, cluster, uint32(request))
 	}
@@ -154,6 +187,9 @@ func ResponseField(cluster datatype.ClusterID, response datatype.CommandID) (*sp
 		return nil, err
 	}
 	c := def.Command(response, spec.Response)
+	if c == nil {
+		c, _ = addedCommand(def, response, spec.Response)
+	}
 	if c == nil {
 		return nil, unknown(KindResponse, cluster, uint32(response))
 	}
@@ -200,7 +236,13 @@ func UnmarshalAttribute(cluster datatype.ClusterID, attribute datatype.Attribute
 	if err != nil {
 		return err
 	}
-	v, err := spec.DecodeAttribute(spec.Lookup(cluster), attribute, n)
+	def := spec.Lookup(cluster)
+	if def != nil && def.Attribute(attribute) == nil {
+		if a := addedAttribute(cluster, attribute); a != nil {
+			def = &spec.Cluster{ID: cluster, Attributes: []spec.Attribute{*a}}
+		}
+	}
+	v, err := spec.DecodeAttribute(def, attribute, n)
 	if err != nil {
 		return errors.Join(ErrValue, err)
 	}

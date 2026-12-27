@@ -88,7 +88,7 @@ func TestPairAttestationRejected(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{})
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{})
 		return err
 	})
 	if !errors.Is(err, commissioner.ErrAttestationRejected) || !errors.Is(err, commissioner.ErrCommissioning) {
@@ -130,7 +130,7 @@ func TestParsePairingCode(t *testing.T) {
 		t.Fatalf("a broken check digit: %v, want ErrPairingCode", err)
 	}
 	_, _, c := siteController(t, fabrictest.Topology{}, nil)
-	if _, err := c.Pair(context.Background(), bad, controller.PairOptions{}); !errors.Is(err, controller.ErrPairingCode) {
+	if _, err := c.Pair(context.Background(), controller.ByCode(bad), controller.PairOptions{}); !errors.Is(err, controller.ErrPairingCode) {
 		t.Fatalf("Pair with a broken code: %v, want ErrPairingCode", err)
 	}
 }

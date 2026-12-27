@@ -50,6 +50,7 @@ type Effective struct {
 	Metatype    string          `json:"metatype"`
 	Primitive   string          `json:"primitive"`
 	Conformance *Text           `json:"conformance"`
+	Constraint  *Text           `json:"constraint"`
 	Access      *Access         `json:"access"`
 	Quality     map[string]bool `json:"quality"`
 	Direction   string          `json:"direction"`
@@ -126,12 +127,32 @@ func find(tb testing.TB, c *Cluster, kind string, list []*Element, name string) 
 // ClusterSnapshot returns the snapshot entry of cluster id, or fails tb.
 func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	tb.Helper()
+	return clusterOf(tb, clusterIndex(), "the matter.js schema snapshot", id)
+}
+
+// CustomClusterSnapshot returns the entry of cluster id in the snapshot of the
+// clusters outside the Matter model (parity/custom.json), or fails tb.
+func CustomClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	return clusterOf(tb, customIndex(), "the custom snapshot", id)
+}
+
+// CustomExtensionSnapshot returns the entry of what is added to the standard
+// cluster id in the same snapshot, or fails tb. It has no revision and no
+// features.
+func CustomExtensionSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	return clusterOf(tb, extensionIndex(), "the custom snapshot's extensions", id)
+}
+
+func clusterOf(tb testing.TB, index map[datatype.ClusterID]json.RawMessage, what string, id datatype.ClusterID) *Cluster {
+	tb.Helper()
 	// Each call decodes its own copy, so a test that changes what it was
 	// handed cannot change what the next one reads.
 	c := &Cluster{}
-	raw, ok := clusterIndex()[id]
+	raw, ok := index[id]
 	if !ok || json.Unmarshal(raw, c) != nil {
-		tb.Fatalf("the matter.js schema snapshot has no cluster 0x%04X", id)
+		tb.Fatalf("%s has no cluster 0x%04X", what, id)
 	}
 	return c
 }
@@ -141,13 +162,21 @@ func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 // decode again for every check. A snapshot that does not parse yields an
 // empty index, and every lookup fails (package parity's own test names
 // the parse error).
-var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage {
-	var s struct {
-		Clusters []json.RawMessage `json:"clusters"`
-	}
-	_ = json.Unmarshal(matterparity.SchemaJSON(), &s)
-	index := make(map[datatype.ClusterID]json.RawMessage, len(s.Clusters))
-	for _, raw := range s.Clusters {
+var (
+	clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.SchemaJSON(), "clusters") })
+	customIndex  = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "clusters") })
+	// extensionIndex is the index of the entries of "extensions".
+	extensionIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "extensions") })
+)
+
+// indexOf are the entries of a snapshot's list, by id.
+func indexOf(snapshot []byte, list string) map[datatype.ClusterID]json.RawMessage {
+	var s map[string]json.RawMessage
+	var entries []json.RawMessage
+	_ = json.Unmarshal(snapshot, &s)
+	_ = json.Unmarshal(s[list], &entries)
+	index := make(map[datatype.ClusterID]json.RawMessage, len(entries))
+	for _, raw := range entries {
 		var head struct {
 			ID datatype.ClusterID `json:"id"`
 		}
@@ -155,7 +184,7 @@ var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage 
 		index[head.ID] = raw
 	}
 	return index
-})
+}
 
 // Conformance decides whether a matter.js conformance expression makes an
 // element mandatory (required) or permitted (allowed), given which names

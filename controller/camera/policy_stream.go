@@ -17,12 +17,12 @@ import (
 
 // defaultMaxBitRate is the bit rate a window starts from when the caller
 // states no max_bit_rate. Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:27 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:28 at 9df552b.
 const defaultMaxBitRate = 8000000
 
 // rateDistortionPoint is one RateDistortionTradeOffPoints entry. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:34-38 at
-// 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:35-39 at
+// 9df552b.
 type rateDistortionPoint struct {
 	codec      csdef.VideoCodecEnum
 	resolution resolution
@@ -31,8 +31,8 @@ type rateDistortionPoint struct {
 
 // videoCapabilities are what the camera states about its video. minViewport
 // is the zero resolution when the camera states none. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:40-46 at
-// 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:41-47 at
+// 9df552b.
 type videoCapabilities struct {
 	sensor               resolution
 	maxFrameRate         int
@@ -44,8 +44,8 @@ type videoCapabilities struct {
 // videoRangeBounds are what the caller insists on; 0 leaves a value to the
 // controller (the command boundary admits no 0).
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:48-56
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:49-57
+// at 9df552b.
 type videoRangeBounds struct {
 	minResolution resolution
 	maxResolution resolution
@@ -58,17 +58,17 @@ type videoRangeBounds struct {
 // videoHints are a caller's video request; matterjs-server's hints also
 // carry the codec names the caller accepts, which the stream manager
 // reads. Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:58-60 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:59-61 at 9df552b.
 type videoHints struct {
 	videoRangeBounds
 	overlays overlayBounds
 }
 
-// videoCallerBounds are what no rung may give up: the caller's bounds and the
-// offer's limits for the codec chosen.
+// videoCallerBounds are what no rung may give up: what the caller bounds and
+// what the offer decodes of the codec chosen.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:62-66
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:63-67
+// at 9df552b.
 type videoCallerBounds struct {
 	videoRangeBounds
 	limits   selectedVideoCodecLimits
@@ -76,8 +76,8 @@ type videoCallerBounds struct {
 }
 
 // newVideoCallerBounds is the caller bounds of hints, nil for none. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:68-79 at
-// 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:69-80 at
+// 9df552b.
 func newVideoCallerBounds(limits selectedVideoCodecLimits, hints *videoHints) videoCallerBounds {
 	b := videoCallerBounds{limits: limits}
 	if hints != nil {
@@ -90,8 +90,8 @@ func newVideoCallerBounds(limits selectedVideoCodecLimits, hints *videoHints) vi
 // videoEnvelopeArgs are computeVideoEnvelope's inputs. overlays must have been
 // through resolveOverlays.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:96-102
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:97-103
+// at 9df552b.
 type videoEnvelopeArgs struct {
 	capabilities videoCapabilities
 	limits       selectedVideoCodecLimits
@@ -120,8 +120,8 @@ func floorInt(v float64) int {
 // scaleToPixels cuts a frame down to a pixel count, keeping its shape and
 // giving the encoder even sides.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:108-114
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:109-115
+// at 9df552b.
 func scaleToPixels(r resolution, maxPixels float64) resolution {
 	if float64(r.pixels()) <= maxPixels {
 		return r
@@ -131,29 +131,98 @@ func scaleToPixels(r resolution, maxPixels float64) resolution {
 	return resolution{width: even(r.width), height: even(r.height)}
 }
 
+// codedBlockSize is the side of the blocks a codec's frame is made of. What an
+// offer's level allows is counted in whole blocks: macroblocks of 16 by 16 for
+// H.264 (ITU-T H.264 Table A-1), for H.265 units of at least 8 (ITU-T
+// H.265 §7.4.3.2.1), as its levels count the picture as coded (§A.4.1). An H.265 encoder may use larger
+// units, which nothing states here. For another codec nothing is rounded.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:117-132
+// at 9df552b, codedBlockSize.
+func codedBlockSize(codec csdef.VideoCodecEnum) int {
+	switch codec {
+	case csdef.VideoCodecH264:
+		return 16
+	case csdef.VideoCodecHevc:
+		return 8
+	default:
+		return 1
+	}
+}
+
+// codedPixels is what a frame counts against the offer's limits: its pixels
+// with both sides filled up to whole blocks.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:134-139
+// at 9df552b, codedPixels.
+func codedPixels(r resolution, codec csdef.VideoCodecEnum) int64 {
+	block := codedBlockSize(codec)
+	coded := func(v int) int { return (v + block - 1) / block * block }
+	return resolution{width: coded(r.width), height: coded(r.height)}.pixels()
+}
+
+// scaleToCodedPixels is scaleToPixels for the coded frame: what rounding puts
+// over maxPixels is taken off again, a block of one side at a time. Of the two
+// sides it takes the one that leaves the caller's floor (the zero resolution
+// for none) alone, then the one that is enough, then the one that costs fewer
+// pixels. A frame of a single block stays, too large or not.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:141-172
+// at 9df552b, scaleToCodedPixels.
+func scaleToCodedPixels(r resolution, maxPixels float64, codec csdef.VideoCodecEnum, floor resolution) resolution {
+	block := codedBlockSize(codec)
+	blockLess := func(v int) int { return ((v+block-1)/block - 1) * block }
+	fits := func(step resolution) bool { return float64(codedPixels(step, codec)) <= maxPixels }
+	better := func(a, b resolution) bool {
+		if ka, kb := floor.fitsUnder(a), floor.fitsUnder(b); ka != kb {
+			return ka
+		}
+		if fa, fb := fits(a), fits(b); fa != fb {
+			return fa
+		}
+		return a.pixels() >= b.pixels()
+	}
+	r = scaleToPixels(r, maxPixels)
+	frame := func(step resolution) bool { return step.width > 0 && step.height > 0 }
+	for !fits(r) {
+		narrower := resolution{width: blockLess(r.width), height: r.height}
+		lower := resolution{width: r.width, height: blockLess(r.height)}
+		switch {
+		case !frame(narrower) && !frame(lower):
+			return r
+		case !frame(lower), frame(narrower) && better(narrower, lower):
+			r = narrower
+		default:
+			r = lower
+		}
+	}
+	return r
+}
+
 // clampDown cuts width and height to the ceiling's, each on its own.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:116-122
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:174-180
+// at 9df552b.
 func clampDown(r, ceiling resolution) resolution {
 	return resolution{width: min(r.width, ceiling.width), height: min(r.height, ceiling.height)}
 }
 
 // clampUp keeps r above floor on each side. Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:124-129 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:182-187 at 9df552b.
 func clampUp(r, floor resolution) resolution {
 	return resolution{width: max(r.width, floor.width), height: max(r.height, floor.height)}
 }
 
 // offerFrameRateCeiling is the most frames per second the offer decodes at r,
-// rounded down, down to 0 too, for a fractional max-fps.
+// counted by the coded frame and rounded down, down to 0 too, for a fractional
+// max-fps.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:135-143
-// at 0bd06f2.
-func offerFrameRateCeiling(limits videoCodecLimits, r resolution) (int, bool) {
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:193-201
+// at 9df552b, offerFrameRateCeiling.
+func offerFrameRateCeiling(limits videoCodecLimits, codec csdef.VideoCodecEnum, r resolution) (int, bool) {
 	var ceilings []float64
 	if limits.maxPixelsPerSecond.set {
-		ceilings = append(ceilings, math.Floor(limits.maxPixelsPerSecond.value/float64(r.pixels())))
+		ceilings = append(ceilings, math.Floor(limits.maxPixelsPerSecond.value/float64(codedPixels(r, codec))))
 	}
 	if limits.maxFrameRate.set {
 		ceilings = append(ceilings, limits.maxFrameRate.value)
@@ -164,11 +233,36 @@ func offerFrameRateCeiling(limits videoCodecLimits, r resolution) (int, bool) {
 	return floorInt(slices.Min(ceilings)), true
 }
 
+// requestVideoLimits are the offer's limits for a request with these hints. A
+// maximum size the caller states is taken at its word where the offer's level
+// is below it: a browser offers H.264 at level 3.1, which ends at 1280x720, and
+// decodes more. The limit on the size then is the stated one, and the pixel
+// rate grows by the same factor, for as many frames per second as before.
+// Without that the limits come back as they are.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:203-227
+// at 9df552b, requestVideoLimits.
+func requestVideoLimits(limits selectedVideoCodecLimits, hints *videoHints) selectedVideoCodecLimits {
+	if hints == nil || hints.maxResolution == (resolution{}) || !limits.maxPixels.set || limits.maxPixels.value <= 0 {
+		return limits
+	}
+	wanted := float64(codedPixels(hints.maxResolution, limits.codec))
+	if wanted <= limits.maxPixels.value {
+		return limits
+	}
+	raised := limits
+	raised.maxPixels = stated(wanted)
+	if limits.maxPixelsPerSecond.set {
+		raised.maxPixelsPerSecond = stated(math.Floor(limits.maxPixelsPerSecond.value * wanted / limits.maxPixels.value))
+	}
+	return raised
+}
+
 // videoPlan holds the window a search starts from and the limits below which
 // it does not go.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:145-174
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:229-260
+// at 9df552b.
 type videoPlan struct {
 	envelope videoEnvelope
 	// frameRateFloor is where lowering the frame rate ends: at the caller's
@@ -187,6 +281,11 @@ type videoPlan struct {
 	// bitRatePoints are for planBitRateFloor; the caller's min_bit_rate, being
 	// a floor for all sizes, leaves them empty.
 	bitRatePoints []rateDistortionPoint
+	// frameSizes are the resolutions of the published points, which a search
+	// may step to (frameSizeSteps).
+	frameSizes []resolution
+	// sizeSteps is frameSizeSteps' answer once it was asked for.
+	sizeSteps []resolution
 	// certificationWindow is the last rung, nil without one
 	// (certificationWindowOf).
 	certificationWindow *videoEnvelope
@@ -194,16 +293,16 @@ type videoPlan struct {
 
 // certificationMinFrameRate is certificationWindowOf's 30 fps.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:176-177
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:262-263
+// at 9df552b.
 const certificationMinFrameRate = 30
 
 // certificationWindowOf is the last thing a search tries: a window like the
 // one in the CSA's scripts (TC_AVSM), which any certified camera had to grant
 // once. Nil if the caller or the offer rules it out.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:179-198
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:265-284
+// at 9df552b.
 func certificationWindowOf(envelope videoEnvelope, frameRateFloor int, point *rateDistortionPoint, minBitRate, maxBitRate float64) *videoEnvelope {
 	if point == nil {
 		return nil
@@ -223,10 +322,10 @@ func certificationWindowOf(envelope videoEnvelope, frameRateFloor int, point *ra
 // planFrameRate is the highest rate to ask for at size r. The offer's decoder
 // may manage more frames when they are smaller.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:200-204
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:286-290
+// at 9df552b.
 func planFrameRate(plan *videoPlan, r resolution) int {
-	if offer, ok := offerFrameRateCeiling(plan.limits, r); ok {
+	if offer, ok := offerFrameRateCeiling(plan.limits, plan.envelope.codec, r); ok {
 		return min(plan.frameRateCeiling, offer)
 	}
 	return plan.frameRateCeiling
@@ -238,8 +337,8 @@ func planFrameRate(plan *videoPlan, r resolution) int {
 // be asked for more than it needs. ok is false when the answer is above
 // maxBitRate, where it would leave no range.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:206-227
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:292-313
+// at 9df552b.
 func bitRateFloor(points []rateDistortionPoint, r resolution, maxBitRate int) (int, bool) {
 	var applicable *rateDistortionPoint
 	for i := range points {
@@ -269,8 +368,8 @@ func bitRateFloor(points []rateDistortionPoint, r resolution, maxBitRate int) (i
 // planBitRateFloor is where the search stops halving the bit rate at a size:
 // bitRateFloor's answer, else the plan's own minimum.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:229-236
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:315-322
+// at 9df552b.
 func planBitRateFloor(plan *videoPlan, r resolution) int {
 	if floor, ok := bitRateFloor(plan.bitRatePoints, r, plan.envelope.maxBitRate); ok {
 		return floor
@@ -278,13 +377,24 @@ func planBitRateFloor(plan *videoPlan, r resolution) int {
 	return plan.envelope.minBitRate
 }
 
+// videoCeiling is how large and how fast a video window can be. Mirrors
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:324-328 at
+// 9df552b, VideoCeiling.
+type videoCeiling struct {
+	maxResolution resolution
+	maxFrameRate  int
+}
+
 // videoSelection is computeVideoEnvelope's answer: a plan, or the caller's
 // bound that rules every window out, with the ceiling it met.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:238-246
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:330-341
+// at 9df552b.
 type videoSelection struct {
 	plan *videoPlan
+	// beforeOffer is what the camera and the caller would have allowed, nil
+	// unless the offer's limits took something of it.
+	beforeOffer *videoCeiling
 	// unsatisfiable is set when plan is nil.
 	unsatisfiable *IncompatibleBound
 }
@@ -296,8 +406,8 @@ type videoSelection struct {
 // binding, and make the call fail; those taken from the camera's minimum
 // viewport or a trade-off point give way.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:252-371
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:347-475
+// at 9df552b.
 func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	caps, limits := args.capabilities, args.limits
 	var hints videoHints
@@ -312,15 +422,14 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	if hints.maxResolution != (resolution{}) {
 		maxResolution = clampDown(maxResolution, hints.maxResolution)
 	}
-	if limits.maxPixels.set {
-		maxResolution = scaleToPixels(maxResolution, limits.maxPixels.value)
-	}
-	if limits.maxPixelsPerSecond.set {
-		// At least one frame per second has to fit the pixel rate.
-		maxResolution = scaleToPixels(maxResolution, limits.maxPixelsPerSecond.value)
+	beforeOffer := videoCeiling{maxResolution: maxResolution, maxFrameRate: frameRateCeiling}
+	// One frame per second has to fit the pixel rate, so it bounds the size
+	// as well.
+	if limit := limits.maxPixels.tighter(limits.maxPixelsPerSecond); limit.set {
+		maxResolution = scaleToCodedPixels(maxResolution, limit.value, limits.codec, hints.minResolution)
 	}
 	underOffer := func(rate int) int {
-		if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, maxResolution); ok {
+		if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, limits.codec, maxResolution); ok {
 			return min(rate, offer)
 		}
 		return rate
@@ -372,15 +481,22 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	if hints.minBitRate == 0 {
 		plan.bitRatePoints = codecPoints
 	}
+	for _, p := range codecPoints {
+		plan.frameSizes = append(plan.frameSizes, p.resolution)
+	}
 	plan.certificationWindow = planCertificationWindow(envelope, allowedFrameRateAtSize, frameRateFloor, codecPoints, limits, &hints)
-	return videoSelection{plan: plan}
+	selection := videoSelection{plan: plan}
+	if !beforeOffer.maxResolution.fitsUnder(maxResolution) || beforeOffer.maxFrameRate > maxFrameRate {
+		selection.beforeOffer = &beforeOffer
+	}
+	return selection
 }
 
 // callerFrameRates are the highest rate the camera and the caller allow and
 // the plan's frame rate ceiling: the caller's max_frame_rate, or without
 // one at most defaultMaxFrameRate (raised to the caller's min_frame_rate).
 // Part of computeVideoEnvelope (matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:263-271 at 0bd06f2).
+// packages/ws-controller/src/camera/streamPolicy.ts:358-366 at 9df552b).
 func callerFrameRates(cameraMax int, hints *videoHints) (allowed, ceiling int) {
 	if hints.maxFrameRate != 0 {
 		allowed = min(cameraMax, hints.maxFrameRate)
@@ -392,8 +508,8 @@ func callerFrameRates(cameraMax int, hints *videoHints) (allowed, ceiling int) {
 // minResolutionOf is the window's floor: the viewport minimum, else the
 // smallest trade-off point, else the ceiling, clamped under the ceiling and
 // raised to the caller's floor: a part of the envelope computation, as
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:307-316
-// at 0bd06f2 has it.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:400-409
+// at 9df552b has it.
 func minResolutionOf(caps videoCapabilities, codecPoints []rateDistortionPoint, maxResolution, callerFloor resolution) resolution {
 	derivedFloor := maxResolution
 	switch {
@@ -413,7 +529,7 @@ func minResolutionOf(caps videoCapabilities, codecPoints []rateDistortionPoint, 
 // that no ceiling allows. A slow network (MaxNetworkBandwidth) starts it below
 // the default; a fast one is no reason to go above, only the caller is.
 // matterjs-server has it inside the envelope computation
-// (packages/ws-controller/src/camera/streamPolicy.ts:318-334 at 0bd06f2).
+// (packages/ws-controller/src/camera/streamPolicy.ts:411-427 at 9df552b).
 func bitRatesOf(caps videoCapabilities, limits selectedVideoCodecLimits, hints *videoHints, codecPoints []rateDistortionPoint, maxResolution resolution) (minBitRate, maxBitRate int, bound *IncompatibleBound) {
 	bitRateCeiling := ceiling{}
 	if hints.maxBitRate != 0 {
@@ -444,7 +560,7 @@ func bitRatesOf(caps videoCapabilities, limits selectedVideoCodecLimits, hints *
 // planCertificationWindow computes the plan's last rung. It offers the camera
 // the whole allowed range of rates, without the default cap. matterjs-server
 // has it inside the envelope computation
-// (packages/ws-controller/src/camera/streamPolicy.ts:356-368 at 0bd06f2).
+// (packages/ws-controller/src/camera/streamPolicy.ts:460-472 at 9df552b).
 func planCertificationWindow(envelope videoEnvelope, allowedFrameRate, frameRateFloor int, codecPoints []rateDistortionPoint, limits selectedVideoCodecLimits, hints *videoHints) *videoEnvelope {
 	certificationRange := envelope
 	certificationRange.maxFrameRate = allowedFrameRate
@@ -486,8 +602,8 @@ func formatNumber(v float64) string {
 // withFrameRate asks for one rate. A range could reach below what the camera
 // can do, which it does not state, and be refused for it.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:373-376
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:477-480
+// at 9df552b.
 func withFrameRate(env videoEnvelope, frameRate int) videoEnvelope {
 	env.minFrameRate, env.maxFrameRate = frameRate, frameRate
 	return env
@@ -495,8 +611,8 @@ func withFrameRate(env videoEnvelope, frameRate int) videoEnvelope {
 
 // halveResolution is the search's step in size, a side stopping at floor's.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:378-384
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:482-488
+// at 9df552b.
 func halveResolution(r, floor resolution) resolution {
 	return clampUp(scaleToPixels(r, float64(r.pixels())/4), floor)
 }
@@ -504,8 +620,8 @@ func halveResolution(r, floor resolution) resolution {
 // sameVideoEnvelope tells whether the search has asked for a window before.
 // Fields no two windows of a search differ in are left out.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:386-396
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:490-500
+// at 9df552b.
 func sameVideoEnvelope(a, b videoEnvelope) bool {
 	return a.minBitRate == b.minBitRate &&
 		a.maxBitRate == b.maxBitRate &&
@@ -516,8 +632,8 @@ func sameVideoEnvelope(a, b videoEnvelope) bool {
 
 // videoPixelRateBudget is the camera's encoded-pixel budget and the streams
 // that spend it; maxEncodedPixelRate unset when the camera states none.
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:402-406
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:506-510
+// at 9df552b.
 type videoPixelRateBudget struct {
 	maxEncodedPixelRate ceiling
 	videoStreams        []allocatedVideoStream
@@ -527,8 +643,8 @@ type videoPixelRateBudget struct {
 // encodedPixelRate is a window's share of MaxEncodedPixelRate (§11.2.7.2):
 // pixels times frames.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:398-411
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:502-515
+// at 9df552b.
 func encodedPixelRate(window videoEnvelope) int64 {
 	return window.maxResolution.pixels() * int64(window.maxFrameRate)
 }
@@ -539,8 +655,8 @@ func encodedPixelRate(window videoEnvelope) int64 {
 // CameraAVStreamManagementCluster.cpp). Without the attribute there is nothing
 // to subtract from: ok is false.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:413-427
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:517-531
+// at 9df552b.
 func freeEncodedPixelRate(budget videoPixelRateBudget) (float64, bool) {
 	if !budget.maxEncodedPixelRate.set {
 		return 0, false
@@ -559,7 +675,7 @@ func freeEncodedPixelRate(budget videoPixelRateBudget) (float64, bool) {
 }
 
 // contains reports whether inner lies inside outer. Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:429-431 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:533-535 at 9df552b.
 func contains(outerMin, outerMax, innerMin, innerMax int) bool {
 	return innerMin >= outerMin && innerMax <= outerMax
 }
@@ -567,8 +683,8 @@ func contains(outerMin, outerMax, innerMin, innerMax int) bool {
 // resolutionContains goes by width and height; an area says nothing of the
 // shape.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:433-444
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:537-548
+// at 9df552b.
 func resolutionContains(outerMin, outerMax, innerMin, innerMax resolution) bool {
 	return innerMin.width >= outerMin.width &&
 		innerMin.height >= outerMin.height &&
@@ -579,17 +695,17 @@ func resolutionContains(outerMin, outerMax, innerMin, innerMax resolution) bool 
 // satisfiesVideoCallerBounds is the caller's veto on a stream that is
 // allocated already.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:446-462
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:550-568
+// at 9df552b.
 func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) bool {
 	limits := b.limits
 	switch {
 	case c.videoCodec != limits.codec,
 		!overlaysMatch(c.overlays, b.overlays),
-		limits.maxPixels.set && float64(c.maxResolution.pixels()) > limits.maxPixels.value:
+		limits.maxPixels.set && float64(codedPixels(c.maxResolution, limits.codec)) > limits.maxPixels.value:
 		return false
 	}
-	if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, c.maxResolution); ok && c.maxFrameRate > offer {
+	if offer, ok := offerFrameRateCeiling(limits.videoCodecLimits, limits.codec, c.maxResolution); ok && c.maxFrameRate > offer {
 		return false
 	}
 	switch {
@@ -605,17 +721,20 @@ func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) b
 	return true
 }
 
-// fitsPlan tells whether c lies within the plan and is not slower than a new
-// stream would be. hasRate false means that there would not be one, short of
-// an eviction or a camera more generous than its budget; then c's rate does
-// not matter.
+// fitsPlan tells whether c lies within the plan and is not slower than first,
+// the window a new stream would get; nor smaller, if the caller stated a maximum
+// size and so said how large it wants the picture. first is nil if there would
+// be no new stream, short of an eviction or a camera more generous than its
+// budget; then neither matters.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:464-485
-// at 0bd06f2.
-func fitsPlan(c *allocatedVideoStream, plan *videoPlan, frameRate int, hasRate bool) bool {
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:570-598
+// at 9df552b, fitsPlan.
+func fitsPlan(c *allocatedVideoStream, plan *videoPlan, first *videoEnvelope, sizeStated bool) bool {
 	env := plan.envelope
-	return (!hasRate || c.maxFrameRate >= frameRate) &&
-		overlaysMatch(c.overlays, env.overlays) &&
+	if first != nil && (c.maxFrameRate < first.maxFrameRate || (sizeStated && !first.maxResolution.fitsUnder(c.maxResolution))) {
+		return false
+	}
+	return overlaysMatch(c.overlays, env.overlays) &&
 		resolutionContains(env.minResolution, env.maxResolution, c.minResolution, c.maxResolution) &&
 		contains(plan.frameRateFloor, plan.allowedFrameRate, c.minFrameRate, c.maxFrameRate) &&
 		fitsPlanBitRate(c, plan)
@@ -624,8 +743,8 @@ func fitsPlan(c *allocatedVideoStream, plan *videoPlan, frameRate int, hasRate b
 // fitsPlanBitRate accepts a stream's bit rates if a search could have come to
 // them, by the plan or by the certification window.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:487-496
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:600-609
+// at 9df552b.
 func fitsPlanBitRate(c *allocatedVideoStream, plan *videoPlan) bool {
 	if contains(planBitRateFloor(plan, c.maxResolution), plan.envelope.maxBitRate, c.minBitRate, c.maxBitRate) {
 		return true
@@ -637,8 +756,8 @@ func fitsPlanBitRate(c *allocatedVideoStream, plan *videoPlan) bool {
 // usageRank sorts by stream usage, the session's own before any other
 // (§11.2.1.2.1).
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:538-541
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:654-657
+// at 9df552b.
 func usageRank(usage, preferred csdef.StreamUsageEnum, hasPreferred bool) int {
 	if hasPreferred && usage == preferred {
 		return 0
@@ -654,27 +773,25 @@ type preferredUsage struct {
 
 // findReusableVideoStream finds a stream that serves the request as well as a
 // new one would, by satisfiesVideoCallerBounds and fitsPlan. For the
-// comparison firstFrameRate gives the rate a new stream would get if the
-// candidate's part of the encoder budget were free: the candidate has it
-// already, so it must not lose by it. A stream in use is taken before an idle
-// one, whose encoder would have to start.
+// comparison firstWindow gives the window a new stream would get if the
+// candidate's part of the encoder budget were free, nil for none: the candidate
+// has it already, so it must not lose by it. A stream in use is taken before an
+// idle one, whose encoder would have to start.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:498-520
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:611-636
+// at 9df552b.
 func findReusableVideoStream(
 	streams []allocatedVideoStream,
 	plan *videoPlan,
 	bounds *videoCallerBounds,
-	firstFrameRate func(*allocatedVideoStream) (int, bool),
+	firstWindow func(*allocatedVideoStream) *videoEnvelope,
 	preferred preferredUsage,
 ) *allocatedVideoStream {
+	sizeStated := bounds.maxResolution != (resolution{})
 	var candidates []*allocatedVideoStream
 	for i := range streams {
 		c := &streams[i]
-		if !satisfiesVideoCallerBounds(c, bounds) {
-			continue
-		}
-		if rate, ok := firstFrameRate(c); fitsPlan(c, plan, rate, ok) {
+		if satisfiesVideoCallerBounds(c, bounds) && fitsPlan(c, plan, firstWindow(c), sizeStated) {
 			candidates = append(candidates, c)
 		}
 	}
@@ -694,8 +811,8 @@ func findReusableVideoStream(
 // without a new stream: any stream the caller's bounds allow, the most capable
 // first.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:522-536
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:638-652
+// at 9df552b.
 func findDegradedVideoStream(streams []allocatedVideoStream, bounds *videoCallerBounds, preferred preferredUsage) *allocatedVideoStream {
 	var candidates []*allocatedVideoStream
 	for i := range streams {
@@ -716,13 +833,13 @@ func findDegradedVideoStream(streams []allocatedVideoStream, bounds *videoCaller
 }
 
 // defaultAudioBitRate is the audio bit rate when the caller states none.
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:543
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:659
+// at 9df552b.
 const defaultAudioBitRate = 64000
 
 // audioCapabilities are what the camera states about its audio. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:545-550
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:661-666
+// at 9df552b.
 type audioCapabilities struct {
 	supportedCodecs      []csdef.AudioCodecEnum
 	maxNumberOfChannels  int
@@ -733,8 +850,8 @@ type audioCapabilities struct {
 // audioHints are what the caller insists on; 0 and nil leave the choice to the
 // controller. Codec names are those of SDP, as in "OPUS".
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:552-559
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:668-675
+// at 9df552b.
 type audioHints struct {
 	codecs       []string
 	channelCount int
@@ -744,7 +861,7 @@ type audioHints struct {
 
 // satisfiesAudioCallerBounds holds an audio stream against the caller's
 // exact values. Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:561-567 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:677-683 at 9df552b.
 func satisfiesAudioCallerBounds(c *allocatedAudioStream, b *audioHints) bool {
 	switch {
 	case b.codecs != nil && !slices.Contains(b.codecs, AudioCodecName(c.audioCodec)),
@@ -760,16 +877,16 @@ func satisfiesAudioCallerBounds(c *allocatedAudioStream, b *audioHints) bool {
 // envelope means that no codec is left; resolveTrack decides whether that
 // matters.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:575-584
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:691-700
+// at 9df552b.
 type audioSelection struct {
 	envelope      *audioEnvelope
 	unsatisfiable *IncompatibleBound
 }
 
 // computeAudioEnvelope is the audio window to allocate. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:586-628
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:702-744
+// at 9df552b.
 func computeAudioEnvelope(caps audioCapabilities, sdp *sdpVideoConstraints, hints *audioHints) audioSelection {
 	var h audioHints
 	if hints != nil {
@@ -832,18 +949,59 @@ func jsMax(values []int) int {
 	return slices.Max(values)
 }
 
-// chooseEvictionVictim picks among the streams the camera would let go
-// (§11.2.8.7.2: no reference, not Internal). It hurts ourselves before another
-// controller, and then the usage the camera's StreamUsagePriorities value
-// least (§11.2.7.19); one they do not list goes last.
+// isDeallocatableVideoStream reports whether the camera would let a stream go:
+// no reference, not Internal (§11.2.8.7.2). Mirrors matterjs-server
+// packages/ws-controller/src/camera/streamPolicy.ts:746-749 at 9df552b, isDeallocatableVideoStream.
+func isDeallocatableVideoStream(s *allocatedVideoStream) bool {
+	return s.referenceCount == 0 && s.streamUsage != csdef.StreamUsageInternal
+}
+
+// encodersPinned tells whether a new stream is out of the question, because
+// streams the request cannot free have all of the camera's encoders
+// (MaxConcurrentEncoders, §11.2.7.1). It counts what the reference server counts
+// when it grants an allocation (IsResourceAvailableForStreamAllocation,
+// CameraAVStreamManagementCluster.cpp:2829-2868 at 043d5633): every video
+// stream, and of the snapshot streams those with both EncodedPixels and
+// HardwareEncoder. A camera that states no number has none pinned.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:630-645
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:751-772
+// at 9df552b, encodersPinned.
+func encodersPinned(
+	maxConcurrentEncoders ceiling,
+	videoStreams []allocatedVideoStream,
+	snapshotStreams []allocatedSnapshotStream,
+	canFreeVideo func(*allocatedVideoStream) bool,
+	canFreeSnapshot func(*allocatedSnapshotStream) bool,
+) bool {
+	if !maxConcurrentEncoders.set {
+		return false
+	}
+	pinned := 0
+	for i := range videoStreams {
+		if !canFreeVideo(&videoStreams[i]) {
+			pinned++
+		}
+	}
+	for i := range snapshotStreams {
+		if s := &snapshotStreams[i]; s.encodedPixels && s.hardwareEncoder && !canFreeSnapshot(s) {
+			pinned++
+		}
+	}
+	return float64(pinned) >= maxConcurrentEncoders.value
+}
+
+// chooseEvictionVictim picks among the streams the camera would let go
+// (isDeallocatableVideoStream). It hurts ourselves before another controller,
+// and then the usage the camera's StreamUsagePriorities value least
+// (§11.2.7.19); one they do not list goes last.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:774-787
+// at 9df552b.
 func chooseEvictionVictim(streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, ours func(*allocatedVideoStream) bool) *allocatedVideoStream {
 	var candidates []*allocatedVideoStream
 	for i := range streams {
 		s := &streams[i]
-		if s.referenceCount == 0 && s.streamUsage != csdef.StreamUsageInternal {
+		if isDeallocatableVideoStream(s) {
 			candidates = append(candidates, s)
 		}
 	}

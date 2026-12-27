@@ -20,7 +20,7 @@ import (
 // (what the free encoder budget cost it, on an allocate).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:182-192
-// at 0bd06f2.
+// at 9df552b.
 type resolvedStream struct {
 	streamID       uint16
 	video          *videoEnvelope
@@ -34,8 +34,8 @@ type resolvedStream struct {
 // envelopeOfVideoStream is what an allocated stream delivers; its overlays
 // stay as the camera reports them, so a restore sends a conformant
 // allocate. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:175-188 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:178-191 at
+// 9df552b.
 func envelopeOfVideoStream(s allocatedVideoStream) videoEnvelope {
 	return videoEnvelope{
 		overlays: s.overlays, codec: s.videoCodec,
@@ -48,8 +48,8 @@ func envelopeOfVideoStream(s allocatedVideoStream) videoEnvelope {
 // allocatedVideoStreamOf fills the gap between an allocate and the camera's
 // next report: the response has only the id, the rest is what was requested.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:190-205
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:193-208
+// at 9df552b.
 func allocatedVideoStreamOf(id uint16, usage csdef.StreamUsageEnum, e videoEnvelope) allocatedVideoStream {
 	return allocatedVideoStream{
 		videoStreamID: id, streamUsage: usage, videoCodec: e.codec,
@@ -75,7 +75,7 @@ func videoAllocateRequest(usage csdef.StreamUsageEnum, e videoEnvelope) csdef.Vi
 // knownVideoCodecs stand in for the trade-off points of a camera without any.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/wireNames.ts:76-78
-// at 0bd06f2.
+// at 9df552b.
 var knownVideoCodecs = []csdef.VideoCodecEnum{csdef.VideoCodecH264, csdef.VideoCodecHevc, csdef.VideoCodecVvc, csdef.VideoCodecAv1}
 
 // preferredVideoCodec picks the codec both ends can use, the caller's
@@ -83,8 +83,8 @@ var knownVideoCodecs = []csdef.VideoCodecEnum{csdef.VideoCodecH264, csdef.VideoC
 // offer's or the caller's. A codec whose level in the offer is unreadable
 // cannot be picked, and is reported as such.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:237-286
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:240-289
+// at 9df552b.
 func preferredVideoCodec(deviceCodecs []csdef.VideoCodecEnum, sdp *sdpVideoConstraints, hintCodecs []string) (csdef.VideoCodecEnum, error) {
 	codecs := deviceCodecs
 	if len(codecs) == 0 {
@@ -148,8 +148,8 @@ func (m *manager) resolveVideoStream(ctx context.Context, req videoRequest) (*re
 // less than asked for (degraded). What the caller stated as a bound holds on
 // every rung. The caller holds the endpoint's lock and the scope.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1085-1427
-// at 0bd06f2 in the rungs, their order and what each refusal comes to.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1101-1469
+// at 9df552b in the rungs, their order and what each refusal comes to.
 func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest, scope *allocationScope) (*resolvedStream, error) {
 	l, err := m.newVideoLadder(ctx, req, scope)
 	if err != nil {
@@ -185,7 +185,10 @@ type videoLadder struct {
 	// say whether those are in use, so they are never freed.
 	room     *streamRoom
 	unlisted []allocatedVideoStream
-	search   *videoWindowSearch
+	// search is the second rung's, nil before it.
+	search *videoWindowSearch
+	// pinned says that no new stream can come of it (encodersPinned).
+	pinned bool
 	// answered is a stream the camera allocated the request that is outside
 	// the caller's bounds: asking on would end there again.
 	answered *uint16
@@ -199,7 +202,8 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 	if err != nil {
 		return nil, err
 	}
-	l := &videoLadder{m: m, req: req, scope: scope, st: st, bounds: newVideoCallerBounds(req.limits, req.hints)}
+	limits := requestVideoLimits(req.limits, req.hints)
+	l := &videoLadder{m: m, req: req, scope: scope, st: st, bounds: newVideoCallerBounds(limits, req.hints)}
 	if codecs := st.codecs(); len(codecs) > 0 && !slices.Contains(codecs, req.limits.codec) {
 		return nil, l.incompatible(ReasonCodec)
 	}
@@ -210,19 +214,27 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 		e.Feature = featureName(overlays.unsupported)
 		return nil, e
 	}
-	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: req.limits, hints: req.hints, overlays: overlays.overlays})
+	if limits != req.limits {
+		l.log(ctx, "camera.video.offer_limits_raised", slog.String("max_resolution", req.hints.maxResolution.String()), limitsAttr("offer", req.limits), limitsAttr("used", limits))
+	}
+	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: limits, hints: req.hints, overlays: overlays.overlays})
 	if selection.plan == nil {
 		e := l.incompatible(ReasonBounds)
 		e.Bound = selection.unsatisfiable
 		return nil, e
 	}
 	l.plan = selection.plan
+	if before := selection.beforeOffer; before != nil {
+		env := l.plan.envelope
+		l.log(ctx, "camera.video.offer_limits_window", limitsAttr("used", limits),
+			slog.String("from", before.maxResolution.String()), slog.Int("from_frame_rate", before.maxFrameRate),
+			slog.String("to", env.maxResolution.String()), slog.Int("to_frame_rate", env.maxFrameRate))
+	}
 	l.unlisted = unreported(&m.leases, req.t, st.video)
 	l.room = &streamRoom{
 		m: m, t: req.t, scope: scope, bounds: &l.bounds, priorities: st.streamUsagePriorities, maxPixelRate: st.maxEncodedPixelRate,
 		video: slices.Clone(st.video), snapshots: known(&m.leases, req.t, st.snapshot),
 	}
-	l.search = newVideoWindowSearch(l.plan, l.fitsBudget(nil), 0)
 	return l, nil
 }
 
@@ -238,6 +250,28 @@ func videoCapabilitiesOf(st *cameraState) videoCapabilities {
 		caps.minViewport = *st.minViewport
 	}
 	return caps
+}
+
+// log writes an info line about the request's video track.
+func (l *videoLadder) log(ctx context.Context, event string, attrs ...slog.Attr) {
+	l.m.log.LogAttrs(ctx, slog.LevelInfo, event, append([]slog.Attr{
+		slog.Uint64("node_id", uint64(l.req.t.nodeID)), slog.Int("endpoint", int(l.req.t.endpointID)), slog.String("codec", VideoCodecName(l.req.limits.codec)),
+	}, attrs...)...)
+}
+
+// limitsAttr is a log's group of what an offer's limits allow. The pixels
+// are those of the coded frame ([codedPixels]).
+func limitsAttr(key string, limits selectedVideoCodecLimits) slog.Attr {
+	var attrs []any
+	for _, c := range []struct {
+		name string
+		ceiling
+	}{{"max_pixels", limits.maxPixels}, {"max_pixels_per_second", limits.maxPixelsPerSecond}, {"max_frame_rate", limits.maxFrameRate}} {
+		if c.set {
+			attrs = append(attrs, slog.String(c.name, formatNumber(c.value)))
+		}
+	}
+	return slog.Group(key, attrs...)
 }
 
 func (l *videoLadder) incompatible(reason IncompatibleReason) *IncompatibleError {
@@ -269,12 +303,14 @@ func (l *videoLadder) share(s allocatedVideoStream) *resolvedStream {
 	return &resolvedStream{streamID: s.videoStreamID, video: &env, provenance: existingStreamProvenance(l.m.leases.reused(l.req.t, s))}
 }
 
-// reuse is the first rung: a stream within the plan, with the frame rate a new
-// one would get in its place.
+// reuse is the first rung: a stream within the plan, no worse than a new one in
+// its place would be.
 func (l *videoLadder) reuse() *resolvedStream {
-	s := findReusableVideoStream(l.streams(), l.plan, &l.bounds, func(c *allocatedVideoStream) (int, bool) {
-		w, ok := firstVideoWindow(l.plan, l.fitsBudget(c))
-		return w.maxFrameRate, ok
+	s := findReusableVideoStream(l.streams(), l.plan, &l.bounds, func(c *allocatedVideoStream) *videoEnvelope {
+		if w, ok := firstVideoWindow(l.plan, l.fitsBudget(c)); ok {
+			return &w
+		}
+		return nil
 	}, l.preferred())
 	if s == nil {
 		return nil
@@ -282,10 +318,34 @@ func (l *videoLadder) reuse() *resolvedStream {
 	return l.share(*s)
 }
 
+// startSearch begins the second rung's search. With every encoder pinned the
+// camera gets one question, for the first window: a new stream is not possible,
+// but the camera may answer with one it has. The certification window, which a
+// search keeps for its last question, is not it.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1236-1252
+// at 9df552b, the const pinned and the search after it.
+func (l *videoLadder) startSearch(ctx context.Context) {
+	l.pinned = encodersPinned(l.st.maxConcurrentEncoders, l.streams(), l.room.snapshots,
+		func(s *allocatedVideoStream) bool {
+			return l.req.allowEviction && !lists(l.unlisted, s.ref()) && l.room.videoCandidate(s)
+		},
+		func(s *allocatedSnapshotStream) bool { return l.req.allowEviction && s.referenceCount == 0 })
+	if !l.pinned {
+		l.search = newVideoWindowSearch(l.plan, l.fitsBudget(nil), 0)
+		return
+	}
+	l.log(ctx, "camera.video.encoders_pinned", slog.String("max_concurrent_encoders", formatNumber(l.st.maxConcurrentEncoders.value)))
+	first := *l.plan
+	first.certificationWindow = nil
+	l.search = newVideoWindowSearch(&first, l.fitsBudget(nil), 1)
+}
+
 // allocate is the second rung: the windows of the search, and room made for
 // them where the request allows it. nil without an error when the camera takes
 // none.
 func (l *videoLadder) allocate(ctx context.Context) (*resolvedStream, error) {
+	l.startSearch(ctx)
 	for l.search.move.kind != moveGiveUp {
 		if l.search.move.kind == moveMakeRoom {
 			// There must be an ask left to use the room.
@@ -347,7 +407,7 @@ func (l *videoLadder) matched(ctx context.Context, ref streamRef, window videoEn
 		l.answered = &ref.id
 		return nil, nil
 	}
-	within := findReusableVideoStream([]allocatedVideoStream{s}, l.plan, &l.bounds, func(*allocatedVideoStream) (int, bool) { return window.maxFrameRate, true }, preferredUsage{})
+	within := findReusableVideoStream([]allocatedVideoStream{s}, l.plan, &l.bounds, func(*allocatedVideoStream) *videoEnvelope { return &window }, preferredUsage{})
 	r := l.share(s)
 	r.degraded = within == nil
 	return r, nil
@@ -375,9 +435,10 @@ func (l *videoLadder) degraded(ctx context.Context) *resolvedStream {
 }
 
 // refusal is why no rung served: the camera cannot, or it has no room, and
-// then what is in the way. What the request freed is not.
+// then what is in the way. What the request freed is not. With every encoder
+// pinned it is the room, whatever the camera said to the one window.
 func (l *videoLadder) refusal() error {
-	if l.answered != nil || l.search.outcome() == refusedUnservable {
+	if l.answered != nil || (!l.pinned && l.search.outcome() == refusedUnservable) {
 		e := l.incompatible(ReasonBounds)
 		if l.answered == nil {
 			e.DeviceStatus = l.status

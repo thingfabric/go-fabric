@@ -214,7 +214,7 @@ func commissionAnswer(ctx context.Context, c *gocontroller.Controller, code stri
 	ctx, cancel := context.WithTimeout(ctx, limit)
 	defer cancel()
 	var rec attestationRecord
-	n, err := c.Pair(ctx, code, gocontroller.PairOptions{OnAttestationFailure: rec.policy()})
+	n, err := c.Pair(ctx, gocontroller.ByCode(code), gocontroller.PairOptions{OnAttestationFailure: rec.policy()})
 	switch {
 	case err == nil:
 		addr, _ := n.PeerAddress()
@@ -312,7 +312,7 @@ func (r *sc35Run) attempt(th *goTH, prompt string) (promptAnswer, error) {
 	ended := make(chan error, 1)
 	go func() {
 		defer close(done)
-		_, err := ctrl.Pair(ctx, code, gocontroller.PairOptions{
+		_, err := ctrl.Pair(ctx, gocontroller.ByCode(code), gocontroller.PairOptions{
 			AutoSubscribe: client.AutoSubscribeOff, SearchTimeout: sc35Search, OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			Progress: func(_ context.Context, s gocontroller.PairingStep) {
 				if s.Name == commissioner.StepPASE && s.Phase == gocontroller.PairingStarted {

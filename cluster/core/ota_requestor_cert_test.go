@@ -356,3 +356,26 @@ func TestOTARequestor_FailedApplyRequestDropsTheImage(t *testing.T) {
 		}
 	})
 }
+
+// TestOTARequestor_UpdateTokenOfAnotherLengthIsRefused: an offer whose update
+// token the provider's own commands would not take back is refused before
+// anything is downloaded. The decoder takes it, as it takes any length in a
+// response.
+func TestOTARequestor_UpdateTokenOfAnotherLengthIsRefused(t *testing.T) {
+	t.Parallel()
+	for length, taken := range map[int]bool{7: false, 8: true, 32: true, 33: false} {
+		h := newOtaHarness(t, nil)
+		h.addActive(t)
+		h.provider.image = h.image(2)
+		h.provider.answer = func(int) (provdef.QueryImageResponse, error) {
+			r := h.available(2)
+			token := make([]byte, length)
+			r.UpdateToken = &token
+			return r, nil
+		}
+		h.r.performUpdateQuery(context.Background())
+		if got := len(h.provider.applies) != 0; got != taken {
+			t.Errorf("a token of %d bytes: applied %t, want %t", length, got, taken)
+		}
+	}
+}

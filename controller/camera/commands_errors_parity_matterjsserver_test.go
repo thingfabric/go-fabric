@@ -21,7 +21,7 @@ import (
 )
 
 // The Matter rules of matterjs-server's CameraCommandsTest.ts and
-// CameraErrorsTest.ts at 0bd06f2, ported by meaning onto the typed API: the
+// CameraErrorsTest.ts at 9df552b, ported by meaning onto the typed API: the
 // JSON argument parsing and the wire rendering are the host's.
 
 // cmdErrNode is a commissioned node as its store holds it: the record
@@ -87,7 +87,7 @@ func cmdErrRes(w, h uint16) *csdef.VideoResolutionStruct {
 }
 
 // The parseStartStreamArgs cases whose meaning is a Matter rule
-// (CameraCommandsTest.ts:159-695, matterjs-server at 0bd06f2).
+// (CameraCommandsTest.ts:159-695, matterjs-server at 9df552b).
 func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { //nolint:maintidx // one subtest per ported case
 	t.Run("reads snake_case resolution ranges into internal hints", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
@@ -157,7 +157,7 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 			t.Fatalf("args = %+v", a)
 		}
 	})
-	// The manager's default (true, matterjs-server CameraStreamManager.ts:1107 at 0bd06f2)
+	// The manager's default (true, matterjs-server CameraStreamManager.ts:1123 at 9df552b)
 	// is resolved by the conversion here; nil is the unstated request.
 	t.Run("reads allow_eviction, and leaves it unstated when the caller says nothing", func(t *testing.T) {
 		no := false
@@ -263,7 +263,7 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 	// toOptionalNumber holds it (matterjs-server
 	// packages/ws-controller/src/camera/cameraCommands.ts:378-382 and
 	// packages/ws-controller/src/camera/cameraFieldRanges.ts:48-56 at
-	// 0bd06f2); an unstated (nil) bound passes.
+	// 9df552b); an unstated (nil) bound passes.
 	t.Run("rejects a stated zero below each bound's floor, and passes an unstated one", func(t *testing.T) {
 		zero16, zero32, zero8 := ptr[uint16](0), ptr[uint32](0), ptr[uint8](0)
 		for _, c := range []struct {
@@ -302,13 +302,13 @@ func TestCommandsErrorsParseStartStreamArgsParityMatterjsServer(t *testing.T) { 
 		}
 	})
 	// matterjs-server upper-cases a codec name the host spells
-	// (toOptionalCodecNames, cameraCommands.ts:134-137 at 0bd06f2; its case
+	// (toOptionalCodecNames, cameraCommands.ts:134-137 at 9df552b; its case
 	// "upper-cases codec hints, so a lower-case name is not a hard codec
 	// failure", CameraCommandsTest.ts:622-632). A typed codec has no
 	// spelling, so the case here is that each hint reaches the policy by
-	// the wire name (matterjs-server's wireNames.ts:16-26 at 0bd06f2) the
+	// the wire name (matterjs-server's wireNames.ts:16-26 at 9df552b) the
 	// device's and the offer's codecs are compared by
-	// (CameraStreamManager.ts:266, :281).
+	// (CameraStreamManager.ts:269, :284).
 	t.Run("names typed codec hints by their wire names", func(t *testing.T) {
 		a := cmdErrStarted(t, func(r *StartRequest) {
 			r.Video = DemandVideo(VideoBounds{Codecs: []csdef.VideoCodecEnum{csdef.VideoCodecHevc}})
@@ -340,7 +340,7 @@ func cmdErrSnapshotTaken(t *testing.T, req SnapshotRequest) {
 }
 
 // The parseSnapshotArgs cases whose meaning is a Matter rule
-// (CameraCommandsTest.ts:739-872, matterjs-server at 0bd06f2).
+// (CameraCommandsTest.ts:739-872, matterjs-server at 9df552b).
 func TestCommandsErrorsParseSnapshotArgsParityMatterjsServer(t *testing.T) {
 	t.Run("parses an optional max_resolution and codec name", func(t *testing.T) {
 		got, err := checkResolution(cmdErrRes(640, 480), "max_resolution")
@@ -387,7 +387,7 @@ func TestCommandsErrorsParseSnapshotArgsParityMatterjsServer(t *testing.T) {
 }
 
 // The parseReleaseStreamArgs cases whose meaning is a Matter rule
-// (CameraCommandsTest.ts:874-916, matterjs-server at 0bd06f2).
+// (CameraCommandsTest.ts:874-916, matterjs-server at 9df552b).
 func TestCommandsErrorsParseReleaseStreamArgsParityMatterjsServer(t *testing.T) {
 	t.Run("rejects a kind that is not video, audio, or snapshot", func(t *testing.T) {
 		err := (&Service{}).ReleaseStream(context.Background(), cmdErrNode(t), datatype.EndpointNumber(tEndpoint), "metadata", 3)
@@ -415,7 +415,7 @@ func cmdErrCapabilities(t *testing.T, st *cameraState) *Capabilities {
 }
 
 // The toWireCapabilities cases whose meaning the Capabilities type carries
-// (CameraCommandsTest.ts:918-1201, matterjs-server at 0bd06f2).
+// (CameraCommandsTest.ts:918-1201, matterjs-server at 9df552b).
 func TestCommandsErrorsToWireCapabilitiesParityMatterjsServer(t *testing.T) {
 	t.Run("reports each privacy switch under its own wire key", func(t *testing.T) {
 		on, off := true, false
@@ -468,7 +468,7 @@ func cmdErrEnvelope() *videoEnvelope {
 var cmdErrAudioEnvelope = audioEnvelope{codec: csdef.AudioCodecOpus, channelCount: 1, sampleRate: 48000, bitRate: 64000, bitDepth: 16}
 
 // The toWireStartStreamResult cases whose meaning the Lease type carries
-// (CameraCommandsTest.ts:1203-1340, matterjs-server at 0bd06f2).
+// (CameraCommandsTest.ts:1203-1340, matterjs-server at 9df552b).
 func TestCommandsErrorsToWireStartStreamResultParityMatterjsServer(t *testing.T) {
 	t.Run("reports a video-only session with codec and envelope ranges", func(t *testing.T) {
 		env := cmdErrEnvelope()
@@ -517,11 +517,11 @@ func TestCommandsErrorsToWireStartStreamResultParityMatterjsServer(t *testing.T)
 }
 
 // cmdErrReasons is CAMERA_INCOMPATIBLE_REASONS (matterjs-server
-// packages/ws-client/src/models/model.ts:797-805 at 0bd06f2) in its order.
+// packages/ws-client/src/models/model.ts:797-805 at 9df552b) in its order.
 var cmdErrReasons = []IncompatibleReason{ReasonCodec, ReasonBounds, ReasonFeature, ReasonCapability, ReasonOffer, ReasonNoMedia, ReasonLevel}
 
 // The camera errors' messages, fields and codes as types
-// (CameraErrorsTest.ts:28-201, matterjs-server at 0bd06f2).
+// (CameraErrorsTest.ts:28-201, matterjs-server at 9df552b).
 func TestCommandsErrorsCameraServerErrorsParityMatterjsServer(t *testing.T) {
 	asIncompatible := func(t *testing.T, err error) *IncompatibleError {
 		t.Helper()

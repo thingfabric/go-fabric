@@ -28,8 +28,8 @@ the reference controller's `openStack` builds them:
 
 `Controller.Close` tears the stack down in reverse; the database stays
 the host's. Once `Close` has begun, the controller's methods answer
-closed: `Pair`, `PairDiscovered`, `Discover` and `VendorInfo` return an
-error wrapping `ErrConfiguration`, the accessors (`Registry`, `Nodes`,
+closed: `Pair`, `Discover` and `VendorInfo` return an error wrapping
+`ErrClosed`, the accessors (`Registry`, `Nodes`,
 `Peers`, `Commissioner`, …) their zero result; `Fabric`, `Clock`, `TCP`,
 `Addr` and `TCPAddr` keep their values, and a second `Close` waits for
 the first. `Config` takes:
@@ -149,7 +149,7 @@ func run(ctx context.Context, dbPath, code string, edit func(*controller.Config)
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	if code != "" {
 		// This program exits; a resident host keeps the default subscription.
-		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
+		paired, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 		if err != nil {
 			return err
 		}
@@ -283,13 +283,24 @@ file controls every node paired to it.
 
 ## Pairing
 
-`Controller.Pair(ctx, code, controller.PairOptions{})` runs the four steps
-below. Its `OnAttestationFailure` rejects unless you set it, and
+`Controller.Pair(ctx, target, controller.PairOptions{})` commissions the
+device `target` names:
+
+| Target | The device |
+| --- | --- |
+| `controller.ByCode(code)` | the one a QR code (`MT:…`) or a manual pairing code names |
+| `controller.ByPasscode(id, passcode)` | the one a discovery identifier selects and that takes the setup passcode, for a host without an onboarding code |
+| `controller.Discovered(dev, passcode)` | one that `Controller.Discover` found, dialled at its addresses without a search |
+
+What follows is the same for all three: the attestation policy, the
+options, the progress reports, the diagnostic trace and the errors. With
+`ByCode` it runs the four steps below. Its `OnAttestationFailure` rejects unless you set it, and
 `AutoSubscribe: client.AutoSubscribeOff` leaves the node without the
-default subscription. With a
-context without a deadline the search for the device ends after
+default subscription. The
+search for the device ends after
 `controller.DefaultPairTimeout` (three minutes, matter.js's discovery
-default) with `ErrNoDevice`; the
+default) with `ErrNoDevice`, unless `PairOptions.SearchTimeout` sets
+another bound or the context ends first; the
 commissioning of a device that was found is not bounded by it, only by
 the commissioner's own budgets and the context — and by
 `PairOptions.CommissionTimeout` when set, which bounds the commissioning
@@ -314,17 +325,42 @@ after the search on its own (its end is an error that is
    CommissioningComplete was sent: the node's start that follows runs
    under the context alone.
 
-`Controller.PairDiscovered(ctx, dev, passcode, controller.PairOptions{})`
-commissions a device a discovery found (`Controller.Discover`, a
-`client.Device`) with its setup passcode, for a host that has the device
-and the passcode but no onboarding code. It runs `Pair`'s pipeline from
-step 3: the same attestation policy (`OnAttestationFailure`, the zero value
-rejects), the same progress reports with `Discovery` 2.1 skipped, the same
-diagnostic trace and `pair.failures`. The device names how it is reached,
-so `PairOptions.BLE` and `PairOptions.Address` are `ErrConfiguration`, as
-is a device without an address. An invalid passcode is `ErrConfiguration`
-too; `controller.ValidatePasscode(passcode)` gives the same error up front,
-so a host can refuse the passcode before it searches for the device.
+Several devices can have the same discriminator. Steps 2 to 4 therefore
+run for every device the search finds, at once, and the first to accept
+the passcode is commissioned. A device that refuses it does not end the
+search, which goes on until `PairOptions.SearchTimeout`; when no device
+took the passcode by then, the error wraps each device's own
+(`handshake.ErrPasscodeMismatch`), and it is `ErrNoDevice` only when none
+answered. A device is tried at each address it announces, for as long as
+the search may run; `PairOptions.PASETimeout` sets a shorter bound for one
+device.
+
+`controller.ByPasscode(id, passcode)` runs the same search with an
+identifier in the code's place: `discovery.ByLongDiscriminator`,
+`ByShortDiscriminator`, `ByInstanceID`, `ByVendor`, `ByVendorProduct`,
+`ByDeviceType`, `ByProduct` or `AnyCommissionable`, as
+`Controller.Discover` takes them.
+
+```go
+_, err := c.Pair(ctx, controller.ByPasscode(discovery.ByLongDiscriminator(3840), passcode), controller.PairOptions{})
+```
+
+Each device the identifier selects gets the passcode tried on it. One that
+refuses it has counted one of the 20 failed attempts after which it closes
+its commissioning window, so use the narrowest identifier you have. The
+search uses DNS-SD, and BLE with `PairOptions.BLE`; a BLE advertisement
+carries no instance id and no device type, so these two are found over
+DNS-SD only.
+
+`controller.Discovered(dev, passcode)` takes a device a discovery found (a
+`client.Device`) and runs from step 3, with `Discovery` 2.1 reported as
+skipped. It tries this one device: when the passcode may belong to another
+one with the same discriminator, use `ByPasscode`. The device names how it
+is reached, so `PairOptions.BLE` and `PairOptions.Address` are
+`ErrConfiguration`, as is a device without an address.
+
+An invalid passcode is `ErrConfiguration` with both;
+`controller.ValidatePasscode(passcode)` gives the same error up front.
 
 `CommissionOptions` decides the rest:
 
@@ -357,7 +393,7 @@ or a given network only), `Reconnect` 18.1 (the operational CASE
 connection), `GeneralCommissioning.Complete` 20.1 and
 `OperationalCredentials.UpdateFabricLabel` 98.1. matter.js names no step
 for what comes before its flow; `Discovery` 2.1 (DNS-SD or BLE, skipped
-with `PairOptions.Address` and by `PairDiscovered`) and `PASE` 2.2 are this module's names, and
+with `PairOptions.Address` and a `Discovered` target) and `PASE` 2.2 are this module's names, and
 they are reported first. `Subscribe` 21.1, also this module's, is
 reported last: the node's start, its initial read and default
 subscription. A failed step is the last report. The callback runs on `Pair`'s goroutine and must
@@ -365,7 +401,7 @@ not block. `commissioner.Options.Progress` is the same hook one layer
 down.
 
 ```go
-_, err := c.Pair(ctx, code, controller.PairOptions{
+_, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 	Progress: func(s controller.PairingStep) {
 		log.Printf("%d.%d %s %s %v", s.Number, s.Sub, s.Name, s.Phase, s.Err)
 	},
@@ -700,10 +736,20 @@ through the same generated code, so a value has its attribute's own type.
 It takes any `spec.Values`: a cluster of the image, or one cluster of a
 report (`Report.Values(endpoint, cluster)`).
 
+What a device sends is decoded as it is, as in matter.js: a response, an
+attribute or an event out of the model's range, or longer or shorter than the
+model allows, reaches the program. A value of another TLV type, a number
+wider than its Go field and a structure without a mandatory field do not
+decode; the raw node is there all the same. **Check a bound before you rely on
+it**, before an index or the size of a key. The nodes of `Cluster.Value`, of a
+report and of a response's `Fields` carry this with them (`spec.Received`); a
+node a program reads from bytes itself is held to the model unless it reads it
+as received (`spec.InReport.ReadElement`) or marks it the same way.
+
 The image is persisted with `controller/client/sqlstore`, so a later run
 starts from what the last one saw.
 
-*Source: `controller/client/doc.go` (package doc, The data model), `controller/client/registry.go` (`RegistryConfig`, `NewRegistry`, `Registry.Start`), `controller/client/endpoint.go` (`Endpoint`), `controller/client/cluster.go` (`Cluster`, `Cluster.Decoded`, `Cluster.Value`), `examples/reference-controller/cli/pair.go` (`printDevice`).*
+*Source: `controller/client/doc.go` (package doc, The data model), `controller/client/registry.go` (`RegistryConfig`, `NewRegistry`, `Registry.Start`), `controller/client/endpoint.go` (`Endpoint`), `controller/client/cluster.go` (`Cluster`, `Cluster.Decoded`, `Cluster.Value`), `cluster/spec/received.go` (`Received`), `examples/reference-controller/cli/pair.go` (`printDevice`).*
 
 ## Read, write, invoke, subscribe
 
@@ -846,6 +892,12 @@ import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
 spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
 ```
 
+The module ships definitions of 25 more, the clusters Aqara, Eve, Heiman, IKEA,
+Yeelight and others add to their devices, and the attributes Apple and WAGO add to
+Thermostat and WindowCovering: `spec.Register(custom.Definitions()...)` and
+`spec.RegisterExtension(custom.Extensions()...)`.
+[Custom clusters](../reference/custom-clusters.md) lists them and says where they come from.
+
 Importing the package registers nothing, since the registry is the
 process's: a server of that id in the same program is decoded by the
 definition too, and a second definition of one id panics. A program that
@@ -923,11 +975,11 @@ terms the host shows. A host shows the terms and pairs again
 with the acknowledgement:
 
 ```go
-_, err := c.Pair(ctx, code, controller.PairOptions{})
+_, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{})
 var terms *commissioner.TermsRequiredError
 if errors.As(err, &terms) {
 	// show the vendor's terms of version terms.Version, then
-	_, err = c.Pair(ctx, code, controller.PairOptions{
+	_, err = c.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 		TermsAndConditions: &commissioner.TermsAndConditionsAcknowledgement{Version: terms.Version, Acknowledgements: accepted},
 	})
 }

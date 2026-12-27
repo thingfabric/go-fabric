@@ -102,6 +102,7 @@ cluster/core/scenes_management.go	matter.js	packages/node/src/behaviors/scenes-m
 cluster/core/time_synchronization_features.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	order
 cluster/core/wifi_network_diagnostics.go	connectedhomeip	src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp	order
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	order
+cluster/custom/custom_parity_matterjsserver_test.go	matterjs-server	packages/custom-clusters/test/AqaraClusterTest.ts	bodies
 cluster/energy/commodityprice.go	connectedhomeip	src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp	order
 cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp	order
 cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp	order
@@ -328,7 +329,6 @@ mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order
 mdns/publication.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 node/binding_integration_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/binding/BindingIntegrationTest.ts	order
-node/commissioner_reach.go	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	order
 node/commissioning_window_lifetime_parity_matterjs_test.go	matter.js	packages/node/test/behavior/system/commissioning/CommissioningWindowLifetimeTest.ts	order
 node/groupcast_server_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/groupcast/GroupcastServerTest.ts	order
 node/label_parity_matterjs_test.go	matter.js	packages/node/test/behaviors/user-label/UserLabelServerTest.ts	order

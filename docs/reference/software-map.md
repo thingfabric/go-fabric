@@ -73,7 +73,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Diagnostics: the report | `diagreport` | `Report`, `Diagnosis` | none at pin (searched exported declarations named `*DiagnosticReport*`, `*Diagnosis*`, `*PairingReport*`, `*ReachabilityReport*` across `packages/`) |
 | Diagnostics: the event trace | `diagevent` | `Ring`, `Event` | none at pin (searched exported declarations named `*EventTrace*`, `*TraceRing*`, `*RingBuffer*`, `*EventRing*` across `packages/`) |
 | Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | none at pin (searched as for the report) |
-| Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
+| Controller role | `controller` | `New`, `Controller.Pair`, `ByCode`, `ByPasscode`, `Discovered`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
 | Links: a Binding and its grant (controller) | `controller/link` | `PlanLinks`, `Evaluate`, `Operator.Apply` | none at pin (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` for code writing Binding and ACL together found none) |
 | Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:242`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
 | Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
@@ -107,7 +107,7 @@ flowchart TD
   L7["facade (3)"]
   L6["roles (26)"]
   L5["endpoints (6)"]
-  L4["servers (36)"]
+  L4["servers (64)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -123,7 +123,7 @@ flowchart TD
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
-  L7 -->|59| L3
+  L7 -->|60| L3
   L7 -->|13| L2
   L7 -->|6| L1
   L7 -->|14| L0
@@ -137,9 +137,9 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|292| L3
+  L4 -->|320| L3
   L4 -->|14| L2
-  L4 -->|131| L0
+  L4 -->|197| L0
   L3 -->|25| L2
   L3 -->|13| L1
   L3 -->|478| L0
@@ -257,7 +257,7 @@ flowchart TD
 | `controller/internal/updateseam` | Package updateseam carries the one-way seam through which the update manager, controller/internal/updates, reaches the unexported helpers of the value package it serves, controller/softwareupdate: the period of a check policy, the check of a policy, and the stored images applicable to a node. |
 | `controller/link` | Package link is the controller's link operation: a unicast Binding on a source endpoint together with the Operate grant on the target node that lets the bound client reach it, planned, checked and removed as one operation (go-fabric#834). |
 | `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at 2fc8945be) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
-| `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
+| `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 9df552b (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
 | `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store certificate, a PAA or a CD signer, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
@@ -281,7 +281,7 @@ flowchart TD
 
 ### servers
 
-36 packages.
+64 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -294,7 +294,35 @@ flowchart TD
 | `cluster/closure` | Package closure contains the Matter ClosureControl cluster server (0x0104) for the Positioning + Ventilation feature profile. |
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
-| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes of data types no standard cluster has. |
+| `cluster/custom` | Package custom lists the cluster definitions generated from matterjs-server's packages/custom-clusters, one package each below this one: clusters outside the Matter model, most of them a vendor's. |
+| `cluster/custom/aqaraambientsensingconfiguration` | Package aqaraambientsensingconfiguration is the generated definition of the custom cluster AqaraAmbientSensingConfigurationCluster (0x115FFC0A, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:369-691 at 9df552b). |
+| `cluster/custom/aqaraambientsensingunion` | Package aqaraambientsensingunion is the generated definition of the custom cluster AqaraAmbientSensingUnionCluster (0x115FFC0B, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:698-740 at 9df552b). |
+| `cluster/custom/aqaralighting` | Package aqaralighting is the generated definition of the custom cluster AqaraLightingCluster (0x115FFC0F, revision 10), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:1186-1419 at 9df552b). |
+| `cluster/custom/aqaraoccupantlocation` | Package aqaraoccupantlocation is the generated definition of the custom cluster AqaraOccupantLocationCluster (0x115FFC0C, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:747-806 at 9df552b). |
+| `cluster/custom/draftelectricalmeasurement` | Package draftelectricalmeasurement is the generated definition of the custom cluster DraftElectricalMeasurementCluster (0x00000B04, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/draft-electrical-measurement.ts:9-37 at 9df552b). |
+| `cluster/custom/eve` | Package eve is the generated definition of the custom cluster EveCluster (0x130AFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/eve.ts:10-73 at 9df552b). |
+| `cluster/custom/heiman` | Package heiman is the generated definition of the custom cluster HeimanCluster (0x120BFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:62-99 at 9df552b). |
+| `cluster/custom/heimansmokeco` | Package heimansmokeco is the generated definition of the custom cluster HeimanSmokeCoCluster (0x120BFE91, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:194-209 at 9df552b). |
+| `cluster/custom/heimansound` | Package heimansound is the generated definition of the custom cluster HeimanSoundCluster (0x120BFE93, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:268-294 at 9df552b). |
+| `cluster/custom/heimansystemsettings` | Package heimansystemsettings is the generated definition of the custom cluster HeimanSystemSettingsCluster (0x120BFEFF, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:320-337 at 9df552b). |
+| `cluster/custom/heimantemperaturehumidity` | Package heimantemperaturehumidity is the generated definition of the custom cluster HeimanTemperatureHumidityCluster (0x120BFE90, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:105-183 at 9df552b). |
+| `cluster/custom/heimanvisualindicator` | Package heimanvisualindicator is the generated definition of the custom cluster HeimanVisualIndicatorCluster (0x120BFE92, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:212-222 at 9df552b). |
+| `cluster/custom/ikeavalvecalibration` | Package ikeavalvecalibration is the generated definition of the custom cluster IkeaValveCalibrationCluster (0x117CFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/ikea.ts:24-36 at 9df552b). |
+| `cluster/custom/inovelli` | Package inovelli is the generated definition of the custom cluster InovelliCluster (0x122FFC31, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/inovelli.ts:9-19 at 9df552b). |
+| `cluster/custom/neo` | Package neo is the generated definition of the custom cluster NeoCluster (0x125DFC11, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/neo.ts:9-22 at 9df552b). |
+| `cluster/custom/tcldehumidifier` | Package tcldehumidifier is the generated definition of the custom cluster TclDehumidifierCluster (0x1334FC03, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/tcl.ts:35-84 at 9df552b). |
+| `cluster/custom/thermostatextension` | Package thermostatextension is the generated form of what matterjs-server adds to the standard Thermostat cluster (0x0201): elements with a vendor's ids (clusterExtension, packages/custom-clusters/src/extensions/thermostat.ts:21-164 at 9df552b). |
+| `cluster/custom/thirdrealitymetering` | Package thirdrealitymetering is the generated definition of the custom cluster ThirdRealityMeteringCluster (0x130DFC02, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/thirdreality.ts:9-22 at 9df552b). |
+| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes with data types absent from the standard clusters. |
+| `cluster/custom/wago` | Package wago is the generated definition of the custom cluster WagoCluster (0x1534FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/wago.ts:9-25 at 9df552b). |
+| `cluster/custom/windowcoveringextension` | Package windowcoveringextension is the generated form of what matterjs-server adds to the standard WindowCovering cluster (0x0102): elements with a vendor's ids (clusterExtension, packages/custom-clusters/src/extensions/window-covering.ts:20-56 at 9df552b). |
+| `cluster/custom/yeelightbasic` | Package yeelightbasic is the generated definition of the custom cluster YeelightBasicCluster (0x1312FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:85-96 at 9df552b). |
+| `cluster/custom/yeelightbasicconfig` | Package yeelightbasicconfig is the generated definition of the custom cluster YeelightBasicConfigCluster (0x1312FC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:114-131 at 9df552b). |
+| `cluster/custom/yeelightcubecontrol` | Package yeelightcubecontrol is the generated definition of the custom cluster YeelightCubeControlCluster (0x1312FC02, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:142-157 at 9df552b). |
+| `cluster/custom/yeelightenhancedcoloreffectconfigv2` | Package yeelightenhancedcoloreffectconfigv2 is the generated definition of the custom cluster YeelightEnhancedColorEffectConfigV2Cluster (0x1312FC05, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:317-377 at 9df552b). |
+| `cluster/custom/yeelightovertheair` | Package yeelightovertheair is the generated definition of the custom cluster YeelightOverTheAirCluster (0x1312FC11, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:380-387 at 9df552b). |
+| `cluster/custom/zimisenoa` | Package zimisenoa is the generated definition of the custom cluster ZimiSenoaCluster (0x1522FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/zimi.ts:24-59 at 9df552b). |
+| `cluster/custom/zimiswitch` | Package zimiswitch is the generated definition of the custom cluster ZimiSwitchCluster (0x1522FC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/zimi.ts:65-90 at 9df552b). |
 | `cluster/energy` | Package energy holds the servers of the Matter energy-management clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for the WaterHeater device type, and EnergyPreference (0x009B), optional on the Thermostat device type. |
 | `cluster/fan` | Package fan contains the Matter FanControl cluster server (0x0202), the mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D) and ExtractorHood (0x007A) device types. |
 | `cluster/filter` | Package filter contains one server for the Matter ResourceMonitoring cluster family, instantiated for the two derivations the AirPurifier and ExtractorHood device types offer: HepaFilterMonitoring (0x0071) and ActivatedCarbonFilterMonitoring (0x0072). |

@@ -62,11 +62,38 @@ var qualities = []struct {
 // CheckDefinition holds def against the snapshot entry of its cluster:
 // identity, revision and base, every feature's bit, title and conformance,
 // and every attribute's, command's and event's id, name, conformance,
-// access, quality, priority and response — and no element either side
+// access, quality, constraint, priority and response — and no element either side
 // lacks.
 func CheckDefinition(tb testing.TB, def *spec.Cluster) {
 	tb.Helper()
-	js := paritytest.ClusterSnapshot(tb, def.ID)
+	checkDefinition(tb, def, paritytest.ClusterSnapshot(tb, def.ID))
+}
+
+// CheckCustomDefinition is [CheckDefinition] for a cluster outside the Matter
+// model (cluster/custom), whose entry parity/custom.json holds. A revision or
+// a priority the entry does not state is to be unstated in def as well.
+func CheckCustomDefinition(tb testing.TB, def *spec.Cluster) {
+	tb.Helper()
+	checkDefinition(tb, def, paritytest.CustomClusterSnapshot(tb, def.ID))
+}
+
+// CheckCustomExtension is [CheckCustomDefinition] for what a vendor adds to a
+// standard cluster: the elements of ext against the entry of
+// parity/custom.json's "extensions", and none of them one of the standard
+// cluster's in the matter.js snapshot.
+func CheckCustomExtension(tb testing.TB, ext *spec.Extension) {
+	tb.Helper()
+	def := &spec.Cluster{ID: ext.Cluster, Name: ext.Name, Attributes: ext.Attributes, Commands: ext.Commands}
+	checkDefinition(tb, def, paritytest.CustomExtensionSnapshot(tb, ext.Cluster))
+	for _, a := range paritytest.ClusterSnapshot(tb, ext.Cluster).Attributes {
+		if ext.Attribute(datatype.AttributeID(a.ID)) != nil {
+			tb.Errorf("%s: the standard cluster has the attribute 0x%04X", ext.Name, a.ID)
+		}
+	}
+}
+
+func checkDefinition(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
+	tb.Helper()
 	if def.Name != js.Name || def.Revision != js.Revision || def.Base != js.Base {
 		tb.Errorf("%s: identity %s rev %d base %q, snapshot %s rev %d base %q",
 			def.Name, def.Name, def.Revision, def.Base, js.Name, js.Revision, js.Base)
@@ -100,7 +127,7 @@ func checkAttributes(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	tb.Helper()
 	n := 0
 	for _, a := range js.Attributes {
-		if a.ID >= 0xFFF0 {
+		if a.ID >= 0xFFF0 && a.ID <= 0xFFFF {
 			continue
 		}
 		n++
@@ -115,6 +142,9 @@ func checkAttributes(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 		}
 		if got.Type.Name != a.Effective.Type {
 			tb.Errorf("%s.%s: type %q, snapshot %q", def.Name, a.Name, got.Type.Name, a.Effective.Type)
+		}
+		if got.Constraint.Text != text(a.Effective.Constraint) {
+			tb.Errorf("%s.%s: constraint %q, snapshot %q", def.Name, a.Name, got.Constraint.Text, text(a.Effective.Constraint))
 		}
 		for _, q := range qualities {
 			if q.get(got.Quality) != a.Effective.Quality[q.key] {
@@ -152,7 +182,7 @@ func checkCommands(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	}
 }
 
-var priorities = map[string]spec.Priority{"debug": spec.PriorityDebug, "info": spec.PriorityInfo, "critical": spec.PriorityCritical}
+var priorities = map[string]spec.Priority{"debug": spec.PriorityDebug, "info": spec.PriorityInfo, "critical": spec.PriorityCritical, "": spec.PriorityUnstated}
 
 func checkEvents(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	tb.Helper()

@@ -56,7 +56,7 @@ func TestDefaultProviderIsWrittenDaily(t *testing.T) {
 			cfg.OTA = &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota"), Applier: newRigOTAApplier(t, false, func() *node.Node { return nil })}
 		}})
 		run(func(ctx context.Context) error {
-			n, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+			n, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 			nodes = append(nodes, n)
 			return err
 		})

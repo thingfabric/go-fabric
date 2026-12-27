@@ -29,22 +29,33 @@ const (
 	PairingStepDiscoveryBLE = commissioner.StepDiscovery + ".BLE"
 )
 
-// pairDiscovered is the commissioning of a device Pair has to find: a
-// race over every transport the controller has and the code allows —
+// searchAndPair is the commissioning of a device Pair has to find: a
+// race over every transport the controller has and the target allows —
 // DNS-SD, and BLE with [PairOptions].BLE — in which every device found
 // is commissioned in parallel and the first to establish PASE wins
 // (discovery.CommissioningRace, matter.js CommissioningDiscovery over
 // ParallelPaseDiscovery, packages/node/src/behavior/system/controller/
 // discovery/CommissioningDiscovery.ts:24-92 at 2fc8945be, which
 // CommissioningController.commissionNode runs, CommissioningController.ts:465-503).
-// The transports are matter.js's selection (Discovery.ts:277-278): the IP
-// network always, BLE where a QR code's capabilities name it or the code
-// names none (a manual code).
-func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCode, identity discovery.Identity, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
+// The transports are matter.js's selection (Discovery.ts:277-280): the IP
+// network always, BLE where a QR code's capabilities name it or the target
+// names none (a manual code, an identifier with a passcode).
+func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairRequest, opts PairOptions) (*client.Node, error) {
+	// The search alone is bounded: a deadline around the whole pairing would
+	// cut the commissioning of a device that was found — over BLE onto Thread
+	// the step-18 reconnect alone may take minutes.
+	searchTimeout := opts.SearchTimeout
+	if searchTimeout <= 0 {
+		searchTimeout = DefaultPairTimeout
+	}
+	// Each attempt's PASE budget is the search's bound.
+	if opts.PASETimeout == 0 {
+		opts.PASETimeout = searchTimeout
+	}
 	// The race reports from each transport's search and each attempt's
 	// goroutine: the host's hook runs one call at a time.
 	opts.Progress = serialProgress(opts.Progress)
-	r := &pairRace{ctx: context.WithoutCancel(ctx), progress: opts.Progress}
+	r := &pairRace{ctx: context.WithoutCancel(ctx), progress: opts.Progress, identity: req.search.identity}
 	log := opts.rec.logger(c.log)
 	opts.rec.searchStarted()
 	var transports []discovery.Transport
@@ -59,17 +70,12 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 		defer func() { _ = bsc.Close(context.WithoutCancel(ctx)) }()
 		transports = append(transports, r.observe(ble.Transport(bsc)))
 	}
-	var caps *discovery.Capabilities
-	if !pc.Manual {
-		cc := discovery.CapabilitiesOf(pc.Capabilities)
-		caps = &cc
-	}
-	r.multi = len(discovery.SelectTransports(transports, caps)) > 1
+	r.multi = len(discovery.SelectTransports(transports, req.search.caps)) > 1
 	r.report(commissioner.DiscoveryStep, PairingStarted, nil)
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
-		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
-	}, identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
-		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: pc.Passcode, opts: opts, race: r, cand: cand, win: win}
+		Identifier: req.search.id, Capabilities: req.search.caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
+	}, req.search.identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
+		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: req.passcode, opts: opts, race: r, cand: cand, win: win}
 		return a.run(actx, ctx)
 	})
 	n, err := s.Wait(context.WithoutCancel(ctx))
@@ -79,12 +85,17 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 	if winner := r.winnerNode(); winner != nil {
 		return winner, err
 	}
-	if !r.attempted() {
+	started, answered := r.progressed()
+	// The race's own verdict counts for a device it was handed too late to
+	// register.
+	if !answered || errors.Is(err, discovery.ErrDeviceNotDiscovered) {
 		err = fmt.Errorf("%w: %w", ErrNoDevice, err)
-		r.report(commissioner.DiscoveryStep, PairingFailed, err)
-		return nil, err
 	}
-	r.report(commissioner.PASEStep, PairingFailed, err)
+	step := commissioner.DiscoveryStep
+	if started {
+		step = commissioner.PASEStep
+	}
+	r.report(step, PairingFailed, err)
 	return nil, err
 }
 
@@ -251,8 +262,15 @@ type pairRace struct {
 	ctx      context.Context //nolint:containedctx // Pair's values for the race's progress reports
 	progress func(context.Context, PairingStep)
 	multi    bool
+	// identity is the vendor and product the race passes other devices over
+	// for.
+	identity discovery.Identity
 
-	mu       sync.Mutex
+	mu sync.Mutex
+	// answered is set once a device the race takes was found, started once
+	// the first attempt runs. A device found as the search ends has answered
+	// and is not attempted.
+	answered bool
 	started  bool
 	winner   *client.Node
 	searches []*transportSearch // one per transport, in the order configured
@@ -279,10 +297,26 @@ func (r *pairRace) report(id commissioner.StepID, phase PairingPhase, err error)
 	id.Report(r.ctx, r.progress, phase, err)
 }
 
-func (r *pairRace) attempted() bool {
+// progressed is how far the race got: whether an attempt started, and whether
+// a device answered at all, which decides on [ErrNoDevice] as in matter.js
+// the attemptCount of the registered attempts decides on
+// DeviceNotDiscoveredError
+// (packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:224-235
+// at 2fc8945be).
+func (r *pairRace) progressed() (started, answered bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	return r.started
+	return r.started, r.answered
+}
+
+// found notes a device a transport reports, unless the race passes it over.
+func (r *pairRace) found(d *discovery.Device) {
+	if discovery.MismatchOf(r.identity, d.AdvertisedIdentity()) != nil {
+		return
+	}
+	r.mu.Lock()
+	r.answered = true
+	r.mu.Unlock()
 }
 
 func (r *pairRace) winnerNode() *client.Node {
@@ -337,8 +371,9 @@ func (r *pairRace) won(kind discovery.TransportKind, n *client.Node) {
 	r.report(commissioner.PASEStep, PairingSucceeded, nil)
 }
 
-// observe reports t's sub-step when the race runs on several transports; the
-// calls, before the race starts, give the order of the reports.
+// observe notes the devices t finds, and reports t's sub-step when the race
+// runs on several transports; the calls, before the race starts, give the
+// order of the reports.
 func (r *pairRace) observe(t discovery.Transport) discovery.Transport {
 	s := &transportSearch{kind: t.Kind()}
 	r.searches = append(r.searches, s)
@@ -359,7 +394,10 @@ func (o observedTransport) FindContinuously(ctx context.Context, id DiscoveryIde
 		r.mu.Unlock()
 		r.report(s.step(), PairingStarted, nil)
 	}
-	err := o.Transport.FindContinuously(ctx, id, found)
+	err := o.Transport.FindContinuously(ctx, id, func(d discovery.Device) {
+		r.found(&d)
+		found(d)
+	})
 	if r.multi && err != nil && !errors.Is(err, context.Canceled) {
 		r.mu.Lock()
 		first := !s.reported

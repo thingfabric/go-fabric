@@ -22,8 +22,8 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/WebRtcSessionStreamsTest.ts:21-933 at
-// 0bd06f2 the typed Go fields can carry: a list that is not one, an id that
+// packages/ws-controller/test/WebRtcSessionStreamsTest.ts:25-1086 at
+// 9df552b the typed Go fields can carry: a list that is not one, an id that
 // is not a number, or a fractional, negative, NaN or over-uint16 id, cannot
 // arise in them.
 
@@ -34,7 +34,7 @@ var ssNull = &spec.Nullable[uint16]{Null: true}
 func ssList(ids ...uint16) *[]uint16 { return &ids }
 
 // TestSessionStreamsResolveParityMatterjsServer is describe("resolveWebRtcSessionStreams")
-// (WebRtcSessionStreamsTest.ts:21-93, matterjs-server at 0bd06f2).
+// (WebRtcSessionStreamsTest.ts:25-97, matterjs-server at 9df552b).
 func TestSessionStreamsResolveParityMatterjsServer(t *testing.T) {
 	cases := []struct {
 		name              string
@@ -65,7 +65,7 @@ func TestSessionStreamsResolveParityMatterjsServer(t *testing.T) {
 }
 
 // TestSessionStreamsSelectParityMatterjsServer is describe("selectWebRtcStreamFields")
-// (WebRtcSessionStreamsTest.ts:95-194, matterjs-server at 0bd06f2).
+// (WebRtcSessionStreamsTest.ts:99-198, matterjs-server at 9df552b).
 func TestSessionStreamsSelectParityMatterjsServer(t *testing.T) {
 	offer := func(edit func(*wpdef.ProvideOfferRequest)) wpdef.ProvideOfferRequest {
 		r := wpdef.ProvideOfferRequest{WebRtcSessionId: spec.Nullable[uint16]{Null: true}, Sdp: "v=0"}
@@ -156,7 +156,7 @@ func TestSessionStreamsSelectParityMatterjsServer(t *testing.T) {
 }
 
 // TestSessionStreamsTrackableParityMatterjsServer is describe("isTrackableWebRtcSession")
-// (WebRtcSessionStreamsTest.ts:196-224, matterjs-server at 0bd06f2).
+// (WebRtcSessionStreamsTest.ts:200-228, matterjs-server at 9df552b).
 func TestSessionStreamsTrackableParityMatterjsServer(t *testing.T) {
 	u := func(v wpdef.StreamUsageEnum) *wpdef.StreamUsageEnum { return &v }
 	cases := []struct {
@@ -181,7 +181,7 @@ func TestSessionStreamsTrackableParityMatterjsServer(t *testing.T) {
 }
 
 // ssFixture is the io the establish cases run on, as recording
-// (WebRtcSessionStreamsTest.ts:769-791, matterjs-server at 0bd06f2): the
+// (WebRtcSessionStreamsTest.ts:793-816, matterjs-server at 9df552b): the
 // camera's answers, the requestor's upserts and the steps they took, the
 // recorded offers.
 type ssFixture struct {
@@ -264,6 +264,10 @@ func (f *ssFixture) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error
 
 func (f *ssFixture) remove(context.Context, wrdef.SessionKey) {}
 
+func (*ssFixture) holdUnknown(datatype.FabricIndex, datatype.NodeID) (release func()) {
+	return func() {}
+}
+
 func newSSFixture() *ssFixture {
 	f := &ssFixture{revision: 2, known: true, clk: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))}
 	f.ps = newProviderSessions(context.Background(), f, f, 1, nil, f.clk, slog.New(slog.DiscardHandler))
@@ -309,7 +313,7 @@ func ssReOffer(edit func(*wpdef.ProvideOfferRequest)) wpdef.ProvideOfferRequest 
 }
 
 // TestSessionStreamsEstablishParityMatterjsServer is describe("establishWebRtcProviderSession")
-// (WebRtcSessionStreamsTest.ts:226-877, matterjs-server at 0bd06f2).
+// (WebRtcSessionStreamsTest.ts:230-1030, matterjs-server at 9df552b).
 func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 	var local *StackError
 	t.Run("throws when the device response carries no numeric webRtcSessionId", func(t *testing.T) {
@@ -541,8 +545,8 @@ func TestSessionStreamsEstablishParityMatterjsServer(t *testing.T) {
 }
 
 // TestSessionStreamsRecordedOffersParityMatterjsServer is describe("recorded
-// offers") (WebRtcSessionStreamsTest.ts:763-876, matterjs-server at
-// 0bd06f2).
+// offers") (WebRtcSessionStreamsTest.ts:787-901, matterjs-server at
+// 9df552b).
 func TestSessionStreamsRecordedOffersParityMatterjsServer(t *testing.T) {
 	newOffer := ssNew(func(r *wpdef.ProvideOfferRequest) { r.Sdp = "v=0" })
 	t.Run("withdraws a new session's offer when the local requestor refuses the session", func(t *testing.T) {
@@ -605,7 +609,7 @@ func TestSessionStreamsRecordedOffersParityMatterjsServer(t *testing.T) {
 }
 
 // TestSessionStreamsTrackedSessionOfParityMatterjsServer is describe("trackedSessionOf")
-// (WebRtcSessionStreamsTest.ts:879-933, matterjs-server at 0bd06f2).
+// (WebRtcSessionStreamsTest.ts:1032-1086, matterjs-server at 9df552b).
 func TestSessionStreamsTrackedSessionOfParityMatterjsServer(t *testing.T) {
 	session := func(id uint16, peer uint64, ep datatype.EndpointNumber, fabric datatype.FabricIndex) wrdef.WebRTCSessionStruct {
 		return wrdef.WebRTCSessionStruct{Id: id, PeerNodeId: datatype.NodeID(peer), PeerEndpointId: ep, StreamUsage: 3, VideoStreams: ssList(1), FabricIndex: fabric}

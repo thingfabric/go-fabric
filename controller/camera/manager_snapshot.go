@@ -27,8 +27,8 @@ type snapshotArgs struct {
 // without a target, the best capability within the caller's bounds has more
 // pixels; with one, every stated side is smaller than the target and the
 // capability it selects.
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:603-616
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:619-632
+// at 9df552b.
 type snapshotResult struct {
 	data       []byte
 	codec      csdef.ImageCodecEnum
@@ -42,8 +42,8 @@ type snapshotResult struct {
 // stream outlives a successful call, so a host that takes pictures at
 // intervals allocates once.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2701
-// at 0bd06f2 in the streams it tries, their order and what each refusal comes
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2432-2744
+// at 9df552b in the streams it tries, their order and what each refusal comes
 // to.
 func (m *manager) snapshot(ctx context.Context, args snapshotArgs) (*snapshotResult, error) {
 	return withEndpointLock(ctx, m, args.t, func() (*snapshotResult, error) {
@@ -233,8 +233,8 @@ func (s *snapshotSearch) failure(err error) error {
 // releaseStream deallocates one stream, passing the camera's answer on
 // with no refusal of its own; INVALID_IN_STATE is ErrStreamInUse (the
 // reference camera answers it only for ReferenceCount > 0). Mirrors
-// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2702-2736
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2745-2779
+// at 9df552b.
 func (m *manager) releaseStream(ctx context.Context, t target, kind StreamKind, id uint16) error {
 	_, err := withEndpointLock(ctx, m, t, func() (struct{}, error) {
 		st, err := m.requireState(ctx, t)

@@ -5,7 +5,7 @@
 
 // Package unittesting is the UnitTesting cluster (0xFFF1FC05),
 // connectedhomeip's cluster for tests, as far as matter.js states it: four
-// writable attributes of data types no standard cluster has. It is in no
+// writable attributes with data types absent from the standard clusters. It is in no
 // Matter specification and not in the module's snapshot of the Matter model
 // (parity/schema.json); parity/custom.json holds it.
 //
@@ -82,14 +82,17 @@ func (v *SimpleStruct) DecodeTLV(n spec.Node) error {
 var Definition = definition()
 
 // definition states the cluster (unit-testing-cluster.ts:83-106 at
-// 2fc8945be): revision 1 (no ClusterRevision stated), no features, commands
-// or events, four attributes, each "writable" — access RW with no privilege
-// stated, so View to read and Operate to write — and not nonvolatile. The source
+// 2fc8945be): no features, commands or events, four attributes, each
+// "writable" — access RW, View to read and Operate to write — and not
+// nonvolatile. The source states no ClusterRevision; 1 is what matter.js serves
+// for such a cluster (packages/model/src/logic/SelectDefaultValue.ts:28-31, the
+// ClusterRevision of packages/model/src/models/ClusterModel.ts:154-161), as its test
+// application does for this one. The source
 // states no conformance for them and neither does the definition, which reads as
 // optional: a server names the ones it has.
 //
 // The definition matterjs-server registers for the same id
-// (packages/custom-clusters/src/clusters/unit-testing.ts:36-86 at 0bd06f22)
+// (packages/custom-clusters/src/clusters/unit-testing.ts:28-75 at 9df552b)
 // has the same four attributes and differs in SimpleStruct: its fields 0 to 7
 // are mandatory, f is the bitmap SimpleBitmap where matter.js has the integer
 // it is on the wire, and there is an optional field 8, i, of the enum

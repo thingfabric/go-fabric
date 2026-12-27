@@ -91,17 +91,21 @@ func (r *Registry) goWork(fn func()) {
 	}()
 }
 
-// leaveFabricIndex is the fabric index of a Leave event's payload.
+// leaveFabricIndex is the fabric index of a Leave event's payload, false
+// without one. An index no fabric has is none: 0 is also what an entry of the
+// peer's Fabrics without its index decodes to, and the two must not meet in
+// [Registry.peerLeft]. The event's decoder does not refuse it ([spec.Received]).
 func leaveFabricIndex(value any) (datatype.FabricIndex, bool) {
+	var index datatype.FabricIndex
 	switch v := value.(type) {
 	case basicinformation.LeaveEvent:
-		return v.FabricIndex, true
+		index = v.FabricIndex
 	case *basicinformation.LeaveEvent:
 		if v != nil {
-			return v.FabricIndex, true
+			index = v.FabricIndex
 		}
 	}
-	return 0, false
+	return index, index.IsValid()
 }
 
 func (n *Node) isStarted() bool {

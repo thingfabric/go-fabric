@@ -409,9 +409,12 @@ func (m *Manager) readPresenceLocked() (gone func(exchange.PeerAddress) bool) {
 // change: a synchronous Save cannot let a later change's events overtake
 // them (the order [controller.SoftwareUpdates].Observe promises). The
 // saves and the other post-work run once m.mu is released, on the
-// caller.
+// caller. Another operation may take the change's snapshot while m.mu is
+// released for the registry; its save is waited for then, so a change is
+// saved, or its save has failed, when the call that made it returns.
 func (m *Manager) unlock() {
 	var post []func()
+	var consents, known uint64 // the snapshots that carry the change
 	for {
 		m.resetEndedLocked()
 		if !m.queueRunPending {
@@ -421,21 +424,44 @@ func (m *Manager) unlock() {
 		m.emitEventsLocked()
 		post = append(post, m.post...)
 		m.post = nil
+		consents, known = max(consents, m.consentsKept.carrierLocked()), max(known, m.knownKept.carrierLocked())
 		m.runQueueLocked(m.readPresenceLocked())
 	}
 	m.emitEventsLocked()
 	post = append(post, m.post...)
 	m.post = nil
 	save, saveKnown := m.consentsKept.takeSaveLocked(), m.knownKept.takeSaveLocked()
-	m.mu.Unlock()
-	if save != nil {
-		save()
-	}
 	if saveKnown != nil {
-		saveKnown()
+		// The updates found hold the changes of every consents' snapshot so far,
+		// and the consents of a change are saved first.
+		consents = m.consentsKept.seq
+	}
+	// The stored set was read meanwhile: that wrote the change, and no snapshot has it.
+	consents, known = min(consents, m.consentsKept.seq), min(known, m.knownKept.seq)
+	m.mu.Unlock()
+	m.saveTaken(save, saveKnown, consents)
+	if known != 0 {
+		m.knownKept.awaitTried(known)
 	}
 	for _, fn := range post {
 		fn()
+	}
+}
+
+// saveTaken runs the saves of the snapshots an operation took, nil for none: the
+// consents' first, then, once a save of the consents' snapshot numbered consents
+// (0 for none) was tried, that of the updates found. The latter is tried also when
+// the host's store panics in the former: other operations and Close wait for every
+// snapshot taken. Called without m.mu.
+func (m *Manager) saveTaken(save, saveKnown func(), consents uint64) {
+	if saveKnown != nil {
+		defer saveKnown()
+	}
+	if save != nil {
+		save()
+	}
+	if consents != 0 {
+		m.consentsKept.awaitTried(consents)
 	}
 }
 

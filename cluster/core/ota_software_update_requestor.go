@@ -281,6 +281,8 @@ type OTAApplier interface {
 	// RequestUserConsent asks the user whether to update to the version;
 	// asked only when CanConsent is set and the provider wants consent
 	// (requestUserConsent, OtaSoftwareUpdateRequestorServer.ts:1341-1348).
+	// newSoftwareVersionString is the provider's text as sent, of any length
+	// and possibly empty: nothing holds it to the model's 1 to 64.
 	RequestUserConsent(ctx context.Context, newSoftwareVersion uint32, newSoftwareVersionString string) (bool, error)
 	// ApplyUpdate applies the downloaded, validated image at file
 	// (applyUpdate, OtaSoftwareUpdateRequestorServer.ts:1337-1339). A product restarts into the new version,

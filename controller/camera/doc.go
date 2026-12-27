@@ -4,7 +4,7 @@
 // Package camera is the controller side of Matter camera streaming: how
 // the controller picks, allocates, reuses and frees a camera's streams and
 // keeps the WebRTC sessions it opens on them. Its behaviour is that of
-// matterjs-server's stream management at 0bd06f2
+// matterjs-server's stream management at 9df552b
 // (github.com/matter-js/matterjs-server,
 // packages/ws-controller/src/camera/), whose behaviour this package
 // mirrors. matter.js itself models only the WebRTC requestor of a camera

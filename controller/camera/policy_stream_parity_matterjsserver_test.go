@@ -11,8 +11,8 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/StreamPolicyTest.ts:145-1607 at 0bd06f2,
-// ported by meaning with its fixtures (:38-143): an absent hint is the zero
+// packages/ws-controller/test/StreamPolicyTest.ts:148-2065 at 9df552b,
+// ported by meaning with its fixtures (:41-146): an absent hint is the zero
 // value, an absent offer ceiling an unset ceiling.
 
 const (
@@ -39,7 +39,7 @@ func spCapabilities() videoCapabilities {
 }
 
 // spReferenceCamera is the fixture's REFERENCE_CAMERA
-// (StreamPolicyTest.ts:83-89, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:86-92, matterjs-server at 9df552b).
 var spReferenceCamera = videoCapabilities{
 	sensor:               resolution{1920, 1080},
 	maxFrameRate:         120,
@@ -85,7 +85,8 @@ func envelopeOf(t *testing.T, caps videoCapabilities, limits selectedVideoCodecL
 }
 
 // TestComputeVideoEnvelopeParityMatterjsServer is describe("computeVideoEnvelope")
-// (StreamPolicyTest.ts:146-579, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:149-883, matterjs-server at 9df552b) without its
+// describe blocks, which have tests of their own.
 //
 //nolint:funlen // one subtest per ported case
 func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
@@ -260,8 +261,8 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("rounds a scaled resolution down to even dimensions", func(t *testing.T) {
-		if e := envelopeOf(t, caps(), withLimits(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(1000000) }), nil); e.maxResolution != (resolution{1332, 750}) {
-			t.Errorf("maxResolution = %v, want 1332x750", e.maxResolution)
+		if e := envelopeOf(t, caps(), withLimits(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(1000000) }), nil); e.maxResolution != (resolution{1328, 750}) {
+			t.Errorf("maxResolution = %v, want 1328x750", e.maxResolution)
 		}
 	})
 	t.Run("narrows the frame rate to the SDP's pixel-rate cap", func(t *testing.T) {
@@ -271,8 +272,8 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("clamps the floor to the ceiling when the SDP narrows below the viewport minimum", func(t *testing.T) {
 		e := envelopeOf(t, caps(), withLimits(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(320 * 180) }), nil)
-		if e.maxResolution != (resolution{320, 180}) || e.minResolution != (resolution{320, 180}) {
-			t.Errorf("window %v..%v, want 320x180 both", e.minResolution, e.maxResolution)
+		if e.maxResolution != (resolution{320, 176}) || e.minResolution != (resolution{320, 176}) {
+			t.Errorf("window %v..%v, want 320x176 both", e.minResolution, e.maxResolution)
 		}
 	})
 	t.Run("narrows to explicit caller hints", func(t *testing.T) {
@@ -312,6 +313,184 @@ func TestComputeVideoEnvelopeParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestRequestVideoLimitsParityMatterjsServer is describe("requestVideoLimits")
+// and describe("a stated max_resolution against the offer's level")
+// (StreamPolicyTest.ts:185-255, matterjs-server at 9df552b).
+func TestRequestVideoLimitsParityMatterjsServer(t *testing.T) {
+	level31 := selectedVideoCodecLimits{codec: spH264, videoCodecLimits: videoCodecLimits{
+		maxPixels: stated(3600 * 256), maxPixelsPerSecond: stated(108000 * 256), maxFrameRate: stated(60), maxBitRate: stated(4),
+	}}
+	with := func(edit func(*selectedVideoCodecLimits)) selectedVideoCodecLimits {
+		l := level31
+		edit(&l)
+		return l
+	}
+	fullHD := rangeHints(videoRangeBounds{maxResolution: resolution{1920, 1080}})
+	noSize := with(func(l *selectedVideoCodecLimits) { l.maxPixels = ceiling{} })
+	zero := with(func(l *selectedVideoCodecLimits) { l.maxPixels = stated(0) })
+	noRate := with(func(l *selectedVideoCodecLimits) { l.maxPixelsPerSecond = ceiling{} })
+	cases := []struct {
+		name   string
+		limits selectedVideoCodecLimits
+		hints  *videoHints
+		want   selectedVideoCodecLimits
+	}{
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, nil, level31},
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, rangeHints(videoRangeBounds{minResolution: resolution{1920, 1080}}), level31},
+		{"keeps the offer's limits without a stated max_resolution, or one within them", level31, rangeHints(videoRangeBounds{maxResolution: resolution{1280, 720}}), level31},
+		// 1088 coded lines; 30 frames of 3600 macroblocks are the 108000 per second.
+		{"raises the frame size to the coded stated size and the pixel rate in proportion", level31, fullHD, with(func(l *selectedVideoCodecLimits) {
+			l.maxPixels, l.maxPixelsPerSecond = stated(1920*1088), stated(1920*1088*30)
+		})},
+		{"keeps an offer that states a frame size of 0", zero, fullHD, zero},
+		{"raises the frame size of an offer without a pixel rate limit", noRate, fullHD, with(func(l *selectedVideoCodecLimits) {
+			l.maxPixels, l.maxPixelsPerSecond = stated(1920*1088), ceiling{}
+		})},
+		{"keeps an offer without a frame size limit", noSize, fullHD, noSize},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			if got := requestVideoLimits(c.limits, c.hints); got != c.want {
+				t.Errorf("limits = %+v, want %+v", got, c.want)
+			}
+		})
+	}
+	t.Run("asks for a stated max_resolution past the offer's level, at the full frame rate", func(t *testing.T) {
+		caps := videoCapabilities{
+			sensor: resolution{3840, 2160}, maxFrameRate: 20, minViewport: resolution{640, 360}, maxNetworkBandwidth: stated(128000000),
+			rateDistortionPoints: []rateDistortionPoint{
+				{codec: spH264, resolution: resolution{640, 360}, minBitRate: 512000},
+				{codec: spH264, resolution: resolution{1920, 1080}, minBitRate: 1280000},
+				{codec: spH264, resolution: resolution{3840, 2160}, minBitRate: 5120000},
+			},
+		}
+		e := envelopeOf(t, caps, requestVideoLimits(firefoxLimits, fullHD), fullHD)
+		if e.maxResolution != (resolution{1920, 1080}) || e.maxFrameRate != 20 || e.minBitRate != 1280000 {
+			t.Errorf("envelope = %+v", e)
+		}
+	})
+}
+
+// TestCeilingBeforeOfferParityMatterjsServer is describe("the ceiling before
+// the offer's limits") (StreamPolicyTest.ts:257-322, matterjs-server at
+// 9df552b).
+func TestCeilingBeforeOfferParityMatterjsServer(t *testing.T) {
+	sensor4K, fast := spCapabilities(), spCapabilities()
+	sensor4K.sensor, sensor4K.maxFrameRate = resolution{3840, 2160}, 20
+	fast.maxFrameRate = 60
+	frames := func(perSecond float64) selectedVideoCodecLimits {
+		return selectedVideoCodecLimits{codec: spH264, videoCodecLimits: videoCodecLimits{maxFrameRate: stated(perSecond)}}
+	}
+	atMost := func(width, height int) *videoHints {
+		return rangeHints(videoRangeBounds{maxResolution: resolution{width, height}})
+	}
+	cases := []struct {
+		name   string
+		caps   videoCapabilities
+		limits selectedVideoCodecLimits
+		hints  *videoHints
+		// want is the zero ceiling for none.
+		want videoCeiling
+	}{
+		{"states the camera's ceiling when H.264 level 3.1 lowers the frame size", sensor4K, firefoxLimits, nil, videoCeiling{resolution{3840, 2160}, 20}},
+		{"is absent when only the default frame rate cap is below the offer's frame rate", fast, frames(40), nil, videoCeiling{}},
+		{"states the default frame rate cap when the offer's frame rate is below it", fast, frames(25), nil, videoCeiling{resolution{2560, 1440}, 30}},
+		{"states the caller's ceiling when only the offer's frame rate is lower", sensor4K, frames(10), atMost(1920, 1080), videoCeiling{resolution{1920, 1080}, 20}},
+		{"is absent when the caller's ceiling is already within the offer's limits", sensor4K, firefoxLimits, atMost(1280, 720), videoCeiling{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var got videoCeiling
+			if before := selectVideo(c.caps, c.limits, c.hints).beforeOffer; before != nil {
+				got = *before
+			}
+			if got != c.want {
+				t.Errorf("before the offer %+v, want %+v", got, c.want)
+			}
+		})
+	}
+	t.Run("states the camera's ceiling when H.264 level 3.1 lowers the frame size/window", func(t *testing.T) {
+		if e := envelopeOf(t, sensor4K, firefoxLimits, nil); e.maxResolution != (resolution{1280, 720}) || e.maxFrameRate != 20 {
+			t.Errorf("envelope = %+v", e)
+		}
+	})
+}
+
+// TestCodedFrameParityMatterjsServer is describe("the coded frame against the
+// offer's limits") (StreamPolicyTest.ts:324-482, matterjs-server at 9df552b).
+// mb is the 256 pixels of a macroblock.
+func TestCodedFrameParityMatterjsServer(t *testing.T) {
+	const mb = 256
+	sensor := func(width, height int) videoCapabilities {
+		c := spCapabilities()
+		c.sensor = resolution{width, height}
+		return c
+	}
+	noViewport := func(width, height int) videoCapabilities {
+		c := sensor(width, height)
+		c.minViewport = resolution{}
+		return c
+	}
+	size := func(codec csdef.VideoCodecEnum, maxPixels float64) selectedVideoCodecLimits {
+		return selectedVideoCodecLimits{codec: codec, videoCodecLimits: videoCodecLimits{maxPixels: stated(maxPixels)}}
+	}
+	rate := func(codec csdef.VideoCodecEnum, perSecond float64) selectedVideoCodecLimits {
+		return selectedVideoCodecLimits{codec: codec, videoCodecLimits: videoCodecLimits{maxPixelsPerSecond: stated(perSecond)}}
+	}
+	both := size(spH264, 8100*mb)
+	both.maxPixelsPerSecond = stated(1485 * mb)
+	atLeast := func(width, height int) *videoHints {
+		return rangeHints(videoRangeBounds{minResolution: resolution{width, height}})
+	}
+	const fourteen = 1920 * 1080 * 14
+	cases := []struct {
+		name   string
+		caps   videoCapabilities
+		limits selectedVideoCodecLimits
+		hints  *videoHints
+		want   resolution
+		// fps is 0 where the case is about the size alone.
+		fps int
+	}{
+		// 1108x830 has the area, but takes 70 x 52 = 3640 macroblocks.
+		{"lowers a 4:3 frame under H.264 level 3.1 until its macroblocks fit MaxFS", sensor(2560, 1920), firefoxLimits, nil, resolution{1104, 830}, 0},
+		{"lowers a 4:3 frame the same way under a pixel rate that allows one frame a second", sensor(2560, 1920), rate(spH264, 3600*mb), nil, resolution{1104, 830}, 1},
+		// 1080 rows take 68 rows of macroblocks, 1088 lines.
+		{"lowers only the side whose step keeps the larger frame", sensor(1920, 1080), size(spH264, 8100*mb), nil, resolution{1920, 1072}, 0},
+		// 121 x 68 = 8228 at first; 120 x 68 = 8160 is still too many, 121 x 67 = 8107 not.
+		{"takes the step that fits over a step that keeps more pixels but does not fit", sensor(1922, 1086), size(spH264, 8154*mb), nil, resolution{1922, 1072}, 0},
+		{"lowers the side the caller's minimum leaves room on", sensor(1920, 1080), size(spH264, 8100*mb), atLeast(1904, 1080), resolution{1904, 1080}, 0},
+		// The width takes two steps, 8160 and then 119 x 68 = 8092.
+		{"keeps the caller's minimum over a step that fits at once", sensor(1922, 1080), size(spH264, 8109*mb), atLeast(1900, 1080), resolution{1904, 1080}, 0},
+		{"keeps the caller's minimum over a step that fits at once", sensor(1922, 1080), rate(spH264, 8109*mb), atLeast(1900, 1080), resolution{1904, 1080}, 0},
+		// 51 x 29 = 1479 macroblocks.
+		{"keeps the caller's minimum when the frame size and the pixel rate both bound the frame", sensor(1920, 1080), both, atLeast(816, 462), resolution{816, 462}, 0},
+		{"keeps a frame whose coded size fits exactly", sensor(1280, 720), size(spH264, 3600*mb), nil, resolution{1280, 720}, 0},
+		{"rounds H.265 to 8 samples a side, so 1080 rows fit as they are", sensor(1920, 1080), size(spH265, 8100*mb), nil, resolution{1920, 1080}, 0},
+		// 1108x830 takes 1112x832 samples.
+		{"lowers a 4:3 frame under H.265 until its coded picture fits", sensor(2560, 1920), size(spH265, 3600*mb), nil, resolution{1104, 830}, 0},
+		// The ten rows are one row of macroblocks. A side's own limit in H.264 is not in the policy.
+		{"steps a very wide frame down on its long side only", noViewport(4000, 16), size(spH264, 100*mb), nil, resolution{1600, 10}, 0},
+		{"stops when no side has a block left to give up", noViewport(1920, 1080), size(spH264, 100), nil, resolution{12, 6}, 0},
+		{"allocates the frame rate MaxMBPS allows for the coded frame", sensor(1920, 1080), rate(spH264, fourteen), nil, resolution{1920, 1080}, 13},
+		{"allocates the frame rate MaxMBPS allows for the coded frame", sensor(1920, 1080), rate(spH265, fourteen), nil, resolution{1920, 1080}, 14},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			e := envelopeOf(t, c.caps, c.limits, c.hints)
+			if e.maxResolution != c.want || (c.fps != 0 && e.maxFrameRate != c.fps) {
+				t.Errorf("window %v at %d fps, want %v at %d", e.maxResolution, e.maxFrameRate, c.want, c.fps)
+			}
+		})
+	}
+	t.Run("gives a smaller frame size the frame rate MaxMBPS allows for its coded frame", func(t *testing.T) {
+		p := planOfSelection(t, selectVideo(sensor(2560, 1920), rate(spH264, fourteen), nil))
+		if got := planFrameRate(p, resolution{1920, 1080}); got != 13 {
+			t.Errorf("planFrameRate = %d, want 13", got)
+		}
+	})
+}
+
 var (
 	spSmallPoint = rateDistortionPoint{codec: spH265, resolution: resolution{640, 360}, minBitRate: 500000}
 	spLargePoint = rateDistortionPoint{codec: spH265, resolution: resolution{1920, 1080}, minBitRate: 2000000}
@@ -322,7 +501,7 @@ func spPointCapabilities(points ...rateDistortionPoint) videoCapabilities {
 }
 
 // TestPlanBitRateFloorParityMatterjsServer is describe("the bit rate floor
-// of each window") (StreamPolicyTest.ts:581-661, matterjs-server at 0bd06f2).
+// of each window") (StreamPolicyTest.ts:885-965, matterjs-server at 9df552b).
 func TestPlanBitRateFloorParityMatterjsServer(t *testing.T) {
 	for _, order := range []struct {
 		name   string
@@ -363,7 +542,7 @@ func TestPlanBitRateFloorParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("with trade-off points at 1080p and 720p/is the lowest point's bit rate for a plan whose size is below every point", func(t *testing.T) {
 		small := planOfSelection(t, selectVideo(spPointCapabilities(spLargePoint, hd), selectedVideoCodecLimits{codec: spH265, videoCodecLimits: videoCodecLimits{maxPixels: stated(960 * 540)}}, nil))
-		if small.envelope.maxResolution != (resolution{960, 540}) || small.envelope.minBitRate != 1000000 {
+		if small.envelope.maxResolution != (resolution{960, 536}) || small.envelope.minBitRate != 1000000 {
 			t.Errorf("envelope = %+v", small.envelope)
 		}
 	})
@@ -382,7 +561,7 @@ func TestPlanBitRateFloorParityMatterjsServer(t *testing.T) {
 }
 
 // TestCertificationWindowParityMatterjsServer is describe("the certification
-// window") (StreamPolicyTest.ts:663-707, matterjs-server at 0bd06f2).
+// window") (StreamPolicyTest.ts:967-1011, matterjs-server at 9df552b).
 func TestCertificationWindowParityMatterjsServer(t *testing.T) {
 	certification := func(t *testing.T, points []rateDistortionPoint, hints *videoHints, maxBitRate, maxNetworkBandwidth ceiling) *videoEnvelope {
 		t.Helper()
@@ -439,8 +618,8 @@ func streamID(s *allocatedVideoStream) int {
 }
 
 // TestFindReusableVideoStreamParityMatterjsServer is
-// describe("findReusableVideoStream") (StreamPolicyTest.ts:709-984,
-// matterjs-server at 0bd06f2).
+// describe("findReusableVideoStream") (StreamPolicyTest.ts:1083-1395,
+// matterjs-server at 9df552b).
 //
 //nolint:funlen // one subtest per ported case
 func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
@@ -448,11 +627,17 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 	planOf := func(env videoEnvelope, floor int) *videoPlan {
 		return &videoPlan{envelope: env, frameRateFloor: floor, frameRateCeiling: env.maxFrameRate, allowedFrameRate: env.maxFrameRate}
 	}
-	rate := func(r int) func(*allocatedVideoStream) (int, bool) {
-		return func(*allocatedVideoStream) (int, bool) { return r, true }
-	}
-	noWindow := func(*allocatedVideoStream) (int, bool) { return 0, false }
+	noWindow := func(*allocatedVideoStream) *videoEnvelope { return nil }
 	request := videoEnvelope{codec: spH265, minResolution: resolution{1920, 1080}, maxResolution: resolution{1920, 1080}, minFrameRate: 1, maxFrameRate: 30, minBitRate: 800000, maxBitRate: 4000000, keyFrameInterval: 2000}
+	first := func(w videoEnvelope) func(*allocatedVideoStream) *videoEnvelope {
+		return func(*allocatedVideoStream) *videoEnvelope { return &w }
+	}
+	// rate is a first window of the request's own size.
+	rate := func(r int) func(*allocatedVideoStream) *videoEnvelope {
+		w := request
+		w.maxFrameRate = r
+		return first(w)
+	}
 	with := func(env videoEnvelope, f func(*videoEnvelope)) videoEnvelope {
 		f(&env)
 		return env
@@ -460,7 +645,7 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 	// reusable returns the id of the stream findReusableVideoStream picks
 	// for a plan of the envelope, with the budget free.
 	reusable := func(streams []allocatedVideoStream, env videoEnvelope, bounds videoCallerBounds) int {
-		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, rate(env.maxFrameRate), preferredUsage{}))
+		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, first(env), preferredUsage{}))
 	}
 
 	pointPlan := func(points ...rateDistortionPoint) *videoPlan {
@@ -581,6 +766,29 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 			t.Errorf("at 30: %d, want none", got)
 		}
 	})
+	wide := with(request, func(e *videoEnvelope) { e.minResolution = resolution{640, 360} })
+	small := single(func(s *allocatedVideoStream) {
+		s.minResolution, s.maxResolution = resolution{640, 360}, resolution{640, 360}
+	})
+	max1080p := newVideoCallerBounds(codecOnly(spH265), rangeHints(videoRangeBounds{maxResolution: resolution{1920, 1080}}))
+	for _, c := range []struct {
+		name    string
+		streams []allocatedVideoStream
+		bounds  videoCallerBounds
+		first   func(*allocatedVideoStream) *videoEnvelope
+		want    int
+	}{
+		{"refuses a running stream smaller than the first window an allocate would ask", small, max1080p, first(wide), -1},
+		{"reuses a stream that reaches the first window's size", single(nil), max1080p, first(wide), 1},
+		{"reuses the smaller stream when the caller states no size", small, liveViewH265, first(wide), 1},
+		{"reuses the smaller stream when no window fits the encoder budget", small, max1080p, noWindow, 1},
+	} {
+		t.Run("a stated max_resolution/"+c.name, func(t *testing.T) {
+			if got := streamID(findReusableVideoStream(c.streams, planOf(wide, 1), &c.bounds, c.first, preferredUsage{})); got != c.want {
+				t.Errorf("reused %d, want %d", got, c.want)
+			}
+		})
+	}
 	t.Run("reuses a slower stream when no window fits the encoder budget", func(t *testing.T) {
 		if got := streamID(findReusableVideoStream(slower, planOf(target, 1), &liveViewH265, noWindow, preferredUsage{})); got != 1 {
 			t.Errorf("reused %d, want 1", got)
@@ -596,8 +804,8 @@ var spStream = allocatedVideoStream{
 }
 
 // TestSatisfiesVideoCallerBoundsParityMatterjsServer is
-// describe("satisfiesVideoCallerBounds") (StreamPolicyTest.ts:986-1049,
-// matterjs-server at 0bd06f2).
+// describe("satisfiesVideoCallerBounds") (StreamPolicyTest.ts:1397-1506,
+// matterjs-server at 9df552b).
 func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 	offer := func(l videoCodecLimits) videoCallerBounds {
 		return newVideoCallerBounds(selectedVideoCodecLimits{codec: spH265, videoCodecLimits: l}, nil)
@@ -605,6 +813,21 @@ func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 	overlaid := func(o overlayBounds) videoCallerBounds {
 		return newVideoCallerBounds(codecOnly(spH265), &videoHints{overlays: o})
 	}
+	offerOf := func(codec csdef.VideoCodecEnum, l videoCodecLimits) videoCallerBounds {
+		return newVideoCallerBounds(selectedVideoCodecLimits{codec: codec, videoCodecLimits: l}, nil)
+	}
+	sized := func(width, height int, codec csdef.VideoCodecEnum, fps int) allocatedVideoStream {
+		s := spStream
+		s.videoCodec, s.maxResolution, s.maxFrameRate = codec, resolution{width, height}, fps
+		return s
+	}
+	level31 := videoCodecLimits{maxPixels: stated(3600 * 256)}
+	fourteen := videoCodecLimits{maxPixelsPerSecond: stated(1920 * 1080 * 14)}
+	const (
+		macroblocks = "the coded frame of a running stream/refuses 1108x830 under H.264 MaxFS 3600, as it is coded as 70 x 52 = 3640 macroblocks"
+		samples     = "the coded frame of a running stream/accepts 1112x824 under the same limit for H.265, which rounds to 8 samples a side"
+		perSecond   = "the coded frame of a running stream/refuses 1920x1080 at 14 fps under H.264 MaxMBPS that decodes 13 coded 1920x1088 frames"
+	)
 	slowest := spStream
 	slowest.minFrameRate, slowest.maxFrameRate = 1, 1
 	watermarked := spStream
@@ -618,6 +841,12 @@ func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 		want   bool
 	}{
 		{"refuses a stream past the pixel budget the offer stated for the selected codec", spStream, offer(videoCodecLimits{maxPixels: stated(1280 * 720)}), false},
+		{macroblocks, sized(1108, 830, spH264, 30), offerOf(spH264, level31), false},
+		{macroblocks, sized(1104, 830, spH264, 30), offerOf(spH264, level31), true},
+		{samples, sized(1112, 824, spH265, 30), offerOf(spH265, level31), true},
+		{samples, sized(1112, 824, spH264, 30), offerOf(spH264, level31), false},
+		{perSecond, sized(1920, 1080, spH264, 14), offerOf(spH264, fourteen), false},
+		{perSecond, sized(1920, 1080, spH265, 14), offerOf(spH265, fourteen), true},
 		{"refuses a stream past the frame rate the offer stated", spStream, offer(videoCodecLimits{maxFrameRate: stated(15)}), false},
 		{"refuses a stream whose size leaves the offer's pixel rate no whole frame per second", slowest, offer(videoCodecLimits{maxPixelsPerSecond: stated(380160)}), false},
 		{"refuses a stream past the bit rate the offer stated", spStream, offer(videoCodecLimits{maxBitRate: stated(1000000)}), false},
@@ -636,8 +865,8 @@ func TestSatisfiesVideoCallerBoundsParityMatterjsServer(t *testing.T) {
 }
 
 // TestFindDegradedVideoStreamParityMatterjsServer is
-// describe("findDegradedVideoStream") (StreamPolicyTest.ts:1051-1223,
-// matterjs-server at 0bd06f2).
+// describe("findDegradedVideoStream") (StreamPolicyTest.ts:1508-1680,
+// matterjs-server at 9df552b).
 func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 	inUseWide := spStream
 	inUseWide.maxResolution = resolution{1920, 1080}
@@ -698,7 +927,7 @@ func TestFindDegradedVideoStreamParityMatterjsServer(t *testing.T) {
 }
 
 // TestFreeEncodedPixelRateParityMatterjsServer is describe("freeEncodedPixelRate")
-// (StreamPolicyTest.ts:1225-1317, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1682-1774, matterjs-server at 9df552b).
 func TestFreeEncodedPixelRateParityMatterjsServer(t *testing.T) {
 	sensor := videoEnvelope{codec: spH265, minResolution: resolution{640, 360}, maxResolution: resolution{2560, 1440}, minFrameRate: 30, maxFrameRate: 30, minBitRate: 800000, maxBitRate: 4000000, keyFrameInterval: 4000}
 	const sensorRate = 2560 * 1440 * 30
@@ -741,8 +970,8 @@ func TestFreeEncodedPixelRateParityMatterjsServer(t *testing.T) {
 }
 
 // TestSatisfiesAudioCallerBoundsParityMatterjsServer is
-// describe("satisfiesAudioCallerBounds") (StreamPolicyTest.ts:1319-1339,
-// matterjs-server at 0bd06f2).
+// describe("satisfiesAudioCallerBounds") (StreamPolicyTest.ts:1776-1796,
+// matterjs-server at 9df552b).
 func TestSatisfiesAudioCallerBoundsParityMatterjsServer(t *testing.T) {
 	liveViewAudio := allocatedAudioStream{audioStreamID: 4, streamUsage: spLiveView, audioCodec: 0, channelCount: 1, sampleRate: 48000, bitRate: 64000, bitDepth: 16, referenceCount: 1}
 	recording := liveViewAudio
@@ -759,8 +988,40 @@ func TestSatisfiesAudioCallerBoundsParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestEncodersPinnedParityMatterjsServer is describe("encodersPinned")
+// (StreamPolicyTest.ts:1013-1081, matterjs-server at 9df552b).
+func TestEncodersPinnedParityMatterjsServer(t *testing.T) {
+	video := []allocatedVideoStream{{videoStreamID: 1, streamUsage: spLiveView, videoCodec: spH265, referenceCount: 1}}
+	snapshot := func(encodedPixels, hardwareEncoder bool) []allocatedSnapshotStream {
+		return []allocatedSnapshotStream{{snapshotStreamID: 1, encodedPixels: encodedPixels, hardwareEncoder: hardwareEncoder}}
+	}
+	for _, c := range []struct {
+		name      string
+		encoders  ceiling
+		snapshots []allocatedSnapshotStream
+		canFree   bool
+		want      bool
+	}{
+		{"is true when streams that cannot be freed fill every encoder", stated(1), nil, false, true},
+		{"is false while an encoder is left", stated(2), nil, false, false},
+		{"does not count a stream the request can free", stated(1), nil, true, false},
+		{"is false when the camera states no encoder count", ceiling{}, nil, false, false},
+		{"counts a snapshot stream with encoded pixels and a hardware encoder", stated(2), snapshot(true, true), false, true},
+		{"does not count a snapshot stream without encoded pixels", stated(2), snapshot(false, true), false, false},
+		{"does not count a snapshot stream without a hardware encoder", stated(2), snapshot(true, false), false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := encodersPinned(c.encoders, video, c.snapshots,
+				func(*allocatedVideoStream) bool { return c.canFree }, func(*allocatedSnapshotStream) bool { return c.canFree })
+			if got != c.want {
+				t.Errorf("pinned = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // TestChooseEvictionVictimParityMatterjsServer is describe("chooseEvictionVictim")
-// (StreamPolicyTest.ts:1341-1400, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1798-1857, matterjs-server at 9df552b).
 func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 	priorities := []csdef.StreamUsageEnum{spLiveView, spRecording, spAnalysis}
 	idle := func(id uint16, usage csdef.StreamUsageEnum) allocatedVideoStream {
@@ -807,7 +1068,7 @@ func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {
 }
 
 // TestComputeAudioEnvelopeParityMatterjsServer is describe("computeAudioEnvelope")
-// (StreamPolicyTest.ts:1402-1607, matterjs-server at 0bd06f2).
+// (StreamPolicyTest.ts:1859-2064, matterjs-server at 9df552b).
 func TestComputeAudioEnvelopeParityMatterjsServer(t *testing.T) {
 	const opus, aac = csdef.AudioCodecOpus, csdef.AudioCodecAacLc
 	caps := func(codecs ...csdef.AudioCodecEnum) audioCapabilities {

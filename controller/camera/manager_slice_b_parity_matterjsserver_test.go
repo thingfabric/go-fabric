@@ -24,10 +24,10 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The cases of the describe "sessions" (CameraStreamManagerTest.ts:2599-5600,
-// matterjs-server at 0bd06f2), ported by meaning, but the three of a listener
+// The cases of the describe "sessions" (CameraStreamManagerTest.ts:2816-5817,
+// matterjs-server at 9df552b), ported by meaning, but the three of a listener
 // that throws or rejects, from "reports the stop even when a listener of the
-// ending throws" on (CameraStreamManagerTest.ts:3543-3590): the end callback
+// ending throws" on (CameraStreamManagerTest.ts:3760-3807): the end callback
 // of the Go manager returns nothing.
 
 var sliceBCtx = context.Background()
@@ -487,8 +487,8 @@ func sliceBRoundTrip(fields spec.Encodable) error {
 }
 
 // The tracks an offer leaves a session, the offer commands and the
-// signalling owner (CameraStreamManagerTest.ts:2629-3089, matterjs-server
-// at 0bd06f2).
+// signalling owner (CameraStreamManagerTest.ts:2846-3306, matterjs-server
+// at 9df552b).
 func TestSliceBSessionsTracksParityMatterjsServer(t *testing.T) {
 	audioAndOffer := sliceBAnswers{audio: 4, offer: 42}.respond
 
@@ -788,7 +788,7 @@ func sliceBTalkbackLogged(t *testing.T, talk *csdef.TwoWayTalkSupportTypeEnum, a
 }
 
 // The talkback notice of an offer the camera cannot talk back to
-// (CameraStreamManagerTest.ts:3110-3248, matterjs-server at 0bd06f2). The
+// (CameraStreamManagerTest.ts:3327-3465, matterjs-server at 9df552b). The
 // source's "TwoWayTalkSupport" line is the camera.talkback.unsupported
 // record.
 func TestSliceBSessionsTalkbackNoticeParityMatterjsServer(t *testing.T) {
@@ -870,8 +870,8 @@ func sliceBSent(t *testing.T, sent *string, want string) {
 	}
 }
 
-// The talkback describe (CameraStreamManagerTest.ts:3250-3413,
-// matterjs-server at 0bd06f2).
+// The talkback describe (CameraStreamManagerTest.ts:3467-3630,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsTalkbackParityMatterjsServer(t *testing.T) {
 	full := sliceBTalk(csdef.TwoWayTalkSupportTypeFullDuplex)
 
@@ -980,7 +980,7 @@ func TestSliceBSessionsTalkbackParityMatterjsServer(t *testing.T) {
 }
 
 // Stops, releases and the endings they announce
-// (CameraStreamManagerTest.ts:3415-3746, matterjs-server at 0bd06f2), without
+// (CameraStreamManagerTest.ts:3632-3963, matterjs-server at 9df552b), without
 // the three cases of a listener that throws or rejects.
 func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	t.Run("ends the session without deallocating the stream", func(t *testing.T) {
@@ -1159,8 +1159,8 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// Starts racing on one endpoint and on two (CameraStreamManagerTest.ts:3748-3878,
-// matterjs-server at 0bd06f2).
+// Starts racing on one endpoint and on two (CameraStreamManagerTest.ts:3965-4095,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 	t.Run("does not let a concurrent startStream evict a session still being established", func(t *testing.T) {
 		var (
@@ -1170,7 +1170,7 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 			io       *fakeIO
 			m        *manager
 		)
-		state := fixtureState()
+		state := fixtureState().withTwoEncoders()
 		gate, atOffer := make(chan struct{}), sliceBNewSignal()
 		m, io, _ = managerWith(state, func(r *recordedInvoke) (any, error) {
 			switch r.command {
@@ -1287,8 +1287,8 @@ func sliceBEndAsClient(m *manager, id uint16, requestedBy string, send func(cont
 func sliceBNotFound(context.Context) error { return statusErr(contract.StatusNotFound) }
 
 // Session ids, failed and peer-ended stops, a client's own EndSession,
-// registrations in flight and reissued ids (CameraStreamManagerTest.ts:3903-4269,
-// matterjs-server at 0bd06f2).
+// registrations in flight and reissued ids (CameraStreamManagerTest.ts:4120-4486,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsRegistryParityMatterjsServer(t *testing.T) {
 	t.Run("tracks two cameras that both issue session id 1 as two sessions", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBAnswers{video: 9, offer: 1}.respond)
@@ -1631,8 +1631,8 @@ func sliceBListedSessionWithGatedEnd(t *testing.T) *sliceBGatedEnd {
 }
 
 // CurrentSessions reports against stops in flight and a client's own
-// EndSession (CameraStreamManagerTest.ts:4280-4423, matterjs-server at
-// 0bd06f2).
+// EndSession (CameraStreamManagerTest.ts:4497-4640, matterjs-server at
+// 9df552b).
 func TestSliceBSessionsReportsInFlightParityMatterjsServer(t *testing.T) {
 	t.Run("ends a session a CurrentSessions report listed and a later one does not", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceBNumbering())
@@ -1756,8 +1756,8 @@ func TestSliceBSessionsReportsInFlightParityMatterjsServer(t *testing.T) {
 }
 
 // The describe "announces exactly once whatever order a report, the peer's
-// End and the camera's answer arrive in" (CameraStreamManagerTest.ts:4425-4475,
-// matterjs-server at 0bd06f2): every route, answer and order.
+// End and the camera's answer arrive in" (CameraStreamManagerTest.ts:4642-4692,
+// matterjs-server at 9df552b): every route, answer and order.
 func TestSliceBSessionsAnnouncesExactlyOnceParityMatterjsServer(t *testing.T) {
 	orders := [][]string{
 		{"report", "peer", "answer"},
@@ -1823,7 +1823,7 @@ func TestSliceBSessionsAnnouncesExactlyOnceParityMatterjsServer(t *testing.T) {
 }
 
 // Reports, node removal and ids another route was given
-// (CameraStreamManagerTest.ts:4477-4688, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:4694-4905, matterjs-server at 9df552b).
 func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 	t.Run("names the restart as the cause when the node reported one", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), sliceBNumbering())
@@ -2033,8 +2033,8 @@ func TestSliceBSessionsReportsParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// Failed starts and what they give back (CameraStreamManagerTest.ts:4690-4924,
-// matterjs-server at 0bd06f2).
+// Failed starts and what they give back (CameraStreamManagerTest.ts:4907-5141,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsFailedStartsParityMatterjsServer(t *testing.T) {
 	refused := errors.New("provider refused")
 
@@ -2169,8 +2169,8 @@ func TestSliceBSessionsFailedStartsParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// Releases and shutdown racing starts and stops (CameraStreamManagerTest.ts:4926-5112,
-// matterjs-server at 0bd06f2).
+// Releases and shutdown racing starts and stops (CameraStreamManagerTest.ts:5143-5329,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsReleasesParityMatterjsServer(t *testing.T) {
 	t.Run("ends a session that finished establishing after its connection had closed", func(t *testing.T) {
 		offerGate, endGate := make(chan struct{}), make(chan struct{})
@@ -2414,8 +2414,8 @@ func sliceBCancelAfterOffer(t *testing.T, end func() error) *sliceBCancelled {
 	return c
 }
 
-// The describe "client session keys" (CameraStreamManagerTest.ts:5114-5599,
-// matterjs-server at 0bd06f2).
+// The describe "client session keys" (CameraStreamManagerTest.ts:5331-5816,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsClientSessionKeysParityMatterjsServer(t *testing.T) {
 	t.Run("names the key as the signalling owner's, from the offer on", func(t *testing.T) {
 		g := sliceBGatedOffer()
