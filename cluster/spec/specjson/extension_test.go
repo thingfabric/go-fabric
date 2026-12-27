@@ -108,6 +108,27 @@ func TestExtensionAccepts(t *testing.T) {
 	}
 }
 
+// TestDefinitionBeforeExtension: an attribute the cluster's definition has is
+// read by the definition, whatever an extension says of its id, by every
+// lookup alike.
+func TestDefinitionBeforeExtension(t *testing.T) {
+	const cluster, attribute = datatype.ClusterID(0x1234_FC20), datatype.AttributeID(0x1234_0001)
+	spec.Register(&spec.Cluster{ID: cluster, Name: "Acme", Attributes: []spec.Attribute{
+		{ID: attribute, Name: "Level", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}},
+	}})
+	spec.RegisterExtension(&spec.Extension{Cluster: cluster, Name: "Acme", Attributes: []spec.Attribute{
+		{ID: attribute, Name: "Level", Type: spec.Type{Name: "string", Kind: spec.KindString}},
+	}})
+	f, err := specjson.AttributeField(cluster, attribute)
+	if err != nil || f.Type.Name != "uint8" {
+		t.Errorf("the field: %+v, %v", f, err)
+	}
+	var level uint8
+	if err := specjson.UnmarshalAttribute(cluster, attribute, []byte("7"), &level); err != nil || level != 7 {
+		t.Errorf("unmarshalled %d, %v", level, err)
+	}
+}
+
 // TestExtensionsHaveOneReader: only this package reads the registered
 // extensions, so no server is decoded, checked or stored by one.
 func TestExtensionsHaveOneReader(t *testing.T) {

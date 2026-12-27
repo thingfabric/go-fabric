@@ -45,8 +45,14 @@ still held there. Each row names the facade route, or the section of
 ## Changed after v0.48.0: `Controller.Pair` takes a target
 
 `Controller.Pair` takes a `controller.PairTarget` in the place of the
-pairing code, and `Controller.PairDiscovered` is gone. The options and the
-errors are the same.
+pairing code, and `Controller.PairDiscovered` is gone. The options are the
+same, with another default for one of them: with `PairOptions.PASETimeout` at 0
+a device found by a search has the search's bound for its PASE
+(`PairOptions.SearchTimeout`, three minutes by default), where it had 30 s; a
+device at a known address keeps the 30 s. A host that wants them for every
+device sets `PASETimeout`. A device that is found and whose attempt has not
+started when the search ends is `discovery.ErrDiscoveryIncomplete`; it was
+`controller.ErrNoDevice`, which is now the error when no device answered.
 
 | Before | Now |
 | --- | --- |

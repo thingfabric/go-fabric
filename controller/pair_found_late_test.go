@@ -58,6 +58,7 @@ func TestPairDeviceFoundAsTheSearchEnds(t *testing.T) {
 		"at the timeout":              {product: 0x8001, want: discovery.ErrDiscoveryIncomplete},
 		"at a cancel":                 {product: 0x8001, cancel: true, want: gaveUp},
 		"passed over, at the timeout": {product: 0x8002, want: discovery.ErrDeviceNotDiscovered, noDevice: true},
+		"passed over, at a cancel":    {product: 0x8002, cancel: true, want: gaveUp, noDevice: true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()

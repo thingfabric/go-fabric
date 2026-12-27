@@ -237,8 +237,10 @@ func UnmarshalAttribute(cluster datatype.ClusterID, attribute datatype.Attribute
 		return err
 	}
 	def := spec.Lookup(cluster)
-	if a := addedAttribute(cluster, attribute); a != nil {
-		def = &spec.Cluster{ID: cluster, Attributes: []spec.Attribute{*a}}
+	if def != nil && def.Attribute(attribute) == nil {
+		if a := addedAttribute(cluster, attribute); a != nil {
+			def = &spec.Cluster{ID: cluster, Attributes: []spec.Attribute{*a}}
+		}
 	}
 	v, err := spec.DecodeAttribute(def, attribute, n)
 	if err != nil {
