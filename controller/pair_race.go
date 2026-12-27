@@ -37,7 +37,7 @@ const (
 // ParallelPaseDiscovery, packages/node/src/behavior/system/controller/
 // discovery/CommissioningDiscovery.ts:24-92 at 2fc8945be, which
 // CommissioningController.commissionNode runs, CommissioningController.ts:465-503).
-// The transports are matter.js's selection (Discovery.ts:277-278): the IP
+// The transports are matter.js's selection (Discovery.ts:277-280): the IP
 // network always, BLE where a QR code's capabilities name it or the target
 // names none (a manual code, an identifier with a passcode).
 func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairRequest, opts PairOptions) (*client.Node, error) {

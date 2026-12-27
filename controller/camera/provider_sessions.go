@@ -385,7 +385,7 @@ func isTrackableWebRTCSession(usage *wpdef.StreamUsageEnum, video, audio []uint1
 // trackableSession makes the requestor's entry out of the request and the
 // answer; false when isTrackableWebRTCSession says so.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:378-403
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:382-403
 // at 9df552b.
 func (p *providerSessions) trackableSession(t target, o offer, a offerAnswer) (wrdef.WebRTCSessionStruct, bool) {
 	video, audio := o.video.resolve(a.videoID), o.audio.resolve(a.audioID)
@@ -404,7 +404,7 @@ func (p *providerSessions) trackableSession(t target, o offer, a offerAnswer) (w
 
 // endWithinBudget ends a session the layer cannot track, with
 // OutOfResources, within the cleanup budget. Mirrors matterjs-server
-// packages/ws-controller/src/controller/webRtcSessionStreams.ts:201-221 at
+// packages/ws-controller/src/controller/webRtcSessionStreams.ts:199-220 at
 // 9df552b.
 func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 	cctx, cancel := cleanupContext(ctx, p.clk)

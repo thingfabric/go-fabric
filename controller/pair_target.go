@@ -72,9 +72,10 @@ func ByCode(code string) PairTarget {
 // advertisement carries neither. Every device id selects gets the passcode
 // tried on it, and the first to accept it is commissioned: devices that
 // share a discriminator are told apart by it. A device that refuses it
-// has counted one of the 20 failed attempts after which it closes its
-// commissioning window, so an identifier is best as narrow as the host
-// can make it; [discovery.AnyCommissionable], the zero id, tries every
+// has counted one of the failed attempts after which it closes its
+// commissioning window, 20 in matter.js (MAX_FAILED_COMMISSIONING_ATTEMPTS,
+// packages/protocol/src/protocol/DeviceCommissioner.ts:44 at 2fc8945be), so
+// an identifier is best as narrow as the host can make it; [discovery.AnyCommissionable], the zero id, tries every
 // device in reach.
 //
 // A passcode [ValidatePasscode] refuses is [ErrConfiguration] before

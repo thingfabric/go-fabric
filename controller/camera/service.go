@@ -655,7 +655,7 @@ type imageReader interface {
 }
 
 // serviceWatch is the watch's view of the service. Mirrors
-// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:96-121
+// matterjs-server packages/ws-controller/src/controller/WebRtcProviderSessions.ts:109-127
 // at 9df552b.
 type serviceWatch struct{ s *Service }
 
@@ -678,7 +678,7 @@ func (w serviceWatch) requestorSessionIDs(t target) map[uint16]bool {
 
 // endSession ends a leftover with UnknownReason: no reason states "this
 // controller lost its record". Mirrors matterjs-server
-// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:111-117
+// packages/ws-controller/src/controller/WebRtcProviderSessions.ts:119-125
 // at 9df552b.
 func (w serviceWatch) endSession(ctx context.Context, k sessionKey) error {
 	return w.s.ps.nodes.sendEndSession(ctx, k, endReasonUnknown)

@@ -1373,7 +1373,7 @@ type PairOptions struct {
 	// known address it is [commissioner.DefaultPASETimeout]. Mirrors
 	// matter.js, whose CommissioningDiscovery.onDiscovered hands its
 	// options to each node's commissioning
-	// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:62-79
+	// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:62-78
 	// at 2fc8945be), whose timeout is the budget of the
 	// LocatedNodeCommissioningOptions
 	// (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:300-317
