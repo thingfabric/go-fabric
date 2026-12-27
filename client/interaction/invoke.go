@@ -437,7 +437,7 @@ func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, err
 	if !el.IsContainer {
 		return spec.Received(spec.Node{El: el}, spec.InResponse), nil
 	}
-	n, err := spec.ReadContainer(dec, el)
+	n, err := spec.InResponse.ReadContainer(dec, el)
 	if err != nil {
 		return nil, err
 	}
@@ -448,7 +448,7 @@ func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, err
 			}
 		}
 	}
-	return spec.Received(n, spec.InResponse), nil
+	return n, nil
 }
 
 // timed sends a TimedRequest and waits for its Success — matter.js

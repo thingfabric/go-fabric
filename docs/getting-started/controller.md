@@ -743,8 +743,8 @@ wider than its Go field and a structure without a mandatory field do not
 decode; the raw node is there all the same. **Check a bound before you rely on
 it**, before an index or the size of a key. The nodes of `Cluster.Value`, of a
 report and of a response's `Fields` carry this with them (`spec.Received`); a
-node a program reads from bytes itself is held to the model until it is marked
-the same way.
+node a program reads from bytes itself is held to the model unless it reads it
+as received (`spec.InReport.ReadElement`) or marks it the same way.
 
 The image is persisted with `controller/client/sqlstore`, so a later run
 starts from what the last one saw.

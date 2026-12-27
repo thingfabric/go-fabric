@@ -306,7 +306,7 @@ type Config struct {
 	// reads, subscription reports and invoke responses of the paired nodes
 	// together: the chunk that would pass it is answered ResourceExhausted
 	// and the call returns interaction.ErrReportTooLarge. 0 is
-	// interaction.DefaultMaxReportBytesPerSession (16 MiB, about 70 000
+	// interaction.DefaultMaxReportBytesPerSession (16 MiB, about 67 000
 	// scalar attributes of a wildcard read); a negative
 	// bound is [ErrConfiguration]. It holds for every interaction with a
 	// paired node, the reads a pairing makes once the node is commissioned

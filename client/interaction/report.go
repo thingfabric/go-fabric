@@ -552,12 +552,11 @@ func readEventValue(_ im.ConcreteEventPath, el tlv.Element, dec *tlv.Decoder) (i
 // readNode reads a reported value and marks it as one ([spec.InReport]), so that
 // a decoder does not hold it to the model.
 func readNode(el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
-	n := spec.Node{El: el}
-	var err error
-	if el.IsContainer {
-		n, err = spec.ReadContainer(dec, el)
+	if !el.IsContainer {
+		return im.AttributeValue{Value: spec.Received(spec.Node{El: el}, spec.InReport)}, nil
 	}
-	return im.AttributeValue{Value: spec.Received(n, spec.InReport)}, err
+	n, err := spec.InReport.ReadContainer(dec, el)
+	return im.AttributeValue{Value: n}, err
 }
 
 // decodeReport decodes one ReportData message.
@@ -592,11 +591,12 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // TestReportChargeBoundsTheHeap measures (values of one-byte elements,
 // scalar values, attribute and command statuses). The charge follows the
 // decode: while one chunk is decoded its nodes are held uncharged — bounded
-// by the message, about 120 bytes a one-byte element, so roughly 7.5 MiB for a
-// 64 000-byte TCP message (arithmetic, not measured), per exchange decoding
-// at that moment. The chunk that would pass the bound ends its interaction
-// with a StatusResponse ResourceExhausted and [ErrReportTooLarge]; the bytes
-// are released when an interaction ends. A peer reaches it only with its own
+// by the message: one of 64 000 bytes, the most a TCP peer sends, that is a list
+// of one-byte elements holds about 9 MiB once it is read
+// (TestDecodedReportIsOneTree), and while a list grows the slice it grows out of
+// as well, per exchange decoding at that moment. The chunk that would pass the
+// bound ends its interaction with a StatusResponse ResourceExhausted and
+// [ErrReportTooLarge]; the bytes are released when an interaction ends. A peer reaches it only with its own
 // interactions: an attribute of a scalar value is charged at most 248 bytes,
 // so a wildcard read of some 67 000 such attributes stays below it. 16 MiB
 // since the charge counts memory (it was 2 MiB of payload), half of what a

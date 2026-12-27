@@ -20,7 +20,8 @@ const (
 
 // Received returns n as a value a peer sent in the message as names, and so is
 // every node below it. Its children are copies: n and what shares its children
-// stay as they were.
+// stay as they were. Bytes from a peer are read as received without that copy by
+// [Receipt.ReadElement] and [Receipt.ReadContainer].
 //
 // The device decides what values it has, so its reader does not hold them to
 // the model: the decoders of this package, and with them every generated

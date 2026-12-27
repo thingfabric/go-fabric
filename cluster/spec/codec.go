@@ -58,9 +58,17 @@ var ErrArrayElementTag = errors.New("spec: TLV array element with a tag")
 // ReadContainer reads the members of the container open opened — open
 // already consumed from dec — through its EndContainer. An array with a
 // tagged element is refused with [ErrArrayElementTag] once the container
-// has been read through, so the stream stands behind it either way.
+// has been read through, so the stream stands behind it either way. What a
+// peer sent is read with [Receipt.ReadContainer].
 func ReadContainer(dec *tlv.Decoder, open tlv.Element) (Node, error) {
-	n := Node{El: open}
+	return Receipt(0).ReadContainer(dec, open)
+}
+
+// ReadContainer is [ReadContainer] for a value of the message r names: the
+// node and every node below it are received ([Received]) as they are read,
+// without a second copy of the tree.
+func (r Receipt) ReadContainer(dec *tlv.Decoder, open tlv.Element) (Node, error) {
+	n := Node{El: open, receipt: r}
 	var refused error
 	for {
 		el, err := dec.Next()
@@ -73,9 +81,9 @@ func ReadContainer(dec *tlv.Decoder, open tlv.Element) (Node, error) {
 		if open.Type == tlv.TypeArray && el.Tag.Kind != tlv.TagKindAnonymous && refused == nil {
 			refused = ErrArrayElementTag
 		}
-		child := Node{El: el}
+		child := Node{El: el, receipt: r}
 		if el.IsContainer {
-			if child, err = ReadContainer(dec, el); err != nil {
+			if child, err = r.ReadContainer(dec, el); err != nil {
 				if !errors.Is(err, ErrArrayElementTag) {
 					return n, err
 				}
@@ -86,8 +94,15 @@ func ReadContainer(dec *tlv.Decoder, open tlv.Element) (Node, error) {
 	}
 }
 
-// ReadElement reads one complete element from dec.
+// ReadElement reads one complete element from dec. What a peer sent is read
+// with [Receipt.ReadElement].
 func ReadElement(dec *tlv.Decoder) (Node, error) {
+	return Receipt(0).ReadElement(dec)
+}
+
+// ReadElement is [ReadElement] for a value of the message r names, marked as
+// [Receipt.ReadContainer] marks it.
+func (r Receipt) ReadElement(dec *tlv.Decoder) (Node, error) {
 	el, err := dec.Next()
 	if err != nil {
 		return Node{}, err
@@ -96,9 +111,9 @@ func ReadElement(dec *tlv.Decoder) (Node, error) {
 		return Node{}, ErrUnbalanced
 	}
 	if !el.IsContainer {
-		return Node{El: el}, nil
+		return Node{El: el, receipt: r}, nil
 	}
-	return ReadContainer(dec, el)
+	return r.ReadContainer(dec, el)
 }
 
 // ErrWrongType is the class of a [FieldError] for a value of another TLV
@@ -626,8 +641,9 @@ func Bind[T any](id uint32, name string, mandatory bool, dst *T, d Decoder[T]) F
 // decodes without it, to index 0: no fabric, never one of the fabrics
 // (Core §7.5.2). dst is set to 0 before the struct is decoded, so an index it
 // held does not stay. A field that is there is an unsigned integer from
-// 1 to 254, in a received struct ([Received]) any of 8 bits. Whoever takes the value sets the fabric it belongs to, or refuses
-// it: the device stamps a written entry with the accessing fabric.
+// 1 to 254, in a received struct ([Received]) any of 8 bits. Whoever takes the
+// value sets the fabric it belongs to, or refuses it: the device stamps a written
+// entry with the accessing fabric.
 func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
 	*dst = 0
 	return Bind(specbase.FabricIndexFieldID, "FabricIndex", false, dst, DecodeUintIn[datatype.FabricIndex](8, 1, 254))

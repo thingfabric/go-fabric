@@ -7,6 +7,7 @@ import (
 	"runtime"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -155,6 +156,69 @@ func TestReportChargeBoundsTheHeap(t *testing.T) { //nolint:paralleltest // meas
 	}
 }
 
+// TestDecodedReportIsOneTree: a value is marked as received while it is read, not
+// by a copy of what was read, and the largest message of a TCP peer, all of it a
+// list of one-byte elements, holds at most the memory
+// DefaultMaxReportBytesPerSession's doc names.
+func TestDecodedReportIsOneTree(t *testing.T) { //nolint:paralleltest // measures the heap
+	enc := tlv.NewEncoder()
+	enc.StartArray(tlv.AnonymousTag())
+	for range 200 {
+		enc.StartStruct(tlv.AnonymousTag())
+		for id := range uint8(6) {
+			enc.PutUint(tlv.ContextTag(id), 1)
+		}
+		_ = enc.EndContainer()
+	}
+	_ = enc.EndContainer()
+	value, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	reading := func(read func(*tlv.Decoder, tlv.Element) error) float64 {
+		return testing.AllocsPerRun(20, func() {
+			dec := tlv.NewDecoder(value)
+			el, err := dec.Next()
+			if err == nil {
+				err = read(dec, el)
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+	plain := reading(func(dec *tlv.Decoder, el tlv.Element) error { _, err := spec.ReadContainer(dec, el); return err })
+	for name, read := range map[string]func(*tlv.Decoder, tlv.Element) error{
+		"report": func(dec *tlv.Decoder, el tlv.Element) error { _, err := readNode(el, dec); return err },
+		"response": func(dec *tlv.Decoder, el tlv.Element) error {
+			_, err := readFields(im.ConcreteCommandPath{}, dec, el)
+			return err
+		},
+	} {
+		// The value handed over as an interface is one more.
+		if got := reading(read); got > plain+1 {
+			t.Errorf("a %s's value takes %.0f allocations to read, the unmarked one %.0f", name, got, plain)
+		}
+	}
+
+	const largest, most = 64_000, 10 << 20
+	payload := nullsReport(t, largest-100)
+	if len(payload) > largest {
+		t.Fatalf("a payload of %d bytes, want at most %d", len(payload), largest)
+	}
+	before := heapAlloc()
+	rd, err := decodeReport(payload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := heapAlloc() - before
+	t.Logf("a message of %d bytes holds %d heap bytes once it is read", len(payload), held)
+	if held > most {
+		t.Errorf("a message of %d bytes holds %d heap bytes once it is read, want at most %d", len(payload), held, most)
+	}
+	runtime.KeepAlive(rd)
+}
+
 // TestInvokeChargeCountsTheFields: a chunk of an InvokeResponse is charged
 // its payload and every element of its response commands' fields, as a
 // report chunk is.
@@ -190,7 +254,7 @@ func TestInvokeChargeCountsTheFields(t *testing.T) {
 // TestReportChargeOfScalarAttributes: an attribute report of a scalar
 // value is charged at most scalarAttributeCharge bytes, so a read of
 // DefaultMaxReportBytesPerSession / scalarAttributeCharge such attributes
-// (about 70 000) stays below the default bound, as
+// (about 67 000) stays below the default bound, as
 // DefaultMaxReportBytesPerSession's doc states.
 func TestReportChargeOfScalarAttributes(t *testing.T) {
 	t.Parallel()

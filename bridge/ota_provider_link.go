@@ -256,11 +256,10 @@ func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Nod
 		if !el.IsContainer {
 			return nil, errors.New("bridge: command response fields are not a structure")
 		}
-		n, err := spec.ReadContainer(dec, el)
+		n, err := spec.InResponse.ReadContainer(dec, el)
 		if err != nil {
 			return nil, err
 		}
-		n = spec.Received(n, spec.InResponse)
 		return &n, nil
 	})
 	if err != nil {

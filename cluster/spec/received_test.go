@@ -6,6 +6,7 @@ package spec_test
 import (
 	"errors"
 	"math"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -188,6 +189,45 @@ func TestReceivedStaysMarkedThroughRedact(t *testing.T) {
 	}
 	if _, err := decode(spec.Redact(field, list)); err == nil {
 		t.Error("the redacted list without a mark is not held to its length")
+	}
+}
+
+// TestReceiptReadsMarked: what a Receipt reads is what Received makes of the same
+// bytes, an array refused for a tagged element included.
+func TestReceiptReadsMarked(t *testing.T) {
+	t.Parallel()
+	enc := tlv.NewEncoder()
+	enc.StartStruct(tlv.AnonymousTag())
+	enc.StartArray(tlv.ContextTag(0))
+	enc.PutUint(tlv.AnonymousTag(), 7)
+	_ = enc.EndContainer()
+	enc.PutUTF8(tlv.ContextTag(1), "a")
+	_ = enc.EndContainer()
+	b, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	plain, err := spec.ReadElement(tlv.NewDecoder(b))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, as := range []spec.Receipt{0, spec.InResponse, spec.InReport} {
+		want := spec.Received(plain, as)
+		if got, err := as.ReadElement(tlv.NewDecoder(b)); err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("receipt %d: read %+v, %v; want %+v", as, got, err, want)
+		}
+		scalar, err := as.ReadElement(tlv.NewDecoder([]byte{0x04, 9}))
+		if err != nil || !reflect.DeepEqual(scalar, spec.Received(scalar, as)) {
+			t.Errorf("receipt %d: read the scalar as %+v, %v", as, scalar, err)
+		}
+	}
+	dec := tlv.NewDecoder([]byte{0x16, 0x24, 0x00, 0x01, 0x18})
+	open, err := dec.Next()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := spec.InReport.ReadContainer(dec, open); !errors.Is(err, spec.ErrArrayElementTag) {
+		t.Errorf("an array with a tagged element: %v, want ErrArrayElementTag", err)
 	}
 }
 
