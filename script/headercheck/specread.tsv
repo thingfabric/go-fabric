@@ -56,6 +56,7 @@ CHANGELOG.md	486c1a6185e8e75a
 CHANGELOG.md	48ef8e7da924e06b
 CHANGELOG.md	4b6b8f5ff50713f7
 CHANGELOG.md	4c49ef8184a41d0d
+CHANGELOG.md	4c7570ec3d26c1fb
 CHANGELOG.md	4d50dfa8fe32ae66
 CHANGELOG.md	4de5162d6cf48394
 CHANGELOG.md	4df2e3cb4d89175e
@@ -177,6 +178,7 @@ CHANGELOG.md	dbec1d401ac9619d
 CHANGELOG.md	dc3b4a108ef6b507
 CHANGELOG.md	dd1840eedfaa6192
 CHANGELOG.md	dd6f5a1739069809
+CHANGELOG.md	e0fe832dbceb3fb4
 CHANGELOG.md	e20a9456f2496911
 CHANGELOG.md	e53a4533df695c9b
 CHANGELOG.md	e5cca29a1a7168c2
@@ -1961,8 +1963,11 @@ controller/diagreport_reach_report.go	bc681aee2a4feb89
 controller/diagreport_reach_report.go	eb0750cb9be8d523
 controller/facade_types.go	18e916e3f38a45d5
 controller/facade_types.go	88ae15980c4c8958
+controller/groups.go	13f95d3932a107aa
 controller/groups.go	77778476ce818af2
 controller/groups.go	78af7168578f660b
+controller/groups.go	8e3ab23eb5edfc39
+controller/groups.go	93ca39b19892c920
 controller/groups.go	d66be564fbed225b
 controller/groups_test.go	fe2d7d18c7e89de3
 controller/internal/updates/announcements.go	2fd92198cda1462c
@@ -2034,6 +2039,7 @@ datatype/access.go	5e5bc22e1971701e
 datatype/access.go	662ba0059b7f3d31
 datatype/access.go	efbc7663c91863b0
 datatype/datatype.go	62cb7c09b8b3b86c
+datatype/datatype.go	659b9d6ce20412d7
 datatype/datatype.go	b43f8e1b737e84bf
 datatype/datatype.go	be5fde0691fdddce
 datatype/datatype.go	fec2195ee98174e4
@@ -2966,9 +2972,10 @@ examples/reference-controller/cli/cli.go	bac0c6006d1f52ea
 examples/reference-controller/cli/cli.go	c8aded5f19a28569
 examples/reference-controller/cli/cli.go	ea4de92eeef58347
 examples/reference-controller/cli/group.go	1af61f3b82424947
+examples/reference-controller/cli/group.go	358e893bfa3e989b
 examples/reference-controller/cli/group.go	3bd8aac70926143f
 examples/reference-controller/cli/group.go	701f809f7c3a1779
-examples/reference-controller/cli/group.go	835fbbfce28b655d
+examples/reference-controller/cli/group.go	85c42e859e30d430
 examples/reference-controller/cli/group.go	a6646d97ce08c9c0
 examples/reference-controller/cli/group.go	c3b244d8aebf6359
 examples/reference-controller/cli/links.go	720783c010635e76
@@ -3373,6 +3380,7 @@ internal/diagrecord/startup_probe.go	49bb8eae43e7d8ff
 internal/exchangeseam/exchangeseam.go	86e15ad62232aa86
 internal/exchangeseam/exchangeseam.go	e0b0ac292e10b07f
 internal/fabrictestseam/fabrictestseam.go	623be7b2be921103
+internal/keysetrule/keysetrule.go	ab858b33871fbf13
 internal/metriclabel/metriclabel.go	7e903e01026e989f
 internal/metriclabel/metriclabel.go	d73347e415ff9b66
 internal/pairsignal/origin.go	00d30c77f02d4731
