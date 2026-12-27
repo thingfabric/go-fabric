@@ -520,7 +520,7 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		vaWantSummaries(t, vaCommands(rs), "1280x720@30-30 8000000", "1280x720@30-30 4000000", "1280x720@30-30 2000000", "640x480@30-30 2000000", cmdVideoStreamDeallocate, "1280x720@30-30 2000000")
 	})
 	t.Run("never turns a capacity refusal into an incompatibility when nothing can be taken", func(t *testing.T) {
-		st := vaFixedState().with(func(s *cameraState) { s.video = []allocatedVideoStream{vaRecording(1, false)} })
+		st := vaFixedState().withTwoEncoders().with(func(s *cameraState) { s.video = []allocatedVideoStream{vaRecording(1, false)} })
 		rs, _, err := vaResolve(st, vaCamera(3), nil, nil)
 		var exh *ExhaustedError
 		if !errors.As(err, &exh) {

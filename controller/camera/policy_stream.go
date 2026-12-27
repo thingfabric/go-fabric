@@ -948,18 +948,59 @@ func jsMax(values []int) int {
 	return slices.Max(values)
 }
 
-// chooseEvictionVictim picks among the streams the camera would let go
-// (§11.2.8.7.2: no reference, not Internal). It hurts ourselves before another
-// controller, and then the usage the camera's StreamUsagePriorities value
-// least (§11.2.7.19); one they do not list goes last.
+// isDeallocatableVideoStream reports whether the camera would let a stream go:
+// no reference, not Internal (§11.2.8.7.2). Mirrors matterjs-server
+// packages/ws-controller/src/camera/streamPolicy.ts:746-749 at 9df552b.
+func isDeallocatableVideoStream(s *allocatedVideoStream) bool {
+	return s.referenceCount == 0 && s.streamUsage != csdef.StreamUsageInternal
+}
+
+// encodersPinned tells whether a new stream is out of the question, because
+// streams the request cannot free have all of the camera's encoders
+// (MaxConcurrentEncoders, §11.2.7.1). It counts what the reference server counts
+// when it grants an allocation (IsResourceAvailableForStreamAllocation,
+// CameraAVStreamManagementCluster.cpp:2829-2868 at 043d5633): every video
+// stream, and of the snapshot streams those with both EncodedPixels and
+// HardwareEncoder. A camera that states no number has none pinned.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:630-645
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:751-772
+// at 9df552b.
+func encodersPinned(
+	maxConcurrentEncoders ceiling,
+	videoStreams []allocatedVideoStream,
+	snapshotStreams []allocatedSnapshotStream,
+	canFreeVideo func(*allocatedVideoStream) bool,
+	canFreeSnapshot func(*allocatedSnapshotStream) bool,
+) bool {
+	if !maxConcurrentEncoders.set {
+		return false
+	}
+	pinned := 0
+	for i := range videoStreams {
+		if !canFreeVideo(&videoStreams[i]) {
+			pinned++
+		}
+	}
+	for i := range snapshotStreams {
+		if s := &snapshotStreams[i]; s.encodedPixels && s.hardwareEncoder && !canFreeSnapshot(s) {
+			pinned++
+		}
+	}
+	return float64(pinned) >= maxConcurrentEncoders.value
+}
+
+// chooseEvictionVictim picks among the streams the camera would let go
+// (isDeallocatableVideoStream). It hurts ourselves before another controller,
+// and then the usage the camera's StreamUsagePriorities value least
+// (§11.2.7.19); one they do not list goes last.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:774-787
+// at 9df552b.
 func chooseEvictionVictim(streams []allocatedVideoStream, priorities []csdef.StreamUsageEnum, ours func(*allocatedVideoStream) bool) *allocatedVideoStream {
 	var candidates []*allocatedVideoStream
 	for i := range streams {
 		s := &streams[i]
-		if s.referenceCount == 0 && s.streamUsage != csdef.StreamUsageInternal {
+		if isDeallocatableVideoStream(s) {
 			candidates = append(candidates, s)
 		}
 	}

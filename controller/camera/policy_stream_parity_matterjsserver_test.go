@@ -988,6 +988,38 @@ func TestSatisfiesAudioCallerBoundsParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestEncodersPinnedParityMatterjsServer is describe("encodersPinned")
+// (StreamPolicyTest.ts:1013-1081, matterjs-server at 9df552b).
+func TestEncodersPinnedParityMatterjsServer(t *testing.T) {
+	video := []allocatedVideoStream{{videoStreamID: 1, streamUsage: spLiveView, videoCodec: spH265, referenceCount: 1}}
+	snapshot := func(encodedPixels, hardwareEncoder bool) []allocatedSnapshotStream {
+		return []allocatedSnapshotStream{{snapshotStreamID: 1, encodedPixels: encodedPixels, hardwareEncoder: hardwareEncoder}}
+	}
+	for _, c := range []struct {
+		name      string
+		encoders  ceiling
+		snapshots []allocatedSnapshotStream
+		canFree   bool
+		want      bool
+	}{
+		{"is true when streams that cannot be freed fill every encoder", stated(1), nil, false, true},
+		{"is false while an encoder is left", stated(2), nil, false, false},
+		{"does not count a stream the request can free", stated(1), nil, true, false},
+		{"is false when the camera states no encoder count", ceiling{}, nil, false, false},
+		{"counts a snapshot stream with encoded pixels and a hardware encoder", stated(2), snapshot(true, true), false, true},
+		{"does not count a snapshot stream without encoded pixels", stated(2), snapshot(false, true), false, false},
+		{"does not count a snapshot stream without a hardware encoder", stated(2), snapshot(true, false), false, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			got := encodersPinned(c.encoders, video, c.snapshots,
+				func(*allocatedVideoStream) bool { return c.canFree }, func(*allocatedSnapshotStream) bool { return c.canFree })
+			if got != c.want {
+				t.Errorf("pinned = %v, want %v", got, c.want)
+			}
+		})
+	}
+}
+
 // TestChooseEvictionVictimParityMatterjsServer is describe("chooseEvictionVictim")
 // (StreamPolicyTest.ts:1798-1857, matterjs-server at 9df552b).
 func TestChooseEvictionVictimParityMatterjsServer(t *testing.T) {

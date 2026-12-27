@@ -65,6 +65,12 @@ func (s *cameraState) with(edit func(*cameraState)) *cameraState {
 	return &c
 }
 
+// withTwoEncoders is s with a second encoder, for the cases in which one
+// stream in use does not take them all.
+func (s *cameraState) withTwoEncoders() *cameraState {
+	return s.with(func(s *cameraState) { s.maxConcurrentEncoders = stated(2) })
+}
+
 // The offers of CameraStreamManagerTest.ts:104-192, matterjs-server at
 // 9df552b.
 var (

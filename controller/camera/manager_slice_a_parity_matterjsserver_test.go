@@ -300,6 +300,91 @@ func TestSliceAOfferDecodeLimitsParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestSliceAEncodersPinnedParityMatterjsServer is describe("every encoder held
+// by a stream the request cannot free")
+// (CameraStreamManagerTest.ts:768-896, matterjs-server at 9df552b).
+func TestSliceAEncodersPinnedParityMatterjsServer(t *testing.T) {
+	hd := csdef.VideoResolutionStruct{Width: 1920, Height: 1080}
+	// running has the camera's one encoder, for another controller.
+	running := sliceAStream(func(s *allocatedVideoStream) {
+		s.minResolution, s.maxResolution = resolution{1280, 720}, resolution{1280, 720}
+	})
+	idle := running
+	idle.referenceCount = 0
+	idleOtherCodec := idle
+	idleOtherCodec.videoCodec = csdef.VideoCodecH264
+	encoders := func(n ceiling, streams ...allocatedVideoStream) *cameraState {
+		return sliceAWithStreams(streams...).with(func(s *cameraState) { s.maxConcurrentEncoders = n })
+	}
+	// withSnapshot has a second encoder, which a snapshot stream takes.
+	withSnapshot := func(refs int) *cameraState {
+		return encoders(stated(2), running).with(func(s *cameraState) {
+			snap := sliceASnapshotHolder()
+			snap.minResolution, snap.maxResolution, snap.referenceCount = resolution{640, 360}, resolution{640, 360}, refs
+			s.snapshot = []allocatedSnapshotStream{snap}
+		})
+	}
+	for _, c := range []struct {
+		name         string
+		state        *cameraState
+		noEviction   bool
+		searches     bool
+		wantStreamID uint16
+	}{
+		{name: "counts a referenced snapshot stream as holding its encoder", state: withSnapshot(1), wantStreamID: 7},
+		{name: "counts an unreferenced snapshot stream when eviction is not allowed", state: withSnapshot(0), noEviction: true, wantStreamID: 7},
+		{name: "searches when an unreferenced snapshot stream could be freed", state: withSnapshot(0), searches: true, wantStreamID: 7},
+		{name: "asks once for the first window, then hands out the existing stream as degraded", state: encoders(stated(1), running), wantStreamID: 7},
+		{name: "searches as before when the camera states a second encoder", state: encoders(stated(2), running), searches: true, wantStreamID: 7},
+		{name: "hands out another controller's idle stream within the bounds after one ask, without evicting", state: encoders(stated(1), idle), wantStreamID: 7},
+		{name: "asks once when eviction is not allowed and the only stream is outside the bounds", state: encoders(stated(1), idleOtherCodec), noEviction: true},
+		{name: "searches as before when the camera states no encoder count", state: encoders(ceiling{}, running), searches: true, wantStreamID: 7},
+		{name: "searches as before when the stream holding the encoder is idle and outside the caller's bounds", state: encoders(stated(1), idleOtherCodec), searches: true},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			m, io, _ := managerWith(c.state, func(r *recordedInvoke) (any, error) {
+				resp, _, err := sliceAVideoExhausted(r)
+				return resp, err
+			})
+			req := sliceARequest(sliceAHints(videoRangeBounds{maxResolution: resolution{1920, 1080}}))
+			req.allowEviction = !c.noEviction
+			r, err := m.resolveVideoStream(t.Context(), req)
+			asks := sliceAVideoAllocates(io)
+			switch {
+			case c.searches && len(asks) < 2:
+				t.Errorf("%d windows asked, want a search", len(asks))
+			case !c.searches && len(asks) != 1:
+				t.Errorf("%d windows asked, want one", len(asks))
+			case !c.searches && (asks[0].MaxResolution != hd || asks[0].MinBitRate == asks[0].MaxBitRate):
+				t.Errorf("asked %+v, want the first window", asks[0])
+			}
+			if !c.searches && len(sliceAVideoDeallocated(io))+len(sliceASnapshotDeallocated(io)) != 0 {
+				t.Errorf("deallocated: %v", io.commands())
+			}
+			if c.wantStreamID == 0 {
+				sliceAExhausted(t, err)
+				return
+			}
+			sliceANoErr(t, err)
+			if r.streamID != c.wantStreamID || !r.degraded {
+				t.Errorf("result %+v, want stream %d as degraded", r, c.wantStreamID)
+			}
+		})
+	}
+	t.Run("reports no capacity, not an incompatibility, when the one ask is refused as unservable", func(t *testing.T) {
+		// The running 1920x1080 is above the stated size, so there is nothing
+		// to share either.
+		m, _, _ := managerWith(sliceAWithStreams(sliceAContained()), func(r *recordedInvoke) (any, error) {
+			if r.command == cmdVideoStreamAllocate {
+				return nil, statusErr(contract.StatusDynamicConstraintError)
+			}
+			return nil, nil
+		})
+		_, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAMax720p()))
+		sliceAExhausted(t, err)
+	})
+}
+
 // The getCapabilities cases (CameraStreamManagerTest.ts:342-481,
 // matterjs-server at 9df552b).
 func TestSliceAGetCapabilitiesParityMatterjsServer(t *testing.T) {
@@ -777,7 +862,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		m, io := sliceAShortOfEncoders(fixtureState(), sliceAVideoExhausted)
 		_, err := m.snapshot(t.Context(), snapshotArgs{t: tTarget})
 		sliceANoErr(t, err)
-		io.setState(fixtureState().with(func(s *cameraState) {
+		io.setState(fixtureState().withTwoEncoders().with(func(s *cameraState) {
 			s.video = []allocatedVideoStream{inUse}
 			s.snapshot = []allocatedSnapshotStream{sliceASnapshotHolder()}
 		}))
@@ -1175,7 +1260,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 
 	t.Run("counts what the camera's other streams reserve, not just its ceiling", func(t *testing.T) {
 		const budget = 110592000
-		st := sliceAWithStreams(sliceAContained()).with(func(s *cameraState) { s.maxEncodedPixelRate = stated(budget) })
+		st := sliceAWithStreams(sliceAContained()).withTwoEncoders().with(func(s *cameraState) { s.maxEncodedPixelRate = stated(budget) })
 		m, io, _ := managerWith(st, sliceAEncoderBudgeted(budget-1920*1080*30))
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(sliceAHints(videoRangeBounds{maxFrameRate: 30, minResolution: resolution{2560, 1440}})))
 		sliceANoErr(t, err)
@@ -1276,7 +1361,7 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 			s.videoStreamID, s.videoCodec, s.referenceCount = 20, sliceAOtherCodec, 0
 		})
 		busy := sliceAStream(func(s *allocatedVideoStream) { s.maxResolution = resolution{3840, 2160} })
-		m, io, _ := managerWith(sliceAWithStreams(victim, busy), sliceAVideoOnlyExhausted)
+		m, io, _ := managerWith(sliceAWithStreams(victim, busy).withTwoEncoders(), sliceAVideoOnlyExhausted)
 		r, err := m.resolveVideoStream(t.Context(), sliceARequest(nil))
 		sliceANoErr(t, err)
 		if d := sliceAVideoDeallocated(io); r.streamID != 7 || !r.degraded || !slices.Equal(r.evicted, []uint16{20}) || !slices.Equal(d, []uint16{20}) {
@@ -1377,8 +1462,10 @@ func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 		if !slices.Equal(e.Allocated, []OccupyingStream{{Kind: StreamVideo, StreamID: 7, ReferenceCount: 1}}) {
 			t.Errorf("allocated = %+v", e.Allocated)
 		}
-		if n := len(io.recorded()); n != 4 {
-			t.Errorf("invokes = %d (%v), want 4", n, io.commands())
+		// Stream 7 has the only encoder and is in use: one question, and
+		// nothing to evict.
+		if n := len(io.recorded()); n != 1 {
+			t.Errorf("invokes = %d (%v), want 1", n, io.commands())
 		}
 	})
 

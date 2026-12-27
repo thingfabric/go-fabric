@@ -84,6 +84,13 @@ func (r *streamRoom) victim() allocatedStream {
 	return nil
 }
 
+// videoCandidate reports whether victim could come to choose a video stream:
+// one the camera would let go, and not another controller's the request may
+// share.
+func (r *streamRoom) videoCandidate(s *allocatedVideoStream) bool {
+	return isDeallocatableVideoStream(s) && (r.m.leases.owns(r.t, s.ref()) || !satisfiesVideoCallerBounds(s, r.bounds))
+}
+
 func (r *streamRoom) snapshotVictim(ours bool) *allocatedSnapshotStream {
 	return chooseSnapshotStreamToFree(slices.DeleteFunc(slices.Clone(r.snapshots), func(s allocatedSnapshotStream) bool {
 		return r.refused[s.ref()] || r.m.ownsSnapshotStream(r.t, s) != ours

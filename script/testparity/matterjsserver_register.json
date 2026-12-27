@@ -399,7 +399,7 @@
     },
     {
       "path": "packages/ws-controller/test/CameraStreamManagerTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestSliceAGetCapabilitiesParityMatterjsServer",
         "controller/camera:TestSliceAResolveVideoStreamParityMatterjsServer",
@@ -433,18 +433,6 @@
         "controller/camera:TestSliceDStreamListReadAfterExistingStreamParityMatterjsServer",
         "controller/camera:TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer",
         "controller/camera:TestSliceDUntrackedSessionEndsParityMatterjsServer"
-      ],
-      "missing": [
-        "counts a referenced snapshot stream as holding its encoder",
-        "counts an unreferenced snapshot stream when eviction is not allowed",
-        "searches when an unreferenced snapshot stream could be freed",
-        "asks once for the first window, then hands out the existing stream as degraded",
-        "searches as before when the camera states a second encoder",
-        "hands out another controller's idle stream within the bounds after one ask, without evicting",
-        "asks once when eviction is not allowed and the only stream is outside the bounds",
-        "reports no capacity, not an incompatibility, when the one ask is refused as unservable",
-        "searches as before when the camera states no encoder count",
-        "searches as before when the stream holding the encoder is idle and outside the caller's bounds"
       ],
       "left": [
         {
@@ -719,7 +707,7 @@
     },
     {
       "path": "packages/ws-controller/test/StreamPolicyTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestComputeVideoEnvelopeParityMatterjsServer",
         "controller/camera:TestPlanBitRateFloorParityMatterjsServer",
@@ -731,15 +719,6 @@
         "controller/camera:TestSatisfiesAudioCallerBoundsParityMatterjsServer",
         "controller/camera:TestChooseEvictionVictimParityMatterjsServer",
         "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer"
-      ],
-      "missing": [
-        "is true when streams that cannot be freed fill every encoder",
-        "is false while an encoder is left",
-        "does not count a stream the request can free",
-        "is false when the camera states no encoder count",
-        "counts a snapshot stream with encoded pixels and a hardware encoder",
-        "does not count a snapshot stream without encoded pixels",
-        "does not count a snapshot stream without a hardware encoder"
       ],
       "reason": "All 124 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"

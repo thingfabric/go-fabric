@@ -1548,7 +1548,7 @@ func TestSliceDAllocateAnsweredOutsideBoundsParityMatterjsServer(t *testing.T) {
 		idle.videoStreamID, idle.streamUsage, idle.videoCodec, idle.referenceCount = 3, csdef.StreamUsageRecording, csdef.VideoCodecH264, 0
 		var mu sync.Mutex
 		freed := false
-		m, io, _ := sliceDManager(videoState(idle, sliceDWider()), func(_ *fakeIO, r *recordedInvoke) (any, error) {
+		m, io, _ := sliceDManager(videoState(idle, sliceDWider()).withTwoEncoders(), func(_ *fakeIO, r *recordedInvoke) (any, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			if r.command == cmdVideoStreamDeallocate {
@@ -1726,7 +1726,7 @@ func TestSliceDAllocateAnsweredOutsideBoundsParityMatterjsServer(t *testing.T) {
 	})
 	t.Run("names no device status when its own check refuses the stream the camera answered with", func(t *testing.T) {
 		asked := 0
-		m, _, _ := sliceDManager(videoState(sliceDWider()), func(*fakeIO, *recordedInvoke) (any, error) {
+		m, _, _ := sliceDManager(videoState(sliceDWider()).withTwoEncoders(), func(*fakeIO, *recordedInvoke) (any, error) {
 			asked++
 			if asked == 1 {
 				return nil, statusErr(contract.StatusDynamicConstraintError)

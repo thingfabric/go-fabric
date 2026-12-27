@@ -1170,7 +1170,7 @@ func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 			io       *fakeIO
 			m        *manager
 		)
-		state := fixtureState()
+		state := fixtureState().withTwoEncoders()
 		gate, atOffer := make(chan struct{}), sliceBNewSignal()
 		m, io, _ = managerWith(state, func(r *recordedInvoke) (any, error) {
 			switch r.command {

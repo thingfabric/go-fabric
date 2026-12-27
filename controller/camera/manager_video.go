@@ -148,8 +148,8 @@ func (m *manager) resolveVideoStream(ctx context.Context, req videoRequest) (*re
 // less than asked for (degraded). What the caller stated as a bound holds on
 // every rung. The caller holds the endpoint's lock and the scope.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1085-1427
-// at 0bd06f2 in the rungs, their order and what each refusal comes to.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1101-1469
+// at 9df552b in the rungs, their order and what each refusal comes to.
 func (m *manager) resolveVideoStreamLocked(ctx context.Context, req videoRequest, scope *allocationScope) (*resolvedStream, error) {
 	l, err := m.newVideoLadder(ctx, req, scope)
 	if err != nil {
@@ -185,7 +185,10 @@ type videoLadder struct {
 	// say whether those are in use, so they are never freed.
 	room     *streamRoom
 	unlisted []allocatedVideoStream
-	search   *videoWindowSearch
+	// search is the second rung's, nil before it.
+	search *videoWindowSearch
+	// pinned says that no new stream can come of it (encodersPinned).
+	pinned bool
 	// answered is a stream the camera allocated the request that is outside
 	// the caller's bounds: asking on would end there again.
 	answered *uint16
@@ -232,7 +235,6 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 		m: m, t: req.t, scope: scope, bounds: &l.bounds, priorities: st.streamUsagePriorities, maxPixelRate: st.maxEncodedPixelRate,
 		video: slices.Clone(st.video), snapshots: known(&m.leases, req.t, st.snapshot),
 	}
-	l.search = newVideoWindowSearch(l.plan, l.fitsBudget(nil), 0)
 	return l, nil
 }
 
@@ -316,10 +318,34 @@ func (l *videoLadder) reuse() *resolvedStream {
 	return l.share(*s)
 }
 
+// startSearch begins the second rung's search. With every encoder pinned the
+// camera gets one question, for the first window: a new stream is not possible,
+// but the camera may answer with one it has. The certification window, which a
+// search keeps for its last question, is not it.
+//
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1236-1252
+// at 9df552b.
+func (l *videoLadder) startSearch(ctx context.Context) {
+	l.pinned = encodersPinned(l.st.maxConcurrentEncoders, l.streams(), l.room.snapshots,
+		func(s *allocatedVideoStream) bool {
+			return l.req.allowEviction && !lists(l.unlisted, s.ref()) && l.room.videoCandidate(s)
+		},
+		func(s *allocatedSnapshotStream) bool { return l.req.allowEviction && s.referenceCount == 0 })
+	if !l.pinned {
+		l.search = newVideoWindowSearch(l.plan, l.fitsBudget(nil), 0)
+		return
+	}
+	l.log(ctx, "camera.video.encoders_pinned", slog.String("max_concurrent_encoders", formatNumber(l.st.maxConcurrentEncoders.value)))
+	first := *l.plan
+	first.certificationWindow = nil
+	l.search = newVideoWindowSearch(&first, l.fitsBudget(nil), 1)
+}
+
 // allocate is the second rung: the windows of the search, and room made for
 // them where the request allows it. nil without an error when the camera takes
 // none.
 func (l *videoLadder) allocate(ctx context.Context) (*resolvedStream, error) {
+	l.startSearch(ctx)
 	for l.search.move.kind != moveGiveUp {
 		if l.search.move.kind == moveMakeRoom {
 			// There must be an ask left to use the room.
@@ -409,9 +435,10 @@ func (l *videoLadder) degraded(ctx context.Context) *resolvedStream {
 }
 
 // refusal is why no rung served: the camera cannot, or it has no room, and
-// then what is in the way. What the request freed is not.
+// then what is in the way. What the request freed is not. With every encoder
+// pinned it is the room, whatever the camera said to the one window.
 func (l *videoLadder) refusal() error {
-	if l.answered != nil || l.search.outcome() == refusedUnservable {
+	if l.answered != nil || (!l.pinned && l.search.outcome() == refusedUnservable) {
 		e := l.incompatible(ReasonBounds)
 		if l.answered == nil {
 			e.DeviceStatus = l.status

@@ -64,8 +64,8 @@ const testparityLeftRatchet = 875
 // the matter.js register's are (the comments above give the rules).
 const (
 	serverPlannedRatchet = 6
-	serverPortedRatchet  = 15
-	serverMissingRatchet = 29
+	serverPortedRatchet  = 17
+	serverMissingRatchet = 12
 	serverLeftRatchet    = 115
 )
 

@@ -1044,7 +1044,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 	t.Run("puts back a stream it freed to make room when the request succeeds without the capacity", func(t *testing.T) {
 		inUse := reusable
 		inUse.videoStreamID, inUse.referenceCount, inUse.maxResolution = 11, 1, resolution{3840, 2160}
-		m, io, _ := managerWith(sliceCWithVideo(sliceCForeign(), inUse), exhaustedLiveView(20))
+		m, io, _ := managerWith(sliceCWithVideo(sliceCForeign(), inUse).withTwoEncoders(), exhaustedLiveView(20))
 		r := sliceCLiveView(t, m)
 		sliceCEq(t, "stream", r.streamID, 11)
 		sliceCEq(t, "degraded", r.degraded, true)
@@ -1105,7 +1105,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 		var mu sync.Mutex
 		freed := 0
 		var io *fakeIO
-		m, io, _ := managerWith(sliceCWithVideo(sliceCForeign(), held), func(r *recordedInvoke) (any, error) {
+		m, io, _ := managerWith(sliceCWithVideo(sliceCForeign(), held).withTwoEncoders(), func(r *recordedInvoke) (any, error) {
 			mu.Lock()
 			defer mu.Unlock()
 			if r.command == cmdVideoStreamDeallocate {
