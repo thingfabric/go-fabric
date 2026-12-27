@@ -20,7 +20,7 @@ import (
 // (what the free encoder budget cost it, on an allocate).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:182-192
-// at 0bd06f2.
+// at 9df552b.
 type resolvedStream struct {
 	streamID       uint16
 	video          *videoEnvelope
@@ -34,8 +34,8 @@ type resolvedStream struct {
 // envelopeOfVideoStream is what an allocated stream delivers; its overlays
 // stay as the camera reports them, so a restore sends a conformant
 // allocate. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:175-188 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:178-191 at
+// 9df552b.
 func envelopeOfVideoStream(s allocatedVideoStream) videoEnvelope {
 	return videoEnvelope{
 		overlays: s.overlays, codec: s.videoCodec,
@@ -48,8 +48,8 @@ func envelopeOfVideoStream(s allocatedVideoStream) videoEnvelope {
 // allocatedVideoStreamOf fills the gap between an allocate and the camera's
 // next report: the response has only the id, the rest is what was requested.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:190-205
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:193-208
+// at 9df552b.
 func allocatedVideoStreamOf(id uint16, usage csdef.StreamUsageEnum, e videoEnvelope) allocatedVideoStream {
 	return allocatedVideoStream{
 		videoStreamID: id, streamUsage: usage, videoCodec: e.codec,
@@ -75,7 +75,7 @@ func videoAllocateRequest(usage csdef.StreamUsageEnum, e videoEnvelope) csdef.Vi
 // knownVideoCodecs stand in for the trade-off points of a camera without any.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/wireNames.ts:76-78
-// at 0bd06f2.
+// at 9df552b.
 var knownVideoCodecs = []csdef.VideoCodecEnum{csdef.VideoCodecH264, csdef.VideoCodecHevc, csdef.VideoCodecVvc, csdef.VideoCodecAv1}
 
 // preferredVideoCodec picks the codec both ends can use, the caller's
@@ -83,8 +83,8 @@ var knownVideoCodecs = []csdef.VideoCodecEnum{csdef.VideoCodecH264, csdef.VideoC
 // offer's or the caller's. A codec whose level in the offer is unreadable
 // cannot be picked, and is reported as such.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:237-286
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:240-289
+// at 9df552b.
 func preferredVideoCodec(deviceCodecs []csdef.VideoCodecEnum, sdp *sdpVideoConstraints, hintCodecs []string) (csdef.VideoCodecEnum, error) {
 	codecs := deviceCodecs
 	if len(codecs) == 0 {

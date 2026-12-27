@@ -8,7 +8,7 @@
 // render one value alike. A struct member keyed by name has its property
 // name only; matterjs-server adds its wire field name as a second key where
 // the two differ (packages/ws-controller/src/server/Converters.ts:492-496 at
-// 0bd06f22). It sits below both roles: the node facade
+// 9df552b). It sits below both roles: the node facade
 // importing controller/client would close an import cycle through
 // controller/commissioner's tests.
 package valuejson

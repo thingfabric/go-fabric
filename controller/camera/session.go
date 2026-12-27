@@ -27,7 +27,7 @@ import (
 
 // clientSessionKeyMaxLength bounds an owner's key for a session. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraCommands.ts:304
-// at 0bd06f2 (CLIENT_SESSION_KEY_MAX_LENGTH; the check, toClientSessionKey,
+// at 9df552b (CLIENT_SESSION_KEY_MAX_LENGTH; the check, toClientSessionKey,
 // :309-311).
 const clientSessionKeyMaxLength = 128
 
@@ -127,7 +127,7 @@ const (
 // cluster's model, so a stated 0 is refused where the floor is 1, as
 // matterjs-server refuses it (toOptionalNumber against
 // CAMERA_FIELD_RANGES, cameraCommands.ts:378-382 and
-// cameraFieldRanges.ts:48-56 at 0bd06f2).
+// cameraFieldRanges.ts:48-56 at 9df552b).
 type VideoBounds struct {
 	// Codecs are the codecs the host accepts, in its order of preference;
 	// nil is any.
@@ -303,7 +303,7 @@ func (s *Session) ProvideICECandidates(ctx context.Context, candidates []wpdef.I
 // budget, each with provide, and answers with the first failure, else
 // success. Mirrors matterjs-server
 // packages/ws-controller/src/server/startingSessionSignalling.ts:178-228
-// at 0bd06f2.
+// at 9df552b.
 func provideCandidates(ctx context.Context, candidates []wpdef.ICECandidateStruct, provide func(context.Context, []wpdef.ICECandidateStruct) error) error {
 	var first error
 	for _, send := range iceCandidateSends(candidates) {
@@ -332,7 +332,7 @@ func (s *Session) Stop(ctx context.Context) (ended bool, err error) {
 // bytes (Core §4.4.4) less 128 for the headers and the invoke around the
 // fields. iceCandidateFramingBytes is one candidate's TLV framing. Mirrors
 // matterjs-server packages/ws-controller/src/server/startingSessionSignalling.ts:15-27
-// at 0bd06f2.
+// at 9df552b.
 const (
 	iceCandidatesByteBudget  = 1232 - 128
 	iceCandidateFramingBytes = 16
@@ -340,8 +340,8 @@ const (
 
 // iceCandidateSends cuts the candidates, in order, into sends that each
 // fit the byte budget; a candidate larger than the budget goes alone.
-// Mirrors matterjs-server packages/ws-controller/src/server/startingSessionSignalling.ts:235-265
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/server/startingSessionSignalling.ts:243-260
+// at 9df552b.
 func iceCandidateSends(candidates []wpdef.ICECandidateStruct) [][]wpdef.ICECandidateStruct {
 	var sends [][]wpdef.ICECandidateStruct
 	cur := make([]wpdef.ICECandidateStruct, 0, len(candidates))
@@ -598,8 +598,8 @@ func (b *mailbox) pump(life context.Context) {
 // (Offer set) or SolicitOffer, as the controller's identity: the camera
 // stores RootNodeID as the session's peer and signals back to the
 // controller's requestor. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1955-2171 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:1998-2214 at
+// 9df552b.
 func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, error) {
 	if s.isClosed() {
 		return nil, ErrClosed
@@ -654,7 +654,7 @@ func (s *Service) StartStream(ctx context.Context, req StartRequest) (*Session, 
 // args checks a start against the cluster's field ranges and the rules a
 // camera_start_stream follows, and converts it. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseStartStreamArgs
-// (from :439) at 0bd06f2.
+// (from :439) at 9df552b.
 func (req StartRequest) args() (startArgs, error) {
 	t, err := targetOf(req.Node, req.Endpoint)
 	if err != nil {
@@ -717,7 +717,7 @@ func codecNames[C any](codecs []C, name func(C) string) []string {
 
 // checkResolution refuses a stated resolution outside the cluster's
 // range. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraCommands.ts:75-88 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraCommands.ts:75-88 at 9df552b.
 func checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, error) {
 	if r == nil {
 		return resolution{}, nil
@@ -734,7 +734,7 @@ func checkResolution(r *csdef.VideoResolutionStruct, field string) (resolution, 
 // so 0 stays free to mean unstated inside the policy (a package test
 // holds every hint range's floor at 1 or more). Mirrors
 // matterjs-server's toOptionalNumber (defined at cameraCommands.ts:115-119,
-// called at :378-382, at 0bd06f2): undefined is unstated, a stated value is held to the range
+// called at :378-382, at 9df552b): undefined is unstated, a stated value is held to the range
 // fieldRange takes from the constraint (cameraFieldRanges.ts:48-56).
 func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) (int, error) {
 	if v == nil {
@@ -749,7 +749,7 @@ func checkRange[T ~uint8 | ~uint16 | ~uint32](v *T, field string, r fieldRange) 
 
 // hints converts the video bounds. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseVideoHints
-// (:372-407) at 0bd06f2.
+// (:372-407) at 9df552b.
 func (b VideoBounds) hints() (*videoHints, []string, error) {
 	r := cameraFieldRanges
 	minFrameRate, err := checkRange(b.MinFrameRate, "Video.MinFrameRate", r.minFrameRate)
@@ -789,7 +789,7 @@ func (b VideoBounds) hints() (*videoHints, []string, error) {
 
 // hints converts the audio values. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraCommands.ts parseAudioHints
-// (:409-424) at 0bd06f2.
+// (:409-424) at 9df552b.
 func (b AudioBounds) hints() (*audioHints, error) {
 	r := cameraFieldRanges
 	channelCount, err := checkRange(b.ChannelCount, "Audio.ChannelCount", r.channelCount)
@@ -810,7 +810,7 @@ func (b AudioBounds) hints() (*audioHints, error) {
 // validateICEServers holds typed ICE servers to the list's ceiling and
 // each to validateICEServer. Mirrors matterjs-server
 // packages/ws-controller/src/camera/webRtcProviderArguments.ts:76-108 at
-// 0bd06f2 (toIceServer :76-100, toIceServers :103-108).
+// 9df552b (toIceServer :76-100, toIceServers :103-108).
 func validateICEServers(servers []wpdef.ICEServerStruct) error {
 	if len(servers) > iceServerLimits.maxServers {
 		return invalidArguments("ICEServers takes 0 to %d entries", iceServerLimits.maxServers)
@@ -884,8 +884,8 @@ type Snapshot struct {
 // which later calls find again and [Service.ReleaseStream] frees. After Close
 // it is [ErrClosed] and allocates nothing.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2389-2649
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:2432-2692
+// at 9df552b.
 func (s *Service) Snapshot(ctx context.Context, req SnapshotRequest) (*Snapshot, error) {
 	if s.isClosed() {
 		return nil, ErrClosed

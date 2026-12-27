@@ -1184,7 +1184,7 @@ type BorderRouterConfig struct {
 // controller/topology classifies Thread neighbours by — matterjs-server's
 // controller keeps one always
 // (packages/ws-controller/src/controller/MatterController.ts:315 of
-// matterjs-server at 0bd06f2). Nil when [BorderRouterConfig].Disabled;
+// matterjs-server at 9df552b). Nil when [BorderRouterConfig].Disabled;
 // the registry's methods are safe on nil (no entries, no events). Nil
 // once Close has begun.
 func (c *Controller) BorderRouters() *BorderRouterRegistry {

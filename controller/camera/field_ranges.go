@@ -18,7 +18,7 @@ import (
 
 // fieldRange is the inclusive range a numeric field takes. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:11-14
-// at 0bd06f2.
+// at 9df552b.
 type fieldRange struct {
 	min, max int64
 }
@@ -30,7 +30,7 @@ type fieldRange struct {
 // panics: the model is generated, so this is a build-time defect, as
 // matterjs-server's InternalError at module load is.
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:16-22,
-// :46-55 at 0bd06f2.
+// :46-55 at 9df552b.
 func fieldRangeOf(f *spec.Field) fieldRange {
 	var typeMax int64
 	switch {
@@ -52,7 +52,7 @@ func fieldRangeOf(f *spec.Field) fieldRange {
 
 // requireField is the field name of fields, panicking when the model
 // states none. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraFieldRanges.ts:24-31 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraFieldRanges.ts:24-31 at 9df552b.
 func requireField(fields []spec.Field, owner, name string) *spec.Field {
 	for i := range fields {
 		if fields[i].Name == name {
@@ -64,7 +64,7 @@ func requireField(fields []spec.Field, owner, name string) *spec.Field {
 
 // commandFields are the fields of a request command of cluster, panicking
 // when the model states no such command. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraFieldRanges.ts:57-63 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraFieldRanges.ts:57-63 at 9df552b.
 func commandFields(cluster *spec.Cluster, name string) []spec.Field {
 	for i := range cluster.Commands {
 		if c := &cluster.Commands[i]; c.Name == name && c.Direction == spec.Request {
@@ -76,7 +76,7 @@ func commandFields(cluster *spec.Cluster, name string) []spec.Field {
 
 // maxOf is a field's length ceiling, panicking when the model states none.
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:65-71
-// at 0bd06f2.
+// at 9df552b.
 func maxOf(f *spec.Field) int {
 	if !f.Constraint.Max.IsInt() {
 		panic("camera: no maximum length in the model for field " + f.Name)
@@ -86,7 +86,7 @@ func maxOf(f *spec.Field) int {
 
 // entryMaxOf is a list field's per-entry ceiling, panicking when the model
 // states none. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraFieldRanges.ts:73-79 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraFieldRanges.ts:73-79 at 9df552b.
 func entryMaxOf(f *spec.Field) int {
 	if f.Constraint.Entry == nil || !f.Constraint.Entry.Max.IsInt() {
 		panic("camera: no maximum entry length in the model for field " + f.Name)
@@ -98,7 +98,7 @@ func entryMaxOf(f *spec.Field) int {
 // from the model (§11.2.8.4 VideoStreamAllocate, §11.2.8.1
 // AudioStreamAllocate, §11.2.6.7 VideoResolutionStruct). Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:87-105
-// at 0bd06f2.
+// at 9df552b.
 type cameraRanges struct {
 	resolutionWidth, resolutionHeight fieldRange
 	minFrameRate, maxFrameRate        fieldRange
@@ -137,7 +137,7 @@ var cameraFieldRanges = func() cameraRanges {
 // (§11.4.5.3 ICEServerStruct, §11.5.6.3 ProvideOffer).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraFieldRanges.ts:107-125
-// at 0bd06f2.
+// at 9df552b.
 type iceLimits struct {
 	maxServers, maxTransportPolicyLength int
 	maxUrls, maxURLLength                int
@@ -189,7 +189,7 @@ func invalidArguments(format string, args ...any) error {
 }
 
 // rangeText words a range for a refusal. Mirrors matterjs-server
-// packages/ws-controller/src/camera/wireArgumentChecks.ts:29-31 at 0bd06f2.
+// packages/ws-controller/src/camera/wireArgumentChecks.ts:29-31 at 9df552b.
 func rangeText(r fieldRange) string {
 	return "an integer between " + strconv.FormatInt(r.min, 10) + " and " + strconv.FormatInt(r.max, 10)
 }

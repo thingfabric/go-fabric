@@ -159,7 +159,7 @@ jobs:
             git -C "$2" checkout -q
           }
           clone matter-js/matter.js "${RUNNER_TEMP}/matter.js" examples packages support
-          clone matter-js/matterjs-server "${RUNNER_TEMP}/matterjs-server" packages/ws-controller packages/ws-client
+          clone matter-js/matterjs-server "${RUNNER_TEMP}/matterjs-server" packages/ws-controller packages/ws-client packages/custom-clusters
           clone project-chip/connectedhomeip "${RUNNER_TEMP}/connectedhomeip" src examples
       # Exit 1 is a finding, 2 a check that could not run; both are red.
       - name: measure at the heads

@@ -405,7 +405,7 @@ creator address), fetched from the ledger's `/dcl/vendorinfo/vendors`.
 
 ### matterjs-server — Apache-2.0
 
-Derived from it, at commit `0bd06f2`:
+Derived from it, at commit `9df552b`:
 
 - **Ported:** `controller/topology` (its `NetworkTopologyService` and the
   derivation its dashboard shares, `packages/ws-client/src/topology`) and

@@ -18,7 +18,7 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/MatterControllerCameraStreamsTest.ts:31-216 at
-// 0bd06f2 the module carries, ported onto the service's own wiring: the
+// 9df552b the module carries, ported onto the service's own wiring: the
 // peer's End drops the registry entry, a report's vanished session leaves
 // the requestor, a removed node's sessions end, and Close waits for the
 // EndSession of every open session.
@@ -52,7 +52,7 @@ func svcTracked(t *testing.T, endSession func(*recordedInvoke) (any, error)) (*p
 
 // TestServiceWiringParityMatterjsServer is five cases of
 // describe("MatterController.cameraStreamsIfCreated")
-// (MatterControllerCameraStreamsTest.ts:31-216, matterjs-server at 0bd06f2).
+// (MatterControllerCameraStreamsTest.ts:31-216, matterjs-server at 9df552b).
 // The controller that was never started is TestServiceRefusesWithoutRequestor.
 // Not ported: the two cases of the lazily created service, the one of every
 // getter of a controller not started, and the shared callback that meets an

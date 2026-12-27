@@ -69,7 +69,7 @@ func unknownNode(nodeID datatype.NodeID) error {
 // clientIO is the manager's deviceIO, the session layer's providerNodes
 // and the watch's image over a controller's client nodes. Mirrors
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:152-283
-// at 0bd06f2.
+// at 9df552b.
 type clientIO struct {
 	cameraNodes
 	link nodeLink
@@ -121,7 +121,7 @@ func (io *clientIO) missingCameraClusters(_ context.Context, t target) []datatyp
 // revision 1's single id and the lists since (§11.4.5.5).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:173-187
-// at 0bd06f2.
+// at 9df552b.
 func (io *clientIO) readWebRTCSessions(_ context.Context, t target) ([]DeviceSession, bool) {
 	c := io.cluster(t, wpdef.ClusterID)
 	if c == nil {
@@ -172,7 +172,7 @@ type allocation struct {
 // camera answers before it reports the changed list. Mirrors
 // matterjs-server
 // packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:24-31, :240-249
-// at 0bd06f2.
+// at 9df552b.
 func allocate[R any, P decoder[R]](ctx context.Context, io *clientIO, t target, req spec.RequestPayload, a allocation) (R, error) {
 	var none R
 	res, err := io.link.invoke(ctx, t, req, client.InvokeOptions{})
@@ -192,8 +192,8 @@ func allocate[R any, P decoder[R]](ctx context.Context, io *clientIO, t target, 
 
 // deallocate frees one stream and reads its kind's list, as allocate does.
 // Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:425-434 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:441-450 at
+// 9df552b.
 func (io *clientIO) deallocate(ctx context.Context, t target, kind StreamKind, id uint16) error {
 	var req spec.RequestPayload
 	var list datatype.AttributeID
@@ -233,7 +233,7 @@ func (io *clientIO) command(ctx context.Context, t target, req spec.RequestPaylo
 // refreshStreamList reads a stream list now, fabric-filtered like the
 // subscription; a failure is logged, the subscription catches up. Mirrors
 // matterjs-server packages/ws-controller/src/camera/MatterCameraDeviceIo.ts:189-213
-// at 0bd06f2.
+// at 9df552b.
 func (io *clientIO) refreshStreamList(ctx context.Context, t target, attr datatype.AttributeID) {
 	if err := io.link.readAVSM(ctx, t, attr); err != nil {
 		io.log.WarnContext(ctx, "camera.read.stream_list_failed", slog.Uint64("node_id", uint64(t.nodeID)), slog.Int("endpoint", int(t.endpointID)), slog.Any("err", err))

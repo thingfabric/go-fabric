@@ -59,7 +59,7 @@ func sourceTrees(root string, dirs clones) ([]sourceTree, error) {
 	return []sourceTree{
 		{fileheader.MatterJS, dirs[fileheader.MatterJS], schema.Matter.SourceCommit, []string{"examples", "packages", "support"}},
 		{fileheader.CHIP, dirs[fileheader.CHIP], string(chip[1]), []string{"examples", "src"}},
-		{fileheader.MatterJSServer, dirs[fileheader.MatterJSServer], server.Commit, []string{"packages/ws-client", "packages/ws-controller"}},
+		{fileheader.MatterJSServer, dirs[fileheader.MatterJSServer], server.Commit, []string{"packages/custom-clusters", "packages/ws-client", "packages/ws-controller"}},
 	}, nil
 }
 

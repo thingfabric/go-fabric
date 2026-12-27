@@ -43,7 +43,7 @@ func (s *Service) Provider(node *client.Node, endpoint datatype.EndpointNumber) 
 // to log. After the service's Close it is [ErrClosed] and sends nothing: a
 // session it opened then is one nothing would end. It follows the session rule
 // of matterjs-server's send_webrtc_provider_command for ProvideOffer
-// (docs/websockets_api.md:1895 of matterjs-server at 0bd06f2: the server fills
+// (docs/websockets_api.md:1998 of matterjs-server at 9df552b: the server fills
 // in the originating endpoint).
 func (p *Provider) ProvideOffer(ctx context.Context, req wpdef.ProvideOfferRequest) (resp wpdef.ProvideOfferResponse, notices []string, err error) {
 	notices, err = providerSend(p, req, func() error {
@@ -121,8 +121,8 @@ func (p *Provider) establish(ctx context.Context, o offer) (offerAnswer, error) 
 // as [Service.StopSession] announces one. requestedBy is the owner
 // asking (the zero Owner for none). After the service's Close it is [ErrClosed], as
 // [Service.StopSession] is. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:2302-2316 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:2345-2359 at
+// 9df552b.
 func (p *Provider) EndSession(ctx context.Context, req wpdef.EndSessionRequest, requestedBy Owner) error {
 	if p.s.isClosed() {
 		return ErrClosed

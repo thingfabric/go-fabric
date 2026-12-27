@@ -53,7 +53,7 @@ func sliceAExhausted(t *testing.T, err error) *ExhaustedError {
 }
 
 // sliceAContained is the describe's CONTAINED_STREAM
-// (CameraStreamManagerTest.ts:486-499, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:488-501, matterjs-server at 9df552b).
 func sliceAContained() allocatedVideoStream {
 	return allocatedVideoStream{
 		videoStreamID: 7, overlays: noOverlays, streamUsage: liveView, videoCodec: h265,
@@ -151,8 +151,8 @@ func sliceAEvictions(m *manager) func() []StreamEvicted {
 // sliceACapture is the fixture camera's still frame.
 var sliceACapture = csdef.CaptureSnapshotResponse{Data: []byte{1}, ImageCodec: csdef.ImageCodecJpeg, Resolution: csdef.VideoResolutionStruct{Width: 1920, Height: 1080}}
 
-// sliceASnapshotHolder is SNAPSHOT_HOLDER (CameraStreamManagerTest.ts:911-923,
-// matterjs-server at 0bd06f2), a stream of ours.
+// sliceASnapshotHolder is SNAPSHOT_HOLDER (CameraStreamManagerTest.ts:1120-1132,
+// matterjs-server at 9df552b), a stream of ours.
 func sliceASnapshotHolder() allocatedSnapshotStream {
 	return allocatedSnapshotStream{
 		snapshotStreamID: 5, overlays: noOverlays, imageCodec: csdef.ImageCodecJpeg,
@@ -162,7 +162,7 @@ func sliceASnapshotHolder() allocatedSnapshotStream {
 }
 
 // sliceAShortOfEncoders is cameraShortOfEncoders
-// (CameraStreamManagerTest.ts:925-952, matterjs-server at 0bd06f2): a camera
+// (CameraStreamManagerTest.ts:1134-1161, matterjs-server at 9df552b): a camera
 // whose one encoder the snapshot stream has. override, when it handles an
 // invoke, goes first.
 func sliceAShortOfEncoders(state *cameraState, override func(*recordedInvoke) (any, bool, error)) (*manager, *fakeIO) {
@@ -203,7 +203,7 @@ func sliceAVideoExhausted(r *recordedInvoke) (resp any, handled bool, err error)
 
 // sliceAEncoderBudgeted is encoderBudgetedCamera: it refuses any allocate
 // whose maxResolution times maxFrameRate exceeds budget
-// (CameraStreamManagerTest.ts:1553-1580, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:1768-1795, matterjs-server at 9df552b).
 func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 	return func(r *recordedInvoke) (any, error) {
 		f, ok := r.fields.(csdef.VideoStreamAllocateRequest)
@@ -220,8 +220,8 @@ func sliceAEncoderBudgeted(budget int) func(*recordedInvoke) (any, error) {
 // sliceAHalfSensorBudget is half of the sensor's 2560x1440 at 30 fps.
 const sliceAHalfSensorBudget = 55296000
 
-// The getCapabilities cases (CameraStreamManagerTest.ts:340-479,
-// matterjs-server at 0bd06f2).
+// The getCapabilities cases (CameraStreamManagerTest.ts:342-481,
+// matterjs-server at 9df552b).
 func TestSliceAGetCapabilitiesParityMatterjsServer(t *testing.T) {
 	t.Run("reports the camera's own facts", func(t *testing.T) {
 		m, _, _ := managerWith(fixtureState(), nil)
@@ -1389,8 +1389,8 @@ func sliceAFreeThenAllocate(freed *int, need int, id uint16) func(*recordedInvok
 	}
 }
 
-// The withEndpointLock case (CameraStreamManagerTest.ts:2150-2171,
-// matterjs-server at 0bd06f2); the pendingLockCount subclass hook is
+// The withEndpointLock case (CameraStreamManagerTest.ts:2367-2388,
+// matterjs-server at 9df552b); the pendingLockCount subclass hook is
 // m.locks.pending().
 func TestSliceAWithEndpointLockParityMatterjsServer(t *testing.T) {
 	t.Run("clears the per-endpoint lock once the work it guards has settled", func(t *testing.T) {
@@ -1408,7 +1408,7 @@ func TestSliceAWithEndpointLockParityMatterjsServer(t *testing.T) {
 }
 
 // sliceAAudioStream is the describe's EXISTING_AUDIO_STREAM
-// (CameraStreamManagerTest.ts:2178-2187, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:2395-2404, matterjs-server at 9df552b).
 func sliceAAudioStream() allocatedAudioStream {
 	return allocatedAudioStream{
 		audioStreamID: 4, streamUsage: liveView, audioCodec: csdef.AudioCodecOpus,
@@ -1443,8 +1443,8 @@ func sliceAAllocateAudio(id uint16) func(*recordedInvoke) (any, error) {
 	return func(*recordedInvoke) (any, error) { return csdef.AudioStreamAllocateResponse{AudioStreamId: id}, nil }
 }
 
-// The resolveAudioStream cases (CameraStreamManagerTest.ts:2173-2597,
-// matterjs-server at 0bd06f2).
+// The resolveAudioStream cases (CameraStreamManagerTest.ts:2390-2814,
+// matterjs-server at 9df552b).
 func TestSliceAResolveAudioStreamParityMatterjsServer(t *testing.T) {
 	t.Run("reuses a matching audio stream without invoking anything", func(t *testing.T) {
 		m, io, _ := managerWith(sliceAWithAudio(sliceAAudioStream()), nil)

@@ -96,7 +96,7 @@ func TestNewKeepsTheFabric(t *testing.T) {
 // TestBorderRouterRegistry: the controller keeps a border-router registry
 // on its DNS-SD cache by default, as matterjs-server's controller creates
 // one (BorderRouterRegistry, MatterController.ts:315 of matterjs-server at
-// 0bd06f22), and none when the configuration disables it; Close closes it.
+// 9df552b), and none when the configuration disables it; Close closes it.
 func TestBorderRouterRegistry(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

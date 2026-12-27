@@ -17,7 +17,7 @@ import (
 // trackState is what a request says of one track: declined (no stream),
 // deferred (one when available) or demanded (a stream or the reason
 // there is none). Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:81-94 at 0bd06f2.
+// packages/ws-controller/src/camera/streamPolicy.ts:82-95 at 9df552b.
 type trackState uint8
 
 const (
@@ -49,8 +49,8 @@ func (m *manager) settleTrack(track Track, nodeID datatype.NodeID, state trackSt
 }
 
 // envelopeOfAudioStream is what an allocated audio stream delivers.
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:224-232
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:227-235
+// at 9df552b.
 func envelopeOfAudioStream(s allocatedAudioStream) audioEnvelope {
 	return audioEnvelope{codec: s.audioCodec, channelCount: s.channelCount, sampleRate: s.sampleRate, bitRate: s.bitRate, bitDepth: s.bitDepth}
 }
@@ -82,8 +82,8 @@ func (m *manager) resolveAudioStream(ctx context.Context, req audioRequest, stat
 // values; everything else a session can go on without is an unavailableError.
 // The caller holds the endpoint's lock and the scope.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1446-1653
-// at 0bd06f2 in the order of the refusals and what each one is.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1489-1696
+// at 9df552b in the order of the refusals and what each one is.
 func (m *manager) resolveAudioStreamLocked(ctx context.Context, req audioRequest, scope *allocationScope) (*resolvedStream, error) {
 	st, err := m.requireState(ctx, req.t)
 	if err != nil {

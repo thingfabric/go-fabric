@@ -18,14 +18,14 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/StartingSessionSignallingTest.ts:64-460 at
-// 0bd06f2 the module carries: a session's signals are its own and keep
+// 9df552b the module carries: a session's signals are its own and keep
 // their order until the host reads them (the Session's Signals), and
 // candidates go in sends that fit one Matter message. The queue of a
 // connection's candidates by client_session_key is go-fabric-server's.
 
 // sigCandidateOfBytes is a candidate whose estimated size in a send is
 // exactly bytes (StartingSessionSignallingTest.ts:27-29, matterjs-server
-// at 0bd06f2).
+// at 9df552b).
 func sigCandidateOfBytes(bytes int, label string) wpdef.ICECandidateStruct {
 	pad := max(bytes-iceCandidateFramingBytes-len(label), 0)
 	return wpdef.ICECandidateStruct{Candidate: label + strings.Repeat("x", pad), SdpMid: spec.Nullable[string]{Null: true}}
@@ -49,7 +49,7 @@ func sigService() *Service {
 }
 
 // TestSignallingHoldParityMatterjsServer is describe("hold")
-// (StartingSessionSignallingTest.ts:65-94, matterjs-server at 0bd06f2).
+// (StartingSessionSignallingTest.ts:65-94, matterjs-server at 9df552b).
 func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 	life := t.Context()
 	t.Run("holds an event of the started session only for its node, endpoint and id", func(t *testing.T) {
@@ -90,7 +90,7 @@ func TestSignallingHoldParityMatterjsServer(t *testing.T) {
 
 // TestSignallingSendsParityMatterjsServer is the budget cases of
 // describe("sending the queue") (StartingSessionSignallingTest.ts:262-373,
-// matterjs-server at 0bd06f2), for one call's candidates.
+// matterjs-server at 9df552b), for one call's candidates.
 func TestSignallingSendsParityMatterjsServer(t *testing.T) {
 	half := iceCandidatesByteBudget / 2
 	tooBigForTwo := half + 1

@@ -28,7 +28,7 @@ import (
 // (ControllerBehavior.ts:43-50 at 2fc8945be) that serves GroupKeyManagement
 // and sends through its own interface. matterjs-server composes its
 // controller so (packages/ws-controller/src/controller/ControllerNode.ts:33
-// at 0bd06f2). Earlier the reference controller ran a second node for it
+// at 9df552b). Earlier the reference controller ran a second node for it
 // (BD-chip-ControllerCLI-OwnNode); now the controller holds the key sets it
 // writes to the members in its own database and sends as RootNodeID through
 // its own socket.

@@ -1,6 +1,30 @@
 {
   "entries": [
     {
+      "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
+      "status": "planned",
+      "reason": "The Aqara clusters (0x115FFC0A, 0x115FFC0B, 0x115FFC0C, 0x115FFC0F): no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "snapshotSha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d"
+    },
+    {
+      "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
+      "status": "planned",
+      "reason": "Vendor attributes added to the Window Covering and Thermostat clusters: no subject exists in the module yet; the port comes with the cluster extensions (issue 863), whose refusals are to be classified then.",
+      "snapshotSha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e"
+    },
+    {
+      "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
+      "status": "planned",
+      "reason": "The six Heiman clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "snapshotSha": "d7b993b539b0664b915d7473cc08d15ab45e38fe"
+    },
+    {
+      "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
+      "status": "planned",
+      "reason": "The IKEA valve calibration cluster (0x117CFC01): no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "snapshotSha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0"
+    },
+    {
       "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
       "status": "ported",
       "go": [
@@ -8,6 +32,18 @@
       ],
       "reason": "The UnitTesting definition's four writable attributes. The definition is matter.js's (unit-testing-cluster.ts); what matterjs-server's states otherwise is not in the test.",
       "snapshotSha": "aa3849200ff7cbf1157e0dabec57c054e293e540"
+    },
+    {
+      "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
+      "status": "planned",
+      "reason": "The five Yeelight clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "snapshotSha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b"
+    },
+    {
+      "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
+      "status": "planned",
+      "reason": "The two Zimi clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "snapshotSha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a"
     },
     {
       "path": "packages/ws-client/test/TopologyUtilsTest.ts",
@@ -363,7 +399,7 @@
     },
     {
       "path": "packages/ws-controller/test/CameraStreamManagerTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestSliceAGetCapabilitiesParityMatterjsServer",
         "controller/camera:TestSliceAResolveVideoStreamParityMatterjsServer",
@@ -397,6 +433,23 @@
         "controller/camera:TestSliceDStreamListReadAfterExistingStreamParityMatterjsServer",
         "controller/camera:TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer",
         "controller/camera:TestSliceDUntrackedSessionEndsParityMatterjsServer"
+      ],
+      "missing": [
+        "logs how the offer lowers the video window",
+        "asks for the stated max_resolution past the offer's frame size at the offer's frame rate, and logs it",
+        "reuses a stream above the offer's frame size when it fits the stated max_resolution",
+        "logs nothing when the stated max_resolution is within the offer's frame size",
+        "logs nothing when the offer allows the full window",
+        "counts a referenced snapshot stream as holding its encoder",
+        "counts an unreferenced snapshot stream when eviction is not allowed",
+        "searches when an unreferenced snapshot stream could be freed",
+        "asks once for the first window, then hands out the existing stream as degraded",
+        "searches as before when the camera states a second encoder",
+        "hands out another controller's idle stream within the bounds after one ask, without evicting",
+        "asks once when eviction is not allowed and the only stream is outside the bounds",
+        "reports no capacity, not an incompatibility, when the one ask is refused as unservable",
+        "searches as before when the camera states no encoder count",
+        "searches as before when the stream holding the encoder is idle and outside the caller's bounds"
       ],
       "left": [
         {
@@ -436,17 +489,21 @@
         }
       ],
       "reason": "All 421 cases against the manager over a fake camera (manager*.go): the ladders, the sessions with their registry, the snapshots, the leases and the cleanup budget on the fake clock; the left rows are JavaScript-only mechanisms (Observable listener isolation, assertions on matter.js's Logger) and one by-design divergence of the cleanup budget.",
-      "snapshotSha": "56f452c0535ca2bfc1d69af935636eb1dbc20aef"
+      "snapshotSha": "08472905c6d87a2a993dca89c7cc004ba147d53d"
     },
     {
       "path": "packages/ws-controller/test/CameraVideoAllocateTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestVideoAllocateFakeCameraParityMatterjsServer",
         "controller/camera:TestVideoAllocateFixedProfilesParityMatterjsServer"
       ],
+      "missing": [
+        "keeps the offer's frame rate at a stated max_resolution above the offer's frame size",
+        "steps the frame size to a trade-off point size before halving it"
+      ],
       "reason": "All 24 cases: the video allocate ladder of the manager against the fake camera with the fixed profiles a tested camera showed, the probes of the fake included.",
-      "snapshotSha": "4506f229c6a033503cd407378205c3dd183fe51f"
+      "snapshotSha": "94709b79a8f1ee882a203a6642afe1f85ce00d8e"
     },
     {
       "path": "packages/ws-controller/test/CameraWireContractTest.ts",
@@ -485,7 +542,7 @@
         }
       ],
       "reason": "toCameraState and the invoke routing over fakes; the image reads on fabrictest with a camera and a snapshot camera. One case is missing: no device type of the module serves the WebRTC provider without AV stream management.",
-      "snapshotSha": "4982d64c2ec3a967908bc7c7feb570d34c7fb99a"
+      "snapshotSha": "2c50f8b107b9717d05b2f3e9a33889cd5aeee0ac"
     },
     {
       "path": "packages/ws-controller/test/MatterControllerCameraStreamsTest.ts",
@@ -671,7 +728,7 @@
     },
     {
       "path": "packages/ws-controller/test/StreamPolicyTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestComputeVideoEnvelopeParityMatterjsServer",
         "controller/camera:TestPlanBitRateFloorParityMatterjsServer",
@@ -684,12 +741,53 @@
         "controller/camera:TestChooseEvictionVictimParityMatterjsServer",
         "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer"
       ],
+      "missing": [
+        "asks for a stated max_resolution past the offer's level, at the full frame rate",
+        "keeps the offer's limits without a stated max_resolution, or one within them",
+        "raises the frame size to the coded stated size and the pixel rate in proportion",
+        "keeps an offer that states a frame size of 0",
+        "raises the frame size of an offer without a pixel rate limit",
+        "keeps an offer without a frame size limit",
+        "states the camera's ceiling when H.264 level 3.1 lowers the frame size",
+        "is absent when only the default frame rate cap is below the offer's frame rate",
+        "states the default frame rate cap when the offer's frame rate is below it",
+        "states the caller's ceiling when only the offer's frame rate is lower",
+        "is absent when the caller's ceiling is already within the offer's limits",
+        "lowers a 4:3 frame under H.264 level 3.1 until its macroblocks fit MaxFS",
+        "lowers a 4:3 frame the same way under a pixel rate that allows one frame a second",
+        "lowers only the side whose step keeps the larger frame",
+        "takes the step that fits over a step that keeps more pixels but does not fit",
+        "lowers the side the caller's minimum leaves room on",
+        "keeps the caller's minimum over a step that fits at once",
+        "keeps the caller's minimum when the frame size and the pixel rate both bound the frame",
+        "keeps a frame whose coded size fits exactly",
+        "rounds H.265 to 8 samples a side, so 1080 rows fit as they are",
+        "lowers a 4:3 frame under H.265 until its coded picture fits",
+        "steps a very wide frame down on its long side only",
+        "stops when no side has a block left to give up",
+        "allocates the frame rate MaxMBPS allows for the coded frame",
+        "gives a smaller frame size the frame rate MaxMBPS allows for its coded frame",
+        "is true when streams that cannot be freed fill every encoder",
+        "is false while an encoder is left",
+        "does not count a stream the request can free",
+        "is false when the camera states no encoder count",
+        "counts a snapshot stream with encoded pixels and a hardware encoder",
+        "does not count a snapshot stream without encoded pixels",
+        "does not count a snapshot stream without a hardware encoder",
+        "refuses a running stream smaller than the first window an allocate would ask",
+        "reuses a stream that reaches the first window's size",
+        "reuses the smaller stream when the caller states no size",
+        "reuses the smaller stream when no window fits the encoder budget",
+        "refuses 1108x830 under H.264 MaxFS 3600, as it is coded as 70 x 52 = 3640 macroblocks",
+        "accepts 1112x824 under the same limit for H.265, which rounds to 8 samples a side",
+        "refuses 1920x1080 at 14 fps under H.264 MaxMBPS that decodes 13 coded 1920x1088 frames"
+      ],
       "reason": "All 124 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
-      "snapshotSha": "c28e500ec75811c295936ec0a64a390826733a55"
+      "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"
     },
     {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestVideoWindowSearchUnservableParityMatterjsServer",
         "controller/camera:TestVideoWindowSearchCapacityParityMatterjsServer",
@@ -699,15 +797,27 @@
         "controller/camera:TestVideoWindowSearchParityMatterjsServer",
         "controller/camera:TestFirstVideoWindowParityMatterjsServer"
       ],
+      "missing": [
+        "stops at a trade-off point size between the ceiling and the first halving",
+        "asks a point size equal to a halving once",
+        "skips a point size wider than the ceiling",
+        "skips a point size below the minimum resolution on one side",
+        "skips a point size taller than the ceiling",
+        "skips a point size narrower than the minimum resolution",
+        "lets the first window within the budget reach the last frame size step",
+        "caps the frame rate at what the offer decodes at a size step that codes larger",
+        "halves the frame rate before it caps it at what the offer decodes",
+        "skips a point size below the second halving"
+      ],
       "reason": "All 35 cases with the test's walk driver over the Go window search.",
-      "snapshotSha": "71366af59a2b9321a245af33273feb2dc86d77f5"
+      "snapshotSha": "2a4e7b1f137a65a5c7cdf080bcc8754459a0ed65"
     },
     {
       "path": "packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
       "status": "excluded",
       "class": "host-server",
       "reason": "The bridge from matter.js's requestor callbacks to the WebSocket events: go-fabric-server's; the module's requestor signals reach the service through controller/camera.",
-      "snapshotSha": "4f82aaf875180f1f7bdd8654fd44596adc369b63"
+      "snapshotSha": "6dfb0c94b53903bfd0a00c0a087bd038be08a118"
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",
@@ -810,13 +920,17 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderDeviceTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestProviderDeviceParityMatterjsServer",
         "controller/camera:TestProviderSessionsClockParityMatterjsServer"
       ],
+      "missing": [
+        "relays the camera's answer once the session is registered",
+        "refuses the camera's answer with NOT_FOUND right away when the offer fails"
+      ],
       "reason": "All 11 cases: seven against a camera device with cluster/camera's Provider on fabrictest (the restart is a device restart, the added endpoint an Aggregator.Add), the four clock cases against the session layer with fake nodes, since the module's device root serves no TimeSynchronization to refuse on.",
-      "snapshotSha": "7755b13a8ae651c08431ef663ac97bc0a29fad96"
+      "snapshotSha": "fede306093118b51042ecf598431c1f3427149a9"
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderSessionWatchTest.ts",
@@ -829,19 +943,22 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderSessionsTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestProviderSessionsWatchParityMatterjsServer",
         "controller/camera:TestProviderSessionsEstablishParityMatterjsServer",
         "controller/camera:TestProviderSessionsClockParityMatterjsServer",
         "controller/camera:TestProviderSessionsAbandonParityMatterjsServer"
       ],
+      "missing": [
+        "holds the camera's signals for this server's fabric and the camera node while it sends the offer"
+      ],
       "reason": "All 22 cases against the service's session layer, watch and signal routing with fake nodes and a fake requestor; attributeChanged is a changed CurrentSessions in the image at the batch end, the event filter is isStartUp.",
-      "snapshotSha": "2c8374c2bfd42cc178cbf70e75ad7e6327039227"
+      "snapshotSha": "918769ac973ef5da585bc77db02d28f2fd60c1d7"
     },
     {
       "path": "packages/ws-controller/test/WebRtcSessionStreamsTest.ts",
-      "status": "ported",
+      "status": "partial",
       "go": [
         "controller/camera:TestSessionStreamsResolveParityMatterjsServer",
         "controller/camera:TestSessionStreamsSelectParityMatterjsServer",
@@ -849,6 +966,16 @@
         "controller/camera:TestSessionStreamsEstablishParityMatterjsServer",
         "controller/camera:TestSessionStreamsRecordedOffersParityMatterjsServer",
         "controller/camera:TestSessionStreamsTrackedSessionOfParityMatterjsServer"
+      ],
+      "missing": [
+        "holds the camera's signals from before a new session's request until the requestor took the session",
+        "holds the camera's signals the same way for a SolicitOffer",
+        "releases the hold before ending a session it cannot track",
+        "releases the hold before ending a session the requestor did not take",
+        "releases the hold when the camera refuses the request",
+        "holds the camera's signals for a re-offer of a session the requestor does not track",
+        "releases the hold when the camera refuses a re-offer of a session the requestor does not track",
+        "takes no hold for a re-offer of a session the requestor tracks"
       ],
       "left": [
         {
@@ -903,7 +1030,7 @@
         }
       ],
       "reason": "The session layer's stream fields, trackability, establish with its recorded offers, and the requestor lookup, over typed requests.",
-      "snapshotSha": "545b9556d5be11ccd58351411085f02d46c466e3"
+      "snapshotSha": "6eee3794995d2a56c7c1fe8099c004a629e6a656"
     }
   ]
 }

@@ -16,8 +16,8 @@ const (
 	// five others from 2000 to 8000 were a DynamicConstraintError. The
 	// reference camera app has it too.
 	//
-	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:22-26
-	// at 0bd06f2.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:23-27
+	// at 9df552b.
 	//
 	// The limitation is docs/CAMERA_LIMITATIONS.md:91 of matterjs-server ("key
 	// frame intervals other than 4000 ms").
@@ -27,8 +27,8 @@ const (
 	// Without it a camera could choose a rate it accepts and cannot encode:
 	// 640x480 at 90 fps was black in a test.
 	//
-	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:28-32
-	// at 0bd06f2.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:29-33
+	// at 9df552b.
 	//
 	// The limitation is docs/CAMERA_LIMITATIONS.md:88 of matterjs-server.
 	defaultMaxFrameRate = 30
@@ -37,7 +37,7 @@ const (
 	// random stream ids for each WebRTC session in CurrentSessions, not the
 	// streams the session uses, so a session's streams are the ids this
 	// controller sent itself. The limitation is docs/CAMERA_LIMITATIONS.md:89
-	// of matterjs-server at 0bd06f2.
+	// of matterjs-server at 9df552b.
 	currentSessionsStreamIDsTrusted = false
 
 	// answerDirectionsNarrowed is true: a tested camera answered a=sendrecv
@@ -45,12 +45,12 @@ const (
 	// is narrowed to the directions its offer allows
 	// ([answerWithinOfferedDirections]) before it is passed on. The
 	// limitation is docs/CAMERA_LIMITATIONS.md:90 of matterjs-server at
-	// 0bd06f2.
+	// 9df552b.
 	answerDirectionsNarrowed = true
 )
 
 // resolution is a frame size in pixels. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:14-17 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraTypes.ts:14-17 at 9df552b.
 type resolution struct {
 	width, height int
 }
@@ -60,8 +60,8 @@ type resolution struct {
 func (r resolution) pixels() int64 { return int64(r.width) * int64(r.height) }
 
 // String is the "1920x1080" spelling an error-102 bound states. Mirrors
-// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:248-250
-// at 0bd06f2.
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:343-345
+// at 9df552b.
 func (r resolution) String() string {
 	return strconv.Itoa(r.width) + "x" + strconv.Itoa(r.height)
 }
@@ -75,7 +75,7 @@ func (r resolution) fitsUnder(ceiling resolution) bool {
 // other to the aspect ratio (the command boundary admits no 0).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:19-20
-// at 0bd06f2.
+// at 9df552b.
 type resolutionTarget struct {
 	width, height int
 }
@@ -83,7 +83,7 @@ type resolutionTarget struct {
 // overlayFlag tells "off" from "not said", which a bool cannot.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/overlayPolicy.ts:9-13
-// at 0bd06f2.
+// at 9df552b.
 type overlayFlag uint8
 
 // The three states of an overlay flag.
@@ -103,7 +103,7 @@ func flagOf(b bool) overlayFlag {
 
 // videoEnvelope is the shape VideoStreamAllocate takes; an unstated
 // overlay flag is not sent (§11.2.8.4). Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:22-33 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraTypes.ts:22-33 at 9df552b.
 type videoEnvelope struct {
 	overlays         overlayBounds
 	codec            csdef.VideoCodecEnum
@@ -120,7 +120,7 @@ type videoEnvelope struct {
 // the ceilings the encoder budget cost it, 0 for those kept.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:35-39
-// at 0bd06f2.
+// at 9df552b.
 type videoBudgetNarrowing struct {
 	maxFrameRate  int
 	maxResolution resolution
@@ -128,7 +128,7 @@ type videoBudgetNarrowing struct {
 
 // audioEnvelope is the shape AudioStreamAllocate takes. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:41-47 at
-// 0bd06f2.
+// 9df552b.
 type audioEnvelope struct {
 	codec        csdef.AudioCodecEnum
 	channelCount int
@@ -140,7 +140,7 @@ type audioEnvelope struct {
 // allocatedVideoStream is a video stream the camera reports. Its overlays
 // are not defaulted: a re-allocation sends them as they are, and an absent
 // flag stays absent (§11.2.6.11). Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:49-63 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraTypes.ts:49-63 at 9df552b.
 type allocatedVideoStream struct {
 	overlays         overlayBounds
 	videoStreamID    uint16
@@ -158,7 +158,7 @@ type allocatedVideoStream struct {
 
 // allocatedAudioStream is an audio stream the camera reports. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:65-74 at
-// 0bd06f2.
+// 9df552b.
 type allocatedAudioStream struct {
 	audioStreamID  uint16
 	streamUsage    csdef.StreamUsageEnum
@@ -175,7 +175,7 @@ type allocatedAudioStream struct {
 // show the video stream's (§11.2.8.8.6).
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:76-94
-// at 0bd06f2.
+// at 9df552b.
 type allocatedSnapshotStream struct {
 	overlays         overlayBounds
 	snapshotStreamID uint16
@@ -194,9 +194,9 @@ type allocatedSnapshotStream struct {
 }
 
 // sessionEndCause says why a tracked session ended. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:134-135 at 0bd06f2, whose
+// packages/ws-controller/src/camera/cameraTypes.ts:134-135 at 9df552b, whose
 // wire causes are packages/ws-client/src/models/model.ts:816-836 of
-// matterjs-server at 0bd06f2.
+// matterjs-server at 9df552b.
 type sessionEndCause string
 
 // The causes: the five a client hears, released, which it never does, and
@@ -224,7 +224,7 @@ const (
 )
 
 // sessionEnd is how a tracked session ended. Mirrors matterjs-server
-// packages/ws-controller/src/camera/cameraTypes.ts:137-144 at 0bd06f2.
+// packages/ws-controller/src/camera/cameraTypes.ts:137-144 at 9df552b.
 type sessionEnd struct {
 	cause sessionEndCause
 	// reason is the camera's WebRTCEndReasonEnum (§11.4.5.2), for endPeer
@@ -238,7 +238,7 @@ type sessionEnd struct {
 
 // cameraSessionEnded announces the end of a session. Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:146-157
-// at 0bd06f2.
+// at 9df552b.
 type cameraSessionEnded struct {
 	sessionEnd
 	sessionKey

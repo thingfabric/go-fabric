@@ -30,7 +30,7 @@ import (
 // fabric's root node id and whose endpoint is one of the controller's own
 // (OtaAnnouncements.ts:34-45, :263-271 at 2fc8945be). matterjs-server adds
 // that endpoint (packages/ws-controller/src/controller/ControllerNode.ts:140-141
-// at 0bd06f2). Earlier the provider ran on a second node of its own
+// at 9df552b). Earlier the provider ran on a second node of its own
 // (`node/controllernode`, `OTAConfig.StartNode`); the migration below retires
 // that node's record.
 

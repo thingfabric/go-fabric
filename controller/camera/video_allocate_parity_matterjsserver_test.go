@@ -24,7 +24,7 @@ import (
 const vaH264 = csdef.VideoCodecH264
 
 // vaFixedState is FIXED_PROFILE_STATE (CameraVideoAllocateTest.ts:22-31,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaFixedState() *cameraState {
 	return fixtureState().with(func(s *cameraState) {
 		s.maxConcurrentEncoders, s.maxEncodedPixelRate, s.maxNetworkBandwidth = stated(1), stated(248832000), stated(128000000)
@@ -43,7 +43,7 @@ type vaProfile struct {
 }
 
 // vaProfiles is FIXED_PROFILES (CameraVideoAllocateTest.ts:53-72,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 var vaProfiles = []vaProfile{
 	{1, 30, 60, resolution{640, 480}, resolution{1280, 720}, 10000, 2000000},
 	{2, 60, 120, resolution{1280, 720}, resolution{1920, 1080}, 10000, 2000000},
@@ -67,7 +67,7 @@ func vaCompatible(r csdef.VideoStreamAllocateRequest) []vaProfile {
 }
 
 // vaCamera is fixedProfileCamera (CameraVideoAllocateTest.ts:112-127,
-// matterjs-server at 0bd06f2): profiles first (DynamicConstraintError), then
+// matterjs-server at 9df552b): profiles first (DynamicConstraintError), then
 // the one encoder and the free profiles (ResourceExhausted), the reference
 // app's order.
 func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
@@ -97,7 +97,7 @@ func vaCamera(allocated ...uint16) func(*recordedInvoke) (any, error) {
 }
 
 // vaRecording is recordingStream (CameraVideoAllocateTest.ts:129-149,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaRecording(refs int, spendsBudget bool) allocatedVideoStream {
 	maxRes := resolution{640, 480}
 	if spendsBudget {
@@ -152,7 +152,7 @@ func vaCommands(rs []recordedInvoke) []string {
 }
 
 // vaResolve is resolveOn (CameraVideoAllocateTest.ts:175-194,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func vaResolve(state *cameraState, respond func(*recordedInvoke) (any, error), hints *videoHints, limits *selectedVideoCodecLimits) ([]recordedInvoke, *resolvedStream, error) {
 	l := vaFirefoxLimits()
 	if limits != nil {
@@ -178,7 +178,7 @@ func vaWantSummaries(t *testing.T, got []string, want ...string) {
 
 // TestVideoAllocateFakeCameraParityMatterjsServer checks vaCamera itself
 // against what was measured on a real camera: describe("the fake camera")
-// (CameraVideoAllocateTest.ts:197-263, matterjs-server at 0bd06f2).
+// (CameraVideoAllocateTest.ts:197-263, matterjs-server at 9df552b).
 func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 	base := csdef.VideoStreamAllocateRequest{
 		StreamUsage: liveView, VideoCodec: vaH264, MinFrameRate: 30, MaxFrameRate: 120,

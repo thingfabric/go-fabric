@@ -13,14 +13,14 @@ import (
 
 // The typed errors of camera streaming, one per matterjs-server error code
 // 102 to 106 (packages/ws-controller/src/types/WebSocketMessageTypes.ts:107-116
-// of matterjs-server at 0bd06f2): [*IncompatibleError] is 102
+// of matterjs-server at 9df552b): [*IncompatibleError] is 102
 // CameraStreamIncompatible, [*ExhaustedError] 103 CameraResourceExhausted,
 // [ErrStreamInUse] 104 CameraStreamInUse, [*NotSupportedError] 105
 // CameraNotSupported and [*PrivacyError] 106 CameraPrivacyMode. A host
 // serving that wire protocol maps each onto its code with errors.As.
 
 // IncompatibleReason says what ruled a stream out. Mirrors matterjs-server
-// packages/ws-client/src/models/model.ts:782-808 at 0bd06f2.
+// packages/ws-client/src/models/model.ts:782-808 at 9df552b.
 type IncompatibleReason string
 
 // The reasons of an [*IncompatibleError], spelled as matterjs-server's
@@ -47,7 +47,7 @@ const (
 
 // incompatibleMessages are the messages of the reasons. Mirrors
 // matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:147-155
-// at 0bd06f2.
+// at 9df552b.
 var incompatibleMessages = map[IncompatibleReason]string{
 	ReasonCodec:      "No codec supported by both the camera and the caller",
 	ReasonBounds:     "Camera cannot serve the requested stream parameters",
@@ -68,7 +68,7 @@ const (
 )
 
 // BoundField is the caller hint an [IncompatibleBound] names. Mirrors
-// matterjs-server packages/ws-client/src/models/model.ts:766-779 at 0bd06f2.
+// matterjs-server packages/ws-client/src/models/model.ts:766-779 at 9df552b.
 type BoundField string
 
 // The hints a bound can name: three video hints, two audio hints.
@@ -82,7 +82,7 @@ const (
 
 // IncompatibleBound is the caller limit ruled out before the camera was
 // asked. Mirrors matterjs-server packages/ws-client/src/models/model.ts:872-883
-// at 0bd06f2.
+// at 9df552b.
 type IncompatibleBound struct {
 	Field BoundField
 	// Requested is the caller's value as sent, a resolution as "1920x1080".
@@ -96,7 +96,7 @@ type IncompatibleBound struct {
 // tells the client what to change.
 //
 // Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:119-145
-// at 0bd06f2.
+// at 9df552b.
 type IncompatibleError struct {
 	Reason IncompatibleReason
 	// Track is the track that failed; "" for [ReasonNoMedia] and for
@@ -139,7 +139,7 @@ const (
 // be the one asked for, as video and snapshots draw on the same encoders.
 //
 // Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:157-174
-// at 0bd06f2.
+// at 9df552b.
 type OccupyingStream struct {
 	Kind           StreamKind
 	StreamID       uint16
@@ -150,7 +150,7 @@ type OccupyingStream struct {
 // Allocated tells a client what it could stop.
 //
 // Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:185-189
-// at 0bd06f2.
+// at 9df552b.
 type ExhaustedError struct {
 	Allocated []OccupyingStream
 	// MaxEncoders is the camera's MaxConcurrentEncoders, nil when it states
@@ -168,7 +168,7 @@ func (*ExhaustedError) Error() string { return "Camera has no capacity for this 
 // still uses the stream.
 //
 // Mirrors matterjs-server packages/ws-controller/src/types/WebSocketMessageTypes.ts:317-324
-// at 0bd06f2.
+// at 9df552b.
 var ErrStreamInUse = errors.New("camera: a session still uses the stream")
 
 // InUseError is the [ErrStreamInUse] of one release: the stream and, when
@@ -176,7 +176,7 @@ var ErrStreamInUse = errors.New("camera: a session still uses the stream")
 // It matches ErrStreamInUse with errors.Is and unwraps to the camera's
 // refusal. Mirrors matterjs-server
 // packages/ws-controller/src/types/WebSocketMessageTypes.ts:317-324 at
-// 0bd06f2.
+// 9df552b.
 type InUseError struct {
 	StreamID uint16
 	// ReferenceCount is the cached count; 0 when the report states none
@@ -196,7 +196,7 @@ func (e *InUseError) Unwrap() error { return e.cause }
 // NotSupportedError is error 105: the endpoint lacks clusters camera
 // streaming needs. Mirrors matterjs-server
 // packages/ws-controller/src/types/WebSocketMessageTypes.ts:335-341 at
-// 0bd06f2.
+// 9df552b.
 type NotSupportedError struct {
 	// Missing is the ids of the clusters the endpoint lacks.
 	Missing []datatype.ClusterID
@@ -206,7 +206,7 @@ type NotSupportedError struct {
 func (*NotSupportedError) Error() string { return "Endpoint does not support camera streaming" }
 
 // PrivacyMode names one privacy switch of a camera. Mirrors matterjs-server
-// packages/ws-client/src/models/model.ts:629-633 at 0bd06f2.
+// packages/ws-client/src/models/model.ts:629-633 at 9df552b.
 type PrivacyMode string
 
 // The three privacy switches (§11.2.7.20 to §11.2.7.22).
@@ -225,7 +225,7 @@ const (
 // PrivacyError is error 106: a privacy switch of the camera forbids the
 // session or the snapshot. Mirrors matterjs-server
 // packages/ws-controller/src/types/WebSocketMessageTypes.ts:176-183 at
-// 0bd06f2.
+// 9df552b.
 type PrivacyError struct {
 	// Modes is what the user would have to switch off, all of it.
 	Modes []PrivacyMode

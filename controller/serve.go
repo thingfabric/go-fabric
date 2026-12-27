@@ -35,7 +35,7 @@ import (
 // controller so, and adds the OTA provider and the camera controller with
 // its WebRtcTransportRequestor as endpoints
 // (packages/ws-controller/src/controller/ControllerNode.ts:33,:140-147 at
-// 0bd06f2). Those endpoints are served by the node's
+// 9df552b). Those endpoints are served by the node's
 // InteractionServer on the same sessions the controller opens, and a
 // camera that stores the invoker as its PeerNodeID calls the controller
 // back on them. This module's controller composes the same tree from the
@@ -57,7 +57,7 @@ type CameraConfig struct{}
 // Endpoint numbers of the controller's tree. The root is 0; the camera
 // controller sits at 1 and the OTA provider at 2, as matterjs-server adds
 // them (packages/ws-controller/src/controller/ControllerNode.ts:140-147 at
-// 0bd06f2: the provider first when enabled, the camera controller after
+// 9df552b: the provider first when enabled, the camera controller after
 // it).
 const (
 	CameraControllerEndpoint datatype.EndpointNumber = 1

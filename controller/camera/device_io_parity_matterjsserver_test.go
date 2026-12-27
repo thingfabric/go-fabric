@@ -20,7 +20,7 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/MatterCameraDeviceIoTest.ts:28-721 at
-// 0bd06f2 that need no device: the conversion of the image's AVSM state
+// 9df552b that need no device: the conversion of the image's AVSM state
 // (toCameraState) and the routing of the controller's invokes. The image
 // reads run on fabrictest in device_fabrictest_internal_test.go.
 
@@ -34,7 +34,7 @@ var dioAttrs = []datatype.AttributeID{
 }
 
 // dioState is MINIMAL_STATE (MatterCameraDeviceIoTest.ts:19-23,
-// matterjs-server at 0bd06f2) changed by edit; stated are the attributes
+// matterjs-server at 9df552b) changed by edit; stated are the attributes
 // the camera reports beyond it.
 func dioState(edit func(*csdef.State), stated ...datatype.AttributeID) (st csdef.State, absent []datatype.AttributeID) {
 	st = csdef.State{SupportedStreamUsages: []csdef.StreamUsageEnum{3}, StreamUsagePriorities: []csdef.StreamUsageEnum{3}, MaxNetworkBandwidth: 8000000}
@@ -58,7 +58,7 @@ func dioConvert(edit func(*csdef.State), features csdef.Feature, stated ...datat
 }
 
 // TestDeviceIOToCameraStateParityMatterjsServer is describe("toCameraState")
-// (MatterCameraDeviceIoTest.ts:28-322, matterjs-server at 0bd06f2).
+// (MatterCameraDeviceIoTest.ts:28-322, matterjs-server at 9df552b).
 func TestDeviceIOToCameraStateParityMatterjsServer(t *testing.T) {
 	t.Run("defaults every feature-gated list to empty when the source omits it", func(t *testing.T) {
 		s := dioConvert(nil, dioFeatures)
@@ -211,7 +211,7 @@ func dioRouted(send func(ctx context.Context, t target, cluster datatype.Cluster
 
 // TestDeviceIORoutingParityMatterjsServer is describe("MatterCameraDeviceIo.invoke
 // (webrtcProvider routing)") (MatterCameraDeviceIoTest.ts:324-597,
-// matterjs-server at 0bd06f2) but the two cases of a local tracking that
+// matterjs-server at 9df552b) but the two cases of a local tracking that
 // fails to be dropped and the one of an EndSession without a numeric
 // webRtcSessionId.
 func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
@@ -292,7 +292,7 @@ func TestDeviceIORoutingParityMatterjsServer(t *testing.T) {
 
 // TestDeviceIOStreamListReadParityMatterjsServer is describe("MatterCameraDeviceIo.invoke
 // (stream list re-read)") (MatterCameraDeviceIoTest.ts:599-721,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func TestDeviceIOStreamListReadParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()
 	at := target{datatype.NodeID(psCamera), 2}

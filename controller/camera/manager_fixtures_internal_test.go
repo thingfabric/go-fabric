@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The fixtures of matterjs-server's CameraStreamManagerTest.ts:52-337 and
-// cameraFixtures.ts:1-43 at 0bd06f2, ported by meaning: the manager runs
+// The fixtures of matterjs-server's CameraStreamManagerTest.ts:54-339 and
+// cameraFixtures.ts:1-43 at 9df552b, ported by meaning: the manager runs
 // over a fake deviceIO that records every invoke, a mutable state holder,
 // and a fake clock for the lease grace window.
 
@@ -35,8 +35,8 @@ func boolp(b bool) *bool { return &b }
 
 func intp(v int) *int { return &v }
 
-// fixtureState is the fixture's STATE (CameraStreamManagerTest.ts:57-93,
-// matterjs-server at 0bd06f2).
+// fixtureState is the fixture's STATE (CameraStreamManagerTest.ts:59-95,
+// matterjs-server at 9df552b).
 func fixtureState() *cameraState {
 	hdr := 15
 	talk := csdef.TwoWayTalkSupportTypeNotSupported
@@ -65,8 +65,8 @@ func (s *cameraState) with(edit func(*cameraState)) *cameraState {
 	return &c
 }
 
-// The offers of CameraStreamManagerTest.ts:102-190, matterjs-server at
-// 0bd06f2.
+// The offers of CameraStreamManagerTest.ts:104-192, matterjs-server at
+// 9df552b.
 var (
 	videoOffer         = "v=0\r\no=- 0 0 IN IP4 127.0.0.1\r\ns=-\r\nt=0 0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=recvonly"
 	videoAndAudioOffer = videoOffer + "\r\nm=audio 9 UDP/TLS/RTP/SAVPF 111\r\na=recvonly"
@@ -80,7 +80,7 @@ var (
 )
 
 // statusErr is the error for a camera's refusal with a status
-// (CameraStreamManagerTest.ts:95-100, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:97-102, matterjs-server at 9df552b).
 func statusErr(s contract.Status) error { return &interaction.StatusError{Status: s} }
 
 // recordedInvoke is one invoke the fake camera saw.
@@ -91,8 +91,8 @@ type recordedInvoke struct {
 	establishing func(uint16) *lifecycle
 }
 
-// fakeIO is the managerWith camera (CameraStreamManagerTest.ts:192-269,
-// matterjs-server at 0bd06f2): readCameraState answers the holder's state,
+// fakeIO is the managerWith camera (CameraStreamManagerTest.ts:194-271,
+// matterjs-server at 9df552b): readCameraState answers the holder's state,
 // invoke records and asks respond, and an establishing command's id goes
 // to the manager after the response, as the real provider path does.
 type fakeIO struct {
@@ -197,7 +197,7 @@ func managerWith(state *cameraState, respond func(*recordedInvoke) (any, error))
 }
 
 // endingsOf records every session end the manager announces
-// (CameraStreamManagerTest.ts:271-278, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:273-280, matterjs-server at 9df552b).
 func endingsOf(m *manager) func() []cameraSessionEnded {
 	var mu sync.Mutex
 	var seen []cameraSessionEnded
@@ -215,7 +215,7 @@ func endingsOf(m *manager) func() []cameraSessionEnded {
 }
 
 // vanishedOf records the ids reported vanished
-// (CameraStreamManagerTest.ts:280-287, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:282-289, matterjs-server at 9df552b).
 func vanishedOf(m *manager) func() []uint16 {
 	var mu sync.Mutex
 	var seen []uint16

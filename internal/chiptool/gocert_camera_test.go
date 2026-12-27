@@ -75,7 +75,7 @@ var cameraGoFingerprint = "sha-256 " + strings.TrimSuffix(strings.Repeat("5A:", 
 
 // cameraGoOffer is the offer of the start: matterjs-server's H.264
 // video-only offer (packages/ws-controller/test/WebSocketRequestLoggingTest.ts:23-36
-// at 0bd06f2) with the fields chip-camera-app requires of every SDP —
+// at 9df552b) with the fields chip-camera-app requires of every SDP —
 // a=fingerprint beside the ICE credentials (ValidateSdpFields,
 // examples/camera-app/linux/src/clusters/webrtc-provider/webrtc-provider-manager.cpp:66-104
 // at 043d5633) — and the a=mid, a=setup and a=rtcp-mux lines a WebRTC
@@ -341,7 +341,7 @@ func (a *cameraApp) waitLog(th *goTH, offset int, d time.Duration, s string) (st
 
 // commission builds the DUT as matterjs-server builds its controller for
 // cameras — TCP on and preferred (packages/ws-controller/src/controller/ControllerNode.ts:113-114
-// at 0bd06f2) — with the camera requestor (Config.Camera) and the
+// at 9df552b) — with the camera requestor (Config.Camera) and the
 // controller's own advertiser (nil: mdns.NewResponder()), which publishes
 // RootNodeID's operational record for a camera that calls back over CASE.
 func (r *cameraRun) commission(th *goTH) error {

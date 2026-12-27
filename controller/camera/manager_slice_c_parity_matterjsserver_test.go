@@ -17,8 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The cases of matterjs-server's CameraStreamManagerTest.ts:5602-7815 at
-// 0bd06f2 (snapshot, camera_not_supported, releaseStream, leases and the
+// The cases of matterjs-server's CameraStreamManagerTest.ts:5819-8032 at
+// 9df552b (snapshot, camera_not_supported, releaseStream, leases and the
 // reuse before the device has reported), ported by meaning over the
 // managerWith fixture. probeWith's LeaseProbe is leasedEndpoints, and
 // MockTime is the fixture's fake clock.
@@ -317,7 +317,7 @@ func sliceCAudioAllocating(state *cameraState, ids ...uint16) (*manager, *fakeIO
 
 // TestSliceCSnapshotWithAResolutionTargetParityMatterjsServer is
 // describe("snapshot with a resolution target")
-// (CameraStreamManagerTest.ts:5602-5757, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:5819-5974, matterjs-server at 9df552b).
 func TestSliceCSnapshotWithAResolutionTargetParityMatterjsServer(t *testing.T) {
 	t.Run("allocates the smallest capability that reaches the target and asks for the fitted size", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), sliceCSnapshotCamera(3, sliceCFrame(320, 240)))
@@ -383,7 +383,7 @@ func TestSliceCSnapshotWithAResolutionTargetParityMatterjsServer(t *testing.T) {
 }
 
 // TestSliceCSnapshotParityMatterjsServer is describe("snapshot")
-// (CameraStreamManagerTest.ts:5759-6577, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:5976-6794, matterjs-server at 9df552b).
 func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx,funlen // one subtest per it, as the source has them
 	full := sliceCFrame(1920, 1080)
 	small := sliceCFrame(640, 480)
@@ -808,8 +808,8 @@ func TestSliceCSnapshotParityMatterjsServer(t *testing.T) { //nolint:gocognit,go
 }
 
 // TestSliceCCameraNotSupportedParityMatterjsServer is
-// describe("camera_not_supported") (CameraStreamManagerTest.ts:6579-6617,
-// matterjs-server at 0bd06f2).
+// describe("camera_not_supported") (CameraStreamManagerTest.ts:6796-6834,
+// matterjs-server at 9df552b).
 func TestSliceCCameraNotSupportedParityMatterjsServer(t *testing.T) {
 	t.Run("reports a missing WebRTC provider cluster rather than allocating a stream first", func(t *testing.T) {
 		m, io, _ := managerWith(fixtureState(), allocateVideo(9))
@@ -831,7 +831,7 @@ func TestSliceCCameraNotSupportedParityMatterjsServer(t *testing.T) {
 }
 
 // TestSliceCReleaseStreamParityMatterjsServer is describe("releaseStream")
-// (CameraStreamManagerTest.ts:6619-6783, matterjs-server at 0bd06f2). The
+// (CameraStreamManagerTest.ts:6836-7000, matterjs-server at 9df552b). The
 // error-104 message text is the host's wire; the fields are asserted.
 func TestSliceCReleaseStreamParityMatterjsServer(t *testing.T) {
 	refuse := func(s contract.Status) func(*recordedInvoke) (any, error) {
@@ -887,7 +887,7 @@ func TestSliceCReleaseStreamParityMatterjsServer(t *testing.T) {
 }
 
 // TestSliceCLeasesParityMatterjsServer is describe("leases")
-// (CameraStreamManagerTest.ts:6785-7334, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:7002-7551, matterjs-server at 9df552b).
 func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx,funlen // one subtest per it, as the source has them
 	reusable := sliceCContained(sliceCForeign())
 	exhaustedLiveView := func(id uint16) func(*recordedInvoke) (any, error) {
@@ -1148,7 +1148,7 @@ func TestSliceCLeasesParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocy
 
 // TestSliceCReuseBeforeTheDeviceHasReportedParityMatterjsServer is
 // describe("CameraStreamManager reuse before the device has reported")
-// (CameraStreamManagerTest.ts:7337-7815, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:7554-8032, matterjs-server at 9df552b).
 func TestSliceCReuseBeforeTheDeviceHasReportedParityMatterjsServer(t *testing.T) { //nolint:gocognit,gocyclo,cyclop,maintidx,funlen // one subtest per it, as the source has them
 	empty := sliceCWithVideo
 	overlayState := func() *cameraState {

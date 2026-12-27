@@ -19,8 +19,8 @@ import (
 //
 // The order of the victims, and what becomes of a refused or a failed one,
 // mirror matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:1657-1916 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:1700-1959 at
+// 9df552b.
 type streamRoom struct {
 	m     *manager
 	t     target
@@ -219,8 +219,8 @@ func (m *manager) allocateAgain(ctx context.Context, t target, s allocatedStream
 // well: ids come round again, and by the id alone another controller's stream
 // could pass for ours.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1779-1801
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1822-1844
+// at 9df552b.
 func (m *manager) ownsSnapshotStream(t target, reported allocatedSnapshotStream) bool {
 	a, ok := m.leases.own(t, reported.ref()).(allocatedSnapshotStream)
 	return ok && a.imageCodec == reported.imageCodec && a.minResolution == reported.minResolution && a.maxResolution == reported.maxResolution

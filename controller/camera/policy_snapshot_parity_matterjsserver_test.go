@@ -11,7 +11,7 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/SnapshotPolicyTest.ts:45-701 at 0bd06f2,
+// packages/ws-controller/test/SnapshotPolicyTest.ts:45-701 at 9df552b,
 // ported by meaning: an absent optional is the zero value or nil. The
 // overlays of a stream that states none are noOverlays.
 
@@ -19,7 +19,7 @@ var noOverlays = overlayBounds{watermark: flagOff, osd: flagOff}
 
 // snapshotCapabilities are those a real camera stated. The first needs no
 // hardware encoder, the second does (SnapshotPolicyTest.ts:27-43,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 var snapshotCapabilities = []snapshotCapability{
 	{resolution: resolution{640, 480}, maxFrameRate: 1, imageCodec: 0},
 	{resolution: resolution{1920, 1080}, maxFrameRate: 1, imageCodec: 0, requiresEncodedPixels: true, requiresHardwareEncoder: true},
@@ -45,7 +45,7 @@ func resolutionsOf(c []snapshotCapability) []resolution {
 func codecOf(c csdef.ImageCodecEnum) *csdef.ImageCodecEnum { return &c }
 
 // TestUsesHardwareEncoderParityMatterjsServer is describe("usesHardwareEncoder")
-// (SnapshotPolicyTest.ts:46-61, matterjs-server at 0bd06f2).
+// (SnapshotPolicyTest.ts:46-61, matterjs-server at 9df552b).
 func TestUsesHardwareEncoderParityMatterjsServer(t *testing.T) {
 	unencoded := snapshotCapabilities[0]
 	unencoded.requiresHardwareEncoder = true
@@ -70,7 +70,7 @@ func TestUsesHardwareEncoderParityMatterjsServer(t *testing.T) {
 }
 
 // TestEncodersExhaustedParityMatterjsServer is describe("encodersExhausted")
-// (SnapshotPolicyTest.ts:63-155, matterjs-server at 0bd06f2).
+// (SnapshotPolicyTest.ts:63-155, matterjs-server at 9df552b).
 func TestEncodersExhaustedParityMatterjsServer(t *testing.T) {
 	live := allocatedVideoStream{
 		videoStreamID: 1, overlays: noOverlays, streamUsage: 3, videoCodec: 1,
@@ -114,7 +114,7 @@ func TestEncodersExhaustedParityMatterjsServer(t *testing.T) {
 
 // TestSelectSnapshotCapabilitiesParityMatterjsServer is
 // describe("selectSnapshotCapabilities") (SnapshotPolicyTest.ts:157-330,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func TestSelectSnapshotCapabilitiesParityMatterjsServer(t *testing.T) {
 	r := func(w, h int) resolution { return resolution{w, h} }
 	withRes := func(c snapshotCapability, res resolution) snapshotCapability {
@@ -178,7 +178,7 @@ func TestSelectSnapshotCapabilitiesParityMatterjsServer(t *testing.T) {
 
 // TestSelectSnapshotCapabilitiesTargetParityMatterjsServer is
 // describe("selectSnapshotCapabilities with a target")
-// (SnapshotPolicyTest.ts:332-410, matterjs-server at 0bd06f2).
+// (SnapshotPolicyTest.ts:332-410, matterjs-server at 9df552b).
 func TestSelectSnapshotCapabilitiesTargetParityMatterjsServer(t *testing.T) {
 	capability := func(w, h int, encoder bool) snapshotCapability {
 		c := snapshotCapabilities[0]
@@ -233,7 +233,7 @@ func TestSelectSnapshotCapabilitiesTargetParityMatterjsServer(t *testing.T) {
 }
 
 // TestRequestedResolutionParityMatterjsServer is describe("requestedResolution")
-// (SnapshotPolicyTest.ts:412-451, matterjs-server at 0bd06f2).
+// (SnapshotPolicyTest.ts:412-451, matterjs-server at 9df552b).
 func TestRequestedResolutionParityMatterjsServer(t *testing.T) {
 	full := resolution{1920, 1080}
 	cases := []struct {
@@ -263,7 +263,7 @@ func TestRequestedResolutionParityMatterjsServer(t *testing.T) {
 }
 
 // TestIsDegradedFromTargetParityMatterjsServer is describe("isDegradedFrom with
-// a target") (SnapshotPolicyTest.ts:453-490, matterjs-server at 0bd06f2).
+// a target") (SnapshotPolicyTest.ts:453-490, matterjs-server at 9df552b).
 func TestIsDegradedFromTargetParityMatterjsServer(t *testing.T) {
 	best := &snapshotCapabilities[1]
 	fourThirds := &snapshotCapabilities[0]
@@ -300,7 +300,7 @@ func TestIsDegradedFromTargetParityMatterjsServer(t *testing.T) {
 
 // TestChooseSnapshotStreamToFreeParityMatterjsServer is
 // describe("chooseSnapshotStreamToFree") (SnapshotPolicyTest.ts:492-557,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func TestChooseSnapshotStreamToFreeParityMatterjsServer(t *testing.T) {
 	budgeted := stated(248832000)
 	held := func(id uint16, change func(*allocatedSnapshotStream)) allocatedSnapshotStream {
@@ -349,7 +349,7 @@ func TestChooseSnapshotStreamToFreeParityMatterjsServer(t *testing.T) {
 
 // TestFindAdoptableSnapshotStreamParityMatterjsServer is
 // describe("findAdoptableSnapshotStream") (SnapshotPolicyTest.ts:559-701,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func TestFindAdoptableSnapshotStreamParityMatterjsServer(t *testing.T) {
 	best := snapshotCapabilities[1]
 	stream := func(id uint16, w, h int, codec csdef.ImageCodecEnum, carried overlayBounds) allocatedSnapshotStream {

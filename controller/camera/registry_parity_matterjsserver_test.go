@@ -13,7 +13,7 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/SessionRegistryClientKeyTest.ts:34-286 at
-// 0bd06f2, ported by meaning: a promise the test awaits is a wait the test
+// 9df552b, ported by meaning: a promise the test awaits is a wait the test
 // calls, and new Set(ids) is a map of ids.
 
 const (
@@ -30,7 +30,7 @@ type openSession struct {
 }
 
 // sessionOf is the fixture's sessionOf (SessionRegistryClientKeyTest.ts:16-32,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func sessionOf(id uint16, connectionID, key string, node datatype.NodeID, endpoint datatype.EndpointNumber) openSession {
 	return openSession{id: id, scope: sessionScope{target{node, endpoint}, sessionOwner{connectionID, key}}}
 }
@@ -55,7 +55,7 @@ func sameSession(s *lifecycle, want openSession) bool {
 
 // TestSessionRegistryClientKeysParityMatterjsServer is the top-level cases of
 // describe("CameraSessionRegistry client session keys")
-// (SessionRegistryClientKeyTest.ts:35-143, matterjs-server at 0bd06f2).
+// (SessionRegistryClientKeyTest.ts:35-143, matterjs-server at 9df552b).
 func TestSessionRegistryClientKeysParityMatterjsServer(t *testing.T) {
 	ctx := context.Background()
 	t.Run("finds the tracked entry, not its registration, between track and finish", func(t *testing.T) {
@@ -173,7 +173,7 @@ func TestSessionRegistryClientKeysParityMatterjsServer(t *testing.T) {
 
 // TestSessionRegistryIssuedParityMatterjsServer is describe("an id issued to
 // another route") (SessionRegistryClientKeyTest.ts:145-200, matterjs-server at
-// 0bd06f2).
+// 9df552b).
 func TestSessionRegistryIssuedParityMatterjsServer(t *testing.T) {
 	t.Run("supersedes the registration holding the id on the same node and endpoint", func(t *testing.T) {
 		r := quietRegistry()
@@ -226,7 +226,7 @@ func TestSessionRegistryIssuedParityMatterjsServer(t *testing.T) {
 
 // TestSessionRegistryReportDuringEstablishmentParityMatterjsServer is
 // describe("a CurrentSessions report during establishment")
-// (SessionRegistryClientKeyTest.ts:202-268, matterjs-server at 0bd06f2).
+// (SessionRegistryClientKeyTest.ts:202-268, matterjs-server at 9df552b).
 func TestSessionRegistryReportDuringEstablishmentParityMatterjsServer(t *testing.T) {
 	vanishing := func() (*sessionRegistry, *[]uint16) {
 		var vanished []uint16
@@ -299,7 +299,7 @@ func TestSessionRegistryReportDuringEstablishmentParityMatterjsServer(t *testing
 }
 
 // TestSessionRegistryForgetNodeParityMatterjsServer is describe("forgetNode")
-// (SessionRegistryClientKeyTest.ts:270-286, matterjs-server at 0bd06f2).
+// (SessionRegistryClientKeyTest.ts:270-286, matterjs-server at 9df552b).
 func TestSessionRegistryForgetNodeParityMatterjsServer(t *testing.T) {
 	t.Run("ends the registrations of the removed node only", func(t *testing.T) {
 		r := quietRegistry()

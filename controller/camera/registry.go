@@ -59,7 +59,7 @@ func (o *outcome[T]) wait(ctx context.Context) (T, error) {
 // deviceForgotSession reports whether an EndSession failed because the
 // camera knows no such session: NotFound for any unknown id. Mirrors
 // matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:35-41
-// at 0bd06f2.
+// at 9df552b.
 func deviceForgotSession(err error) bool {
 	var se *interaction.StatusError
 	return errors.As(err, &se) && se.Status == contract.StatusNotFound
@@ -68,7 +68,7 @@ func deviceForgotSession(err error) bool {
 // endedOnDevice reads the answer to an EndSession as stop returns it.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:43-52
-// at 0bd06f2.
+// at 9df552b.
 func endedOnDevice(err error) (bool, error) {
 	switch {
 	case err == nil:
@@ -86,7 +86,7 @@ func endedOnDevice(err error) (bool, error) {
 // attempt.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionTracking.ts:54-72
-// at 0bd06f2.
+// at 9df552b.
 func invokeEndSession(ctx context.Context, send func(context.Context) error, dropRecords func(deviceHeldSession bool)) error {
 	err := send(ctx)
 	switch {
@@ -109,7 +109,7 @@ type sessionKey struct {
 // if not empty, is what that client calls it.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:18-22,
-// :499-504 at 0bd06f2.
+// :499-504 at 9df552b.
 type sessionOwner struct {
 	connectionID     string
 	clientSessionKey string
@@ -117,7 +117,7 @@ type sessionOwner struct {
 
 // sessionScope names a session's node, endpoint, owner connection and the
 // owner's key for it. Mirrors matterjs-server
-// packages/ws-controller/src/camera/sessionRegistry.ts:11-16 at 0bd06f2.
+// packages/ws-controller/src/camera/sessionRegistry.ts:11-16 at 9df552b.
 type sessionScope struct {
 	target
 	sessionOwner
@@ -269,7 +269,7 @@ type claimedSessions struct {
 // reported. The registry finds the sessions and delivers the events.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/sessionRegistry.ts:89-497
-// at 0bd06f2 in its outcomes and their order.
+// at 9df552b in its outcomes and their order.
 //
 // It is safe for concurrent use. announce and vanished run outside the
 // registry's lock, in the order the registry decided them, on the

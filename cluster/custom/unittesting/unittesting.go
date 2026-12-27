@@ -89,7 +89,7 @@ var Definition = definition()
 // optional: a server names the ones it has.
 //
 // The definition matterjs-server registers for the same id
-// (packages/custom-clusters/src/clusters/unit-testing.ts:36-86 at 0bd06f22)
+// (packages/custom-clusters/src/clusters/unit-testing.ts:28-75 at 9df552b)
 // has the same four attributes and differs in SimpleStruct: its fields 0 to 7
 // are mandatory, f is the bitmap SimpleBitmap where matter.js has the integer
 // it is on the wire, and there is an optional field 8, i, of the enum

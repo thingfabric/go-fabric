@@ -22,7 +22,7 @@ type target struct {
 // fields. EstablishedByUs: PeerNodeID is this controller's RootNodeID, so
 // only this controller can end the session (§11.5.6.7.3). Mirrors
 // matterjs-server packages/ws-controller/src/camera/cameraTypes.ts:166-180
-// at 0bd06f2.
+// at 9df552b.
 type DeviceSession struct {
 	ID              uint16
 	PeerNodeID      datatype.NodeID
@@ -39,8 +39,8 @@ type DeviceSession struct {
 // with the same target would wait for itself. An allocation the camera accepts
 // without naming a stream is a failure (unanswered), since nothing could
 // free the stream. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:468-498 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:484-514 at
+// 9df552b.
 type deviceIO interface {
 	// readCameraState is nil when the endpoint has no AVSM.
 	readCameraState(ctx context.Context, t target) (*cameraState, error)
@@ -66,8 +66,8 @@ type sessionLayer interface {
 	// between, when the id is known and nobody else has it: what it returns is
 	// stored under the id with the local requestor.
 	//
-	// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:481-496
-	// at 0bd06f2.
+	// Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:497-512
+	// at 9df552b.
 	establish(ctx context.Context, t target, o offer, registered func(sessionID uint16) *lifecycle) (offerAnswer, error)
 	// endSession sends one EndSession and drops the local records once the
 	// camera ended the session or knew none.

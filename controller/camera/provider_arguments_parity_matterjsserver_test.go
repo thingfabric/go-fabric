@@ -16,7 +16,7 @@ import (
 
 // The cases of matterjs-server's
 // packages/ws-controller/test/WebRtcProviderArgumentsTest.ts:43-463 at
-// 0bd06f2 that hold a provider command to the cluster's model, ported by
+// 9df552b that hold a provider command to the cluster's model, ported by
 // meaning onto the typed requests the raw route ([Provider]) takes: a
 // logged warning is a notice of the result. The cases that hold the
 // matching of a client's JSON payload — its keys, spellings, JSON types
@@ -66,7 +66,7 @@ func firstOffer() wpdef.ProvideOfferRequest {
 
 // TestProviderArgumentsBothRoutesParityMatterjsServer is describe("one
 // boundary for both routes") (WebRtcProviderArgumentsTest.ts:44-96,
-// matterjs-server at 0bd06f2), its refusal case: a start's ICE servers
+// matterjs-server at 9df552b), its refusal case: a start's ICE servers
 // and a raw offer's go through one check (validateICEServer), so the same
 // server is refused in the same words, the field named as each route
 // names it. The source's malformed entry has an unknown key, which the
@@ -92,7 +92,7 @@ func TestProviderArgumentsBothRoutesParityMatterjsServer(t *testing.T) {
 
 // TestProviderArgumentsGatedFieldsParityMatterjsServer is describe("fields
 // a re-offer states past their gate") (WebRtcProviderArgumentsTest.ts:98-202,
-// matterjs-server at 0bd06f2).
+// matterjs-server at 9df552b).
 func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("forwards a re-offer's stream lists as stated and says so", func(t *testing.T) {
 		req := reOffer()
@@ -155,7 +155,7 @@ func TestProviderArgumentsGatedFieldsParityMatterjsServer(t *testing.T) {
 
 // TestProviderICECandidatesParityMatterjsServer is the ice_candidates
 // cases of describe("toProviderCommandFields")
-// (WebRtcProviderArgumentsTest.ts:263-324, matterjs-server at 0bd06f2),
+// (WebRtcProviderArgumentsTest.ts:263-324, matterjs-server at 9df552b),
 // held against CheckProviderRequest, the check a host makes when the
 // command arrives (issue 748): the refusal is ErrInvalidArgument with the
 // text the raw route refuses the same request with, and nothing is sent.
@@ -174,18 +174,18 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 	}{
 		// SdpMid has a minimum of 1 and no maximum
 		// (WebRtcProviderArgumentsTest.ts:263-272, matterjs-server at
-		// 0bd06f2).
+		// 9df552b).
 		{"refuses an sdpMid below its floor", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf(""))}, "iceCandidates[0].sdpMid must be at least 1 characters"},
 		// This module's: the refusal names the entry it holds.
 		{"names the entry the floor refuses", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.ValueOf("0")), candidate("candidate:2", spec.ValueOf(""))}, "iceCandidates[1].sdpMid must be at least 1 characters"},
 		// The model limits a Candidate neither way, and neither does the
 		// controller (WebRtcProviderArgumentsTest.ts:273-282, matterjs-server
-		// at 0bd06f2).
+		// at 9df552b).
 		{"accepts an empty candidate", []wpdef.ICECandidateStruct{candidate("", spec.ValueOf("0"))}, ""},
 		// A null sdpMid is the struct's own (SdpMid: M, min 1, X — nullable).
 		{"accepts a null sdpMid", []wpdef.ICECandidateStruct{candidate("candidate:1", spec.NullOf[string]())}, ""},
 		// The field's minimum (WebRtcProviderArgumentsTest.ts:318-324,
-		// matterjs-server at 0bd06f2).
+		// matterjs-server at 9df552b).
 		{"refuses the empty ice_candidates list the field's minimum forbids", nil, "iceCandidates takes 1 or more entries"},
 	}
 	for _, tc := range cases {
@@ -223,7 +223,7 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 
 // TestProviderArgumentsFieldsParityMatterjsServer is
 // describe("toProviderCommandFields") (WebRtcProviderArgumentsTest.ts:204-463,
-// matterjs-server at 0bd06f2), its cases of the model's bounds and of the
+// matterjs-server at 9df552b), its cases of the model's bounds and of the
 // controller-owned originating endpoint; its ice_candidates cases are
 // TestProviderICECandidatesParityMatterjsServer's.
 func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {

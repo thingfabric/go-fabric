@@ -28,7 +28,7 @@ import (
 // the same inputs give the same graph, whatever the images' order (they
 // are taken in node-id order).
 //
-// It is matterjs-server's #build at 0bd06f22
+// It is matterjs-server's #build at 9df552b
 // (NetworkTopologyService.ts:305-431): the registry by extended address
 // and the network name by extended PAN id (:309-317), a node per image
 // (:325-375), the Thread externals — a neighbour the registry knows a
@@ -96,7 +96,7 @@ type borderRouterIndex struct {
 
 // borderRoutersOf indexes the registry's entries by extended address and
 // their network names by extended PAN id — matterjs-server's brByExt and
-// networkNameByXp at 0bd06f22 (NetworkTopologyService.ts:309-317). An
+// networkNameByXp at 9df552b (NetworkTopologyService.ts:309-317). An
 // entry whose address is not 16 hex digits matches no neighbour.
 func borderRoutersOf(entries []brdiscovery.Entry) borderRouterIndex {
 	idx := borderRouterIndex{byExt: map[uint64]*brdiscovery.Entry{}, networkByXpan: map[uint64]string{}}
@@ -122,7 +122,7 @@ func parseHex16(s string) (uint64, bool) {
 }
 
 // stripHostName shortens an mDNS host name for display: it cuts a dot at the
-// end, then ".local" — matterjs-server's stripMdnsHostname at 0bd06f22
+// end, then ".local" — matterjs-server's stripMdnsHostname at 9df552b
 // (packages/ws-client/src/topology/topology-utils.ts:1114-1116).
 func stripHostName(h string) string {
 	h = strings.TrimSuffix(h, ".")
@@ -139,7 +139,7 @@ type radio struct {
 }
 
 // matterNode is the node of a commissioned image — matterjs-server's node
-// build at 0bd06f22 (NetworkTopologyService.ts:325-375): a Thread node with
+// build at 9df552b (NetworkTopologyService.ts:325-375): a Thread node with
 // its role, extended address, RLOC16, extended PAN id and network name —
 // its own, else the registry's for its extended PAN id (:346-348) — a
 // Wi-Fi station with its SSID and BSSID, any other node bare.
@@ -178,7 +178,7 @@ func matterNode(img *Image, brs borderRouterIndex) Node {
 
 // addThread adds the Thread externals and one connection per kept pair;
 // an external is published only when a kept pair links it
-// (NetworkTopologyService.ts:377-395, matterjs-server at 0bd06f22), a
+// (NetworkTopologyService.ts:377-395, matterjs-server at 9df552b), a
 // known border router as mapExternal draws it (:454-479).
 func addThread(t *Topology, thread []*Image, brs borderRouterIndex) []collision {
 	m := newThreadMaps(thread)
@@ -215,7 +215,7 @@ func addThread(t *Topology, thread []*Image, brs borderRouterIndex) []collision 
 }
 
 // addWiFi adds one access point per BSSID and a link from each station
-// (NetworkTopologyService.ts:397-428, matterjs-server at 0bd06f22). The
+// (NetworkTopologyService.ts:397-428, matterjs-server at 9df552b). The
 // AP takes the first SSID a station reports — the SSID names the
 // network, so a station without one does not settle it (:417-418).
 func addWiFi(t *Topology, radios []radio) {
@@ -246,7 +246,7 @@ func addWiFi(t *Topology, radios []radio) {
 
 // networkType decides a node's network from its root NetworkCommissioning
 // features, Thread before Wi-Fi before Ethernet — matterjs-server's
-// getNetworkTypeFromAttributes at 0bd06f22 (topology-utils.ts:89-108).
+// getNetworkTypeFromAttributes at 9df552b (topology-utils.ts:89-108).
 func networkType(f netcommdef.Feature) NetworkType {
 	switch {
 	case f&netcommdef.FeatureThreadNetworkInterface != 0:
@@ -259,7 +259,7 @@ func networkType(f netcommdef.Feature) NetworkType {
 	return NetworkUnknown
 }
 
-// threadRole is matterjs-server's mapThreadRole at 0bd06f22
+// threadRole is matterjs-server's mapThreadRole at 9df552b
 // (NetworkTopologyService.ts:435-452): Unspecified, null and an unknown
 // value are no role.
 func threadRole(r *threaddiagdef.RoutingRoleEnum) Role {
@@ -288,7 +288,7 @@ func threadRole(r *threaddiagdef.RoutingRoleEnum) Role {
 // GeneralDiagnostics NetworkInterfaces: the Thread interface's hardware
 // address, else the first interface's; the last eight bytes big-endian; 0
 // is none — matterjs-server's getThreadExtendedAddress and base64ToBigInt
-// at 0bd06f22 (topology-utils.ts:197-222, :50-66).
+// at 9df552b (topology-utils.ts:197-222, :50-66).
 func threadExtAddress(ifaces []generaldiagdef.NetworkInterface) uint64 {
 	if len(ifaces) == 0 {
 		return 0
@@ -313,7 +313,7 @@ func threadExtAddress(ifaces []generaldiagdef.NetworkInterface) uint64 {
 
 // lqiStrength classifies a Thread LQI on OpenThread's 0–3 scale: 0 none,
 // above 2 strong, above 1 medium, else weak — matterjs-server's
-// getSignalLevelFromLqi at 0bd06f22 (topology-utils.ts:754-759, thresholds
+// getSignalLevelFromLqi at 9df552b (topology-utils.ts:754-759, thresholds
 // LQI_STRONG_THRESHOLD and LQI_MEDIUM_THRESHOLD at :42-43).
 func lqiStrength(lqi uint8) Strength {
 	switch {
@@ -329,7 +329,7 @@ func lqiStrength(lqi uint8) Strength {
 
 // rssiStrength classifies a Wi-Fi RSSI: above -70 dBm strong, above -85
 // medium, else weak, no measurement unknown — matterjs-server's
-// rssiToStrength at 0bd06f22 (NetworkTopologyService.ts:517-522).
+// rssiToStrength at 9df552b (NetworkTopologyService.ts:517-522).
 func rssiStrength(rssi *int8) Strength {
 	switch {
 	case rssi == nil:
@@ -343,11 +343,11 @@ func rssiStrength(rssi *int8) Strength {
 }
 
 // levelRank orders the strengths, unknown lowest — matterjs-server's
-// LEVEL_RANK at 0bd06f22 (NetworkTopologyService.ts:507).
+// LEVEL_RANK at 9df552b (NetworkTopologyService.ts:507).
 var levelRank = map[Strength]int{StrengthUnknown: -1, StrengthNone: 0, StrengthWeak: 1, StrengthMedium: 2, StrengthStrong: 3}
 
 // formatBSSID is the BSSID as upper-case hex pairs joined by colons; ""
-// for none — matterjs-server's getWiFiDiagnostics at 0bd06f22
+// for none — matterjs-server's getWiFiDiagnostics at 9df552b
 // (topology-utils.ts:1033-1046).
 func formatBSSID(b *[]byte) string {
 	if b == nil || len(*b) == 0 {
@@ -363,7 +363,7 @@ func formatBSSID(b *[]byte) string {
 // wifiSSID is the SSID of the network the node is connected to: the
 // NetworkCommissioning Networks entry with Connected set, its NetworkId
 // of 1 to 32 bytes valid UTF-8 without control characters; "" otherwise —
-// matterjs-server's getWiFiSsid at 0bd06f22 (topology-utils.ts:1076-1107).
+// matterjs-server's getWiFiSsid at 9df552b (topology-utils.ts:1076-1107).
 func wifiSSID(networks []netcommdef.NetworkInfoStruct) string {
 	i := slices.IndexFunc(networks, func(n netcommdef.NetworkInfoStruct) bool { return n.Connected })
 	if i < 0 {

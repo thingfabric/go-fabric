@@ -36,7 +36,7 @@ type RecordedEvent struct {
 // (packages/node/src/node/client/ClientEventEmitter.ts:45-75 at
 // 2fc8945be). matterjs-server keeps one global list of the last 25
 // events of every node (packages/ws-controller/src/server/
-// WebSocketControllerHandler.ts:112, :368-380 at 0bd06f22).
+// WebSocketControllerHandler.ts:116, :368-380 at 9df552b).
 type eventHistory struct {
 	mu   sync.Mutex
 	ring []RecordedEvent

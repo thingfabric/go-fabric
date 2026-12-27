@@ -66,6 +66,27 @@ steps besides the image, the fixtures and the cases:
    commit; an entry of `by_design.md` that rests on chip's former behaviour is updated or retired with it.
 4. A citation moves to the new commit only with its file read; then `make chip-drift` counts it as done.
 
+## matterjs-server 0bd06f22 → 9df552b (2026-12-27)
+
+129 commits, 290 files. The module follows four parts of the tree: `packages/ws-controller` (the camera's streams and sessions, the topology service), `packages/ws-client` (the topology derivation), `packages/custom-clusters` and the documentation the camera port cites. The dashboard, the Python client and the BLE proxy are not followed.
+
+The network topology: no change (`NetworkTopologyService.ts`, `packages/ws-client/src/topology` and their tests are the same files). The camera's SDP, snapshot, overlay and wire-name policies, the session registry and the leftover watch: no change either.
+
+- The frame the offer's limits count is the coded one, both sides rounded up to the codec's block — **gap**, closed in this lift (`controller/camera/policy_stream.go`).
+- A stated `max_resolution` above the offer's frame size raises that limit, and the pixel rate with it — **gap**, closed in this lift. A host gets larger frames for the same request.
+- Notices when a request raises the offer's limits and when the offer lowers the window — **gap**, closed in this lift.
+- The frame sizes of a search take in the camera's trade-off point sizes, and the frame rate of a window is held to what the offer decodes at its size — **gap**, closed in this lift (`controller/camera/policy_stream_search.go`).
+- A running stream is reused for a stated `max_resolution` only if it reaches the size a new one would have — **gap**, closed in this lift.
+- One ask instead of a search when streams the request cannot free hold every encoder, and the refusal is then one of capacity — **gap**, closed in this lift (`controller/camera/manager_video.go`).
+- The requestor holds the camera's early signals from before the request until the session is stored — **kept** for a new session, `BD-Matter-Camera-RequestorRegistersAtArrival`; for a re-offer of a session the requestor does not track — **gap**, open in `matter_behaviour_findings.md`.
+- `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, open in `matter_behaviour_findings.md`.
+- Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **open**; their six test files are `planned` in the register.
+- Awaited requestor writes, removal by key (`WebRtcProviderSessions.ts`) — **not applicable**: the Go calls return when the table is changed.
+- Peer changes routed by the peer's class, event times taken from matter.js (`PeerChangeBus.ts`) — **not applicable**: this controller reads the reports of its own client, which resolves delta times itself.
+- What a host decides (attestation findings accepted with the test-net ledger, the default of the GitHub certificates, local OTA images, the command layer of the WebSocket API) — **not applicable** to the module.
+
+Citations: one whose lines are the same at both commits was moved by script, with its lines where they shifted; a citation whose lines changed was read at 9df552b. A dated reading keeps the commit it was made at.
+
 ## effbe2151 → 2fc8945be (2026-12-26)
 
 23 commits: 17 without a source file (5 `[CHIP BUILD]`, which move only `support/chip/sha.txt`, 3 version bumps, 9 dependency bumps) and 6 classified. Matter.js was read at 2fc8945be, the old side at effbe2151; connectedhomeip was not needed, matter.js models all of it.
