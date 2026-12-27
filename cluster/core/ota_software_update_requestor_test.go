@@ -219,6 +219,8 @@ func nodeOf(t *testing.T, v spec.Encodable) *spec.Node {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The connector hands on what it received from the provider.
+	n = spec.Received(n, spec.InResponse)
 	return &n
 }
 

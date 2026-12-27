@@ -413,7 +413,7 @@ func (s flowSigner) SignVIDVerification(ctx context.Context, fabricIndex datatyp
 	}
 	var resp opcredsdef.SignVidVerificationResponse
 	if err := response(res, "SignVIDVerificationResponse", func(n spec.Node) (err error) {
-		resp, err = spec.DecodeStruct[opcredsdef.SignVidVerificationResponse](n)
+		resp, err = jcm.DecodeSignVIDVerificationResponse(n)
 		return err
 	}); err != nil {
 		return opcredsdef.SignVidVerificationResponse{}, nil, err

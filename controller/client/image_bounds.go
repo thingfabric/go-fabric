@@ -38,11 +38,11 @@ const DefaultMaxImageBytesPerNode = 32 << 20
 const (
 	// imageElementBytes is one TLV element of a value, the value itself
 	// and every member of a list or structure in it: one spec.Node in the
-	// image (unsafe.Sizeof, 112 bytes on a 64-bit platform).
+	// image (unsafe.Sizeof, 120 bytes on a 64-bit platform).
 	imageElementBytes = int(unsafe.Sizeof(spec.Node{}))
 	// imageAttributeBytes is one attribute beside its value's elements:
 	// its slots in the cache's values map (a uint32 key and a spec.Node)
-	// and sizes map (a uint32 key and an int), unsafe.Sizeof of each, 136
+	// and sizes map (a uint32 key and an int), unsafe.Sizeof of each, 144
 	// bytes on a 64-bit platform. The maps' spare slots are not charged.
 	imageAttributeBytes = int(unsafe.Sizeof(struct {
 		k uint32
@@ -384,7 +384,7 @@ func (s *structure) cutBackStored(stored []StoredEndpoint) []StoredEndpoint {
 		if !ok {
 			return spec.Node{}, false
 		}
-		v, err := decodeValue(b)
+		v, err := decodeReported(b)
 		if err != nil || !isList(v) {
 			return spec.Node{}, false
 		}

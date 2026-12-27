@@ -31,12 +31,16 @@ import (
 // status the bridge answers a request its schema refuses), a number
 // outside its type or its numeric constraint and a string, octet string or
 // list outside its length constraint CONSTRAINT_ERROR (ValidationError's
-// default code).
+// default code). A value from a peer is not held to those constraints
+// ([Received]).
 
 // Node is one decoded TLV element and, for a container, its children.
 type Node struct {
 	El       tlv.Element
 	Children []Node
+	// receipt is the message a peer sent the node in ([Received]); 0 for any
+	// other node.
+	receipt Receipt
 }
 
 // ErrUnbalanced is returned when a container is not closed before the
@@ -164,10 +168,14 @@ func DecodeUint[T Unsigned](bits int) Decoder[T] {
 }
 
 // DecodeUintIn decodes an unsigned integer of bits bounded by a numeric
-// constraint.
+// constraint; a received value ([Received]) is bounded by its width only.
 func DecodeUintIn[T Unsigned](bits int, lo, hi uint64) Decoder[T] {
 	return func(n Node) (T, error) {
-		el := n.El
+		el, bounded := n.integer(false)
+		lo, hi := lo, hi
+		if !bounded {
+			lo, hi = 0, math.MaxUint64
+		}
 		if el.Type < tlv.TypeUnsignedInt1 || el.Type > tlv.TypeUnsignedInt8 {
 			return 0, wrongType("value is not an unsigned integer (type 0x%02X)", el.Type)
 		}
@@ -184,12 +192,17 @@ func DecodeInt[T Signed](bits int) Decoder[T] {
 	return DecodeIntIn[T](bits, lo, hi)
 }
 
-// DecodeIntIn decodes a signed integer of bits bounded by a numeric constraint.
+// DecodeIntIn decodes a signed integer of bits bounded by a numeric
+// constraint; a received value ([Received]) is bounded by its width only.
 func DecodeIntIn[T Signed](bits int, lo, hi int64) Decoder[T] {
 	tlo, thi := IntRange(bits, false)
 	lo, hi = max(lo, tlo), min(hi, thi)
 	return func(n Node) (T, error) {
-		el := n.El
+		el, bounded := n.integer(true)
+		lo, hi := lo, hi
+		if !bounded {
+			lo, hi = tlo, thi
+		}
 		if el.Type > tlv.TypeSignedInt8 {
 			return 0, wrongType("value is not a signed integer (type 0x%02X)", el.Type)
 		}
@@ -238,7 +251,9 @@ func DecodeString(n Node) (string, error) { return DecodeStringIn(0, math.MaxInt
 
 // DecodeStringIn decodes a UTF-8 string whose length in UTF-8 bytes
 // ([StringLength]) lies in lo..hi, as matter.js's TlvString bounds it
-// (packages/types/src/tlv/TlvString.ts:92-100 at 2fc8945be, #4995).
+// (packages/types/src/tlv/TlvString.ts:92-100 at 2fc8945be, #4995). A received
+// string ([Received]) may have any length; only one cut at an IS1 is held to hi,
+// by the check matter.js makes as it decodes.
 func DecodeStringIn(lo, hi int) Decoder[string] {
 	return func(n Node) (string, error) {
 		if n.El.Type < tlv.TypeUTF8Str1 || n.El.Type > tlv.TypeUTF8Str8 {
@@ -253,7 +268,7 @@ func DecodeStringIn(lo, hi int) Decoder[string] {
 		if int64(n.El.RawLength) > int64(hi) {
 			return "", outOfRange("string length %d bytes before its IS1 exceeds %d", n.El.RawLength, hi)
 		}
-		if l := StringLength(n.El.String); l < lo || l > hi {
+		if l := StringLength(n.El.String); n.receipt == 0 && (l < lo || l > hi) {
 			return "", outOfRange("string length %d bytes outside %d..%d", l, lo, hi)
 		}
 		return n.El.String, nil
@@ -263,13 +278,14 @@ func DecodeStringIn(lo, hi int) Decoder[string] {
 // DecodeBytes decodes an octet string.
 func DecodeBytes(n Node) ([]byte, error) { return DecodeBytesIn(0, math.MaxInt)(n) }
 
-// DecodeBytesIn decodes an octet string whose length lies in lo..hi.
+// DecodeBytesIn decodes an octet string whose length lies in lo..hi; a received
+// one ([Received]) may have any.
 func DecodeBytesIn(lo, hi int) Decoder[[]byte] {
 	return func(n Node) ([]byte, error) {
 		if n.El.Type < tlv.TypeOctetStr1 || n.El.Type > tlv.TypeOctetStr8 {
 			return nil, wrongType("value is not an octet string (type 0x%02X)", n.El.Type)
 		}
-		if l := len(n.El.Octets); l < lo || l > hi {
+		if l := len(n.El.Octets); n.receipt == 0 && (l < lo || l > hi) {
 			return nil, outOfRange("octet string length %d outside %d..%d", l, lo, hi)
 		}
 		return append([]byte(nil), n.El.Octets...), nil
@@ -289,7 +305,8 @@ func DecodeStruct[T any, P interface {
 // DecodeList decodes a list.
 func DecodeList[T any](entry Decoder[T]) Decoder[[]T] { return DecodeListIn(entry, 0, math.MaxInt) }
 
-// DecodeListIn decodes a list whose entry count lies in lo..hi.
+// DecodeListIn decodes a list whose entry count lies in lo..hi; a received one
+// ([Received]) may have any.
 func DecodeListIn[T any](entry Decoder[T], lo, hi int) Decoder[[]T] {
 	return func(n Node) ([]T, error) {
 		// A list is a TLV array: a TLV list (0x17) is another type, as
@@ -298,7 +315,7 @@ func DecodeListIn[T any](entry Decoder[T], lo, hi int) Decoder[[]T] {
 		if n.El.Type != tlv.TypeArray {
 			return nil, wrongType("value is not a list (type 0x%02X)", n.El.Type)
 		}
-		if l := len(n.Children); l < lo || l > hi {
+		if l := len(n.Children); n.receipt == 0 && (l < lo || l > hi) {
 			return nil, outOfRange("list length %d outside %d..%d", l, lo, hi)
 		}
 		out := make([]T, 0, len(n.Children))
@@ -609,7 +626,7 @@ func Bind[T any](id uint32, name string, mandatory bool, dst *T, d Decoder[T]) F
 // decodes without it, to index 0: no fabric, never one of the fabrics
 // (Core §7.5.2). dst is set to 0 before the struct is decoded, so an index it
 // held does not stay. A field that is there is an unsigned integer from
-// 1 to 254. Whoever takes the value sets the fabric it belongs to, or refuses
+// 1 to 254, in a received struct ([Received]) any of 8 bits. Whoever takes the value sets the fabric it belongs to, or refuses
 // it: the device stamps a written entry with the accessing fabric.
 func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
 	*dst = 0
@@ -617,15 +634,26 @@ func BindFabricIndex(dst *datatype.FabricIndex) FieldSpec {
 }
 
 // RequireFabricIndex refuses an entry of a fabric-scoped list that leaves out
-// its FabricIndex (field 254). It is for a list that was reported or stored:
-// there every entry says its fabric, and one that does not belongs to none the
-// reader could name, while [BindFabricIndex] decodes it to index 0 as an entry
-// of a write. The value of the field is the decoder's to check.
+// its FabricIndex (field 254) or gives one no fabric has, which is any but 1 to
+// 254. It is for a list that was reported or stored: there every entry says its
+// fabric, and one that does not belongs to none the reader could name, while
+// [BindFabricIndex] decodes it to index 0 as an entry of a write, and a received
+// entry ([Received]) to whatever index the peer gave. A field that occurs twice
+// has to hold in both places.
 func RequireFabricIndex(entry Node) error {
+	found := false
 	for _, c := range entry.Children {
-		if c.El.Tag == tlv.ContextTag(specbase.FabricIndexFieldID) {
-			return nil
+		if c.El.Tag != tlv.ContextTag(specbase.FabricIndexFieldID) {
+			continue
 		}
+		el, _ := c.integer(false)
+		if _, err := DecodeUintIn[datatype.FabricIndex](8, 1, 254)(Node{El: el}); err != nil {
+			return fmt.Errorf("fabric-scoped entry: field FabricIndex: %w", err)
+		}
+		found = true
+	}
+	if found {
+		return nil
 	}
 	return invalid("fabric-scoped entry: field FabricIndex missing")
 }

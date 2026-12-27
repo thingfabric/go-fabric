@@ -352,7 +352,7 @@ func interfacesReportFor(t *testing.T, ifaces []gendiag.NetworkInterface, proven
 		t.Fatal(err)
 	}
 	r := &deviceNetworkReport{}
-	r.addInterfaceList(n, proven)
+	r.addInterfaceList(spec.Received(n, spec.InReport), proven)
 	return r
 }
 
@@ -414,12 +414,23 @@ func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 		t.Fatalf("not the first 8 usable interfaces: %v", r.addresses)
 	}
 
-	// One address more than a list allows: the attribute does not decode.
+	// One address more than a list allows, or one of another length: the value
+	// is left out, though it decodes.
 	over := full(1, true)
 	extra := netip.MustParseAddr("fd01::ffff").As16()
 	over.IPv6Addresses = append(over.IPv6Addresses, extra[:])
 	if r := interfacesReport(t, []gendiag.NetworkInterface{over}); r.Interfaces != nil || len(r.addresses) != 0 {
 		t.Fatalf("an interface with %d IPv6 addresses was taken: %v", len(over.IPv6Addresses), r.addresses)
+	}
+	over = full(1, true)
+	over.IPv4Addresses = append(over.IPv4Addresses, []byte{10, 1, 0, 5})
+	if r := interfacesReport(t, []gendiag.NetworkInterface{full(2, true), over}); r.Interfaces != nil || len(r.addresses) != 0 {
+		t.Fatalf("an interface with %d IPv4 addresses was taken: %v", len(over.IPv4Addresses), r.addresses)
+	}
+	short := full(1, true)
+	short.IPv6Addresses[0] = []byte{10, 1, 0, 5}
+	if r := interfacesReport(t, []gendiag.NetworkInterface{short}); r.Interfaces != nil || len(r.addresses) != 0 {
+		t.Fatalf("four bytes in the list of IPv6 addresses were taken: %v", r.addresses)
 	}
 }
 

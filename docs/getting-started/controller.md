@@ -736,10 +736,20 @@ through the same generated code, so a value has its attribute's own type.
 It takes any `spec.Values`: a cluster of the image, or one cluster of a
 report (`Report.Values(endpoint, cluster)`).
 
+What a device sends is decoded as it is, as in matter.js: a response, an
+attribute or an event out of the model's range, or longer or shorter than the
+model allows, reaches the program. A value of another TLV type, a number
+wider than its Go field and a structure without a mandatory field do not
+decode; the raw node is there all the same. **Check a bound before you rely on
+it**, before an index or the size of a key. The nodes of `Cluster.Value`, of a
+report and of a response's `Fields` carry this with them (`spec.Received`); a
+node a program reads from bytes itself is held to the model until it is marked
+the same way.
+
 The image is persisted with `controller/client/sqlstore`, so a later run
 starts from what the last one saw.
 
-*Source: `controller/client/doc.go` (package doc, The data model), `controller/client/registry.go` (`RegistryConfig`, `NewRegistry`, `Registry.Start`), `controller/client/endpoint.go` (`Endpoint`), `controller/client/cluster.go` (`Cluster`, `Cluster.Decoded`, `Cluster.Value`), `examples/reference-controller/cli/pair.go` (`printDevice`).*
+*Source: `controller/client/doc.go` (package doc, The data model), `controller/client/registry.go` (`RegistryConfig`, `NewRegistry`, `Registry.Start`), `controller/client/endpoint.go` (`Endpoint`), `controller/client/cluster.go` (`Cluster`, `Cluster.Decoded`, `Cluster.Value`), `cluster/spec/received.go` (`Received`), `examples/reference-controller/cli/pair.go` (`printDevice`).*
 
 ## Read, write, invoke, subscribe
 

@@ -59,8 +59,12 @@ What the source does not state is left out rather than filled in:
 A server cannot be built on a definition with such a gap: `specserver.New`
 answers `specserver.ErrUnstated`, because both numbers go on the wire.
 
-A constraint is part of a definition, but the controller does not hold what it
-sends to it. The device answers a value out of range.
+A constraint is part of a definition, but the controller holds neither what it
+sends nor what it receives to it. The device answers a value out of range, and a
+response, an attribute or an event decodes into the package's type whatever its
+range and the length of its lists
+([controller guide](../getting-started/controller.md)). A program that relies on
+a bound checks it.
 
 ## The clusters
 

@@ -196,7 +196,7 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 		for _, sc := range clusters {
 			values := make(map[datatype.AttributeID]spec.Node, len(sc.Values))
 			for id, b := range sc.Values {
-				n, err := decodeValue(b)
+				n, err := decodeReported(b)
 				if err != nil {
 					s.log.Warn("matter.controller.client.cache_value_unreadable", slog.Int("endpoint", int(se.Number)),
 						slog.Uint64("cluster", uint64(sc.ID)), slog.Uint64("attribute", uint64(id)), slog.Any("err", err))

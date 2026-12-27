@@ -194,7 +194,7 @@ func TestInvokeChargeCountsTheFields(t *testing.T) {
 // DefaultMaxReportBytesPerSession's doc states.
 func TestReportChargeOfScalarAttributes(t *testing.T) {
 	t.Parallel()
-	const scalarAttributeCharge, attrs = 240, 40
+	const scalarAttributeCharge, attrs = 248, 40
 	reports := make([]im.AttributeReport, attrs)
 	for i := range reports {
 		reports[i] = im.AttributeReport{

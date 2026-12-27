@@ -7,10 +7,10 @@ package commissioner
 // the generated definition (cluster/spec/operationalcredentials, ADR 0013,
 // generated from parity/schema.json). What stays here is the decoding the
 // flow needs beyond it: the attestation and CSR responses, whose signature
-// is decoded at any length and judged downstream — the generated decoder
-// requires exactly 64 at decode, which is the divergence these two avoid
-// (decodeSignedElements) — and the CSR's TlvCertSigningRequest, which is
-// not a cluster payload.
+// is decoded at any length and judged downstream (decodeSignedElements), the
+// bounds the flow relies on, which no decoder holds a peer's value to
+// (spec.Received), and the CSR's TlvCertSigningRequest, which is not a
+// cluster payload.
 
 import (
 	"fmt"
@@ -61,12 +61,23 @@ func addNOCRequest(noc, icac, ipk []byte, caseAdminSubject datatype.NodeID, admi
 	return opcredsdef.AddNocRequest{NocValue: noc, IcacValue: &icac, IpkValue: ipk, CaseAdminSubject: uint64(caseAdminSubject), AdminVendorId: adminVendorID}
 }
 
+// maxChainCertificate is the longest certificate a CertificateChainResponse
+// carries, in bytes (its Certificate field in the generated definition).
+const maxChainCertificate = 600
+
 // decodeCertificateChainResponse is the certificate of a
-// CertificateChainResponse.
+// CertificateChainResponse. A longer one than the field holds is refused here,
+// before it is parsed: a received value is not held to its field's length by the
+// decoder ([spec.Received]).
 func decodeCertificateChainResponse(n spec.Node) ([]byte, error) {
 	var r opcredsdef.CertificateChainResponse
-	err := r.DecodeTLV(n)
-	return r.Certificate, err
+	if err := r.DecodeTLV(n); err != nil {
+		return nil, err
+	}
+	if l := len(r.Certificate); l > maxChainCertificate {
+		return nil, fmt.Errorf("commissioner: a certificate of %d bytes, at most %d", l, maxChainCertificate)
+	}
+	return r.Certificate, nil
 }
 
 // signedElements is AttestationResponse {[0] AttestationElements, [1]
@@ -95,8 +106,8 @@ type signedElements struct {
 // packages/protocol/src/certificate/NocsrValidator.ts:86-91 (empty
 // elements or signature refused) and :100-109 (the signature judged by
 // EcdsaSignature in the verification) for the CSR.
-// The generated opcredsdef.AttestationResponse and CsrResponse decode
-// the signature at exactly 64 and so are not used here.
+// The decoders here state no length, so what they take does not depend on
+// whether the node is marked as received ([spec.Received]).
 func decodeSignedElements(n spec.Node, what string) (signedElements, error) {
 	var s signedElements
 	err := spec.DecodeFields(n, what,
@@ -139,10 +150,17 @@ type nocResponse struct {
 	debugText   *string
 }
 
+// decodeNOCResponse decodes a NocResponse. The flow keeps its FabricIndex as our
+// fabric's on the device, where 0 says that none is known, so an index no fabric
+// has is refused here: the decoder takes whatever the device sent
+// ([spec.Received]).
 func decodeNOCResponse(n spec.Node) (nocResponse, error) {
 	var g opcredsdef.NocResponse
 	if err := g.DecodeTLV(n); err != nil {
 		return nocResponse{}, err
+	}
+	if g.FabricIndex != nil && !g.FabricIndex.IsValid() {
+		return nocResponse{}, fmt.Errorf("commissioner: NocResponse names fabric index %d, which no fabric has", *g.FabricIndex)
 	}
 	return nocResponse{status: g.StatusCode, fabricIndex: g.FabricIndex, debugText: g.DebugText}, nil
 }

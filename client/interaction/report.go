@@ -549,12 +549,15 @@ func readEventValue(_ im.ConcreteEventPath, el tlv.Element, dec *tlv.Decoder) (i
 	return readNode(el, dec)
 }
 
+// readNode reads a reported value and marks it as one ([spec.InReport]), so that
+// a decoder does not hold it to the model.
 func readNode(el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
+	n := spec.Node{El: el}
+	var err error
 	if el.IsContainer {
-		n, err := spec.ReadContainer(dec, el)
-		return im.AttributeValue{Value: n}, err
+		n, err = spec.ReadContainer(dec, el)
 	}
-	return im.AttributeValue{Value: spec.Node{El: el}}, nil
+	return im.AttributeValue{Value: spec.Received(n, spec.InReport)}, err
 }
 
 // decodeReport decodes one ReportData message.
@@ -584,18 +587,18 @@ var ErrReportTooLarge = errors.New("interaction: report too large")
 // charged what it holds — its message payload, the struct of each entry
 // (an attribute report, an event report, an invoke response entry) and
 // [decodedNodeBytes] for every decoded element of its values; on a 64-bit
-// platform 96, 48 and 112 bytes — so the bound is one on memory: the heap
+// platform 96, 48 and 120 bytes — so the bound is one on memory: the heap
 // the kept entries hold stays within twice the charge for the shapes
 // TestReportChargeBoundsTheHeap measures (values of one-byte elements,
 // scalar values, attribute and command statuses). The charge follows the
 // decode: while one chunk is decoded its nodes are held uncharged — bounded
-// by the message, about 112 bytes a one-byte element, so roughly 7 MiB for a
+// by the message, about 120 bytes a one-byte element, so roughly 7.5 MiB for a
 // 64 000-byte TCP message (arithmetic, not measured), per exchange decoding
 // at that moment. The chunk that would pass the bound ends its interaction
 // with a StatusResponse ResourceExhausted and [ErrReportTooLarge]; the bytes
 // are released when an interaction ends. A peer reaches it only with its own
-// interactions: an attribute of a scalar value is charged at most 240 bytes,
-// so a wildcard read of some 70 000 such attributes stays below it. 16 MiB
+// interactions: an attribute of a scalar value is charged at most 248 bytes,
+// so a wildcard read of some 67 000 such attributes stays below it. 16 MiB
 // since the charge counts memory (it was 2 MiB of payload), half of what a
 // node's image may hold (controller/client.DefaultMaxImageBytesPerNode),
 // which charges the same spec.Node. This module's own rule. matter.js's
@@ -652,7 +655,7 @@ func releaseAssembly(s *exchange.Session, n int) {
 }
 
 // decodedNodeBytes is what one decoded TLV element of a value costs while
-// an interaction holds it: one spec.Node (unsafe.Sizeof, 112 bytes on a
+// an interaction holds it: one spec.Node (unsafe.Sizeof, 120 bytes on a
 // 64-bit platform, less on a 32-bit one), the form every attribute value, event datum and
 // command field is kept in until the last chunk. A chunk is charged its
 // payload and this for every element of its values, so the bound counts

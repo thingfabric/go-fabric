@@ -15,8 +15,8 @@ import (
 // responses and attributes. The commissioner reads them from the peer
 // during commissioning. They are harness only: the functions are on the
 // commissioning path and are not changed here. The spec.Node inputs are
-// built by decoding the fuzz bytes as one TLV element, the way the client
-// interaction hands a response's fields over. An input that is not one
+// built by decoding the fuzz bytes as one TLV element and marked as received,
+// the way the client interaction hands them over. An input that is not one
 // element is skipped.
 
 // fuzzNode decodes b as one TLV element. ok is false when it is not one.
@@ -25,7 +25,7 @@ func fuzzNode(b []byte) (spec.Node, bool) {
 		return spec.Node{}, false
 	}
 	n, err := spec.ReadElement(tlv.NewDecoder(b))
-	return n, err == nil
+	return spec.Received(n, spec.InReport), err == nil
 }
 
 // fuzzEncode is the TLV of e under an anonymous tag.
@@ -68,8 +68,7 @@ func FuzzDecodeCertificateChainResponse(f *testing.F) {
 }
 
 // FuzzDecodeNOCResponse: decodeNOCResponse decodes or returns an error
-// and never panics. An accepted FabricIndex lies in 1..254 and DebugText
-// is at most 128 UTF-16 units.
+// and never panics. An accepted FabricIndex lies in 1..254.
 func FuzzDecodeNOCResponse(f *testing.F) {
 	f.Add(fuzzEncode(f, encodableFunc(func(enc *tlv.Encoder, tag tlv.Tag) {
 		enc.StartStruct(tag)
@@ -90,9 +89,6 @@ func FuzzDecodeNOCResponse(f *testing.F) {
 		}
 		if r.fabricIndex != nil && (*r.fabricIndex < 1 || *r.fabricIndex > 254) {
 			t.Fatalf("FabricIndex %d outside 1..254", *r.fabricIndex)
-		}
-		if r.debugText != nil && spec.StringLength(*r.debugText) > 128 {
-			t.Fatalf("DebugText of %d units", spec.StringLength(*r.debugText))
 		}
 	})
 }

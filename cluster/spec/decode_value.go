@@ -72,8 +72,8 @@ func DecodeValue(t Type, n Node) (any, error) {
 // packages/protocol/src/action/client/InputChunk.ts:43-48 at 2fc8945be
 // (DATA_REPORT_DECODE_OPTIONS) and packages/types/src/tlv/TlvNumber.ts:124-141
 // at 2fc8945be (decodeTlvInternalValue: an integer of the other signedness
-// is read and checked against the schema's bounds). The server's decoders
-// (DecodeUintIn, DecodeIntIn) stay strict, as matter.js's default.
+// is read and checked against the schema's bounds). DecodeUintIn and
+// DecodeIntIn take such an integer of a report only ([Received]).
 func relaxedInteger(n Node, signed bool) Node {
 	el := n.El
 	switch {

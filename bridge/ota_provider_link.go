@@ -260,6 +260,7 @@ func decodeInvokeResult(payload []byte, commandID datatype.CommandID) (*spec.Nod
 		if err != nil {
 			return nil, err
 		}
+		n = spec.Received(n, spec.InResponse)
 		return &n, nil
 	})
 	if err != nil {
