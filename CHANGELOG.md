@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.49.0` (was `v0.48.0`) and are tagged `ble/bluez/v0.49.0`, `ble/esphome/v0.49.0` and `wifi/wpasupplicant/v0.49.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.49.0`. Their own code is the one of `v0.48.0`, but for comments and tests; `ble/esphome` also requires `golang.org/x/crypto` `v0.62.0`.
+
 ## [0.49.0] — 2026-12-27
 
 After v0.48.0, a minor release with several breaks for a controller host and the matter.js pin at 2fc8945be. `Controller.Pair` takes a target, a pairing code, a discovery identifier with a passcode or a discovered device, and `PairDiscovered` is gone. Revocation lists are kept in a store the host names, are downloaded again after an hour, and an older list no longer undoes a revocation. `cluster/custom` has the definitions of 25 vendor clusters. A value a device sends is no longer refused for a bound of the model. On the device side the CountryCode of a commissioning is stored as the Location, and an mDNS question that asks for a unicast answer gets one also beside a multicast; Apple Home paired the reference bridge with both. Each break has its migration under *Changed*. The store schema stays 13.
