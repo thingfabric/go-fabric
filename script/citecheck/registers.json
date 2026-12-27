@@ -85,22 +85,6 @@
     "error": "ambiguous"
   },
   {
-    "file": "notes/parity/by_design.md",
-    "tree": "matterjs-server",
-    "line": 8069,
-    "citation": "packages/protocol/src/mdns/MdnsService.ts:48",
-    "at": "9df552b",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "tree": "matterjs-server",
-    "line": 8070,
-    "citation": "packages/general/src/net/udp/UdpMulticastServer.ts:25",
-    "at": "9df552b",
-    "error": "file not found"
-  },
-  {
     "file": "notes/parity/matter_behaviour_findings.md",
     "line": 55,
     "citation": "ValueValidator.ts:392-467",

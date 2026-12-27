@@ -8068,15 +8068,17 @@ Retire when matter.js's server takes a list of interfaces.
 matter.js limits its mDNS service to one interface by name (`mdns.networkInterface`,
 `packages/protocol/src/mdns/MdnsService.ts:48`, `:71-81` at `2fc8945be`;
 `UdpMulticastServerOptions.netInterface`, `packages/general/src/net/udp/UdpMulticastServer.ts:25`,
-`:183-229`), which matterjs-server sets from `--primary-interface`
-(`PRIMARY_INTERFACE`, `packages/matter-server/src/cli.ts:250-252`; `primaryInterface`, `packages/matter-server/src/MatterServer.ts:96-98`
-at `9df552b`). The limit ends there. The operational sockets are opened without it
+`:183-229` at `2fc8945be`). The limit ends there. The operational sockets are opened without it
 (`addTransports`, `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:170-175`, `:185-190`), a
 group message leaves on an interface the socket chooses without regard to it
 (`send`, `packages/nodejs/src/net/NodeJsUdpSocket.ts:298-325`), the groups are joined on every
 interface (`getMembershipMulticastInterfaces`, `packages/nodejs/src/net/NodeJsNetwork.ts:77-91`), and a received datagram is
 labelled with the named interface, not compared with it (`onData`, `NodeJsUdpSocket.ts:225-232`).
 A name the host does not have fails the start of mDNS (`getNetInterfaceZoneIpv6`, `NodeJsNetwork.ts:103-106`).
+
+matterjs-server sets that name from `--primary-interface` (`PRIMARY_INTERFACE`,
+`packages/matter-server/src/cli.ts:250-252` at `9df552b`; `primaryInterface`,
+`packages/matter-server/src/MatterServer.ts:96-98` at `9df552b`).
 
 `controller.Config.Interfaces` differs in three points. It is a list: queries go out on each
 named interface, and an answer received on another, or on one that is not known, is dropped
