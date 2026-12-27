@@ -157,6 +157,40 @@ func TestReceivedMarkIsTheNodes(t *testing.T) {
 	}
 }
 
+// TestReceivedStaysMarkedThroughRedact: the containers Redact builds anew are
+// received as those they stand for, so a list longer than the model has it still
+// decodes with its secrets taken out.
+func TestReceivedStaysMarkedThroughRedact(t *testing.T) {
+	t.Parallel()
+	entry := &spec.Struct{Name: "S", Fields: []spec.Field{
+		{ID: 0, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Secret: true},
+	}}
+	field := &spec.Field{Name: "l", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{
+		Name: "entry", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{
+			Name: "s", Type: spec.Type{Name: "S", Kind: spec.KindStruct, Struct: entry},
+		}},
+	}}}
+	list := wireNodeOf(t, encodeFunc(func(enc *tlv.Encoder, tag tlv.Tag) {
+		enc.StartArray(tag)
+		enc.StartArray(tlv.AnonymousTag())
+		for range 2 {
+			enc.StartStruct(tlv.AnonymousTag())
+			enc.PutOctets(tlv.ContextTag(0), []byte{1})
+			_ = enc.EndContainer()
+		}
+		_ = enc.EndContainer()
+		_ = enc.EndContainer()
+	}))
+	members := func(n spec.Node) (int, error) { return len(n.Children), nil }
+	decode := spec.DecodeListIn(spec.DecodeListIn(members, 0, 1), 2, 3)
+	if v, err := decode(spec.Redact(field, spec.Received(list, spec.InReport))); err != nil || len(v) != 1 || len(v[0]) != 2 {
+		t.Errorf("the received list, redacted: %v, %v; want it as sent", v, err)
+	}
+	if _, err := decode(spec.Redact(field, list)); err == nil {
+		t.Error("the redacted list without a mark is not held to its length")
+	}
+}
+
 // TestRequireFabricIndexChecksTheValue: the index of an entry is one a fabric
 // has, also where the decoder no longer says so, and also where the field
 // stands twice.

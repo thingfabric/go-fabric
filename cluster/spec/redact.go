@@ -152,7 +152,8 @@ func redactValue(f *Field, n Node, also func(*Field) bool) Node {
 		if n.El.Type != tlv.TypeArray {
 			return redactedNode(n.El.Tag)
 		}
-		out := Node{El: n.El, Children: make([]Node, len(n.Children))}
+		out := n // a received list stays one
+		out.Children = make([]Node, len(n.Children))
 		for i, c := range n.Children {
 			out.Children[i] = redactValue(f.Type.Entry, c, also)
 		}
@@ -172,7 +173,8 @@ func redactValue(f *Field, n Node, also func(*Field) bool) Node {
 // Mirrors matter.js packages/model/src/logic/SecretRedaction.ts:124-133 at 2fc8945be
 // (redactProperties); a member the model does not define is kept.
 func redactMembers(s *Struct, n Node, also func(*Field) bool) Node {
-	out := Node{El: n.El, Children: make([]Node, len(n.Children))}
+	out := n // a received struct stays one
+	out.Children = make([]Node, len(n.Children))
 	for i, c := range n.Children {
 		out.Children[i] = c
 		if c.El.Tag.Kind != tlv.TagKindContext {
