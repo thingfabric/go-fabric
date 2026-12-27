@@ -296,10 +296,11 @@ What follows is the same for all three: the attestation policy, the
 options, the progress reports, the diagnostic trace and the errors. With
 `ByCode` it runs the four steps below. Its `OnAttestationFailure` rejects unless you set it, and
 `AutoSubscribe: client.AutoSubscribeOff` leaves the node without the
-default subscription. With a
-context without a deadline the search for the device ends after
+default subscription. The
+search for the device ends after
 `controller.DefaultPairTimeout` (three minutes, matter.js's discovery
-default) with `ErrNoDevice`; the
+default) with `ErrNoDevice`, unless `PairOptions.SearchTimeout` sets
+another bound or the context ends first; the
 commissioning of a device that was found is not bounded by it, only by
 the commissioner's own budgets and the context — and by
 `PairOptions.CommissionTimeout` when set, which bounds the commissioning
@@ -330,7 +331,9 @@ the passcode is commissioned. A device that refuses it does not end the
 search, which goes on until `PairOptions.SearchTimeout`; when no device
 took the passcode by then, the error wraps each device's own
 (`handshake.ErrPasscodeMismatch`), and it is `ErrNoDevice` only when none
-answered.
+answered. A device is tried at each address it announces, for as long as
+the search may run; `PairOptions.PASETimeout` sets a shorter bound for one
+device.
 
 `controller.ByPasscode(id, passcode)` runs the same search with an
 identifier in the code's place: `discovery.ByLongDiscriminator`,

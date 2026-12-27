@@ -40,7 +40,18 @@ const (
 // The transports are matter.js's selection (Discovery.ts:277-278): the IP
 // network always, BLE where a QR code's capabilities name it or the target
 // names none (a manual code, an identifier with a passcode).
-func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairRequest, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
+func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairRequest, opts PairOptions) (*client.Node, error) {
+	// The search alone is bounded: a deadline around the whole pairing would
+	// cut the commissioning of a device that was found — over BLE onto Thread
+	// the step-18 reconnect alone may take minutes.
+	searchTimeout := opts.SearchTimeout
+	if searchTimeout <= 0 {
+		searchTimeout = DefaultPairTimeout
+	}
+	// Each attempt's PASE budget is the search's bound.
+	if opts.PASETimeout == 0 {
+		opts.PASETimeout = searchTimeout
+	}
 	// The race reports from each transport's search and each attempt's
 	// goroutine: the host's hook runs one call at a time.
 	opts.Progress = serialProgress(opts.Progress)

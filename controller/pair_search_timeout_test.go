@@ -23,8 +23,7 @@ const searchBound = 10 * time.Second
 
 // TestPairSearchTimeoutEndsASilentSearch (go-fabric#666): a code no
 // device answers is ErrNoDevice once PairOptions.SearchTimeout has passed
-// on the controller's clock, also when ctx carries a later deadline:
-// without the option such a ctx alone bounds the search.
+// on the controller's clock, also when ctx carries a later deadline.
 func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 	t.Parallel()
 	site, dev, c := siteController(t, fabrictest.Topology{}, nil)

@@ -90,8 +90,7 @@ var (
 const DefaultVendorID datatype.VendorID = 0xFFF1
 
 // DefaultPairTimeout bounds the search of [Controller.Pair] for the
-// device when its context has no deadline: a target no device answers for
-// within it is [ErrNoDevice]. It does not bound the commissioning of a
+// device: a target no device answers for within it is [ErrNoDevice]. It does not bound the commissioning of a
 // device that was found — that has the commissioner's own budgets
 // (commissioner.DefaultPASETimeout, commissioner.DefaultCASEConnectionTimeout
 // and the fail-safe), as matter.js's has: its commissionNode sets no
@@ -1366,9 +1365,17 @@ type PairOptions struct {
 	// JointFabric, when set, runs Joint Commissioning
 	// (commissioner.Options.JointFabric, [JointFabricOptions]).
 	JointFabric *JointFabricOptions
-	// PASETimeout is the PASE budget across every address
-	// (commissioner.Options.Timeout); 0 is
-	// [commissioner.DefaultPASETimeout].
+	// PASETimeout is the PASE budget of one device across every address it
+	// has (commissioner.Options.Timeout). 0 is, for a device a search
+	// found, the search's own bound — [PairOptions].SearchTimeout or
+	// [DefaultPairTimeout] — so that a device which announces addresses
+	// nobody answers at is still reached at a later one; for a device at a
+	// known address it is [commissioner.DefaultPASETimeout]. Mirrors
+	// matter.js, whose commissioning discovery hands its timeout to each
+	// device's commissioning
+	// (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:71-75,
+	// packages/node/src/behavior/system/commissioning/CommissioningClient.ts:314
+	// at 2fc8945be).
 	PASETimeout time.Duration
 	// CASEConnectionTimeout bounds the operational CASE connection after
 	// the network steps (commissioner.Options.CASEConnectionTimeout); 0 is
@@ -1412,9 +1419,8 @@ type PairOptions struct {
 	// device answers for within it is [ErrNoDevice]. It does not bound the
 	// commissioning of a device that was found; [PairOptions].
 	// CommissionTimeout bounds that, so the two compose: the search's
-	// bound, then the commissioning's. Zero (or less) keeps the default:
-	// [DefaultPairTimeout] for a ctx without a deadline, none beyond ctx's
-	// otherwise. ctx still bounds the whole pairing. It mirrors matter.js's
+	// bound, then the commissioning's. Zero (or less) is
+	// [DefaultPairTimeout]. ctx still bounds the whole pairing. It mirrors matter.js's
 	// discovery timeout, which bounds the scanners of one discovery
 	// together (packages/node/src/behavior/system/controller/discovery/
 	// Discovery.ts:290-306 at 2fc8945be) and no longer stops the device
@@ -1471,8 +1477,8 @@ const (
 // zero target is [ErrConfiguration], and so is an option the target cannot
 // use, before anything is sent.
 //
-// With a ctx without a deadline the search for the device ends after
-// [DefaultPairTimeout]; no device before that is [ErrNoDevice]. The search
+// The search for the device ends after [DefaultPairTimeout], or when ctx
+// does; no device before that is [ErrNoDevice]. The search
 // runs to its end while no device accepted the passcode: a refusal is then
 // one of the errors Pair's error wraps, client/handshake's
 // ErrPasscodeMismatch.
@@ -1584,15 +1590,7 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	rec.input(opts, req.input)
 	rec.begin(st, attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
 	if known == nil {
-		// Without a deadline of the caller's the search alone is bounded: a
-		// deadline around the whole pairing would cut the commissioning of a
-		// device that was found — over BLE onto Thread the step-18 reconnect
-		// alone may take minutes.
-		searchTimeout := opts.SearchTimeout
-		if _, ok := ctx.Deadline(); !ok && searchTimeout <= 0 {
-			searchTimeout = DefaultPairTimeout
-		}
-		return c.searchAndPair(ctx, st, req, opts, searchTimeout)
+		return c.searchAndPair(ctx, st, req, opts)
 	}
 	commissioner.DiscoveryStep.Report(ctx, opts.Progress, PairingSkipped, nil)
 	ci := rec.candidate(string(discovery.TransportIP), *known)
