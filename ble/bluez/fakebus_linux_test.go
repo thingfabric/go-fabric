@@ -31,8 +31,13 @@ type fakeBus struct {
 	args    map[string][]any
 	errs    map[string]error // "path method" or "method" → the error reply
 	devices map[dbus.ObjectPath]*fakeDevice
-	sigs    chan *dbus.Signal
-	closed  bool
+	// centrals are the centrals that connected. The bus holds them as
+	// bluetoothd holds their sockets: a central no test variable reaches any
+	// more would have its sockets closed by the garbage collector, which the
+	// peripheral reads as the central's unsubscription.
+	centrals []*fakeCentral
+	sigs     chan *dbus.Signal
+	closed   bool
 	// beforeEmit, when set, runs once before the next Emit is recorded.
 	beforeEmit func()
 	// callsAtClose is len(calls) when Close ran: the calls made before
@@ -426,7 +431,11 @@ func (b *fakeBus) connectCentral(addr string) *fakeCentral {
 	b.addObject(path, map[string]map[string]dbus.Variant{ifaceDevice: {
 		"Address": dbus.MakeVariant(addr), "Connected": dbus.MakeVariant(true),
 	}})
-	return &fakeCentral{b: b, device: path}
+	fc := &fakeCentral{b: b, device: path}
+	b.mu.Lock()
+	b.centrals = append(b.centrals, fc)
+	b.mu.Unlock()
+	return fc
 }
 
 func (fc *fakeCentral) options(mtu uint16) map[string]dbus.Variant {

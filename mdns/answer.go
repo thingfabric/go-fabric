@@ -8,6 +8,7 @@ package mdns
 import (
 	"errors"
 	"log/slog"
+	"maps"
 	"math/rand/v2"
 	"net"
 	"slices"
@@ -40,6 +41,12 @@ import (
 //   - a query whose every question carries the unicast-response bit is
 //     answered by unicast, unless an answer has not gone out by multicast
 //     on the interface within a quarter of its TTL while peers cache it;
+//   - where the answer goes by multicast instead, the questions with that
+//     bit are answered to the query's source as well, in a packet of their
+//     own that no rule of the multicast holds back. This is not matter.js's
+//     (BD-Matter-MdnsQUAnsweredToSender);
+//   - a source gets one unicast answer and one such copy per service a
+//     second (unicastBudget);
 //   - a multicast answer obeys the one-second rule with its deferral
 //     (hold.go);
 //   - a truncated query waits 400–500 ms for its continuation packets and
@@ -98,43 +105,61 @@ const (
 
 // answerState is the engine's memory between queries: the truncated
 // queries waiting for their continuation, by transaction id, interface and
-// source, at most [maxTruncatedQueries]; and when each source was last
-// answered by unicast, per interface and service, at most
-// [maxUnicastSources]. The Responder's mutex guards it.
+// source, at most [maxTruncatedQueries]; and the sources lately answered by
+// unicast, those of matter.js's rule and those of the direct copy beside a
+// multicast apart, so that neither uses up the other's. The Responder's mutex
+// guards it.
 type answerState struct {
 	truncated map[string]*truncatedQuery
-	unicastAt map[string]time.Time
+	unicast   unicastBudget
+	direct    unicastBudget
 }
 
-// unicastInterval is the least time between two unicast answers with one
-// service's records to one source: RFC 6762 §6's one second between
+// unicastInterval is the least time between two unicast answers of one kind
+// with one service's records to one source: RFC 6762 §6's one second between
 // multicasts of a record, applied to the destination of a unicast answer,
 // so QU queries whose source is spoofed are not each reflected to it.
 // matter.js answers every QU query by unicast while the quarter-TTL rule
 // allows (InterfaceResponder.ts:352-354 at 2fc8945be); within the interval
 // this responder answers by multicast instead, which the one-second rule
-// paces.
+// paces. The direct copy beside a multicast answer has an interval of its
+// own, so a source gets at most two unicast answers per service a second.
 const unicastInterval = time.Second
 
-// maxUnicastSources bounds the sources answered by unicast within
-// unicastInterval; past it a query is answered by multicast. It follows
-// maxTruncatedQueries, this file's bound on another per-source table.
+// maxUnicastSources bounds the sources a [unicastBudget] remembers, those
+// answered within unicastInterval; one more gets no unicast answer of that
+// kind. It follows maxTruncatedQueries, this file's bound on another
+// per-source table.
 const maxUnicastSources = maxTruncatedQueries
 
-// unicastAllowed reports whether src may get a unicast answer with the
-// records of service on ifIndex now, and if so counts it. Entries older
-// than unicastInterval are dropped first.
-func (a *answerState) unicastAllowed(ifIndex int, src *net.UDPAddr, service string, now time.Time) bool {
-	for k, at := range a.unicastAt {
-		if now.Sub(at) >= unicastInterval {
-			delete(a.unicastAt, k)
+// unicastBudget is when each source, by interface and address, last got a
+// unicast answer with the records of a service, for the last unicastInterval
+// and at most [maxUnicastSources] sources.
+type unicastBudget map[string]map[string]time.Time
+
+// allow reports whether src may get a unicast answer with the records of
+// service on ifIndex now, and if so counts it. Entries older than
+// unicastInterval are dropped first.
+func (b unicastBudget) allow(ifIndex int, src *net.UDPAddr, service string, now time.Time) bool {
+	for source, services := range b {
+		maps.DeleteFunc(services, func(_ string, at time.Time) bool { return now.Sub(at) >= unicastInterval })
+		if len(services) == 0 {
+			delete(b, source)
 		}
 	}
-	k := strconv.Itoa(ifIndex) + "|" + src.IP.String() + "|" + service
-	if _, ok := a.unicastAt[k]; ok || len(a.unicastAt) >= maxUnicastSources {
+	source := strconv.Itoa(ifIndex) + "|" + src.IP.String()
+	services, known := b[source]
+	if !known {
+		if len(b) >= maxUnicastSources {
+			return false
+		}
+		services = map[string]time.Time{}
+		b[source] = services
+	}
+	if _, ok := services[service]; ok {
 		return false
 	}
-	a.unicastAt[k] = now
+	services[service] = now
 	return true
 }
 
@@ -181,7 +206,7 @@ func (t *truncatedQuery) absorb(msg *dns.Msg, records []dns.RR) bool {
 }
 
 func newAnswerState() answerState {
-	return answerState{truncated: map[string]*truncatedQuery{}, unicastAt: map[string]time.Time{}}
+	return answerState{truncated: map[string]*truncatedQuery{}, unicast: unicastBudget{}, direct: unicastBudget{}}
 }
 
 // linkRecords are the record sets of every published service on one
@@ -463,37 +488,45 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 	}
 	link := r.recordsForLocked(ifIndex, r.addrsOf(ifIndex))
 	st := r.linkStateLocked(ifIndex)
-	onlyAddressQuestions := !slices.ContainsFunc(query.Question, func(q dns.Question) bool {
-		return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA
-	})
-	allUnicast := !slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Qclass&classCacheFlush == 0 })
+	var unicastQuestions []dns.Question
+	for _, q := range query.Question {
+		if q.Qclass&classCacheFlush != 0 {
+			unicastQuestions = append(unicastQuestions, q)
+		}
+	}
+	allUnicast := len(unicastQuestions) == len(query.Question)
 	for key := range r.services.Keys() {
 		if visited[key] {
 			continue
 		}
 		visited[key] = true
 		all := link.byService[key]
-		var answers []dns.RR
-		for _, q := range query.Question {
-			answers = append(answers, queryRecords(q, all)...)
-		}
-		answers = slices.DeleteFunc(uniqueRecords(answers), func(rr dns.RR) bool { return knownTo(query.Answer, rr) })
+		answers, additional := answerSections(query.Question, query.Answer, all)
 		if len(answers) == 0 {
 			continue
 		}
-		var additional []dns.RR
-		if !onlyAddressQuestions {
-			for _, rr := range all {
-				if rr.Header().Rrtype != dns.TypePTR && !slices.Contains(answers, rr) && !knownTo(query.Answer, rr) {
-					additional = append(additional, rr)
-				}
-			}
-		}
 
 		now := r.clock.Load().Now()
+		l := r.linkLocked(ifIndex)
 		unicast := allUnicast && src != nil && !slices.ContainsFunc(answers, func(rr dns.RR) bool {
 			return st.sinceCachedMulticast(rr, now) > time.Duration(rr.Header().Ttl)*time.Second/4
-		}) && r.answers.unicastAllowed(ifIndex, src, key, now)
+		}) && r.answers.unicast.allow(ifIndex, src, key, now)
+		if !unicast && src != nil && len(unicastQuestions) > 0 {
+			// The questions with the bit are answered to their sender as
+			// well, whatever becomes of the multicast. matter.js answers by
+			// multicast alone here (isUnicast, InterfaceResponder.ts:352-354
+			// at 2fc8945be; BD-Matter-MdnsQUAnsweredToSender). One copy a
+			// second is enough for a querier that asks for the PTR and then
+			// for what it names: the additionals of the first copy are the
+			// service's SRV, TXT and addresses.
+			direct, directAdditional := answers, additional
+			if !allUnicast {
+				direct, directAdditional = answerSections(unicastQuestions, query.Answer, all)
+			}
+			if len(direct) > 0 && r.answers.direct.allow(ifIndex, src, key, now) {
+				r.sendLocked(splitResponse(query.Id, sendable(direct, all, true), sendable(directAdditional, all, true)), l, src, nil)
+			}
+		}
 		sentAnswers, sentAdditional := answers, additional
 		if !unicast {
 			packet := append(slices.Clone(answers), additional...)
@@ -508,7 +541,6 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		if unicast {
 			dst = src
 		}
-		l := r.linkLocked(ifIndex)
 		r.sendLocked(splitResponse(query.Id, sendable(sentAnswers, all, unicast), sendable(sentAdditional, all, unicast)), l, dst, sentAnswers)
 		more := false
 		for key := range r.services.Keys() {
@@ -527,6 +559,27 @@ func (r *Responder) answerNextLocked(query *dns.Msg, ifIndex int, src *net.UDPAd
 		})
 		return
 	}
+}
+
+// answerSections are the answers and the additional records one service's
+// records all make for questions, without what the querier knows: the records
+// that match a question, and the rest of the set except its PTRs, none when
+// every question asks for A or AAAA (#sendAnswer, InterfaceResponder.ts:343-349,
+// and additionalRecordsFor, :910-916, at 2fc8945be).
+func answerSections(questions []dns.Question, known, all []dns.RR) (answers, additional []dns.RR) {
+	for _, q := range questions {
+		answers = append(answers, queryRecords(q, all)...)
+	}
+	answers = slices.DeleteFunc(uniqueRecords(answers), func(rr dns.RR) bool { return knownTo(known, rr) })
+	if !slices.ContainsFunc(questions, func(q dns.Question) bool { return q.Qtype != dns.TypeA && q.Qtype != dns.TypeAAAA }) {
+		return answers, nil
+	}
+	for _, rr := range all {
+		if rr.Header().Rrtype != dns.TypePTR && !slices.Contains(answers, rr) && !knownTo(known, rr) {
+			additional = append(additional, rr)
+		}
+	}
+	return answers, additional
 }
 
 // queryRecords is matter.js queryRecords (InterfaceResponder.ts:924-932 at

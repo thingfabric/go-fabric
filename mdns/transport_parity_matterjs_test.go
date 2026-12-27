@@ -324,19 +324,23 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 		w.take()
 		query(r, clk, gbWindow, true, dns.TypeSRV)
 		clk.Advance(2 * time.Second)
-		var answers int
-		for _, p := range w.take() {
-			for _, rr := range p.msg.Answer {
+		// matter.js asserts too that no answer goes to the controller's own
+		// address; here the direct copy beside the multicast does
+		// (BD-Matter-MdnsQUAnsweredToSender).
+		answersIn := func(ps []sentPacket) (n int) {
+			for _, rr := range answersOf(ps) {
 				if rr.Header().Name == gbWindow && rr.Header().Ttl > 0 {
-					if p.dst != nil {
-						t.Fatalf("answer unicast to %v, want multicast", p.dst)
-					}
-					answers++
+					n++
 				}
 			}
+			return n
 		}
-		if answers == 0 {
-			t.Fatal("no answer for the window")
+		multicast, direct := splitSent(w.take())
+		if answersIn(multicast) == 0 {
+			t.Fatal("no multicast answer for the window")
+		}
+		if n := answersIn(direct); n != 1 {
+			t.Fatalf("%d direct answers for the window, want 1", n)
 		}
 	})
 }

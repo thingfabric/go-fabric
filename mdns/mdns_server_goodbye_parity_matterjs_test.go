@@ -309,13 +309,12 @@ func TestMdnsServerGoodbyeAnswersAroundWithdrawal(t *testing.T) {
 		w.take()
 		gbQuery(t, r, gbQ{name: gbWindow, qtype: dns.TypeSRV, qu: true})
 		clk.Advance(time.Second)
-		got := w.take()
-		expectStrings(t, "answers", summarize(answersOf(got)), []string{"SRV " + gbWindow + " ttl=120"})
-		for _, p := range got {
-			if p.dst != nil {
-				t.Errorf("answered by unicast to %v, want multicast", p.dst)
-			}
-		}
+		// matter.js sends the multicast alone; the direct copy is this
+		// module's (BD-Matter-MdnsQUAnsweredToSender).
+		multicast, direct := splitSent(w.take())
+		expectStrings(t, "answers", summarize(answersOf(multicast)), []string{"SRV " + gbWindow + " ttl=120"})
+		expectSent(t, direct, 1)
+		expectStrings(t, "direct answers", summarize(answersOf(direct)), []string{"SRV " + gbWindow + " ttl=120"})
 	})
 	t.Run("does not multicast an unchanged record again within a second of a refresh", func(t *testing.T) {
 		t.Parallel()

@@ -134,6 +134,11 @@ func TestMdnsServerLastMulticastAnswer(t *testing.T) {
 		if n := len(s.multicastSince(queriedAt, dns.TypePTR)); n != 1 {
 			t.Fatalf("%d multicast PTR answers since the query, want 1", n)
 		}
+		// Not matter.js's: the client gets a direct copy too
+		// (BD-Matter-MdnsQUAnsweredToSender).
+		if _, direct := splitSent(packetsOf(s.sent)); len(direct) != 1 {
+			t.Fatalf("%d direct answers, want 1", len(direct))
+		}
 	})
 	t.Run("answers a QM query at once after an announcement and after an answer that carried it as additional", func(t *testing.T) {
 		t.Parallel()

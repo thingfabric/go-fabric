@@ -291,17 +291,26 @@ func TestMdnsServerRespondsAsUnicast(t *testing.T) {
 		}
 		expectResponse(t, got[0], 1, dst, []dns.RR{fooPTR(), fooSRV(), fooTXT()}, []dns.RR{fooA()})
 	}
+	// expectBoth is matter.js's assertion on the multicast, and this module's
+	// on the copy the query's source gets beside it, which matter.js does not
+	// send (BD-Matter-MdnsQUAnsweredToSender).
+	expectBoth := func(t *testing.T, got []sentPacket) {
+		t.Helper()
+		multicast, direct := splitSent(got)
+		expect(t, multicast, false)
+		expect(t, direct, true)
+	}
 	t.Run("server responds to an ANY query as multicast if requested via unicast but records were never sent before", func(t *testing.T) {
 		t.Parallel()
 		r, w, _ := newServerFixture()
 		deliver(t, r, qu(), 1, dummySource)
-		expect(t, w.take(), false)
+		expectBoth(t, w.take())
 	})
 	t.Run("server responds to an ANY query as multicast when unicast is requested after a previous unicast query with less than 1/4 of TTL remaining", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newServerFixture()
 		deliver(t, r, qu(), 1, dummySource)
-		expect(t, w.take(), false)
+		expectBoth(t, w.take())
 		clk.Advance(29 * time.Second) // less than 1/4 of ttl
 		deliver(t, r, qu(), 1, dummySource)
 		expect(t, w.take(), true)
@@ -310,10 +319,10 @@ func TestMdnsServerRespondsAsUnicast(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newServerFixture()
 		deliver(t, r, qu(), 1, dummySource)
-		expect(t, w.take(), false)
+		expectBoth(t, w.take())
 		clk.Advance(31 * time.Second) // more than 1/4 of ttl
 		deliver(t, r, qu(), 1, dummySource)
-		expect(t, w.take(), false)
+		expectBoth(t, w.take())
 	})
 	t.Run("server responds to an ANY query as multicast even if requested as unicast and after a multicast query with more than 1/4 of ttl when earlier sent as multicast", func(t *testing.T) {
 		t.Parallel()
@@ -325,7 +334,7 @@ func TestMdnsServerRespondsAsUnicast(t *testing.T) {
 		expect(t, w.take(), true)
 		clk.Advance(11 * time.Second) // more than 1/4 of ttl since the multicast
 		deliver(t, r, qu(), 1, dummySource)
-		expect(t, w.take(), false)
+		expectBoth(t, w.take())
 	})
 }
 
