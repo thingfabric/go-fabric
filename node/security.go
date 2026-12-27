@@ -506,7 +506,8 @@ func (t *recordTurn) end() {
 	}
 	t.turns.mu.Lock()
 	defer t.turns.mu.Unlock()
-	if t.peer.open--; t.peer.open == 0 {
+	t.peer.open--
+	if t.peer.open == 0 {
 		delete(t.turns.peers, t.key)
 	}
 }

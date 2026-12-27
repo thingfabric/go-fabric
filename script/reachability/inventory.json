@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13320,
+  "entry_points": 13323,
   "initializers": 462,
   "entry_packages": [
     ".",
@@ -378,9 +378,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31611,
+    "total_exported": 31614,
     "reachable": 24191,
-    "whitelisted": 7404,
+    "whitelisted": 7407,
     "unreachable": 16
   },
   "by_package": [
@@ -31463,7 +31463,7 @@
       "identifier": "TestConsentsCloseWaitsForASave",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 572
+      "line": 554
     },
     {
       "package": "controller/internal/updates",
@@ -31491,7 +31491,7 @@
       "identifier": "TestConsentsGivenBesideAFailedConfirmationAreStored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 989
+      "line": 971
     },
     {
       "package": "controller/internal/updates",
@@ -31512,21 +31512,21 @@
       "identifier": "TestConsentsNotSavedAfterClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 556
+      "line": 538
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsOfAStoreThatCannotBeWritten",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 952
+      "line": 934
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsOlderSnapshotNeverOverwritesANewer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 533
+      "line": 515
     },
     {
       "package": "controller/internal/updates",
@@ -31540,35 +31540,35 @@
       "identifier": "TestConsentsReadLate",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 775
+      "line": 757
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsReadOnceAtATime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 714
+      "line": 696
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsRemovalSavedByAnotherOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 845
+      "line": 827
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsRemovedAfterAFailedLoadNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 647
+      "line": 629
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsRemovedBeforeStartNotRestored",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 493
+      "line": 475
     },
     {
       "package": "controller/internal/updates",
@@ -31582,21 +31582,21 @@
       "identifier": "TestConsentsSaveFailureRetriedByTheNextOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 444
+      "line": 423
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsSaveFailureRetriedWithoutActivity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 804
+      "line": 786
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsSaveUnderWayAtClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 877
+      "line": 859
     },
     {
       "package": "controller/internal/updates",
@@ -31610,7 +31610,7 @@
       "identifier": "TestConsentsStoreThatStaysBroken",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 904
+      "line": 886
     },
     {
       "package": "controller/internal/updates",
@@ -31624,14 +31624,14 @@
       "identifier": "TestConsentsUnreadableStoreOverwritten",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 930
+      "line": 912
     },
     {
       "package": "controller/internal/updates",
       "identifier": "TestConsentsWithNoneStoredWriteNothing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/consents_test.go",
-      "line": 1015
+      "line": 996
     },
     {
       "package": "controller/internal/updates",
@@ -31694,7 +31694,7 @@
       "identifier": "TestManagerApplyUnderATokenOfAnEndedAttemptProceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 182
+      "line": 186
     },
     {
       "package": "controller/internal/updates",
@@ -31733,6 +31733,13 @@
     },
     {
       "package": "controller/internal/updates",
+      "identifier": "TestManagerChangeSavedByAnotherOperation",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attempt_rules_test.go",
+      "line": 296
+    },
+    {
+      "package": "controller/internal/updates",
       "identifier": "TestManagerCleanupPurgesTestImagesParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/manager_parity_matterjs_test.go",
@@ -31757,7 +31764,7 @@
       "identifier": "TestManagerCloseEndsAttemptsEntryKeepsFollowing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 89
+      "line": 93
     },
     {
       "package": "controller/internal/updates",
@@ -31792,7 +31799,7 @@
       "identifier": "TestManagerConsentReplacedKeepsTheOldOffersApplyRight",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 150
+      "line": 154
     },
     {
       "package": "controller/internal/updates",
@@ -31820,7 +31827,7 @@
       "identifier": "TestManagerDropFabricForgetsItsPeers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 257
+      "line": 368
     },
     {
       "package": "controller/internal/updates",
@@ -31834,7 +31841,7 @@
       "identifier": "TestManagerFailUpdateCancelsOnlyAnApplyingAttempt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 125
+      "line": 129
     },
     {
       "package": "controller/internal/updates",
@@ -31901,6 +31908,13 @@
     },
     {
       "package": "controller/internal/updates",
+      "identifier": "TestManagerKnownUpdatesWaitForAnotherOperationsConsents",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attempt_rules_test.go",
+      "line": 337
+    },
+    {
+      "package": "controller/internal/updates",
       "identifier": "TestManagerLifetimeCarriesValues",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/values_internal_test.go",
@@ -31946,7 +31960,7 @@
       "identifier": "TestManagerNodeDeletedEndsAttemptsWithoutReset",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 104
+      "line": 108
     },
     {
       "package": "controller/internal/updates",
@@ -32051,7 +32065,7 @@
       "identifier": "TestManagerSavesConsentsBeforeKnownUpdates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 227
+      "line": 274
     },
     {
       "package": "controller/internal/updates",
@@ -32128,7 +32142,7 @@
       "identifier": "TestOTAAdmissionStandaloneAndManagerAgree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 36
+      "line": 40
     },
     {
       "package": "controller/internal/updates",
@@ -44588,7 +44602,7 @@
       "identifier": "TestAResumptionRecordWithinOneIdentityStays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_after_update_internal_test.go",
-      "line": 131
+      "line": 134
     },
     {
       "package": "node",
@@ -44610,6 +44624,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_stake_lost_internal_test.go",
       "line": 127
+    },
+    {
+      "package": "node",
+      "identifier": "TestAnEarlierHandshakesRecordNeverReplacesALaterOnes",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/case_resumption_after_update_internal_test.go",
+      "line": 169
     },
     {
       "package": "node",
@@ -45176,7 +45197,7 @@
       "identifier": "TestNoResumptionRecordOutlivesAnUpdateAfterTheAdmit",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_after_update_internal_test.go",
-      "line": 49
+      "line": 52
     },
     {
       "package": "node",
