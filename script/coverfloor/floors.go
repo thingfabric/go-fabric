@@ -118,7 +118,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/client", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/controller/client/sqlstore", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 91},
-	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 92},
+	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90}, // 90.8 when the ledger client moved here from controller/dcl
 	{

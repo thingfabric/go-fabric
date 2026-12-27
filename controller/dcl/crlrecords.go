@@ -297,7 +297,7 @@ func (r *crlRecords) replace(ctx context.Context, akid string, crls storedCRLs) 
 }
 
 // remove drops what is stored for akid, with its certificate
-// (DclCertificateService.ts:917-924 at 2fc8945be).
+// (deleteCertificate, DclCertificateService.ts:917-924 at 2fc8945be).
 func (r *crlRecords) remove(ctx context.Context, akid string) {
 	r.keep(akid, nil)
 	r.write(ctx, akid)

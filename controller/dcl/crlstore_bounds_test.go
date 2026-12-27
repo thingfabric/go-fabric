@@ -296,9 +296,8 @@ func (s *laggingSetCRLStore) Set(ctx context.Context, ns dcl.CRLNamespace, key s
 }
 
 // TestLookupOutlivesTheDeletionOfItsIssuer: a lookup that runs while its
-// issuer's certificate is deleted is kept when it ends, stored and remembered,
-// as in matter.js (DclCertificateService.ts:912-933 #deleteCertificate and
-// :1925-1928 at 2fc8945be).
+// issuer's certificate is deleted is kept when it ends, stored and remembered
+// (revocationCache.forget has the source).
 func TestLookupOutlivesTheDeletionOfItsIssuer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
