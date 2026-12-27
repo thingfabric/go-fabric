@@ -154,6 +154,27 @@ func (k *kept[T]) takeSaveLocked() func() {
 	return k.snapshotLocked()
 }
 
+// carrierLocked is the number of the snapshot that carries what is marked changed
+// now, 0 with nothing marked: whoever takes the next one takes this change with it.
+// m.mu is held.
+func (k *kept[T]) carrierLocked() uint64 {
+	if !k.dirty {
+		return 0
+	}
+	return k.seq + 1
+}
+
+// awaitTried waits until a save of the snapshot seq, or of a newer one, was tried and
+// has returned. An operation that took a snapshot saves it without waiting for one of
+// the same set, so the wait ends. Called without m.mu.
+func (k *kept[T]) awaitTried(seq uint64) {
+	k.m.saveMu.Lock()
+	defer k.m.saveMu.Unlock()
+	for k.attempted < seq {
+		k.m.saved.Wait()
+	}
+}
+
 // saveLast saves what no save has stored as the manager closed: the change a save
 // under way then was refused, and one that came as Close began. Nothing changes the
 // set any more. Called without m.mu.

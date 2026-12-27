@@ -59,6 +59,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller`: an operation of the software update manager returns once its change of the consents or of the updates found was handed to the store, also when another operation that ended at the same time saves it; `RemoveConsent` alone waited for that, and a node's removal could return with its consent still stored. The updates found are saved after the consents of every change they hold.
 - `controller/camera`: an Answer, ICE candidate, Offer or End the camera sends before its ProvideOffer or SolicitOffer response has arrived is held until the session is registered, as in matterjs-server; it was answered NOT_FOUND and the session stayed without its answer. A re-offer whose session the controller's requestor lacks holds them too. When the request fails, the held signals are refused at once.
 - `controller`: a pairing whose search ends just as a device is found, before its attempt has started, returns the search's error (`discovery.ErrDiscoveryIncomplete`, or the cancel's reason) and no longer `ErrNoDevice`: a device did answer, as in matter.js.
 - `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` takes the bridge down.

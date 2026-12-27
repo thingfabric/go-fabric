@@ -7,13 +7,17 @@ import (
 	"bytes"
 	"context"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/client/exchange"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -200,14 +204,32 @@ func TestManagerApplyUnderATokenOfAnEndedAttemptProceeds(t *testing.T) {
 }
 
 // orderedStore is both stores of a manager; it lists what was saved.
-type orderedStore struct{ saved []string }
+type orderedStore struct {
+	mu    sync.Mutex
+	saved []string
+}
+
+func (s *orderedStore) add(set string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.saved = append(s.saved, set)
+}
+
+// take returns what was saved since the last call.
+func (s *orderedStore) take() []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	saved := s.saved
+	s.saved = nil
+	return saved
+}
 
 type orderedConsents struct{ *orderedStore }
 
 func (orderedConsents) Load(context.Context) ([]softwareupdate.StoredConsent, error) { return nil, nil }
 
 func (s orderedConsents) Save(context.Context, []softwareupdate.StoredConsent) error {
-	s.saved = append(s.saved, "consents")
+	s.add("consents")
 	return nil
 }
 
@@ -218,18 +240,17 @@ func (orderedAvailable) Load(context.Context) ([]softwareupdate.AvailableUpdate,
 }
 
 func (s orderedAvailable) Save(context.Context, []softwareupdate.AvailableUpdate) error {
-	s.saved = append(s.saved, "available")
+	s.add("available")
 	return nil
 }
 
-// TestManagerSavesConsentsBeforeKnownUpdates: a change of both saves the
-// consents first, before the call that made it returns.
-func TestManagerSavesConsentsBeforeKnownUpdates(t *testing.T) {
-	t.Parallel()
-	st := &orderedStore{}
+// orderedManager starts a manager over st with a consent of testPeer and an update
+// found for it. The announcement the consent started has ended.
+func orderedManager(t *testing.T, st *orderedStore) *Manager {
+	t.Helper()
 	r := newPersistRig()
 	m, err := New(Config{
-		Registry: r.manager(t).cfg.Registry, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: r.clock,
+		Registry: &client.Registry{}, Images: softwareupdate.NewImages(softwareupdate.ImagesConfig{}), Clock: r.clock,
 		Consents: orderedConsents{st}, AvailableUpdates: orderedAvailable{st}, UpdateCheck: softwareupdate.CheckOnRequestOnly(), Logger: quietLog(),
 	})
 	if err != nil {
@@ -240,14 +261,104 @@ func TestManagerSavesConsentsBeforeKnownUpdates(t *testing.T) {
 	m.seams().announce = func(context.Context, exchange.PeerAddress, datatype.EndpointNumber) error { return nil }
 	m.Start()
 	addConsent(t, m, 2)
+	m.work.Wait()
 	m.mu.Lock()
 	m.known[testPeer] = softwareupdate.AvailableUpdate{Peer: testPeer}
 	m.mu.Unlock()
-	st.saved = nil
+	st.take()
+	return m
+}
+
+// TestManagerSavesConsentsBeforeKnownUpdates: a change of both saves the
+// consents first, before the call that made it returns.
+func TestManagerSavesConsentsBeforeKnownUpdates(t *testing.T) {
+	t.Parallel()
+	st := &orderedStore{}
+	m := orderedManager(t, st)
 	m.NodeDeleted(testPeer)
-	if want := []string{"consents", "available"}; !slices.Equal(st.saved, want) {
-		t.Errorf("saved %v, want %v", st.saved, want)
+	if got, want := st.take(), []string{"consents", "available"}; !slices.Equal(got, want) {
+		t.Errorf("saved %v, want %v", got, want)
 	}
+}
+
+// takeSaves takes the snapshots of what changed as the end of another operation of
+// the manager does, and returns their saves.
+func takeSaves(m *Manager) (consents, known func()) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.consentsKept.takeSaveLocked(), m.knownKept.takeSaveLocked()
+}
+
+// TestManagerChangeSavedByAnotherOperation: a change ends with a queue run that reads
+// the registry off the manager's lock; another operation that ends meanwhile takes
+// the change's snapshots. The call that made the change returns only once the other
+// has saved them.
+func TestManagerChangeSavedByAnotherOperation(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		st := &orderedStore{}
+		m := orderedManager(t, st)
+		var consents, known func()
+		present := m.seams().nodesPresent()
+		m.seams().presenceOf = func() func(exchange.PeerAddress) bool {
+			if consents == nil {
+				consents, known = takeSaves(m)
+			}
+			return present
+		}
+		var returned atomic.Bool
+		go func() {
+			m.NodeDeleted(testPeer)
+			returned.Store(true)
+		}()
+		synctest.Wait()
+		if consents == nil || known == nil {
+			t.Fatal("the change marked nothing to save before the registry was read")
+		}
+		for _, save := range []func(){consents, known} {
+			if returned.Load() {
+				t.Errorf("NodeDeleted returned with only %v saved", st.saved)
+			}
+			save()
+			synctest.Wait()
+		}
+		if !returned.Load() {
+			t.Error("NodeDeleted did not return after the saves")
+		}
+		if got, want := st.take(), []string{"consents", "available"}; !slices.Equal(got, want) {
+			t.Errorf("saved %v, want %v", got, want)
+		}
+	})
+}
+
+// TestManagerKnownUpdatesWaitForAnotherOperationsConsents: an operation that changes
+// the updates found saves them only after the consents another operation is about to
+// save: its set holds that operation's change too.
+func TestManagerKnownUpdatesWaitForAnotherOperationsConsents(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		st := &orderedStore{}
+		m := orderedManager(t, st)
+		m.mu.Lock()
+		m.forgetPeerLocked(testPeer)
+		m.mu.Unlock()
+		consents, known := takeSaves(m)
+		go func() {
+			m.mu.Lock()
+			m.knownKept.dirty = true
+			m.unlock()
+		}()
+		synctest.Wait()
+		if got := st.take(); len(got) != 0 {
+			t.Errorf("saved %v before the consents", got)
+		}
+		consents()
+		synctest.Wait()
+		known() // older than what the operation saved
+		if got, want := st.take(), []string{"consents", "available"}; !slices.Equal(got, want) {
+			t.Errorf("saved %v, want %v", got, want)
+		}
+	})
 }
 
 // TestManagerDropFabricForgetsItsPeers: with a removed fabric go the consents, the
