@@ -151,12 +151,16 @@ func TestNodeIDClassNames(t *testing.T) {
 	}
 }
 
+// TestNodeIDClass: packages/types/src/datatype/NodeId.ts:27-28
+// (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX), :34 (UNSPECIFIED_NODE_ID),
+// :62-64 (fromGroupId), :71-76 (fromTemporaryLocalNodeId), :82-92
+// (fromCaseAuthenticatedTag) and :117-122 (getFromPakeKeyIdentifier); the first
+// and the last id of each class.
 func TestNodeIDClass(t *testing.T) {
 	for _, c := range []struct {
 		in   NodeID
 		want NodeIDClass
 	}{
-		// packages/types/src/datatype/NodeId.ts:27-28, :34, :62-64, :71-76, :82-92, :117-122.
 		{0, NodeIDUnspecified},
 		{1, NodeIDOperational},
 		{0xFFFFFFEFFFFFFFFF, NodeIDOperational},

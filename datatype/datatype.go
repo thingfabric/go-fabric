@@ -77,9 +77,10 @@ type NodeIDClass uint8
 
 // The classes of node ids. A request goes to a node ([NodeIDOperational]) or to
 // a group ([NodeIDGroup]); the others name neither. Mirrors matter.js
-// packages/types/src/datatype/NodeId.ts:27-28 (operational), :34 (unspecified),
-// :62-64 (group), :71-76 (temporary local), :82-92 (CASE Authenticated Tag) and
-// :117-122 (PAKE key identifier) at 2fc8945be.
+// packages/types/src/datatype/NodeId.ts:27-28 (OPERATIONAL_NODE_MIN,
+// OPERATIONAL_NODE_MAX), :34 (UNSPECIFIED_NODE_ID), :62-64 (fromGroupId),
+// :71-76 (fromTemporaryLocalNodeId), :82-92 (fromCaseAuthenticatedTag,
+// isCaseAuthenticatedTag) and :117-122 (getFromPakeKeyIdentifier) at 2fc8945be.
 const (
 	// NodeIDReserved is an id of no assigned range.
 	NodeIDReserved NodeIDClass = iota

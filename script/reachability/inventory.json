@@ -33053,7 +33053,7 @@
       "identifier": "TestNodeIDClass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "datatype/datatype_parity_matterjs_test.go",
-      "line": 154
+      "line": 159
     },
     {
       "package": "datatype",
