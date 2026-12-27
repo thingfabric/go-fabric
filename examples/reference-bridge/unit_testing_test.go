@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/custom/unittesting"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
@@ -31,10 +32,10 @@ import (
 
 // unitTestingPath is the UnitTesting attribute attr on the Aggregator,
 // endpoint 1 — matter.js's UNIT_TESTING_ENDPOINT
-// (unit-testing-cluster.ts:64 at effbe2151).
+// (unit-testing-cluster.ts:64 at 2fc8945be).
 func unitTestingPath(attr datatype.AttributeID) im.ConcreteAttributePath {
 	return im.ConcreteAttributePath{
-		Endpoint: 1, Cluster: unitTestingClusterID, Attribute: attr,
+		Endpoint: 1, Cluster: unittesting.ClusterID, Attribute: attr,
 		HasEndpoint: true, HasCluster: true, HasAttribute: true,
 	}
 }
@@ -74,9 +75,9 @@ func readBack(t *testing.T, s *bridgetest.Session, attr datatype.AttributeID) br
 	if err != nil {
 		t.Fatalf("read 0x%02X: %v", attr, err)
 	}
-	v, ok := r.Value(1, unitTestingClusterID, attr)
+	v, ok := r.Value(1, unittesting.ClusterID, attr)
 	if !ok {
-		st, _ := r.Status(1, unitTestingClusterID, attr)
+		st, _ := r.Status(1, unittesting.ClusterID, attr)
 		t.Fatalf("read 0x%02X: no value (status %v)", attr, st)
 	}
 	return v
@@ -104,27 +105,27 @@ func write(t *testing.T, s *bridgetest.Session, path im.ConcreteAttributePath, v
 // long octet-string list replaced whole.
 //
 // Mirrors matter.js support/chip-testing/src/cert/unit-testing-cluster.ts:91-106
-// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at effbe2151.
+// and test/cert/TC-IDM-3.1.test.ts:80-85 (the written values) at 2fc8945be.
 func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 	t.Parallel()
 	s := startUnitTestingNode(t)
 
-	if v := readBack(t, s, unitTestingAttrListLongOctetString); len(v.Children) != 4 || !bytes.Equal(v.Children[0].Octets, unitTestingLongOctetStringEntry) {
+	if v := readBack(t, s, unittesting.AttrListLongOctetString); len(v.Children) != 4 || !bytes.Equal(v.Children[0].Octets, unitTestingLongOctetStringEntry) {
 		t.Errorf("initial listLongOctetString: %d entries, want 4 of the 512-byte entry", len(v.Children))
 	}
 
-	write(t, s, unitTestingPath(unitTestingAttrFloatSingle), func(e *tlv.Encoder, tag tlv.Tag) { e.PutFloat32(tag, 1.5) })
-	if v := readBack(t, s, unitTestingAttrFloatSingle); v.Type != tlv.TypeFloat4 || v.Float != 1.5 {
+	write(t, s, unitTestingPath(unittesting.AttrFloatSingle), func(e *tlv.Encoder, tag tlv.Tag) { e.PutFloat32(tag, 1.5) })
+	if v := readBack(t, s, unittesting.AttrFloatSingle); v.Type != tlv.TypeFloat4 || v.Float != 1.5 {
 		t.Errorf("floatSingle read back %v (type 0x%02X), want single 1.5", v.Float, v.Type)
 	}
 
 	octets := []byte{0x01, 0x02, 0xa5, 0x5a, 0xff}
-	write(t, s, unitTestingPath(unitTestingAttrOctetString), func(e *tlv.Encoder, tag tlv.Tag) { e.PutOctets(tag, octets) })
-	if v := readBack(t, s, unitTestingAttrOctetString); !bytes.Equal(v.Octets, octets) {
+	write(t, s, unitTestingPath(unittesting.AttrOctetString), func(e *tlv.Encoder, tag tlv.Tag) { e.PutOctets(tag, octets) })
+	if v := readBack(t, s, unittesting.AttrOctetString); !bytes.Equal(v.Octets, octets) {
 		t.Errorf("octetString read back %x, want %x", v.Octets, octets)
 	}
 
-	write(t, s, unitTestingPath(unitTestingAttrStructAttr), func(e *tlv.Encoder, tag tlv.Tag) {
+	write(t, s, unitTestingPath(unittesting.AttrStructAttr), func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartStruct(tag)
 		e.PutUint(tlv.ContextTag(0), 7)
 		e.PutBool(tlv.ContextTag(1), true)
@@ -136,7 +137,7 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 		e.PutFloat64(tlv.ContextTag(7), -0.25)
 		_ = e.EndContainer()
 	})
-	v := readBack(t, s, unitTestingAttrStructAttr)
+	v := readBack(t, s, unittesting.AttrStructAttr)
 	field := func(tag uint8) bridgetest.TLV {
 		f, ok := v.Child(tag)
 		if !ok {
@@ -153,12 +154,12 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 	// The list replaced whole with one entry: three, as TC-IDM-3.1 step 13
 	// writes them (TC-IDM-3.1.test.ts:85), fit no message and go as a chunked write
 	// (TestUnitTestingListAppend).
-	write(t, s, unitTestingPath(unitTestingAttrListLongOctetString), func(e *tlv.Encoder, tag tlv.Tag) {
+	write(t, s, unitTestingPath(unittesting.AttrListLongOctetString), func(e *tlv.Encoder, tag tlv.Tag) {
 		e.StartArray(tag)
 		e.PutOctets(tlv.AnonymousTag(), unitTestingLongOctetStringEntry)
 		_ = e.EndContainer()
 	})
-	if v := readBack(t, s, unitTestingAttrListLongOctetString); len(v.Children) != 1 {
+	if v := readBack(t, s, unittesting.AttrListLongOctetString); len(v.Children) != 1 {
 		t.Errorf("listLongOctetString after the write: %d entries, want 1", len(v.Children))
 	}
 }
@@ -166,7 +167,7 @@ func TestUnitTestingServesWhatTheGoTHWrites(t *testing.T) {
 // TestUnitTestingServesEveryAttributeFromTheStart: a wildcard read of the
 // cluster on endpoint 1 returns all four attributes before any write,
 // floatSingle and octetString at matter.js's initial value
-// (unit-testing-cluster.ts:91-106 at effbe2151), and a subscription to
+// (unit-testing-cluster.ts:91-106 at 2fc8945be), and a subscription to
 // floatSingle is established — connectedhomeip's TC-IDM-10.1 reads every
 // attribute AttributeList names, and TC-IDM-4.1 step 7 subscribes to
 // floatSingle.
@@ -174,27 +175,27 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 	t.Parallel()
 	s := startUnitTestingNode(t)
 	ctx := context.Background()
-	wild := im.ConcreteAttributePath{Endpoint: 1, Cluster: unitTestingClusterID, HasEndpoint: true, HasCluster: true}
+	wild := im.ConcreteAttributePath{Endpoint: 1, Cluster: unittesting.ClusterID, HasEndpoint: true, HasCluster: true}
 	r, err := s.Read(ctx, wild)
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, attr := range []uint32{uint32(unitTestingAttrFloatSingle), uint32(unitTestingAttrOctetString), uint32(unitTestingAttrStructAttr), uint32(unitTestingAttrListLongOctetString)} {
-		if _, ok := r.Value(1, unitTestingClusterID, datatype.AttributeID(attr)); !ok {
+	for _, attr := range []uint32{uint32(unittesting.AttrFloatSingle), uint32(unittesting.AttrOctetString), uint32(unittesting.AttrStructAttr), uint32(unittesting.AttrListLongOctetString)} {
+		if _, ok := r.Value(1, unittesting.ClusterID, datatype.AttributeID(attr)); !ok {
 			t.Errorf("the wildcard read of 1/UnitTesting returns no attribute 0x%02X", attr)
 		}
 	}
-	if v, ok := r.Value(1, unitTestingClusterID, unitTestingAttrFloatSingle); ok && (v.Type != tlv.TypeFloat4 || v.Float != 0) {
+	if v, ok := r.Value(1, unittesting.ClusterID, unittesting.AttrFloatSingle); ok && (v.Type != tlv.TypeFloat4 || v.Float != 0) {
 		t.Errorf("floatSingle starts at %v (type 0x%02X), want single 0", v.Float, v.Type)
 	}
-	if v, ok := r.Value(1, unitTestingClusterID, unitTestingAttrOctetString); ok && (v.Type < tlv.TypeOctetStr1 || v.Type > tlv.TypeOctetStr8 || len(v.Octets) != 0) {
+	if v, ok := r.Value(1, unittesting.ClusterID, unittesting.AttrOctetString); ok && (v.Type < tlv.TypeOctetStr1 || v.Type > tlv.TypeOctetStr8 || len(v.Octets) != 0) {
 		t.Errorf("octetString starts at %x (type 0x%02X), want the empty octet string", v.Octets, v.Type)
 	}
-	sub, err := s.Subscribe(ctx, 0, 30, unitTestingPath(unitTestingAttrFloatSingle))
+	sub, err := s.Subscribe(ctx, 0, 30, unitTestingPath(unittesting.AttrFloatSingle))
 	if err != nil {
 		t.Fatalf("subscribe to floatSingle: %v", err)
 	}
-	if _, ok := sub.Priming.Value(1, unitTestingClusterID, unitTestingAttrFloatSingle); !ok {
+	if _, ok := sub.Priming.Value(1, unittesting.ClusterID, unittesting.AttrFloatSingle); !ok {
 		t.Error("the priming report holds no floatSingle")
 	}
 }
@@ -208,7 +209,7 @@ func TestUnitTestingServesEveryAttributeFromTheStart(t *testing.T) {
 // messages, the step's evidence. Each ADD is decoded with the definition's
 // entry type, as matter.js decodes it with the list's elementSchema
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// effbe2151).
+// 2fc8945be).
 func TestUnitTestingListAppend(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
@@ -244,7 +245,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	p := unitTestingPath(unitTestingAttrListLongOctetString)
+	p := unitTestingPath(unittesting.AttrListLongOctetString)
 	entries := [][]byte{unitTestingLongOctetStringEntry, unitTestingLongOctetStringEntry, unitTestingLongOctetStringEntry}
 	value := listOfOctets(entries)
 	var st client.WriteStatuses

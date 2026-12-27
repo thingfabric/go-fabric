@@ -310,7 +310,7 @@ func TestParityChip_DeleteNonExistentFabric(t *testing.T) {
 // nothing. chip gives the next one the reverted fabric's index; the counter
 // here moves with each allocation and does not go back, as matter.js's
 // #nextFabricIndex (packages/protocol/src/fabric/FabricManager.ts:207-208 at
-// effbe2151). chip counts the storage keys to
+// 2fc8945be). chip counts the storage keys to
 // show that nothing is stored before the commit; this store writes the row at
 // once and marks it ([store.FabricRecord].Pending), so the marks are compared
 // instead. The certificates and the operational key are other tables' tests.
@@ -377,7 +377,7 @@ func TestParityChip_AddNocFailSafe(t *testing.T) {
 // It guards the source of the TrustedRootCertificates attribute
 // (OperationalCredentials 0x0004), which serves the whole certificate
 // (`fabric.rootCert`, matter.js OperationalCredentialsServer.ts:472-475 at
-// effbe2151; `rootCert`, Fabric.ts:70): a store that kept the bare EC public
+// 2fc8945be; `rootCert`, Fabric.ts:70): a store that kept the bare EC public
 // key instead of the full TLV envelope could not serve it. chip's
 // TestPersistence (src/credentials/tests/TestFabricTable.cpp:1494) loads
 // the stored certificate after a restart and compares its public key; that

@@ -20,7 +20,7 @@ import (
 
 // The write-chunking cases of matter.js's InteractionClientMessengerTest
 // "writes" group (packages/protocol/test/interaction/InteractionClientMessengerTest.ts:541-958
-// at effbe2151) through Interaction.Write against the scripted peer:
+// at 2fc8945be) through Interaction.Write against the scripted peer:
 // sendWriteCommand and #chunkWriteRequest (InteractionMessenger.ts:1325-1551).
 
 // chunkedWrite is one WriteRequest message the peer received.
@@ -114,7 +114,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 
 	t.Run("leaves false flags out of every chunk when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:612-624 at effbe2151 (matter.js #5069): the
+		// InteractionClientMessengerTest.ts:612-624 at 2fc8945be (matter.js #5069): the
 		// flags are decided before the write is chunked, so no chunk carries
 		// them, and every chunk still fits the payload it was sized for.
 		s := newScripted(t)
@@ -226,7 +226,7 @@ func TestInteractionClientMessengerWriteChunking(t *testing.T) {
 
 	// The cases matter.js 7d45b4db6 added in place of the two "keeps the
 	// DataVersion on the ADDs …" cases (InteractionClientMessengerTest.ts
-	// at effbe2151): the ADDs of a versioned list write whose REPLACE
+	// at 2fc8945be): the ADDs of a versioned list write whose REPLACE
 	// failed are not sent (sendWriteCommand, InteractionMessenger.ts:1344-1428).
 	replaceFails := func(st contract.Status) func(im.AttributeWrite) contract.Status {
 		return func(w im.AttributeWrite) contract.Status {

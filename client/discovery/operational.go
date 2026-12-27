@@ -19,7 +19,7 @@ import (
 
 // OperationalQName is the DNS-SD name of a node's operational instance,
 // `<CFID>-<NODEID>._matter._tcp.local`, both ids as 16 upper-case hex
-// digits, without the trailing dot. Mirrors matter.js effbe2151
+// digits, without the trailing dot. Mirrors matter.js 2fc8945be
 // packages/protocol/src/mdns/MdnsConsts.ts:36-37
 // (getOperationalDeviceQname); it is [mdns.OperationalInstanceQName]
 // without the root dot.
@@ -42,7 +42,7 @@ func (n *Names) Service(compressedFabricID [8]byte, nodeID datatype.NodeID) *Ser
 // following the SRV targets as they change. It returns ctx's error when
 // ctx ends first and [ErrClosed] when the cache closes. Mirrors matter.js
 // packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
-// effbe2151.
+// 2fc8945be.
 func (s *Service) Resolve(ctx context.Context) ([]Address, error) {
 	addrs, _, err := s.resolve(ctx, false)
 	return addrs, err
@@ -80,7 +80,7 @@ func (s *Service) resolve(ctx context.Context, knownSuffices bool) ([]Address, P
 // of its TXT record (zero when no TXT record is known), read as one state
 // of the cache. The TXT record's SII, SAI and SAT are the node's MRP
 // intervals where nothing better is known of them (matter.js
-// packages/protocol/src/peer/Peer.ts:303-305 at effbe2151).
+// packages/protocol/src/peer/Peer.ts:303-305 at 2fc8945be).
 type OperationalInstance struct {
 	Addresses []Address
 	TXT       TXTData
@@ -95,7 +95,7 @@ type OperationalInstance struct {
 // bridge never imports this package. It returns ctx's error when ctx
 // ends before an address is known and [ErrClosed] when the cache closes.
 //
-// Mirrors matter.js's cut at effbe2151: a peer's address stream starts
+// Mirrors matter.js's cut at 2fc8945be: a peer's address stream starts
 // with every known address (packages/general/src/net/dns-sd/IpService.ts:151-170),
 // and IpServiceResolution runs only while the service is not reachable
 // and a connection attempt is outstanding (IpServiceStatus.ts:152-155) —
@@ -120,7 +120,7 @@ func (n *Names) ResolveOperational(ctx context.Context, compressedFabricID [8]by
 // address that arrives ends the resolution as before. Ahead of matter.js,
 // which starts a discovery for every SRV target without addresses
 // (packages/general/src/net/dns-sd/IpServiceResolution.ts:54-62 at
-// effbe2151); the rule is this module's.
+// 2fc8945be); the rule is this module's.
 const maxHostDiscoveries = 4
 
 // hasAddress reports whether nm holds an A or AAAA record.
@@ -156,7 +156,7 @@ type resolution struct {
 
 // startResolution begins a resolution. Mirrors matter.js
 // packages/general/src/net/dns-sd/IpServiceResolution.ts:26-134 at
-// effbe2151.
+// 2fc8945be.
 func (s *Service) startResolution() *resolution {
 	r := &resolution{
 		s:       s,

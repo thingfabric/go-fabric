@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2013-2017 Nest Labs, Inc, Apache-2.0.
 
-// Package tlv — struct / container parity tests ported from matter.js at effbe2151.
+// Package tlv — struct / container parity tests ported from matter.js at 2fc8945be.
 //
 // These tests lock TLV wire bytes for composite structures (TlvObject,
 // TlvTaggedList, TlvArray) against the matter.js reference codec. Cases
@@ -17,7 +17,7 @@
 // the repeated-field limits of TlvTaggedList, chunked arrays) has no tlv
 // counterpart: the generated cluster/spec codecs are the module's schema
 // layer (BD-Matter-TLVSchemaLayer), so the wire-byte invariant is tested
-// directly against the encoder/decoder. Line citations are at effbe2151.
+// directly against the encoder/decoder. Line citations are at 2fc8945be.
 
 package tlv
 
@@ -614,7 +614,7 @@ func TestEncoder_ContextTagInArray_Panics(t *testing.T) {
 	enc := NewEncoder()
 	enc.StartArray(AnonymousTag())
 	// This must panic. chip's writer refuses it as well; matter.js's array
-	// reader does (decodeTlvInternalValue, TlvArray.ts:72-83), its writer
+	// reader does (decodeTlvInternalValue, TlvArray.ts:79-90), its writer
 	// does not check.
 	enc.PutUint(ContextTag(1), 42)
 }
@@ -694,7 +694,7 @@ func TestPutUintWidth_PanicOnBadWidth(t *testing.T) {
 // structures and an array of structures.
 // Mirrors matter.js packages/types/test/tlv/TlvSchemaTest.ts:96-131
 // (testTlvSchemaEncode / testTlvSchemaDecode, "TlvObject: nested struct and
-// array of struct") at effbe2151.
+// array of struct") at 2fc8945be.
 func TestObjectParity_Schema_NestedStructs(t *testing.T) {
 	t.Parallel()
 	want := hexB(t, "1535012c010574657374312c020574657374321835022c010574657374332c02057465737434183603152c0505746573743518152c0505746573743618152c05057465737437181818")
@@ -737,7 +737,7 @@ func TestObjectParity_Schema_NestedStructs(t *testing.T) {
 // TestObjectParity_Complex_WithoutWrappedFields locks the wire bytes for the
 // complex schema without its two wrapper fields (tags 4 and 5).
 // Mirrors matter.js packages/types/test/tlv/TlvComplexTest.ts:75-84
-// (the vector "an object without wrapped fields") at effbe2151.
+// (the vector "an object without wrapped fields") at 2fc8945be.
 func TestObjectParity_Complex_WithoutWrappedFields(t *testing.T) {
 	t.Parallel()
 	got := buildWire(t, func(e *Encoder) {

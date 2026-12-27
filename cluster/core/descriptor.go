@@ -88,7 +88,7 @@ func (l descriptorLists) equal(o descriptorLists) bool {
 // the read path will not filter on: a controller's DataVersionFilter for it
 // never matched, and the CHIP read cases (TC-IDM-2.2 step 13) fail exactly
 // that. In matter.js every cluster's state has a version that a changing
-// commit advances (Datasource.ts:1672-1673 at effbe2151).
+// commit advances (Datasource.ts:1672-1673 at 2fc8945be).
 func (d *Descriptor) MatterDataVersion() datatype.DataVersion {
 	d.versionMu.Lock()
 	defer d.versionMu.Unlock()
@@ -161,6 +161,26 @@ var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selectio
 // TagList feature. Mirrors matter.js DescriptorServer.ts:124-126.
 var ErrTagListNotEnabled = errors.New(`core: a descriptor without the feature "TagList" takes no tags`)
 
+// ErrTagWithoutLabel is a manufacturer's tag — one whose MfgCode is not null —
+// without a Label in a TagList ([CheckTagList]).
+var ErrTagWithoutLabel = errors.New("core: a semantic tag with a manufacturer code needs a label")
+
+// CheckTagList is [ErrTagWithoutLabel] when tags hold a manufacturer's tag
+// whose Label is missing; a null one is there. A standard tag states its
+// MfgCode null (spec.NullOf): the zero value of the field is manufacturer code
+// 0. Core §7.19.2.46 requires the field; matter.js does not
+// (support/models/src/local/semtag.ts:10-22 at 2fc8945be, LocalMatter,
+// BD-Spec-Descriptor-ManufacturerTagLabel).
+func CheckTagList(tags []descdef.Semtag) error {
+	for _, t := range tags {
+		if !t.MfgCode.Null && t.Label == nil {
+			return fmt.Errorf("%w: MfgCode 0x%04X, namespace 0x%02X, tag 0x%02X (a standard tag has a null MfgCode)",
+				ErrTagWithoutLabel, uint16(t.MfgCode.Value), uint8(t.NamespaceId), t.Tag)
+		}
+	}
+	return nil
+}
+
 // errDescriptorReadOnly is returned for any write attempt — the
 // Descriptor cluster has no writable attributes.
 var errDescriptorReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "core: Descriptor is read-only")
@@ -196,7 +216,7 @@ func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
 
 // dedupeDeviceTypes returns a copy of deviceTypes in which every device
 // type ID appears once, in the order of its first entry and at that
-// entry's revision. Mirrors matter.js effbe2151 packages/node/src/behaviors/
+// entry's revision. Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 // descriptor/DescriptorServer.ts:91-111 (addDeviceTypes: `if
 // (existingDeviceType.deviceType === newDeviceType.deviceType) continue
 // nextInput` at :104-108 — the listed revision stays, :86-87). It catches a
@@ -229,7 +249,7 @@ func (d *Descriptor) MatterRead(ctx context.Context, attrID datatype.AttributeID
 	case descriptorAttrServerList:
 		// A controller takes the served clusters from this list. Mirrors
 		// matter.js DescriptorServer.#serverList
-		// (DescriptorServer.ts:275-284 at effbe2151): always derived from the set of
+		// (DescriptorServer.ts:275-284 at 2fc8945be): always derived from the set of
 		// mounted behaviors, never hardcoded. The provider closure is
 		// the go-fabric equivalent — set after endpoint composition
 		// is complete so the list cannot drift from the actual mounted
@@ -281,28 +301,35 @@ func (d *Descriptor) def() *specserver.Elements {
 // EnableTagList selects the TagList feature and sets the initial TagList —
 // matter.js DescriptorServer.with("TagList") with a tagList state. FeatureMap
 // then carries TAGLIST and TagList is served. Without it neither is, which
-// is the default ([Descriptor.MatterRead], TagList).
-func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) {
+// is the default ([Descriptor.MatterRead], TagList). It fails with
+// [ErrTagWithoutLabel], the feature unchanged, for tags [CheckTagList] refuses.
+func (d *Descriptor) EnableTagList(tags ...descdef.Semtag) error {
+	if err := CheckTagList(tags); err != nil {
+		return err
+	}
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.tagListOn = true
 	d.tagList = cloneTags(tags)
+	return nil
 }
 
 // AddTags adds semantic tags to TagList. Manufacturer code, namespace and tag
 // identify one, so each is listed once: given again, it only brings its label,
 // and that only when the label is neither null nor missing. It fails with [ErrTagListNotEnabled] without the
-// TagList feature. Mirrors matter.js DescriptorServer.ts addTags (:122-147).
+// TagList feature and with [ErrTagWithoutLabel], no tag added, when the list
+// would hold a manufacturer's tag without a label. Mirrors matter.js DescriptorServer.ts addTags (:122-147).
 func (d *Descriptor) AddTags(tags ...descdef.Semtag) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	if !d.tagListOn {
 		return ErrTagListNotEnabled
 	}
+	list := cloneTags(d.tagList)
 next:
 	for _, t := range tags {
-		for i := range d.tagList {
-			listed := &d.tagList[i]
+		for i := range list {
+			listed := &list[i]
 			if listed.MfgCode == t.MfgCode && listed.NamespaceId == t.NamespaceId && listed.Tag == t.Tag {
 				if t.Label != nil && !t.Label.Null && (listed.Label == nil || listed.Label.Null || listed.Label.Value != t.Label.Value) {
 					listed.Label = &spec.Nullable[string]{Value: t.Label.Value}
@@ -310,8 +337,12 @@ next:
 				continue next
 			}
 		}
-		d.tagList = append(d.tagList, cloneTags([]descdef.Semtag{t})...)
+		list = append(list, cloneTags([]descdef.Semtag{t})...)
 	}
+	if err := CheckTagList(list); err != nil {
+		return err
+	}
+	d.tagList = list
 	return nil
 }
 
@@ -410,7 +441,7 @@ func (d *Descriptor) setPartsListProvider(p func() []datatype.EndpointNumber) {
 // cannot drift from it.
 //
 // Mirrors matter.js DescriptorServer.#serverList
-// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at effbe2151):
+// (packages/node/src/behaviors/descriptor/DescriptorServer.ts:275-284 at 2fc8945be):
 // always derived from `endpoint.behaviors.supported`, never hardcoded.
 //
 // Pass nil to revert to the static list (only used by unit tests that

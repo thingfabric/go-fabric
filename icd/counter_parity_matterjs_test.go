@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/icd/IcdCounterTest.ts at
-// effbe2151: the boot bump, the change callback and the wrap at 2^32. The
+// 2fc8945be: the boot bump, the change callback and the wrap at 2^32. The
 // refused advance has no subject: a uint32 is an integer from 0 to
 // 0xffffffff.
 package icd_test

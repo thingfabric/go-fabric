@@ -36,7 +36,7 @@ import (
 // explicit SuppressResponse, TimedRequest, and MoreChunkedMessages
 // flags for exercising the two chunked-write InvalidAction rules
 // (Matter §10.7.6; matter.js InteractionServer.ts:415-420 and
-// :424-429 at effbe2151). Tag layout mirrors the production decoder
+// :424-429 at 2fc8945be). Tag layout mirrors the production decoder
 // (im.UnmarshalWriteRequestTLV's tagWriteReq{SuppressResponse,
 // TimedRequest,WriteRequests,MoreChunked}). Each path in writes gets
 // a bool payload so the production attributeValueReader decodes it
@@ -107,7 +107,7 @@ func decodeWriteChunkedStatusResponse(t *testing.T, got []byte) contract.Status 
 }
 
 // TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently mirrors
-// matter.js InteractionServer.ts:415-420 at effbe2151: a WriteRequest that sets both
+// matter.js InteractionServer.ts:415-420 at 2fc8945be: a WriteRequest that sets both
 // MoreChunkedMessages and SuppressResponse is rejected with InvalidAction
 // before any timed-interaction handling or dispatch, and that error status
 // is suppressed like every other one of a SuppressResponse request
@@ -146,7 +146,7 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 }
 
 // TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsumesWindow
-// mirrors matter.js InteractionServer.ts:424-429 at effbe2151 (Core §10.7.6.2
+// mirrors matter.js InteractionServer.ts:424-429 at 2fc8945be (Core §10.7.6.2
 // rules out chunking for a write inside a timed interaction): a WriteRequest inside a valid timed window that also
 // sets MoreChunkedMessages must be rejected with
 // StatusResponse(InvalidAction) after the timed gate passes. The
@@ -185,7 +185,7 @@ func TestDispatchWriteRequest_TimedWithMoreChunked_RejectsInvalidActionAndConsum
 // is the positive control: an untimed WriteRequest with
 // MoreChunkedMessages set but SuppressResponse clear is a legal chunk
 // of a multi-chunk write and must dispatch normally, answered by its
-// own WriteResponse. Mirrors matter.js InteractionServer.ts:573-594 at effbe2151,
+// own WriteResponse. Mirrors matter.js InteractionServer.ts:573-594 at 2fc8945be,
 // which sends a per-chunk WriteResponse and then reads the next
 // chunk.
 func TestDispatchWriteRequest_ChunkedUntimedNotSuppressed_DispatchesAndRepliesWriteResponse(t *testing.T) {

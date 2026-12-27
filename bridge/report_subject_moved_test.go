@@ -92,7 +92,7 @@ func reportedAttributes(b *Bridge, sub *subscription.Subscription) int {
 // session it goes out on at that moment, tags included, not by a copy taken at
 // the Subscribe. matter.js reads an update as the actor of the exchange it opens
 // on the subscription's session
-// (packages/node/src/node/server/ServerSubscription.ts:890-895 at effbe2151).
+// (packages/node/src/node/server/ServerSubscription.ts:890-895 at 2fc8945be).
 // What the session's id names has to be the subscriber still, or the
 // subscription ends.
 func TestAReportReadsAsItsSessionsSubject(t *testing.T) {
@@ -148,7 +148,7 @@ func TestAPASESubscriptionKeepsItsSubject(t *testing.T) {
 // TestSupersessionOntoOtherCATsMovesNothing: a superseding session takes the
 // former one's subscriptions only with the same CASE Authenticated Tags, as a
 // set. Ports the rule of matter.js supersedes and hasEqualCats
-// (packages/protocol/src/session/SessionManager.ts:1242-1250 at effbe2151) for
+// (packages/protocol/src/session/SessionManager.ts:1250-1258 at 2fc8945be) for
 // the bridge's own check.
 func TestSupersessionOntoOtherCATsMovesNothing(t *testing.T) {
 	t.Parallel()

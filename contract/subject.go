@@ -27,7 +27,7 @@ type GroupSubject struct {
 //
 // Its members are matter.js's RemoteActorSession
 // (packages/protocol/src/action/server/AccessControl.ts:162-201 at
-// effbe2151: the fabric AccessControl.ts:173, the subject AccessControl.ts:179, fabricFiltered AccessControl.ts:184, timed
+// 2fc8945be: the fabric AccessControl.ts:173, the subject AccessControl.ts:179, fabricFiltered AccessControl.ts:184, timed
 // AccessControl.ts:189, largeMessage AccessControl.ts:200) and connectedhomeip's SubjectDescriptor
 // (src/access/SubjectDescriptor.h:30-49 at 043d5633: fabricIndex SubjectDescriptor.h:33,
 // authMode SubjectDescriptor.h:36, subject SubjectDescriptor.h:41, cats SubjectDescriptor.h:44); a group's subject is matter.js's
@@ -57,7 +57,8 @@ type Subject struct {
 	// not this node's to answer.
 	LocalNodeID datatype.NodeID
 	// FabricFiltered is the request's FabricFiltered flag: a fabric-scoped
-	// list is read down to Fabric's entries.
+	// list is read down to Fabric's entries, and an event of another fabric is
+	// left out ([FabricEvent]).
 	FabricFiltered bool
 	// Timed reports that the request runs inside a valid timed interaction:
 	// a TimedRequest preceded it on the exchange and its window has not

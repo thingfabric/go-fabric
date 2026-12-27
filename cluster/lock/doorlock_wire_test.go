@@ -12,7 +12,7 @@ import (
 )
 
 // TestRequestValidationOverTheWire holds the bridge's DoorLock request
-// decoding to matter.js DoorLockServer.ts:1491-1526 at effbe2151: a
+// decoding to matter.js DoorLockServer.ts:1491-1526 at 2fc8945be: a
 // request the schema refuses answers INVALID_COMMAND for the commands
 // matter.js remaps (connectedhomeip's TC-DRLK-2.7 step 5 and TC-DRLK-2.8
 // step 6c), and the Get…Schedule commands answer an index out of range in

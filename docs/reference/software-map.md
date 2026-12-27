@@ -40,9 +40,9 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | PASE responder (device side) | `bridge` | `NewPaseAdapter`, `bridge/pase_provider.go` | `PaseServer` (`packages/protocol/src/session/pase/PaseServer.ts:37`) |
 | PASE initiator (controller) | `client/handshake` | `PASE` | `PaseClient` (`packages/protocol/src/session/pase/PaseClient.ts:43`) |
 | CASE: the Sigma handshake | `secure/sigma` | `Responder`, `Initiator`, `Sigma2Resume` | `CaseServer` (`packages/protocol/src/session/case/CaseServer.ts:50`), `CaseClient` (`packages/protocol/src/session/case/CaseClient.ts:47`), `TlvCaseSigma2Resume` (`packages/protocol/src/session/case/CaseMessages.ts:51`) |
-| CASE sessions | `secure/operational` | `Manager` | `SessionManager` (`packages/protocol/src/session/SessionManager.ts:255`), `SessionManager.getNextAvailableSessionId` (`packages/protocol/src/session/SessionManager.ts:627`) |
+| CASE sessions | `secure/operational` | `Manager` | `SessionManager` (`packages/protocol/src/session/SessionManager.ts:263`), `SessionManager.getNextAvailableSessionId` (`packages/protocol/src/session/SessionManager.ts:635`) |
 | CASE initiator (controller) | `client/handshake` | `CASE`, `CASEServer` | `CaseClient` (`packages/protocol/src/session/case/CaseClient.ts:47`), `CaseServer` (`packages/protocol/src/session/case/CaseServer.ts:50`) |
-| Secure channel (session encryption) | `secure/channel` | `Session` | `NodeSession` (`packages/protocol/src/session/NodeSession.ts:50`), `SecureSession` (`packages/protocol/src/session/SecureSession.ts:20`) |
+| Secure channel (session encryption) | `secure/channel` | `Session` | `NodeSession` (`packages/protocol/src/session/NodeSession.ts:57`), `SecureSession` (`packages/protocol/src/session/SecureSession.ts:20`) |
 | MRP | `transport/mrp` | `AckTracker`, `BackoffDuration`, `Window` | `MRP` (`packages/protocol/src/protocol/MRP.ts:11`), `MessageExchange` (`packages/protocol/src/protocol/MessageExchange.ts:217`), `MessageReceptionState` (`packages/protocol/src/protocol/MessageReceptionState.ts:18`) |
 | Exchanges and MRP (controller) | `client/exchange` | `Manager` | `ExchangeManager` (`packages/protocol/src/protocol/ExchangeManager.ts:90`), `MessageExchange` (`packages/protocol/src/protocol/MessageExchange.ts:217`) |
 | UDP transport | `transport/udp` | `Listener` | `UdpTransport` (`packages/general/src/net/udp/UdpTransport.ts:15`), `UdpSocket` (`packages/general/src/net/udp/UdpSocket.ts:61`), `NodeJsUdpSocket` (`packages/nodejs/src/net/NodeJsUdpSocket.ts:85`) |
@@ -56,11 +56,11 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | OTA provider (controller's update manager) | `controller/softwareupdate` | `Images`, `UpdateEvent` | `SoftwareUpdateManager` (`packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:239`), `OtaAnnouncements` (`packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:22`), `DclOtaUpdateService` (`packages/protocol/src/dcl/DclOtaUpdateService.ts:85`) |
 | OTA requestor | `cluster/core` | `OTASoftwareUpdateRequestor`, `NewOTASoftwareUpdateRequestor` | `OtaSoftwareUpdateRequestorServer` (`packages/node/src/behaviors/ota-software-update-requestor/OtaSoftwareUpdateRequestorServer.ts:167`) |
 | OTA image transfer (BDX) | `bdx` | `Messenger` | `BdxMessenger` (`packages/protocol/src/bdx/BdxMessenger.ts:41`), `BdxSession` (`packages/protocol/src/bdx/BdxSession.ts:35`), `BdxProtocol` (`packages/protocol/src/bdx/BdxProtocol.ts:48`) |
-| BLE (device side): the host port | `contract` | `GATTPeripheral`, `BLEConnection` | `BlePeripheralInterface` (`packages/protocol/src/ble/Ble.ts:31`), `Ble` (`packages/protocol/src/ble/Ble.ts:25`), `BleChannel` (`packages/protocol/src/ble/Ble.ts:36`) |
-| BLE (device side): serving the GATT service | `bridge` | `Bridge.StartBLE`, `bridge/ble.go` | `BlenoBleServer` (`packages/nodejs-ble/src/BlenoBleServer.ts:147`), `BlenoPeripheralInterface` (`packages/nodejs-ble/src/BlenoPeripheralInterface.ts:11`), `BleAdvertiser` (`packages/protocol/src/advertisement/ble/BleAdvertiser.ts:17`) |
+| BLE (device side): the host port | `contract` | `GATTPeripheral`, `BLEConnection` | `BlePeripheralInterface` (`packages/protocol/src/ble/Ble.ts:39`), `Ble` (`packages/protocol/src/ble/Ble.ts:33`), `BleChannel` (`packages/protocol/src/ble/Ble.ts:44`) |
+| BLE (device side): serving the GATT service | `bridge` | `Bridge.StartBLE`, `bridge/ble.go` | `BlenoBleServer` (`packages/nodejs-ble/src/BlenoBleServer.ts:147`), `BlenoPeripheralInterface` (`packages/nodejs-ble/src/BlenoPeripheralInterface.ts:18`), `BleAdvertiser` (`packages/protocol/src/advertisement/ble/BleAdvertiser.ts:17`) |
 | BLE transport protocol (BTP) | `transport/btp` | `Accept`, `Conn` | `BtpSessionHandler` (`packages/protocol/src/ble/BtpSessionHandler.ts:31`), `BtpCodec` (`packages/protocol/src/codec/BtpCodec.ts:71`) |
 | BLE (commissioner) | `controller/ble` | `Scanner`, `Central`, `Transport` | `BleScanner` (`packages/protocol/src/common/BleScanner.ts:124`), `NobleBleCentralInterface` (`packages/nodejs-ble/src/NobleBleChannel.ts:91`), `NobleBleChannel` (`packages/nodejs-ble/src/NobleBleChannel.ts:672`) |
-| Groups: keys and group messaging | `groups` | `Manager`, `OperationalKey` | `Groups` (`packages/protocol/src/groups/Groups.ts:19`), `KeySets` (`packages/protocol/src/groups/KeySets.ts:13`), `GroupSession` (`packages/protocol/src/session/GroupSession.ts:107`) |
+| Groups: keys and group messaging | `groups` | `Manager`, `OperationalKey` | `Groups` (`packages/protocol/src/groups/Groups.ts:19`), `KeySets` (`packages/protocol/src/groups/KeySets.ts:13`), `GroupSession` (`packages/protocol/src/session/GroupSession.ts:114`) |
 | Groups: the cluster servers | `cluster/core` | `Groups`, `GroupKeyManagement`, `Groupcast` | `GroupsServer` (`packages/node/src/behaviors/groups/GroupsServer.ts:58`), `GroupKeyManagementServer` (`packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:211`), `GroupcastServer` (`packages/node/src/behaviors/groupcast/GroupcastServer.ts:156`) |
 | DNS-SD (device side) | `mdns` | `Responder`, `Advertiser` | `MdnsServer` (`packages/protocol/src/mdns/MdnsServer.ts:51`), `MdnsAdvertiser` (`packages/protocol/src/advertisement/mdns/MdnsAdvertiser.ts:32`) |
 | DNS-SD (controller) | `client/discovery` | `Discovery` | `DnssdNames` (`packages/general/src/net/dns-sd/DnssdNames.ts:34`), `DnssdSolicitor` (`packages/general/src/net/dns-sd/DnssdSolicitor.ts:24`), `CommissionableMdnsScanner` (`packages/protocol/src/mdns/CommissionableMdnsScanner.ts:76`) |
@@ -75,7 +75,7 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Diagnostics (node facade) | `node` | `Node.DiagnoseCommand`, `Node.DiagnosticReports` | none at pin (searched as for the report) |
 | Controller role | `controller` | `New`, `Controller.Pair`, `Controller.SoftwareUpdates` | `ControllerBehavior` (`packages/node/src/behavior/system/controller/ControllerBehavior.ts:50`), `ClientNode` (`packages/node/src/node/ClientNode.ts:59`), `Peers` (`packages/node/src/node/client/Peers.ts:99`) |
 | Links: a Binding and its grant (controller) | `controller/link` | `PlanLinks`, `Evaluate`, `Operator.Apply` | none at pin (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` for code writing Binding and ACL together found none) |
-| Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:237`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
+| Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:242`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
 | Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
 | Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | `ServerNetworkRuntime` (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:68`) |
 | Endpoint assembly | `endpoint` | `Assembler` | `AggregatorEndpointDefinition` (`packages/node/src/endpoints/aggregator.ts:122`), `BridgedNodeEndpointDefinition` (`packages/node/src/endpoints/bridged-node.ts:134`), `Endpoint` (`packages/node/src/endpoint/Endpoint.ts:65`) |
@@ -103,11 +103,11 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (67)"]
+  L8["support (68)"]
   L7["facade (3)"]
-  L6["roles (25)"]
+  L6["roles (26)"]
   L5["endpoints (6)"]
-  L4["servers (35)"]
+  L4["servers (36)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -115,8 +115,8 @@ flowchart TD
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
-  L8 -->|10| L4
-  L8 -->|186| L3
+  L8 -->|12| L4
+  L8 -->|187| L3
   L8 -->|15| L2
   L8 -->|17| L1
   L8 -->|38| L0
@@ -129,28 +129,28 @@ flowchart TD
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|273| L3
+  L6 -->|274| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|85| L0
+  L6 -->|86| L0
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|291| L3
+  L4 -->|292| L3
   L4 -->|14| L2
-  L4 -->|129| L0
+  L4 -->|131| L0
   L3 -->|25| L2
   L3 -->|13| L1
   L3 -->|478| L0
   L2 -->|5| L1
-  L2 -->|37| L0
+  L2 -->|38| L0
   L1 -->|13| L0
 ```
 
 ### support
 
-67 packages.
+68 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -190,6 +190,7 @@ flowchart TD
 | `script/closecheck` | Package closecheck guards the part of ADR 0026 principle 5 a syntax tree can see beyond script/quiescecheck: a type that starts goroutines and has a Close takes a context in it, so its owner bounds the wait for that work (ADR 0036 decision 4). |
 | `script/clustergen` | Command clustergen generates cluster definitions from the resolved layer of parity/schema.json (the matter.js model extract): one package per cluster under cluster/spec/, holding the cluster's ids, typed enums, bitmaps and structs with their TLV codecs, the command and event payloads, the spec.Cluster definition the cluster/spec runtime works from, and a generated test that holds the definition against the snapshot and round-trips every codec. |
 | `script/coverfloor` | Package main implements the per-package statement-coverage floor for go-fabric. |
+| `script/customsnapshot` | Command customsnapshot writes parity/custom.json, the snapshot of the cluster definitions the module ships for clusters outside the Matter model (cluster/custom), and schema/custom\_provenance\_gen.go with its digest. |
 | `script/dclsnapshot` | Command dclsnapshot refreshes controller/dcl/snapshot/data from the CSA Distributed Compliance Ledger: \`make update-dcl-snapshot\`. |
 | `script/devicegen` | Command devicegen generates the device layer's device types from the resolved layer of parity/schema.json (the matter.js model extract): one file per device type in scope under device/, holding the type's id and revision, its \[device.Type\] with the cluster requirements matter.js's generator derives, a constructor and the typed accessors of its default servers — plus device/types\_gen.go, the registry of every generated type, device/types\_gen\_test.go, which calls every constructor and accessor, device/doc\_gen.go, the package doc with the lists of typed cluster packages and device types, docs/reference/device-types.md, the requirement tables of every type (docs.go). |
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
@@ -219,7 +220,7 @@ flowchart TD
 | `store/storetest` | Package storetest is the contract test of the persistence port \[store.Port\]. |
 | `surface/surfacetest` | Package surfacetest has the policies the tests of a surface policy chain use: one that removes, one that refuses and one that keeps the elements it matches. |
 | `thread/otbr` | Package otbr reaches an OpenThread Border Router (ot-br-posix) over its REST API and adapts it to the Thread Border Router port of the cluster servers (cluster/threadbr BorderRouter, ADR 0027 decision 4). |
-| `thread/otbr/otbrtest` | Package otbrtest is an OpenThread Border Router's REST surface in process, for the tests of thread/otbr and of the Thread Border Router servers on it: an httptest server that answers the endpoints thread/otbr reads and writes, after the recorded responses of matter.js packages/thread-br-client/test/fixtures/otbr-rest/ at effbe2151 (fixtures.go) and the routing mock of OtbrRestClientTest.ts (MockOtbrServer, :51-94), with the behaviour of an ot-br-posix agent the writes need: a Thread interface that attaches after an enable, a 409 for a dataset replaced or deleted while it is up. |
+| `thread/otbr/otbrtest` | Package otbrtest is an OpenThread Border Router's REST surface in process, for the tests of thread/otbr and of the Thread Border Router servers on it: an httptest server that answers the endpoints thread/otbr reads and writes, after the recorded responses of matter.js packages/thread-br-client/test/fixtures/otbr-rest/ at 2fc8945be (fixtures.go) and the routing mock of OtbrRestClientTest.ts (MockOtbrServer, :51-94), with the behaviour of an ot-br-posix agent the writes need: a Thread interface that attaches after an enable, a 409 for a dataset replaced or deleted while it is up. |
 | `wifi/wpasupplicant` (module `wifi/wpasupplicant`) | Package wpasupplicant is a node's Wi-Fi driver on Linux: a contract.WiFiDriver (\[Driver\]) over wpa\_supplicant's D-Bus interface (fi.w1.wpa\_supplicant1 on the system bus), without cgo. |
 
 ### facade
@@ -234,7 +235,7 @@ flowchart TD
 
 ### roles
 
-25 packages.
+26 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -255,7 +256,7 @@ flowchart TD
 | `controller/internal/updates` | Package updates is the controller's software-update manager: the consents, the update queue, the announcements and the OTA provider's update attempts. |
 | `controller/internal/updateseam` | Package updateseam carries the one-way seam through which the update manager, controller/internal/updates, reaches the unexported helpers of the value package it serves, controller/softwareupdate: the period of a check policy, the check of a policy, and the stored images applicable to a node. |
 | `controller/link` | Package link is the controller's link operation: a unicast Binding on a source endpoint together with the Operate grant on the target node that lets the bound client reach it, planned, checked and removed as one operation (go-fabric#834). |
-| `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at effbe2151) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
+| `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at 2fc8945be) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
 | `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 0bd06f22 (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
@@ -263,6 +264,7 @@ flowchart TD
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
 | `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
 | `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports. |
+| `internal/revocation` | Package revocation holds what a host itself knows to be revoked, beside the ledger: the revocation set connectedhomeip's generate\_revocation\_set.py writes (ParseSet), the entries installed from it (Installed) and the match of a certificate against an entry (Entry, SameName), which the entries of a CRL share. |
 
 ### endpoints
 
@@ -279,7 +281,7 @@ flowchart TD
 
 ### servers
 
-35 packages.
+36 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -292,13 +294,14 @@ flowchart TD
 | `cluster/closure` | Package closure contains the Matter ClosureControl cluster server (0x0104) for the Positioning + Ventilation feature profile. |
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
+| `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes of data types no standard cluster has. |
 | `cluster/energy` | Package energy holds the servers of the Matter energy-management clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for the WaterHeater device type, and EnergyPreference (0x009B), optional on the Thermostat device type. |
 | `cluster/fan` | Package fan contains the Matter FanControl cluster server (0x0202), the mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D) and ExtractorHood (0x007A) device types. |
 | `cluster/filter` | Package filter contains one server for the Matter ResourceMonitoring cluster family, instantiated for the two derivations the AirPurifier and ExtractorHood device types offer: HepaFilterMonitoring (0x0071) and ActivatedCarbonFilterMonitoring (0x0072). |
 | `cluster/jointfabric` | Package jointfabric serves the two clusters of a Joint Fabric administrator (device type 0x0130): JointFabricDatastore (0x0752), the fabric's registry of nodes, administrators, groups, key sets, endpoints, bindings and ACLs that the administrator keeps in step with the nodes, and JointFabricAdministrator (0x0753), the administrator's joint commissioning window, its ICAC and its trust verification of a commissioner that announces itself (the JCMCommissionee). |
 | `cluster/levelcontrol` | Package levelcontrol contains the Matter LevelControl cluster server (0x0008) — the cluster Matter offers for a characteristic that moves along a continuous scale, as against the labelled choices of ModeSelect. |
 | `cluster/light` | Package light provides standalone Matter cluster-server implementations for light device types (OnOffLight, DimmableLight, ColorTemperatureLight, ExtendedColorLight). |
-| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101), with the behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at effbe2151). |
+| `cluster/lock` | Package lock contains the DoorLock cluster server (0x0101), with the behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/ door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at 2fc8945be). |
 | `cluster/measurement` | Package measurement contains generic, Source-driven cluster server implementations for the read-only Matter measurement clusters (Temperature, Humidity, Illuminance, Pressure, Flow, BooleanState, OccupancySensing, AirQuality). |
 | `cluster/media` | Package media holds the servers of the media and content clusters (ADR 0022): MediaPlayback, KeypadInput, ContentLauncher, ApplicationLauncher, ApplicationBasic, AccountLogin, AudioOutput, Channel, TargetNavigator, MediaInput, LowPower, WakeOnLan, ContentControl and ContentAppObserver. |
 | `cluster/modebase` | Package modebase contains one server for the Matter ModeBase cluster family, instantiated for the derivations the appliance device types use: LaundryWasherMode (0x0051, LaundryWasher and LaundryDryer), RvcRunMode (0x0054, mandatory on RoboticVacuumCleaner), RvcCleanMode (0x0055), DishwasherMode (0x0059), OvenMode, MicrowaveOvenMode, RefrigeratorAndTemperatureControlledCabinetMode, EnergyEvseMode, WaterHeaterMode and DeviceEnergyManagementMode (ids from their generated definitions). |
@@ -309,13 +312,13 @@ flowchart TD
 | `cluster/pump` | Package pump contains the Matter PumpConfigurationAndControl cluster server (0x0200), the cluster the Pump device type (0x0303) mandates next to OnOff. |
 | `cluster/sensing` | Package sensing contains the server of the AmbientContextSensing cluster (0x0431): a sensor that reports detected human activity, identified objects and sounds, an object count against a threshold, and predicted activity. |
 | `cluster/servicearea` | Package servicearea contains the Matter ServiceArea cluster server (0x0150): the areas a robotic vacuum cleaner (or any device that serves areas) knows, the maps they lie on, which of them a controller selected, where the device is now and how far it got. |
-| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B), with the behaviour of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at effbe2151), the server that derives every Switch event from one stream of switch positions. |
+| `cluster/switch` | Package switchserver is the Matter Switch cluster server (0x003B), with the behaviour of matter.js SwitchBaseServer (packages/node/src/behaviors/switch/SwitchServer.ts at 2fc8945be), the server that derives every Switch event from one stream of switch positions. |
 | `cluster/thermo` | Package thermo provides the Matter Thermostat cluster server (0x0201). |
 | `cluster/threadbr` | Package threadbr holds the servers of a Thread Border Router endpoint (device type 0x0091, ADR 0027): ThreadBorderRouterManagement (0x0452) and ThreadNetworkDiagnostics (0x0035), both over one \[tbrm.BorderRouter\] — the existing OpenThread Border Router the host manages, which thread/otbr reaches over its REST API. |
 | `cluster/tls` | Package tls holds the kit's servers of the two TLS clusters a camera's push transport depends on: TlsCertificateManagement (\[CertificateManagement\]) keeps the root certificates and the client certificates of every fabric, TlsClientManagement (\[ClientManagement\]) the TLS endpoints they provision. |
-| `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts at effbe2151): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
+| `cluster/transition` | Package transition is the module's port of matter.js's attribute transition engine (packages/node/src/behavior/Transitions.ts at 2fc8945be): it moves one or more numeric attributes of one cluster instance towards a target over time, in steps, and computes the RemainingTime the LevelControl and ColorControl clusters report while it does. |
 | `cluster/valve` | Package valve contains the Matter ValveConfigurationAndControl cluster server (0x0081): a valve that opens and closes, with the Level (LVL) and TimeSync (TS) features where the host selects them. |
-| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at effbe2151); a release node always reports the release the module implements. |
+| `internal/coreseam` | Package coreseam carries the one-way seams through which the module's tests reach what a cluster/core server does without a public knob: the SpecificationVersion a BasicInformation server reports — a test stands in for a node of an older release with it, as matter.js's IcdClientTest sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at 2fc8945be); a release node always reports the release the module implements. |
 | `internal/facadeseam` | Package facadeseam carries the one-way seam through which the node facade reaches into the root servers and the bridge where no public method serves it: it lets the node deliver the owed fabric events OperationalCredentials' run-time rollback lands (\[SetOwedFabricEvent\]), tells the node of a fabric that stays after it was told to be leaving (\[SetFabricStays\]) and tells the bridge that the node drops a removed fabric's state (\[OwnFabricState\]). |
 | `internal/onoffseam` | Package onoffseam joins a level command that also switches the device to one call of the host. |
 
@@ -328,147 +331,147 @@ flowchart TD
 | `client/discovery` | Package discovery is the controller's DNS-SD browser: it finds commissionable nodes on the network and follows the operational instance of a commissioned one (ADR 0020, stage 1). |
 | `client/exchange` | Package exchange is the controller's message layer: the sessions and the exchanges of the initiator role over one UDP socket, with the Message Reliability Protocol (MRP) on every exchange. |
 | `client/handshake` | Package handshake is the controller's side of session establishment: \[PASE\], the client of the passcode-authenticated handshake a commissioner opens to a node in its commissioning window, and \[CASE\], the client of the certificate-authenticated handshake a controller opens to a node on its fabric, with session resumption. |
-| `client/interaction` | Package interaction is the controller's Interaction Model client (ADR 0020, stages 2 and 3), with the behaviour of matter.js packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts, subscription/) and the client half of interaction/InteractionMessenger.ts at effbe2151: Invoke (one command), Read with events and filters, Write, Subscribe with the registry of subscriptions and their liveness, the handler of the reports a peer pushes, and sustained subscriptions. |
+| `client/interaction` | Package interaction is the controller's Interaction Model client (ADR 0020, stages 2 and 3), with the behaviour of matter.js packages/protocol/src/action/client/ (ClientInteraction.ts, InputChunk.ts, subscription/) and the client half of interaction/InteractionMessenger.ts at 2fc8945be: Invoke (one command), Read with events and filters, Write, Subscribe with the registry of subscriptions and their liveness, the handler of the reports a peer pushes, and sustained subscriptions. |
 | `client/jcm` | Package jcm is the trust verification of Joint Commissioning (JCM), as far as both of its roles need it. |
 | `client/peer` | Package peer is the controller's view of the nodes on its fabrics: a \[Set\] of \[Peer\]s, each with its \[Descriptor\], its sessions, the connection process that establishes a CASE session when none is live, and the address monitor that follows the node's operational address (ADR 0020, stage 1). |
 | `cluster` | Package cluster contains Matter cluster server implementations that the bridge attaches to assembled endpoints. |
 | `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance (package schema's), the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
-| `cluster/spec/accesscontrol` | Package accesscontrol is the generated definition of the Matter AccessControl cluster (0x001F, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/actions` | Package actions is the generated definition of the Matter Actions cluster (0x0025, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/activatedcarbonfiltermonitoring` | Package activatedcarbonfiltermonitoring is the generated definition of the Matter ActivatedCarbonFilterMonitoring cluster (0x0072, revision 1, derived from ResourceMonitoring), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/administratorcommissioning` | Package administratorcommissioning is the generated definition of the Matter AdministratorCommissioning cluster (0x003C, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/airquality` | Package airquality is the generated definition of the Matter AirQuality cluster (0x005B, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ambientcontextsensing` | Package ambientcontextsensing is the generated definition of the Matter AmbientContextSensing cluster (0x0431, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/applicationbasic` | Package applicationbasic is the generated definition of the Matter ApplicationBasic cluster (0x050D, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/applicationlauncher` | Package applicationlauncher is the generated definition of the Matter ApplicationLauncher cluster (0x050C, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/audiooutput` | Package audiooutput is the generated definition of the Matter AudioOutput cluster (0x050B, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/basicinformation` | Package basicinformation is the generated definition of the Matter BasicInformation cluster (0x0028, revision 6), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/binding` | Package binding is the generated definition of the Matter Binding cluster (0x001E, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/booleanstate` | Package booleanstate is the generated definition of the Matter BooleanState cluster (0x0045, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/booleanstateconfiguration` | Package booleanstateconfiguration is the generated definition of the Matter BooleanStateConfiguration cluster (0x0080, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/bridgeddevicebasicinformation` | Package bridgeddevicebasicinformation is the generated definition of the Matter BridgedDeviceBasicInformation cluster (0x0039, revision 6, derived from BasicInformation), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/cameraavsettingsuserlevelmanagement` | Package cameraavsettingsuserlevelmanagement is the generated definition of the Matter CameraAvSettingsUserLevelManagement cluster (0x0552, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/cameraavstreammanagement` | Package cameraavstreammanagement is the generated definition of the Matter CameraAvStreamManagement cluster (0x0551, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/carbondioxideconcentrationmeasurement` | Package carbondioxideconcentrationmeasurement is the generated definition of the Matter CarbonDioxideConcentrationMeasurement cluster (0x040D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/carbonmonoxideconcentrationmeasurement` | Package carbonmonoxideconcentrationmeasurement is the generated definition of the Matter CarbonMonoxideConcentrationMeasurement cluster (0x040C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/channel` | Package channel is the generated definition of the Matter Channel cluster (0x0504, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/chime` | Package chime is the generated definition of the Matter Chime cluster (0x0556, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/closurecontrol` | Package closurecontrol is the generated definition of the Matter ClosureControl cluster (0x0104, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/closuredimension` | Package closuredimension is the generated definition of the Matter ClosureDimension cluster (0x0105, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/colorcontrol` | Package colorcontrol is the generated definition of the Matter ColorControl cluster (0x0300, revision 9), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/commissionercontrol` | Package commissionercontrol is the generated definition of the Matter CommissionerControl cluster (0x0751, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/commoditymetering` | Package commoditymetering is the generated definition of the Matter CommodityMetering cluster (0x0B07, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/commodityprice` | Package commodityprice is the generated definition of the Matter CommodityPrice cluster (0x0095, revision 4), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/commoditytariff` | Package commoditytariff is the generated definition of the Matter CommodityTariff cluster (0x0700, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/contentappobserver` | Package contentappobserver is the generated definition of the Matter ContentAppObserver cluster (0x0510, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/contentcontrol` | Package contentcontrol is the generated definition of the Matter ContentControl cluster (0x050F, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/contentlauncher` | Package contentlauncher is the generated definition of the Matter ContentLauncher cluster (0x050A, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/descriptor` | Package descriptor is the generated definition of the Matter Descriptor cluster (0x001D, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/deviceenergymanagement` | Package deviceenergymanagement is the generated definition of the Matter DeviceEnergyManagement cluster (0x0098, revision 4), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/deviceenergymanagementmode` | Package deviceenergymanagementmode is the generated definition of the Matter DeviceEnergyManagementMode cluster (0x009F, revision 2, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/diagnosticlogs` | Package diagnosticlogs is the generated definition of the Matter DiagnosticLogs cluster (0x0032, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/dishwasheralarm` | Package dishwasheralarm is the generated definition of the Matter DishwasherAlarm cluster (0x005D, revision 1, derived from AlarmBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/dishwashermode` | Package dishwashermode is the generated definition of the Matter DishwasherMode cluster (0x0059, revision 3, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/doorlock` | Package doorlock is the generated definition of the Matter DoorLock cluster (0x0101, revision 10), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ecosysteminformation` | Package ecosysteminformation is the generated definition of the Matter EcosystemInformation cluster (0x0750, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/electricalenergymeasurement` | Package electricalenergymeasurement is the generated definition of the Matter ElectricalEnergyMeasurement cluster (0x0091, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/electricalgridconditions` | Package electricalgridconditions is the generated definition of the Matter ElectricalGridConditions cluster (0x00A0, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/electricalpowermeasurement` | Package electricalpowermeasurement is the generated definition of the Matter ElectricalPowerMeasurement cluster (0x0090, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/energyevse` | Package energyevse is the generated definition of the Matter EnergyEvse cluster (0x0099, revision 4), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/energyevsemode` | Package energyevsemode is the generated definition of the Matter EnergyEvseMode cluster (0x009D, revision 2, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/energypreference` | Package energypreference is the generated definition of the Matter EnergyPreference cluster (0x009B, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ethernetnetworkdiagnostics` | Package ethernetnetworkdiagnostics is the generated definition of the Matter EthernetNetworkDiagnostics cluster (0x0037, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/fancontrol` | Package fancontrol is the generated definition of the Matter FanControl cluster (0x0202, revision 6), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/fixedlabel` | Package fixedlabel is the generated definition of the Matter FixedLabel cluster (0x0040, revision 1, derived from Label), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/flowmeasurement` | Package flowmeasurement is the generated definition of the Matter FlowMeasurement cluster (0x0404, revision 5), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/formaldehydeconcentrationmeasurement` | Package formaldehydeconcentrationmeasurement is the generated definition of the Matter FormaldehydeConcentrationMeasurement cluster (0x042B, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/generalcommissioning` | Package generalcommissioning is the generated definition of the Matter GeneralCommissioning cluster (0x0030, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/generaldiagnostics` | Package generaldiagnostics is the generated definition of the Matter GeneralDiagnostics cluster (0x0033, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/groupcast` | Package groupcast is the generated definition of the Matter Groupcast cluster (0x0065, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/groupkeymanagement` | Package groupkeymanagement is the generated definition of the Matter GroupKeyManagement cluster (0x003F, revision 4), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/groups` | Package groups is the generated definition of the Matter Groups cluster (0x0004, revision 4), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/hepafiltermonitoring` | Package hepafiltermonitoring is the generated definition of the Matter HepaFilterMonitoring cluster (0x0071, revision 1, derived from ResourceMonitoring), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/icdmanagement` | Package icdmanagement is the generated definition of the Matter IcdManagement cluster (0x0046, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/identify` | Package identify is the generated definition of the Matter Identify cluster (0x0003, revision 6), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/illuminancemeasurement` | Package illuminancemeasurement is the generated definition of the Matter IlluminanceMeasurement cluster (0x0400, revision 5), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/jointfabricadministrator` | Package jointfabricadministrator is the generated definition of the Matter JointFabricAdministrator cluster (0x0753, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/jointfabricdatastore` | Package jointfabricdatastore is the generated definition of the Matter JointFabricDatastore cluster (0x0752, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/keypadinput` | Package keypadinput is the generated definition of the Matter KeypadInput cluster (0x0509, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/laundrydryercontrols` | Package laundrydryercontrols is the generated definition of the Matter LaundryDryerControls cluster (0x004A, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/laundrywashercontrols` | Package laundrywashercontrols is the generated definition of the Matter LaundryWasherControls cluster (0x0053, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/laundrywashermode` | Package laundrywashermode is the generated definition of the Matter LaundryWasherMode cluster (0x0051, revision 3, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/levelcontrol` | Package levelcontrol is the generated definition of the Matter LevelControl cluster (0x0008, revision 7), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/localizationconfiguration` | Package localizationconfiguration is the generated definition of the Matter LocalizationConfiguration cluster (0x002B, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/lowpower` | Package lowpower is the generated definition of the Matter LowPower cluster (0x0508, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/mediainput` | Package mediainput is the generated definition of the Matter MediaInput cluster (0x0507, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/messages` | Package messages is the generated definition of the Matter Messages cluster (0x0097, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/meteridentification` | Package meteridentification is the generated definition of the Matter MeterIdentification cluster (0x0B06, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/microwaveovencontrol` | Package microwaveovencontrol is the generated definition of the Matter MicrowaveOvenControl cluster (0x005F, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/microwaveovenmode` | Package microwaveovenmode is the generated definition of the Matter MicrowaveOvenMode cluster (0x005E, revision 2, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/modeselect` | Package modeselect is the generated definition of the Matter ModeSelect cluster (0x0050, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/networkcommissioning` | Package networkcommissioning is the generated definition of the Matter NetworkCommissioning cluster (0x0031, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/nitrogendioxideconcentrationmeasurement` | Package nitrogendioxideconcentrationmeasurement is the generated definition of the Matter NitrogenDioxideConcentrationMeasurement cluster (0x0413, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/occupancysensing` | Package occupancysensing is the generated definition of the Matter OccupancySensing cluster (0x0406, revision 7), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/onoff` | Package onoff is the generated definition of the Matter OnOff cluster (0x0006, revision 6), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/operationalcredentials` | Package operationalcredentials is the generated definition of the Matter OperationalCredentials cluster (0x003E, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/operationalstate` | Package operationalstate is the generated definition of the Matter OperationalState cluster (0x0060, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/otasoftwareupdateprovider` | Package otasoftwareupdateprovider is the generated definition of the Matter OtaSoftwareUpdateProvider cluster (0x0029, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/otasoftwareupdaterequestor` | Package otasoftwareupdaterequestor is the generated definition of the Matter OtaSoftwareUpdateRequestor cluster (0x002A, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ovencavityoperationalstate` | Package ovencavityoperationalstate is the generated definition of the Matter OvenCavityOperationalState cluster (0x0048, revision 2, derived from OperationalState), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ovenmode` | Package ovenmode is the generated definition of the Matter OvenMode cluster (0x0049, revision 2, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/ozoneconcentrationmeasurement` | Package ozoneconcentrationmeasurement is the generated definition of the Matter OzoneConcentrationMeasurement cluster (0x0415, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pm10concentrationmeasurement` | Package pm10concentrationmeasurement is the generated definition of the Matter Pm10ConcentrationMeasurement cluster (0x042D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pm1concentrationmeasurement` | Package pm1concentrationmeasurement is the generated definition of the Matter Pm1ConcentrationMeasurement cluster (0x042C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pm25concentrationmeasurement` | Package pm25concentrationmeasurement is the generated definition of the Matter Pm25ConcentrationMeasurement cluster (0x042A, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/powersource` | Package powersource is the generated definition of the Matter PowerSource cluster (0x002F, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/powersourceconfiguration` | Package powersourceconfiguration is the generated definition of the Matter PowerSourceConfiguration cluster (0x002E, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/powertopology` | Package powertopology is the generated definition of the Matter PowerTopology cluster (0x009C, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pressuremeasurement` | Package pressuremeasurement is the generated definition of the Matter PressureMeasurement cluster (0x0403, revision 5), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pumpconfigurationandcontrol` | Package pumpconfigurationandcontrol is the generated definition of the Matter PumpConfigurationAndControl cluster (0x0200, revision 5), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/pushavstreamtransport` | Package pushavstreamtransport is the generated definition of the Matter PushAvStreamTransport cluster (0x0555, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/radonconcentrationmeasurement` | Package radonconcentrationmeasurement is the generated definition of the Matter RadonConcentrationMeasurement cluster (0x042F, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/refrigeratoralarm` | Package refrigeratoralarm is the generated definition of the Matter RefrigeratorAlarm cluster (0x0057, revision 1, derived from AlarmBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode` | Package refrigeratorandtemperaturecontrolledcabinetmode is the generated definition of the Matter RefrigeratorAndTemperatureControlledCabinetMode cluster (0x0052, revision 3, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/relativehumiditymeasurement` | Package relativehumiditymeasurement is the generated definition of the Matter RelativeHumidityMeasurement cluster (0x0405, revision 5), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/rvccleanmode` | Package rvccleanmode is the generated definition of the Matter RvcCleanMode cluster (0x0055, revision 5, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/rvcoperationalstate` | Package rvcoperationalstate is the generated definition of the Matter RvcOperationalState cluster (0x0061, revision 3, derived from OperationalState), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/rvcrunmode` | Package rvcrunmode is the generated definition of the Matter RvcRunMode cluster (0x0054, revision 4, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/scenesmanagement` | Package scenesmanagement is the generated definition of the Matter ScenesManagement cluster (0x0062, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/servicearea` | Package servicearea is the generated definition of the Matter ServiceArea cluster (0x0150, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/smokecoalarm` | Package smokecoalarm is the generated definition of the Matter SmokeCoAlarm cluster (0x005C, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/softwarediagnostics` | Package softwarediagnostics is the generated definition of the Matter SoftwareDiagnostics cluster (0x0034, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/soilmeasurement` | Package soilmeasurement is the generated definition of the Matter SoilMeasurement cluster (0x0430, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
+| `cluster/spec/accesscontrol` | Package accesscontrol is the generated definition of the Matter AccessControl cluster (0x001F, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/actions` | Package actions is the generated definition of the Matter Actions cluster (0x0025, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/activatedcarbonfiltermonitoring` | Package activatedcarbonfiltermonitoring is the generated definition of the Matter ActivatedCarbonFilterMonitoring cluster (0x0072, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/administratorcommissioning` | Package administratorcommissioning is the generated definition of the Matter AdministratorCommissioning cluster (0x003C, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/airquality` | Package airquality is the generated definition of the Matter AirQuality cluster (0x005B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ambientcontextsensing` | Package ambientcontextsensing is the generated definition of the Matter AmbientContextSensing cluster (0x0431, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/applicationbasic` | Package applicationbasic is the generated definition of the Matter ApplicationBasic cluster (0x050D, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/applicationlauncher` | Package applicationlauncher is the generated definition of the Matter ApplicationLauncher cluster (0x050C, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/audiooutput` | Package audiooutput is the generated definition of the Matter AudioOutput cluster (0x050B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/basicinformation` | Package basicinformation is the generated definition of the Matter BasicInformation cluster (0x0028, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/binding` | Package binding is the generated definition of the Matter Binding cluster (0x001E, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/booleanstate` | Package booleanstate is the generated definition of the Matter BooleanState cluster (0x0045, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/booleanstateconfiguration` | Package booleanstateconfiguration is the generated definition of the Matter BooleanStateConfiguration cluster (0x0080, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/bridgeddevicebasicinformation` | Package bridgeddevicebasicinformation is the generated definition of the Matter BridgedDeviceBasicInformation cluster (0x0039, revision 6, derived from BasicInformation), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/cameraavsettingsuserlevelmanagement` | Package cameraavsettingsuserlevelmanagement is the generated definition of the Matter CameraAvSettingsUserLevelManagement cluster (0x0552, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/cameraavstreammanagement` | Package cameraavstreammanagement is the generated definition of the Matter CameraAvStreamManagement cluster (0x0551, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/carbondioxideconcentrationmeasurement` | Package carbondioxideconcentrationmeasurement is the generated definition of the Matter CarbonDioxideConcentrationMeasurement cluster (0x040D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/carbonmonoxideconcentrationmeasurement` | Package carbonmonoxideconcentrationmeasurement is the generated definition of the Matter CarbonMonoxideConcentrationMeasurement cluster (0x040C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/channel` | Package channel is the generated definition of the Matter Channel cluster (0x0504, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/chime` | Package chime is the generated definition of the Matter Chime cluster (0x0556, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/closurecontrol` | Package closurecontrol is the generated definition of the Matter ClosureControl cluster (0x0104, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/closuredimension` | Package closuredimension is the generated definition of the Matter ClosureDimension cluster (0x0105, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/colorcontrol` | Package colorcontrol is the generated definition of the Matter ColorControl cluster (0x0300, revision 9), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/commissionercontrol` | Package commissionercontrol is the generated definition of the Matter CommissionerControl cluster (0x0751, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/commoditymetering` | Package commoditymetering is the generated definition of the Matter CommodityMetering cluster (0x0B07, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/commodityprice` | Package commodityprice is the generated definition of the Matter CommodityPrice cluster (0x0095, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/commoditytariff` | Package commoditytariff is the generated definition of the Matter CommodityTariff cluster (0x0700, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/contentappobserver` | Package contentappobserver is the generated definition of the Matter ContentAppObserver cluster (0x0510, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/contentcontrol` | Package contentcontrol is the generated definition of the Matter ContentControl cluster (0x050F, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/contentlauncher` | Package contentlauncher is the generated definition of the Matter ContentLauncher cluster (0x050A, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/descriptor` | Package descriptor is the generated definition of the Matter Descriptor cluster (0x001D, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/deviceenergymanagement` | Package deviceenergymanagement is the generated definition of the Matter DeviceEnergyManagement cluster (0x0098, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/deviceenergymanagementmode` | Package deviceenergymanagementmode is the generated definition of the Matter DeviceEnergyManagementMode cluster (0x009F, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/diagnosticlogs` | Package diagnosticlogs is the generated definition of the Matter DiagnosticLogs cluster (0x0032, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/dishwasheralarm` | Package dishwasheralarm is the generated definition of the Matter DishwasherAlarm cluster (0x005D, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/dishwashermode` | Package dishwashermode is the generated definition of the Matter DishwasherMode cluster (0x0059, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/doorlock` | Package doorlock is the generated definition of the Matter DoorLock cluster (0x0101, revision 10), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ecosysteminformation` | Package ecosysteminformation is the generated definition of the Matter EcosystemInformation cluster (0x0750, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/electricalenergymeasurement` | Package electricalenergymeasurement is the generated definition of the Matter ElectricalEnergyMeasurement cluster (0x0091, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/electricalgridconditions` | Package electricalgridconditions is the generated definition of the Matter ElectricalGridConditions cluster (0x00A0, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/electricalpowermeasurement` | Package electricalpowermeasurement is the generated definition of the Matter ElectricalPowerMeasurement cluster (0x0090, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/energyevse` | Package energyevse is the generated definition of the Matter EnergyEvse cluster (0x0099, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/energyevsemode` | Package energyevsemode is the generated definition of the Matter EnergyEvseMode cluster (0x009D, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/energypreference` | Package energypreference is the generated definition of the Matter EnergyPreference cluster (0x009B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ethernetnetworkdiagnostics` | Package ethernetnetworkdiagnostics is the generated definition of the Matter EthernetNetworkDiagnostics cluster (0x0037, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/fancontrol` | Package fancontrol is the generated definition of the Matter FanControl cluster (0x0202, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/fixedlabel` | Package fixedlabel is the generated definition of the Matter FixedLabel cluster (0x0040, revision 1, derived from Label), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/flowmeasurement` | Package flowmeasurement is the generated definition of the Matter FlowMeasurement cluster (0x0404, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/formaldehydeconcentrationmeasurement` | Package formaldehydeconcentrationmeasurement is the generated definition of the Matter FormaldehydeConcentrationMeasurement cluster (0x042B, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/generalcommissioning` | Package generalcommissioning is the generated definition of the Matter GeneralCommissioning cluster (0x0030, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/generaldiagnostics` | Package generaldiagnostics is the generated definition of the Matter GeneralDiagnostics cluster (0x0033, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/groupcast` | Package groupcast is the generated definition of the Matter Groupcast cluster (0x0065, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/groupkeymanagement` | Package groupkeymanagement is the generated definition of the Matter GroupKeyManagement cluster (0x003F, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/groups` | Package groups is the generated definition of the Matter Groups cluster (0x0004, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/hepafiltermonitoring` | Package hepafiltermonitoring is the generated definition of the Matter HepaFilterMonitoring cluster (0x0071, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/icdmanagement` | Package icdmanagement is the generated definition of the Matter IcdManagement cluster (0x0046, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/identify` | Package identify is the generated definition of the Matter Identify cluster (0x0003, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/illuminancemeasurement` | Package illuminancemeasurement is the generated definition of the Matter IlluminanceMeasurement cluster (0x0400, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/jointfabricadministrator` | Package jointfabricadministrator is the generated definition of the Matter JointFabricAdministrator cluster (0x0753, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/jointfabricdatastore` | Package jointfabricdatastore is the generated definition of the Matter JointFabricDatastore cluster (0x0752, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/keypadinput` | Package keypadinput is the generated definition of the Matter KeypadInput cluster (0x0509, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/laundrydryercontrols` | Package laundrydryercontrols is the generated definition of the Matter LaundryDryerControls cluster (0x004A, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/laundrywashercontrols` | Package laundrywashercontrols is the generated definition of the Matter LaundryWasherControls cluster (0x0053, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/laundrywashermode` | Package laundrywashermode is the generated definition of the Matter LaundryWasherMode cluster (0x0051, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/levelcontrol` | Package levelcontrol is the generated definition of the Matter LevelControl cluster (0x0008, revision 7), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/localizationconfiguration` | Package localizationconfiguration is the generated definition of the Matter LocalizationConfiguration cluster (0x002B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/lowpower` | Package lowpower is the generated definition of the Matter LowPower cluster (0x0508, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/mediainput` | Package mediainput is the generated definition of the Matter MediaInput cluster (0x0507, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/messages` | Package messages is the generated definition of the Matter Messages cluster (0x0097, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/meteridentification` | Package meteridentification is the generated definition of the Matter MeterIdentification cluster (0x0B06, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/microwaveovencontrol` | Package microwaveovencontrol is the generated definition of the Matter MicrowaveOvenControl cluster (0x005F, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/microwaveovenmode` | Package microwaveovenmode is the generated definition of the Matter MicrowaveOvenMode cluster (0x005E, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/modeselect` | Package modeselect is the generated definition of the Matter ModeSelect cluster (0x0050, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/networkcommissioning` | Package networkcommissioning is the generated definition of the Matter NetworkCommissioning cluster (0x0031, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/nitrogendioxideconcentrationmeasurement` | Package nitrogendioxideconcentrationmeasurement is the generated definition of the Matter NitrogenDioxideConcentrationMeasurement cluster (0x0413, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/occupancysensing` | Package occupancysensing is the generated definition of the Matter OccupancySensing cluster (0x0406, revision 7), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/onoff` | Package onoff is the generated definition of the Matter OnOff cluster (0x0006, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/operationalcredentials` | Package operationalcredentials is the generated definition of the Matter OperationalCredentials cluster (0x003E, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/operationalstate` | Package operationalstate is the generated definition of the Matter OperationalState cluster (0x0060, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/otasoftwareupdateprovider` | Package otasoftwareupdateprovider is the generated definition of the Matter OtaSoftwareUpdateProvider cluster (0x0029, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/otasoftwareupdaterequestor` | Package otasoftwareupdaterequestor is the generated definition of the Matter OtaSoftwareUpdateRequestor cluster (0x002A, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ovencavityoperationalstate` | Package ovencavityoperationalstate is the generated definition of the Matter OvenCavityOperationalState cluster (0x0048, revision 2, derived from OperationalState), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ovenmode` | Package ovenmode is the generated definition of the Matter OvenMode cluster (0x0049, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ozoneconcentrationmeasurement` | Package ozoneconcentrationmeasurement is the generated definition of the Matter OzoneConcentrationMeasurement cluster (0x0415, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pm10concentrationmeasurement` | Package pm10concentrationmeasurement is the generated definition of the Matter Pm10ConcentrationMeasurement cluster (0x042D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pm1concentrationmeasurement` | Package pm1concentrationmeasurement is the generated definition of the Matter Pm1ConcentrationMeasurement cluster (0x042C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pm25concentrationmeasurement` | Package pm25concentrationmeasurement is the generated definition of the Matter Pm25ConcentrationMeasurement cluster (0x042A, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/powersource` | Package powersource is the generated definition of the Matter PowerSource cluster (0x002F, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/powersourceconfiguration` | Package powersourceconfiguration is the generated definition of the Matter PowerSourceConfiguration cluster (0x002E, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/powertopology` | Package powertopology is the generated definition of the Matter PowerTopology cluster (0x009C, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pressuremeasurement` | Package pressuremeasurement is the generated definition of the Matter PressureMeasurement cluster (0x0403, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pumpconfigurationandcontrol` | Package pumpconfigurationandcontrol is the generated definition of the Matter PumpConfigurationAndControl cluster (0x0200, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/pushavstreamtransport` | Package pushavstreamtransport is the generated definition of the Matter PushAvStreamTransport cluster (0x0555, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/radonconcentrationmeasurement` | Package radonconcentrationmeasurement is the generated definition of the Matter RadonConcentrationMeasurement cluster (0x042F, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/refrigeratoralarm` | Package refrigeratoralarm is the generated definition of the Matter RefrigeratorAlarm cluster (0x0057, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode` | Package refrigeratorandtemperaturecontrolledcabinetmode is the generated definition of the Matter RefrigeratorAndTemperatureControlledCabinetMode cluster (0x0052, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/relativehumiditymeasurement` | Package relativehumiditymeasurement is the generated definition of the Matter RelativeHumidityMeasurement cluster (0x0405, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/rvccleanmode` | Package rvccleanmode is the generated definition of the Matter RvcCleanMode cluster (0x0055, revision 5, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/rvcoperationalstate` | Package rvcoperationalstate is the generated definition of the Matter RvcOperationalState cluster (0x0061, revision 3, derived from OperationalState), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/rvcrunmode` | Package rvcrunmode is the generated definition of the Matter RvcRunMode cluster (0x0054, revision 4, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/scenesmanagement` | Package scenesmanagement is the generated definition of the Matter ScenesManagement cluster (0x0062, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/servicearea` | Package servicearea is the generated definition of the Matter ServiceArea cluster (0x0150, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/smokecoalarm` | Package smokecoalarm is the generated definition of the Matter SmokeCoAlarm cluster (0x005C, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/softwarediagnostics` | Package softwarediagnostics is the generated definition of the Matter SoftwareDiagnostics cluster (0x0034, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/soilmeasurement` | Package soilmeasurement is the generated definition of the Matter SoilMeasurement cluster (0x0430, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/specjson` | Package specjson is the JSON form of a value of the generated cluster definitions (cluster/spec/&lt;cluster&gt;): a request or response command's payload, a struct, an event's data or an attribute's value, driven by the \[spec.Field\] the definition gives it — spec.CommandField, spec.AttributeField, spec.EventField — so that the snapshot's qualities, not the Go types, decide nullable and optional members: |
-| `cluster/spec/switchcluster` | Package switchcluster is the generated definition of the Matter Switch cluster (0x003B, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/targetnavigator` | Package targetnavigator is the generated definition of the Matter TargetNavigator cluster (0x0505, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/temperaturealarm` | Package temperaturealarm is the generated definition of the Matter TemperatureAlarm cluster (0x0064, revision 1, derived from AlarmBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/temperaturecontrol` | Package temperaturecontrol is the generated definition of the Matter TemperatureControl cluster (0x0056, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/temperaturemeasurement` | Package temperaturemeasurement is the generated definition of the Matter TemperatureMeasurement cluster (0x0402, revision 6), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/thermostat` | Package thermostat is the generated definition of the Matter Thermostat cluster (0x0201, revision 11), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/thermostatuserinterfaceconfiguration` | Package thermostatuserinterfaceconfiguration is the generated definition of the Matter ThermostatUserInterfaceConfiguration cluster (0x0204, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/threadborderroutermanagement` | Package threadborderroutermanagement is the generated definition of the Matter ThreadBorderRouterManagement cluster (0x0452, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/threadnetworkdiagnostics` | Package threadnetworkdiagnostics is the generated definition of the Matter ThreadNetworkDiagnostics cluster (0x0035, revision 3), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/threadnetworkdirectory` | Package threadnetworkdirectory is the generated definition of the Matter ThreadNetworkDirectory cluster (0x0453, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/timeformatlocalization` | Package timeformatlocalization is the generated definition of the Matter TimeFormatLocalization cluster (0x002C, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/timesynchronization` | Package timesynchronization is the generated definition of the Matter TimeSynchronization cluster (0x0038, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/tlscertificatemanagement` | Package tlscertificatemanagement is the generated definition of the Matter TlsCertificateManagement cluster (0x0801, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/tlsclientmanagement` | Package tlsclientmanagement is the generated definition of the Matter TlsClientManagement cluster (0x0802, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement` | Package totalvolatileorganiccompoundsconcentrationmeasurement is the generated definition of the Matter TotalVolatileOrganicCompoundsConcentrationMeasurement cluster (0x042E, revision 5, derived from ConcentrationMeasurement), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/unitlocalization` | Package unitlocalization is the generated definition of the Matter UnitLocalization cluster (0x002D, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/userlabel` | Package userlabel is the generated definition of the Matter UserLabel cluster (0x0041, revision 1, derived from Label), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/valveconfigurationandcontrol` | Package valveconfigurationandcontrol is the generated definition of the Matter ValveConfigurationAndControl cluster (0x0081, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/wakeonlan` | Package wakeonlan is the generated definition of the Matter WakeOnLan cluster (0x0503, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/waterheatermanagement` | Package waterheatermanagement is the generated definition of the Matter WaterHeaterManagement cluster (0x0094, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/waterheatermode` | Package waterheatermode is the generated definition of the Matter WaterHeaterMode cluster (0x009E, revision 1, derived from ModeBase), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/watertanklevelmonitoring` | Package watertanklevelmonitoring is the generated definition of the Matter WaterTankLevelMonitoring cluster (0x0079, revision 1, derived from ResourceMonitoring), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/webrtctransportprovider` | Package webrtctransportprovider is the generated definition of the Matter WebRtcTransportProvider cluster (0x0553, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/webrtctransportrequestor` | Package webrtctransportrequestor is the generated definition of the Matter WebRtcTransportRequestor cluster (0x0554, revision 2), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/wifinetworkdiagnostics` | Package wifinetworkdiagnostics is the generated definition of the Matter WiFiNetworkDiagnostics cluster (0x0036, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/wifinetworkmanagement` | Package wifinetworkmanagement is the generated definition of the Matter WiFiNetworkManagement cluster (0x0451, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/windowcovering` | Package windowcovering is the generated definition of the Matter WindowCovering cluster (0x0102, revision 8), from the matter.js model at effbe21 (Matter 1.6.1). |
-| `cluster/spec/zonemanagement` | Package zonemanagement is the generated definition of the Matter ZoneManagement cluster (0x0550, revision 1), from the matter.js model at effbe21 (Matter 1.6.1). |
+| `cluster/spec/switchcluster` | Package switchcluster is the generated definition of the Matter Switch cluster (0x003B, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/targetnavigator` | Package targetnavigator is the generated definition of the Matter TargetNavigator cluster (0x0505, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/temperaturealarm` | Package temperaturealarm is the generated definition of the Matter TemperatureAlarm cluster (0x0064, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/temperaturecontrol` | Package temperaturecontrol is the generated definition of the Matter TemperatureControl cluster (0x0056, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/temperaturemeasurement` | Package temperaturemeasurement is the generated definition of the Matter TemperatureMeasurement cluster (0x0402, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/thermostat` | Package thermostat is the generated definition of the Matter Thermostat cluster (0x0201, revision 11), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/thermostatuserinterfaceconfiguration` | Package thermostatuserinterfaceconfiguration is the generated definition of the Matter ThermostatUserInterfaceConfiguration cluster (0x0204, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/threadborderroutermanagement` | Package threadborderroutermanagement is the generated definition of the Matter ThreadBorderRouterManagement cluster (0x0452, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/threadnetworkdiagnostics` | Package threadnetworkdiagnostics is the generated definition of the Matter ThreadNetworkDiagnostics cluster (0x0035, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/threadnetworkdirectory` | Package threadnetworkdirectory is the generated definition of the Matter ThreadNetworkDirectory cluster (0x0453, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/timeformatlocalization` | Package timeformatlocalization is the generated definition of the Matter TimeFormatLocalization cluster (0x002C, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/timesynchronization` | Package timesynchronization is the generated definition of the Matter TimeSynchronization cluster (0x0038, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/tlscertificatemanagement` | Package tlscertificatemanagement is the generated definition of the Matter TlsCertificateManagement cluster (0x0801, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/tlsclientmanagement` | Package tlsclientmanagement is the generated definition of the Matter TlsClientManagement cluster (0x0802, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement` | Package totalvolatileorganiccompoundsconcentrationmeasurement is the generated definition of the Matter TotalVolatileOrganicCompoundsConcentrationMeasurement cluster (0x042E, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/unitlocalization` | Package unitlocalization is the generated definition of the Matter UnitLocalization cluster (0x002D, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/userlabel` | Package userlabel is the generated definition of the Matter UserLabel cluster (0x0041, revision 1, derived from Label), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/valveconfigurationandcontrol` | Package valveconfigurationandcontrol is the generated definition of the Matter ValveConfigurationAndControl cluster (0x0081, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/wakeonlan` | Package wakeonlan is the generated definition of the Matter WakeOnLan cluster (0x0503, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/waterheatermanagement` | Package waterheatermanagement is the generated definition of the Matter WaterHeaterManagement cluster (0x0094, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/waterheatermode` | Package waterheatermode is the generated definition of the Matter WaterHeaterMode cluster (0x009E, revision 1, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/watertanklevelmonitoring` | Package watertanklevelmonitoring is the generated definition of the Matter WaterTankLevelMonitoring cluster (0x0079, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/webrtctransportprovider` | Package webrtctransportprovider is the generated definition of the Matter WebRtcTransportProvider cluster (0x0553, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/webrtctransportrequestor` | Package webrtctransportrequestor is the generated definition of the Matter WebRtcTransportRequestor cluster (0x0554, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/wifinetworkdiagnostics` | Package wifinetworkdiagnostics is the generated definition of the Matter WiFiNetworkDiagnostics cluster (0x0036, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/wifinetworkmanagement` | Package wifinetworkmanagement is the generated definition of the Matter WiFiNetworkManagement cluster (0x0451, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/windowcovering` | Package windowcovering is the generated definition of the Matter WindowCovering cluster (0x0102, revision 8), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/zonemanagement` | Package zonemanagement is the generated definition of the Matter ZoneManagement cluster (0x0550, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/specserver` | Package specserver is the server runtime of the generated cluster definitions: what a cluster server derives from one definition of package cluster/spec plus the host's declared features and optional elements, the generic server built on it, its parts and the typed adapters the generated servers wrap (ADR 0033). |
 | `cluster/wire` | Package wire holds the codec glue between the Interaction Model and the cluster servers (appcodec.go: the attribute-value and command-fields writers and readers a client or a bridge plugs into im). |
 | `contract` | Package contract holds the port contracts between a host's domain model and the Matter bridge: the interfaces a data point implements to materialise as a bridged endpoint, the cluster-server surface the bridge dispatches through, and the measurement / eligibility classifications the host computes once and the bridge consumes. |
@@ -495,7 +498,7 @@ flowchart TD
 | `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
 | `internal/wrapseam` | Package wrapseam carries the one-way seam through which a typed server — the generated &lt;cluster&gt;def.Server — is bound to the cluster server it types: by the device's typed accessors (device.ServerOf and the accessor of each declared cluster), by a generated declaration's hooks, and by this module's tests. |
 | `surface` | Package surface holds the served surface of a node as a value, and the policies that decide it (ADR 0030 "The served surface is a value under policies"). |
-| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at effbe2151 for the fields a network topology needs. |
+| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at 2fc8945be for the fields a network topology needs. |
 
 ### security-and-storage
 
@@ -563,7 +566,7 @@ flowchart TD
 | `internal/hostcall` | Package hostcall is the entry of a host call: the context a host hands a method that changes module state — a generated typed server's Set, MarkChanged and Record&lt;Event&gt;, a kit server's host mutator, specserver's SetAttributes and EmitEvent — passes \[Enter\] before any of the call's work sees it (issue #811). |
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |
 | `internal/inflight` | Package inflight counts the work a host's stack has in hand, so a test site that paces the stack on a fake clock moves the clock only while the stack has none: a datagram read and not yet handled, a message an exchange took and its reader has not finished with, a report queued and not yet sent, a host callback queued, a node's start in progress. |
-| `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at effbe2151). |
+| `internal/netwatch` | Package netwatch notices changes of the host's network interfaces by comparing a snapshot of them at an interval — matter.js Network.interfacesChanged (packages/general/src/net/Network.ts:142-215 at 2fc8945be). |
 | `internal/observe` | Package observe is the one observer form of the module: the host callbacks of one event, registered with an \`On…(fn) (stop func())\` method and run in registration order, each guarded so that a panicking callback is logged and the others still run (ADR 0025 principles 8 and 10). |
 | `internal/ordered` | Package ordered is the module's map that iterates in the order its keys were added, for the tables whose order is seen: on the wire, in a list a host reads, or in the order callbacks run. |
 | `internal/outbox` | Package outbox tells what an owner decided under its lock once the lock is released, in the order it was decided. |

@@ -25,7 +25,7 @@ import (
 // once, with its origin, as every observer of matter.js's
 // currentLevel$Changed sees each committed change
 // (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708 at
-// effbe2151); a controller's write reaches them as the written attribute.
+// 2fc8945be); a controller's write reaches them as the written attribute.
 
 func moveTo(level uint8) spectest.OriginCase {
 	return spectest.OriginCase{
@@ -130,7 +130,7 @@ func TestEngineLevelControlOrigins(t *testing.T) {
 // and the last once the quieter's interval has passed — matter.js's
 // QuietEvent throttles only its `online` view (QuietEvent,
 // Events.ts:274-296; #quietObservers, ServerBehaviorBacking.ts:256-264 at
-// effbe2151).
+// 2fc8945be).
 func TestHostSeesEveryChangeTheWireThrottles(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

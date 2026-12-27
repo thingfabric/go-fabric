@@ -4,7 +4,7 @@
 package otbrtest
 
 // The recorded OTBR REST responses of matter.js
-// packages/thread-br-client/test/fixtures/otbr-rest/ at effbe2151
+// packages/thread-br-client/test/fixtures/otbr-rest/ at 2fc8945be
 // (Apache-2.0), as JSON: the bodies matter.js's OtbrRestClientTest.ts,
 // OtbrRestProbeTest.ts and TranslationTest.ts feed its client.
 

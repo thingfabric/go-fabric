@@ -17,58 +17,123 @@ import (
 )
 
 // scheduleAttempts starts an attempt per queued address, the most desirable
-// first, each at least DelayBeforeNextAddress after the last; the earlier
-// ones go on.
+// first; the earlier ones go on. It ends with the process, or once an attempt
+// has a session.
 //
-// The proven host's address may be queued after an attempt at another target
-// has started — the service delivers its addresses one at a time in the
-// desirability order; preemptForProvenLocked then starts it at once, outside
-// the stagger. So does the first discovered address beside an anchored
-// operational address in flight (anchorBesideLocked), and a discovered
-// address while only hinted ones are (hintBesideLocked).
+// The next address starts DelayBeforeNextAddress after the latest start. That
+// wait ends early when the attempt it is counted from is gone, its address
+// deleted (deleteAddressLocked), or when any attempt fails without reaching the
+// node (advanceAfterFailure). An address whose deletion ended the wait does not
+// start again before the wait it began is over (candidate.notBefore), and one
+// whose deletion is on its way does not start (heldLocked).
+//
+// Three starts are beside an attempt in flight, each once. The proven host's
+// address may be queued after an attempt at another target has started — the
+// service delivers its addresses one at a time in the desirability order;
+// preemptForProvenLocked then starts it at once. So does the first discovered
+// address beside an anchored operational address in flight (anchorBesideLocked),
+// and a discovered address while only hinted ones are (hintBesideLocked).
 func (c *connection) scheduleAttempts() {
+	changes := c.p.service.Changes(c.ctx)
 	for {
 		c.mu.Lock()
-		if c.ctx.Err() != nil {
+		if c.ctx.Err() != nil || c.session != nil {
 			c.mu.Unlock()
 			return
 		}
-		if c.candidates.queue.Len() == 0 {
-			c.mu.Unlock()
-			select {
-			case <-c.wake:
-			case <-c.ctx.Done():
-				return
-			}
-			continue
-		}
-		exempt := exemptNone
-		if !c.lastAttemptAt.IsZero() {
-			exempt = c.exemptionLocked()
-			delay := c.timing.DelayBeforeNextAddress - c.p.set.clock.Now().Sub(c.lastAttemptAt)
-			if exempt == exemptNone && delay > 0 {
-				c.mu.Unlock()
-				if !c.sleep(c.ctx, delay, c.wake) {
-					return
-				}
-				continue
-			}
-		}
-		if t, ok := c.shiftLocked(c.p.service.Addresses()); ok {
-			c.candidates.grant(t.addr.AddrPort(), exempt)
-			c.initiateAttemptLocked(t)
-		}
+		started, wait := c.startNextLocked()
 		c.mu.Unlock()
+		if !started && !c.awaitNext(wait, changes) {
+			return
+		}
 	}
+}
+
+// startNextLocked starts the next address when one may start now. Otherwise
+// wait is the time until one may; 0 when no time decides that.
+func (c *connection) startNextLocked() (started bool, wait time.Duration) {
+	if c.candidates.queue.Len() == 0 {
+		return false, 0
+	}
+	discovered := c.p.service.Addresses()
+	exempt := exemptNone
+	if !c.lastAttemptAt.IsZero() {
+		exempt = c.exemptionLocked(discovered)
+		delay := c.timing.DelayBeforeNextAddress - c.p.set.clock.Now().Sub(c.lastAttemptAt)
+		if exempt == exemptNone && delay > 0 {
+			return false, delay
+		}
+	}
+	t, ok := c.shiftLocked(discovered)
+	if !ok {
+		return false, c.nextReturnLocked()
+	}
+	c.candidates.grant(t.addr.AddrPort(), exempt)
+	c.initiateAttemptLocked(t)
+	return true, 0
+}
+
+// awaitNext waits until the queue is worth another look: after d, 0 for no
+// time, at a signal, or at a change of the service, which may advertise a queued
+// address again without a word of the change stream. It is false when the process
+// ended.
+func (c *connection) awaitNext(d time.Duration, changes <-chan struct{}) bool {
+	var due chan struct{}
+	if d > 0 {
+		due = make(chan struct{})
+		t := c.p.set.clock.AfterFunc(d, func() { close(due) })
+		defer t.Stop()
+	}
+	select {
+	case <-due:
+	case <-c.wake:
+	case _, open := <-changes:
+		// Closed, the cache is too: the process ends.
+		return open
+	case <-c.ctx.Done():
+		return false
+	}
+	return true
+}
+
+// heldLocked reports whether the queued address a may not start now: it ended
+// the wait for the next address by its deletion and the wait it began is not over
+// (candidate.notBefore), or discovery does not carry it any more, and its
+// deletion is on the way — the service is ahead of the stream the process reads,
+// and one packet may withdraw many. What discovery need not carry is a hinted
+// address, a retained one and the operational one, the fallback.
+func (c *connection) heldLocked(a discovery.Address, discovered []discovery.Address) bool {
+	ap := a.AddrPort()
+	k := c.candidates.at(ap)
+	if k.notBefore.After(c.p.set.clock.Now()) {
+		return true
+	}
+	if k.hint == hintActive || k.retention != nil || k.fallback != nil || advertised(discovered, ap) {
+		return false
+	}
+	op := c.p.Descriptor().OperationalAddress
+	return op == nil || addressOf(op).AddrPort() != ap
+}
+
+// nextReturnLocked is the time until the first queued address that waits for its
+// notBefore may start; 0 for none.
+func (c *connection) nextReturnLocked() time.Duration {
+	now, first := c.p.set.clock.Now(), time.Duration(0)
+	for v := range c.candidates.queue.Keys() {
+		if d := c.candidates.at(v.ap).notBefore.Sub(now); d > 0 && (first == 0 || d < first) {
+			first = d
+		}
+	}
+	return first
 }
 
 // exemptionLocked is why the next address starts at once although another
 // started just before, exemptNone when it waits.
-func (c *connection) exemptionLocked() exemption {
+func (c *connection) exemptionLocked(discovered []discovery.Address) exemption {
 	switch {
-	case c.anchorBesideLocked():
+	case c.anchorBesideLocked(discovered):
 		return exemptAnchor
-	case c.hintBesideLocked():
+	case c.hintBesideLocked(discovered):
 		return exemptHint
 	}
 	return exemptNone
@@ -81,7 +146,8 @@ func (c *connection) exemptionLocked() exemption {
 // discovered, the service's addresses, carries it, and the fallback ahead of
 // every other while it does not (fallbackFirstLocked), then the retained
 // addresses ahead of the rest (retainLocked), the hinted ones after the rest
-// (HintAddresses). The proven host is learned first (learnHost).
+// (HintAddresses). The proven host is learned first (learnHost). An address that
+// may not start now is passed over (heldLocked).
 func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok bool) {
 	c.p.learnHost(discovered)
 	known := c.p.operationalHost()
@@ -114,7 +180,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok b
 	index := func(t target) int {
 		return slices.IndexFunc(transports, func(tr route.Transport) bool { return (tr == route.TransportTCP) == t.tcp })
 	}
-	return c.candidates.next(func(a, b target) int {
+	return c.candidates.next(func(t target) bool { return c.heldLocked(t.addr, discovered) }, func(a, b target) int {
 		if d := rank(a.addr, b.addr); d != 0 {
 			return d
 		}
@@ -130,7 +196,7 @@ func (c *connection) shiftLocked(discovered []discovery.Address) (t target, ok b
 //
 // Ahead of both references: matter.js ranks an address by
 // class, health and DNS priority and knows no host
-// (packages/general/src/net/ServerAddressSet.ts:165-184 at effbe2151); chip's lookup scores an
+// (packages/general/src/net/ServerAddressSet.ts:165-184 at 2fc8945be); chip's lookup scores an
 // address by class, IPv6 link-local highest, puts one the host knows no
 // route to last unless the platform installs a scorer of its own
 // (src/lib/dnssd/IPAddressSorter.cpp:30-63, IPAddressSorter.cpp:102-113), and keeps the DNS-SD
@@ -316,7 +382,7 @@ func (c *connection) retireStaleFallback() {
 			}
 			continue
 		}
-		if !c.sleep(c.ctx, c.timing.AddressChangeStabilizationDelay, nil) {
+		if !c.sleep(c.ctx, c.timing.AddressChangeStabilizationDelay) {
 			return
 		}
 		c.mu.Lock()
@@ -356,7 +422,7 @@ func (c *connection) fallbackSuperseded() bool {
 //
 // Nor is a retained fallback (retainLocked) before its bound. matter.js
 // retires a superseded fallback after addressChangeStabilizationDelay
-// (packages/protocol/src/peer/PeerConnection.ts:285-330 at effbe2151); this
+// (packages/protocol/src/peer/PeerConnection.ts:285-330 at 2fc8945be); this
 // module keeps it: another target's SRV answering for the node's instance is
 // not evidence that the node's address is stale (issue 507: a border router's
 // SRV to its own host), and the stagger still starts the discovered targets
@@ -463,7 +529,7 @@ func (c *connection) maybeAttemptFallbackLocked() {
 // attempt goes on, only no longer as the fallback. Registered first, the new
 // attempt would end it. matter.js has the order
 // (packages/protocol/src/peer/PeerConnection.ts:479-494 before :417 at
-// effbe2151); TestConnectionFallbackKeepsRunningUnmarkedBesideFirstDiscovered
+// 2fc8945be); TestConnectionFallbackKeepsRunningUnmarkedBesideFirstDiscovered
 // holds it.
 func (c *connection) initiateAttemptLocked(t target) {
 	key := t.key()
@@ -473,7 +539,7 @@ func (c *connection) initiateAttemptLocked(t target) {
 	ctx, cancel := context.WithCancel(c.ctx)
 	c.lastAttemptAt = c.p.set.clock.Now()
 	c.addrsAttempted++
-	att := &attempt{addr: t.addr, tcp: t.tcp, addrNo: c.addrsAttempted, ctx: ctx, cancel: cancel}
+	att := &attempt{addr: t.addr, tcp: t.tcp, addrNo: c.addrsAttempted, startedAt: c.lastAttemptAt, ctx: ctx, cancel: cancel}
 	if fb := c.candidates.fallback(); fb != nil && fb.AddrPort() != key.ap {
 		// A retained fallback is not deleted: its attempt goes on beside
 		// this one (retainLocked).
@@ -498,6 +564,12 @@ func (c *connection) initiateAttemptLocked(t target) {
 // deleteAddressLocked ends the attempts at a and takes it off the queue. An
 // address without which the process has nowhere to go (keptAsFallbackLocked)
 // becomes the fallback instead.
+//
+// When the latest attempt ends with it, the wait for the next address does too:
+// DelayBeforeNextAddress is a pause behind an attempt that may still succeed, and
+// this one is gone. The address keeps the wait for itself, also when its attempt
+// had failed and ended the wait before, so that one that comes and goes is sent
+// no more often than before (BD-Matter-PeerAttemptFailAdvance).
 func (c *connection) deleteAddressLocked(a discovery.Address, why string, force bool) {
 	ap := a.AddrPort()
 	if c.keptAsFallbackLocked(a, force) {
@@ -506,6 +578,7 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 		return
 	}
 	c.unretainLocked(ap)
+	var latest *attempt
 	for _, v := range variants(ap) {
 		att, ok := c.candidates.attempts.Delete(v)
 		if !ok {
@@ -513,6 +586,16 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 		}
 		c.p.log.Debug("matter.controller.peer.attempt_aborted", slog.String("address", a.String()), slog.Bool("tcp", v.tcp), slog.String("reason", why))
 		att.cancel()
+		if att.addrNo == c.addrsAttempted {
+			latest = att
+		}
+	}
+	if latest != nil {
+		c.candidates.returnAt(ap, latest.startedAt.Add(c.timing.DelayBeforeNextAddress), c.p.set.clock.Now())
+		if !c.lastAttemptAt.IsZero() {
+			c.lastAttemptAt = time.Time{}
+			c.signal()
+		}
 	}
 	if c.candidates.unqueue(ap) {
 		c.signal()

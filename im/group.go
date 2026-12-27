@@ -125,8 +125,8 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// A group session carries no large messages: a Large Message
 		// command is left out after the authority check, as a wildcard
 		// path leaves it out — matter.js runs a group invoke through the
-		// wildcard expansion (CommandInvokeResponse.ts:136-160 at effbe2151)
-		// and #wildcardTargetOf (:384-386).
+		// wildcard expansion (CommandInvokeResponse.ts:142-166 at 2fc8945be)
+		// and #wildcardTargetOf (:390-392).
 		if schema.CommandLargeMessage(clusterID, commandID) {
 			return contract.StatusInvalidTransportType
 		}
@@ -141,7 +141,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// failure is a per-endpoint command status, and
 		// InteractionServer.handleInvokeRequest reports each as a
 		// GroupcastTesting outcome with AccessAllowed true
-		// (InteractionServer.ts:1055-1075 at effbe2151; Core
+		// (InteractionServer.ts:1055-1075 at 2fc8945be; Core
 		// §11.27.7.6.3). The command itself never runs: the
 		// authoriser answers the decode status for an allowed endpoint,
 		// which the dispatcher treats as "do not invoke".
@@ -183,7 +183,7 @@ type GroupWriteOutcome struct {
 // session and AttributeWriteResponse.process / #processWildcard /
 // #writeAttributeForWildcard: a SuppressResponse the request leaves out
 // counts as true, before any other check (a group write is never
-// answered; InteractionServer.ts:410-413 at effbe2151, so req's
+// answered; InteractionServer.ts:410-413 at 2fc8945be, so req's
 // HasSuppressResponse decides — a hand-built WriteRequest{} is absent and
 // runs); chunking together with SuppressResponse is then InvalidAction
 // (:415-420, also for an absent one), a TimedRequest flag mismatches, a
@@ -205,7 +205,7 @@ type GroupWriteOutcome struct {
 // does not write it: its ADD rule accepts an ADD only after a concrete
 // path to the same attribute
 // (packages/node/src/node/server/InteractionServer.ts:516-536 at
-// effbe2151, the marker set for concrete paths only, InteractionServer.ts:541-542), a group
+// 2fc8945be, the marker set for concrete paths only, InteractionServer.ts:541-542), a group
 // path is never concrete, so a group ADD is answered Busy, which a group
 // session never sends (InteractionServer.ts:555-563), and nothing is written. This follows
 // connectedhomeip: a list a controller chunks into a REPLACE and ADDs, as matter.js's own
@@ -215,7 +215,7 @@ type GroupWriteOutcome struct {
 // write's changes are reported to subscribers as a unicast write's are ([HandleWrite]) —
 // matter.js writes a group path through the same commit as any other
 // (AttributeWriteResponse.ts:82-85, :132-156, :285-303, :333-368 →
-// :443-445 at effbe2151).
+// :443-445 at 2fc8945be).
 func HandleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.Subject, req WriteRequest) GroupWriteOutcome {
 	var out GroupWriteOutcome
 	out.Status = handleGroupWrite(ctx, d, subject, req, func(rs []WriteResult) { out.Results = append(out.Results, rs...) })
@@ -228,7 +228,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 	// Nobody answers a group write, whether it says so or not. This has to
 	// come before the MoreChunkedMessages check.
 	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:410-413
-	// at effbe2151 (session type Group and suppressResponse undefined → true).
+	// at 2fc8945be (session type Group and suppressResponse undefined → true).
 	if !req.HasSuppressResponse {
 		req.SuppressResponse, req.HasSuppressResponse = true, true
 	}
@@ -250,7 +250,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 	// A group session is never timed: the dispatcher skips an attribute
 	// with the timed quality, as matter.js
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352
-	// at effbe2151 does on the wildcard path a group write takes.
+	// at 2fc8945be does on the wildcard path a group write takes.
 	subject.Timed = false
 	authorize := groupAuthorizer(ctx, d, subject)
 	tx := writeTransactionFromContext(ctx)
@@ -259,7 +259,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 	for _, w := range req.Writes {
 		// WildcardPathFlags belong to Read and Subscribe: the element
 		// ends the interaction with InvalidAction, after the writes
-		// before it (AttributeWriteResponse.ts:68-73 at effbe2151, the
+		// before it (AttributeWriteResponse.ts:68-73 at 2fc8945be, the
 		// check every element of process() runs first).
 		if w.Path.WildcardPathFlags != 0 {
 			return contract.StatusInvalidAction
@@ -267,7 +267,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		// A wildcard path naming another node is dropped without a status
 		// (matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:128-130
-		// at effbe2151, #processWildcard); a concrete one ends the group
+		// at 2fc8945be, #processWildcard); a concrete one ends the group
 		// interaction below whatever node it names (:82-85).
 		concrete := w.Path.HasEndpoint && w.Path.HasCluster && w.Path.HasAttribute
 		if !concrete && w.Path.HasNode && w.Path.Node != localNodeID {

@@ -62,7 +62,7 @@ func TestReferenceNodeChain(t *testing.T) {
 
 // TestNoStore: with the Unchecked store the checks on the response run, the
 // CD's signer is one of the built-in ones or unknown, and the warning of
-// DeviceAttestationValidator.ts:359-366 at effbe2151 precedes the CD content's
+// DeviceAttestationValidator.ts:359-366 at 2fc8945be precedes the CD content's
 // finding. A nil store is refused before any check.
 func TestNoStore(t *testing.T) {
 	t.Parallel()

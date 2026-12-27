@@ -23,14 +23,14 @@ const UDPHardCap = udp.MaxDatagramSize - 200
 // The split is between responses, never inside one: a message ends before
 // the response that would pass budget, and a response alone in its message
 // goes out whatever its size. Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:1121-1204 at effbe2151
+// packages/node/src/node/server/InteractionServer.ts:1121-1204 at 2fc8945be
 // (the split at :1140, the lone response at :1163-1165).
 //
 // Only a response above hardCap, which no message carries, is replaced by a
 // RESOURCE_EXHAUSTED status for its path, after its command ran. matter.js has
 // no such answer: it sends the message with a warning over UDP and throws
 // MessageTooLargeError over TCP
-// (packages/protocol/src/protocol/MessageChannel.ts:106-114 at effbe2151);
+// (packages/protocol/src/protocol/MessageChannel.ts:106-114 at 2fc8945be);
 // here the UDP listener refuses it, and the peer would get no answer at all
 // (BD-Matter-Invoke-OversizedResponseResourceExhausted). resp's responses are
 // resolved ([ResolveInvoke]) and write writes them ([CommandWriter]); an

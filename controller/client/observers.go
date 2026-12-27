@@ -196,7 +196,7 @@ func (n *Node) OnConnectionStateChanged(fn func(ctx context.Context, s Connectio
 
 // OnSubscriptionStatusChanged registers fn for every time the default
 // subscription gained or lost its underlying subscription
-// (NetworkClient.ts:226-231 at effbe2151). [Node.Stop] waits for the
+// (NetworkClient.ts:226-231 at 2fc8945be). [Node.Stop] waits for the
 // announcements, so fn must not stop, close, forget or erase its node: that
 // would wait for fn until its context ends.
 func (n *Node) OnSubscriptionStatusChanged(fn func(ctx context.Context, active bool)) (stop func()) {
@@ -205,7 +205,7 @@ func (n *Node) OnSubscriptionStatusChanged(fn func(ctx context.Context, active b
 
 // OnSubscriptionAlive registers fn for every report or keepalive the
 // default subscription delivered, and its establishment
-// (NetworkClient.ts:179-200, :233-235 at effbe2151). For a report it runs after the
+// (NetworkClient.ts:179-200, :233-235 at 2fc8945be). For a report it runs after the
 // report's other events — its endpoint, cluster and peer events — as
 // matter.js emits subscriptionAlive once the report's mutate has finished.
 func (n *Node) OnSubscriptionAlive(fn func(ctx context.Context)) (stop func()) {
@@ -227,7 +227,7 @@ func (n *Node) OnEvent(fn func(ctx context.Context, e RecordedEvent)) (stop func
 
 // OnSeeded registers fn for the moment the structure is known, once: the
 // root's BasicInformation and every part it lists are in the image; without a
-// list, a second endpoint is (Peers.ts:784-816 at effbe2151).
+// list, a second endpoint is (Peers.ts:784-816 at 2fc8945be).
 func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.seeded, fn)
 }
@@ -236,7 +236,7 @@ func (n *Node) OnSeeded(fn func(ctx context.Context)) (stop func()) {
 // a [Registry], or the peer's leaving it — matter.js
 // lifecycle.decommissioned (node/NodeLifecycle.ts:105-110), emitted when
 // the peer address is cleared (CommissioningClient.ts:762-771) and on a
-// leave event (node/client/Peers.ts:884 at effbe2151). It runs before the
+// leave event (node/client/Peers.ts:884 at 2fc8945be). It runs before the
 // node is deleted (Peers.ts:883-890), with no lock of the registry held: fn may
 // call the registry. The node itself is on its way out: a fabric operation
 // on it is refused, and [Registry.ForDevice] creates a new node for its
@@ -252,7 +252,7 @@ func (n *Node) OnDecommissioned(fn func(ctx context.Context)) (stop func()) {
 // [Registry.CompleteCommissioning] that failed after the node was created
 // — once it closed; the registry no longer holds it. matter.js's Peers
 // carries a deleted observable of its own (node/client/Peers.ts:118 at
-// effbe2151). It runs after the operation that deleted the node ended, so
+// 2fc8945be). It runs after the operation that deleted the node ended, so
 // fn may call the registry; only [Registry.Close] can wait for the
 // reaction fn runs in, until its context ends.
 func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
@@ -261,7 +261,7 @@ func (n *Node) OnDeleted(fn func(ctx context.Context)) (stop func()) {
 
 // OnCommissioned registers fn for the node's commissioning by the
 // registry — matter.js lifecycle.commissioned (CommissioningClient.ts:373
-// at effbe2151), emitted after the record and settings are saved and
+// at 2fc8945be), emitted after the record and settings are saved and
 // before the node starts.
 func (n *Node) OnCommissioned(fn func(ctx context.Context)) (stop func()) {
 	return ownSignal(&n.on.commissioned, fn)
@@ -281,7 +281,7 @@ func (n *Node) OnConfigurationVersionChanged(fn func(ctx context.Context, ep *En
 // second, now and later, with the
 // node first — what a host composes per node id (matter.js gives each
 // paired node its own events, packages/matter.js/src/device/PairedNode.ts:279-292
-// at effbe2151). A node's own observers run before these.
+// at 2fc8945be). A node's own observers run before these.
 
 // OnNodeEndpointInstalled is [Node.OnEndpointInstalled] for every node.
 func (r *Registry) OnNodeEndpointInstalled(fn func(ctx context.Context, n *Node, ep *Endpoint)) (stop func()) {

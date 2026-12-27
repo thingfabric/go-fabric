@@ -60,7 +60,7 @@ func sameJSON(t *testing.T, a, b []byte) bool {
 }
 
 // TestTlvAnyGenericDecodingParityMatterJS mirrors
-// packages/types/test/tlv/TlvAnyTest.ts:78-147 at effbe2151 (describe
+// packages/types/test/tlv/TlvAnyTest.ts:78-147 at 2fc8945be (describe
 // "generic decoding"): TlvAny.decodeAnyTlvStream turns an element stream
 // without a schema into a value — a structure into a record keyed by tag
 // number, an array or list into an array whatever its members' tags. The
@@ -90,7 +90,7 @@ func TestTlvAnyGenericDecodingParityMatterJS(t *testing.T) {
 }
 
 // TestTlvBoundsParityMatterJS mirrors the bounded schemas of
-// packages/types/test/tlv at effbe2151: TlvNumberTest.ts:112-126
+// packages/types/test/tlv at 2fc8945be: TlvNumberTest.ts:112-126
 // (TlvUInt32.bound({ min: 5, max: 10 }): 6 passes, 1 and 12 are refused),
 // TlvStringTest.ts:117-130 and :171-185 (a string and a byte string bound
 // to 4..6: 5 passes, 1 and 8 are refused) and TlvArrayTest.ts:119-150
@@ -159,7 +159,7 @@ func TestTlvBoundsParityMatterJS(t *testing.T) {
 }
 
 // TestTlvNumberRelaxParityMatterJS mirrors
-// packages/types/test/tlv/TlvNumberTest.ts:231-274 at effbe2151 (describe
+// packages/types/test/tlv/TlvNumberTest.ts:231-274 at 2fc8945be (describe
 // "relaxNumberTypeChecks"). matter.js decodes strictly by default and
 // relaxes the signedness check only for incoming data reports
 // (InputChunk.ts:43-48); the Go server decoders (DecodeUint, DecodeInt) are
@@ -229,7 +229,7 @@ func TestTlvNumberRelaxParityMatterJS(t *testing.T) {
 }
 
 // TestTlvObjectParityMatterJS mirrors
-// packages/types/test/tlv/TlvObjectTest.ts:117-121 at effbe2151 ("ignores
+// packages/types/test/tlv/TlvObjectTest.ts:117-121 at 2fc8945be ("ignores
 // unknown fields": a schema without field 1 decodes a structure carrying
 // it) and :145-202 ("encode/decodes with fabricIndex", "encode/decodes
 // with ignoring fabricIndex for write interaction", "strips fabricIndex for
@@ -315,7 +315,7 @@ func TestTlvObjectParityMatterJS(t *testing.T) {
 }
 
 // TestTlvOfModelParityMatterJS mirrors
-// packages/types/test/tlv/TlvOfModelTest.ts:36-129 at effbe2151: TlvOfModel
+// packages/types/test/tlv/TlvOfModelTest.ts:36-129 at 2fc8945be: TlvOfModel
 // derives a codec from the model, the Go form is EncodeJSON / DecodeJSON
 // over a generated definition. A struct with nullable epoch fields
 // (GroupKeySetStruct, alone and in the KeySetWrite command), a struct of

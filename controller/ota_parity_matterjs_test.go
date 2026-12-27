@@ -26,7 +26,7 @@ import (
 )
 
 // The SoftwareUpdateManager cases of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that run a
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) that run a
 // device: the transfer options of a consent, the queued path and the
 // cancel by removing the consent. The cases that set the queue's state
 // directly are the manager's (controller/internal/updates).
@@ -111,7 +111,7 @@ func TestOTAConsentChangesQueuedOptionsParity(t *testing.T) {
 	}
 	// The one entry: queued, or announcing already — an announcing entry
 	// lists in-progress (queuedUpdates, SoftwareUpdateManager.ts:401-407 at
-	// effbe2151).
+	// 2fc8945be).
 	if q := r.c.SoftwareUpdates().QueuedUpdates(); len(q) != 1 || q[0].Status == softwareupdate.PendingStalled {
 		t.Errorf("queue %+v, want the one entry", q)
 	}
@@ -194,7 +194,7 @@ func TestOTANoUpdatesWithoutRequestorParity(t *testing.T) {
 	if len(got) != 0 {
 		t.Errorf("updates %+v, want none", got)
 	}
-	// OtaTest.ts:1532 at effbe2151, "refuses to force an update of a node
+	// OtaTest.ts:1532 at 2fc8945be, "refuses to force an update of a node
 	// without OTA requestor, storing no consent".
 	r.run(t, func(ctx context.Context) error {
 		err := r.c.SoftwareUpdates().ForceUpdate(ctx, r.peer(t), softwareupdate.Target{VendorID: 0xFFF1, ProductID: 0x8001, TargetSoftwareVersion: 2})
@@ -300,7 +300,7 @@ func TestOTACancelByRemovingConsentParity(t *testing.T) {
 // OTAConfig.DelegateConsentToRequestor to its update manager. Off (the
 // default), a node that says it can consent is offered nothing without a
 // consent given to the manager; on, it is offered the newest stored image,
-// consent-required — OtaTest.ts:4918 at effbe2151, through the controller's
+// consent-required — OtaTest.ts:4918 at 2fc8945be, through the controller's
 // configuration.
 func TestOTADelegatesConsentOnlyWhenOnParity(t *testing.T) {
 	t.Parallel()

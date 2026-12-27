@@ -387,7 +387,7 @@ func unsecuredEntryInterval(b *Bridge, key HandshakeKey) (time.Duration, bool) {
 // the Sigma3 wait less the interval the last retransmission waited — and a
 // Sigma3 inside it still completes the handshake; at its end the
 // handshake ends, no report sent (matter.js MessageExchange.ts:965-992 at
-// effbe2151).
+// 2fc8945be).
 func TestCASESigma2GiveUpWaitsTheFinalWait(t *testing.T) {
 	t.Parallel()
 	givenUp := func(t *testing.T) (*completedCase, *clocktest.Fake, time.Time) {
@@ -618,7 +618,7 @@ func TestCASEResumedRecordEndsWithItsWait(t *testing.T) {
 // progress and its Sigma3 wait run out — the same Sigma1 again meets a
 // fresh adapter: a fresh Sigma2, not the old bytes, and one new record, as
 // matter.js begins a fresh run once the last one ended
-// (packages/protocol/src/protocol/ExchangeManager.ts:311-326 at effbe2151).
+// (packages/protocol/src/protocol/ExchangeManager.ts:311-326 at 2fc8945be).
 func TestCASESigma1AgainAfterTheEndBeginsAfresh(t *testing.T) {
 	t.Parallel()
 	again := func(t *testing.T, c *completedCase) {

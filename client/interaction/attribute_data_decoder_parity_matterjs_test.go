@@ -4,7 +4,7 @@
 package interaction
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataDecoderTest.ts
-// at effbe2151. The cases decode attribute reports into values: chunked lists
+// at 2fc8945be. The cases decode attribute reports into values: chunked lists
 // with indexed changes, chip-tool captures, duplicates, tag compression,
 // unknown clusters.
 //
@@ -327,8 +327,8 @@ func TestAttributeDataDecoderChipToolCaptures(t *testing.T) {
 		}
 		adExpect(t, r, want...)
 		for _, a := range r.Attributes {
-			if a.DataVersion != 2020087125 {
-				t.Fatalf("%d/%d/%d version = %d, want 2020087125", a.Path.Endpoint, a.Path.Cluster, a.Path.Attribute, a.DataVersion)
+			if a.DataVersion == nil || *a.DataVersion != 2020087125 {
+				t.Fatalf("%d/%d/%d version = %v, want 2020087125", a.Path.Endpoint, a.Path.Cluster, a.Path.Attribute, a.DataVersion)
 			}
 		}
 		if len(r.Statuses) != 0 {

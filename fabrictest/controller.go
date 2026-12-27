@@ -85,12 +85,12 @@ type ControllerOptions struct {
 	// Attestation.
 	NoAttestationStore bool
 	// Networks overrides the network profiles' templates (matter.js
-	// `network: { profiles }`, NetworkServer.ts:254 at effbe2151); nil keeps
+	// `network: { profiles }`, NetworkServer.ts:260 at 2fc8945be); nil keeps
 	// the defaults.
 	Networks *peer.ProfilesConfig
 	// OwnNetworkProfile is the profile of our own network, whose margin
 	// pads every exchange's sends (ownNetworkProfileId,
-	// NetworkServer.ts:248); "" is "fast".
+	// NetworkServer.ts:254); "" is "fast".
 	OwnNetworkProfile string
 	// TCP is the controller's TCP roles (controller.TCPConfig). TCP runs
 	// over kernel sockets: it needs a site with Options.Loopback, as a

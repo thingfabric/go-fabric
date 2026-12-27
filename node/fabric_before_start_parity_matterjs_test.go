@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/FabricBeforeStartTest.ts
-// at effbe2151: a node whose store holds a fabric when it starts counts as
+// at 2fc8945be: a node whose store holds a fabric when it starts counts as
 // commissioned and advertises the fabric operationally once, after it
 // stopped counting as commissionable, and logs no error doing so.
 //
@@ -52,7 +52,7 @@ type operationalSpy struct {
 	operational, commissionableAt int
 }
 
-func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service) error {
+func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeOperational {
 		commissionable := false
 		active := s.Active()
@@ -68,7 +68,7 @@ func (s *operationalSpy) Publish(ctx context.Context, svc mdns.Service) error {
 		}
 		s.mu.Unlock()
 	}
-	return s.Noop.Publish(ctx, svc)
+	return s.Noop.Publish(ctx, svc, event)
 }
 
 func (s *operationalSpy) counts() (operational, commissionableAt int) {

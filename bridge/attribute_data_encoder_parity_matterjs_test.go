@@ -4,7 +4,7 @@
 package bridge
 
 // A port of matter.js packages/protocol/test/protocol/interaction/AttributeDataEncoderTest.ts
-// at effbe2151: chunking a list attribute report (the "chunk arrays for
+// at 2fc8945be: chunking a list attribute report (the "chunk arrays for
 // DataReports" group); the §8.9 field guarantees are in im.
 
 import (
@@ -19,7 +19,7 @@ import (
 // DataVersion 12345678. matter.js chunkAttributePayload yields an empty
 // REPLACE-ALL plus one ListIndex=null ADD per member, and its messenger
 // then moves the first ADD into the REPLACE-ALL
-// (InteractionMessenger.ts:671-682 at effbe2151). splitListAttributeReport is
+// (InteractionMessenger.ts:671-682 at 2fc8945be). splitListAttributeReport is
 // both steps in one, so the expectation is REPLACE-ALL [29] then ADD 40 —
 // every chunk at the path without a list index or with ListIndex=null, every
 // chunk at the list's DataVersion.

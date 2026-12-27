@@ -109,7 +109,7 @@ func (r *icdRig) attemptsNow() int {
 // schedule, not at once each time: the schedule lives across
 // establishments and starts over only after a subscription that lasted
 // its current interval. matter.js starts a new schedule per establishment
-// loop (SustainedSubscription.ts:203 at effbe2151); the rule is this
+// loop (SustainedSubscription.ts:203 at 2fc8945be); the rule is this
 // module's.
 func TestSustainedRetryScheduleSpansEstablishments(t *testing.T) {
 	t.Parallel()
@@ -149,7 +149,7 @@ func TestSustainedRetryScheduleSpansEstablishments(t *testing.T) {
 // minute after it was established following an hour of failed attempts is
 // re-subscribed at once, as both references do — matter.js starts the
 // attempts' schedule per establishment (SustainedSubscription.ts:203 in the
-// loop of :139 at effbe2151), connectedhomeip resets its retry count at
+// loop of :139 at 2fc8945be), connectedhomeip resets its retry count at
 // every SubscribeResponse (src/app/ReadClient.cpp:1189 at 043d5633).
 func TestSustainedRetryAfterAnOutageIsNotCarriedOver(t *testing.T) {
 	t.Parallel()

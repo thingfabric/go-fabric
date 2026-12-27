@@ -74,9 +74,9 @@ func CommandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) 
 // decoded by the attribute's generated definition ([spec.DecodeAttribute]),
 // a container read whole first; a cluster or attribute without a
 // definition keeps the raw [spec.Node], which a server without a typed
-// decoder refuses. A fabric-scoped value comes without the FabricIndex the
-// client gave ([spec.DropWrittenFabricIndex]), as the bridge reads one; the
-// dispatcher sets the writer's.
+// decoder refuses. A value comes without any FabricIndex the client gave
+// ([spec.DropWrittenFabricIndex]), as the bridge reads one; the dispatcher sets
+// the writer's in the entries of a fabric-scoped attribute.
 func AttributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	n := spec.Node{El: el}
 	if el.IsContainer {
@@ -88,13 +88,8 @@ func AttributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 	if el.IsNull {
 		return im.AttributeValue{IsNull: true}, nil
 	}
-	def := spec.Lookup(path.Cluster)
-	if def != nil {
-		if a := def.Attribute(path.Attribute); a != nil && a.Access.Fabric == spec.FabricScoped {
-			n = spec.DropWrittenFabricIndex(n)
-		}
-	}
-	v, err := spec.DecodeAttribute(def, path.Attribute, n)
+	n = spec.DropWrittenFabricIndex(n)
+	v, err := spec.DecodeAttribute(spec.Lookup(path.Cluster), path.Attribute, n)
 	if err != nil {
 		if errors.Is(err, spec.ErrUntyped) {
 			return im.AttributeValue{Value: n}, nil

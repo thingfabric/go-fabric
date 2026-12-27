@@ -17,7 +17,7 @@ import (
 
 // RFC 6762 §6 lets a record go out by multicast once a second on an interface.
 // This file keeps to it, as matter.js does
-// (packages/protocol/src/mdns/InterfaceResponder.ts at effbe2151, the class
+// (packages/protocol/src/mdns/InterfaceResponder.ts at 2fc8945be, the class
 // description :49-84).
 //
 // Answers and goodbyes count; announcements neither count nor wait, and
@@ -29,7 +29,7 @@ import (
 // all (§6.2).
 
 // multicastInterval is that second (MULTICAST_INTERVAL,
-// InterfaceResponder.ts:34-35 at effbe2151).
+// InterfaceResponder.ts:34-35 at 2fc8945be).
 const multicastInterval = time.Second
 
 // deferral is one record the rule held back (InterfaceResponder.ts

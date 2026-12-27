@@ -16,7 +16,7 @@ import (
 // round trip of a subject's FabricFiltered and Fabric through
 // [contract.WithSubject] and [contract.SubjectOf].
 // Mirrors matter.js
-// packages/node/src/node/server/InteractionServer.ts:326 at effbe2151
+// packages/node/src/node/server/InteractionServer.ts:326 at 2fc8945be
 // (#executeReadInteraction builds the read's context with the request's
 // isFabricFiltered) — the context must carry the flag through the call
 // stack unchanged.

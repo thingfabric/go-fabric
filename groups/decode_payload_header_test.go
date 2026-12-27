@@ -14,7 +14,7 @@ import (
 // TestUnparsablePayloadFailsItsCandidate: a group message that
 // authenticates under a mapped key but whose payload's protocol header
 // does not parse fails that candidate, as matter.js
-// GroupSession.ts:436-443 at effbe2151. With no other candidate it ends as
+// GroupSession.ts:443-450 at 2fc8945be. With no other candidate it ends as
 // a [*DecodeError] naming the group and its fabric, and the reception
 // window never took its counter: the same sender's parsable message under
 // that counter is fresh, not a duplicate.

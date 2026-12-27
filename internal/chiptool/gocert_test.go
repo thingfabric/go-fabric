@@ -53,7 +53,7 @@ import (
 //
 // In matter.js's cert suite the DUT is, in most cases, a controller — its
 // own CommissioningController — and the TH a device app
-// (support/chip-testing/README.md:114-120). The CHIP test plans these
+// (support/chip-testing/README.md:143-149). The CHIP test plans these
 // files implement are the controller halves CHIP's harness runs as manual
 // cases, which is why the families leave them as "manual" rows. Read
 // mirrored, the same files describe the device half: the step list and
@@ -82,7 +82,7 @@ import (
 // goCertReadAt is the matter.js commit the ports mirror and their TS line
 // citations were read at: the snapshot's pin, whose case list
 // testdata/matterjs-cert-cases.json holds (TestGoCertReadAtPin).
-const goCertReadAt = "effbe2151"
+const goCertReadAt = "2fc8945be"
 
 // goCertEnv narrows the leg to families or case ids ("IDM,SC/4.2"), or
 // leaves some out ("-CADMIN,-DD"); selectGoCert reads it, and an entry
@@ -92,7 +92,7 @@ const goCertEnv = "GOFABRIC_GOCERT"
 // goCertLongEnv runs the steps matter.js marks longRunning, which cost
 // minutes of real time each: matter.js skips them unless
 // MATTER_CERT_LONG_RUNNING is set (packages/testing/src/chip/cert/
-// cert-test.ts:317-321, longRunningEnabled :702-705). A run with it set
+// cert-test.ts:318-322, longRunningEnabled :703-706). A run with it set
 // checks no golden counts and writes none: the golden records the default
 // run.
 const goCertLongEnv = "GOFABRIC_GOCERT_LONG"
@@ -112,7 +112,7 @@ const (
 	// file's controller actions as TH.
 	roleTH goRole = iota
 	// roleDUT: the Go controller is the DUT, the daemon is the TH device
-	// the TS file names (support/chip-testing/README.md:114-120).
+	// the TS file names (support/chip-testing/README.md:143-149).
 	roleDUT
 )
 
@@ -136,7 +136,7 @@ type goCertCase struct {
 	multicast bool
 	// finalize runs in any case, also after a failed step, like the cert
 	// engine's finalizer
-	// (packages/testing/src/chip/cert/cert-test.ts:472-476).
+	// (packages/testing/src/chip/cert/cert-test.ts:473-477).
 	finalize func(th *goTH)
 	// failureLog is the last log lines of the case's own TH-side
 	// participants (a container the case runs), printed beside the Go
@@ -489,8 +489,8 @@ func (b *syncBuffer) tail(n int) string {
 }
 
 // runStep runs one step through gates of matter.js's engine in its order
-// (cert-test.ts): notApplicable, then the step's PICS (:271), then
-// longRunning (:317-321), then the step itself.
+// (cert-test.ts): notApplicable, then the step's PICS (:272), then
+// longRunning (:318-322), then the step itself.
 func (th *goTH) runStep(s goStep) goStepRecord {
 	th.t.Helper()
 	rec := goStepRecord{step: s}
@@ -535,7 +535,7 @@ func (th *goTH) runStep(s goStep) goStepRecord {
 		}
 	}
 	// matter.js's longRunning gate: such a step is skipped unless the run
-	// asked for them (cert-test.ts:317-321).
+	// asked for them (cert-test.ts:318-322).
 	if s.long != "" && !goCertLong() {
 		rec.verdict, rec.detail = goSkipped, fmt.Sprintf("long-running: %s; set %s=1 to run it", s.long, goCertLongEnv)
 		return rec
@@ -575,7 +575,7 @@ func newGoTH(ctx context.Context, t *testing.T, bin string, flags map[string]boo
 	}
 	pipe := filepath.Join(t.TempDir(), "app-pipe")
 	// The Matter port: a group message goes to it (groups/sender.go
-	// groupPort, GroupSession.ts:193-196), and the cases run one at a time.
+	// groupPort, GroupSession.ts:200-203), and the cases run one at a time.
 	listen := c.listen
 	if listen == "" {
 		listen = fmt.Sprintf(":%d", matterPort)
@@ -761,7 +761,7 @@ func (th *goTH) undeclared(expr string) []string {
 // provider, the commissioner that scans a QR code or reads a manual code,
 // the ICD client — after matter.js's declarations for its own controller
 // (support/chip-testing/src/cert/InProcessControllerAdapter.ts:185-484 at
-// effbe2151, MATTERJS_CONTROLLER_PICS), each with the line matter.js
+// 2fc8945be, MATTERJS_CONTROLLER_PICS), each with the line matter.js
 // declares it at there. A code matter.js leaves to the CHIP PICS file its runs
 // load (ci-pics-values at connectedhomeip 043d5633,
 // packages/testing/src/chip/config.ts:22) is marked "own" with that file's

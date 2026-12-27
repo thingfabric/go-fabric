@@ -55,9 +55,9 @@ func (u *updateEvents) has(k softwareupdate.UpdateEventKind) func() bool {
 
 // TestOTAObserveAppliedUpdate: the observer of a queued and applied
 // update — consent, announcement, the BDX download, apply, the applied
-// notification (OtaTest.ts:273 at effbe2151) — sees the consent, the
+// notification (OtaTest.ts:273 at 2fc8945be) — sees the consent, the
 // update queued (#queueUpdate, SoftwareUpdateManager.ts:1266-1293 at
-// effbe2151), its transfer started (the provider's Downloading at the
+// 2fc8945be), its transfer started (the provider's Downloading at the
 // BDX session start, OtaSoftwareUpdateProviderServer.ts:275-283), its
 // progress (Go-only: the provider reads no value, :285), then the
 // update applying and done (SoftwareUpdateManager.ts:2057-2064, and #dequeue
@@ -101,7 +101,7 @@ func TestOTAObserveAppliedUpdate(t *testing.T) {
 // before the device fetched anything is reported as the consent added,
 // the update queued, the consent removed and the update failed as
 // cancelled (removeConsent, SoftwareUpdateManager.ts:1670-1723 at
-// effbe2151, its #dequeue with updateFailed at :1710).
+// 2fc8945be, its #dequeue with updateFailed at :1710).
 func TestOTAObserveRemovedConsent(t *testing.T) {
 	t.Parallel()
 	r := newOTARigWith(t, nil, &node.OTAConfig{Dir: filepath.Join(t.TempDir(), "ota")})

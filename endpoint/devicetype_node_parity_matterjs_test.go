@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/node/test/endpoint/validation/
-// DeviceTypeConformanceTest.ts at effbe2151, the node-level twin of the
+// DeviceTypeConformanceTest.ts at 2fc8945be, the node-level twin of the
 // model-level port in devicetype_parity_matterjs_test.go: the same
 // endpoints matter.js adds to a MockServerNode, as fake endpoints judged in
 // the snapshot's model (standardTree, light, nodeTree) or in the stand-in
@@ -316,7 +316,7 @@ func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 
 	// validation/DeviceTypeConformanceTest.ts:713-748: an Aggregator's children that
 	// list the bridged node device type are told apart by NodeLabel.
-	// matter.js DeviceTypeConformance.ts:1189-1214 (AGGREGATED and its waiver):
+	// matter.js DeviceTypeConformance.ts:1195-1220 (AGGREGATED and its waiver):
 	// duplicates that do not list it, under the Aggregator or under a
 	// composing parent, owe TagList to Base.
 	t.Run("requires no TagList of an aggregator's bridged devices, which disambiguate by NodeLabel", func(t *testing.T) {

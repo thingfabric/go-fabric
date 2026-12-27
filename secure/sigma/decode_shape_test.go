@@ -130,6 +130,7 @@ func TestTBE2RefusesAMissingOrMalformedMandatoryField(t *testing.T) {
 		"signature absent":              tbe2Fields(t, all(noc, rid(16))),
 		"signature of 63 bytes":         tbe2Fields(t, all(noc, func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(3), make([]byte, 63)) }, rid(16))),
 		"ICAC as unsigned integer":      tbe2Fields(t, all(noc, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(2), 7) }, sig, rid(16))),
+		"ICAC of 0 bytes":               tbe2Fields(t, all(noc, func(e *tlv.Encoder) { e.PutOctets(tlv.ContextTag(2), nil) }, sig, rid(16))),
 		"NOC as a structure":            tbe2Fields(t, all(func(e *tlv.Encoder) { e.StartStruct(tlv.ContextTag(1)); _ = e.EndContainer() }, sig, rid(16))),
 	}
 	for name, b := range cases {
@@ -157,6 +158,7 @@ func TestTBE3RefusesAMissingOrMalformedMandatoryField(t *testing.T) {
 		"signature absent":         tbe2Fields(t, noc),
 		"signature of 65 bytes":    tbe2Fields(t, func(e *tlv.Encoder) { noc(e); e.PutOctets(tlv.ContextTag(3), make([]byte, 65)) }),
 		"signature as UTF-8":       tbe2Fields(t, func(e *tlv.Encoder) { noc(e); e.PutUTF8(tlv.ContextTag(3), string(make([]byte, 64))) }),
+		"ICAC of 0 bytes":          tbe2Fields(t, func(e *tlv.Encoder) { noc(e); e.PutOctets(tlv.ContextTag(2), nil); sig(e) }),
 		"ICAC as unsigned integer": tbe2Fields(t, func(e *tlv.Encoder) { noc(e); e.PutUint(tlv.ContextTag(2), 1); sig(e) }),
 	}
 	for name, b := range cases {

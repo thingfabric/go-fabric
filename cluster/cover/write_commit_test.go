@@ -19,7 +19,7 @@ import (
 // it changed — Mode, and ConfigStatus when the Mode moved it — and the
 // Mode in effect names nothing. Mirrors matter.js: a commit names a
 // property only when its value differs (Datasource.ts:1692-1697, :1527 at
-// effbe2151).
+// 2fc8945be).
 func TestWindowCoveringWriteCommitNamesConfigStatus(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

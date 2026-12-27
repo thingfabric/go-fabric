@@ -27,7 +27,7 @@ import (
 const maxCaseHandshakes = maxUnsecuredWindows
 
 // pasePairingTimeout bounds how long a single PASE handshake may hold
-// the single-active-PASE claim. Mirrors matter.js PaseServer.ts:35 (at effbe2151)
+// the single-active-PASE claim. Mirrors matter.js PaseServer.ts:35 (at 2fc8945be)
 // PASE_PAIRING_TIMEOUT (60 s) — an abandoned handshake (commissioner
 // crashed between PBKDFParamRequest and Pake3) self-expires so pairing
 // is not locked out for the rest of the window.
@@ -59,7 +59,7 @@ const (
 // same initiator included — so twenty abandoned claims engage the lockout
 // twenty failed passcode attempts engage ([Bridge.recordFailedAttempt]).
 // matter.js runs the timer once per pairing (PaseServer.ts:129-138 at
-// effbe2151), ignores every new exchange while it runs (:86-92), and counts
+// 2fc8945be), ignores every new exchange while it runs (:86-92), and counts
 // every failed pairing it accepted against the open window (:98-120,
 // DeviceCommissioner.ts:181-198, :251);
 //
@@ -103,7 +103,7 @@ func (b *Bridge) claimPase(key HandshakeKey) paseClaim {
 // out by now: the pairing is over ([Bridge.resolvePaseContinuation]), and
 // what it sent goes with it, whether or not another takes the slot. The ACK
 // pump asks before it retransmits. Mirrors matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:129-138 at effbe2151: the
+// packages/protocol/src/session/pase/PaseServer.ts:129-138 at 2fc8945be: the
 // pairing timer closes the exchange with a TimeoutError, and a close with a
 // cause stops the retransmission timer at once
 // (packages/protocol/src/protocol/MessageExchange.ts:1187-1190, :1229).
@@ -137,9 +137,9 @@ func (b *Bridge) firstBusyOfClaim() bool {
 // InvalidParameter when the pairing's last reply was acknowledged, and only
 // acknowledged while that reply still waits for its acknowledgement — as
 // matter.js's cancelPairing sends its error unless the exchange's last
-// message is unacknowledged (PaseServer.ts:107-108, :218 at effbe2151).
+// message is unacknowledged (PaseServer.ts:107-108, :218 at 2fc8945be).
 // matter.js's PASE server ignores a NEW exchange while a
-// pairing runs (PaseServer.ts:86-92 at effbe2151), but a further
+// pairing runs (PaseServer.ts:86-92 at 2fc8945be), but a further
 // PBKDFParamRequest on the accepted exchange reaches its typed read of the
 // next message, is an unexpected message (SecureChannelMessenger.ts:95-98),
 // the pairing's catch cancels the pairing (PaseServer.ts:102-108) and the
@@ -264,10 +264,10 @@ func (b *Bridge) endUnrecordedHandshake(key HandshakeKey, adapter *CaseAdapter, 
 // connectedhomeip aborts a pending establishment on the updated fabric
 // (src/protocols/secure_channel/CASESession.h:149-153,
 // CASESession.cpp:454-464 at 043d5633); matter.js has no listener that
-// ends a handshake in flight: FabricManager.ts:430 at effbe2151 emits
+// ends a handshake in flight: FabricManager.ts:430 at 2fc8945be emits
 // `replaced`, and its listeners are OperationalCredentialsServer.ts:597
 // (the Fabrics attribute and the commissioning state) and
-// DeviceAdvertiser.ts:80 (the operational advertisement).
+// DeviceAdvertiser.ts:87 (the operational advertisement).
 // Returns how many it ended.
 func (b *Bridge) abortFabricHandshakes(fabricIndex datatype.FabricIndex) int {
 	candidates := b.sc.pendingWithAdapter()
@@ -422,7 +422,7 @@ func (b *Bridge) sigma1RecordHeld(key HandshakeKey) bool {
 // that wait still completes the send; only then does the send fail and the
 // CASE server's run end (packages/protocol/src/protocol/MessageExchange.ts:965-992,
 // :549-555, packages/protocol/src/session/case/CaseServer.ts:275, :97-100
-// at effbe2151). An expired Sigma2 waits the whole Sigma3 wait. A completed
+// at 2fc8945be). An expired Sigma2 waits the whole Sigma3 wait. A completed
 // handshake's record ends once nothing of it waits
 // ([Bridge.endSigma1RecordIfOver]).
 func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Duration) {
@@ -444,7 +444,7 @@ func (b *Bridge) unsecuredReplyGivenUp(key HandshakeKey, lastInterval time.Durat
 // read times out after the peer's maximum response time, which ends the
 // run without a report (packages/protocol/src/session/case/CaseServer.ts:275,
 // :287, :94, packages/protocol/src/protocol/MessageExchange.ts:895-917 at
-// effbe2151). A completed handshake's record ends here once nothing of it
+// 2fc8945be). A completed handshake's record ends here once nothing of it
 // waits ([Bridge.endSigma1RecordIfOver]).
 func (b *Bridge) unsecuredReplyAcknowledged(key HandshakeKey) {
 	b.resumeAcknowledged(key)
@@ -478,7 +478,7 @@ func stopSigma1Deadline(rec *sigma1Record) {
 // handshake in progress ends: its Sigma3 wait ran out, and it ends as
 // matter.js's run ends on that timeout — without a report
 // (packages/protocol/src/session/case/CaseServer.ts:94, :97-100 at
-// effbe2151). A completed one's deadline is the bound for a success report
+// 2fc8945be). A completed one's deadline is the bound for a success report
 // or Sigma2_Resume the retransmission table evicted, which tells nothing: it
 // ends unless a reply of it still waits for its acknowledgement — whose own
 // give-up follows — or a resumed session still waits for the initiator's
@@ -522,7 +522,7 @@ func (b *Bridge) sigma1DeadlineExpired(key HandshakeKey, seq uint64) {
 // then closes the handshake's unsecured session
 // (packages/protocol/src/session/case/CaseServer.ts:342-353, :366, :206-225,
 // :97-100, packages/protocol/src/protocol/MessageExchange.ts:706, :799,
-// packages/protocol/src/session/Session.ts:368-370 at effbe2151).
+// packages/protocol/src/session/Session.ts:368-370 at 2fc8945be).
 func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 	rec, ok := b.sc.record(key)
 	b.mu.RLock()
@@ -549,7 +549,7 @@ func (b *Bridge) endSigma1RecordIfOver(key HandshakeKey) {
 // the handshake completed — so a Sigma1 again on the key begins afresh, as
 // matter.js begins a fresh run once the last one ended
 // (packages/protocol/src/protocol/ExchangeManager.ts:311-326, :472-489 at
-// effbe2151); and the source's duplicate window goes once no other exchange
+// 2fc8945be); and the source's duplicate window goes once no other exchange
 // of it holds state ([Bridge.sweepUnsecuredWindows]). The adapter leaves
 // its provider without the provider's eviction hook
 // ([Bridge.ForgetSigma1Replied]): the record is gone, and a by-key forget
@@ -617,7 +617,7 @@ func (b *Bridge) CaseHandshakeLifetime() time.Duration {
 // casePeerResponseTimeBuffer are the fixed terms of [Bridge.caseSigma3Wait]:
 // matter.js's EXPECTED_CRYPTO_PROCESSING_TIME, the Secure Channel messenger's
 // default (packages/protocol/src/securechannel/SecureChannelMessenger.ts:55,
-// :65 at effbe2151), the 30 s base of a channel without MRP (MRP.ts:90-92) and
+// :65 at 2fc8945be), the 30 s base of a channel without MRP (MRP.ts:90-92) and
 // PEER_RESPONSE_TIME_BUFFER (MRP.ts:61).
 const (
 	caseExpectedCryptoProcessingTime = 35 * time.Second
@@ -631,8 +631,8 @@ const (
 // [Bridge.sigma1BeganHandshake]) and the wait for a resumed session's
 // Success ([Bridge.awaitResume]), which runs for the same timeout. Mirrors matter.js
 // MRP.maxPeerResponseTimeOf (packages/protocol/src/protocol/MRP.ts:79-120 at
-// effbe2151) as MessageExchange.nextMessage calls it for the CASE server's
-// read of Sigma3 (MessageExchange.ts:894-908 at effbe2151, MessageChannel.ts:231-249,
+// 2fc8945be) as MessageExchange.nextMessage calls it for the CASE server's
+// read of Sigma3 (MessageExchange.ts:894-908 at 2fc8945be, MessageChannel.ts:231-249,
 // with the messenger's default expectedProcessingTime,
 // SecureChannelMessenger.ts:83-89): over UDP this node's own worst-case
 // retransmission time on its own intervals, counted active

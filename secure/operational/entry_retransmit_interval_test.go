@@ -14,7 +14,7 @@ import (
 
 // The peer of a new Entry counts as active, though nothing came from it yet:
 // in matter.js every secure session has an active timestamp from the start
-// (NodeSession.ts:130 at effbe2151), and chip's mLastPeerActivityTime starts
+// (NodeSession.ts:137 at 2fc8945be), and chip's mLastPeerActivityTime starts
 // at now (SecureSession.h:349 at 043d5633). So without advertised hints the
 // base is the spec SESSION_ACTIVE_INTERVAL default (300ms), and the idle
 // default (500ms) once the active threshold is over.

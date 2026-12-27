@@ -13,20 +13,20 @@ var (
 	// ErrGroupHeader is returned for a group-session header that lacks
 	// the destination group id or the source node id, or names a
 	// destination node id. Mirrors the InternalError of matter.js
-	// packages/protocol/src/codec/MessageCodec.ts:492-499 at effbe2151
+	// packages/protocol/src/codec/MessageCodec.ts:492-499 at 2fc8945be
 	// (encodePacketHeader).
 	ErrGroupHeader = errors.New("message: a group header names a group and its sender, and no destination node")
 
 	// ErrEncodeExtensions is returned for a header that carries Message
 	// Extensions: matter.js encodes none (MessageCodec.ts:452-454 at
-	// effbe2151, encodePacket: "Message extensions not supported when
+	// 2fc8945be, encodePacket: "Message extensions not supported when
 	// encoding a packet").
 	ErrEncodeExtensions = errors.New("message: message extensions cannot be encoded")
 )
 
 // MarshalPacket encodes the header of an outbound packet, refusing what
 // matter.js refuses to encode. Mirrors matter.js
-// packages/protocol/src/codec/MessageCodec.ts at effbe2151:
+// packages/protocol/src/codec/MessageCodec.ts at 2fc8945be:
 //
 //   - MessageCodec.ts:451-456 encodePacket — a header with Message Extensions is not
 //     encoded (:452-454, [ErrEncodeExtensions]);
@@ -46,7 +46,7 @@ var (
 // MarshalPacket.
 func (h Header) MarshalPacket() ([]byte, error) {
 	// The reserved DSIZ 0b11 is refused: every receiver discards it
-	// ([UnmarshalHeader]; matter.js MessageCodec.ts:220-223 at effbe2151,
+	// ([UnmarshalHeader]; matter.js MessageCodec.ts:220-223 at 2fc8945be,
 	// chip kDestinationNodeIdPresent, MessageHeader.cpp:197-201 at 043d5633).
 	// matter.js's encoder would write it: it sets both flags and writes both
 	// fields of a header that carries both ids (HasDestNodeId,
@@ -66,14 +66,14 @@ func (h Header) MarshalPacket() ([]byte, error) {
 	}
 	// The unsecured node-id rule (UnmarshalHeader, ErrUnsecuredNodeIDs) is
 	// the decoder's alone, as matter.js's encodePacketHeader refuses only
-	// the group case (MessageCodec.ts:492-499 at effbe2151); the senders
+	// the group case (MessageCodec.ts:492-499 at 2fc8945be); the senders
 	// name one node id by construction (bridge/reply.go, bridge/ackpump.go).
 	return h.marshal(), nil
 }
 
 // ErrEncodeSecuredExtensions is returned for a protocol header that carries
 // Secured Extensions: matter.js encodes none (MessageCodec.ts:441-443 at
-// effbe2151, encodePayload: "Security extensions not supported when
+// 2fc8945be, encodePayload: "Security extensions not supported when
 // encoding a payload").
 var ErrEncodeSecuredExtensions = errors.New("message: secured extensions cannot be encoded")
 
@@ -81,7 +81,7 @@ var ErrEncodeSecuredExtensions = errors.New("message: secured extensions cannot 
 // refusing what matter.js refuses to encode — the payload-side twin of
 // [Header.MarshalPacket]. Mirrors matter.js
 // packages/protocol/src/codec/MessageCodec.ts:440-449 (encodePayload) at
-// effbe2151: a header with Secured Extensions is not encoded (:441-443,
+// 2fc8945be: a header with Secured Extensions is not encoded (:441-443,
 // [ErrEncodeSecuredExtensions]); otherwise the bytes are those of
 // encodePayloadHeader (:518-543), which checks nothing. The unchecked
 // encoder behind it is unexported; every sender goes through

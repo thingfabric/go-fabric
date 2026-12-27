@@ -205,8 +205,8 @@ func TestIdentify_WriteIdentifyTimeUnsupportedTypeReturnsError(t *testing.T) {
 	t.Parallel()
 	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
 	_, err := id.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, "bad")
-	if specserver.StatusOf(err) != contract.StatusInvalidAction {
-		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidAction)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("IdentifyTime of an unsupported type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 
@@ -420,7 +420,7 @@ func (r *effectRecorder) MatterTriggerEffect(_ context.Context, effect, variant 
 }
 
 // TestIdentifyTriggerEffectUndefinedValuesParityMatterJS ports
-// ProtocolServiceTest.ts:505-514 and :516-538 at effbe2151
+// ProtocolServiceTest.ts:505-514 and :516-538 at 2fc8945be
 // ("with cluster-specific handling of invalid requests"): TriggerEffect's
 // fields are not validated (IdentifyServer.ts:212-216, validate = false),
 // so an EffectIdentifier the enum does not define is answered SUCCESS and

@@ -90,7 +90,7 @@ type chipCase struct {
 	// CommissionOnNetwork naming dut_node_id): it runs against a
 	// factory-fresh daemon and is handed the setup code only (matter.js
 	// support/chip/support/generate-test-descriptor, commissions_dut_itself, and
-	// packages/testing/src/chip/python-test.ts:290-295 at effbe2151).
+	// packages/testing/src/chip/python-test.ts:296-301 at 2fc8945be).
 	StartUncommissioned bool
 }
 
@@ -259,7 +259,7 @@ func firstRun(members []descriptorNode) (descriptorNode, bool) {
 // (UnchosenRuns). The generator writes every run of a case from one test
 // method's properties and changes only name, app and config per run
 // (matter.js support/chip/support/generate-test-descriptor, lines
-// 393-462 at effbe2151: the properties of the method up to line 440, then a
+// 393-462 at 2fc8945be: the properties of the method up to line 440, then a
 // member per run), so the runs share the case's subpath, PICS and steps; the
 // case takes them only where they agree, and a case whose runs disagree
 // keeps no PICS and so is applicable, which fails it rather than skipping

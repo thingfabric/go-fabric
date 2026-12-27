@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/protocol/ExchangeManagerTest.ts
-// at effbe2151, describe "inbound group messages": the cases whose subject
+// at 2fc8945be, describe "inbound group messages": the cases whose subject
 // is the decode of a group datagram (matter.js SessionManager
 // .groupSessionFromPacket and GroupSession.decode). The subject here is
 // [Manager.Decode] and the report [DecodeError.Event] the bridge hands to
@@ -53,7 +53,7 @@ func emCheckIn(t *testing.T, st *memStore, source uint64, counter datatype.Messa
 }
 
 // emPlainHeader is groupHeaderWith (group-datagrams.ts:168-193 at
-// effbe2151) without its tweaks: a plain group header for sessionID,
+// 2fc8945be) without its tweaks: a plain group header for sessionID,
 // counter 0x3000, source node 5, group 2, followed by payload unencrypted.
 func emPlainHeader(sessionID datatype.SessionID, payload []byte) []byte {
 	hdr := headerBytes(message.Header{
@@ -161,7 +161,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 		}
 	})
 
-	// ExchangeManagerTest.ts:451-478 at effbe2151 (groupHeaderWith,
+	// ExchangeManagerTest.ts:451-478 at 2fc8945be (groupHeaderWith,
 	// groupDatagramToNode of group-datagrams.ts:164-200): a plain group
 	// header whose cleartext bytes break the fixed-header rules is dropped
 	// as malformed, before any key, and nothing is reported.
@@ -259,7 +259,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 
 	// ExchangeManagerTest.ts:728-758: the R or the A flag drops a group data
 	// message without a report and without use of its counter
-	// (SessionManager.ts:917-925 at effbe2151).
+	// (SessionManager.ts:925-933 at 2fc8945be).
 	for _, tc := range []struct {
 		flag  string
 		proto message.ProtocolHeader
@@ -301,7 +301,7 @@ func TestExchangeManagerInboundGroupMessages(t *testing.T) {
 
 	t.Run("sends as the current node ID through an exchange opened before the fabric's node ID changed", func(t *testing.T) {
 		t.Parallel()
-		// ExchangeManagerTest.ts:812-836 at effbe2151: a sender made
+		// ExchangeManagerTest.ts:812-836 at 2fc8945be: a sender made
 		// before an UpdateNOC with a new node id (store row rewritten,
 		// the node reloading the fabric) sends as the new one, and a
 		// received message names it as the local node.

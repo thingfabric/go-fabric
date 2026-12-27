@@ -31,7 +31,7 @@ const (
 	// (a subscription timed out, say): the probe cooldown is reset, the
 	// current address is probed, then the other discovered ones. matter.js
 	// probes the current address only (PeerAddressMonitor.ts:105-106 at
-	// effbe2151); walking the alternates is this module's
+	// 2fc8945be); walking the alternates is this module's
 	// (BD-Matter-SuspectProbeWalksAlternates).
 	ReasonSessionSuspect
 )
@@ -47,7 +47,7 @@ func (r ReachabilityReason) String() string {
 // when discovery no longer names it, or the session looks dead, the peer is
 // probed, and the session moves to an address that answers or is given up.
 // matter.js's PeerAddressMonitor does the same
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at effbe2151).
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:43-293 at 2fc8945be).
 // Unlike it, a session-suspect run walks the discovered alternates too
 // (ReasonSessionSuspect), and both runs walk them with the proven host's
 // addresses first (orderForPeer).
@@ -159,7 +159,7 @@ func (m *monitor) close() {
 // session-suspect one. Runs of one reason coalesce, and an address-change
 // check joins a suspect run, which always probes. Ahead of matter.js,
 // which hands every caller the run in flight whatever its reason
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:110-127 at effbe2151); the rule is this
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:110-127 at 2fc8945be); the rule is this
 // module's.
 func (m *monitor) verify(ctx context.Context, reason ReachabilityReason) (bool, error) {
 	m.mu.Lock()
@@ -210,7 +210,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 	}
 	if s.Transport() == route.TransportTCP {
 		// A TCP session is evicted when its connection drops: probing is
-		// moot (PeerAddressMonitor.ts:137-141 at effbe2151).
+		// moot (PeerAddressMonitor.ts:137-141 at 2fc8945be).
 		return true
 	}
 	current := s.Route().AddrPort()
@@ -284,7 +284,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 // Both reasons walk the alternates, the proven host's addresses first,
 // as the connection tries them (orderForPeer). matter.js walks them on
 // an address change only
-// (packages/protocol/src/peer/PeerAddressMonitor.ts:219-221 at effbe2151). Here a suspect
+// (packages/protocol/src/peer/PeerAddressMonitor.ts:219-221 at 2fc8945be). Here a suspect
 // session is migrated to an alternate that answers before it is given
 // up: the reconnect that follows HandlePeerLoss costs a Thread node a
 // minute or more (issue 478), a probe one small exchange per address.
@@ -384,7 +384,7 @@ func unicastDestinations(discovered []discovery.Address) []discovery.Address {
 // no longer names the session's address, the session moves to a discovered
 // one unasked, of the same IP family if there is one, because that family
 // worked (packages/protocol/src/peer/PeerAddressMonitor.ts:143-172 at
-// effbe2151).
+// 2fc8945be).
 func adoptICDAddress(p *Peer, s *exchange.Session, current netip.AddrPort, discovered []discovery.Address, log *slog.Logger) {
 	if len(discovered) == 0 {
 		return

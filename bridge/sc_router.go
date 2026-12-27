@@ -104,7 +104,7 @@ type scRouter struct {
 	// The gate is this module's own: matter.js's CASE server has no
 	// replay step (its entry points are onNewExchange and #handleSigma1,
 	// packages/protocol/src/session/case/CaseServer.ts:62-65, :104-143 at
-	// effbe2151). A retransmitted Sigma1 meets its exchange layer,
+	// 2fc8945be). A retransmitted Sigma1 meets its exchange layer,
 	// where a duplicate is acknowledged
 	// (packages/protocol/src/protocol/MessageExchange.ts:514-524; the
 	// retransmission sent in the acknowledgement's place is for BDX

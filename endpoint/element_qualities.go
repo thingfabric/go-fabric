@@ -10,7 +10,7 @@ import (
 
 // diagnosticsClusters are the clusters matter.js gives the Diagnostics (K)
 // quality, the set WildcardSkipDiagnosticsClusters skips
-// (packages/node/src/node/integration/ProtocolService.ts:429 at effbe2151).
+// (packages/node/src/node/integration/ProtocolService.ts:429 at 2fc8945be).
 // The schema snapshot carries no cluster-level quality, so the set is stated
 // here, one line per matter.js element at the pin:
 var diagnosticsClusters = map[datatype.ClusterID]struct{}{

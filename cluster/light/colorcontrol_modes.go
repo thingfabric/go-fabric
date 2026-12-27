@@ -27,7 +27,7 @@ import (
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:1499-1512
-// at effbe2151 (setColorMode).
+// at 2fc8945be (setColorMode).
 func (s *ColorControlServer) setColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) {
 	if s.state().mode == mode {
 		return
@@ -65,7 +65,7 @@ func (s *ColorControlServer) convert(ctx context.Context, origin contract.Origin
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:1223-1229
-// at effbe2151 (#setHueColorMode).
+// at 2fc8945be (#setHueColorMode).
 func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool) {
 	s.endColorLoopMovement()
 	mode := ColorModeHueSaturation
@@ -84,7 +84,7 @@ func (s *ColorControlServer) setHueColorMode(ctx context.Context, enhanced bool)
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:1519-1547
-// at effbe2151 (setEnhancedColorMode).
+// at 2fc8945be (setEnhancedColorMode).
 func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccdef.EnhancedColorModeEnum) {
 	prev := s.state().enhancedMode
 	if prev == mode {
@@ -110,7 +110,7 @@ func (s *ColorControlServer) setEnhancedColorMode(ctx context.Context, mode ccde
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:1560-1650
-// at effbe2151 (switchColorMode), which has a branch per pair of modes; the
+// at 2fc8945be (switchColorMode), which has a branch per pair of modes; the
 // attribute values are the same.
 func (s *ColorControlServer) showIn(st *colorState, mode ccdef.EnhancedColorModeEnum) {
 	if st.mode == mode {
@@ -155,7 +155,7 @@ func (st *colorState) chromaticity() (x, y float64, ok bool) {
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:1942-1946
-// at effbe2151 (#deriveEnhancedHue).
+// at 2fc8945be (#deriveEnhancedHue).
 func (s *ColorControlServer) deriveEnhancedHue(st *colorState) {
 	if s.has(ccdef.FeatureEnhancedHue) {
 		st.enhancedHue = uint16(st.hue) << 8

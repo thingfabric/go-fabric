@@ -196,11 +196,11 @@ func TestWriteParity_SuppressResponse(t *testing.T) {
 
 // TestWriteParity_MoreChunkedMessages_Preserved mirrors matter.js
 // moreChunkedMessages
-// (packages/types/src/protocol/messages/TlvWriteRequest.ts:33 at effbe2151,
+// (packages/types/src/protocol/messages/TlvWriteRequest.ts:33 at 2fc8945be,
 // tag 3): a WriteRequestMessage that sets tag 3
 // true must decode with MoreChunkedMessages==true so the dispatch
 // layer can enforce the chunked-write InvalidAction rules
-// (InteractionServer.ts:415-420, :424-429 at effbe2151).
+// (InteractionServer.ts:415-420, :424-429 at 2fc8945be).
 func TestWriteParity_MoreChunkedMessages_Preserved(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
@@ -284,7 +284,7 @@ func TestWriteParity_InvalidMessage_MalformedTLV(t *testing.T) {
 
 // TestWriteParity_DataVersion_WildcardEndpoint_Ignored mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:75-78 at
-// effbe2151: a write whose wildcard-endpoint path carries a DataVersion is
+// 2fc8945be: a write whose wildcard-endpoint path carries a DataVersion is
 // written, the version ignored — the server stays lenient although Matter
 // §8.9.2.8.1 forbids the client to send it (AttributeWriteResponseTest.ts
 // "writes version mismatch wildcard attribute where mismatch got ignored").
@@ -345,7 +345,7 @@ func (d *clusterStatusDispatcher) Invoke(_ context.Context, subject contract.Sub
 var _ Dispatcher = (*clusterStatusDispatcher)(nil)
 
 // TestWriteParity_ClusterStatus_NonSuccess_ClampedToFailure mirrors
-// matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397 at effbe2151
+// matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:394-397 at 2fc8945be
 // (#3988, Matter §7.10.7): when a WriteResult carries HasClusterStatus=true
 // alongside a non-Success global status, HandleWrite must clamp the
 // outer Status to StatusFailure while preserving both HasClusterStatus and

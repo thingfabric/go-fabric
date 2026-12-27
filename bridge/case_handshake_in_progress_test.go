@@ -29,7 +29,7 @@ import (
 // holds no state of the handshake. In matter.js both meet the handshake's
 // live exchange with the Sigma2 unacknowledged and fail there before anything
 // reaches the CASE server or the retransmission timer
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151).
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at 2fc8945be).
 func TestMessagesUnderAHandshakeInProgressChangeNothing(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

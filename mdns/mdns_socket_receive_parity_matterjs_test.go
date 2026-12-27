@@ -19,7 +19,7 @@ import (
 )
 
 // Cases of matter.js packages/general/test/net/dns-sd/MdnsSocketTest.ts at
-// effbe2151 ("receiving messages", "receiving messages IPv6 only",
+// 2fc8945be ("receiving messages", "receiving messages IPv6 only",
 // "sending messages", "message splitting", "close behavior", "reach of a
 // send on a named interface"). matter.js's MdnsSocket is, here, the
 // responder's sockets (socket.go: the receive loop serve, multicast,

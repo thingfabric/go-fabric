@@ -28,7 +28,7 @@ type FabricResolver interface {
 	// FabricForDestination returns the first fabric one of whose candidate
 	// destination ids equals destinationID for initiatorRandom, false for
 	// none. A fabric being deleted counts as none, as in matter.js
-	// (packages/protocol/src/fabric/FabricManager.ts:354-382 at effbe2151).
+	// (packages/protocol/src/fabric/FabricManager.ts:354-382 at 2fc8945be).
 	FabricForDestination(destinationID [32]byte, initiatorRandom [sigma.RandomSize]byte) (Fabric, bool)
 	// FabricByIndex returns the fabric of a resumption record, which holds
 	// the index only.
@@ -92,7 +92,7 @@ type CASEServerConfig struct {
 // a device answers a controller. secure/sigma's Responder holds the
 // cryptography; this type holds the exchange loop, the status reports, the
 // session and the record. Its behaviour is that of matter.js's CaseServer
-// (packages/protocol/src/session/case/CaseServer.ts:50-386 at effbe2151).
+// (packages/protocol/src/session/case/CaseServer.ts:50-386 at 2fc8945be).
 type CASEServer struct {
 	mgr *exchange.Manager
 	cfg CASEServerConfig
@@ -161,7 +161,7 @@ func NewCASEServer(mgr *exchange.Manager, cfg CASEServerConfig) (*CASEServer, er
 // claim takes random for a Sigma1 about to be checked, false when a Sigma1
 // with it is being checked or started a handshake within
 // [seenSigma1Lifetime]. A Sigma1 is fresh for its initiator: each
-// handshake draws a new random (matter.js CaseClient.ts:120 at effbe2151,
+// handshake draws a new random (matter.js CaseClient.ts:120 at 2fc8945be,
 // connectedhomeip CASESession.cpp:798-800 at 043d5633), and a retransmission
 // rides the session it came on, whose duplicate detection answers it. So
 // a repeat under another source node id is a copy, and the work of a
@@ -268,7 +268,7 @@ func (c *CASEServer) Close() {
 // report could not arrive — the exchange counts as closed, or a message of
 // ours is unacknowledged — or would tell nothing new: the initiator reported
 // the failure itself, or answers no more
-// (packages/protocol/src/session/case/CaseServer.ts:86-96 at effbe2151). A
+// (packages/protocol/src/session/case/CaseServer.ts:86-96 at 2fc8945be). A
 // handshake the server's Close cut short reports nothing either.
 func (c *CASEServer) Serve(x *exchange.Exchange, first *exchange.Message) {
 	defer x.Session().Close()
@@ -304,7 +304,7 @@ func (c *CASEServer) Serve(x *exchange.Exchange, first *exchange.Message) {
 
 // caseFailureReport is the code the initiator gets for a handshake that failed
 // with err; tell is false when it gets none (CaseServer.ts:90-96 at
-// effbe2151).
+// 2fc8945be).
 func caseFailureReport(err error) (code mrp.SecureChannelStatusCode, tell bool) {
 	switch {
 	case errors.Is(err, sigma.ErrNoSharedTrustRoots):
@@ -315,7 +315,7 @@ func caseFailureReport(err error) (code mrp.SecureChannelStatusCode, tell bool) 
 	return mrp.SecureChannelStatusInvalidParam, true
 }
 
-// causedByPeerStatusOrUnresponsive is CaseServer.ts:94's (at effbe2151)
+// causedByPeerStatusOrUnresponsive is CaseServer.ts:94's (at 2fc8945be)
 // causedBy(error, ChannelStatusResponseError, PeerUnresponsiveError): the
 // peer's own StatusReport, or a peer that did not answer
 // (PeerMessageMissingError extends PeerUnresponsiveError).
@@ -355,7 +355,7 @@ func (r *responderFabrics) ResolveSigma1Destination(destinationID [32]byte, init
 func (*responderFabrics) CommitResolution() {}
 
 // ResolveFabricIndex implements sigma.IdentityResolver for the resume
-// path: the record's fabric (CaseServer.ts:162 at effbe2151).
+// path: the record's fabric (CaseServer.ts:162 at 2fc8945be).
 func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) (*sigma.Identity, sigma.PeerVerifier, bool) {
 	f, ok := r.fabrics.FabricByIndex(fabricIndex)
 	if !ok || f.Identity == nil || f.Verifier == nil {
@@ -366,7 +366,7 @@ func (r *responderFabrics) ResolveFabricIndex(fabricIndex datatype.FabricIndex) 
 }
 
 // recordLookup serves sigma's resume probe the one record the Sigma1's
-// resumption id named (CaseServer.ts:115-118 at effbe2151), to one resume at
+// resumption id named (CaseServer.ts:115-118 at 2fc8945be), to one resume at
 // a time.
 type recordLookup struct {
 	rec *ResumptionRecord
@@ -421,7 +421,7 @@ func (l *recordLookup) GetByID(id []byte) (*sigma.ResumptionRecord, error) {
 
 // handleSigma1 decides what answers a Sigma1: nothing for a repeated one, a
 // resumption, or the full handshake
-// (packages/protocol/src/session/case/CaseServer.ts:104-143 at effbe2151).
+// (packages/protocol/src/session/case/CaseServer.ts:104-143 at 2fc8945be).
 func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, first *exchange.Message) error {
 	sigma1, err := sigma.UnmarshalSigma1(first.Payload)
 	if err != nil {
@@ -478,7 +478,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	// when the MIC does not fit. It is always one of the two: with a record,
 	// the resumption succeeds or is given up. matter.js has an error for a
 	// third outcome (packages/protocol/src/session/case/CaseServer.ts:127-142
-	// at effbe2151), which cannot arise here.
+	// at 2fc8945be), which cannot arise here.
 	result, err := responder.ProcessSigma1(first.Payload)
 	if err != nil {
 		return err
@@ -492,7 +492,7 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 	// the default intervals
 	// (packages/protocol/src/session/case/CaseServer.ts:145-155,
 	// packages/protocol/src/session/case/CaseServer.ts:181 and
-	// packages/protocol/src/session/case/CaseServer.ts:247 at effbe2151).
+	// packages/protocol/src/session/case/CaseServer.ts:247 at 2fc8945be).
 	if sigma1.InitiatorSessionParams != nil {
 		x.Session().SetTimingParameters(*sigma1.InitiatorSessionParams)
 	}
@@ -507,11 +507,11 @@ func (c *CASEServer) handleSigma1(ctx context.Context, x *exchange.Exchange, fir
 // was closed during the handshake (errClosedBeforeEstablished), it closes the
 // session without a CloseSession — the initiator may not have its keys — and
 // the handshake fails. The record takes the new resumption id at the end
-// (packages/protocol/src/session/case/CaseServer.ts:157-229 at effbe2151).
+// (packages/protocol/src/session/case/CaseServer.ts:157-229 at 2fc8945be).
 //
 // The session is registered before Sigma2_Resume goes out and, while it
 // establishes, processes what the initiator sends on it, as in matter.js
-// (packages/protocol/src/session/NodeSession.ts:223-225 at effbe2151): the
+// (packages/protocol/src/session/NodeSession.ts:230-232 at 2fc8945be): the
 // initiator holds the session once Sigma2_Resume reached it and sends on it at
 // once, its Success first and then its first request, which this manager reads
 // on another goroutine while this one still returns from the send
@@ -579,7 +579,7 @@ func (c *CASEServer) resume(ctx context.Context, x *exchange.Exchange, fabrics *
 // Success goes out for the first time, because the initiator may use it from
 // then on. So a send that fails before that moment closes the session, and
 // one that fails after it — the acknowledgement never came — leaves it as it
-// is (packages/protocol/src/session/case/CaseServer.ts:231-370 at effbe2151,
+// is (packages/protocol/src/session/case/CaseServer.ts:231-370 at 2fc8945be,
 // the two cases at packages/protocol/src/session/case/CaseServer.ts:341-353).
 //
 // A session closed before its establishment completed is refused with

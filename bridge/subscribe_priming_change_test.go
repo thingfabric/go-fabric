@@ -61,7 +61,7 @@ func changingPath() im.ConcreteAttributePath {
 // SubscribeResponse. matter.js attaches the subscription's change
 // handlers before it reads the initial report
 // (`#changeHandlers.on`, ServerSubscription.ts:751-759 at
-// effbe2151); a bridge that read first and admitted afterwards would lose
+// 2fc8945be); a bridge that read first and admitted afterwards would lose
 // the change.
 func TestHandleSubscribeRequest_ChangeDuringPrimingReadIsReported(t *testing.T) {
 	t.Parallel()

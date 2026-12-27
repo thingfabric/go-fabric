@@ -75,7 +75,7 @@ func TestTimedInvokeMatchesSnapshot(t *testing.T) {
 
 // TestTimedWriteMatchesSnapshot holds IsTimedWrite against the snapshot:
 // true for exactly the attributes whose effective access carries "timed"
-// (`effectiveAccess.timed`, matter.js Write.ts:195), across every cluster.
+// (`effectiveAccess.timed`, matter.js Write.ts:202), across every cluster.
 // None does at the pin, so this also fails when the extractor starts
 // recording one and timed_gen.go was not regenerated.
 func TestTimedWriteMatchesSnapshot(t *testing.T) {

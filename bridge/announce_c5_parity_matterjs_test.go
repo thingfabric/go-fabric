@@ -27,7 +27,7 @@ import (
 // the handler's ctx, which carries the invoking subject's access check. Here
 // that check refuses every path; the subscriber still hears the new
 // endpoint's OnOff. matter.js
-// packages/node/src/node/integration/ProtocolService.ts:290-296 at effbe2151
+// packages/node/src/node/integration/ProtocolService.ts:290-296 at 2fc8945be
 // takes the list from cluster.type.attributes and emits attrsChanged — no
 // requester decides it.
 func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {

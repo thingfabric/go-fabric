@@ -126,7 +126,7 @@ func cdSignerCert(t *testing.T) testCert {
 // node against a CertificateStore fed by a ledger that holds the CSA test PAA
 // and serves the test CD signer by key identifier — matter.js's
 // DclCertificateService in DeviceAttestationValidator's place
-// (ControllerCommissioner.ts:718-722 at effbe2151). The PAA is found and the
+// (ControllerCommissioner.ts:723-727 at 2fc8945be). The PAA is found and the
 // CD's signature verifies; no finding is allowed but the test CD's type, a
 // trust store time mismatch and the test CD signer's
 // TrustedAsTestCertificate. A ledger without the PAA is PaaNotTrusted.
@@ -153,7 +153,7 @@ func TestCommissionWithDCLStore(t *testing.T) {
 	// The Matter test CD signer, whose key signed the node's CD, is built in:
 	// it is not fetched, and under the store's production-only policy it is a
 	// recoverable TrustedAsTestCertificate
-	// (DeviceAttestationValidator.ts:525-533 at effbe2151).
+	// (DeviceAttestationValidator.ts:525-533 at 2fc8945be).
 	for _, f := range findings {
 		switch f.Check {
 		case attestation.CertificationTypeTest, attestation.PaaTrustStoreTimeMismatch:

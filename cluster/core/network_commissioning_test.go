@@ -233,7 +233,7 @@ func TestNetcomm_WriteInterfaceEnabled_False(t *testing.T) {
 // changes InterfaceEnabled advances the cluster's DataVersion once and
 // reports Networks, whose Connected follows it; an unchanged write does
 // neither. Mirrors matter.js packages/node/src/behavior/state/managed/
-// Datasource.ts:1662-1673 at effbe2151 (a commit that changed a value calls
+// Datasource.ts:1662-1673 at 2fc8945be (a commit that changed a value calls
 // advanceVersion), the server being the generated class
 // (NetworkCommissioningServer.ts:18).
 func TestNetcomm_WriteInterfaceEnabled_AdvancesDataVersion(t *testing.T) {
@@ -273,8 +273,8 @@ func TestNetcomm_WriteInterfaceEnabled_WrongType(t *testing.T) {
 	t.Parallel()
 	nc := defaultNetcomm()
 	_, err := nc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0004, "yes")
-	if specserver.StatusOf(err) != contract.StatusFailure {
-		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("InterfaceEnabled of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 

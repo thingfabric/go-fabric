@@ -430,7 +430,7 @@ func TestICDManagementRefusals(t *testing.T) {
 // the wrong length reaches the handler, as matter.js relaxes the field's
 // "16" constraint on RegisterClient and UnregisterClient and leaves such a key
 // to #assertMayModify, which finds it unequal
-// (IcdManagementServer.ts:59-74 at effbe2151): an Administrator's key is
+// (IcdManagementServer.ts:59-74 at 2fc8945be): an Administrator's key is
 // ignored, a Manage caller's mismatch is FAILURE (:756-763). The stored Key
 // keeps its bound.
 func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
@@ -468,7 +468,7 @@ func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 // UserActiveModeTrigger feature, UserActiveModeTriggerInstruction is in
 // AttributeList and readable only when the host gave an instruction.
 // Mirrors matter.js packages/model/src/standard/elements/
-// icd-management.element.ts:62-65 at effbe2151 (conformance "desc", no
+// icd-management.element.ts:62-65 at 2fc8945be (conformance "desc", no
 // default) and packages/node/src/behavior/cluster/ValidatedElements.ts:
 // 247-279 (an attribute whose state holds no value, :252, is not an element
 // of the endpoint).
@@ -498,9 +498,9 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 // CONSTRAINT_ERROR and registers nothing, an existing entry included.
 // matter.js does not refuse the value in the request (its request schema
 // holds an enum to its type only, packages/types/src/tlv/TlvOfModel.ts:221-223
-// at effbe2151); the refusal comes when the entry enters the
+// at 2fc8945be); the refusal comes when the entry enters the
 // RegisteredClients state (IcdManagementServer.ts:572-583,
-// ListManager.ts:367-375 and :416-428, the enum validator
+// ListManager.ts:374-382 and :423-435, the enum validator
 // packages/node/src/behavior/state/validation/ValueValidator.ts:162-183 —
 // UnknownEnumValueError, Status.ConstraintError
 // (packages/protocol/src/action/errors.ts:99-103)).

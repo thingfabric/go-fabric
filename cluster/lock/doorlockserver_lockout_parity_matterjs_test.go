@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("wrong-code lockout") (:1416-1508) inside
+// at 2fc8945be: describe("wrong-code lockout") (:1416-1508) inside
 // "authorization of lock operations" — WrongCodeEntryLimit,
 // UserCodeTemporaryDisableTime and the attempt count, on
 // setUpScheduledLock (doorlockserver_harness_test.go).

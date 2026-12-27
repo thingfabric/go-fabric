@@ -16,7 +16,7 @@ import (
 
 // The TCP side of connecting to a peer: whether TCP is attempted, and what is
 // learned about a peer that turns out not to serve it. The decision is
-// matter.js's (packages/protocol/src/peer/Peer.ts:374-418 at effbe2151).
+// matter.js's (packages/protocol/src/peer/Peer.ts:374-418 at 2fc8945be).
 
 // ErrTCPUnsupported is a TCP session whose peer says in it that it has no TCP
 // server. The attempt that got it closes the session, and [Peer.Connect] goes
@@ -74,7 +74,7 @@ func (p *Peer) MarkTCPUnsupported() {
 // module's session parameters are a bitmap and cannot, so a peer of Matter
 // 1.5 or later whose bitmap names no TCP role counts as absent and its T
 // record decides, while an older one counts as denying, as in matter.js
-// (packages/protocol/src/session/SessionParameters.ts:56-63 at effbe2151).
+// (packages/protocol/src/session/SessionParameters.ts:56-63 at 2fc8945be).
 func (p *Peer) ResolveTransports(required, preferred *route.Transport) []route.Transport {
 	if required != nil && (*required == route.TransportTCP || *required == route.TransportUDP) {
 		return []route.Transport{*required}
@@ -110,7 +110,7 @@ func (p *Peer) ResolveTransports(required, preferred *route.Transport) []route.T
 // tcpDenied reports whether the parameters of a TCP session say that the peer
 // serves no TCP. Parameters that say nothing about it deny nothing, and a
 // denial does not count while the peer's T key names a server
-// (packages/protocol/src/peer/PeerConnection.ts:651-672 at effbe2151).
+// (packages/protocol/src/peer/PeerConnection.ts:651-672 at 2fc8945be).
 func (p *Peer) tcpDenied(reported *sessionparams.Parameters) bool {
 	if reported == nil {
 		return false

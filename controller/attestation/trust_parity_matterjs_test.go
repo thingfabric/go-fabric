@@ -18,8 +18,8 @@ import (
 // TestTrustParityUnsetTrustsNoTestRoots: matter.js's
 // acceptsTestCertificates is `acceptTestCertificates ??
 // fetchTestCertificates ?? false`
-// (packages/protocol/src/dcl/DclCertificateService.ts:433-435 at
-// effbe2151), and DclBehavior leaves fetchTestCertificates false
+// (packages/protocol/src/dcl/DclCertificateService.ts:510-512 at
+// 2fc8945be), and DclBehavior leaves fetchTestCertificates false
 // (packages/node/src/behavior/system/dcl/DclBehavior.ts:172): left unset,
 // nothing trusts the test roots. Here an unset TrustMode yields no store
 // at all, and the one mode that accepts test certificates is the named
@@ -27,7 +27,7 @@ import (
 func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 	t.Parallel()
 	var unset attestation.TrustMode
-	if store, err := attestation.Trust(unset, nil, nil); err == nil || store != nil {
+	if store, err := attestation.Trust(unset, nil, nil, attestation.TrustOptions{}); err == nil || store != nil {
 		t.Fatalf("Trust(unset) = %v, %v; want an error and no store", store, err)
 	}
 	for _, c := range []struct {
@@ -38,7 +38,7 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 		{attestation.Production, false},
 		{attestation.None, false},
 	} {
-		store, err := attestation.Trust(c.mode, nil, nil)
+		store, err := attestation.Trust(c.mode, nil, nil, attestation.TrustOptions{})
 		if err != nil {
 			t.Fatalf("Trust(%v): %v", c.mode, err)
 		}
@@ -52,11 +52,11 @@ func TestTrustParityUnsetTrustsNoTestRoots(t *testing.T) {
 // matter.js's validator without a DclCertificateService — the PAA, chain
 // and revocation checks are skipped with the DclServiceUnavailable warning
 // (packages/protocol/src/certificate/DeviceAttestationValidator.ts
-// :359-366 at effbe2151), and the reference node's chain then carries that
+// :359-366 at 2fc8945be), and the reference node's chain then carries that
 // warning before the test CD's finding.
 func TestTrustParityNoneIsTheValidatorWithoutDCL(t *testing.T) {
 	t.Parallel()
-	store, err := attestation.Trust(attestation.None, nil, nil)
+	store, err := attestation.Trust(attestation.None, nil, nil, attestation.TrustOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

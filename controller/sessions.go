@@ -14,7 +14,7 @@ import (
 // both roles, [sessionparams.Intervals] — matter.js keeps one
 // SessionIntervals for both (packages/protocol/src/session/SessionIntervals.ts:11-34),
 // and node.SessionIntervals names the same type. The active threshold is
-// bounded by the uint16 it is encoded as (SessionManager.ts:63-69,
+// bounded by the uint16 it is encoded as (SessionManager.ts:71-77,
 // assertActiveThreshold).
 type SessionIntervals = sessionparams.Intervals
 

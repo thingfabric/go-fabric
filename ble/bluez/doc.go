@@ -20,7 +20,7 @@
 // module's (bridge, transport/btp).
 //
 // The central's sequence is matter.js's (packages/nodejs-ble/src/NobleBleClient.ts,
-// NobleBleChannel.ts at effbe2151): scan for the Matter service with
+// NobleBleChannel.ts at 2fc8945be): scan for the Matter service with
 // duplicates reported, connect, find the Matter service and its C1, C2 and
 // C3 characteristics, take the ATT_MTU, write the handshake request to C1,
 // subscribe C2. matter.js speaks to the radio through noble, so the D-Bus

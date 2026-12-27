@@ -2,14 +2,14 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DecommissionTest.ts at
-// effbe2151: the controller decommissioning a peer — without a structure
+// 2fc8945be: the controller decommissioning a peer — without a structure
 // read or subscription, with the fabric index recorded or read, with
 // RemoveFabric never acknowledged, one fabric operation at a time, a node
 // deleted or deleted by a leave, and nothing left in the store.
 //
 // matter.js patches the peer's OperationalCredentials client so that
 // removeFabric throws a chosen error or emits a leave first
-// (patchRemoveFabric, DecommissionTest.ts:48-58 at effbe2151); the port
+// (patchRemoveFabric, DecommissionTest.ts:48-58 at 2fc8945be); the port
 // reaches the same outcomes on the wire where it can — RemoveFabric never
 // acknowledged is every datagram to the device dropped, a non-Ok status the
 // device's answer for an index it does not hold — and patches the call where
@@ -274,7 +274,7 @@ func TestDecommissionParity(t *testing.T) {
 
 	t.Run("accepts another decommission after a failed one", func(t *testing.T) {
 		t.Parallel()
-		// DecommissionTest.ts:205-222 at effbe2151: removeFabric patched to
+		// DecommissionTest.ts:205-222 at 2fc8945be: removeFabric patched to
 		// throw PeerUnresponsiveError, two decommissions in a row, each
 		// rejected with it — the first failed attempt does not block the
 		// second — and the node kept. The patch, not a dropped datagram,

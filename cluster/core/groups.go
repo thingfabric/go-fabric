@@ -190,7 +190,7 @@ func (s *Groups) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 
 // nameLength is the length matter.js checks GroupName against: its UTF-8
 // bytes. Mirrors matter.js packages/node/src/behaviors/groups/GroupsServer.ts:101
-// at effbe2151 (`Bytes.utf8Length(groupName) > 16`, #4995; a JS string
+// at 2fc8945be (`Bytes.utf8Length(groupName) > 16`, #4995; a JS string
 // length, UTF-16 code units, before).
 func nameLength(name string) int { return spec.StringLength(name) }
 
@@ -220,7 +220,7 @@ func (s *Groups) addGroup(ctx context.Context, fabric datatype.FabricIndex, grou
 
 // viewGroup mirrors GroupsServer.viewGroup: a group without a name (one
 // Groupcast JoinGroup created) answers "" (GroupsServer.ts:148 at
-// effbe2151, groupEntry.groupName ?? "").
+// 2fc8945be, groupEntry.groupName ?? "").
 func (s *Groups) viewGroup(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) (any, error) {
 	if groupID < 1 {
 		return groupsdef.ViewGroupResponse{Status: contract.StatusConstraintError, GroupId: groupID}, nil

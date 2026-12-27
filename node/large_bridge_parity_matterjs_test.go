@@ -2,14 +2,14 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/endpoints/LargeBridgeTest.ts at
-// effbe2151: a bridge with many bridged lights instantiates and closes, and
+// 2fc8945be: a bridge with many bridged lights instantiates and closes, and
 // a commissioned controller reads it whole in bounded time.
 //
 // matter.js builds an AggregatorEndpoint with NODE_COUNT BridgedLightDevice
 // parts (LargeBridgeTest.ts:17-39; its TODO asks for 1000+) and asks for
 // every attribute with `interaction.read` (LargeBridgeTest.ts:47-54), which
 // returns the first item of the answer (`result.payload?.next()`,
-// packages/node/src/testing/node-helpers.ts:422); the port adds NODE_COUNT
+// packages/node/src/testing/node-helpers.ts:429); the port adds NODE_COUNT
 // device-kit on/off
 // lights to the node's Aggregator on a fabrictest site and reads the whole
 // node with a wildcard read over the wire. The time bound is the test's

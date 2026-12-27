@@ -24,13 +24,13 @@ import "net"
 // a reliable connection Matter's MRP is not used: no retransmission,
 // no acknowledgement requested, no standalone or piggybacked
 // acknowledgement sent. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:368-370 at effbe2151
+// packages/protocol/src/session/Session.ts:368-370 at 2fc8945be
 // (`usesMrp = supportsMRP && !channel?.isReliable`).
 //
 // MaxMessageSize is the largest Matter message — headers and MIC
 // included — one Send ships: matter.js's Channel.maxPayloadSize, a member
 // of every channel (packages/general/src/net/Channel.ts:25-26 at
-// effbe2151), not a capability some carriers lack. The bridge bounds a
+// 2fc8945be), not a capability some carriers lack. The bridge bounds a
 // reply over a reliable connection by it, so a wrapper that dropped it
 // would silently fall back to the UDP chunk limits; as a method of the
 // interface a wrapper cannot. Zero or less names no maximum of the

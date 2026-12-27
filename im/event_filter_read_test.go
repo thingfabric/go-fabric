@@ -52,7 +52,7 @@ func buildReadRequestWithEventFilters(t *testing.T, filters []EventMinimumNumber
 // carries a NodeID.
 //
 // The two fields are nodeId and eventMin of matter.js
-// packages/types/src/protocol/types/TlvEventFilter.ts:16-17 at effbe2151;
+// packages/types/src/protocol/types/TlvEventFilter.ts:16-17 at 2fc8945be;
 // connectedhomeip's ReadHandler::ProcessEventFilters
 // (src/app/ReadHandler.cpp:591-610 at 043d5633) reads EventMin alone.
 func TestReadEventFilterArray_SingleFilter(t *testing.T) {
@@ -232,8 +232,8 @@ func TestConcreteEventPath_WildcardHelpers(t *testing.T) {
 // something other than an array refuses a ReadRequest and a SubscribeRequest,
 // as the other arrays of the two do; served as no filter, the client would
 // get the events it asked to leave out. matter.js's array decoder refuses
-// another type as well (packages/types/src/tlv/TlvArray.ts:73-74 at
-// effbe2151).
+// another type as well (packages/types/src/tlv/TlvArray.ts:80-81 at
+// 2fc8945be).
 func TestEventFiltersOfAnotherTypeRefuseTheRequest(t *testing.T) {
 	t.Parallel()
 	for name, put := range map[string]func(*tlv.Encoder, uint8){

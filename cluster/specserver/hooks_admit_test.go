@@ -33,7 +33,7 @@ func hooksAdmitDefinition() *spec.Cluster {
 // command's Refusal there, so neither the host's handler nor the server's own
 // logic runs; HostHandlers.Invoke itself is a local call and does not
 // validate (matter.js validates only the commands its interaction layer
-// invokes, invokeCommand in ProtocolService.ts:340-343 at effbe2151).
+// invokes, invokeCommand in ProtocolService.ts:340-343 at 2fc8945be).
 func TestHostHandlersInvokeAdmitsTheRequestFirst(t *testing.T) {
 	t.Parallel()
 	def := hooksAdmitDefinition()

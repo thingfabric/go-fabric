@@ -3,7 +3,7 @@
 
 // Package transition is the module's port of matter.js's attribute
 // transition engine (packages/node/src/behavior/Transitions.ts at
-// effbe2151): it moves one or more numeric attributes of one cluster
+// 2fc8945be): it moves one or more numeric attributes of one cluster
 // instance towards a target over time, in steps, and computes the
 // RemainingTime the LevelControl and ColorControl clusters report while it
 // does.
@@ -62,7 +62,7 @@
 // transition with Settled per name and RemainingTime 0 reported where
 // something was reported; matter.js removes them without a report
 // (#outstandingTick's catch, Transitions.ts:856-868, #remove :447-460 at
-// effbe2151).
+// 2fc8945be).
 //
 // Concurrency: an idle engine owns no goroutine and no timer. A running
 // transition owns one [time.AfterFunc] timer, re-armed per step and
@@ -239,7 +239,7 @@ func (e *Engine) Active(attr datatype.AttributeID) bool {
 
 // Command is the scope of one command: what its operations end is
 // reported when it concludes. It mirrors matter.js's command-end
-// participant (Transitions.ts #commandEndOf :178-207 at effbe2151), which
+// participant (Transitions.ts #commandEndOf :178-207 at 2fc8945be), which
 // one transaction holds for all the starts and cancels of a command and
 // which reports at the transaction's conclusion: the values of the
 // properties the command ended or set without a gradual transition, then
@@ -312,7 +312,7 @@ func (c *Command) Conclude() {
 // immediate ones are applied in a single Apply before Start returns, then
 // the command concludes. matter.js starts a command's transitions inside
 // the command's transaction (MoveToColor starts currentX then currentY,
-// ColorControlServer.ts:858-859 at effbe2151), so an immediate
+// ColorControlServer.ts:858-859 at 2fc8945be), so an immediate
 // transition's values reach the state in one commit and a hook on the
 // committed state sees both at once; a step of a gradual transition
 // applies every property's value together anyway (Transitions.ts step
@@ -334,7 +334,7 @@ func (e *Engine) Start(ts ...Transition) error {
 // and one was replaced, or something above 0 was reported, the command's
 // conclusion reports the attribute's value and RemainingTime; the replaced
 // transition's OnEnd runs there too unless a gradual replacement brings its
-// own (matter.js Transitions.ts:start, :150-172 at effbe2151).
+// own (matter.js Transitions.ts:start, :150-172 at 2fc8945be).
 func (e *Engine) start(end *commandEnd, ts []Transition) error {
 	var changes []Change
 	for _, t := range ts {
@@ -392,7 +392,7 @@ func (e *Engine) resolve(t Transition) (m *movement, target *float64) {
 	if !known {
 		// matter.js steps a value that is not a number into a step error,
 		// which ends the transition at its first step (Transitions.ts:667-669
-		// at effbe2151). By then the command has reported its RemainingTime
+		// at 2fc8945be). By then the command has reported its RemainingTime
 		// (Transitions.ts:331-337), and 0 is never reported (#stepError →
 		// #remove, :875-878). Here nothing starts, so nothing is reported:
 		// an engine that is idle throughout says so, rather than a
@@ -434,7 +434,7 @@ func (e *Engine) property(attr datatype.AttributeID) Property {
 
 // Stop ends the transition of attr without a report and runs its OnEnd before
 // it returns (matter.js Transitions.stop(name), Transitions.ts:435-442 at
-// effbe2151).
+// 2fc8945be).
 func (e *Engine) Stop(attr datatype.AttributeID) {
 	e.op.Lock()
 	defer e.op.Unlock()
@@ -458,7 +458,7 @@ func (e *Engine) Close() {
 
 // ReportNow settles attr now unless it has a transition of its own, which
 // settles at its own end (matter.js Transitions.reportNow,
-// Transitions.ts:232-236 at effbe2151): for a property that moves with a
+// Transitions.ts:232-236 at 2fc8945be): for a property that moves with a
 // transition of another cluster, whose end is that movement's end.
 func (e *Engine) ReportNow(attr datatype.AttributeID) {
 	e.op.Lock()
@@ -505,7 +505,7 @@ func (e *Engine) FinishAll() {
 
 // finish ends each running transition of attrs with its report and its hook,
 // one after the other, then reports RemainingTime 0 once nothing steps
-// (matter.js finish, Transitions.ts:497-519 at effbe2151). The caller holds
+// (matter.js finish, Transitions.ts:497-519 at 2fc8945be). The caller holds
 // op.
 func (e *Engine) finish(attrs []datatype.AttributeID) {
 	for _, attr := range attrs {
@@ -616,7 +616,7 @@ func (e *Engine) cancelAllAtLocked(m Mark, prepare func()) {
 }
 
 // cancel ends the transitions of attrs within a command end (matter.js
-// cancel, Transitions.ts:543-575 at effbe2151). matter.js also sets a static
+// cancel, Transitions.ts:543-575 at 2fc8945be). matter.js also sets a static
 // remaining time to 0 and, where transitions are not managed, takes the
 // readable remaining time as the baseline; this engine has no static
 // remaining time (RemainingTime is 0 without Manage). The caller holds op.
@@ -632,7 +632,7 @@ func (e *Engine) cancel(end *commandEnd, attrs []datatype.AttributeID) {
 
 // conclude reports a command's end: the value of every ended attribute
 // that is not moving again, the end hooks, then RemainingTime (matter.js
-// Transitions.ts:190-221 at effbe2151). The caller holds op.
+// Transitions.ts:190-221 at 2fc8945be). The caller holds op.
 func (e *Engine) conclude(end *commandEnd) {
 	if end.reportsEnd {
 		for _, attr := range end.ended {
@@ -652,7 +652,7 @@ func (e *Engine) conclude(end *commandEnd) {
 }
 
 // reportEndIfNoStepsLeft is matter.js #reportEndIfNoStepsLeft
-// (Transitions.ts:487-492 at effbe2151): once nothing steps, RemainingTime 0,
+// (Transitions.ts:487-492 at 2fc8945be): once nothing steps, RemainingTime 0,
 // which updateRemainingTime skips where 0 was the last reported value.
 func (e *Engine) reportEndIfNoStepsLeft() {
 	if e.running.Len() == 0 {
@@ -661,7 +661,7 @@ func (e *Engine) reportEndIfNoStepsLeft() {
 }
 
 // updateRemainingTime is matter.js #updateRemainingTime
-// (Transitions.ts:348-370 at effbe2151).
+// (Transitions.ts:348-370 at 2fc8945be).
 func (e *Engine) updateRemainingTime(next int, fromCommand bool) {
 	prev := e.prevPublished
 	switch {
@@ -696,7 +696,7 @@ func (e *Engine) RemainingTime() int {
 
 // nextStepDelay is one step interval after now, or less where a transition
 // reaches its end before then, in whole milliseconds rounded up (matter.js
-// #nextStepDelay, Transitions.ts:412-426 at effbe2151). The caller holds op.
+// #nextStepDelay, Transitions.ts:412-426 at 2fc8945be). The caller holds op.
 func (e *Engine) nextStepDelay(now time.Time) time.Duration {
 	delay := e.cfg.StepInterval
 	for m := range e.running.Values() {
@@ -758,7 +758,7 @@ func (e *Engine) tick(gen uint64) {
 
 // step advances every transition to now, applies what changed and ends the
 // transitions that reached their targets (matter.js step, determineUpdates
-// and settleReachedTargets, Transitions.ts:657-854 at effbe2151). The caller
+// and settleReachedTargets, Transitions.ts:657-854 at 2fc8945be). The caller
 // holds op.
 func (e *Engine) step(now time.Time) {
 	var reached []datatype.AttributeID
@@ -785,7 +785,7 @@ func (e *Engine) step(now time.Time) {
 		if err := e.cfg.Apply(changes); err != nil {
 			// A refused step ends every transition. matter.js's step
 			// `.catch` removes them without a report or hook
-			// (Transitions.ts:856-868, #remove :447-460 at effbe2151);
+			// (Transitions.ts:856-868, #remove :447-460 at 2fc8945be);
 			// here each settles and RemainingTime 0 is reported where
 			// something was, so no subscriber keeps a RemainingTime above
 			// 0 for a transition that no longer runs (ahead of matter.js;
@@ -817,7 +817,7 @@ func (e *Engine) abort() {
 
 // all is every configured property in the order of the configuration, then
 // whatever else runs (matter.js cancel without names, Transitions.ts:550-551
-// at effbe2151). The caller holds op.
+// at 2fc8945be). The caller holds op.
 func (e *Engine) all() []datatype.AttributeID {
 	attrs := make([]datatype.AttributeID, 0, len(e.cfg.Properties))
 	for _, p := range e.cfg.Properties {

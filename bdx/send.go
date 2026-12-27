@@ -15,7 +15,7 @@ import (
 // and receivers: the largest blob a sender offers, and the most bytes a
 // receiver takes. Mirrors matter.js
 // BdxSessionConfiguration.DEFAULT_MAX_TRANSFER_SIZE
-// (BdxSessionConfiguration.ts:110-120 at effbe2151, `1_024 * 100_000`,
+// (BdxSessionConfiguration.ts:110-120 at 2fc8945be, `1_024 * 100_000`,
 // 102,400,000 bytes).
 const DefaultMaxTransferSize = 1_024 * 100_000
 
@@ -105,7 +105,7 @@ func StartSend(ctx context.Context, m *Messenger, opts SendOptions) (*Transfer, 
 	f := &outboundFlow{flow: flow{m: m}, data: opts.Data}
 	// A messenger cancelled before the transfer starts ends it with the
 	// StatusReport of the reason, without a SendInit (cancelReason,
-	// BdxSession.ts:176-179 at effbe2151).
+	// BdxSession.ts:176-179 at 2fc8945be).
 	if err := m.cancelled(); err != nil {
 		return nil, f.fail(ctx, err)
 	}
@@ -132,7 +132,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 		maxLength = &l
 	}
 	// At most a 16-bit block size: a TCP exchange may carry more than the
-	// field holds (bdx-session-initiator.ts:160 at effbe2151, matter.js
+	// field holds (bdx-session-initiator.ts:160 at 2fc8945be, matter.js
 	// #4793).
 	maxBlockSize := min(f.m.MaxPayloadSize()-blockCounterOverhead, 0xFFFF)
 	if opts.MaxBlockSize != 0 && maxBlockSize > int(opts.MaxBlockSize) {
@@ -161,7 +161,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 		return nil, err
 	}
 	// assertAcceptMatchesProposal, then collectAcceptParameters
-	// (bdx-session-initiator.ts:38-45, :232-251, :257-298 at effbe2151): a
+	// (bdx-session-initiator.ts:38-45, :232-251, :257-298 at 2fc8945be): a
 	// SendAccept carries no length, so the transfer's is the one offered;
 	// its block size may not exceed the proposed one, which the transport
 	// carries.
@@ -178,7 +178,7 @@ func startSend(ctx context.Context, f *outboundFlow, modes []DriverMode, opts Se
 	}
 	return &Transfer{
 		f: f,
-		// As matter.js bdx-session-initiator.ts:295 at effbe2151.
+		// As matter.js bdx-session-initiator.ts:295 at 2fc8945be.
 		isDriver: accept.TransferControl.SenderDrive,
 		res:      Result{Length: f.total, Mode: mode, BlockSize: uint16(f.blockSize), StartOffset: startOffset}, //nolint:gosec // bounded by the accept's uint16
 	}, nil

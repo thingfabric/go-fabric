@@ -441,7 +441,7 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 // TestRegistryCommissionGuards: CommissioningClient.commission's checks —
 // already commissioned, a fabric that is not ours, not located
 // (CommissioningClient.ts:221-223, CommissioningClient.ts:262-271 at
-// effbe2151) — and a commissioner error that leaves the node as it was.
+// 2fc8945be) — and a commissioner error that leaves the node as it was.
 func TestRegistryCommissionGuards(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

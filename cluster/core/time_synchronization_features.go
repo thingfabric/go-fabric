@@ -36,7 +36,7 @@ import (
 // The TimeSynchronization features TZ, NTPC, NTPS and TSC, served after
 // connectedhomeip: matter.js's TimeSynchronizationServer is the generated
 // behaviour with no command handlers (TimeSynchronizationServer.ts:14 at
-// effbe2151), so chip's src/app/clusters/time-synchronization-server at
+// 2fc8945be), so chip's src/app/clusters/time-synchronization-server at
 // 043d5633 is the authority — the attribute gating
 // (TimeSynchronizationCluster.cpp:186-248), the reads (TimeSynchronizationCluster.cpp:250-331), the
 // stored state (TimeSynchronizationCluster.cpp:333-353, TimeSyncDataProvider.h:58-75), the four command

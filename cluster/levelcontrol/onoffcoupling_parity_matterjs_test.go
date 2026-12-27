@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/OnOffCouplingTest.ts
-// at effbe2151: "keeps the commanded level when MoveToLevelWithOnOff turns
+// at 2fc8945be: "keeps the commanded level when MoveToLevelWithOnOff turns
 // the device on with an OnLevel" (OnOffCouplingTest.ts:36-52), under the
 // subtest name "holds the on/off coupling block through a committed level
 // change". The four switching cases are ported in TestOnOffCoupling and
@@ -29,7 +29,7 @@ import (
 
 func TestParityMatterJS_OnOffCouplingTest(t *testing.T) {
 	t.Run("holds the on/off coupling block through a committed level change", func(t *testing.T) {
-		// coupledLight() (OnOffCouplingTest.ts:126-137 at effbe2151): off, level 1,
+		// coupledLight() (OnOffCouplingTest.ts:126-137 at 2fc8945be): off, level 1,
 		// OnLevel 100.
 		l := newNodeLight(t, nodeLightOptions{level: 1, on: false, onLevel: u8(100)})
 		l.invoke(t, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 50, TransitionTime: spec.NullOf[uint16]()})

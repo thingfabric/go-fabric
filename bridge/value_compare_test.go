@@ -89,7 +89,7 @@ func (d freshStructDispatcher) Invoke(ctx context.Context, subject contract.Subj
 // left the value alone, and reports a changed nested field. Mirrors
 // matter.js's Datasource, which notes a property only when the committed
 // value is not isDeepEqual to the old one (#noteIfChanged,
-// Datasource.ts:1692-1697 at effbe2151).
+// Datasource.ts:1692-1697 at 2fc8945be).
 func TestInvokeChangesCompareByValue(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

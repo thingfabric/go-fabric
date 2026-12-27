@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2021 Project CHIP Authors, Copyright 2018 Google LLC, Copyright 2016-2017 Nest Labs, Inc, Apache-2.0.
 
 // Primary source: matter.js packages/protocol/test/action/request/ReadAttributePathsTest.ts
-// at effbe2151 (the cases :19 and :26; the other tests are round-trips of
+// at 2fc8945be (the cases :19 and :26; the other tests are round-trips of
 // this module's paths).
 //
 // Read.AttributePaths (packages/protocol/src/action/request/Read.ts:338-352)

@@ -79,7 +79,7 @@ func TestDeviceReachableAndRename(t *testing.T) {
 // TestAggregatorReplaceAndTopology: a Replace keeps the endpoint number of
 // the key and changes the endpoint's Descriptor in one report (matter.js
 // closes the part, keeping its number, and adds the new one under the same
-// id: endpoint/Endpoint.ts:998-1007 at effbe2151,
+// id: endpoint/Endpoint.ts:998-1007 at 2fc8945be,
 // ServerEndpointInitializer.ts:34-43, :67-69);
 // Topology follows Add, Replace and Remove.
 func TestAggregatorReplaceAndTopology(t *testing.T) {

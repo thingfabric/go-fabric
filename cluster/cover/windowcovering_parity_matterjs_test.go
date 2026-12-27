@@ -355,7 +355,7 @@ func TestWindowCoveringServer_WriteModeConstraint(t *testing.T) {
 // TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000 verifies that
 // GoToLiftPercentage with pct > 10000 returns ConstraintError: matter.js's
 // field is a percent100ths (window-covering-cluster.element.ts:95), a type
-// whose constraint is "max 10000" (percent100ths.element.ts:12), at effbe2151.
+// whose constraint is "max 10000" (percent100ths.element.ts:12), at 2fc8945be.
 func TestWindowCoveringServer_GoToLiftPercent_ConstraintMax10000(t *testing.T) {
 	t.Parallel()
 
@@ -524,7 +524,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 	// Lift without position awareness accepts GoToLiftPercentage too: it is
 	// "LF & PA_LF, [LF]", optional there, and matter.js's server implements
 	// it for every axis (goToLiftPercentage, WindowCoveringServer.ts:576-592
-	// at effbe2151).
+	// at 2fc8945be).
 	plain := mustServer(cover.New(cover.Config{Features: 1}))
 	if got, want := plain.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00, 0x01, 0x02, 0x05}; !slices.Equal(got, want) {
 		t.Errorf("LF AcceptedCommandList = %v, want %v", got, want)
@@ -549,7 +549,7 @@ func TestParityMatterJS_WindowCoveringAcceptedCommands(t *testing.T) {
 // MotorDirectionReversed on a lift sets LiftMovementReversed; each
 // ConfigStatus move is reported. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:162-200
-// and :289-292 (effbe2151), the behaviour connectedhomeip's TC-WNCV-2.3
+// and :289-292 (2fc8945be), the behaviour connectedhomeip's TC-WNCV-2.3
 // steps 1 and 3 check.
 func TestWindowCoveringMaintenanceMode(t *testing.T) {
 	t.Parallel()

@@ -17,7 +17,7 @@ import (
 
 // TestSendInitiatedReport_FreshExchange: an ongoing attribute report
 // travels on a fresh bridge-initiated exchange, not on the commissioner's
-// Subscribe exchange. Mirrors matter.js at effbe2151: every update opens
+// Subscribe exchange. Mirrors matter.js at 2fc8945be: every update opens
 // an exchange (initiateExchange, ServerSubscription.ts:938), whose id is
 // the next one of the node's counter (initiateExchangeForSession,
 // ExchangeManager.ts:169-180).
@@ -153,7 +153,7 @@ func TestSendInitiatedReport_FreshExchange(t *testing.T) {
 
 // TestSendInitiatedReport_MonotonicallyIncreasing verifies that successive
 // calls take successive exchange ids, as matter.js's counter does
-// (getIncrementedCounter, ExchangeManager.ts:810-816 at effbe2151). The
+// (getIncrementedCounter, ExchangeManager.ts:810-816 at 2fc8945be). The
 // counter runs through all 16 bits; this bridge's starts at 0, unseeded, so
 // the first two ids are small.
 func TestSendInitiatedReport_MonotonicallyIncreasing(t *testing.T) {

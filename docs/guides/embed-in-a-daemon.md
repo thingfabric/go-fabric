@@ -165,7 +165,7 @@ is not served. The module adds Reachable, and a UniqueID where the
 host states none. So does matter.js: its bridged server backfills UniqueID
 alone and reads nothing of the root's BasicInformation
 (`packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43`,
-`BridgedDeviceBasicInformationServer.ts:80-87` at `effbe2151`). Which
+`BridgedDeviceBasicInformationServer.ts:80-87` at `2fc8945be`). Which
 identifiers to state is the host's decision.
 Two matter.js-based bridges show what is stated in practice. matter.js's own
 example states NodeLabel, ProductName, ProductLabel, SerialNumber and

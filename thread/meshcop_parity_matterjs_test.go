@@ -4,7 +4,7 @@
 package thread
 
 // A port of matter.js packages/protocol/test/thread/MeshCopTlvTypesTest.ts
-// at effbe2151: the MeshCoP TLV type table and its reverse lookup.
+// at 2fc8945be: the MeshCoP TLV type table and its reverse lookup.
 
 import "testing"
 

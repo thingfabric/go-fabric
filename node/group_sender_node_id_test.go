@@ -20,8 +20,8 @@ import (
 // node's fabric-updated hook), a group sender made before it sends as the
 // new node id. matter.js resolves the session's fabric, and with it the
 // node id, through the fabric manager on every read
-// (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at
-// effbe2151).
+// (packages/protocol/src/session/GroupSession.ts:235-237, :251-253 at
+// 2fc8945be).
 func TestFabricUpdateMovesTheGroupSenderToTheNewNodeID(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)

@@ -15,7 +15,7 @@ import (
 )
 
 // How an update ends and what follows it: the failed update of OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151), the consent
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be), the consent
 // given while an update runs, and the reports of an attempt that no longer
 // counts. The rig's node runs version 0.
 
@@ -108,7 +108,7 @@ func failedRig(t *testing.T, version uint32, edit func(*Config)) (*managerRig, *
 
 // TestManagerUndeliverableUpdateParity: what a QueryImage that found no
 // image does to the queued update (dropUndeliverableUpdate,
-// SoftwareUpdateManager.ts:2117-2141 at effbe2151).
+// SoftwareUpdateManager.ts:2117-2141 at 2fc8945be).
 func TestManagerUndeliverableUpdateParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:4053
@@ -183,7 +183,7 @@ func TestManagerUndeliverableUpdateParity(t *testing.T) {
 
 // TestManagerFailedUpdateLifeParity: 24 hours long a failed update stays in
 // its place with its consent, silently (SoftwareUpdateManager.ts:1142-1214 at
-// effbe2151).
+// 2fc8945be).
 func TestManagerFailedUpdateLifeParity(t *testing.T) {
 	t.Parallel()
 	// OtaTest.ts:4198
@@ -323,7 +323,7 @@ func firstAnswered(n int) (bool, error) { return n > 1, nil }
 // given while the node follows an attempt takes effect when that update
 // ends; an update only announced takes the version at once
 // (#retarget, #storeConsent; SoftwareUpdateManager.ts:482-507, :1590-1625 at
-// effbe2151).
+// 2fc8945be).
 func TestManagerConsentDuringAnUpdateParity(t *testing.T) {
 	t.Parallel()
 	// running is the common start: 1 underway at status, 2 consented on top,
@@ -397,7 +397,7 @@ func TestManagerConsentDuringAnUpdateParity(t *testing.T) {
 
 // TestManagerRestartBeforeTheApplyParity: a restart into the old version
 // before the node applied is a retry, not a failure (#onSoftwareVersionChanged,
-// SoftwareUpdateManager.ts:1035-1089 at effbe2151), and an offer of another
+// SoftwareUpdateManager.ts:1035-1089 at 2fc8945be), and an offer of another
 // version than the queued update's never moves it (#linkAttempt).
 func TestManagerRestartBeforeTheApplyParity(t *testing.T) {
 	t.Parallel()

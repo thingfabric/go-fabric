@@ -109,7 +109,7 @@ type sourcedServer interface {
 // attribute,
 // packages/node/src/behaviors/boolean-state/BooleanStateServer.ts:20-28,
 // packages/node/src/behaviors/occupancy-sensing/OccupancySensingServer.ts:68-69
-// and :88-90 at effbe2151). A reading the source does not observe is
+// and :88-90 at 2fc8945be). A reading the source does not observe is
 // false (unoccupied). After MatterClose the server follows the source no
 // longer, and a second MatterStart subscribes once.
 func TestSourcedServersEmitOncePerChange(t *testing.T) {

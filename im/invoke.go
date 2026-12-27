@@ -24,7 +24,7 @@ const (
 	tagInvokeReqInvokeRequests   uint8 = 2
 	// tagInvokeReqDelayReportData is Matter 1.7's DelayReportData
 	// (matter.js packages/types/src/protocol/messages/TlvInvokeRequest.ts:36
-	// at effbe2151): decoded and validated by the server, written by the
+	// at 2fc8945be): decoded and validated by the server, written by the
 	// client — see [InvokeRequest.DelayReportData].
 	tagInvokeReqDelayReportData uint8 = 3
 )
@@ -72,7 +72,7 @@ var (
 type InvokeRequest struct {
 	// SuppressResponse and TimedRequest are optional on the wire: the
 	// decoder reads an absent flag as false, as matter.js does
-	// (TlvInvokeRequest.ts:23, :30 at effbe2151; its server answers an
+	// (TlvInvokeRequest.ts:23, :30 at 2fc8945be; its server answers an
 	// absent SuppressResponse, InteractionServer.ts:1114-1119, and defaults
 	// TimedRequest to false, :981). [MarshalInvokeRequestTLV] writes both;
 	// [MarshalInvokeRequestTLVWith] may leave a false one out.
@@ -85,7 +85,7 @@ type InvokeRequest struct {
 	// (BD-Matter-DelayReportData).
 	DelayReportData *DelayReportData
 	// InteractionModelRevision is the request's InteractionModelRevision
-	// (tag 0xFF, TlvInvokeRequest.ts:38 at effbe2151):
+	// (tag 0xFF, TlvInvokeRequest.ts:38 at 2fc8945be):
 	// [MarshalInvokeRequestTLV] writes it, 0 writing
 	// [MatterInteractionModelRevision]; [UnmarshalInvokeRequestTLV] fills
 	// it, 0 when the field is absent. The server acts on neither.
@@ -105,7 +105,7 @@ type DelayReportData struct {
 // UnexpectedDataError, which carries no status, so the answer is Failure
 // (packages/types/src/tlv/TlvObject.ts:206-207, TlvNumber.ts:125-131,
 // packages/protocol/src/interaction/InteractionMessenger.ts:447-474 at
-// effbe2151); a value outside the field's range is a ValidationError
+// 2fc8945be); a value outside the field's range is a ValidationError
 // (ConstraintError).
 type invokeDecodeStatusError struct {
 	msg    string
@@ -174,8 +174,8 @@ type CommandInvocation struct {
 	// [HandleInvokeRequest] answers the command with that status instead
 	// of invoking it — the per-command outcome matter.js produces when
 	// requestTlv.validate throws (packages/protocol/src/action/server/
-	// CommandInvokeResponse.ts:484-487 at effbe2151, the failure the
-	// command's status :509-546).
+	// CommandInvokeResponse.ts:490-493 at 2fc8945be, the failure the
+	// command's status :515-552).
 	DecodeStatus contract.Status
 	// fieldsNotStructure records that CommandFields was no structure —
 	// DecodeStatus is INVALID_COMMAND then, the reader not called: a
@@ -198,7 +198,9 @@ type CommandInvocation struct {
 // the implementation switches on `path.ClusterID()` / `path.CommandID()` and
 // pulls elements from `dec` until the matching EndContainer arrives.
 //
-// `el` is the FIELDS container's opening element (TLV TypeStructure);
+// `el` is the FIELDS container's opening element (TLV TypeStructure),
+// anonymous when the CommandDataIB carried no CommandFields and they are
+// read as an empty structure;
 // `dec` is positioned just inside that container — calling
 // `dec.Next()` returns the first field. Path is supplied so a single
 // reader can dispatch across all cluster commands without an
@@ -256,7 +258,7 @@ func UnmarshalInvokeRequestTLV(dec *tlv.Decoder, fieldsReader CommandFieldsReade
 			// TimedRequest are optional and read as false when absent:
 			// matter.js
 			// packages/types/src/protocol/messages/TlvInvokeRequest.ts:23,
-			// :30 (TlvOptionalField), :33 (TlvField) at effbe2151.
+			// :30 (TlvOptionalField), :33 (TlvField) at 2fc8945be.
 			if !hasInvokes {
 				return InvokeRequest{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, missingField(tagInvokeReqInvokeRequests, "InvokeRequests"))
 			}
@@ -270,13 +272,13 @@ func UnmarshalInvokeRequestTLV(dec *tlv.Decoder, fieldsReader CommandFieldsReade
 			// TlvOptionalField(0, TlvBoolean): a SuppressResponse of another
 			// type fails the decode, and the request is answered
 			// (packages/types/src/protocol/messages/TlvInvokeRequest.ts:23
-			// at effbe2151; SuppressResponseTest.ts:337-343 at effbe2151).
+			// at 2fc8945be; SuppressResponseTest.ts:337-343 at 2fc8945be).
 			if req.SuppressResponse, err = requestBoolField(el, "SuppressResponse"); err != nil {
 				return InvokeRequest{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, err)
 			}
 		case tagInvokeReqTimedRequest:
 			// TlvOptionalField(1, TlvBoolean), TlvInvokeRequest.ts:30 at
-			// effbe2151: a TimedRequest of another type fails the decode
+			// 2fc8945be: a TimedRequest of another type fails the decode
 			// (FAILURE), never reads as false.
 			if req.TimedRequest, err = requestBoolField(el, "TimedRequest"); err != nil {
 				return InvokeRequest{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, err)
@@ -342,9 +344,9 @@ func readCommandData(dec *tlv.Decoder, fieldsReader CommandFieldsReader) ([]Comm
 // picks its decoder by the path, so CommandFields ahead of the
 // CommandPath used to be decoded against the zero path (the attribute side:
 // [readAttributeData]). matter.js takes the fields by id
-// (packages/types/src/tlv/TlvObject.ts:215-233 at effbe2151) and keeps
+// (packages/types/src/tlv/TlvObject.ts:215-233 at 2fc8945be) and keeps
 // CommandFields as raw TLV
-// (packages/types/src/protocol/types/TlvCommandData.ts:18 TlvAny at effbe2151),
+// (packages/types/src/protocol/types/TlvCommandData.ts:18 TlvAny at 2fc8945be),
 // decoded later with the command's schema. The CommandFields member is
 // replayed from a copy of the decoder taken before it.
 func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (CommandInvocation, error) {
@@ -364,7 +366,7 @@ func readCommandInvocation(dec *tlv.Decoder, fieldsReader CommandFieldsReader) (
 			}
 			// CommandPath is mandatory: matter.js
 			// packages/types/src/protocol/types/TlvCommandData.ts:17 at
-			// effbe2151 (TlvField).
+			// 2fc8945be (TlvField).
 			if !hasPath {
 				return CommandInvocation{}, fmt.Errorf("%w: %w", ErrInvalidInvokeRequest, missingField(tagCmdDataPath, "CommandDataIB.CommandPath"))
 			}
@@ -427,8 +429,7 @@ func finishCommandFields(inv *CommandInvocation, hasFields bool, fieldsAt tlv.De
 	if err := readAbsentFields(fieldsReader, inv); err != nil {
 		return err
 	}
-	// Absent fields are not a payload that failed to decode
-	// (R2-C2-wire-0551 is about the latter); the reject stays
+	// Absent fields are not a payload that failed to decode; the reject stays
 	// the DecodeStatus a server answers with, and a client
 	// discards the response.
 	inv.absentFieldsRejected = inv.fieldsReject != nil
@@ -458,8 +459,8 @@ func readCommandFields(dec *tlv.Decoder, el tlv.Element, fieldsReader CommandFie
 	// another type cannot decode against any command's schema and
 	// is the command's INVALID_COMMAND, the rest of the batch
 	// unaffected. Mirrors matter.js
-	// packages/protocol/src/action/server/CommandInvokeResponse.ts:555-563
-	// at effbe2151 (#decodeWithSchema: InvalidCommandError); the
+	// packages/protocol/src/action/server/CommandInvokeResponse.ts:561-569
+	// at 2fc8945be (#decodeWithSchema: InvalidCommandError); the
 	// reader read past it and the request failed as a whole.
 	if notStruct, err := skipNonStructFields(dec, el); notStruct || err != nil {
 		if err != nil {
@@ -503,13 +504,13 @@ var emptyFields = []byte{0x15, 0x18}
 // fields hands its reader's value on (nil for one the reader decodes by
 // definition). Absent and empty CommandFields thus take one decode path
 // (notes/parity/by_design.md). matter.js reads an absent request as {} in its model check
-// (packages/node/src/node/integration/ProtocolService.ts:617-618 at effbe2151) and answers an
+// (packages/node/src/node/integration/ProtocolService.ts:617-618 at 2fc8945be) and answers an
 // explicit {} that lacks a mandatory field INVALID_COMMAND
 // (packages/types/src/tlv/TlvObject.ts:253-261,
 // packages/types/src/common/ValidationError.ts:45-47,
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:529-535); its TLV check of an
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:535-541); its TLV check of an
 // absent payload of a command it does not model-validate fails with a TypeError, answered FAILURE
-// (:510-521, :549-551, TlvObject.ts:256), which this module does not mirror.
+// (:516-527, :555-557, TlvObject.ts:256), which this module does not mirror.
 func readAbsentFields(fieldsReader CommandFieldsReader, inv *CommandInvocation) error {
 	dec := tlv.NewDecoder(emptyFields)
 	el, err := dec.Next()
@@ -548,7 +549,7 @@ func readCommandPathFields(dec *tlv.Decoder) (CommandPath, error) {
 			}
 			// Cluster and Command are mandatory: matter.js
 			// packages/types/src/protocol/types/TlvCommandPath.ts:17-18 at
-			// effbe2151 (TlvField). A path without one answers InvalidAction
+			// 2fc8945be (TlvField). A path without one answers InvalidAction
 			// ([ErrMissingField]), found when the request is validated, as
 			// connectedhomeip answers it (src/app/CommandHandlerImpl.cpp:282,
 			// CommandHandlerImpl.cpp:343-344 at 043d5633).
@@ -618,8 +619,8 @@ type InvokeResponseEntry struct {
 // violate when it packs more than one CommandDataIB into a single
 // InvokeRequest. Returns StatusInvalidAction on the first offending command,
 // else StatusSuccess. A single-command invoke always passes. Mirrors matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:68-99 at
-// effbe2151 (CommandInvokeResponse.process) and :196-212 (the duplicate
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:74-105 at
+// 2fc8945be (CommandInvokeResponse.process) and :202-218 (the duplicate
 // checks of #processConcrete):
 //   - the batch must not exceed [DefaultMaxPathsPerInvoke] paths, checked
 //     before any per-command validation or dispatch (matter.js
@@ -745,9 +746,9 @@ func pathStatusEntry(inv CommandInvocation, p ConcreteCommandPath, status contra
 // returns the assembled InvokeResponse.
 //
 // ACL gate: mirrors matter.js's access passes of an invoke,
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260 (the
-// Operate pass before existence) and :273-279 (the command's privilege) at
-// effbe2151, and connectedhomeip's order,
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:263-266 (the
+// Operate pass before existence) and :279-285 (the command's privilege) at
+// 2fc8945be, and connectedhomeip's order,
 // src/app/InteractionModelEngine.cpp:1821-1862 at 043d5633
 // (ValidateCommandCanBeDispatched).
 // When d implements [ACLChecker], the requesting fabric's privilege is
@@ -771,7 +772,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 	// fabric 0 without PASE is no grant either, the implicit Administer is
 	// keyed on the auth mode alone (matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
-	// effbe2151, `authMode === Pase && isCommissioning`; isCommissioning is
+	// 2fc8945be, `authMode === Pase && isCommissioning`; isCommissioning is
 	// set only in the PASE branch of #getIsdFromMessage, :320-323, so the
 	// auth mode is the whole condition).
 	ctx = WithAuthority(ctx, func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, privilege datatype.Privilege) contract.Status {
@@ -783,11 +784,11 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 
 	var ir InvokeResponse
 	// The InvokeResponseMessage.SuppressResponse field is deprecated and matter.js
-	// always emits it as false (packages/node/src/node/server/InteractionServer.ts:1124 at effbe2151
+	// always emits it as false (packages/node/src/node/server/InteractionServer.ts:1124 at 2fc8945be
 	// `emptyInvokeResponse.suppressResponse: false`). The controller's suppress-response
 	// intent governs whether the bridge sends the InvokeResponse at all (handled at the
 	// dispatch layer: a suppressed invoke is never answered, matter.js
-	// InteractionServer.ts:1114-1119 at effbe2151), not the
+	// InteractionServer.ts:1114-1119 at 2fc8945be), not the
 	// value of this wire field — so it stays at its zero value here.
 	for i, inv := range req.Invokes {
 		pairsignal.Enter(ctx, i)
@@ -795,11 +796,11 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// the cluster, accepts the command and on which the session may
 		// invoke it; an endpoint it may not is skipped, not reported.
 		// Mirrors matter.js
-		// packages/protocol/src/action/server/CommandInvokeResponse.ts:131-173
-		// (#processWildcard), :330-361 (#processEndpointForWildcard) and
-		// :367-398 (#wildcardTargetOf: the command's privilege :380, its
-		// Large Message quality :384-386, its fabric scope :388-390, its
-		// timed quality :392-394) at effbe2151. It answered
+		// packages/protocol/src/action/server/CommandInvokeResponse.ts:137-179
+		// (#processWildcard), :336-367 (#processEndpointForWildcard) and
+		// :373-404 (#wildcardTargetOf: the command's privilege :386, its
+		// Large Message quality :390-392, its fabric scope :394-396, its
+		// timed quality :398-400) at 2fc8945be. It answered
 		// UNSUPPORTED_ENDPOINT.
 		wp, isWildcard := inv.Path.(WildcardCommandPath)
 		if wild, ok := d.(AuthorizingInvoker); ok && isWildcard {
@@ -836,7 +837,7 @@ func HandleInvokeRequest(ctx context.Context, d Dispatcher, subject contract.Sub
 		// Fields the reader rejected never reach the cluster server: the
 		// command owes the status the reader attached (ConstraintError for
 		// an out-of-range value), the way matter.js answers a failed
-		// requestTlv.validate (CommandInvokeResponse.ts:484-487, :509-546).
+		// requestTlv.validate (CommandInvokeResponse.ts:490-493, :515-552).
 		if !inv.DecodeStatus.IsSuccess() {
 			g.refuse(at, inv.DecodeStatus, pairsignal.OriginValidation)
 			ir.Responses = append(ir.Responses, pathStatusEntry(inv, at, inv.DecodeStatus))
@@ -888,9 +889,9 @@ func observeAnswers(sink func(thobserve.Invoke), subject contract.Subject, req I
 // expansion admits ([invokeGate.wildcardTarget]); the authorizer answers
 // the decode status for an admitted endpoint, which the dispatcher treats as
 // "do not invoke", as the group path does ([HandleGroupInvoke]). Mirrors
-// matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:330-361
-// at effbe2151 (#processEndpointForWildcard selects the endpoints first) and
-// :484-487, :509-546 (#invokeCommand validates per endpoint and adds the
+// matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:336-367
+// at 2fc8945be (#processEndpointForWildcard selects the endpoints first) and
+// :490-493, :515-552 (#invokeCommand validates per endpoint and adds the
 // failure as that endpoint's status); no target, no status.
 func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *invokeGate, inv CommandInvocation, path WildcardCommandPath) []InvokeResponseEntry {
 	var out []InvokeResponseEntry
@@ -910,9 +911,9 @@ func undecodedWildcardEntries(ctx context.Context, wild AuthorizingInvoker, g *i
 // fabric scope, timed quality), and every endpoint a wildcard path expands to. A path that
 // fails a check contributes nothing, and nothing runs. It is matter.js's
 // dispatch-endpoint set, collected in CommandInvokeResponse's validation
-// pass (packages/protocol/src/action/server/CommandInvokeResponse.ts:159-165
-// and :298 at effbe2151) and handed to its dispatch hook before any command
-// runs (:101-103), the endpoints a DelayReportData defers.
+// pass (packages/protocol/src/action/server/CommandInvokeResponse.ts:165-171
+// and :304 at 2fc8945be) and handed to its dispatch hook before any command
+// runs (:107-109), the endpoints a DelayReportData defers.
 func DispatchEndpoints(ctx context.Context, d Dispatcher, subject contract.Subject, req InvokeRequest) map[datatype.EndpointNumber]bool {
 	g := newInvokeGate(ctx, d, subject)
 	out := map[datatype.EndpointNumber]bool{}
@@ -994,7 +995,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// over the same PASE channel after AddNOC adopted it onto the
 	// new fabric ([datatype.AuthModePASE]) — matter.js
 	// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
-	// effbe2151 keys the implicit Administer grant on the auth mode
+	// 2fc8945be keys the implicit Administer grant on the auth mode
 	// (`authMode === Pase && isCommissioning`; isCommissioning is set
 	// only in the PASE branch of #getIsdFromMessage, :320-323, so the
 	// auth mode is the whole condition). The
@@ -1012,8 +1013,8 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// gates and the payload check: matter.js answers UnsupportedEndpoint /
 	// UnsupportedCluster / UnsupportedCommand right after the Operate pass
 	// and before the command privilege, the fabric scope and the timed
-	// quality (packages/protocol/src/action/server/CommandInvokeResponse.ts:263-271
-	// at effbe2151; connectedhomeip the same,
+	// quality (packages/protocol/src/action/server/CommandInvokeResponse.ts:269-277
+	// at 2fc8945be; connectedhomeip the same,
 	// src/app/InteractionModelEngine.cpp:1857-1862 at 043d5633,
 	// ValidateCommandCanBeDispatched returns the existence status before
 	// CheckCommandFlags). The access check above uses the
@@ -1029,9 +1030,9 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// messages answers InvalidTransportType for its path, after the
 	// existence checks and the command's privilege and before the fabric
 	// scope and the timed quality — matter.js
-	// packages/protocol/src/action/server/CommandInvokeResponse.ts:281-285
-	// at effbe2151 (existence :263-271, privilege :273-279, fabric scope
-	// :287-290, timed :292); connectedhomeip CheckCommandFlags
+	// packages/protocol/src/action/server/CommandInvokeResponse.ts:287-291
+	// at 2fc8945be (existence :269-277, privilege :279-285, fabric scope
+	// :293-296, timed :298); connectedhomeip CheckCommandFlags
 	// (src/app/InteractionModelEngine.cpp:1886-1895 at 043d5633).
 	if g.refusesLargeMessage(at.Cluster, at.Command) {
 		return g.refuse(at, contract.StatusInvalidTransportType, pairsignal.OriginMessage)
@@ -1040,15 +1041,15 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// session without one — PASE before AddNOC, or a session whose fabric
 	// the caller could not resolve ([HasAccessingFabric]) — it answers
 	// UnsupportedAccess. Mirrors matter.js
-	// packages/protocol/src/action/server/CommandInvokeResponse.ts:287-290
-	// at effbe2151 (`limits.fabricScoped && !this.session.fabric`). Found by
+	// packages/protocol/src/action/server/CommandInvokeResponse.ts:293-296
+	// at 2fc8945be (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
 		return g.refuse(at, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
 	}
 	// A timed-required command ("T") outside a timed interaction answers
 	// NeedsTimedInteraction for its own path, after the access and
-	// fabric checks — matter.js CommandInvokeResponse.ts:292-295.
+	// fabric checks — matter.js CommandInvokeResponse.ts:298-301.
 	if !g.timed && g.isTimed(at) {
 		return g.refuse(at, contract.StatusNeedsTimedInteraction, pairsignal.OriginTimed)
 	}
@@ -1066,7 +1067,7 @@ func (g *invokeGate) refuse(at ConcreteCommandPath, status contract.Status, orig
 // wildcardTarget is the [CommandAuthorizer] of a wildcard path's
 // endpoints: the command's privilege, its Large Message quality against the
 // session, its fabric scope and its timed quality at the endpoint (#wildcardTargetOf,
-// CommandInvokeResponse.ts:367-398 at effbe2151).
+// CommandInvokeResponse.ts:373-404 at 2fc8945be).
 func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, commandID datatype.CommandID) contract.Status {
 	at := ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID}
 	if !g.pase {
@@ -1076,11 +1077,11 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 	}
 	// A Large Message command on a session without large-message support
 	// is left out of the targets, after the authority check —
-	// CommandInvokeResponse.ts:378-386 at effbe2151.
+	// CommandInvokeResponse.ts:384-392 at 2fc8945be.
 	if g.refusesLargeMessage(clusterID, commandID) {
 		return contract.StatusInvalidTransportType
 	}
-	// CommandInvokeResponse.ts:388 at effbe2151, the same check at a
+	// CommandInvokeResponse.ts:394 at 2fc8945be, the same check at a
 	// wildcard path's endpoint.
 	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
 		return contract.StatusUnsupportedAccess
@@ -1094,8 +1095,8 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 // resultEntry is the InvokeResponse entry of a dispatched command's
 // result: its response, or its status. A cluster-specific status goes out
 // under an outer FAILURE whatever the handler named — Matter §7.10.7,
-// matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:448-451
-// at effbe2151 (#addStatus); it went out under the handler's status.
+// matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:454-457
+// at 2fc8945be (#addStatus); it went out under the handler's status.
 func resultEntry(inv CommandInvocation, res InvokeResult) InvokeResponseEntry {
 	ent := InvokeResponseEntry{
 		Path:          res.Path,

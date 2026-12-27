@@ -60,8 +60,8 @@ func TestCounter_NextNoRollover_ReturnsSequentialValues(t *testing.T) {
 // to 0xFFFFFFFF), and every call from then on returns
 // [mrp.ErrCounterExhausted] without advancing further — the counter
 // is refused, never wrapped. matter.js closes a secure session shortly
-// before its counter would roll over (NodeSession.ts:132,
-// MessageCounter.ts:71-76 at effbe2151).
+// before its counter would roll over (NodeSession.ts:139,
+// MessageCounter.ts:71-76 at 2fc8945be).
 func TestCounter_NextNoRollover_ExhaustsAtCeiling(t *testing.T) {
 	t.Parallel()
 

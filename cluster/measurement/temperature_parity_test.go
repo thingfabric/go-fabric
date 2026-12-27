@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2026 Project CHIP Authors, Apache-2.0.
 
 // Package measurement — TemperatureMeasurement cluster-server parity
-// tests against matter.js at effbe2151.
+// tests against matter.js at 2fc8945be.
 //
 // matter.js states the cluster in
 // packages/model/src/standard/elements/temperature-measurement.element.ts;
@@ -31,7 +31,7 @@ import (
 // TestParityMatterJS_TempServer_ClusterID locks the cluster ID 0x0402.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// temperature-measurement.element.ts:13 at effbe2151 (id: 0x0402, classification
+// temperature-measurement.element.ts:13 at 2fc8945be (id: 0x0402, classification
 // "application").
 func TestParityMatterJS_TempServer_ClusterID(t *testing.T) {
 	t.Parallel()
@@ -62,7 +62,7 @@ func TestParityMatterJS_TempServer_Revision6(t *testing.T) {
 // Celsius → int16 (×0.01 °C) wire encoding. 21.5 °C → 2150.
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// temperature-measurement.element.ts:15-26 at effbe2151 (MeasuredValue type
+// temperature-measurement.element.ts:15-26 at 2fc8945be (MeasuredValue type
 // temperature, between MinMeasuredValue, at least -27315, and
 // MaxMeasuredValue) and chip
 // src/app/clusters/temperature-measurement-server/
@@ -241,7 +241,7 @@ func TestParityMatterJS_TempServer_Tolerance(t *testing.T) {
 //
 // Source: MeasuredValue, type temperature, quality "X",
 // packages/model/src/standard/elements/temperature-measurement.element.ts:15-18
-// at effbe2151.
+// at 2fc8945be.
 func TestParityMatterJS_TempServer_NullableInt16_WireContract(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: fakeFloat{val: 0, obs: false}}))

@@ -7,10 +7,10 @@ package core
 // carries it under the feature MNGD (ManagedDevice): the
 // attributes CommissioningArl (0x0005) and Arl (0x0006) and the command
 // ReviewFabricRestrictions (0x00) with its response
-// ReviewFabricRestrictionsResponse (0x01) (matter.js effbe2151
+// ReviewFabricRestrictionsResponse (0x01) (matter.js 2fc8945be
 // packages/model/src/standard/elements/access-control.element.ts:20, :26,
 // :53, :60, :121, :131). Cluster ID 0x002B is LocalizationConfiguration
-// (localization-configuration.element.ts:16-17 at effbe2151).
+// (localization-configuration.element.ts:16-17 at 2fc8945be).
 //
 // go-fabric does not implement the Managed Device use-case: the
 // AccessControl server declares no MNGD feature and serves none of these

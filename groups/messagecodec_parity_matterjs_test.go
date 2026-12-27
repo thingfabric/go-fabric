@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
-// effbe2151 (:171-175): the privacy-enhanced packet truncated below the MIC length.
+// 2fc8945be (:171-175): the privacy-enhanced packet truncated below the MIC length.
 // matter.js's codec leaves such a payload to the session; the Go subject is
 // the group decode (tryDecrypt), which unmasks the privacy region and refuses
 // the packet. The rest of the file is ported in transport/message. The packet

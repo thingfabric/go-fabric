@@ -67,11 +67,11 @@ func FabricSensitiveLists(def *spec.Cluster) []FabricSensitiveList {
 // CheckWithheld holds remote — the wire bytes of an unfiltered read of l
 // by a session of fabric reader, 0 for a session without a fabric — to
 // own, the wire bytes of the fabric-filtered read of l by fabric owner
-// (owner's entries whole), as matter.js serves them at effbe2151:
+// (owner's entries whole), as matter.js serves them at 2fc8945be:
 //
 //   - a fabric-sensitive list ("S") lists for a remote read only the
 //     reader's entries, a session without a fabric none
-//     (packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
+//     (packages/node/src/behavior/state/managed/values/ListManager.ts:615-625
 //     createProxy, `config.fabricSensitive && !session.command`);
 //   - a fabric-scoped list ("F") lists every fabric's entries; an entry of
 //     another fabric than the reader — every entry, for a session without

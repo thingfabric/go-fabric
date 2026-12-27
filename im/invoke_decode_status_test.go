@@ -68,8 +68,8 @@ func encodeTwoCommandInvoke(t *testing.T) []byte {
 // [CommandFieldsReader] reject carrying a status marks only that command,
 // leaves the batch decodable, and makes [HandleInvokeRequest] answer the
 // command with the status without invoking it — matter.js
-// CommandInvokeResponse.ts:484-487 (validate before invoke) and
-// :509-546 (validation failure → CommandStatusIB) at effbe2151.
+// CommandInvokeResponse.ts:490-493 (validate before invoke) and
+// :515-552 (validation failure → CommandStatusIB) at 2fc8945be.
 func TestInvokeRequest_TypedFieldsRejectBecomesPerCommandStatus(t *testing.T) {
 	t.Parallel()
 	reader := func(path CommandPath, dec *tlv.Decoder, _ tlv.Element) (any, error) {

@@ -29,8 +29,8 @@ type ClusterMatch struct {
 // class. The mark is matter.js's own (schema.ClusterBindable).
 // matter.js asks the same of a client cluster to tell whether its endpoint
 // needs a Binding server (hasBindableApplicationClient,
-// packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139 at
-// effbe2151). A cluster the schema does not classify, such as a
+// packages/model/src/logic/device-types/ResolvedEndpoint.ts:136-146 at
+// 2fc8945be). A cluster the schema does not classify, such as a
 // manufacturer's own, is matched and not proposed: this module's choice.
 func MatchClusters(clients, servers []datatype.ClusterID) []ClusterMatch {
 	var ids []datatype.ClusterID

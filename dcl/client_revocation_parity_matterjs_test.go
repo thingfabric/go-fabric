@@ -4,7 +4,7 @@
 package dcl
 
 // A port of matter.js packages/protocol/test/dcl/DclClientRevocationTest.ts at
-// effbe2151: the DCL client's revocation distribution points, listed and by
+// 2fc8945be: the DCL client's revocation distribution points, listed and by
 // issuer, their field mapping and schema versions.
 
 import (

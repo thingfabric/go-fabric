@@ -25,7 +25,7 @@ import (
 // exported from @matter/protocol — and not as transient, as matter.js's
 // class extends PeerCommunicationError
 // (packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at
-// effbe2151). The read is held pending by dropping the device's datagrams
+// 2fc8945be). The read is held pending by dropping the device's datagrams
 // from its request on until the disconnect has run.
 func TestCertificateUpdateForceCloseCauseIsErrFabricChanged(t *testing.T) {
 	p := newOCUPair(t, ocuOptions{})

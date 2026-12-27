@@ -19,7 +19,7 @@ import (
 // ICDAdvertisement is the ICD part of the operational DNS-SD record: the
 // ICD TXT key (the operating mode, 0 SIT, 1 LIT), the SAT key, and SII
 // left out for a LIT ICD (Core §9.15.1.6.2). Mirrors matter.js
-// packages/protocol/src/protocol/DeviceAdvertiser.ts:25-36 (IcdAdvertisement).
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:32-43 (IcdAdvertisement).
 type ICDAdvertisement struct {
 	Mode             uint8
 	ActiveThreshold  time.Duration
@@ -69,7 +69,7 @@ func (b *Bridge) noteInboundActivity() {
 
 // SetICDAdvertisement sets the source of the ICD part of every operational
 // record the bridge publishes from now on; nil publishes none
-// (DeviceAdvertiser.ts:195-197, setIcdAdvertisementProvider). A change of
+// (DeviceAdvertiser.ts:202-204, setIcdAdvertisementProvider). A change of
 // what it returns takes effect at the next [Bridge.AnnounceFabric].
 func (b *Bridge) SetICDAdvertisement(fn func() ICDAdvertisement) {
 	if fn == nil {
@@ -135,7 +135,7 @@ func (b *Bridge) SendUnsecured(addr *net.UDPAddr, opcode mrp.SCOpcode, payload [
 // session of nodeID on fabricIndex the peer was active on last, nil when
 // the bridge holds none. matter.js's Check-In sender prefers the peer
 // descriptor's cached operationalAddress (IcdManagementServer.ts:362-365
-// at effbe2151), which it sets when a session is added and when that
+// at 2fc8945be), which it sets when a session is added and when that
 // session's network address changes (packages/protocol/src/peer/Peer.ts:141-164,
 // PeerSet.ts:116-124, :317-318), not at each receive; this module takes
 // the session the peer sent on last, as [Bridge.livePeerLink] does — the

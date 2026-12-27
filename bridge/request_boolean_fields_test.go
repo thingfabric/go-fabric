@@ -22,7 +22,7 @@ import (
 // which carries an unsigned integer; bad "" is the well-formed request.
 // Tags: TlvInvokeRequest.ts:23-33, TlvWriteRequest.ts:22-33,
 // TlvReadRequest.ts:21-30, TlvSubscribeRequest.ts:21-39,
-// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at effbe2151.
+// TlvAttributePath.ts:21-23, TlvEventPath.ts:19, :22 at 2fc8945be.
 func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
@@ -66,7 +66,7 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 		b(1, "TimedRequest")
 		// One AttributeDataIB (TlvAttributeData), so the control is not
 		// the empty write matter.js answers FAILURE
-		// (InteractionServer.ts:560-563 at effbe2151): BasicInformation's
+		// (InteractionServer.ts:560-563 at 2fc8945be): BasicInformation's
 		// NodeLabel on endpoint 0.
 		enc.StartArray(tlv.ContextTag(2))
 		enc.StartStruct(tlv.AnonymousTag())
@@ -103,7 +103,7 @@ func booleanFieldPayload(t *testing.T, opcode uint8, bad string) []byte {
 // path, a Read, Subscribe, Write or Invoke whose boolean field carries
 // another TLV type is answered with a StatusResponse FAILURE and not
 // processed — a request whose TimedRequest has another type does not run as
-// an untimed one. Mirrors matter.js at effbe2151: TlvBoolean.ts:22-25 throws
+// an untimed one. Mirrors matter.js at 2fc8945be: TlvBoolean.ts:22-25 throws
 // UnexpectedDataError, InteractionMessenger.handleRequest
 // (packages/protocol/src/interaction/InteractionMessenger.ts:358) decodes each
 // request inside its try (:374, :391, :403, :409) and answers an error that
@@ -175,10 +175,10 @@ func TestRequestBooleanFieldOfAnotherTypeAnsweredFailure(t *testing.T) {
 // unicast Write without TimedRequest is written and answered, and an Invoke
 // without SuppressResponse and TimedRequest runs and is answered — both
 // flags are TlvOptionalField and read as false (TlvWriteRequest.ts:29,
-// TlvInvokeRequest.ts:23, :30 at effbe2151). Mirrors
+// TlvInvokeRequest.ts:23, :30 at 2fc8945be). Mirrors
 // InteractionProtocolTest.ts:1442-1454 ("writes values when the request
 // leaves out TimedRequest") and :2223-2240 ("invokes a command whose
-// request leaves out SuppressResponse and TimedRequest") at effbe2151.
+// request leaves out SuppressResponse and TimedRequest") at 2fc8945be.
 func TestRequestWithoutFlagsParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("writes values when the request leaves out TimedRequest", func(t *testing.T) {

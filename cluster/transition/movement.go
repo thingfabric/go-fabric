@@ -42,7 +42,7 @@ type movement struct {
 // bounded property ends at its target, or at the bound in the direction of
 // travel when it has none or the target lies beyond that bound; at that
 // bound already it does not move (matter.js Transitions.ts:277-296,
-// :880-905 at effbe2151).
+// :880-905 at 2fc8945be).
 func newMovement(t Transition, prop Property, current float64, now time.Time) *movement {
 	m := &movement{
 		attr: t.Attribute, prop: prop,
@@ -137,7 +137,7 @@ func immediate(rate float64) bool {
 }
 
 // DirectionalDistance is matter.js Transitions.calculateCyclicDistance
-// (Transitions.ts:125-134 at effbe2151): the distance from current to
+// (Transitions.ts:125-134 at 2fc8945be): the distance from current to
 // target moving in the direction of rate on a wheel whose range includes
 // both bounds.
 func DirectionalDistance(current, target, rate, minValue, maxValue float64) float64 {
@@ -149,7 +149,7 @@ func DirectionalDistance(current, target, rate, minValue, maxValue float64) floa
 }
 
 // AddWithOverflow is matter.js addValueWithOverflow
-// (packages/general/src/util/Number.ts:62-65 at effbe2151): value plus add
+// (packages/general/src/util/Number.ts:62-65 at 2fc8945be): value plus add
 // in the cyclic range minValue..maxValue, both included — one above
 // maxValue is minValue, one below minValue is maxValue; a fractional
 // result lies in [minValue, maxValue+1). What a cyclic step (ColorControl

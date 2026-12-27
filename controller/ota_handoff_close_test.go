@@ -67,7 +67,7 @@ func queuedWithHeldQuery(t *testing.T, onFailed func(r *otaRig, p exchange.PeerA
 // TestCloseAfterADeletedNodeWithAQueuedUpdate: the update manager's
 // NodeDeleted, run on its hand-off goroutine for a node the registry deleted
 // with an update queued, ends the update without an event (#forgetPeer,
-// SoftwareUpdateManager.ts:312-341 at effbe2151), so the hand-off reaches no
+// SoftwareUpdateManager.ts:312-341 at 2fc8945be), so the hand-off reaches no
 // host OnUpdateFailed — one that would block or close the controller is
 // never called — and Close returns.
 func TestCloseAfterADeletedNodeWithAQueuedUpdate(t *testing.T) {
@@ -95,7 +95,7 @@ func TestCloseAfterADeletedNodeWithAQueuedUpdate(t *testing.T) {
 // RemoveConsent that reported the failure: a change's events run on its
 // own caller, after its queue run, never on an announcement goroutine
 // Close waits for (#mutate, SoftwareUpdateManager.ts:539-561 at
-// effbe2151).
+// 2fc8945be).
 func TestOnUpdateFailedMayCloseTheController(t *testing.T) {
 	t.Parallel()
 	closed := make(chan error, 1)

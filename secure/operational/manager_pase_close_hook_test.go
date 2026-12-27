@@ -19,8 +19,8 @@ import (
 // closed it, and still after AddNOC adopted the session onto a fabric —
 // and never for a CASE session. matter.js's DeviceAdvertiser keys the
 // same decision on `session.isPase` in its `sessions.deleted` observer
-// (packages/protocol/src/protocol/DeviceAdvertiser.ts:131-162 at
-// effbe2151).
+// (packages/protocol/src/protocol/DeviceAdvertiser.ts:138-169 at
+// 2fc8945be).
 func TestOwnerPASEClosed(t *testing.T) {
 	t.Parallel()
 	secret := make([]byte, 16)

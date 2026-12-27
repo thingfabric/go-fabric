@@ -13,7 +13,7 @@
 // into a REPLACE-ALL followed by ListIndex=null appends; any other entry that
 // long is answered ResourceExhausted for its path.
 // Mirrors matter.js packages/protocol/src/interaction/InteractionMessenger.ts:484-811
-// at effbe2151 (sendDataReport fills a message from its payload iterator,
+// at 2fc8945be (sendDataReport fills a message from its payload iterator,
 // pulled at InteractionMessenger.ts:569 — the read response's generator,
 // AttributeReadResponse.ts:64 — and sendAndResetReport awaits
 // sendDataReportMessage, InteractionMessenger.ts:524, before it pulls

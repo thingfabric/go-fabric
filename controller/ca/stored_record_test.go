@@ -25,7 +25,7 @@ import (
 // other cases would load and issue certificates that verify nowhere or
 // repeat a serial. matter.js's constructor creates and stores a new root
 // where #isValidStoredRootCertificate fails
-// (CertificateAuthority.ts:161-183 at effbe2151).
+// (CertificateAuthority.ts:161-183 at 2fc8945be).
 func TestNewNeverReplacesAStoredRecord(t *testing.T) {
 	t.Parallel()
 	otherKey := func(t *testing.T) []byte {

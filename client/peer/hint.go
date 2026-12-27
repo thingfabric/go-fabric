@@ -93,7 +93,7 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 // source of hints this module has, the commissioner's reconnect probe —
 // can hold: at most 8 interfaces, each with at most 8 IPv6 and 4 IPv4
 // addresses (matter.js packages/model/src/standard/elements/
-// general-diagnostics.element.ts:27, :195 and :191 at effbe2151, the
+// general-diagnostics.element.ts:27, :195 and :191 at 2fc8945be, the
 // constraints "max 8", "max 8" and "max 4"; this module's copy is the
 // generated cluster/spec/generaldiagnostics definition, and the
 // commissioner's TestReconnectProbeBoundsReportedAddresses holds the
@@ -140,7 +140,7 @@ var (
 //
 // matter.js has no such filter to mirror: it takes no hinted address, and
 // a discovered A or AAAA record's value becomes an address as it stands
-// (packages/general/src/net/dns-sd/IpService.ts:392-407 at effbe2151, ipOf:
+// (packages/general/src/net/dns-sd/IpService.ts:392-407 at 2fc8945be, ipOf:
 // only a zone is added to fe80::/10).
 func unicastDestination(ip netip.Addr) bool {
 	ip = ip.Unmap().WithZone("")
@@ -172,12 +172,12 @@ func (c *connection) hintedLocked(a discovery.Address) bool {
 // hintBesideLocked reports whether the next pending address starts
 // without the stagger: the exemption is unused in this process, every
 // attempt in flight is at a hinted address and a discovered address is
-// pending. A hint is a guess the device made before it had announced
+// pending that may start (heldLocked). A hint is a guess the device made before it had announced
 // itself; the address discovery delivers is the one matter.js would
 // attempt, and it does not wait DelayBeforeNextAddress behind the guess.
 // One discovered address starts this way, as one starts beside the anchor
 // (anchorBesideLocked); the addresses after it keep the stagger.
-func (c *connection) hintBesideLocked() bool {
+func (c *connection) hintBesideLocked(discovered []discovery.Address) bool {
 	if c.candidates.granted(exemptHint) || c.candidates.attempts.Len() == 0 {
 		return false
 	}
@@ -187,7 +187,7 @@ func (c *connection) hintBesideLocked() bool {
 		}
 	}
 	for a := range c.candidates.queue.Values() {
-		if !c.hintedLocked(a) {
+		if !c.hintedLocked(a) && !c.heldLocked(a, discovered) {
 			return true
 		}
 	}

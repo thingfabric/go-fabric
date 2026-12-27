@@ -5,7 +5,7 @@ package mdns
 
 // The deferred answer, known-answer suppression and closing cases of the
 // describe "Goodbye" of matter.js packages/protocol/test/mdns/
-// MdnsServerTest.ts at effbe2151 (MdnsServerTest.ts:2433-3163), and the
+// MdnsServerTest.ts at 2fc8945be (MdnsServerTest.ts:2433-3163), and the
 // "Close" case of a truncated query (MdnsServerTest.ts:3214-3235), ported by
 // meaning on the goodbye fixture (see mdns_server_goodbye_parity_matterjs_test.go).
 // Two deferral cases of that range have no port: "varies the delay between
@@ -471,11 +471,11 @@ func TestMdnsServerGoodbyeRegistrationAndClose(t *testing.T) {
 				if err := r.Close(); err != nil {
 					t.Fatal(err)
 				}
-				if err := r.Publish(context.Background(), svc); err == nil {
+				if err := r.Publish(context.Background(), svc, EventStartup); err == nil {
 					t.Fatal("Publish after Close succeeded")
 				}
 			} else {
-				if err := r.Publish(context.Background(), svc); err != nil {
+				if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 					t.Fatal(err)
 				}
 				if err := r.Close(); err != nil {
@@ -501,7 +501,7 @@ func TestMdnsServerGoodbyeRegistrationAndClose(t *testing.T) {
 		}
 		w.take()
 		logs := withLogs(r)
-		if err := r.Publish(context.Background(), operationalFixture(port1)); err == nil {
+		if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err == nil {
 			t.Fatal("Publish after Close succeeded")
 		}
 		refresh(r)
@@ -640,7 +640,7 @@ func TestMdnsServerCloseWithdrawQuiet(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newWiredResponder(map[int][]string{1: {dummyIP}})
 	svc := operationalFixture(port1)
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	w.take()
@@ -663,11 +663,11 @@ func TestMdnsServerCloseWithdrawQuiet(t *testing.T) {
 func TestMdnsServerRefusedPublishKeepsNothing(t *testing.T) {
 	t.Parallel()
 	r, w, _ := newWiredResponder(hostLinks)
-	if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+	if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	w.take()
-	if err := r.Publish(context.Background(), Service{InstanceName: "bad"}); err == nil {
+	if err := r.Publish(context.Background(), Service{InstanceName: "bad"}, EventStartup); err == nil {
 		t.Fatal("Publish of an invalid service succeeded")
 	}
 	logs := withLogs(r)

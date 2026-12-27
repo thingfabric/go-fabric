@@ -155,7 +155,7 @@ func privilegeTestTopology(t *testing.T) *Topology {
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{FailSafeContext: &failsafetest.Role{}})
+	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}
@@ -180,7 +180,7 @@ func privilegeTestTopology(t *testing.T) *Topology {
 // not resolve. Mirrors Matter §9.10.6 (AccessControl.ACL /
 // Extension → Administer) and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:31,35 +
-// general-commissioning.element.ts:26 at effbe2151.
+// general-commissioning.element.ts:26 at 2fc8945be.
 func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -207,7 +207,7 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// A read-only attribute needs View only: both references answer
 		// UNSUPPORTED_WRITE between the View pass and the write-privilege
 		// pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
-		// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
+		// 2fc8945be; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794
 		// at 043d5633). At Operate a View subject would be answered UNSUPPORTED_ACCESS.
 		{"AccessControl read-only attribute needs View", 0, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlCap), 1},
 		// GeneralCommissioning.Breadcrumb is itself Administer-gated
@@ -223,7 +223,7 @@ func TestTopologyDispatcher_MinWritePrivilege(t *testing.T) {
 		// precedes the existence checks, the write privilege applies to
 		// an attribute that exists (matter.js
 		// packages/protocol/src/action/server/AttributeWriteResponse.ts:207-248
-		// at effbe2151; chip src/app/WriteHandler.cpp CheckWriteAllowed).
+		// at 2fc8945be; chip src/app/WriteHandler.cpp CheckWriteAllowed).
 		{"unmounted cluster on a real endpoint needs View", 0, 0x9999, 0x0000, 1},
 		{"unmounted endpoint needs View", 42, datatype.ClusterID(accessControlID), datatype.AttributeID(accessControlACL), 1},
 		{"unmounted endpoint needs View for BridgedDeviceBasicInformation.NodeLabel", 42, 0x0039, 0x0005, 1},
@@ -276,8 +276,8 @@ func TestTopologyDispatcher_MinInvokePrivilege(t *testing.T) {
 		// A path that does not resolve needs Operate only: matter.js
 		// resolves the model's limits for it, but the Operate pass and the
 		// existence checks come first, so the model's privilege is never
-		// reached (packages/protocol/src/action/server/CommandInvokeResponse.ts:241-278
-		// at effbe2151).
+		// reached (packages/protocol/src/action/server/CommandInvokeResponse.ts:247-284
+		// at 2fc8945be).
 		{"unmounted endpoint needs Operate", 42, datatype.ClusterID(opCredsID), datatype.CommandID(opCredsRemoveFab), 3},
 		{"unmounted endpoint needs Operate for Identify.Identify", 42, 0x0003, 0x00, 3},
 	}
@@ -320,7 +320,7 @@ func privilegeEnforcementCtx() context.Context {
 // StatusUnsupportedAccess — a flat Operate gate on writes would let it
 // through. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:243-248 at
-// effbe2151 (the access pass at the attribute's write privilege) and chip
+// 2fc8945be (the access pass at the attribute's write privilege) and chip
 // src/app/WriteHandler.cpp:792-794 at 043d5633.
 func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 	t.Parallel()
@@ -346,8 +346,8 @@ func TestHandleWriteRequest_EnforcesElevatedWritePrivilege(t *testing.T) {
 // counterpart: OperationalCredentials.RemoveFabric from an Operate-only
 // fabric must be rejected with StatusUnsupportedAccess before the command
 // ever reaches the cluster server. Mirrors matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:273-279 at
-// effbe2151 (the access pass at the command's privilege) and chip
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:279-285 at
+// 2fc8945be (the access pass at the command's privilege) and chip
 // src/app/InteractionModelEngine.cpp:1843-1853 at 043d5633 (the command's
 // invoke privilege, checked before it is dispatched).
 func TestHandleInvokeRequest_EnforcesElevatedInvokePrivilege(t *testing.T) {
@@ -454,7 +454,7 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 // mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:287-292
 // (a wildcard write without a cluster or an attribute id is InvalidAction)
-// and :318-319 (without an attribute id) at effbe2151.
+// and :318-319 (without an attribute id) at 2fc8945be.
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}
@@ -489,11 +489,8 @@ func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	if aclStore.replaced != 0 {
 		t.Errorf("wildcard-attribute write from an Operate-only subject rewrote the ACL table (%d ReplaceACL calls); the Administer gate was bypassed", aclStore.replaced)
 	}
-	if len(resp.Responses) != 1 {
-		t.Fatalf("want 1 response, got %d", len(resp.Responses))
-	}
-	if got := resp.Responses[0].Status.Status; got != contract.StatusInvalidAction {
-		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X)", got, contract.StatusInvalidAction)
+	if resp.Status != contract.StatusInvalidAction {
+		t.Errorf("wildcard-attribute write: status = 0x%02X, want StatusInvalidAction (0x%02X) for the whole write", resp.Status, contract.StatusInvalidAction)
 	}
 }
 
@@ -557,7 +554,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 // attribute its cluster does not list included, so a View subject is told
 // that it is absent (matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts:250-274 at
-// effbe2151: the View pass, the existence statuses, then readLevel).
+// 2fc8945be: the View pass, the existence statuses, then readLevel).
 func TestTopologyDispatcher_MinReadPrivilege(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))

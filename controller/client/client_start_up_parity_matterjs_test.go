@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientStartUpTest.ts at
-// effbe2151: the controller's handling of a peer's StartUp event against its
+// 2fc8945be: the controller's handling of a peer's StartUp event against its
 // sessions (Peers.ts #onStartUp; client.Registry.onStartUp). The case with
 // a live session and an active subscription runs on fabrictest; the other
 // two are the registry's scripted tests: TestReactionsNeedSubscription, and

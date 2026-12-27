@@ -21,7 +21,7 @@ import (
 // attribute; a value within it — counted in UTF-8 bytes, as matter.js's
 // string constraint counts it (Bytes.utf8Length,
 // packages/node/src/behavior/state/validation/constraint.ts:203-206 at
-// effbe2151) — is served as stated. 32 × "ü" is 64 bytes and refused.
+// 2fc8945be) — is served as stated. 32 × "ü" is 64 bytes and refused.
 func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("x", 33)
@@ -96,7 +96,7 @@ func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 // TestBridgedInfoCheckRefusesAnIdentity: a stated VendorID of 0 or above
 // 0xFFF4 and a stated ProductID of 0 refuse the assembly, as matter.js's
 // validateBasicInfoAttributes throws on them
-// (basic-information-validators.ts:32-40 at effbe2151).
+// (basic-information-validators.ts:32-40 at 2fc8945be).
 func TestBridgedInfoCheckRefusesAnIdentity(t *testing.T) {
 	t.Parallel()
 	vid0, vidHigh, pid0 := datatype.VendorID(0), datatype.VendorID(0xFFF5), uint16(0)

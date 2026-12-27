@@ -40,13 +40,13 @@ type paseSessionOf struct {
 // step that is refused or establishes the session ends the pairing, and the
 // result carries the pairing's span; so a pairing ends once, by one of its
 // messages, and counts once (matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:98-120 at effbe2151).
+// packages/protocol/src/session/pase/PaseServer.ts:98-120 at 2fc8945be).
 //
 // It answers [errPairingAborted] when the pairing was over before or while
 // the handler ran. A session the handler established by then is closed, and
 // the fail-safe it armed ends; the one of a session established in the next
 // window meanwhile stays. matter.js aborts the pairing in progress when its
-// PASE server closes (PaseServer.ts:231-234 at effbe2151): the message it
+// PASE server closes (PaseServer.ts:231-234 at 2fc8945be): the message it
 // waits for never comes. A pairing already past its Pake3 creates its session
 // all the same (PaseServer.ts:184-202); here that session goes
 // (BD-Matter-PaseSessionOfAClosedWindow).

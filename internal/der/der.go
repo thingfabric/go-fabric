@@ -4,11 +4,11 @@
 // Package der is the module's one decoder of DER as a tree of nodes, for
 // input nobody vouches for: a device's attestation certificates and
 // Certification Declaration (controller/attestation) and a CRL from the
-// network (controller/dcl). Every decode is bounded in nesting depth and in
-// the number of nodes it builds, so a hostile input can neither overflow
-// the stack nor multiply its size in memory. The two callers read under
-// different encoding rules ([Strict], [Lenient]); the bounds are the same
-// mechanism for both.
+// network (controller/dcl). [Time] reads the times in them. Every decode is
+// bounded in nesting depth and in the number of nodes it builds, so a hostile
+// input can neither overflow the stack nor multiply its size in memory. The
+// two callers read under different encoding rules ([Strict], [Lenient]); the
+// bounds are the same mechanism for both.
 //
 // The package imports the standard library only.
 package der

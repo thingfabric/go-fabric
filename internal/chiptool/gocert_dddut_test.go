@@ -24,7 +24,7 @@ import (
 // module's controller is the DUT commissioner, the reference daemon the
 // all-clusters TH whose QR and manual codes the TS reads (here the
 // daemon's banner, built by secure/setup from its --passcode and
-// --discriminator). The helpers mirror tc-dd-support.ts at effbe2151:
+// --discriminator). The helpers mirror tc-dd-support.ts at 2fc8945be:
 //
 //   - a refusal counts only as a refusal of the payload itself
 //     (CommissioningRefusals.requireRefusal tc-dd-support.ts:788, isPayloadRefusal :1028):

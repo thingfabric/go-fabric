@@ -81,8 +81,9 @@ func fromNode(n spec.Node) TLV {
 
 // AttributeData is one AttributeDataIB of a report.
 type AttributeData struct {
-	Path        im.ConcreteAttributePath
-	DataVersion datatype.DataVersion
+	Path im.ConcreteAttributePath
+	// DataVersion is the version the report stated, nil when it stated none.
+	DataVersion *datatype.DataVersion
 	Value       TLV
 }
 

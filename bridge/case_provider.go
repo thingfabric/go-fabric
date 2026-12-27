@@ -39,7 +39,7 @@ import (
 // run ends in matter.js: the run's state is its locals, the server object
 // holds only #sessions and #fabrics, and every end goes through
 // the run's finally (packages/protocol/src/session/case/CaseServer.ts:54-55,
-// :62-102, :97-100 at effbe2151). An entry is stamped when it is made and
+// :62-102, :97-100 at 2fc8945be). An entry is stamped when it is made and
 // when a Sigma1 begins a handshake on it, and entries not stamped within
 // `ttl` are reaped by the optional [PerExchangeCaseProvider.StartReaper]
 // background goroutine: the backstop for an adapter no event ends, its TTL
@@ -250,7 +250,7 @@ func (p *PerExchangeCaseProvider) release(gone []*caseEntry) {
 // the adapter: in matter.js the handshake's state is the CASE server run's
 // own, and the run's finally releases it whichever way the run ended
 // (packages/protocol/src/session/case/CaseServer.ts:62-65, :97-100 at
-// effbe2151); here the record and the adapter are two objects, and this hook
+// 2fc8945be); here the record and the adapter are two objects, and this hook
 // and the adapter's end by the bridge ([CaseAdapter.endHandshake]) keep
 // them one lifetime. A panicking observer is logged and contained. A nil
 // fn registers nothing.

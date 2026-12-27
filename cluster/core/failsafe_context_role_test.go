@@ -20,11 +20,14 @@ import (
 // returns, and the control reaches that server's fail-safe.
 func TestGeneralCommissioningWithoutARoleIsRefused(t *testing.T) {
 	t.Parallel()
-	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{}); err == nil {
+	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation()}); err == nil {
 		t.Fatal("NewGeneralCommissioning without a FailSafeContext succeeded")
 	}
+	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: core.NewTestFailSafe()}); err == nil {
+		t.Fatal("NewGeneralCommissioning without a BasicInformation succeeded")
+	}
 	role := core.NewTestFailSafe()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: role})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +55,7 @@ func TestGeneralCommissioningWithoutARoleIsRefused(t *testing.T) {
 // channel's sessions.
 func TestCommissioningSessionsAreAttachedOnce(t *testing.T) {
 	t.Parallel()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: core.NewTestFailSafe()})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: core.NewTestFailSafe()})
 	if err != nil {
 		t.Fatal(err)
 	}

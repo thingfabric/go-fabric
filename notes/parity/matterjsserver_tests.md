@@ -4,8 +4,8 @@
 
 # matterjs-server tests: the porting register
 
-matterjs-server commit `0bd06f222a3d51415980022c5f207705de57b8aa` (`matterjsServerCommit`): the 22 test files of the parts the module ports
-from it ahead of matter.js — its network topology (issue 380) and its camera stream management.
+matterjs-server commit `0bd06f222a3d51415980022c5f207705de57b8aa` (`matterjsServerCommit`): the 23 test files of the parts the module ports
+from it ahead of matter.js — its network topology (issue 380) and its camera stream management — and that of its UnitTesting definition (issue 859).
 A test of its WebSocket server rather than
 of the behaviour the module takes is `excluded` with class `host-server`: go-fabric-server's.
 `ported`: the Go tests cover the file's `it` cases; `partial`: they cover some, the note names the rest;
@@ -14,18 +14,25 @@ names the `it` cases that will not be ported, each with its class and reason. Th
 
 | status | files |
 | --- | ---: |
-| ported | 19 |
+| ported | 20 |
 | partial | 1 |
 | planned | 0 |
 | excluded | 2 |
-| total | 22 |
+| total | 23 |
 
 ## Per directory
 
 | directory | files | ported | partial | planned | excluded |
 | --- | ---: | ---: | ---: | ---: | ---: |
+| [custom-clusters/test](#custom-clusterstest) | 1 | 1 | 0 | 0 | 0 |
 | [ws-client/test](#ws-clienttest) | 1 | 1 | 0 | 0 | 0 |
 | [ws-controller/test](#ws-controllertest) | 21 | 18 | 1 | 0 | 2 |
+
+## custom-clusters/test
+
+| file | lines | status | Go tests or class | note |
+| --- | ---: | --- | --- | --- |
+| UnitTestingClusterTest.ts | 26 | ported | `cluster/custom/unittesting:TestUnitTestingClusterParityMatterjsServer` | The UnitTesting definition's four writable attributes. The definition is matter.js's (unit-testing-cluster.ts); what matterjs-server's states otherwise is not in the test. |
 
 ## ws-client/test
 

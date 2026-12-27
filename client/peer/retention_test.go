@@ -461,7 +461,7 @@ func TestIssue507_SessionEndsAnchor(t *testing.T) {
 // at least the minimum wait it asked for, and does not hold the peer; a
 // Busy at the proven address does (TestIssue507_BusyDeadline). matter.js
 // holds every address of the connection for it
-// (PeerConnection.ts:536-545, :683 at effbe2151;
+// (PeerConnection.ts:536-545, :683 at 2fc8945be;
 // BD-Matter-PeerBusyDeadline).
 func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 	t.Parallel()
@@ -506,7 +506,7 @@ func TestBusyAtAnUnprovenAddressHoldsOnlyItsAttempt(t *testing.T) {
 // the peer's deadline is the minimum wait the node asked for, and the
 // attempt that received the Busy, after sleeping the handler's 2 s, waits
 // out the rest of it before its next Sigma1 (matter.js
-// PeerConnection.ts:683 before :686, the hook doc :845-846 at effbe2151).
+// PeerConnection.ts:683 before :686, the hook doc :845-846 at 2fc8945be).
 func TestIssue507_BusyIgnoresTheHandlersDelay(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

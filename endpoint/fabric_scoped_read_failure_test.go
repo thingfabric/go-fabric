@@ -10,7 +10,7 @@ package endpoint
 // InteractionServerMessenger.handleRequest, whose catch answers
 // Status.Failure for any error that is not a StatusResponseError
 // (packages/protocol/src/interaction/InteractionMessenger.ts:439-473 at
-// effbe2151).
+// 2fc8945be).
 
 import (
 	"context"

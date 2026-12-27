@@ -322,7 +322,7 @@ func (h *caseHost) wire(resolver sigma.IdentityResolver) func(*bridge.Bridge, *o
 // until the bridge reports the handshake completed at the Success's first
 // transmission, then established and listed (matter.js
 // createSecureSession and completeEstablishment, CaseServer.ts:324-341; the
-// states' table, `establishing: true`, NodeSession.ts:216-217).
+// states' table, `establishing: true`, NodeSession.ts:223-224).
 // Manager.OpenEstablishing and CaseConfig.OnCompletion are what it needs.
 func TestHostWithoutTheFacadeAnswersCASEEstablishing(t *testing.T) {
 	t.Parallel()

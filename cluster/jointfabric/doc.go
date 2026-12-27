@@ -9,7 +9,7 @@
 // joint commissioning window, its ICAC and its trust verification of a
 // commissioner that announces itself (the JCMCommissionee).
 //
-// matter.js has no logic for either at its pin effbe2151
+// matter.js has no logic for either at its pin 2fc8945be
 // (JointFabricDatastoreServer.ts:14 and JointFabricAdministratorServer.ts:14
 // are the empty subclasses); the rules are connectedhomeip's at 043d5633:
 // src/app/server/JointFabricDatastore.cpp and

@@ -44,14 +44,14 @@ func newFabricGroupSender(t *testing.T, epochKey []byte, compressed [8]byte) *gr
 
 // TestGroupcastTestingReportsRejectionsOnTheFabricUnderTest holds the
 // receive path of a group message that no candidate key passes to
-// matter.js at effbe2151: the candidates are the keys of mapped key sets
+// matter.js at 2fc8945be: the candidates are the keys of mapped key sets
 // with the message's session id (packages/protocol/src/session/
-// GroupSession.ts:367-377); one that decrypts names the owning group and
+// GroupSession.ts:374-384); one that decrypts names the owning group and
 // fabric and still fails when GroupKeyMap does not map the group to its
-// key (:426-434); the rejection carries the candidate fabrics and that
-// group (:455-462). The fabric under test gets the event — FailedAuth
+// key (:433-441); the rejection carries the candidate fabrics and that
+// group (:462-469). The fabric under test gets the event — FailedAuth
 // when a key of that fabric was a candidate, NoAvailableKey otherwise
-// (:74-81) —, with the owning fabric's address for the group when its
+// (:81-88) —, with the owning fabric's address for the group when its
 // table holds endpoints for it, the IANA address otherwise
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:530-538,
 // :565-571). None of these messages reaches a lamp.

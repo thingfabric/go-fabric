@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/level-control/ColorTemperatureCouplingTest.ts
-// at effbe2151: LevelControl's CoupleColorTempToLevel option moving a colour
+// at 2fc8945be: LevelControl's CoupleColorTempToLevel option moving a colour
 // temperature light's ColorTemperatureMireds with the level — through the
 // Options attribute and per-command overrides, for MoveToLevel, Step and
 // Move, every step of a managed transition, two commands in a row and a

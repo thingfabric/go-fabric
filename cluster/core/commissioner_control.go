@@ -185,7 +185,7 @@ const (
 // generated server with connectedhomeip's command handling, the
 // reference of ADR 0020 stage 6 — matter.js has none
 // (packages/node/src/behaviors/commissioner-control/
-// CommissionerControlServer.ts:14, an empty class at effbe2151).
+// CommissionerControlServer.ts:14, an empty class at 2fc8945be).
 //
 // Mirrors connectedhomeip CommissionerControlCluster.cpp at the harness
 // pin 043d5633caf595cf69465d9fe9ae69d58b729ab9 and the

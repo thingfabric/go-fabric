@@ -86,7 +86,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 				if a.Path.Endpoint == 0 && a.Path.Cluster == bidef.ClusterID && a.Path.Attribute == bidef.AttrNodeLabel {
 					mu.Lock()
 					reported = append(reported, a.Value.El.String)
-					versions[a.Value.El.String] = uint32(a.DataVersion)
+					versions[a.Value.El.String] = uint32(*a.DataVersion)
 					mu.Unlock()
 				}
 			}
@@ -119,7 +119,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 	}
 
 	// The same label again commits nothing: no second report, no second
-	// observation (Datasource.ts:1693-1711 at effbe2151, #noteIfChanged).
+	// observation (Datasource.ts:1693-1711 at 2fc8945be, #noteIfChanged).
 	if err := p.Device.Act(func(n *node.Node) error { return n.SetNodeLabel(ctx, "Wohnzimmer") }); err != nil {
 		t.Fatalf("SetNodeLabel again: %v", err)
 	}
@@ -170,7 +170,7 @@ func TestSetNodeLabelReportedPersistedParity(t *testing.T) {
 // before the node is online); a
 // label over 32 bytes is refused with the status a controller's write of
 // it gets, CONSTRAINT_ERROR ("max 32", basic-information.element.ts:35-38
-// at effbe2151), and the served label stays.
+// at 2fc8945be), and the served label stays.
 func TestSetNodeLabelBeforeStartAndRefusedParity(t *testing.T) {
 	t.Parallel()
 	site := quietSite(t)

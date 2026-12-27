@@ -64,7 +64,7 @@ func recordedWrite(calls []datatype.AttributeID, attr datatype.AttributeID) bool
 // TestWrite_ConcreteReadOnlyAttributeRejected verifies a concrete
 // WriteRequest to a schema-read-only attribute (OnOff.OnOff 0x0000, access
 // "R V") returns UNSUPPORTED_WRITE and never reaches the cluster server.
-// Mirrors matter.js AttributeWriteResponse.ts:238-241 at effbe2151
+// Mirrors matter.js AttributeWriteResponse.ts:238-241 at 2fc8945be
 // (`if (!limits.writable)`).
 func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	t.Parallel()
@@ -205,7 +205,7 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 // attributes an AttributeList names and accepts only UNSUPPORTED_WRITE or
 // UNSUPPORTED_ACCESS for one that is not writable (`Status.UnsupportedWrite,
 // Status.UnsupportedAccess`, TC_AccessChecker.py:458-462); matter.js models
-// them read-only (AttributeWriteResponse.ts:238-241 at effbe2151,
+// them read-only (AttributeWriteResponse.ts:238-241 at 2fc8945be,
 // `if (!limits.writable)`).
 func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	t.Parallel()

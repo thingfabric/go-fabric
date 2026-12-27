@@ -31,7 +31,7 @@ import (
 // TestIntentionallyEnabledFeaturesParityMatterJS ports the
 // INTENTIONALLY_ENABLED table of matter.js
 // packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38
-// at effbe2151: the nine default servers that enable features of their own
+// at 2fc8945be: the nine default servers that enable features of their own
 // enable exactly those (none of the features is mandatory by conformance).
 // matter.js's walk holds every published behaviour to the table
 // (ClusterBehaviorFeaturesTest.ts:310-340); here the nine rows are read, so a

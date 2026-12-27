@@ -21,7 +21,7 @@ import (
 // in memory (imageEndpointBytes and its siblings) — so that it bounds the
 // image's heap and its store's rows, not only the values' bytes. Module's
 // own: matter.js bounds neither what a peer's reports store nor their sum
-// (ClientStructure.ts:582-624, :1122-1168 at effbe2151). The value is
+// (ClientStructure.ts:582-624, :1122-1168 at 2fc8945be). The value is
 // chosen, sixteen times the 2 MiB report bound of then;
 // interaction.DefaultMaxReportBytesPerSession is 16 MiB of charged memory,
 // half of this quota.
@@ -161,7 +161,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 
 // admit is the attribute data of r the image takes (module's own,
 // matter.js stores every path a report names,
-// ClientStructure.ts:582-624 at effbe2151):
+// ClientStructure.ts:582-624 at 2fc8945be):
 //
 //   - a path the peer's structure names ([structureNames], judged on the
 //     report's own Descriptor lists where it carries them, else the
@@ -177,7 +177,7 @@ func structureNames(list descriptorList) func(ep datatype.EndpointNumber, cluste
 //
 // The self-described endpoint counts too: it is the evidence matter.js
 // takes to treat an endpoint a PartsList names as existing
-// (ClientStructure.ts:1507, :1517-1519 at effbe2151,
+// (ClientStructure.ts:1507, :1517-1519 at 2fc8945be,
 // #findEndpointsOnTheNode and #hasReportedDescriptorList), so an aggregator
 // and its devices reported before the root's PartsList names the aggregator
 // are kept and placed once it does (097e5a8da). The quota stays the memory

@@ -180,7 +180,7 @@ func TestApplyPICSEdit(t *testing.T) {
 // TestParseChipCasesStartUncommissioned: the descriptor's
 // startUncommissioned (TC-ICDB-2.1 in the harness image's descriptor;
 // matter.js support/chip/support/generate-test-descriptor:421-422
-// at effbe2151) reaches the case, so the runner starts it factory-fresh and
+// at 2fc8945be) reaches the case, so the runner starts it factory-fresh and
 // hands it the setup code alone.
 func TestParseChipCasesStartUncommissioned(t *testing.T) {
 	cases, err := parseChipCases([]byte(`{"name": "chip", "format": 2, "kind": "suite", "members": [

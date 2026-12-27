@@ -15,7 +15,7 @@ import (
 // growth factor between two retransmissions: chip's
 // MRP_BACKOFF_BASE_NUMERATOR over MRP_BACKOFF_BASE_DENOMINATOR, 16/10
 // (ReliableMessageMgr.cpp:278-279 at 043d5633), and matter.js BACKOFF_BASE
-// (MRP.ts:36 at effbe2151). chip's MRP_BACKOFF_THRESHOLD is another value,
+// (MRP.ts:36 at 2fc8945be). chip's MRP_BACKOFF_THRESHOLD is another value,
 // the offset of the exponent.
 func TestMRPBackoffThreshold_Chip(t *testing.T) {
 	t.Parallel()
@@ -40,7 +40,7 @@ func TestMRPBackoffBase_Chip(t *testing.T) {
 }
 
 // TestMRPBackoffMargin_Chip pins MRPBackoffMargin at 1.1, matter.js
-// BACKOFF_MARGIN (MRP.ts:42 at effbe2151). chip computes it as 1127/1024
+// BACKOFF_MARGIN (MRP.ts:42 at 2fc8945be). chip computes it as 1127/1024
 // (MRP_BACKOFF_MARGIN_NUMERATOR, ReliableMessageMgr.cpp:275-276 at 043d5633).
 func TestMRPBackoffMargin_Chip(t *testing.T) {
 	t.Parallel()
@@ -53,7 +53,7 @@ func TestMRPBackoffMargin_Chip(t *testing.T) {
 
 // TestMRPBackoffJitterFactor_Chip pins MRPBackoffJitterFactor at 0.25: a
 // wait grows by up to 25 % at random. matter.js BACKOFF_JITTER (MRP.ts:39 at
-// effbe2151); chip adds a random byte over MRP_BACKOFF_JITTER_BASE, 1024
+// 2fc8945be); chip adds a random byte over MRP_BACKOFF_JITTER_BASE, 1024
 // (ReliableMessageMgr.cpp:273 at 043d5633).
 func TestMRPBackoffJitterFactor_Chip(t *testing.T) {
 	t.Parallel()
@@ -68,7 +68,7 @@ func TestMRPBackoffJitterFactor_Chip(t *testing.T) {
 // CHIP_CONFIG_RMP_DEFAULT_MAX_RETRANS (ReliableMessageProtocolConfig.h:160 at
 // 043d5633). Matter Core Spec §4.12.8 counts the transmissions, five with
 // the first one, as matter.js MAX_TRANSMISSIONS does (MRP.ts:33 at
-// effbe2151).
+// 2fc8945be).
 func TestMaxRetransmissions_Chip(t *testing.T) {
 	t.Parallel()
 

@@ -26,7 +26,7 @@ func (floatReading) MatterMeasurementClass() contract.MeasurementClass {
 // outside the advertised range reads as its bound, so MeasuredValue meets
 // its "minMeasuredValue to maxMeasuredValue" constraint
 // (pressure-measurement.element.ts:24-25,
-// concentration-measurement.element.ts:32-33 at effbe2151).
+// concentration-measurement.element.ts:32-33 at 2fc8945be).
 func TestReadingBoundsParity(t *testing.T) {
 	t.Parallel()
 	servers := map[string]func(contract.FloatMeasurementSource) interface {
@@ -123,7 +123,7 @@ func (electricalReading) HasEnergy() bool                          { return fals
 // infinite one included, reads as its bound: "-2^62 to 2^62" for Voltage,
 // ActiveCurrent and ActivePower, "0 to 1000000" for Frequency
 // (electrical-power-measurement.element.ts:54-55, :58-59, :70-71, :94-95 at
-// effbe2151). The definition this server is built from carries the same
+// 2fc8945be). The definition this server is built from carries the same
 // texts.
 func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 	t.Parallel()

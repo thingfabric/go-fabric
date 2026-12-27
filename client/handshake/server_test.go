@@ -121,7 +121,7 @@ func (r *responderRig) open(ctx context.Context, fabric handshake.Fabric) (*exch
 // accepted returns the next session the responder handed over, once its
 // record is saved too: the responder hands a session over as it is
 // established and saves its record after (CaseServer.ts:341, :367 at
-// effbe2151), so a test that resumes next waits for both.
+// 2fc8945be), so a test that resumes next waits for both.
 func (r *responderRig) accepted(t *testing.T) *exchange.Session {
 	t.Helper()
 	var s *exchange.Session
@@ -325,7 +325,7 @@ func TestCASEServerStatusReportThatCannotLeave(t *testing.T) {
 
 // TestCASEServerBadSigma3: a Sigma3 whose signature does not verify ends
 // the handshake with InvalidParam (CaseServer.ts:317, :94-95 at
-// effbe2151); no session.
+// 2fc8945be); no session.
 func TestCASEServerBadSigma3(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -494,8 +494,8 @@ func TestCASEServerClose(t *testing.T) {
 // TestCASEServerHoldsAtMostFiveSessionsPerPeer: the sessions one peer
 // establishes with the responder are capped at five, the least recently
 // used closed without a CloseSession on the wire — matter.js
-// SessionManager.ts:206 MAX_SESSIONS_PER_PEER and :779-810
-// #evictExcessSessionsFor at effbe2151. The newest session survives.
+// SessionManager.ts:214 MAX_SESSIONS_PER_PEER and :787-818
+// #evictExcessSessionsFor at 2fc8945be. The newest session survives.
 func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
@@ -527,8 +527,8 @@ func TestCASEServerHoldsAtMostFiveSessionsPerPeer(t *testing.T) {
 // resumed and a full handshake alike: no effect of the establishment is
 // observable while the peer does not hold the session yet. matter.js
 // adopts the session on the established set's added event and queues the
-// eviction (packages/protocol/src/session/SessionManager.ts:764-768,
-// :1266-1284, packages/protocol/src/peer/PeerSet.ts:104 at effbe2151).
+// eviction (packages/protocol/src/session/SessionManager.ts:772-776,
+// :1274-1292, packages/protocol/src/peer/PeerSet.ts:104 at 2fc8945be).
 func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 	t.Parallel()
 	for _, resumed := range []bool{true, false} {

@@ -18,7 +18,7 @@ import (
 // application client (OnOff) reports it in its Descriptor's ClientList,
 // satisfies Base's Client condition and gets the Binding server Base then
 // mandates ("Simple & Client") without its source supplying one — matter.js
-// BindingServer.ts:54-56, ResolvedEndpoint.ts:120-139
+// BindingServer.ts:54-56, ResolvedEndpoint.ts:127-146
 // (hasBindableApplicationClient), ConditionAssertions.ts:623-625
 // (StructuralCondition.Client). One that declares only an unbindable
 // client (WebRtcTransportProvider, effectiveBindable false) does not; nor
@@ -27,7 +27,7 @@ import (
 //
 // It holds three cases of matter.js
 // packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts at
-// effbe2151: "is added to an endpoint of a simple device type with a
+// 2fc8945be: "is added to an endpoint of a simple device type with a
 // mandatory application client" (:531-539, the bound switch), "is not
 // added to an endpoint without an application client" (:568-576, none)
 // and "is neither added nor required where every application client is
@@ -177,10 +177,10 @@ func bindingViolations(topo *Topology, ep *Endpoint) []DeviceTypeViolation {
 // TestBindingMountParityMatterJS ports the "a missing Binding server"
 // cases of matter.js
 // packages/node/test/endpoint/validation/DeviceTypeConformanceTest.ts at
-// effbe2151 that TestDeclaredClientMountsBinding does not hold: the
+// 2fc8945be that TestDeclaredClientMountsBinding does not hold: the
 // assembler mounts the Binding server Base mandates as matter.js's
 // DeviceTypeConformanceService #addBaseServers injects it
-// (DeviceTypeConformanceService.ts:361-369, baseServerOf :670-672), judged
+// (DeviceTypeConformanceService.ts:368-376, baseServerOf :677-679), judged
 // over the endpoint's DeviceTypeList, whatever the validation mode, and
 // never over a server the source supplies with Binding's id.
 func TestBindingMountParityMatterJS(t *testing.T) {

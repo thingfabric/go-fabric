@@ -121,7 +121,7 @@ var level = []transition.Property{{Attribute: attrLevel, Min: 1, Max: 254}}
 
 // TestStepCadenceRoundingAndFinish ports matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// "transitions to off with correct events" (at effbe2151): CurrentLevel
+// "transitions to off with correct events" (at 2fc8945be): CurrentLevel
 // 128 to 1 over 4 s. Steps every 100 ms, the first 100 ms after the start
 // (prevStepAt is the start), so the transition ends at 4 s; values are
 // rounded half up; RemainingTime reports 40 at the start and 0 at the end.
@@ -230,7 +230,7 @@ func TestRemainingTimeReportsTCLVL23(t *testing.T) {
 
 // TestShortTransitionIsNotReported: a transition shorter than one second
 // reports no RemainingTime, at its start (matter.js #begin,
-// `remainingTime < 10`, Transitions.ts:332-336 at effbe2151) or at its end
+// `remainingTime < 10`, Transitions.ts:332-336 at 2fc8945be) or at its end
 // (#updateRemainingTime, Transitions.ts:354-356).
 func TestShortTransitionIsNotReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -283,7 +283,7 @@ func TestCancelReportsZero(t *testing.T) {
 		}
 		// A cancel without names reports every configured property's value
 		// at its conclusion, also with nothing running (Transitions.ts
-		// cancel :550-551, conclusion :190-196 at effbe2151).
+		// cancel :550-551, conclusion :190-196 at 2fc8945be).
 		if !slices.Equal(a.settled, []datatype.AttributeID{attrLevel, attrLevel}) {
 			t.Errorf("settled %v, want [level level]: a stop flushes the quieter report", a.settled)
 		}
@@ -461,7 +461,7 @@ func TestApplyErrorAborts(t *testing.T) {
 
 // TestCyclicHueDownwards ports matter.js
 // packages/node/test/behaviors/color-control/ColorControlServerTest.ts
-// "transitions cyclic hue downwards with correct events" (at effbe2151):
+// "transitions cyclic hue downwards with correct events" (at 2fc8945be):
 // hue 128 to 129 downwards in 6 s wraps through 0, covers 254 units with
 // the default cyclic distance and ends on 129. matter.js's quieter events
 // carry 90, 48, 5, 218, 176, 133 at each second (the values of the steps
@@ -524,7 +524,7 @@ func TestCyclicEndless(t *testing.T) {
 
 // TestDirectionalDistance pins matter.js
 // Transitions.calculateCyclicDistance (Transitions.ts:125-134 at
-// effbe2151), the default cyclic distance, on a range 0..100 that includes
+// 2fc8945be), the default cyclic distance, on a range 0..100 that includes
 // both bounds (101 values).
 func TestDirectionalDistance(t *testing.T) {
 	for _, tc := range []struct{ current, target, rate, want float64 }{
@@ -638,7 +638,7 @@ func TestStopFinishAndEdgeCases(t *testing.T) {
 }
 
 // TestAddWithOverflow is matter.js addValueWithOverflow
-// (packages/general/src/util/Number.ts:62-65 at effbe2151): a modulo over
+// (packages/general/src/util/Number.ts:62-65 at 2fc8945be): a modulo over
 // a range that includes both bounds, so one above the maximum is the
 // minimum. The last six cases are those of matter.js
 // packages/general/test/util/NumberTest.ts "addValueWithOverflow" that
@@ -667,7 +667,7 @@ var xy = []transition.Property{{Attribute: attrX, Min: 0, Max: 0xFEFF}, {Attribu
 
 // TestStartAppliesOneCommandTogether: the transitions of one command
 // started as one — matter.js starts them inside the command's transaction
-// (moveToColorLogic, ColorControlServer.ts:857-861 at effbe2151), so the
+// (moveToColorLogic, ColorControlServer.ts:857-861 at 2fc8945be), so the
 // immediate ones reach the state in one commit; a step applies every
 // property together (Transitions.ts:755-803). Issue #84.
 func TestStartAppliesOneCommandTogether(t *testing.T) {
@@ -744,7 +744,7 @@ func TestStartAppliesOneCommandTogether(t *testing.T) {
 // running transition without starting a gradual one — an immediate move,
 // or one already at its target — reports at its conclusion the name's
 // value and then RemainingTime 0 (matter.js Transitions.start,
-// Transitions.ts:150-173, #reportCommandEnd :215-221 at effbe2151).
+// Transitions.ts:150-173, #reportCommandEnd :215-221 at 2fc8945be).
 // connectedhomeip forces RemainingTime 0 too, but before it sets the new
 // level (StopTransition, LevelControlCluster.cpp:731-735, called at :351
 // ahead of SetCurrentLevel at :388, at 043d5633).
@@ -802,7 +802,7 @@ func TestReplaceWithoutAGradualTransitionEndsAsACancel(t *testing.T) {
 // subscriber holds no RemainingTime above 0 for a transition that no
 // longer runs. Ahead of matter.js, whose step error removes the
 // transitions without a report (Transitions.ts:856-868, #remove :447-460
-// at effbe2151; BD-Matter-Transition-StepErrorEndsAsCancel).
+// at 2fc8945be; BD-Matter-Transition-StepErrorEndsAsCancel).
 func TestApplyErrorEndsAsACancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		a := newAttr(true, level, map[datatype.AttributeID]float64{attrLevel: 1})

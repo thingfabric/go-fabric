@@ -45,7 +45,7 @@ type LocalizationConfigurationConfig struct {
 // localizationconfiguration, ADR 0013).
 //
 // Mirrors matter.js packages/node/src/behaviors/localization-configuration/
-// LocalizationConfigurationServer.ts initialize (:16-33 at effbe2151): an
+// LocalizationConfigurationServer.ts initialize (:16-33 at 2fc8945be): an
 // empty or unset SupportedLocales is seeded with [ActiveLocale], the
 // detected locale when none is set (:17-21); an ActiveLocale that is set
 // and supported is kept (:22-25); otherwise the detected locale when the
@@ -64,7 +64,7 @@ type LocalizationConfigurationConfig struct {
 // CONSTRAINT_ERROR: the attribute's model constraint is
 // "in supportedLocales", which matter.js's validator enforces
 // (packages/node/src/behavior/state/validation/constraint.ts:157-168 at
-// effbe2151, packages/model/src/aspects/Constraint.ts test Constraint.ts:164-170) and the
+// 2fc8945be, packages/model/src/aspects/Constraint.ts test Constraint.ts:164-170) and the
 // generated runtime evaluates before the sink sees the value
 // (specserver.Elements.ValidateWrite); connectedhomeip answers the same
 // (src/app/clusters/localization-configuration-server/

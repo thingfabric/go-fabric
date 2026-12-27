@@ -4,7 +4,7 @@
 package discovery
 
 // A port of matter.js packages/protocol/test/common/DiscoveryDataTest.ts at
-// effbe2151: the TXT keys DiscoveryData decodes and the values it drops.
+// 2fc8945be: the TXT keys DiscoveryData decodes and the values it drops.
 
 import (
 	"maps"

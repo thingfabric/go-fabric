@@ -12,16 +12,16 @@ import "math"
 // cluster/levelcontrol server and a host converting a device level share.
 //
 // LevelMax is the MoveToLevel Level constraint "max 254"
-// (level-control.element.ts:73 at effbe2151) and the MaxLevel default
+// (level-control.element.ts:73 at 2fc8945be) and the MaxLevel default
 // (:38-41). LevelMin is MinLevel without the Lighting feature and
 // LightingLevelMin with it: matter.js resolves an unset MinLevel to
 // `this.features.lighting ? 1 : 0` (LevelControlServer.ts:90-92, :116-118
-// at effbe2151).
+// at 2fc8945be).
 const (
 	LevelMin uint8 = 0
 	LevelMax uint8 = 254
 	// LightingLevelMin is MinLevel under the Lighting feature — the only
-	// value LT allows (matter.js LevelControlServer.ts:209-219 at effbe2151,
+	// value LT allows (matter.js LevelControlServer.ts:209-219 at 2fc8945be,
 	// initializeLighting warns on any other).
 	LightingLevelMin uint8 = 1
 )
@@ -30,8 +30,8 @@ const (
 // Math.round(u * 254), cropped; NaN is 0. matter.js has no level
 // counterpart: this is the attribute's range arithmetic (CurrentLevel up to
 // MaxLevel, which is at most 254, level-control.element.ts:29-32, :38-41 at
-// effbe2151), rounded as matter.js rounds its 0..1 saturation
-// (ColorControlServer.ts:254-260 at effbe2151). A light crops the result with
+// 2fc8945be), rounded as matter.js rounds its 0..1 saturation
+// (ColorControlServer.ts:254-260 at 2fc8945be). A light crops the result with
 // cluster/levelcontrol.CropLevel to its MinLevel.
 func LevelFromUnit(u float64) uint8 {
 	if math.IsNaN(u) {

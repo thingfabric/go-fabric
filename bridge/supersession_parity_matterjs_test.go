@@ -4,7 +4,7 @@
 package bridge
 
 // Ports by meaning of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151, the
+// packages/node/test/node/ServerSubscriptionTest.ts at 2fc8945be, the
 // reporter-side rows of the session supersession cases: the count of failed
 // updates a move starts again (:1663) and a failure on the session the
 // subscription left, which is not counted and is resent at once on the new
@@ -242,7 +242,7 @@ func (l describedLookup) DescriptorFor(datatype.SessionID) (SessionDescriptor, b
 // TestSupersessionRefusesAnUndescribedNewerSession: a newer session the
 // lookup holds but does not describe has no subject, so no subscription
 // moves onto it (matter.js supersedes only on a positive match,
-// SessionManager.ts:1242-1244 at effbe2151).
+// SessionManager.ts:1250-1252 at 2fc8945be).
 func TestSupersessionRefusesAnUndescribedNewerSession(t *testing.T) {
 	b := newStartedBridge(t)
 	live, err := channel.New(channel.Config{EncryptKey: make([]byte, 16), DecryptKey: make([]byte, 16)})

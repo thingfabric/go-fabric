@@ -31,7 +31,7 @@ import (
 //
 // matter.js's controller is a ServerNode with the ControllerBehavior: the
 // behavior and the peers on one node (ControllerBehavior.ts:43-50,
-// Peers.ts:115,:554-557,:579-584 at effbe2151). matterjs-server composes its
+// Peers.ts:115,:554-557,:579-584 at 2fc8945be). matterjs-server composes its
 // controller so, and adds the OTA provider and the camera controller with
 // its WebRtcTransportRequestor as endpoints
 // (packages/ws-controller/src/controller/ControllerNode.ts:33,:140-147 at
@@ -280,7 +280,7 @@ func (p cameraPort) End(ctx context.Context, session wrdef.WebRTCSessionStruct, 
 // unknown to it is logged and fans out as [CameraSignalRefused] — matter.js's
 // refused event
 // (packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:327-334
-// and :454 at effbe2151). A refused Answer is otherwise invisible on this
+// and :454 at 2fc8945be). A refused Answer is otherwise invisible on this
 // side, and the camera only logs it (issue 464); the ws-controller of the
 // reference server leaves the event unobserved. A refused Offer or Answer is a
 // failed establishment and logs a warning; a refused ICECandidates or End is
@@ -369,7 +369,7 @@ func (c *Controller) advertiseOperational(ctx context.Context, cfg Config) error
 		opCfg.SessionActiveThreshold = uint32(s.ActiveThreshold.Milliseconds()) //nolint:gosec // G115: validated by Intervals.Validate
 	}
 	svc := mdns.BuildOperationalService(opCfg)
-	if err := adv.Publish(ctx, svc); err != nil {
+	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		return fmt.Errorf("controller: operational advertisement: %w", err)
 	}
 	c.served.withdraw = func(ctx context.Context) error {

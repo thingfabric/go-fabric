@@ -81,9 +81,8 @@ func UpdateFabricScopedList[T spec.Encodable, P interface {
 	}
 	w := WriteRequest{Path: path, Value: spec.List[T](out)}
 	for i := range rep.Attributes {
-		if a := &rep.Attributes[i]; a.Path.Endpoint == path.Endpoint && a.Path.Cluster == path.Cluster && a.Path.Attribute == path.Attribute && a.DataVersion != 0 {
-			version := a.DataVersion
-			w.DataVersion = &version
+		if a := &rep.Attributes[i]; a.Path.Endpoint == path.Endpoint && a.Path.Cluster == path.Cluster && a.Path.Attribute == path.Attribute {
+			w.DataVersion = a.DataVersion
 			break
 		}
 	}

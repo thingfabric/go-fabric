@@ -111,7 +111,7 @@ func TestParityMatterJS_OTAProviderResponseFields(t *testing.T) {
 }
 
 // The provider's answers of matter.js packages/node/test/behaviors/ota/OtaTest.ts
-// at effbe2151. matter.js drives a requestor to the provider on a MockSite
+// at 2fc8945be. matter.js drives a requestor to the provider on a MockSite
 // pair and rewrites its requests (applyRewritten :1778-1862, the admission
 // table :5680-5824); the provider's answer is the observable, so these run
 // on the provider (otaFixture) and its default manager
@@ -130,7 +130,7 @@ func (f *otaFixture) removeConsent(version uint32, all bool) {
 }
 
 // TestParityMatterJS_OTAProviderApplyTable ports the apply rows of
-// OtaTest.ts:1864-1960 (applyRewritten), :1658 and :5227 at effbe2151:
+// OtaTest.ts:1864-1960 (applyRewritten), :1658 and :5227 at 2fc8945be:
 // the table of applyUpdate (SoftwareUpdateManager.ts:1913-1972). The two
 // rows whose consent moved to the next version (newVersion + 1,
 // OtaTest.ts:1876-1882; consent "moved-to-next-version",
@@ -228,7 +228,7 @@ func TestParityMatterJS_OTAProviderApplyTable(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderApplyDelay ports the wire half of OtaTest.ts
-// :2018-2038 at effbe2151: what a Proceed sends under the provider's apply
+// :2018-2038 at 2fc8945be: what a Proceed sends under the provider's apply
 // delay, set by OTAProviderConfig's ApplyDelay field. The
 // RebootResubscribeArmer half is SoftwareUpdateManager's (the register
 // names it).
@@ -274,10 +274,10 @@ func TestParityMatterJS_OTAProviderApplyDelay(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderAdmission ports the admission table of
-// OtaTest.ts at effbe2151 ("admits a new query of a node with a running
+// OtaTest.ts at 2fc8945be ("admits a new query of a node with a running
 // attempt", the rows of 91df584ef included) on the default manager: the
 // rows that read the attempts and the transfer (admitQuery,
-// SoftwareUpdateManager.ts:1826-1897 at effbe2151). The linked-update half
+// SoftwareUpdateManager.ts:1826-1897 at 2fc8945be). The linked-update half
 // (stillLinked, the suppressed startUp) is controller/internal/updates';
 // "answers busy and keeps the attempt when the transfer of a node that
 // restarted cannot be cancelled" needs a failing cancel, which the BDX
@@ -423,7 +423,7 @@ func (l *restartLog) Handle(_ context.Context, r slog.Record) error {
 }
 
 // TestParityMatterJS_OTAProviderConsentWhileQuerying ports OtaTest.ts
-// :4985, :5826 and :6699 at effbe2151: a query whose attempt ends while the
+// :4985, :5826 and :6699 at 2fc8945be: a query whose attempt ends while the
 // consent is asked for answers NotAvailable without a status of its own
 // (offerUpdate false, SoftwareUpdateManager.ts:1754-1761), and one whose
 // consent is granted reports Querying for its offer.
@@ -475,7 +475,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 	})
 
 	// Delegation is off by default (SoftwareUpdateManager.ts:2187 at
-	// effbe2151, mayDelegateConsentTo :638-647). Off, an image that needs a
+	// 2fc8945be, mayDelegateConsentTo :638-647). Off, an image that needs a
 	// consent is not delegated to a requestor that can consent: the
 	// provider asks its consent port, which without one declines —
 	// NotAvailable (OtaSoftwareUpdateProviderServer.ts:202-232, the default
@@ -499,7 +499,7 @@ func TestParityMatterJS_OTAProviderConsentWhileQuerying(t *testing.T) {
 }
 
 // TestParityMatterJS_OTAProviderUpdateApplied ports the attempt's half of
-// OtaTest.ts :1693 and :4609 at effbe2151: NotifyUpdateApplied ends the
+// OtaTest.ts :1693 and :4609 at 2fc8945be: NotifyUpdateApplied ends the
 // attempt of its token Done (#updateApplied,
 // SoftwareUpdateManager.ts:1986-1996), and one under an unknown token
 // ends none.

@@ -59,7 +59,7 @@ func TestEncodeShapeMatchesTlvSessionParameters(t *testing.T) {
 }
 
 // TestMaxTCPMessageSizeOnlyWithTCP: tag 9 is written only when the
-// bitmap names TCP (the sessionParameters getter, SessionManager.ts:437-446),
+// bitmap names TCP (the sessionParameters getter, SessionManager.ts:445-454),
 // and an unstated field other than the bitmap is omitted.
 func TestMaxTCPMessageSizeOnlyWithTCP(t *testing.T) {
 	t.Parallel()
@@ -181,7 +181,7 @@ func TestDecodeSkipsDeepNesting(t *testing.T) {
 }
 
 // TestDecodeIsStrict: the session parameters are decoded as matter.js
-// decodes TlvSessionParameters (PaseMessages.ts:28-55 at effbe2151). Refused:
+// decodes TlvSessionParameters (PaseMessages.ts:28-55 at 2fc8945be). Refused:
 // a member without a context tag (TlvObject.ts:212-214), a known field of
 // another TLV type than an unsigned integer (TlvNumber.ts:124-131), a value
 // of fields 1-7 and 9 that does not fit its field (:145-155), and a bitmap
@@ -209,6 +209,7 @@ func TestDecodeIsStrict(t *testing.T) {
 		{"array at [5]", []byte{0x36, 0x05, 0x18}},
 		{"uint32 0x10000 at the uint16 [3]", []byte{0x26, 0x03, 0x00, 0x00, 0x01, 0x00}},
 		{"uint64 1<<32 at the uint32 [1]", []byte{0x27, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00}},
+		{"uint32 0x10000 at the uint16 [7]", []byte{0x26, 0x07, 0x00, 0x00, 0x01, 0x00}},
 		{"uint32 0x10000 at the uint16 bitmap [8]", []byte{0x26, 0x08, 0x00, 0x00, 0x01, 0x00}},
 	}
 	for _, c := range refused {

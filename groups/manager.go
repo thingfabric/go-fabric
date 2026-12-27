@@ -54,7 +54,7 @@ type TableEntry struct {
 	GroupID datatype.GroupID
 	// GroupName distinguishes no name, nil, from the name "". It comes from
 	// the Groups cluster; a group made by Groupcast's JoinGroup has none
-	// (matter.js GroupKeyManagementServer.ts:610-615 at effbe2151, groupName?:
+	// (matter.js GroupKeyManagementServer.ts:610-615 at 2fc8945be, groupName?:
 	// string).
 	GroupName *string
 	Endpoints []datatype.EndpointNumber
@@ -816,8 +816,8 @@ func (m *Manager) reload(ctx context.Context, fabricIndex datatype.FabricIndex) 
 // GroupKeyMap or membership moved. A fabric the manager has not loaded is
 // left to its first load. Mirrors matter.js GroupSession, whose nodeId
 // is read from the fabric the manager resolves on every access
-// (packages/protocol/src/session/GroupSession.ts:228-230, :244-246 at
-// effbe2151).
+// (packages/protocol/src/session/GroupSession.ts:235-237, :251-253 at
+// 2fc8945be).
 func (m *Manager) ReloadNodeID(ctx context.Context, fabricIndex datatype.FabricIndex) error {
 	m.storeMu.Lock()
 	defer m.storeMu.Unlock()
@@ -1050,7 +1050,7 @@ func (m *Manager) HasKeyMapping(ctx context.Context, fabricIndex datatype.Fabric
 
 // HasUsableKey tells whether a message to the group could be sealed:
 // GroupKeyMap may name a key set that was never written or is gone (matter.js
-// BindingManager #holdsGroupKey, BindingManager.ts:466-474 at effbe2151).
+// BindingManager #holdsGroupKey, BindingManager.ts:466-474 at 2fc8945be).
 func (m *Manager) HasUsableKey(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (bool, error) {
 	var held bool
 	err := m.view(ctx, fabricIndex, func(f *fabricGroups) error {
@@ -1080,7 +1080,7 @@ func (m *Manager) GroupTable(ctx context.Context, fabricIndex datatype.FabricInd
 // sets the group's name; a nil name leaves the entry without one. A new
 // group beyond MaxGroupsPerFabric is refused with [ErrResourceExhausted].
 // Mirrors matter.js GroupKeyManagementServer.addEndpointForGroup
-// (GroupKeyManagementServer.ts:615-644 at effbe2151): an existing group
+// (GroupKeyManagementServer.ts:615-644 at 2fc8945be): an existing group
 // gains the endpoint (once) and always takes the new name, nil included.
 func (m *Manager) AddEndpointForGroup(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, endpoint datatype.EndpointNumber, name *string) error {
 	name = cloneName(name)
@@ -1143,7 +1143,7 @@ func (m *Manager) RemoveEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 // member of the Groupcast Membership list — the Sender feature's
 // kKeepGroupIfEmpty. The Groupcast server uses it where matter.js
 // GroupcastServer marks a group retainedSenderOnly (GroupcastServer.ts:341 for
-// a join, GroupcastServer.ts:366 for a leave, at effbe2151), a mark its prune
+// a join, GroupcastServer.ts:366 for a leave, at 2fc8945be), a mark its prune
 // consumes instead of deleting the group (GroupcastServer.ts:699-714). Here the
 // prune runs inside the removal, so this call is the mark.
 func (m *Manager) RemoveEndpointRetainingSender(ctx context.Context, fabricIndex datatype.FabricIndex, endpoint datatype.EndpointNumber, groupID datatype.GroupID) (bool, error) {
@@ -1217,6 +1217,9 @@ func (m *Manager) removeEndpoint(ctx context.Context, fabricIndex datatype.Fabri
 		}
 		return nil
 	})
+	if removed {
+		m.endMovedSenders(fabricIndex) // the group's properties may be gone with it
+	}
 	if applied {
 		m.notifyTable(fabricIndex)
 		m.notifyGroupcast(ctx, fabricIndex)

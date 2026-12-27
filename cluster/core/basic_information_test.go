@@ -408,7 +408,7 @@ func TestBasicInfo_RestoreNodeLabelValid(t *testing.T) {
 
 // TestBasicInfo_RestoreNodeLabelTooLong: a stored NodeLabel over its 32
 // bytes in UTF-8 restores cut to them between two runes (Datasource.ts:149-165
-// at effbe2151, #4995).
+// at 2fc8945be, #4995).
 func TestBasicInfo_RestoreNodeLabelTooLong(t *testing.T) {
 	t.Parallel()
 	for stored, want := range map[string]string{
@@ -1396,7 +1396,7 @@ func TestCapabilityMinimaRev6Defaults(t *testing.T) {
 // TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute: the root
 // BasicInformation does not serve the optional LocalConfigDisabled (matter.js's
 // bridge sample leaves it off the root, basic-information.element.ts:79 at
-// effbe2151, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
+// 2fc8945be, "O"), so a write answers UNSUPPORTED_ATTRIBUTE, as the
 // dispatcher answers it for an unlisted attribute.
 func TestBasicInfo_LocalConfigDisabledWriteIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()

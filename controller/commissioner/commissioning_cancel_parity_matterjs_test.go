@@ -322,7 +322,7 @@ func TestCommissioningCancelParity(t *testing.T) {
 // TestSplitCommissioningHandOffOutlastsTimeLimit is SplitCommissioningTest.ts
 // "completes when the hand-off outlasts the commissioning time limit":
 // Stop ends the loop before the time-limit check
-// (ControllerCommissioningFlow.ts:425-439 at effbe2151), so a hand-off past
+// (ControllerCommissioningFlow.ts:425-439 at 2fc8945be), so a hand-off past
 // MaxCumulativeFailsafeSeconds completes.
 func TestSplitCommissioningHandOffOutlastsTimeLimit(t *testing.T) {
 	t.Parallel()

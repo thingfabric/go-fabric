@@ -5,7 +5,7 @@
 // initialize defaults, powerSourceDefaults) after matter.js
 // packages/node/test/behaviors/power-source/PowerSourceServerTest.ts and
 // packages/node/src/behaviors/power-source/PowerSourceServer.ts at
-// effbe2151. The test file's one case, "successfully augments descriptor",
+// 2fc8945be. The test file's one case, "successfully augments descriptor",
 // builds PowerSourceServer.with(Battery, Replaceable) on a humidity sensor
 // (PowerSourceServerTest.ts:15-37) and stays by_design (BD-Matter-PowerSource-DeviceTypeOnPart);
 // its selection, and every other one the base server's with list holds

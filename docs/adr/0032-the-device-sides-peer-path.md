@@ -64,7 +64,7 @@ connectedhomeip's camera sends its signals with
 session with that capability (`src/app/OperationalSessionSetup.cpp:75-94`).
 matter.js's OTA requestor reaches its provider through the node's peers
 (`OtaSoftwareUpdateRequestorServer.ts:553-565`), and keeps one resumption
-record per peer for both roles (`session/SessionManager.ts:263`, `:988-1000`;
+record per peer for both roles (`session/SessionManager.ts:271`, `:996-1008`;
 read by the client `case/CaseClient.ts:128` and the responder
 `case/CaseServer.ts:115`, saved by both `CaseClient.ts:379`,
 `CaseServer.ts:219`, `:344`).
@@ -238,20 +238,20 @@ of `client/`. A command reads the session's identity and attestation
 challenge from the port; what closes the session after its response stays the
 node's. matter.js cuts a subscription at the same place, a session and a way
 to open an exchange on it
-(`packages/node/src/node/server/ServerSubscription.ts:118-124` at effbe2151),
+(`packages/node/src/node/server/ServerSubscription.ts:118-124` at 2fc8945be),
 and has one server for every session (`InteractionServer.ts:240-268`).
 
 **Supersession across the stacks.** A held session takes part in the session
 table's supersession rule once established (`Manager.EstablishHeld`), in both
 directions and in one order with the table's own sessions; the subscriptions
-move as within the bridge. matter.js: `SessionManager.ts:750-769`,
-`:1233-1250`.
+move as within the bridge. matter.js: `SessionManager.ts:758-777`,
+`:1241-1258`.
 
 **Compared.** With matter.js: equal in what a subscriber sees, whoever opened
 the session, with one exception, the one the bridge's own sessions have. When
 a session closes while the node runs, matter.js ends its subscriptions for
-good and drops their records (`NodeSession.ts:383-395`,
-`ServerSubscription.ts:785-790` at effbe2151); here the subscription closes
+good and drops their records (`NodeSession.ts:390-402`,
+`ServerSubscription.ts:785-790` at 2fc8945be); here the subscription closes
 and its record stays, so a restart establishes it again
 (`notes/parity/matter_behaviour_findings.md`, the point on matter.js #4742). With connectedhomeip: equal, its engine takes every request the
 same way (`src/app/InteractionModelEngine.cpp:1094-1110` at 043d5633) and a

@@ -21,7 +21,7 @@ const (
 	// AcceptUnjudged goes on as well, with a warning for each finding: the
 	// host did not judge them. It is what matter.js does when no
 	// onAttestationFailure is set, a default its source marks for removal
-	// (ControllerCommissioningFlow.ts:129-151 at effbe2151); here a host
+	// (ControllerCommissioningFlow.ts:129-151 at 2fc8945be); here a host
 	// states it.
 	AcceptUnjudged
 )
@@ -46,7 +46,7 @@ type Policy struct {
 // Resolve applies the policy to findings, of which there is at least one, and
 // returns Decide's answer or On's with no reason. On's decision is logged once
 // for each finding. Mirrors matter.js ControllerCommissioningFlow.ts:1461-1488
-// at effbe2151 (#resolveAttestationFindings) but for the zero value
+// at 2fc8945be (#resolveAttestationFindings) but for the zero value
 // (BD-Matter-AttestationPolicy-ZeroRejects).
 func (p Policy) Resolve(ctx context.Context, findings []Finding, log *slog.Logger) (proceed bool, reason string, err error) {
 	if p.Decide != nil {

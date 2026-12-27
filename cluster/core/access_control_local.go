@@ -18,7 +18,7 @@ import (
 // The node's own write of Acl and Extension, the whole list of every fabric
 // ([AccessControl.MatterWrite] with [contract.InternalSubject]). matter.js
 // lets a local actor write (packages/protocol/src/action/server/
-// AccessControl.ts:359-361 at effbe2151, authorizeWrite) and takes the list
+// AccessControl.ts:359-361 at 2fc8945be, authorizeWrite) and takes the list
 // it writes for the list of all fabrics, each entry by its own fabricIndex.
 // It emits no event for it: AccessControlServer.ts:286-301
 // (#handleAccessControlListChange) and :363-378

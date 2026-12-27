@@ -7,17 +7,17 @@ import "thingfabric.dev/go-fabric/datatype"
 
 // The read-only-attribute write gate. matter.js gives every attribute its
 // limits from the model's effective access and quality
-// (packages/protocol/src/action/server/AccessControl.ts:523 at effbe2151):
+// (packages/protocol/src/action/server/AccessControl.ts:523 at 2fc8945be):
 //
 //	writable: access.writable && !fixed,
 //
 // where access.writable is an rw other than "R"
-// (packages/model/src/aspects/Access.ts:44-46 at effbe2151: "RW" and the
+// (packages/model/src/aspects/Access.ts:44-46 at 2fc8945be: "RW" and the
 // optional-write "R[W]" are writable, "R" and no rw are not). A remote write
 // to an attribute that is not writable is answered before any behaviour
 // runs, before the write privilege and before the DataVersion
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts at
-// effbe2151):
+// 2fc8945be):
 //   - a concrete path → UNSUPPORTED_WRITE (:238-241, `if (!limits.writable)
 //     … return this.#asStatus(path, Status.UnsupportedWrite)`), after the
 //     View pass (:222) and the existence statuses (:228-236), ahead of the
@@ -44,7 +44,7 @@ import "thingfabric.dev/go-fabric/datatype"
 // them once for every cluster, each "R V"
 // (packages/model/src/standard/elements/generated-command-list.element.ts:14,
 // accepted-command-list.element.ts:14, attribute-list.element.ts:13,
-// feature-map.element.ts:13, cluster-revision.element.ts:13 at effbe2151) but
+// feature-map.element.ts:13, cluster-revision.element.ts:13 at 2fc8945be) but
 // the deprecated EventList, which states no access
 // (event-list.element.ts:12) and is therefore not writable either
 // (Access.ts:44-46, `!!this.rw`).
@@ -65,7 +65,7 @@ const (
 // !writable.
 //
 // Mirrors matter.js limits.writable
-// (packages/protocol/src/action/server/AccessControl.ts:523 at effbe2151) as
+// (packages/protocol/src/action/server/AccessControl.ts:523 at 2fc8945be) as
 // AttributeWriteResponse.ts:238 (concrete write) and :338 (wildcard write)
 // consume it.
 func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
@@ -96,7 +96,7 @@ func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.Attri
 // into attributeReadPrivileges), View when it names none higher. Mirrors
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
-// :411 at effbe2151).
+// :411 at 2fc8945be).
 func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
 	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
 		return p
@@ -119,7 +119,7 @@ func AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.Attri
 // cluster carries the "C" quality — the set matter.js's client structure
 // enumerates on the ClusterModel when it decides whether a read may skip a
 // cluster's DataVersion filter (packages/node/src/node/client/ClientStructure.ts
-// hasChangesOmittedAttribute, :1970-1988 at effbe2151). The model knows every
+// hasChangesOmittedAttribute, :1970-1988 at 2fc8945be). The model knows every
 // snapshot cluster, so the answer does not depend on a generated definition.
 func ClusterHasChangesOmittedAttribute(clusterID datatype.ClusterID) bool {
 	return len(changesOmittedAttributes[clusterID]) > 0

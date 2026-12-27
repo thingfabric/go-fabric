@@ -84,7 +84,7 @@ func (s *Subscription) PeerSubscription(isFabricFiltered bool) PeerSubscription 
 // [Subscription.PrimedEvents] with the report's last event number, when
 // it carried events. matter.js activates the re-established subscription
 // only after its initial report (InteractionServer.ts:911
-// sendInitialReport, then :916 subscription.activate(), at effbe2151);
+// sendInitialReport, then :916 subscription.activate(), at 2fc8945be);
 //
 // Restore enforces the per-fabric quota and refuses an id that already
 // names a live subscription ([ErrIDInUse]), and refuses while the manager
@@ -166,7 +166,7 @@ const peerSubscriptionWireVersion = 1
 // peerSubscriptionWire is the JSON shape of a persisted subscription. The
 // field names are those of matter.js's stored record
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:76-129
-// at effbe2151); hosts hold rows of this shape, so the names stay. Durations
+// at 2fc8945be); hosts hold rows of this shape, so the names stay. Durations
 // are milliseconds.
 type peerSubscriptionWire struct {
 	Version           int                 `json:"v"`
@@ -189,7 +189,7 @@ type peerAddressWire struct {
 // attributePathWire is one persisted attribute path. WildcardPathFlags is
 // kept with its path, as matter.js persists `wildcardPathFlags` with each
 // attribute path (packages/node/src/behavior/system/subscriptions/
-// SubscriptionsServer.ts:87-106 at effbe2151), so a re-established
+// SubscriptionsServer.ts:87-106 at 2fc8945be), so a re-established
 // wildcard subscription skips what the controller asked it to skip. The
 // WildcardFilterConfigurationVersion is not kept: the same entry there
 // carries none (:95-106).

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingServerTest.ts
-// at effbe2151: the stored entry that resolves for an observer attached
+// at 2fc8945be: the stored entry that resolves for an observer attached
 // later. The replay of stored entries, the write diff, the close and the
 // entry written while nothing observes are binding:TestAttachDetachClose,
 // binding:TestDormantThenWoken and TestBindingPersist.

@@ -105,7 +105,7 @@ func TestHeaderBounds(t *testing.T) {
 		t.Fatal("65-character version string accepted")
 	}
 	// The bound counts UTF-8 bytes (TlvString.ts:29-31, TlvString.ts:92-100 at
-	// effbe2151): "é" has two.
+	// 2fc8945be): "é" has two.
 	for _, tc := range []struct {
 		n  int
 		ok bool

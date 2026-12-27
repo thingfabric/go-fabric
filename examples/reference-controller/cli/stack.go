@@ -156,7 +156,7 @@ func openStack(e *env) (_ *stack, err error) {
 	if s.certs != nil {
 		online = s.certs
 	}
-	trust, err := attestation.Trust(mode, snap, online)
+	trust, err := attestation.Trust(mode, snap, online, attestation.TrustOptions{Logger: e.log})
 	if err != nil {
 		return nil, fmt.Errorf("--trust: %w", err)
 	}
@@ -268,7 +268,8 @@ func openTrust(e *env, settings *store.Store) (*ctldcl.CertificateStore, error) 
 	}
 	return ctldcl.OpenCertificateStore(e.ctx, ctldcl.CertificateOptions{
 		Client: c, FetchTestCertificates: testnet,
-		Store: dcl.SettingStore{Settings: settings, Key: dclTrustKey}, Logger: e.log,
+		Store:    dcl.SettingStore{Settings: settings, Key: dclTrustKey},
+		CRLStore: dcl.DirectoryCRLStore{Path: e.opts.db + ".crls"}, Logger: e.log,
 	})
 }
 

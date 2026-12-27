@@ -322,6 +322,7 @@ internal/chiptool/gocert_mdns_test.go	matter.js	support/chip-testing/src/cert/md
 internal/chiptool/gocert_payload_test.go	matter.js	support/chip-testing/test/cert/tc-dd-support.ts	order
 internal/chiptool/gocert_sc_test.go	matter.js	support/chip-testing/test/cert/tc-group-support.ts	order
 internal/chiptool/gocert_tcp_test.go	matter.js	support/chip-testing/test/cert/tc-sc-8-support.ts	order
+internal/revocation/revocation.go	matter.js	packages/protocol/src/dcl/DclCertificateService.ts	order
 mdns/answer.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/hold.go	matter.js	packages/protocol/src/mdns/InterfaceResponder.ts	order
 mdns/mdns_server_deferred_parity_matterjs_test.go	matter.js	packages/protocol/test/mdns/MdnsServerTest.ts	order

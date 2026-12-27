@@ -39,8 +39,8 @@
 // Ahead of matter.js (BD-Matter-DiagnosticReport): matter.js keeps a
 // pairing's step results as a per-step {code, breadcrumb} map only
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:180-194 at
-// effbe2151) and turns every error StatusReport received during PASE into
-// a NoResponseTimeoutError (ControllerCommissioner.ts:504-510), so "device
+// 2fc8945be) and turns every error StatusReport received during PASE into
+// a NoResponseTimeoutError (ControllerCommissioner.ts:509-515), so "device
 // refused PASE" and "device unreachable" are one error there; this
 // package records the attempt and classifies from the wire signals.
 package diagreport

@@ -19,7 +19,7 @@ import (
 
 // probeMaxRetransmissions caps a liveness probe's transmissions — matter.js
 // PROBE_MAX_RETRANSMISSIONS (packages/protocol/src/peer/PeerAddressMonitor.ts:26-27
-// at effbe2151).
+// at 2fc8945be).
 const probeMaxRetransmissions = 2
 
 // probeMaxReportChunks is how many reports the probe's read takes before
@@ -41,7 +41,7 @@ const (
 
 // probe checks that s still reaches the peer with an empty read — matter.js
 // ClientInteraction.probe (action/client/ClientInteraction.ts:378-430 at
-// effbe2151): an IM exchange on the existing session, never a new
+// 2fc8945be): an IM exchange on the existing session, never a new
 // connection (requireExistingSession, :391), to override instead of the
 // session's address when it is set (addressOverride, :390); a
 // ReadRequest without paths and not fabric-filtered
@@ -57,14 +57,14 @@ const (
 //
 // matter.js's probe drains readDataReports without a count
 // (ClientInteraction.ts:406; InteractionMessenger.ts:1038-1075 at
-// effbe2151: while (true), left only on the last chunk); the probe here
+// 2fc8945be: while (true), left only on the last chunk); the probe here
 // fails at the probeMaxReportChunks-th report with more to come.
 //
 // With a network profile the probe takes a slot of it, released when the
 // exchange closes, and pads the exchange with margin — the probe network
-// PeerAddressMonitor passes (PeerAddressMonitor.ts:202-211 at effbe2151)
+// PeerAddressMonitor passes (PeerAddressMonitor.ts:202-211 at 2fc8945be)
 // and the medium margin PeerExchangeProvider.initiateExchange applies
-// (PeerExchangeProvider.ts:85-90, :131-136 at effbe2151).
+// (PeerExchangeProvider.ts:85-90, :131-136 at 2fc8945be).
 //
 // Its log record matter.controller.peer.probe names the probed address in
 // target — override, else the session's — beside the caller's address, so
@@ -145,7 +145,7 @@ func readEmpty(ctx context.Context, x *exchange.Exchange) error {
 			return nil
 		}
 		// The final StatusResponse is tracked, not awaited
-		// (InteractionMessenger.ts:1056-1069 at effbe2151).
+		// (InteractionMessenger.ts:1056-1069 at 2fc8945be).
 		go func() {
 			_ = x.Send(context.WithoutCancel(ctx), im.OpcodeStatusResponse, success, exchange.SendOptions{})
 			x.Close()

@@ -25,7 +25,7 @@ import (
 // mayDelegateConsentTo OtaSoftwareUpdateProviderServer.ts:202, reportAttemptStatus OtaSoftwareUpdateProviderServer.ts:204, OtaSoftwareUpdateProviderServer.ts:227, OtaSoftwareUpdateProviderServer.ts:250, OtaSoftwareUpdateProviderServer.ts:426,
 // offerUpdate OtaSoftwareUpdateProviderServer.ts:247, bdxTransferOptionsFor OtaSoftwareUpdateProviderServer.ts:263, offerAnswered OtaSoftwareUpdateProviderServer.ts:312,
 // attemptFor OtaSoftwareUpdateProviderServer.ts:339, applyUpdate OtaSoftwareUpdateProviderServer.ts:359, updateApplied OtaSoftwareUpdateProviderServer.ts:386 — packages/node/src/behaviors/
-// ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at effbe2151).
+// ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at 2fc8945be).
 //
 // The manager decides; the provider asks. Each method takes the manager's
 // own lock, and a manager may change its own state — a queued update —
@@ -41,7 +41,7 @@ import (
 // it.
 type OTAUpdateManager interface {
 	// BeginQuery makes the attempt a QueryImage gets at its arrival
-	// (SoftwareUpdateManager.ts:1733-1741 at effbe2151, as the lines below).
+	// (SoftwareUpdateManager.ts:1733-1741 at 2fc8945be, as the lines below).
 	BeginQuery(ctx context.Context, peer OTAPeer) *OTAUpdateAttempt
 	// EndQuery closes the query. The attempt goes on only if its offer is
 	// in the answer (SoftwareUpdateManager.ts:1782-1791).
@@ -112,7 +112,7 @@ var (
 // rules: one answered offer per requestor, the admission of a new query,
 // the apply table and the end of an attempt at NotifyUpdateApplied.
 // matter.js has no provider without its SoftwareUpdateManager
-// (OtaSoftwareUpdateProviderServer.ts:82-83 at effbe2151).
+// (OtaSoftwareUpdateProviderServer.ts:82-83 at 2fc8945be).
 //
 // It also implements [contract.FabricScopedState]: a removed fabric's
 // attempts end and its requestors lose their transfer scope.
@@ -140,19 +140,19 @@ type OTAStandaloneManagerConfig struct {
 	BDX *bdx.Responder
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers the manager offers (bdxTransferOptionsFor maxBlockSize,
-	// SoftwareUpdateManager.ts:1530-1536 at effbe2151).
+	// SoftwareUpdateManager.ts:1530-1536 at 2fc8945be).
 	BDXMaxBlockSize uint16
 	// DelegateConsentToRequestor lets the manager delegate the consent of
 	// an image that needs one to a requestor whose QueryImage says it can
 	// consent ([OTAProviderConfig].DelegateConsentToRequestor).
 	//
-	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2174-2187 at effbe2151
+	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2174-2187 at 2fc8945be
 	// (State.delegateConsentToRequestor, default false).
 	DelegateConsentToRequestor bool
 	// SessionActivity, when set, reports when the peer last sent on the
 	// secure session of the id, false for a session it does not know. The
 	// manager's admission compares a running transfer's session with the
-	// query's by it (SoftwareUpdateManager.ts:1863 at effbe2151 compares
+	// query's by it (SoftwareUpdateManager.ts:1863 at 2fc8945be compares
 	// their activeTimestamp); without it, or when it knows either session
 	// not, the transfer's last block stands in for its session's activity
 	// and the query's session is active now.
@@ -229,7 +229,7 @@ func transferOf(r *bdx.Responder, peer OTAPeer) OTATransfer {
 // delegates on the switch and RequestorCanConsent alone
 // (BD-Matter-OTAProvider-StandaloneManager).
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at 2fc8945be
 // (mayDelegateConsentTo).
 func (m *otaStandaloneManager) MayDelegateConsentTo(_ context.Context, _ OTAPeer, req provdef.QueryImageRequest) bool {
 	return m.delegate && req.RequestorCanConsent != nil && *req.RequestorCanConsent

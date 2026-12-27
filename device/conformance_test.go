@@ -141,7 +141,7 @@ func part(t *testing.T, owner *Device, name string, conds []string, with ...Decl
 // (namespace 0x44, tag 0x06), ClosurePanelTag.Lift (0x45, 0x00) and
 // CommodityTariffCommodityTag.ElectricalEnergy (0x0D, 0x00), the ids of
 // packages/node/src/tags/{ClosureTag,ClosurePanelTag,
-// CommodityTariffCommodityTag}.ts at effbe2151.
+// CommodityTariffCommodityTag}.ts at 2fc8945be.
 var fixtureTags = map[string][]SemanticTag{
 	"Closure":                {closureDoorTag},
 	"ClosurePanel":           {{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x45, Tag: 0x00}},
@@ -259,7 +259,7 @@ var fixtures = map[string]fixture{
 	"OccupancySensor": {with: opts(feat(0x0406, occdef.FeaturePassiveInfrared))},
 	// The composites' components are parts: matter.js counts a simple
 	// component only on an endpoint below the composite
-	// (DeviceTypeConformance.ts:596-613 at effbe2151).
+	// (DeviceTypeConformance.ts:602-619 at 2fc8945be).
 	"FloodlightCamera": {parts: func(t *testing.T, d *Device) {
 		t.Helper()
 		part(t, d, "OnOffLight", nil)

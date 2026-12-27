@@ -25,12 +25,12 @@ import (
 
 // The node's commissioning record — matter.js CommissioningClient.State's
 // nonvolatile fields (behavior/system/commissioning/CommissioningClient.ts:1067-1236
-// at effbe2151) — is the node's entry [entryRecord], one field each.
+// at 2fc8945be) — is the node's entry [entryRecord], one field each.
 const (
 	recPeerAddress uint32 = 0
 	// recRetiredCATs held the configured CATs until the
 	// db021da0 lift: a CASE session's CATs are the peer's NOC's since
-	// (CaseClient.ts:399-404 at effbe2151), so a stored value is read and
+	// (CaseClient.ts:399-404 at 2fc8945be), so a stored value is read and
 	// ignored, and the next save clears it.
 	recRetiredCATs               uint32 = 1
 	recAddresses                 uint32 = 2
@@ -103,7 +103,7 @@ type Record struct {
 	CommissioningMode uint8
 	// VendorID and ProductID are the announced ids, nil when unknown or
 	// announced as 0 (RemoteDescriptor.ts:230-237 at
-	// effbe2151).
+	// 2fc8945be).
 	VendorID  *datatype.VendorID
 	ProductID *uint16
 	// AttestedVendorID and AttestedProductID are the attested ids: the
@@ -141,7 +141,7 @@ type Record struct {
 	// TCPUnsupported: the last TCP session told us that the node runs no TCP
 	// server. It is the peer descriptor's flag
 	// (CommissioningClient.ts:1218-1223, CommissioningClient.ts:854 at
-	// effbe2151).
+	// 2fc8945be).
 	TCPUnsupported bool
 	// TCPSupport is the announced transports bitmap (T), nil when unknown.
 	TCPSupport *SupportedTransports
@@ -155,7 +155,7 @@ type Record struct {
 }
 
 // decommissioned clears what the record holds of the commissioning — not
-// the addresses (CommissioningClient.ts:475-479 at effbe2151).
+// the addresses (CommissioningClient.ts:475-479 at 2fc8945be).
 func (r *Record) decommissioned() {
 	r.PeerAddress = nil
 	r.CommissionedAt = time.Time{}
@@ -590,7 +590,7 @@ const (
 // when that is none: SII and SAI in whole milliseconds up to an hour, SAT up
 // to 65535 ms and not 0, which would read as no SAT. Mirrors matter.js
 // SessionIntervals.advertisable
-// (packages/protocol/src/session/SessionIntervals.ts:99-118 at effbe2151),
+// (packages/protocol/src/session/SessionIntervals.ts:99-118 at 2fc8945be),
 // applied into the long form and out of it (RemoteDescriptor.ts:119,
 // RemoteDescriptor.ts:239-243).
 func advertisable(ai AdvertisedIntervals) *AdvertisedIntervals {
@@ -635,7 +635,7 @@ func (r Record) device() *Device {
 // over the device: discovered now (:207-209); the TTL unknown, so it is
 // [DefaultTTL] at expiry (Peers.ts:1014-1021) — as in matter.js, whose
 // scanner states no TTL on a commissionable device or its addresses
-// (CommissionableMdnsScanner.ts:469-495, IpService.ts:316 at effbe2151); the
+// (CommissionableMdnsScanner.ts:469-495, IpService.ts:316 at 2fc8945be); the
 // addresses only when there are any (RemoteDescriptor.ts:215-217), each
 // discovered now; the instance id (:219-221), the host (:226-228), the TXT keys
 // (applyTXT), the discriminator and commissioning mode (:252-258).
@@ -687,7 +687,7 @@ func (r *Record) applyPeer(d peer.Descriptor) {
 // the first address as the operational one, the discovery data, the
 // reported session parameters. The CATs it hands matter.js's legacy option
 // are not kept: a session's CATs are the peer's NOC's (CaseClient.ts:399-404
-// at effbe2151).
+// at 2fc8945be).
 func (r Record) knownDescriptor() peer.Descriptor {
 	d := peer.Descriptor{ReportedSessionParameters: clonePtr(r.ReportedSessionParameters), TCPUnsupported: r.TCPUnsupported, OperationalHost: r.OperationalHost}
 	if r.PeerAddress != nil {
@@ -747,7 +747,7 @@ func (n *Node) Record() Record {
 // not a commissioned node: ask [Node.IsCommissioned] for that.
 //
 // Mirrors matter.js packages/node/src/node/ClientNode.ts:388-421 at
-// effbe2151 (ClientNode.peerAddress): a loaded commissioning state is
+// 2fc8945be (ClientNode.peerAddress): a loaded commissioning state is
 // authoritative, set or cleared (:397-402); a state that did not load
 // answers from storage (:408-418). Its cache (:404-406) answers a state
 // unloaded after a load and repeats the storage answer (:412); a Node
@@ -771,15 +771,15 @@ func (n *Node) peerAddressLocked() *PeerAddress {
 
 // IsCommissioned reports whether the node is commissioned: it loaded and
 // its record has a peer address. Mirrors matter.js
-// packages/node/src/node/NodeLifecycle.ts:94-96 at effbe2151
+// packages/node/src/node/NodeLifecycle.ts:94-96 at 2fc8945be
 // (lifecycle.isCommissioned): false at construction (:23), set by the
 // initialized, commissioned and decommissioned events (:38-46), which the
 // commissioning state emits, when the node's parts are ready, with whether
 // it holds a peerAddress, and when the peerAddress changes
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts
-// :193, :698-712, :762-771 at effbe2151). A node that failed to load is not
+// :193, :698-712, :762-771 at 2fc8945be). A node that failed to load is not
 // commissioned, though [Node.PeerAddress] answers its stored address —
-// PeersLoadFailureTest.ts:123-125 at effbe2151 leaves such a peer out of
+// PeersLoadFailureTest.ts:132-134 at 2fc8945be leaves such a peer out of
 // peers.commissioned (the orphaned-fabric case).
 func (n *Node) IsCommissioned() bool {
 	_, ok := n.commissionedAddress()

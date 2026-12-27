@@ -216,7 +216,7 @@ func (b *Bridge) releaseSessionRegistry() {
 // before its session was established it emits pairingFailed, which the
 // window counts as a failed commissioning attempt
 // (packages/protocol/src/session/pase/PaseServer.ts:102-108, :118-120;
-// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at effbe2151).
+// packages/protocol/src/protocol/DeviceCommissioner.ts:251 at 2fc8945be).
 // Without it the handshake kept the single-active-PASE slot until
 // pasePairingTimeout, every retry in that minute was dropped as busy, and
 // the twenty wrong-passcode attempts of TC-CADMIN-1.9 timed out instead
@@ -280,7 +280,7 @@ func onSecureChannel(r mrp.StatusReport) bool {
 // "Closed by peer"). The report is a CloseSession by its general code
 // Success and its protocol code alone, whatever its vendor and protocol
 // id: matter.js reads only those two (SecureChannelProtocol.ts:67-70 at
-// effbe2151; its decoder returns both ids unchecked,
+// 2fc8945be; its decoder returns both ids unchecked,
 // packages/protocol/src/protocol/ProtocolStatusMessage.ts:50-66), and so
 // does connectedhomeip (src/protocols/secure_channel/
 // UnsolicitedStatusHandler.cpp:52 at 043d5633).
@@ -302,7 +302,7 @@ func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) err
 	// Deferred: the route goes after the session, and with the session's
 	// last route a TCP connection — matter.js closes the channel from
 	// #deleteSession, after the session left the table
-	// (ExchangeManager.ts:770-788 at effbe2151).
+	// (ExchangeManager.ts:770-788 at 2fc8945be).
 	defer b.unbindSessionRoute(rx.hdr.SessionID)
 	// Every exchange the session carried dies with it, so any timed
 	// deadline it registered can never be consumed. [Bridge.SessionClosed]
@@ -327,8 +327,8 @@ func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) err
 	if pase {
 		// Before the session goes, as matter.js emits closedByPeer — and
 		// awaits the fail-safe's end — before the session's loss
-		// (packages/protocol/src/session/NodeSession.ts:406-409 at
-		// effbe2151): the rollback has run by the time the PASE session is
+		// (packages/protocol/src/session/NodeSession.ts:413-416 at
+		// 2fc8945be): the rollback has run by the time the PASE session is
 		// gone, so a commissioner's next PBKDFParamRequest, which waits for
 		// that, meets no rollback still in flight.
 		b.expireFailSafeOnPASEClosed()
@@ -366,7 +366,7 @@ func (b *Bridge) handleSecureChannelStatusReport(rx inbound, payload []byte) err
 //
 // Returns nil when the peer address was never observed; the caller
 // skips the notification (best-effort, matching the try/catch around
-// matter.js ExchangeManager.ts:790-800 #sendCloseSession at effbe2151).
+// matter.js ExchangeManager.ts:790-800 #sendCloseSession at 2fc8945be).
 func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) peerRoute {
 	if addr, ok := b.routes.peerAddr(sessionID); ok && addr != nil {
 		return addr
@@ -392,9 +392,9 @@ func (b *Bridge) resolveSessionPeerAddr(sessionID datatype.SessionID) peerRoute 
 // (unknown peer address, encrypt error, socket error) is logged at
 // debug and swallowed — matter.js wraps the same send in a
 // try/catch-and-warn (ExchangeManager.ts:790-800 #sendCloseSession at
-// effbe2151).
+// 2fc8945be).
 //
-// Wire shape mirrors matter.js SecureChannelMessenger.ts:199-204 at effbe2151
+// Wire shape mirrors matter.js SecureChannelMessenger.ts:199-204 at 2fc8945be
 // (sendCloseSession → #sendStatusReport(Success, CloseSession,
 // suppressAck: true)): the report is NOT MRP-tracked, the peer does not
 // ack a farewell.
@@ -515,7 +515,7 @@ func (b *Bridge) closeSecureSessionsForShutdown() {
 // expireFailSafeOnPASEClosed ends the fail-safe armed over the PASE session
 // the peer just closed with CloseSession: matter.js ends the fail-safe
 // context when the session it was armed over is closed by the peer
-// (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151),
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at 2fc8945be),
 // an administrator's CASE session included; connectedhomeip when the PASE
 // session is released (src/app/server/CommissioningWindowManager.cpp:676-690
 // at 043d5633). Only a PASE session's close reaches the expirer, as in

@@ -16,7 +16,7 @@ import (
 )
 
 // Cases of matter.js's NetworkInterfaceChangesTest.ts
-// (packages/general/test/net) at effbe2151, ported by meaning: a fake host
+// (packages/general/test/net) at 2fc8945be, ported by meaning: a fake host
 // whose interfaces the test edits, the fake clock for the periodic check.
 // Not ported: "keeps copies of the details it compares", "does not
 // poll for an observer that is not observant", "closes only after a running

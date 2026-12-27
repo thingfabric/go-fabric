@@ -5,6 +5,8 @@ package failsafetest_test
 
 import (
 	"context"
+	"errors"
+	"runtime"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -44,5 +46,38 @@ func TestRole(t *testing.T) {
 	}
 	if c := failsafetest.Control(t); c == nil || c.FailSafeArmed() {
 		t.Fatalf("Control = %v, want the control of a disarmed fail-safe", c)
+	}
+}
+
+// fatalTB is a testing.TB that records a Fatal and ends the goroutine, as
+// testing.T does, without failing the test it belongs to.
+type fatalTB struct {
+	testing.TB
+	fatal []any
+}
+
+func (f *fatalTB) Fatal(args ...any) {
+	f.fatal = args
+	runtime.Goexit()
+}
+
+// TestGeneralCommissioningRefusedConfig: a configuration the server refuses
+// ends the test that states it.
+func TestGeneralCommissioningRefusedConfig(t *testing.T) {
+	t.Parallel()
+	tb := &fatalTB{TB: t}
+	returned := false
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		failsafetest.GeneralCommissioning(tb, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 1})
+		returned = true
+	}()
+	<-done
+	if returned || len(tb.fatal) != 1 {
+		t.Fatalf("returned: %t, Fatal with %v; want an end with the server's error", returned, tb.fatal)
+	}
+	if err, ok := tb.fatal[0].(error); !ok || !errors.Is(err, core.ErrFailSafeLimitsContradict) {
+		t.Fatalf("Fatal with %v, want ErrFailSafeLimitsContradict", tb.fatal[0])
 	}
 }

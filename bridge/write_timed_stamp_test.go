@@ -7,7 +7,7 @@ package bridge
 // the invoke path does, so the dispatcher can answer an attribute with the
 // timed access quality outside one with NeedsTimedInteraction (matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:250-254
-// at effbe2151; the dispatcher's own test is
+// at 2fc8945be; the dispatcher's own test is
 // endpoint/timed_write_parity_matterjs_test.go).
 
 import (

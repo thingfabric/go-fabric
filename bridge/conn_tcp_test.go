@@ -255,7 +255,7 @@ func TestTCPRequestRepliedOnSameConnWithoutMRP(t *testing.T) {
 
 // TestTCPConnectionDropEvictsBoundSessions: when the connection closes,
 // every session bound to it is closed without a farewell, as matter.js
-// ExchangeManager.ts:724-740 #onConnectionDisconnect does (at effbe2151).
+// ExchangeManager.ts:724-740 #onConnectionDisconnect does (at 2fc8945be).
 func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -278,7 +278,7 @@ func TestTCPConnectionDropEvictsBoundSessions(t *testing.T) {
 // closed the other way round — here through the registry's close hook,
 // as the reaper or a fabric removal closes them — is closed when its
 // last session goes, and not before (matter.js ExchangeManager.ts:748-755
-// #closeTcpChannelIfLastSession, scheduled from :770-788 at effbe2151).
+// #closeTcpChannelIfLastSession, scheduled from :770-788 at 2fc8945be).
 func TestTCPConnClosedWhenLastSessionGoes(t *testing.T) {
 	h := newTCPHarness(t)
 	conn, replies := h.dial()
@@ -361,7 +361,7 @@ func TestTCPInboundCloseSessionClosesConn(t *testing.T) {
 // TestTCPListenerSharesUDPPortAndAdvertisesT: the TCP listener binds
 // the UDP socket's port (ServerNetworkRuntime.ts:211-218, listeningPort
 // :216) and the operational record carries T=6 for client+server
-// (Advertiser.h:63-64 bits, ServerNetworkRuntime.ts:345 at effbe2151).
+// (Advertiser.h:63-64 bits, ServerNetworkRuntime.ts:345 at 2fc8945be).
 func TestTCPListenerSharesUDPPortAndAdvertisesT(t *testing.T) {
 	h := newTCPHarness(t)
 	h.bridge.mu.RLock()
@@ -408,7 +408,7 @@ func (*fakeConn) MaxMessageSize() int { return 0 }
 // (handshake) message over TCP reaches the dispatcher like one over UDP
 // (matter.js creates the unsecured session from whichever channel carried
 // the message: createUnsecuredSession, ExchangeManager.ts:311-328 at
-// effbe2151; ADR 0019), while group messages stay UDP multicast only.
+// 2fc8945be; ADR 0019), while group messages stay UDP multicast only.
 func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)
@@ -434,7 +434,7 @@ func TestReceiveOverReliableServesUnsecuredDropsGroup(t *testing.T) {
 
 // TestBindSessionRouteNeverSwitchesTransport: matter.js replaces a
 // session's channel only UDP-for-UDP (MessageChannel.ts:155-164 at
-// effbe2151); a reused session id binds afresh.
+// 2fc8945be); a reused session id binds afresh.
 func TestBindSessionRouteNeverSwitchesTransport(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridgeWithSnapshotter(t, wbEmptySnapshotter)

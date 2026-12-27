@@ -19,7 +19,7 @@ import (
 // then, and once more when only another attribute data of the message did. matter.js
 // commits each attribute data on its own
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445, :454-461 at
-// effbe2151) and a commit advances the version once if it changed anything
+// 2fc8945be) and a commit advances the version once if it changed anything
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673, :1692-1697).
 func TestHeldChangeAdvancesOncePerAttributeData(t *testing.T) {
 	t.Parallel()

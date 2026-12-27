@@ -7,7 +7,7 @@ package attestation
 // 043d5633 (credentials/development/commissioner_dut/<name>/
 // test_case_vector.json, attestation/TestCredentials-FFF1-8001.json,
 // cd-certs/*.der), as testdata/chip-commissioner-dut/vectors.json holds
-// them, with the vector sets matter.js effbe2151 names in
+// them, with the vector sets matter.js 2fc8945be names in
 // packages/protocol/test/certificate/ChipAttestationProfileVectors.ts and
 // ChipCdTestVectors.ts.
 
@@ -90,7 +90,7 @@ func unhex(t *testing.T, s string) []byte {
 
 // encodeDER re-encodes a decoded node tree, so an edited node gets correct
 // container lengths — the reencode of AttestationCertificateProfileTest.ts
-// :79-89 at effbe2151.
+// :79-89 at 2fc8945be.
 func encodeDER(n derNode) []byte {
 	content := n.Bytes
 	if n.Tag&0x20 != 0 {
@@ -118,7 +118,7 @@ func derTLV(tag byte, content ...byte) []byte {
 }
 
 // editTBS rebuilds a certificate after edit; nobody signs the result anew
-// (AttestationCertificateProfileTest.ts:91-96 at effbe2151).
+// (AttestationCertificateProfileTest.ts:91-96 at 2fc8945be).
 func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 	t.Helper()
 	cert, err := decodeDER(der)
@@ -130,7 +130,7 @@ func editTBS(t *testing.T, der []byte, edit func(tbs *[]derNode)) []byte {
 }
 
 // editExtensions is editTBS on the extensions alone
-// (AttestationCertificateProfileTest.ts:98-106 at effbe2151).
+// (AttestationCertificateProfileTest.ts:98-106 at 2fc8945be).
 func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte {
 	t.Helper()
 	return editTBS(t, der, func(tbs *[]derNode) {
@@ -145,7 +145,7 @@ func editExtensions(t *testing.T, der []byte, edit func(exts *[]derNode)) []byte
 }
 
 // extensionNamed is the index of the extension whose OID content is oidHex
-// (AttestationCertificateProfileTest.ts:108-113 at effbe2151).
+// (AttestationCertificateProfileTest.ts:108-113 at 2fc8945be).
 func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 	t.Helper()
 	for i, e := range exts {
@@ -158,7 +158,7 @@ func extensionNamed(t *testing.T, exts []derNode, oidHex string) int {
 }
 
 // withExtensionValue gives an extension the content value, DER in hex
-// (AttestationCertificateProfileTest.ts:119-124 at effbe2151).
+// (AttestationCertificateProfileTest.ts:119-124 at 2fc8945be).
 func withExtensionValue(t *testing.T, der []byte, oidHex, valueHex string) []byte {
 	t.Helper()
 	return editExtensions(t, der, func(exts *[]derNode) {

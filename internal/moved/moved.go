@@ -6,7 +6,7 @@
 // its DataVersion what [State.Since] answers — nothing for a value that was
 // set to what it was. matter.js does the same when a transaction commits
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-// :1692-1696 at effbe2151).
+// :1692-1696 at 2fc8945be).
 package moved
 
 import (

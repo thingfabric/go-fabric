@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/DelayReportDataTest.ts at
-// effbe2151: an InvokeRequest's DelayReportData holding off the next report
+// 2fc8945be: an InvokeRequest's DelayReportData holding off the next report
 // of the subscriptions that select an endpoint the invoke dispatches to.
 //
 // matter.js invokes and subscribes on a MockServerNode with the

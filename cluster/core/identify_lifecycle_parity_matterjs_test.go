@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
-// at effbe2151: the close, reset and startup cases of describe "IdentifyServer
+// at 2fc8945be: the close, reset and startup cases of describe "IdentifyServer
 // countdown" and "IdentifyServer startup", and the effectTriggered
 // observation of describe "triggerEffect".
 //

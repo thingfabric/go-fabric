@@ -4,12 +4,12 @@
 package bridge
 
 // Ports by meaning of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151:
+// packages/node/test/node/ServerSubscriptionTest.ts at 2fc8945be:
 // "terminates when the peer refuses a report sent during a shutdown close"
 // (:279-305). matter.js marks the subscription terminated when the peer
 // answers a report with an error status, "even during a shutdown close"
 // (packages/node/src/node/server/ServerSubscription.ts:976-989 at
-// effbe2151), and as the closing subscription awaits its flush before it
+// 2fc8945be), and as the closing subscription awaits its flush before it
 // emits cancelled (:861-864, :872), the record of a subscription whose
 // flush report was refused is dropped
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts
@@ -90,8 +90,8 @@ func TestServerSubscriptionShutdownFlushRefused(t *testing.T) {
 				t.Fatalf("the refused subscription's record %d stays persisted (%v)", r.sub.ID, st.ids())
 			}
 			// The shutdown closed the advertiser before the flush in matter.js
-			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:331-335,
-			// :356-357 at effbe2151): a refused flush announces nothing.
+			// (ServerNetworkRuntime.ts:449-459, DeviceAdvertiser.ts:338-342,
+			// :363-364 at 2fc8945be): a refused flush announces nothing.
 			if reannounced(r) {
 				t.Fatal("a refused flush report re-announced the fabric")
 			}

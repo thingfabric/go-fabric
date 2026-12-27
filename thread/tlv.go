@@ -13,7 +13,7 @@ import (
 //
 // Mirrors matter.js packages/protocol/src/thread/BasicTlvCodec.ts:16-19
 // (BasicTlvEntry). The type is a byte, so the 0..255 range check of
-// BasicTlv.encode (:57-59 at effbe2151) is the Go type.
+// BasicTlv.encode (:57-59 at 2fc8945be) is the Go type.
 type TLV struct {
 	Type  TLVType
 	Value []byte

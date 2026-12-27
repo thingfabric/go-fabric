@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // Mirrors matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// at effbe2151, its read and subscribe cases :99 and :205, and the
+// at 2fc8945be, its read and subscribe cases :99 and :205, and the
 // receiver's side of :170 and :247. The case :299 is not ported (skipped).
 //
 // The matter.js test operates a real InteractionClientMessenger against

@@ -30,7 +30,7 @@ type AttributeValue struct {
 // field.
 //
 // Mirrors matter.js packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264
-// at effbe2151 (a write whose DataVersion differs from the cluster's answers
+// at 2fc8945be (a write whose DataVersion differs from the cluster's answers
 // DataVersionMismatch before the write is dispatched), and chip
 // src/app/WriteHandler.cpp:813-825 at 043d5633 (CheckWriteAllowed).
 type DataVersionReader interface {
@@ -48,16 +48,16 @@ type DataVersionReader interface {
 // matter.js judges every peer's request by an access control that grants
 // nothing without an entry (packages/node/src/behavior/context/server/
 // RemoteActorContext.ts:86-87, packages/protocol/src/interaction/
-// FabricAccessControl.ts:186-205 at effbe2151). A node that means to run
+// FabricAccessControl.ts:186-205 at 2fc8945be). A node that means to run
 // without access control says so with a checker that grants —
 // endpoint.UnenforcedACL.
 //
 // Mirrors connectedhomeip src/access/AccessControl.cpp:359-554 at 043d5633
-// (Check, CheckACL) and the access passes of matter.js at effbe2151 — a write's
+// (Check, CheckACL) and the access passes of matter.js at 2fc8945be — a write's
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:222-225,
 // :243-248) and an invoke's
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:257-260,
-// :273-279). The IM gate calls this before attribute dispatch, so that a
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:263-266,
+// :279-285). The IM gate calls this before attribute dispatch, so that a
 // subject without access does not learn whether a path exists; chip has the
 // same order (src/app/WriteHandler.cpp:769 at 043d5633).
 type ACLChecker interface {
@@ -93,7 +93,7 @@ type ACLChecker interface {
 // (zzz_generated/app-common/clusters/AccessControl/Metadata.h:24-33 at
 // 043d5633, kAdminister) and matter.js
 // packages/model/src/standard/elements/access-control.element.ts:31, :35
-// at effbe2151 (access "RW F A").
+// at 2fc8945be (access "RW F A").
 type AttributeReadPrivilegeProvider interface {
 	// MinReadPrivilege returns the minimum Matter privilege level
 	// required to read attrID on (endpoint, clusterID). Return 1
@@ -174,7 +174,7 @@ type CommandInvokePrivilegeProvider interface {
 // (contract.ClusterDescription, answered from a generated definition's model)
 // and falls back to schema.IsTimedInvoke for a hand-written server or a
 // path it does not resolve. Mirrors matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295,
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301,
 // which reads `limits.timed` from the command's model.
 type TimedCommandProvider interface {
 	IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool
@@ -318,7 +318,7 @@ type WriteResult struct {
 // specserver.Server names a sibling its Sink set inside the write. An empty Changed is a write that changed nothing: no
 // DataVersion advance and no report. It is matter.js's per-commit change
 // list (packages/node/src/behavior/state/managed/Datasource.ts:1692-1700
-// at effbe2151, a name noted only when its value differs; :1527, the list
+// at 2fc8945be, a name noted only when its value differs; :1527, the list
 // handed on), carried in the result instead of an observer.
 type WriteCommit struct {
 	Changed []datatype.AttributeID

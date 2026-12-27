@@ -36,8 +36,8 @@ func lifecycleKeys(seed byte) sigma.SessionKeys {
 // displaced session must go through the full teardown so its keys are
 // zeroised and the subscription manager (wired to onSessionClose) drops
 // the reports it was still encrypting for the old peer. Mirrors
-// matter.js packages/protocol/src/session/SessionManager.ts:637-644 at
-// effbe2151, where getNextAvailableSessionId closes a session before reusing its id.
+// matter.js packages/protocol/src/session/SessionManager.ts:645-652 at
+// 2fc8945be, where getNextAvailableSessionId closes a session before reusing its id.
 func TestOpenFromSigmaWithID_ClosesForeignSessionOccupyingTheID(t *testing.T) {
 	t.Parallel()
 	m := NewManager()
@@ -159,7 +159,7 @@ func TestReapIdle_ReclaimsAbandonedPlaceholderIDs(t *testing.T) {
 // last-resort reclaim: with every id staked by a handshake that never
 // completed, a fresh allocation takes the oldest placeholder's slot
 // instead of failing the CASE exchange outright. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:627
+// packages/protocol/src/session/SessionManager.ts:635
 // (`getNextAvailableSessionId` → `findOldestInactiveSession`).
 func TestAllocateID_EvictsOldestPlaceholderWhenExhausted(t *testing.T) {
 	t.Parallel()

@@ -4,7 +4,7 @@
 package dcl
 
 // Ports of matter.js packages/protocol/test/dcl/DclVendorInfoServiceTest.ts
-// and DclVendorInfoServiceSeedTest.ts at effbe2151, by meaning, on the mock
+// and DclVendorInfoServiceSeedTest.ts at 2fc8945be, by meaning, on the mock
 // ledger of the client's parity tests (dclClientMockFetch) and a fake
 // clock for the periodic refresh. Not ported: "leaves no update timer
 // running when closed during the startup fetch"

@@ -4,7 +4,7 @@
 package mattercert
 
 // A port of matter.js packages/protocol/test/certificate/CertificatesTest.ts at
-// effbe2151: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
+// 2fc8945be: TLV → TBS DER encoding, chain verification, CAT limits, ICAC
 // decoding and the operational TLV size limit, on the CERTIFICATE_SETS of
 // TestCertificates.ts, one of them replaced by a set of this module's own
 // (certificatesOwnSet).
@@ -328,7 +328,7 @@ func TestCertificatesOperationalCertDecodeSizeLimits(t *testing.T) {
 	})
 }
 
-// The fixtures below are TestCertificates.ts at effbe2151, verbatim:
+// The fixtures below are TestCertificates.ts at 2fc8945be, verbatim:
 // CERTIFICATE_SETS (:9-197) without its set "Matter 1.2 Specification
 // Certificates", and TEST_NOC_CERT_CAT_ASN1 (:199).
 
@@ -414,7 +414,7 @@ const certificatesNOCCATASN1 = "308201cea003020102020101300a06082a8648ce3d040302
 
 // TestCertificatesRecodeParityMatterJS ports "recode root certificate",
 // "recode intermediate certificate" and "recode operational certificate"
-// (CertificatesTest.ts:58-73 at effbe2151): Rcac/Icac/Noc.fromTlv(…).asSignedTlv()
+// (CertificatesTest.ts:58-73 at 2fc8945be): Rcac/Icac/Noc.fromTlv(…).asSignedTlv()
 // reproduces the fixture TLV of every certificate set — here Decode then
 // [Encode], the DN attributes and the extensions in their arrival order.
 func TestCertificatesRecodeParityMatterJS(t *testing.T) {
@@ -447,7 +447,7 @@ func certificatesRecodeCases(t *testing.T, sets []certificatesSet) {
 // TestCertificatesRootFabricIDParityMatterJS ports the three "verify
 // operational certificate via ICAC and ROOT with fabricId in root
 // matching / in all matching / in root not matching" cases
-// (CertificatesTest.ts:438-448, :462-488 at effbe2151; matter.js
+// (CertificatesTest.ts:438-448, :462-488 at 2fc8945be; matter.js
 // Noc.ts:119-128): a root that carries a matter-fabric-id binds the NOC to
 // it, and a root whose fabric id differs refuses the chain
 // (FabricId in the NOC). matter.js builds new Rcac and Icac objects with the

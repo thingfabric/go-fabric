@@ -10,7 +10,7 @@ import (
 
 // Code classifies an [Error], matter.js's OtbrRestErrorCode
 // (packages/thread-br-client/src/otbr-rest/OtbrRestError.ts:9-15 at
-// effbe2151).
+// 2fc8945be).
 type Code string
 
 // The error codes.

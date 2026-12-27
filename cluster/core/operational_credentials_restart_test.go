@@ -168,7 +168,7 @@ func addNOCWrites(t *testing.T, open func(*testing.T) restartStore) int {
 // CommissioningComplete comes back without the fabric, its operational key,
 // its IPK key set and its Administer ACL entry — what the fail-safe would
 // have rolled back. Both references keep the new fabric pending until
-// CommissioningComplete (matter.js FailsafeContext.ts:145-147 at effbe2151,
+// CommissioningComplete (matter.js FailsafeContext.ts:145-147 at 2fc8945be,
 // completeCommission → persistFabrics; chip
 // OperationalCredentialsCluster.cpp:507 at 043d5633,
 // AddNewPendingFabricWithOperationalKeystore).

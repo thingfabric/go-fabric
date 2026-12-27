@@ -8,8 +8,8 @@
 // review step like the schema refresh, never automatic. It is the seed of
 // matter.js's DclCertificateService (options.seed.paaRoots and
 // options.seed.cdSigners, consumed by #consumeCertSeed,
-// packages/protocol/src/dcl/DclCertificateService.ts:344-348, :1466-1536
-// at effbe2151; the manifest's fields are SeedTypes.ts SeedSource and
+// packages/protocol/src/dcl/DclCertificateService.ts:421-425, :1580-1650
+// at 2fc8945be; the manifest's fields are SeedTypes.ts SeedSource and
 // CertSeedEntry), as a [attestation.PAAStore] of its own that
 // attestation.Trust layers with the online controller/dcl.CertificateStore.
 //
@@ -95,7 +95,7 @@ type Entry struct {
 
 // ErrMalformed is a snapshot entry that does not fit its manifest: the
 // load of that kind stops there, as #consumeCertSeed aborts the stream
-// (DclCertificateService.ts:1521-1524); the entries before it are kept.
+// (DclCertificateService.ts:1635-1638 at 2fc8945be); the entries before it are kept.
 var ErrMalformed = errors.New("snapshot: malformed entry")
 
 // Snapshot is a loaded trust set. It is an [attestation.PAAStore] and
@@ -130,11 +130,11 @@ func Embedded() (*Snapshot, error) {
 
 // Load reads the snapshot of fsys: SOURCE, then each entry's file. No SOURCE
 // is an empty snapshot ("no snapshot"), not an error. Per entry, as
-// #consumeCertSeed (DclCertificateService.ts:1466-1537): a test entry is
+// #consumeCertSeed (DclCertificateService.ts:1580-1651): a test entry is
 // skipped (the production set, fetchTestCertificates off), an expired one is
 // skipped, one whose DER does not parse as its kind or does not carry its
 // stated key identifier is skipped (#parseAndCheckSkid,
-// DclCertificateService.ts:507-531), a key identifier already loaded is
+// DclCertificateService.ts:584-608), a key identifier already loaded is
 // skipped; an entry of the wrong shape, a missing file or a file whose SHA-256
 // differs from the manifest stops that kind's load with [ErrMalformed] — the
 // snapshot returned beside the error holds the entries loaded until then.
@@ -236,7 +236,7 @@ func (s *Snapshot) AcceptsTestCertificates() bool { return false }
 // CDSigner implements [attestation.PAAStore]: a seeded CD signer counts
 // only if the CSA CD root issued it for skid — the seed is a cache whose
 // certificates are checked on use, as lookupCdSigner checks a stored one
-// (dcl/DclCertificateService.ts:918-970 at effbe2151).
+// (dcl/DclCertificateService.ts:1031-1083 at 2fc8945be).
 func (s *Snapshot) CDSigner(_ context.Context, skid []byte) (*ecdsa.PublicKey, bool) {
 	der, ok := s.cdSigners[strings.ToUpper(hex.EncodeToString(skid))]
 	if !ok {

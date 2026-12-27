@@ -28,7 +28,7 @@ import (
 
 // The network steps of the flow (steps 16 and 17). Mirrors matter.js
 // packages/protocol/src/peer/ControllerCommissioningFlow.ts:1638-2071 at
-// effbe2151 with its helpers (:941-1134, #scanNetworks :2073-2104) and
+// 2fc8945be with its helpers (:941-1134, #scanNetworks :2073-2104) and
 // constants (:308, :326-327).
 
 // WiFiNetwork are the credentials of the Wi-Fi network the device is to
@@ -86,7 +86,7 @@ const meshCopNetworkName = 3
 // threadNetworkNameOf is the Network Name of a Thread operational
 // dataset, the whole dataset decoded as OperationalDataset.decode does
 // (thread.DecodeDataset; OperationalDataset.ts:53-69 at
-// effbe2151): a stream that does not walk and a known TLV of the wrong
+// 2fc8945be): a stream that does not walk and a known TLV of the wrong
 // size both fail, and resolveThreadNetworkName then keeps the supplied
 // name (ControllerCommissioningFlow.ts:284-291). ok is false without a
 // Network Name TLV.
@@ -124,7 +124,7 @@ func resolveThreadNetworkName(t *ThreadNetwork, log *slog.Logger) (string, error
 // decodeNetworks decodes a reported Networks attribute value by its shape;
 // its constraints are not checked. matter.js decodes an attribute of a
 // data report with decodeAttributeValueWithSchema
-// (packages/protocol/src/action/client/InputChunk.ts:308-312 at effbe2151),
+// (packages/protocol/src/action/client/InputChunk.ts:308-312 at 2fc8945be),
 // which hands the value to the schema's decodeTlv
 // (packages/protocol/src/interaction/AttributeDataDecoder.ts:333-335), and
 // decodeTlv does not validate (packages/types/src/tlv/TlvSchema.ts:64-66):
@@ -406,10 +406,10 @@ func (f *flow) configureNetworkThread(ctx context.Context) (stepResult, error) {
 }
 
 // threadScanHint is the Thread scan of ControllerCommissioningFlow.ts:
-// 1935-1970 at effbe2151: only with a network
+// 1935-1970 at 2fc8945be: only with a network
 // name on a concurrent device; its failures, and a scan without the
 // network, are a hint. matter.js compares the scan results by network
-// name only (ControllerCommissioningFlow.ts:1957-1958 at effbe2151);
+// name only (ControllerCommissioningFlow.ts:1957-1958 at 2fc8945be);
 // beside it, the module's own diagnosis compares them with the dataset ds
 // (nil when it did not decode) by Extended PAN ID and channel
 // (datasetScan), and a network found on another channel is a hint too.
@@ -699,7 +699,7 @@ func (f *flow) handleChannelDrop(err error) {
 // channel in a step that brings the device onto its network. The device then
 // counts as one that left for that network: the step has succeeded, and the
 // flow goes on as with a non-concurrent device
-// (ControllerCommissioningFlow.ts:1085-1096 at effbe2151,
+// (ControllerCommissioningFlow.ts:1085-1096 at 2fc8945be,
 // #withCommissioningChannelDropFallback).
 func (f *flow) absorbChannelDrop(err error) bool {
 	if err == nil || !isChannelDrop(err) {
@@ -723,7 +723,7 @@ func (f *flow) absorbChannelDrop(err error) bool {
 // wait; and the timer that ends on its own — the cumulative limit, a closed session, a failed re-arm —
 // says why on lapsed, once. matter.js sends each periodic re-arm with the
 // caller's abort signal (#requestAbort, ControllerCommissioningFlow.ts:971
-// → :892 → :544 at effbe2151); a re-arm here runs on the interval's own
+// → :892 → :544 at 2fc8945be); a re-arm here runs on the interval's own
 // context, so one can still leave between the caller's cancel and the
 // step's return, but never behind the expiry, which cancels and awaits it
 // first (awaitArmInterval).
@@ -756,7 +756,7 @@ func (f *flow) currentArmInterval() *armInterval {
 // it with a re-arm that may be in flight, nil for none: matter.js
 // #expireFailsafe stopping #armFailsafeInterval
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:1154-1155 at
-// effbe2151). The caller awaits the re-arm (awaitArmInterval) or cancels
+// 2fc8945be). The caller awaits the re-arm (awaitArmInterval) or cancels
 // it (cancelArmInterval).
 func (f *flow) detachArmInterval() *armInterval {
 	f.mu.Lock()
@@ -771,7 +771,7 @@ func (f *flow) detachArmInterval() *armInterval {
 }
 
 // awaitArmInterval awaits a re-arm of ai in flight without cancelling it,
-// bounded by ctx — `await this.#periodicArm` (ControllerCommissioningFlow.ts:1163 at effbe2151), so the
+// bounded by ctx — `await this.#periodicArm` (ControllerCommissioningFlow.ts:1163 at 2fc8945be), so the
 // re-arm cannot arm the fail-safe again behind the expiry. ctx ending
 // cancels it.
 func awaitArmInterval(ctx context.Context, ai *armInterval) {

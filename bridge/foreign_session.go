@@ -34,7 +34,7 @@ import (
 // and that is the [foreignRoute] standing where a peer's address or connection
 // stands for a session of the bridge.
 //
-// Mirrors matter.js at effbe2151: one InteractionServer takes the request of
+// Mirrors matter.js at 2fc8945be: one InteractionServer takes the request of
 // every session (packages/node/src/node/server/InteractionServer.ts:240-268),
 // and a subscription names its session and a way to open an exchange on it
 // (packages/node/src/node/server/ServerSubscription.ts:119-124).
@@ -196,10 +196,10 @@ func (r *foreignRoute) reply(opcode uint8, payload []byte, last bool) error {
 // move onto it ([Bridge.SessionSuperseded]). The node calls it once the
 // session is established, before it hands on a message of the peer.
 //
-// remove ends that, once: the session's subscriptions close, as a session's
-// of the bridge do with it — closed, not terminated, so their stored records
-// stay for the re-establishment. The node calls it when the session begins
-// to close.
+// remove ends that, once: the session's subscriptions end, as those on a
+// session of the bridge do with it, and their stored records with them unless
+// the node stops ([subscription.Manager.BeginShutdown]). The node calls it when
+// the session begins to close.
 //
 // A session that names no CASE subject is refused
 // ([ErrForeignSessionSubject]): a PASE session of the client side, a

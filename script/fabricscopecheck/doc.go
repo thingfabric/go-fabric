@@ -12,7 +12,7 @@
 // matter.js strips every attribute with an "F" or an "S" in its access by
 // schema, whatever the server's logic
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73 at
-// effbe2151; AttributeModel.fabricScoped). A Go server keeps such state in
+// 2fc8945be; AttributeModel.fabricScoped). A Go server keeps such state in
 // its own fields, so the node reaches it only through the contract
 // (node/fabric_state.go); a server without it keeps a removed fabric's
 // entries and hands them to the next fabric with the same index.

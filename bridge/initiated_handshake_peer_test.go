@@ -77,7 +77,7 @@ func responderDatagram(counter datatype.MessageCounter, destNodeID datatype.Node
 // exchange id that names another initiator belongs to another unsecured
 // session and does not reach it. matter.js finds the unsecured session of
 // a response by the destination node id it carries
-// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at effbe2151),
+// (packages/protocol/src/protocol/ExchangeManager.ts:305-311 at 2fc8945be),
 // and the exchange inside that session (:397-400); the responder side has
 // the same rule ([HandshakeKey]).
 func TestInitiatedHandshakeTakesRepliesOfItsPeerOnly(t *testing.T) {

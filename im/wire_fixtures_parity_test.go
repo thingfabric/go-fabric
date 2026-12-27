@@ -367,7 +367,7 @@ func TestIMWireFixtures_MarshalParity(t *testing.T) {
 // (packages/types/src/protocol/messages/TlvDataReportForSend.ts:27), and
 // ServerSubscription passes false for a report without data and with data
 // alike (suppressResponse,
-// packages/node/src/node/server/ServerSubscription.ts:952-966 at effbe2151). The fixture hex must match
+// packages/node/src/node/server/ServerSubscription.ts:952-966 at 2fc8945be). The fixture hex must match
 // matter.js exactly.
 func TestIMWireFixtures_F3Regression(t *testing.T) {
 	t.Parallel()

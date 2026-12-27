@@ -4,7 +4,7 @@
 package operational
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// effbe2151, describe "session supersession" (:435-765): which established
+// 2fc8945be, describe "session supersession" (:435-765): which established
 // sessions a newly established one supersedes, and that supersession comes
 // before the per-peer eviction. The establishing rows without supersession
 // are in establishing_parity_matterjs_test.go. Not ported: "notifies every
@@ -136,7 +136,7 @@ func TestSessionManagerSupersession(t *testing.T) {
 	t.Run("does not supersede a session with the same peer on another fabric", func(t *testing.T) {
 		t.Parallel()
 		// Not a matter.js row: peerIs compares the PeerAddress, fabric
-		// index and node id (SessionManager.ts:1242-1244 at effbe2151); the
+		// index and node id (SessionManager.ts:1250-1252 at 2fc8945be); the
 		// test above varies only the node id.
 		m, log, _ := setup(t)
 		older, err := openBare(m, 0x0100, CASESession{FabricIndex: sessionManagerFabric, LocalNodeID: datatype.NodeID(sessionManagerLocal), PeerNodeID: datatype.NodeID(establishingPeer), PeerSessionID: 1, Keys: closeParityKeys(1)}, false, false)

@@ -4,7 +4,7 @@
 package message
 
 // A port of matter.js packages/protocol/test/codec/MessageCodecTest.ts at
-// effbe2151: the fixed decode/encode vectors, the privacy-enhanced header,
+// 2fc8945be: the fixed decode/encode vectors, the privacy-enhanced header,
 // the header shapes the decoder refuses for their node and group ids and
 // the refusal to encode extensions. The privacy-enhanced packet is
 // connectedhomeip's, src/transport/tests/TestSessionManagerDispatch.cpp:314-318
@@ -268,7 +268,7 @@ func TestMessageCodecEncode(t *testing.T) {
 
 // matter.js decodeFixedHeader refuses four combinations of session type and
 // node or group ids before it reads the counter (MessageCodec.ts:233-250 at
-// effbe2151, UnexpectedDataError): a unicast session with a destination group
+// 2fc8945be, UnexpectedDataError): a unicast session with a destination group
 // id (chip MessageHeader.cpp:214-217 at 043d5633 agrees), an unsecured message
 // with both or neither of the source and the destination node id
 // (MessageCodec.ts:236-241), a group session without a
@@ -306,7 +306,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 	t.Run("the unsecured node-id rule is the decoder's, not the encoder's", func(t *testing.T) {
 		t.Parallel()
 		// matter.js's encodePacketHeader refuses only the group case
-		// (MessageCodec.ts:483-498 at effbe2151); the senders name one node
+		// (MessageCodec.ts:483-498 at 2fc8945be); the senders name one node
 		// id by construction.
 		for _, h := range []Header{
 			{MessageCounter: 1},
@@ -328,7 +328,7 @@ func TestMessageCodecDecodeRefusesCrossFieldShapes(t *testing.T) {
 }
 
 // The reserved DSIZ 0b11 is never encoded here: matter.js and chip discard
-// it on decode (MessageCodec.ts:220-223 at effbe2151, chip
+// it on decode (MessageCodec.ts:220-223 at 2fc8945be, chip
 // MessageHeader.cpp:197-200 at 043d5633). matter.js's encodePacketHeader
 // derives its flags from the fields present and refuses a destination node
 // id only on a group session (MessageCodec.ts:492-505), so it writes a

@@ -13,7 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// The ledger's records, in the wire form of DclRestApiTypes.ts at effbe2151:
+// The ledger's records, in the wire form of DclRestApiTypes.ts at 2fc8945be:
 // every field is sent, an unset optional one as "" or 0. Where matter.js's
 // DclClient maps "" or 0 to undefined, the Go field keeps the zero value,
 // which means the same.

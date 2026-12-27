@@ -21,7 +21,7 @@ import (
 )
 
 // errCorruptCache: loading the cache scheduled something other than an
-// installation (ClientStructure.ts:260-272 at effbe2151).
+// installation (ClientStructure.ts:260-272 at 2fc8945be).
 var errCorruptCache = errors.New("client: corrupt cache")
 
 // emissionKind is what a structure emission announces.
@@ -46,11 +46,11 @@ type emission struct {
 }
 
 // pendingChange is a structural change queued until a report is applied
-// (ClientStructure.ts:1930-1945 at effbe2151).
+// (ClientStructure.ts:1930-1945 at 2fc8945be).
 type pendingChange struct{ erase, install, rebuild bool }
 
 // partsList is one endpoint's PartsList as #synchronizeDescriptor reads it
-// (ClientStructure.ts:1099-1119 at effbe2151): the endpoint numbers it
+// (ClientStructure.ts:1099-1119 at 2fc8945be): the endpoint numbers it
 // names, in order and each once.
 type partsList struct {
 	order []datatype.EndpointNumber
@@ -58,7 +58,7 @@ type partsList struct {
 }
 
 // structure is matter.js ClientStructure (node/client/ClientStructure.ts:123-1850
-// at effbe2151): the endpoints and clusters the peer's reports describe. Its
+// at 2fc8945be): the endpoints and clusters the peer's reports describe. Its
 // state is guarded by the node's lock; every method expects it held.
 type structure struct {
 	// mu is the owning Node's lock (Node.mu); it guards every field of the
@@ -81,21 +81,21 @@ type structure struct {
 	// partsLists are the endpoints' PartsLists as they stand, in the order
 	// the first list of each came. No claim to a part is kept beside them:
 	// [structure.placeParts] works out the owners from the lists on every
-	// apply. #partsListOf, ClientStructure.ts:136-144 at effbe2151.
+	// apply. #partsListOf, ClientStructure.ts:136-144 at 2fc8945be.
 	partsLists ordered.Map[*Endpoint, *partsList]
 	// composition is read with [structure.compositionOf]; #composition,
-	// ClientStructure.ts:157-165 at effbe2151.
+	// ClientStructure.ts:157-165 at 2fc8945be.
 	composition map[*Endpoint]schema.Composition
 	// reportedLists are the lists of its Descriptor (DeviceTypeList,
 	// PartsList) an endpoint has had from the peer or from the store —
 	// EndpointStructure.reportedLists, ClientStructure.ts:1897-1907 at
-	// effbe2151.
+	// 2fc8945be.
 	reportedLists map[*Endpoint]map[uint32]bool
 	// onTheNode is the result of [structure.findEndpointsOnTheNode] at the
 	// last structural apply. keptOffTheNode are endpoints no list accounts
 	// for any more that could not be erased yet: an endpoint below them is
 	// still listed. #endpointsOnTheNode and #keptOffTheNode,
-	// ClientStructure.ts:146-153 at effbe2151.
+	// ClientStructure.ts:146-153 at 2fc8945be.
 	onTheNode      map[datatype.EndpointNumber]bool
 	keptOffTheNode map[uint16]bool
 	// warnedIncompleteRootPartsList and warnedRootWithoutDeviceType let each
@@ -106,10 +106,10 @@ type structure struct {
 	// recordedFabricFiltered is the fabric filter the cache records, nil
 	// before one is recorded — ClientNodeStore.cacheFabricFiltered
 	// (packages/node/src/storage/client/ClientNodeStore.ts:80-97 at
-	// effbe2151); [structure.cacheFabricFiltered] reads it.
+	// 2fc8945be); [structure.cacheFabricFiltered] reads it.
 	recordedFabricFiltered *bool
 	// epoch is what [structure.mutate] compares an interaction's epoch with
-	// (ClientStructure.ts:353-355 at effbe2151).
+	// (ClientStructure.ts:353-355 at 2fc8945be).
 	epoch *epoch
 
 	events  []emission
@@ -127,7 +127,7 @@ type structure struct {
 }
 
 // newStructure is a structure with its root endpoint (ClientStructure.ts:178-188
-// at effbe2151): the node itself, installed, of the RootNode device type with
+// at 2fc8945be): the node itself, installed, of the RootNode device type with
 // an unknown revision (ClientNode.ts:447-450).
 func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 	s := &structure{
@@ -150,14 +150,14 @@ func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 // the structure's at the apply, and is trusted; the change of the filter runs
 // under an epoch that is not, and ends with a new one. ClientStructure.Epoch,
 // ClientStructure.ts:1857-1859, handled at ClientStructure.ts:375-404
-// (effbe2151). Not zero-sized, so two epochs never share an address.
+// (2fc8945be). Not zero-sized, so two epochs never share an address.
 type epoch struct{ trusted bool }
 
 // cacheFabricFiltered tells which view of fabric-scoped data the cache holds:
 // true for that of our own fabric, also as long as none was recorded. An
 // interaction with the other setting neither stores what it reports nor is
 // sent the cache's data versions. ClientStructure.cacheFabricFiltered,
-// ClientStructure.ts:345-347 at effbe2151.
+// ClientStructure.ts:345-347 at 2fc8945be.
 func (s *structure) cacheFabricFiltered() bool {
 	return s.recordedFabricFiltered == nil || *s.recordedFabricFiltered
 }
@@ -178,7 +178,7 @@ func (s *structure) takeSaves() []saveJob {
 }
 
 // loadCache builds the structure from the store. Mirrors matter.js
-// ClientStructure.ts:223-276 at effbe2151 (loadCache): per endpoint the
+// ClientStructure.ts:223-276 at 2fc8945be (loadCache): per endpoint the
 // Descriptor first (:239-245), each cluster's seed checked (:250) and
 // synchronized (:252); only installations may be pending (:260-272); the
 // structure events emitted (:274). The stored Descriptor lists count as
@@ -232,7 +232,7 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 // in full whose version the cache knows. refreshChangesOmitted leaves out
 // those with a changes-omitted attribute
 // ([hasChangesOmittedAttribute]). ClientStructure.ts:300-338 at
-// effbe2151.
+// 2fc8945be.
 func (s *structure) injectVersionFilters(sc scope, refreshChangesOmitted bool) []DataVersionFilter {
 	var out []DataVersionFilter
 	for _, epNo := range slices.Sorted(maps.Keys(s.endpoints)) {
@@ -259,7 +259,7 @@ func (s *structure) injectVersionFilters(sc scope, refreshChangesOmitted bool) [
 // filter for gets none beside it. Nothing is injected when the request reads
 // the other view of fabric-scoped data or the epoch is not trusted. Mirrors
 // matter.js ClientStructure.injectVersionFilters
-// (packages/node/src/node/client/ClientStructure.ts:300-338 at effbe2151).
+// (packages/node/src/node/client/ClientStructure.ts:300-338 at 2fc8945be).
 func (s *structure) withKnownVersions(sc scope, caller []DataVersionFilter, refreshChangesOmitted bool) []DataVersionFilter {
 	out := slices.Clone(caller)
 	if !s.epoch.trusted || sc.fabricFiltered != s.cacheFabricFiltered() {
@@ -285,7 +285,7 @@ func (s *structure) withKnownVersions(sc scope, caller []DataVersionFilter, refr
 // cluster's attributes (quality C), so a version filter could hide it. With
 // an AttributeList the peer's own attributes are asked, without one every
 // attribute of the definition; a cluster that has no shape yet answers no.
-// hasChangesOmittedAttribute, ClientStructure.ts:1970-1988 at effbe2151. The
+// hasChangesOmittedAttribute, ClientStructure.ts:1970-1988 at 2fc8945be. The
 // schema's tables stand for the ClusterModel: they know every snapshot
 // cluster, so a named cluster (no generated definition) is judged exactly, as
 // matter.js judges it.
@@ -299,17 +299,20 @@ func hasChangesOmittedAttribute(c *Cluster) bool {
 	return slices.ContainsFunc(c.in.attributes, func(id datatype.AttributeID) bool { return schema.AttributeChangesOmitted(c.id, id) })
 }
 
-// batch is an AttributeUpdates (ClientStructure.ts:1891-1895 at effbe2151): the values
+// batch is an AttributeUpdates (ClientStructure.ts:1891-1895 at 2fc8945be): the values
 // of one consecutive endpoint and cluster.
 type batch struct {
 	ep      datatype.EndpointNumber
 	cluster datatype.ClusterID
 	values  map[datatype.AttributeID]*spec.Node
 	version *datatype.DataVersion
+	// unversioned marks a read of the whole cluster whose report stated no
+	// version.
+	unversioned bool
 }
 
 // mutateContext is the per-interaction state of mutate (MutateContext,
-// ClientStructure.ts:59-75 at effbe2151).
+// ClientStructure.ts:59-75 at 2fc8945be).
 type mutateContext struct {
 	endpointsWithData map[datatype.EndpointNumber]bool
 	clustersWithData  map[*Cluster]bool
@@ -324,7 +327,7 @@ type mutateContext struct {
 // for each run of values of one endpoint and cluster; the events, delivered
 // or delayed; the statuses, logged; then the structural changes with their
 // events, and last the delayed events. ClientStructure.mutate,
-// ClientStructure.ts:417-513 at effbe2151.
+// ClientStructure.ts:417-513 at 2fc8945be.
 //
 // emitEvents is set by the default subscription while it is current, by its
 // bootstrap read and by the read of a newly commissioned node: their events
@@ -364,8 +367,9 @@ func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *epoch) {
 // mutateAttribute adds one value to the batch of its endpoint and cluster,
 // after it applied the batch of another one. A value read with the other
 // fabric filter than the cache's is dropped. The report's version counts for
-// a batch only when the read asked for the whole cluster. #mutateAttribute,
-// ClientStructure.ts:582-624 at effbe2151.
+// a batch only when the read asked for the whole cluster; one that states none
+// for it leaves the cluster's version unknown, where matter.js caches 0.
+// #mutateAttribute, ClientStructure.ts:582-624 at 2fc8945be.
 func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *mutateContext) *batch {
 	if s.cacheFabricFiltered() != sc.fabricFiltered {
 		return cur
@@ -380,8 +384,7 @@ func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *m
 	if cur == nil {
 		cur = &batch{ep: ep, cluster: cl, values: map[datatype.AttributeID]*spec.Node{a.Path.Attribute: &v}}
 		if sc.isWildcard(ep, cl) {
-			version := a.DataVersion
-			cur.version = &version
+			cur.version, cur.unversioned = a.DataVersion, a.DataVersion == nil
 		}
 		return cur
 	}
@@ -393,10 +396,10 @@ func (s *structure) mutateAttribute(a *AttributeData, sc scope, cur *batch, q *m
 // observer could not make sense of it yet: the endpoint is not installed, its
 // cluster has no shape, or this report touches the endpoint's data or
 // structure. Once one event waits the later ones wait too, so none overtakes
-// another. #emitEvent, ClientStructure.ts:626-651 at effbe2151. ep.clusters
+// another. #emitEvent, ClientStructure.ts:626-651 at 2fc8945be. ep.clusters
 // is read directly: the check has no side effect.
 func (s *structure) emitEvent(e *EventData, q *mutateContext) {
-	// Mirrors matter.js ClientStructure.ts:1834 at effbe2151: no emit unless
+	// Mirrors matter.js ClientStructure.ts:1834 at 2fc8945be: no emit unless
 	// q.emitsEvents().
 	if !q.emitsEvents {
 		return
@@ -416,7 +419,7 @@ func (s *structure) emitEvent(e *EventData, q *mutateContext) {
 
 // preserveAbsentCluster calls off the deletion of a cluster the ServerList
 // omits when the peer reports its attributes (#preserveAbsentCluster,
-// ClientStructure.ts:678-688 at effbe2151).
+// ClientStructure.ts:678-688 at 2fc8945be).
 func (s *structure) preserveAbsentCluster(ep *Endpoint, c *Cluster) {
 	if !c.pendingDelete {
 		return
@@ -426,10 +429,10 @@ func (s *structure) preserveAbsentCluster(ep *Endpoint, c *Cluster) {
 	c.pendingDelete = false
 }
 
-// updateCluster applies one batch. The version it carries is dropped when the
-// interaction does not belong to the current, trusted epoch; the values count
-// all the same. #applyUpdates and #updateCluster, ClientStructure.ts:690-723
-// at effbe2151.
+// updateCluster applies one batch. The cluster's version is unknown after it
+// when the interaction does not belong to the current, trusted epoch, or read
+// the whole cluster and was told none; the values count all the same.
+// #applyUpdates and #updateCluster, ClientStructure.ts:690-723 at 2fc8945be.
 func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	ep := s.endpointFor(b.ep)
 	c := s.clusterFor(ep, b.cluster)
@@ -437,12 +440,12 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 	s.preserveAbsentCluster(ep, c)
 	s.pruneUnlistedAttributes(c, b.values)
 	s.invalidateOnDefinitionChange(c, b.values)
-	if q.epoch != s.epoch || !q.epoch.trusted {
+	if q.epoch != s.epoch || !q.epoch.trusted || b.unversioned {
 		s.saves = append(s.saves, c.cache.externalSetUnversioned(b.values)...)
 	} else {
 		s.saves = append(s.saves, c.cache.externalSet(b.values, b.version)...)
 	}
-	// Mirrors matter.js ClientStructure.ts:717-719 at effbe2151
+	// Mirrors matter.js ClientStructure.ts:717-719 at 2fc8945be
 	// (#updateCluster): the Descriptor lists the batch carries count as
 	// reported before the cluster is synchronized.
 	s.noteReportedLists(ep, c, func(id datatype.AttributeID) bool { v, ok := b.values[id]; return ok && v != nil })
@@ -450,7 +453,7 @@ func (s *structure) updateCluster(b *batch, q *mutateContext) {
 }
 
 // authoritativeAttributeList is the AttributeList a value states, nil for an
-// empty list or another value (ClientStructure.ts:109-116 at effbe2151).
+// empty list or another value (ClientStructure.ts:109-116 at 2fc8945be).
 func authoritativeAttributeList(v *spec.Node) []datatype.AttributeID {
 	if v == nil {
 		return nil
@@ -464,7 +467,7 @@ func authoritativeAttributeList(v *spec.Node) []datatype.AttributeID {
 
 // invalidateOnDefinitionChange drops the cluster's shape when the batch
 // brings another AttributeList, ClusterRevision, FeatureMap or
-// AcceptedCommandList (ClientStructure.ts:768-795 at effbe2151).
+// AcceptedCommandList (ClientStructure.ts:768-795 at 2fc8945be).
 func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[datatype.AttributeID]*spec.Node) {
 	if c.current == nil {
 		return
@@ -497,7 +500,7 @@ func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[datatype
 
 // pruneUnlistedAttributes deletes the stored values a reported AttributeList
 // has no place for; global attributes and what the batch itself brings stay
-// (ClientStructure.ts:804-843 at effbe2151).
+// (ClientStructure.ts:804-843 at 2fc8945be).
 func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.AttributeID]*spec.Node) {
 	list := authoritativeAttributeList(values[spec.AttrAttributeList])
 	if list == nil {
@@ -516,7 +519,7 @@ func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.Attr
 // checkUnlistedSeedValues forgets the version of a cached cluster with values
 // outside its cached AttributeList, so the next wildcard read brings the
 // cluster whole and pruneUnlistedAttributes clears them.
-// ClientStructure.ts:857-880 at effbe2151; its case for values stored under a
+// ClientStructure.ts:857-880 at 2fc8945be; its case for values stored under a
 // name does not arise, since our store has ids alone.
 func (s *structure) checkUnlistedSeedValues(c *Cluster) {
 	v, ok := c.cache.values[spec.AttrAttributeList]
@@ -540,7 +543,7 @@ func (s *structure) checkUnlistedSeedValues(c *Cluster) {
 // apply, as a rebuild where the endpoint exposes the cluster already and as
 // an install where it does not; on any other it takes effect here. A
 // Descriptor's lists are read next (synchronizeDescriptor).
-// #synchronizeCluster, ClientStructure.ts:890-985 at effbe2151.
+// #synchronizeCluster, ClientStructure.ts:890-985 at 2fc8945be.
 func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithData map[*Cluster]bool) {
 	if c.current == nil {
 		c.readInput()
@@ -567,7 +570,7 @@ func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithDat
 // noteReportedLists marks the DeviceTypeList and the PartsList reported
 // for ep when carries says a Descriptor value holds them. Mirrors
 // matter.js packages/node/src/node/client/ClientStructure.ts:987-1003 at
-// effbe2151 (#noteReportedLists): the Descriptor behavior's state reads an
+// 2fc8945be (#noteReportedLists): the Descriptor behavior's state reads an
 // unreported mandatory list as empty, so whether the peer reported one is
 // kept apart.
 func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id datatype.AttributeID) bool) {
@@ -586,7 +589,7 @@ func (s *structure) noteReportedLists(ep *Endpoint, c *Cluster, carries func(id 
 }
 
 // synchronizeDescriptor reads the Descriptor's lists
-// (ClientStructure.ts:1005-1120 at effbe2151).
+// (ClientStructure.ts:1005-1120 at 2fc8945be).
 func (s *structure) synchronizeDescriptor(ep *Endpoint, values map[datatype.AttributeID]spec.Node, clustersWithData map[*Cluster]bool) {
 	if v, ok := values[descriptor.AttrDeviceTypeList]; ok && isList(v) {
 		s.synchronizeDeviceTypes(ep, deviceTypeEntries(v))
@@ -628,10 +631,10 @@ func deviceTypeDefinition(devtype datatype.DeviceTypeID) (*schema.DeviceTypeDefi
 
 // synchronizeDeviceTypes gives the endpoint its type and revision from the
 // entries of its DeviceTypeList (#synchronizeDescriptor,
-// ClientStructure.ts:1012-1061 at effbe2151).
+// ClientStructure.ts:1012-1061 at 2fc8945be).
 func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.DeviceTypeStruct) {
 	s.noteComposition(ep, entries)
-	// Mirrors matter.js ClientStructure.ts:1017-1020 at effbe2151
+	// Mirrors matter.js ClientStructure.ts:1017-1020 at 2fc8945be
 	// (#synchronizeDescriptor): the root's list is checked only once the
 	// peer has reported it.
 	if ep.number == 0 && s.reportedLists[ep][uint32(descriptor.AttrDeviceTypeList)] {
@@ -663,7 +666,7 @@ func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.De
 // noteComposition records how the endpoint composes its PartsList: known
 // once any entry names a device type, full-family when any of them is; a
 // device type the schema does not know counts as a tree. Mirrors matter.js
-// ClientStructure.ts:1690-1711 at effbe2151 (#noteComposition); it is read
+// ClientStructure.ts:1690-1711 at 2fc8945be (#noteComposition); it is read
 // through [structure.compositionOf].
 func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTypeStruct) {
 	if len(entries) == 0 {
@@ -680,7 +683,7 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 
 // synchronizeServerList adds the clusters the ServerList names and marks for
 // deletion the exposed ones it omits — not one with a shape waiting or with
-// data in this interaction. ClientStructure.ts:1065-1097 at effbe2151.
+// data in this interaction. ClientStructure.ts:1065-1097 at 2fc8945be.
 func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWithData map[*Cluster]bool) {
 	var supported []datatype.ClusterID
 	for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
@@ -712,7 +715,7 @@ func (s *structure) synchronizeServerList(ep *Endpoint, v spec.Node, clustersWit
 // synchronizePartsList notes the parts the list names, each with an endpoint
 // of its own to fill, and leaves the question whose they are to
 // [structure.placeParts]. Numbers that name no endpoint (above 0xFFFE) and
-// the root are left out. ClientStructure.ts:1099-1119 at effbe2151.
+// the root are left out. ClientStructure.ts:1099-1119 at 2fc8945be.
 func (s *structure) synchronizePartsList(ep *Endpoint, v spec.Node) {
 	named := &partsList{has: map[datatype.EndpointNumber]bool{}}
 	for _, e := range v.Children {
@@ -754,7 +757,7 @@ func (s *structure) visitBelowOnce(ep *Endpoint, f func(*Endpoint), seen map[*En
 }
 
 // endpointFor is the endpoint of that number, made when there is none.
-// #endpointFor, ClientStructure.ts:1122-1148 at effbe2151.
+// #endpointFor, ClientStructure.ts:1122-1148 at 2fc8945be.
 func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	if ep := s.endpoints[number]; ep != nil {
 		return ep
@@ -766,7 +769,7 @@ func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 }
 
 // clusterFor is the endpoint's cluster, made when there is none. #clusterFor,
-// ClientStructure.ts:1150-1168 at effbe2151.
+// ClientStructure.ts:1150-1168 at 2fc8945be.
 func (s *structure) clusterFor(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	if c := ep.clusters[id]; c != nil {
 		return c
@@ -800,7 +803,7 @@ func (s *structure) detachCache(c *Cluster) {
 }
 
 // ownerOf is the endpoint ep hangs from or is about to; nil for the root
-// (ClientStructure.ts:1222-1236 at effbe2151).
+// (ClientStructure.ts:1222-1236 at 2fc8945be).
 func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 	if ep.pendingOwner != nil {
 		return ep.pendingOwner
@@ -812,7 +815,7 @@ func (s *structure) ownerOf(ep *Endpoint) *Endpoint {
 }
 
 // erase removes an endpoint that left the peer, and what it holds
-// (ClientStructure.ts:1241-1266 at effbe2151, Endpoint.delete closing its
+// (ClientStructure.ts:1241-1266 at 2fc8945be, Endpoint.delete closing its
 // parts): its PartsList, composition, reported lists and kept mark go with
 // it (:1250-1253). Each endpoint is erased once: the walk does not rely on the tree
 // being acyclic.
@@ -855,7 +858,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 
 // rebuild applies what waits on the clusters of an installed endpoint: a
 // deletion takes the cluster out of the image and the store, a new shape
-// takes its place. ClientStructure.ts:1276-1327 at effbe2151.
+// takes its place. ClientStructure.ts:1276-1327 at 2fc8945be.
 func (s *structure) rebuild(ep *Endpoint) {
 	for _, id := range slices.Sorted(maps.Keys(ep.clusters)) {
 		c := ep.clusters[id]
@@ -886,7 +889,7 @@ func (s *structure) rebuild(ep *Endpoint) {
 
 // install hangs the endpoint below the owner it was given and exposes its
 // waiting clusters. A new endpoint's clusters are told with it, a later one
-// by itself. ClientStructure.ts:1332-1368 at effbe2151.
+// by itself. ClientStructure.ts:1332-1368 at 2fc8945be.
 func (s *structure) install(ep *Endpoint) {
 	owner := ep.pendingOwner
 	if owner != nil {
@@ -910,7 +913,7 @@ func (s *structure) install(ep *Endpoint) {
 // changes, one endpoint after the other: erased, or rebuilt and installed.
 // The order before that matters: the endpoints on the node are looked up, the
 // ones that are gone queued for their erase, and the parts placed last.
-// #applyPendingChanges, ClientStructure.ts:1374-1400 at effbe2151.
+// #applyPendingChanges, ClientStructure.ts:1374-1400 at 2fc8945be.
 func (s *structure) applyPendingChanges() {
 	previous := s.onTheNode
 	current := s.findEndpointsOnTheNode()
@@ -943,7 +946,7 @@ func (s *structure) applyPendingChanges() {
 // ([structure.ownerFor]). It works on the lists alone, so what stays open is
 // asked anew when the next report comes. An owner has to be placed itself,
 // and a part that has a place never moves. A second claimant is logged.
-// #placeParts, ClientStructure.ts:1412-1460 at effbe2151.
+// #placeParts, ClientStructure.ts:1412-1460 at 2fc8945be.
 //
 // An endpoint naming itself claims nothing there. matter.js counts it among
 // the claimants of its own number, where it can become the owner its placing
@@ -989,15 +992,15 @@ func (s *structure) placeParts() {
 }
 
 // isPlaced: ep has its place in the tree, or one waiting for it; the root
-// always has (ClientStructure.ts:1466-1468 at effbe2151).
+// always has (ClientStructure.ts:1466-1468 at 2fc8945be).
 func (s *structure) isPlaced(ep *Endpoint) bool { return ep.number == 0 || s.ownerOf(ep) != nil }
 
-// isOnTheNode is #isOnTheNode (ClientStructure.ts:1474-1477 at effbe2151).
+// isOnTheNode is #isOnTheNode (ClientStructure.ts:1474-1477 at 2fc8945be).
 func (s *structure) isOnTheNode(ep *Endpoint) bool { return s.isNumberOnTheNode(ep.number) }
 
 // isNumberOnTheNode asks onTheNode, and says yes for the root and for any
 // number before the root listed its parts (ClientStructure.ts:1479-1485 at
-// effbe2151).
+// 2fc8945be).
 func (s *structure) isNumberOnTheNode(number datatype.EndpointNumber) bool {
 	return number == 0 || s.onTheNode == nil || s.onTheNode[number]
 }
@@ -1005,7 +1008,7 @@ func (s *structure) isNumberOnTheNode(number datatype.EndpointNumber) bool {
 // findEndpointsOnTheNode follows the PartsLists from the root's down. A
 // number counts when the root lists it, or when an endpoint that counts lists
 // it and its Descriptor has been heard from. nil means that the root has said
-// nothing yet. ClientStructure.ts:1495-1515 at effbe2151.
+// nothing yet. ClientStructure.ts:1495-1515 at 2fc8945be.
 func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 	rootParts := s.rootPartsList()
 	if rootParts == nil {
@@ -1036,14 +1039,14 @@ func (s *structure) findEndpointsOnTheNode() map[datatype.EndpointNumber]bool {
 
 // hasReportedDescriptorList: the peer reported the endpoint's
 // DeviceTypeList or PartsList (#hasReportedDescriptorList,
-// ClientStructure.ts:1517-1519 at effbe2151).
+// ClientStructure.ts:1517-1519 at 2fc8945be).
 func (s *structure) hasReportedDescriptorList(number datatype.EndpointNumber) bool {
 	ep := s.endpoints[number]
 	return ep != nil && len(s.reportedLists[ep]) > 0
 }
 
 // rootPartsList is the root's PartsList, nil while it has not reported one
-// (ClientStructure.ts:1521-1524 at effbe2151).
+// (ClientStructure.ts:1521-1524 at 2fc8945be).
 func (s *structure) rootPartsList() *partsList {
 	root := s.endpoints[0]
 	if root == nil {
@@ -1056,7 +1059,7 @@ func (s *structure) rootPartsList() *partsList {
 // node at the last apply and are not now. One with a listed endpoint below it
 // has to wait, since the erase would take that one along: it is logged, the
 // first time as a warning, and asked again with each apply.
-// ClientStructure.ts:1533-1566 at effbe2151.
+// ClientStructure.ts:1533-1566 at 2fc8945be.
 func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.EndpointNumber]bool) {
 	candidates := maps.Clone(previous)
 	for no := range s.keptOffTheNode {
@@ -1094,7 +1097,7 @@ func (s *structure) eraseEndpointsOffTheNode(previous, current map[datatype.Endp
 
 // checkRootPartsList warns, once per node and start, of endpoints that count
 // as the node's though the root leaves them out (ClientStructure.ts:1569-1585
-// at effbe2151).
+// at 2fc8945be).
 func (s *structure) checkRootPartsList() {
 	rootParts := s.rootPartsList()
 	if s.warnedIncompleteRootPartsList || rootParts == nil || s.onTheNode == nil {
@@ -1121,7 +1124,7 @@ func (s *structure) checkRootPartsList() {
 // that lists its children beats one that lists all its descendants; within a
 // kind [structure.closestClaimant] decides, and a full-family owner is taken
 // only when the parts below it are known ([structure.partsAccountedFor]).
-// #ownerFor, ClientStructure.ts:1591-1631 at effbe2151.
+// #ownerFor, ClientStructure.ts:1591-1631 at 2fc8945be.
 func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders []*Endpoint) {
 	var ordinary, fullFamily []*Endpoint
 	for _, c := range claimants {
@@ -1168,7 +1171,7 @@ func (s *structure) ownerFor(claimants []*Endpoint) (owner *Endpoint, contenders
 // closestClaimant ranks the candidates by how many claimants their list
 // includes, then by its length, then by their number, the lowest first. The
 // rank comes from the lists' content, so two orders of the same reports end
-// in one tree. ClientStructure.ts:1640-1661 at effbe2151.
+// in one tree. ClientStructure.ts:1640-1661 at 2fc8945be.
 func (s *structure) closestClaimant(candidates, claimants []*Endpoint) *Endpoint {
 	rank := func(c *Endpoint) [3]int {
 		parts := s.partsListOf(c)
@@ -1190,7 +1193,7 @@ func (s *structure) closestClaimant(candidates, claimants []*Endpoint) *Endpoint
 }
 
 // partsAccountedFor: the PartsLists of ep's parts are all in. Parts off the
-// node are passed over. ClientStructure.ts:1668-1680 at effbe2151.
+// node are passed over. ClientStructure.ts:1668-1680 at 2fc8945be.
 func (s *structure) partsAccountedFor(ep *Endpoint) bool {
 	for _, partNo := range s.partsListOf(ep).order {
 		if !s.isNumberOnTheNode(partNo) {
@@ -1209,7 +1212,7 @@ func (s *structure) partsAccountedFor(ep *Endpoint) bool {
 
 // compositionOf tells whether ep lists its children or all its descendants;
 // false until its device types say so. The root's list is always of the
-// second kind. ClientStructure.ts:1719-1724 at effbe2151.
+// second kind. ClientStructure.ts:1719-1724 at 2fc8945be.
 func (s *structure) compositionOf(ep *Endpoint) (schema.Composition, bool) {
 	if ep.number == 0 {
 		return schema.CompositionFullFamily, true
@@ -1220,7 +1223,7 @@ func (s *structure) compositionOf(ep *Endpoint) (schema.Composition, bool) {
 
 // checkRootDeviceTypes warns, once per node and start, of a root with an
 // empty DeviceTypeList. The tree is built all the same
-// ([structure.compositionOf]). ClientStructure.ts:1735-1744 at effbe2151.
+// ([structure.compositionOf]). ClientStructure.ts:1735-1744 at 2fc8945be.
 func (s *structure) checkRootDeviceTypes(entries []descriptor.DeviceTypeStruct) {
 	if s.warnedRootWithoutDeviceType || len(entries) > 0 {
 		return
@@ -1231,7 +1234,7 @@ func (s *structure) checkRootDeviceTypes(entries []descriptor.DeviceTypeStruct) 
 }
 
 // schedule queues a structural change (ClientStructure.ts:1749-1756 at
-// effbe2151).
+// 2fc8945be).
 func (s *structure) schedule(ep *Endpoint, kind string) {
 	ch, ok := s.pending.Get(ep)
 	if !ok {
@@ -1250,13 +1253,13 @@ func (s *structure) schedule(ep *Endpoint, kind string) {
 
 // emitPendingStructureEvents ends the structure events with Changed; they
 // were queued as the changes applied (ClientStructure.ts:1764-1831 at
-// effbe2151).
+// 2fc8945be).
 func (s *structure) emitPendingStructureEvents() {
 	s.events = append(s.events, emission{kind: emitChanged})
 }
 
 // emitPendingEvents delivers the events emitEvent held back
-// (ClientStructure.ts:506-512 at effbe2151).
+// (ClientStructure.ts:506-512 at 2fc8945be).
 func (s *structure) emitPendingEvents() {
 	for i := range s.delayed {
 		s.events = append(s.events, emission{kind: emitEvent, event: s.delayed[i]})

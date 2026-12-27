@@ -122,7 +122,7 @@ func (h heldFailingPaseHandler) ProcessPake1([]byte) (mrp.HandshakeReply, error)
 // fails after the change. That pairing ended with its acceptor: its failure
 // does not count for the new window, whose own failure is the first
 // (matter.js packages/protocol/src/protocol/DeviceCommissioner.ts:181-184 at
-// effbe2151, #countFailedAttempt).
+// 2fc8945be, #countFailedAttempt).
 func TestPaseFailureOfAReplacedWindowInFlight(t *testing.T) {
 	t.Parallel()
 	for _, c := range windowChanges {

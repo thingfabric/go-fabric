@@ -66,7 +66,9 @@ type Options struct {
 	// Tags are the semantic tags the endpoint's Descriptor serves in
 	// TagList ([endpoint.Spec.Tags]); they tell sibling parts of one
 	// device type apart (BridgeTestInstance.ts:306-317, CommonNumberTag).
-	// Nil leaves the TagList feature off, the default.
+	// Nil leaves the TagList feature off, the default. A standard tag states
+	// its MfgCode null (spec.NullOf); one with a manufacturer code needs a
+	// Label, or [New] fails.
 	Tags []SemanticTag
 	// Surface are the surface policies the device is composed under; the
 	// zero value is no policy — the same form as node.Config.Surface,
@@ -413,7 +415,7 @@ func mountServer(srv contract.ClusterServer) Declaration {
 // hosting it does not come up, as matter.js aborts an endpoint's
 // initialization with the ClusterImplementationError of
 // ValidatedElements (packages/node/src/behavior/cluster/
-// ValidatedElements.ts:174-176, :185-224 at effbe2151; ValidatedElementsTest.ts:655-668
+// ValidatedElements.ts:174-176, :185-224 at 2fc8945be; ValidatedElementsTest.ts:655-668
 // "fails endpoint initialization for a hosted cluster with an illegal ID").
 func checkServedIDs(srv contract.ClusterServer) error {
 	var errs []error

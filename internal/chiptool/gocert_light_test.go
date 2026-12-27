@@ -25,7 +25,7 @@ import (
 // commands the TS's DUT sends and reads what it reads, and the daemon
 // answers as the TS's TH device does.
 //
-// The TS lines cited below are those of effbe2151; the case files are the
+// The TS lines cited below are those of 2fc8945be; the case files are the
 // same at [goCertReadAt].
 //
 // What the TS checks on the TH's side — its log showing the command's
@@ -249,7 +249,7 @@ func caseCC54() goCertCase {
 // (tc-cc-support.ts:35-36), whose ColorControl declares every feature —
 // HueSaturation, EnhancedHue, ColorLoop, XY and ColorTemperature in
 // matter.js's all-clusters TH (support/chip-testing/src/AllClustersTestInstance.ts:467-473
-// at effbe2151), FeatureMap 0x1F in chip's (all-clusters-common/all-clusters-app.matter:8917 at
+// at 2fc8945be), FeatureMap 0x1F in chip's (all-clusters-common/all-clusters-app.matter:8917 at
 // 043d5633) — the light every other CC port lands on.
 func caseCC64() goCertCase {
 	c := &ccClient{}

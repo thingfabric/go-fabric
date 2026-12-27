@@ -3,7 +3,7 @@
 
 // TemperatureSetpointHold, TemperatureSetpointHoldDuration and
 // ThermostatRunningState, the optional attributes a week-program
-// thermostat serves (issue #273). matter.js at effbe2151 serves them as plain
+// thermostat serves (issue #273). matter.js at 2fc8945be serves them as plain
 // state: #setupThermostatLogic initialises temperatureSetpointHoldDuration to
 // null when temperatureSetpointHold is present
 // (packages/node/src/behaviors/thermostat/ThermostatServer.ts:851-855), leaves
@@ -151,7 +151,7 @@ func TestNewRefusesAnInitialHoldOutsideItsType(t *testing.T) {
 // TestTemperatureSetpointHoldWriteGoesThroughTheSink: a controller's hold
 // write reaches the Sink before it is stored and is reported as the
 // controller's write; the same value again is no change and does not call
-// the Sink (#noteIfChanged, Datasource.ts:1692-1697 at effbe2151). matter.js
+// the Sink (#noteIfChanged, Datasource.ts:1692-1697 at 2fc8945be). matter.js
 // tells no device of the hold: its #handleTemperatureSetpointHoldChange is
 // not wired (ThermostatServer.ts:867) — the Sink call is this module's.
 func TestTemperatureSetpointHoldWriteGoesThroughTheSink(t *testing.T) {

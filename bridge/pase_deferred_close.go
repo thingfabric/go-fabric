@@ -25,7 +25,7 @@ import (
 // past it the close runs anyway, its CloseSession still sent. matter.js has
 // no such bound — its deferred close waits for the session's last exchange
 // however long that takes (packages/protocol/src/session/Session.ts:304-320,
-// packages/protocol/src/session/NodeSession.ts:438-462 at effbe2151), each
+// packages/protocol/src/session/NodeSession.ts:445-469 at 2fc8945be), each
 // exchange bounded only by its own timers. The cap is this module's: the
 // active set here is assembled from several tables, and a leak in one of
 // them must not pin a revoked PASE session — with the commissioning
@@ -49,18 +49,18 @@ const paseCloseDeferralCap = 60 * time.Second
 //
 // Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-154
-// at effbe2151 (revokeCommissioning, step 1: `getPaseSession()` →
+// at 2fc8945be (revokeCommissioning, step 1: `getPaseSession()` →
 // `paseSession.initiateClose()`), whose close is deferred while the session
 // has an active exchange:
-// packages/protocol/src/session/Session.ts:304-320 at effbe2151 (initiateClose),
-// packages/protocol/src/session/NodeSession.ts:438-448 at effbe2151 (deferredClose
+// packages/protocol/src/session/Session.ts:304-320 at 2fc8945be (initiateClose),
+// packages/protocol/src/session/NodeSession.ts:445-455 at 2fc8945be (deferredClose
 // set when hasActiveExchanges, Session.ts:381-383), and runs when the last
 // exchange closes:
-// packages/protocol/src/session/NodeSession.ts:455-462 at effbe2151.
+// packages/protocol/src/session/NodeSession.ts:462-469 at 2fc8945be.
 // The graceful close's event is observed by
-// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at effbe2151 (gracefulClose)
+// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at 2fc8945be (gracefulClose)
 // and answered with a CloseSession on the closing session by
-// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151 (#sendCloseSession).
+// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at 2fc8945be (#sendCloseSession).
 //
 // ctx is the revoke's: when it is the context of an interaction on one of
 // the PASE sessions (a RevokeCommissioning over PASE), that interaction is
@@ -125,12 +125,12 @@ func (b *Bridge) paseCloseDeferred(sessionID datatype.SessionID) bool {
 // paseSessionActive reports whether sessionID has an exchange in flight, the
 // Go union of matter.js's `hasActiveExchanges` (every MessageExchange of the
 // session, packages/protocol/src/session/Session.ts:381-383,
-// packages/protocol/src/protocol/MessageExchange.ts:369 at effbe2151): (a) a
+// packages/protocol/src/protocol/MessageExchange.ts:369 at 2fc8945be): (a) a
 // handler turn running on it ([Bridge.enterSessionTurn]), (b) a message this
 // node sent on it still waiting for its acknowledgement — retransmitted
 // until acknowledged or given up, as matter.js holds an exchange whose last
 // message is unacknowledged
-// (packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at effbe2151),
+// (packages/protocol/src/protocol/MessageExchange.ts:1187-1216 at 2fc8945be),
 // (c) a timed window not yet elapsed or a chunked write still open. timedUntil
 // is the latest timed deadline when (c)'s timed windows are all that keep
 // it active. Two holds have no trigger of their own and end at
@@ -269,7 +269,7 @@ func (b *Bridge) refuseNewMessage(rx inbound) error {
 // as well when their exchange is gone; here they are acknowledged and not
 // served.
 // Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:433-438
-// at effbe2151 (a closing session takes no new exchange: logged, no ack).
+// at 2fc8945be (a closing session takes no new exchange: logged, no ack).
 func (b *Bridge) refuseOnClosingPASE(hdr *message.Header, proto message.ProtocolHeader) bool {
 	if !proto.Initiator || !b.paseCloseDeferred(hdr.SessionID) {
 		return false

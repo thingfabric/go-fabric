@@ -189,11 +189,11 @@ func TestAttributeExpansionLeavesTheDispatchersSlice(t *testing.T) {
 // answers, the expansion hands out a status only for a fully concrete request
 // path; a path with a wildcard yields its successful results alone. Mirrors
 // matter.js packages/protocol/src/action/server/AttributeReadResponse.ts at
-// effbe2151: addStatus (:490) is reached from addConcrete and #authorize only,
+// 2fc8945be: addStatus (:490) is reached from addConcrete and #authorize only,
 // a wildcard path (:88-94) skips what does not exist (:190-191, :342,
 // :387-388). A listed attribute whose read fails (FAILURE) is left out of
 // every wildcard path too, a named endpoint's included — matter.js at
-// effbe2151 treats a path missing an endpoint, cluster or attribute as a
+// 2fc8945be treats a path missing an endpoint, cluster or attribute as a
 // wildcard (AttributeReadResponse.ts:89-90, addWildcard) and skips an
 // attribute without a value there (:420-425).
 func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
@@ -270,7 +270,7 @@ func (statusOrderDispatcher) CheckACL(_ context.Context, subject contract.Subjec
 // TestReadReportsStatusesFirst: the statuses of a read's concrete paths — an
 // existence status and an access denial — precede every value, in request
 // order; the values follow in the request's path order. Mirrors matter.js
-// packages/protocol/src/action/server/AttributeReadResponse.ts at effbe2151:
+// packages/protocol/src/action/server/AttributeReadResponse.ts at 2fc8945be:
 // process registers every path first (:88-94), addConcrete adds a failing
 // path's status to the chunk at once (:202-274, addStatus :490-502) while a
 // resolving path only installs a producer (:283-309), and the producers run
@@ -344,7 +344,7 @@ func (*checkingStatusOrderDispatcher) AttributePathStatus(_ context.Context, sub
 // concrete path is read more than once — a path whose status the checker
 // or the access gate decides is not read at all. matter.js decides a
 // concrete path's status from the model and access
-// (AttributeReadResponse.ts:250, :255-270, :272 at effbe2151) and reads
+// (AttributeReadResponse.ts:250, :255-270, :272 at 2fc8945be) and reads
 // its value once, in the producer (:283-309).
 func TestReadReportsStatusesFirstReadsEachPathOnce(t *testing.T) {
 	t.Parallel()

@@ -4,7 +4,7 @@
 package subscription
 
 // The events a subscription owes are a watermark, not a queue: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:393-397 at effbe2151
+// packages/node/src/node/server/ServerSubscription.ts:393-397 at 2fc8945be
 // (#handleAddedEvents keeps #outstandingEventsMinNumber); #sendUpdate takes
 // that number (eventsMinNumber, ServerSubscription.ts:546-547) and the report
 // reads the occurrences from the log from there on (eventFilters,

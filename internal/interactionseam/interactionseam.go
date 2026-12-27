@@ -54,7 +54,7 @@ func (nodeKey) ModuleRequestKey() {}
 // sustains. Each may be nil.
 type SustainNode struct {
 	// BootstrapRead runs before an attempt until it succeeds — the hook of
-	// bootstrapWithRead (SustainedSubscription.ts:209-223 at effbe2151); an
+	// bootstrapWithRead (SustainedSubscription.ts:209-223 at 2fc8945be); an
 	// error fails the attempt. The request is refreshed after it.
 	BootstrapRead func(ctx context.Context) error
 	// Wakefulness returns the peer's ICD wakefulness, nil while the peer is

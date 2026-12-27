@@ -26,7 +26,7 @@ import (
 // packages/protocol/src/action/client/ClientInteraction.ts:120
 // (SUBSCRIPTION_PROCESSING_TIME = 10 s), :184 (DEFAULT_MIN_INTERVAL_FLOOR =
 // 1 s) and :192 (SUBSCRIPTION_MAX_INTERVAL_PUBLISHER_LIMIT = 60 min) at
-// effbe2151.
+// 2fc8945be.
 const (
 	SubscriptionProcessingTime            = 10 * time.Second
 	DefaultMinIntervalFloor               = time.Second
@@ -44,7 +44,7 @@ var (
 	ErrNoSubscriptions = errors.New("interaction: no subscription registry")
 	// ErrUncommissioned is a Subscribe on an unsecured session, whose peer has
 	// no address ([Provider.PeerAddress]) — refused by matter.js too
-	// (ClientInteraction.ts:1039-1042 at effbe2151).
+	// (ClientInteraction.ts:1039-1042 at 2fc8945be).
 	ErrUncommissioned = errors.New("interaction: a peer without an address takes no subscription")
 )
 
@@ -66,7 +66,7 @@ type SubscribeRequest struct {
 	// value. Only a subscription through a node honours it — matter.js
 	// ClientNodeInteraction's includeKnownVersions
 	// (packages/node/src/node/client/ClientNodeInteraction.ts:111-124 at
-	// effbe2151, :123-124), here controller/client's Node.Subscribe;
+	// 2fc8945be, :123-124), here controller/client's Node.Subscribe;
 	// [Interaction.Subscribe] keeps no versions and sends
 	// DataVersionFilters as given, as for a read ([ReadRequest]).
 	IncludeKnownVersions bool
@@ -94,7 +94,7 @@ type SubscribeRequest struct {
 	// the error logged; a sustained subscription logs it, warning once,
 	// and keeps running. Mirrors matter.js's subscribe, whose updated
 	// rejection fails the establishment (ClientSubscribeTest.ts:1276-1332
-	// at effbe2151), and SustainedSubscription.#deliver
+	// at 2fc8945be), and SustainedSubscription.#deliver
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-352).
 	//
 	// Every callback that tells the caller something — Updated,
@@ -142,7 +142,7 @@ type SustainOptions struct {
 	// whatever EventFilters this returns. Mirrors matter.js refreshRequest
 	// (packages/protocol/src/action/client/subscription/ClientSubscribe.ts:32-39,
 	// packages/protocol/src/action/client/subscription/SustainedSubscription.ts:205-208
-	// at effbe2151).
+	// at 2fc8945be).
 	RefreshRequest func(SubscribeRequest) SubscribeRequest
 	// ActiveChanged is called when the subscription gains or loses its
 	// underlying subscription (SustainedSubscription.ts:91-103).
@@ -154,7 +154,7 @@ type SustainOptions struct {
 	// with it, and after a restart subscribes with EventFilters for the
 	// events above it. Mirrors matter.js maxEventNumberChanged
 	// (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:354-364
-	// at effbe2151).
+	// at 2fc8945be).
 	MaxEventNumberChanged func(ctx context.Context, number datatype.EventNumber) error
 }
 
@@ -164,7 +164,7 @@ func Interval(d time.Duration) clientpeer.Setting[time.Duration] { return client
 // Subscribe subscribes on a fresh exchange. Mirrors matter.js
 // ClientInteraction.subscribe
 // (packages/protocol/src/action/client/ClientInteraction.ts:1021-1195 at
-// effbe2151):
+// 2fc8945be):
 //
 //   - a request without paths is refused, more paths than the provider's
 //     subscribePathsSupported only logged (ClientInteraction.ts:1024-1037);
@@ -205,7 +205,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 		return nil, fmt.Errorf("%w: a subscription needs an attribute or event path", ErrMalformedRequest)
 	}
 	// Mirrors matter.js packages/protocol/src/action/client/ClientInteraction.ts:1028-1032
-	// at effbe2151 (subscribe): the loop of a sustained subscription connects
+	// at 2fc8945be (subscribe): the loop of a sustained subscription connects
 	// again after a loss, which RequireExistingSession forbids.
 	if req.Sustain != nil && req.RequireExistingSession {
 		return nil, fmt.Errorf("%w: Sustain connects after each loss and excludes RequireExistingSession", ErrMalformedRequest)
@@ -222,7 +222,7 @@ func (c *Interaction) Subscribe(ctx context.Context, req SubscribeRequest) (sub 
 	}
 	// A closed interaction establishes nothing: a sustained subscription
 	// would otherwise retry for ever against it (ClientInteraction.ts:294-299
-	// at effbe2151 closes only what it established before).
+	// at 2fc8945be closes only what it established before).
 	c.closeMu.Lock()
 	closed := c.closed
 	c.closeMu.Unlock()
@@ -328,7 +328,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	// A failed establishment is abandoned, not dropped. For all we know the
 	// peer has the request, made a subscription of it and is about to report
 	// on it. Only an error it answered with, a peer out of reach or a closed
-	// session rules that out (ClientInteraction.ts:1103-1114 at effbe2151).
+	// session rules that out (ClientInteraction.ts:1103-1114 at 2fc8945be).
 	fail := func(err error) (*Subscription, error) {
 		awaitReport := !errors.Is(err, exchange.ErrTransient) && !errors.Is(err, exchange.ErrNetwork) &&
 			!errors.Is(err, exchange.ErrRetransmissionLimit) && !errors.Is(err, exchange.ErrSessionClosed) && !isStatusError(err)
@@ -370,7 +370,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 	sub := c.subs.newSubscription(peer, req, c.log)
 	sub.id, sub.maxInterval = resp.SubscriptionID, resp.MaxInterval
 	sub.maxPeerResponseTime = c.MaximumPeerResponseTime(SubscriptionProcessingTime, false)
-	// Mirrors matter.js ClientInteraction.ts:1088-1097, :1128 at effbe2151.
+	// Mirrors matter.js ClientInteraction.ts:1088-1097, :1128 at 2fc8945be.
 	sub.compactPriming = primesCompactly(req, allFiltersSent)
 	if err := c.register(sub, add); err != nil {
 		return nil, err
@@ -382,7 +382,7 @@ func (c *Interaction) subscribeOnce(ctx context.Context, sp tracing.Span, peer e
 
 // abandonSubscription ends an abandoned establishment on the peer —
 // InteractionMessenger.abandonSubscription (InteractionMessenger.ts:1171-1192
-// at effbe2151) under the interaction's closing: a report whose status is
+// at 2fc8945be) under the interaction's closing: a report whose status is
 // owed is answered INVALID_SUBSCRIPTION; otherwise, with awaitReport, the
 // next report is awaited and answered so. A failure is logged only.
 func (c *Interaction) abandonSubscription(m *messenger, awaitReport bool) {
@@ -428,7 +428,7 @@ func isStatusError(err error) bool {
 // or an EventFilter. Neither the size of a value counts nor whether a filter
 // is for a cluster of the paths. Mirrors matter.js primesCompactly
 // (packages/protocol/src/action/client/ClientInteraction.ts:82-99 at
-// effbe2151).
+// 2fc8945be).
 func primesCompactly(req SubscribeRequest, allFiltersSent bool) bool {
 	attributesCompact := true
 	for _, p := range req.Attributes {

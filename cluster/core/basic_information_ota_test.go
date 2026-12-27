@@ -55,7 +55,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 // listeners with the host's origin, each only when it differs, and
 // advances the version once; the values held report nothing and leave the
 // version. Mirrors matter.js ServerBehaviorBacking.ts:167-172 and
-// Datasource.ts:1672-1673, :1692-1697 at effbe2151.
+// Datasource.ts:1672-1673, :1692-1697 at 2fc8945be.
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{

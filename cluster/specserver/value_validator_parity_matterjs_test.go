@@ -18,7 +18,7 @@ import (
 
 // Parity with matter.js
 // packages/node/test/behavior/state/validation/ValueValidatorTest.ts at
-// effbe2151. matter.js validates a value against a session: a local one (the
+// 2fc8945be. matter.js validates a value against a session: a local one (the
 // device's own state, [specserver.Elements.CheckValue] / CheckSet here), a wire
 // one (a controller's write, [specserver.Elements.ValidateWrite]) and a client
 // peer one, which the Go client path does not validate at all. A refusal
@@ -31,7 +31,7 @@ import (
 // UNSUPPORTED_ATTRIBUTE.
 
 // bitConformanceCluster is state/validation/ValueValidatorTest.ts:228-254
-// at effbe2151, bitmapCluster: a map16 Modes whose bits state one
+// at 2fc8945be, bitmapCluster: a map16 Modes whose bits state one
 // conformance form each, those with a gate on the feature LT (Latching,
 // bit 0).
 func bitConformanceCluster(t *testing.T) *spec.Cluster {
@@ -60,7 +60,7 @@ func bitConformanceCluster(t *testing.T) *spec.Cluster {
 }
 
 // reservedBitmapCluster is state/validation/ValueValidatorTest.ts:101-107
-// at effbe2151: a map8 whose multiA occupies bits 0–2 and multiB bits 4–6;
+// at 2fc8945be: a map8 whose multiA occupies bits 0–2 and multiB bits 4–6;
 // bits 3 and 7 are reserved.
 var reservedBitmapCluster = &spec.Cluster{
 	ID: 0xFFF1_FC04, Name: "Reserved", Revision: 1,
@@ -282,12 +282,12 @@ func TestValueValidatorParityMatterJS(t *testing.T) {
 		_, err := ints.ValidateWrite(0, "nope", nil)
 		wantConstraint(t, err)
 	})
-	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:622-624 at effbe2151
+	t.Run("still rejects an integer outside its wire type on a client peer write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:622-624 at 2fc8945be
 		t.Parallel()
 		_, err := ints.ValidateWrite(0, uint64(0x1ff), nil)
 		wantConstraint(t, err)
 	})
-	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:627-629 at effbe2151
+	t.Run("rejects a schema-constraint violation on a server write", func(t *testing.T) { // state/validation/ValueValidatorTest.ts:627-629 at 2fc8945be
 		t.Parallel()
 		_, err := ints.ValidateWrite(1, uint64(20), nil)
 		wantConstraint(t, err, `"0 to 10"`)

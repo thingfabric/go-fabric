@@ -45,7 +45,7 @@ type ServeOptions struct {
 	// [StatusLengthTooLarge] before the SendAccept, and a transfer without
 	// one ends with that status before a byte past it reaches the sink
 	// (BdxSessionConfiguration.ts:96-101, bdx-session-initiator.ts:276-287,
-	// InboundFlow.ts:111-116, at effbe2151).
+	// InboundFlow.ts:111-116, at 2fc8945be).
 	MaxTransferSize uint64
 	// createSink, set by [Responder.HandleExchange] in place of Sink,
 	// creates the sink once the SendInit's length passed MaxTransferSize,
@@ -83,7 +83,7 @@ type ServeOptions struct {
 // with the StatusReport of the reason before the file is opened.
 //
 // Mirrors matter.js BdxSession.fromMessage → processTransfer
-// (BdxSession.ts:61-74, :154-216 at effbe2151) with bdxSessionInitiator's
+// (BdxSession.ts:61-74, :154-216 at 2fc8945be) with bdxSessionInitiator's
 // two responder branches (bdx-session-initiator.ts:55-116,
 // determineAcceptParameters :187-223, collectAcceptParameters :257-298).
 func Serve(ctx context.Context, m *Messenger, opts ServeOptions) (Result, error) {
@@ -219,7 +219,7 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 	// collectAcceptParameters (bdx-session-initiator.ts:257-298), then OutboundFlow.initTransfer
 	// (OutboundFlow.ts:30-65): the blob from the offset, cut to the
 	// negotiated length or to what lies past the offset (:37, at
-	// effbe2151).
+	// 2fc8945be).
 	f.blockSize = capBlockSizeToTransport(f.m, int(blockSize))
 	dataLength := size - startOffset
 	f.total = &dataLength
@@ -235,7 +235,7 @@ func negotiateSender(ctx context.Context, f *outboundFlow, modes []DriverMode, o
 }
 
 // serveReceiver is the receiver-and-responder branch
-// (bdx-session-initiator.ts:112-116 at effbe2151): a SendAccept, which
+// (bdx-session-initiator.ts:112-116 at 2fc8945be): a SendAccept, which
 // carries no length, then the inbound flow.
 func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts ServeOptions) (Result, error) {
 	if opts.Sink == nil && opts.createSink == nil {
@@ -257,7 +257,7 @@ func serveReceiver(ctx context.Context, m *Messenger, modes []DriverMode, opts S
 		opts.Negotiated(context.WithoutCancel(ctx), res)
 	}
 	f.hooks = newFlowHooks(ctx, opts.Progress, opts.Finished, opts.Cancelled)
-	// The receiver drives in the mode the sender does not (bdx-session-initiator.ts:295 at effbe2151).
+	// The receiver drives in the mode the sender does not (bdx-session-initiator.ts:295 at 2fc8945be).
 	if err := f.process(ctx, res.Mode == ReceiverDrive); err != nil {
 		res.Transferred = f.transferred
 		return res, f.fail(ctx, err)

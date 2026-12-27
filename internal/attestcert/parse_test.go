@@ -13,6 +13,7 @@ import (
 	"encoding/asn1"
 	"errors"
 	"math/big"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -201,5 +202,35 @@ func TestParseSizeAndAlgorithm(t *testing.T) {
 	}
 	if _, err := attestcert.Parse(signer, attestcert.KindPAA, true); !errors.Is(err, attestcert.ErrMLDSADisabled) {
 		t.Errorf("ML-DSA: %v", err)
+	}
+}
+
+// TestCheckValidityForm: the validity is found with and without a version
+// before it, and a certificate that holds none, or a time in another form, is
+// refused.
+func TestCheckValidityForm(t *testing.T) {
+	t.Parallel()
+	utc := func(text string) []byte { return der.EncodeContent(der.TagUTCTime, []byte(text)) }
+	seq := func(parts ...[]byte) []byte { return der.EncodeContent(0x30, slices.Concat(parts...)) }
+	serial := []byte{0x02, 0x01, 0x01}
+	version := []byte{0xa0, 0x03, 0x02, 0x01, 0x02}
+	good := seq(utc("250101000000Z"), utc("350101000000Z"))
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+		ok   bool
+	}{
+		{"with a version", seq(seq(version, serial, seq(), seq(), good)), true},
+		{"without a version", seq(seq(serial, seq(), seq(), good)), true},
+		{"notBefore without seconds", seq(seq(serial, seq(), seq(), seq(utc("2501010000Z"), utc("350101000000Z")))), false},
+		{"notAfter with a zone offset", seq(seq(serial, seq(), seq(), seq(utc("250101000000Z"), utc("350101000000+0100")))), false},
+		{"a validity of one time", seq(seq(serial, seq(), seq(), seq(utc("250101000000Z")))), false},
+		{"no validity", seq(seq(serial, seq(), seq())), false},
+		{"no TBSCertificate", seq(), false},
+		{"no DER", []byte{0x30}, false},
+	} {
+		if err := attestcert.CheckValidityForm(tc.raw); (err == nil) != tc.ok {
+			t.Errorf("%s: %v, want accepted %v", tc.name, err, tc.ok)
+		}
 	}
 }

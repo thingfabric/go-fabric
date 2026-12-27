@@ -4,9 +4,9 @@
 package exchange
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// at effbe2151, the sessionsRegisteredSince rows (:1219-1240) of describe
+// at 2fc8945be, the sessionsRegisteredSince rows (:1219-1240) of describe
 // "peer loss by registration order": the sessions RebootResubscribeArmer
-// counts as the peer's return (RebootResubscribeArmer.ts:149).
+// counts as the peer's return (RebootResubscribeArmer.ts:159).
 
 import (
 	"errors"

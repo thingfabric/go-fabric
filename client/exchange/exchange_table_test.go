@@ -18,7 +18,7 @@ import (
 // same id each keep their own; a peer's next message reaches its exchange,
 // not a new handler. Mirrors matter.js ExchangeManager.ts:102 (#exchanges,
 // a map per session) and :400 (the lookup by session and index) at
-// effbe2151.
+// 2fc8945be.
 func TestExchangesAreKeyedBySession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -52,7 +52,7 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 // TestInitiateSkipsAnIDInUseOnTheSession: while an exchange the manager
 // opened on a session is open, the next one there gets another id; one on
 // another session may have the same. Mirrors matter.js ExchangeManager.ts:188-197
-// (#freeExchangeIdFor) at effbe2151.
+// (#freeExchangeIdFor) at 2fc8945be.
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()
 	m, _, _ := newTestManager(t, Config{})

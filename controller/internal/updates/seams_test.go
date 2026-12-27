@@ -19,14 +19,14 @@ import (
 // testDeps is a test's [deps]: each set function replaces one operation,
 // every other one is the manager's live dependency. node stands in for the
 // registry's view of a peer, as OtaTest's peers are the controller's
-// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at effbe2151):
+// ClientNodes (SoftwareUpdateManager.ts:599-612, :1574-1588 at 2fc8945be):
 // false is no node with the address. presenceOf, when set, answers
 // presence ahead of node. bdxSession and disableTransfer
 // stand in for the BDX responder, as OtaTest replaces
 // BdxProtocol.sessionFor and disablePeerForScope (OtaTest.ts:5716-5726 at
-// effbe2151); announce for the AnnounceOTAProvider invoke, as its
+// 2fc8945be); announce for the AnnounceOTAProvider invoke, as its
 // interceptAnnouncements replaces announceOtaProvider (OtaTest.ts:3711-3730
-// at effbe2151).
+// at 2fc8945be).
 type testDeps struct {
 	live deps
 

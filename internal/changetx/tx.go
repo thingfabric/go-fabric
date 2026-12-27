@@ -10,7 +10,7 @@
 // DataVersion once per Change, advances it once for the set. It mirrors
 // a matter.js transaction: one Endpoint.set is one act, one transaction,
 // one commit, one version advance per behavior
-// (packages/node/src/endpoint/Endpoint.ts:260-299 at effbe2151).
+// (packages/node/src/endpoint/Endpoint.ts:260-299 at 2fc8945be).
 //
 // The collector is explicit, not ambient: only what a setter tells the
 // [Tx] it was handed is collected. A notification the server makes

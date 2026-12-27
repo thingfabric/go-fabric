@@ -14,7 +14,7 @@ import "math"
 // (Matter §2.3.4.1), from absolute zero, −273.15 °C, to 327.66 °C.
 // −32768, the null of a nullable int16, lies below it.
 // Mirrors matter.js packages/model/src/standard/elements/
-// temperature-measurement.element.ts:19-22 at effbe2151 and
+// temperature-measurement.element.ts:19-22 at 2fc8945be and
 // connectedhomeip src/app/clusters/temperature-measurement-server/
 // TemperatureMeasurementCluster.cpp:26, TemperatureMeasurementCluster.cpp:28 at 043d5633
 // (kMinMeasuredValueRange, kMaxMeasuredValueRange).

@@ -24,8 +24,8 @@ import (
 // the store's one row per peer with its session parameters and CATs, and a
 // row the responder wrote (no session parameters) is the client's record
 // too — matter.js keeps one record per peer for both roles
-// (SessionManager.ts:263, :988-1000; CaseClient.ts:128, :379;
-// CaseServer.ts:117, :226, :367 at effbe2151).
+// (SessionManager.ts:271, :996-1008; CaseClient.ts:128, :379;
+// CaseServer.ts:117, :226, :367 at 2fc8945be).
 func TestStoreResumptionOneRecordForBothRoles(t *testing.T) {
 	t.Parallel()
 	st := memstore.New()

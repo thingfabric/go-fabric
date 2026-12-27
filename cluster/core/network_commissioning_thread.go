@@ -36,7 +36,7 @@ import (
 // manages. Both clusters then reflect one network, as the border router's
 // device type demands of an endpoint that is a secondary network
 // interface too (matter.js
-// packages/node/src/devices/thread-border-router.ts:34-39 at effbe2151;
+// packages/node/src/devices/thread-border-router.ts:34-39 at 2fc8945be;
 // ADR 0027 decision 3). MaxNetworks is 1.
 //
 // The commands, their checks and statuses and the fail-safe are the core's,

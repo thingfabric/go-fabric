@@ -62,7 +62,7 @@ func (b *Bridge) authorizedEventReports(ctx context.Context, dispatcher im.Dispa
 // that carries events: the events, and in the same message the attribute
 // changes that are due with them, which takePaths hands over once the
 // report is going out. Called through the manager's engine tick. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:543-560 at effbe2151
+// packages/node/src/node/server/ServerSubscription.ts:543-560 at 2fc8945be
 // (#sendUpdate takes the attribute filter and the events' minimum number
 // together) and :898-925, :964-974 (#iterateDataUpdate yields the
 // attributes, then the events, into one DataReport).
@@ -110,7 +110,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// attribute path does: one rule, both references'. matter.js sends the
 	// DataReport empty here
 	// (packages/node/src/node/server/ServerSubscription.ts:959-974 at
-	// effbe2151, `suppressEmptyReport: onlyWithData`, false for the pass a
+	// 2fc8945be, `suppressEmptyReport: onlyWithData`, false for the pass a
 	// change or the send interval starts, :197-199; the messenger omits it
 	// only with that flag set, InteractionMessenger.ts:808-810), and so
 	// does connectedhomeip for a dirtied subscription whose pass encodes
@@ -129,7 +129,7 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 	// SubscribeResponse landed, and a report sent there with
 	// Initiator=false is an unsolicited message on an unknown exchange —
 	// matter.js answers it with a standalone ack and drops it
-	// (ExchangeManager.ts:490-500 at effbe2151), which the MRP layer here
+	// (ExchangeManager.ts:490-500 at 2fc8945be), which the MRP layer here
 	// would then mistake for delivery. Ongoing server reports are always
 	// fresh server-initiated exchanges (ServerSubscription.ts:938).
 	freshExch, sent := b.deliverOngoingReport(ctx, sub, send, report, &owedReport{paths: paths, generated: generated, eventsFrom: events[0].Number, hasEvents: true}, "event_report")
@@ -206,8 +206,7 @@ func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber
 		Payload:  data,
 	}
 	if e, ok := data.(contract.FabricEvent); ok && !nilPointer(data) {
-		rec.Fabric = e.EventFabric()
-		rec.HasFabric = rec.Fabric != datatype.NoFabric
+		rec.Fabric, rec.HasFabric = e.EventFabric(), true
 	}
 	// Append and fan-out as one step: subscriptions see numbers in
 	// ascending order, so a report never skips an event that lost the
@@ -313,7 +312,7 @@ func readResultAuthorizer(ctx context.Context, dispatcher im.Dispatcher) func(im
 	}
 	if !subject.IsPeer() || !im.HasAccessingFabric(subject.Fabric) {
 		// No subject, or no accessing fabric and not PASE: no subject the ACL could grant
-		// anything to (matter.js FabricAccessControl.ts:190 at effbe2151
+		// anything to (matter.js FabricAccessControl.ts:190 at 2fc8945be
 		// keys the implicit grant on the PASE auth mode only —
 		// isCommissioning is set only in its PASE branch, :320-323). An index the bridge
 		// could not resolve (endpoint.FabricIndexUnresolvable) is no accessing fabric
@@ -359,7 +358,7 @@ func withReadAuthority(ctx context.Context, dispatcher im.Dispatcher) context.Co
 // endpoint's measurement-projected server changes to a value: matter.js
 // emits the event with each measurement its server's setMeasurement sets
 // (packages/node/src/behaviors/electrical-energy-measurement/
-// ElectricalEnergyMeasurementServer.ts:44-62 at effbe2151), connectedhomeip
+// ElectricalEnergyMeasurementServer.ts:44-62 at 2fc8945be), connectedhomeip
 // when a snapshot changes the attribute to a value that is not null
 // (src/app/clusters/electrical-energy-measurement-server/
 // ElectricalEnergyMeasurementCluster.cpp:442-469 at 043d5633). The

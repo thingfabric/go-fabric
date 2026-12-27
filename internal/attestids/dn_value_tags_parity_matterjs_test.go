@@ -12,7 +12,7 @@ import (
 // content bytes as text, whatever its DER string tag — matter.js
 // parseSubjectOrIssuer, `Bytes.toString(Bytes.of(valueNode._bytes))` with
 // no look at the tag (packages/protocol/src/certificate/kinds/Certificate.ts:321-326
-// at effbe2151). So "FFF1" in UTF8String, PrintableString, IA5String,
+// at 2fc8945be). So "FFF1" in UTF8String, PrintableString, IA5String,
 // T61String, NumericString or OCTET STRING is 0xFFF1, and in BMPString
 // (UTF-16) or UniversalString (UTF-32) it is malformed.
 func TestParityMatterJS_DNValueTags(t *testing.T) {

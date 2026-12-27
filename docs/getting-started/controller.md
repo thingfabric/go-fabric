@@ -28,7 +28,7 @@ the reference controller's `openStack` builds them:
 
 `Controller.Close` tears the stack down in reverse; the database stays
 the host's. Once `Close` has begun, the controller's methods answer
-closed: `Pair`, `PairDiscovered`, `Discover`, `VendorInfo` and `SetGroupKey` return an
+closed: `Pair`, `PairDiscovered`, `Discover` and `VendorInfo` return an
 error wrapping `ErrConfiguration`, the accessors (`Registry`, `Nodes`,
 `Peers`, `Commissioner`, …) their zero result; `Fabric`, `Clock`, `TCP`,
 `Addr` and `TCPAddr` keep their values, and a second `Close` waits for
@@ -41,13 +41,15 @@ the first. `Config` takes:
 - `Attestation` (required): the PAA trust store. There is no default, so
   a controller never trusts the test PAAs by accident.
   `attestation.TestStore()` is for development devices;
-  `controller.ProductionTrust()` is the production set of the DCL snapshot
+  `controller.ProductionTrust(opts)` is the production set of the DCL snapshot
   embedded in the module, without the test roots and without a network;
-  `controller.Trust(mode)` builds the store of any `attestation.TrustMode`
+  `controller.Trust(mode, opts)` builds the store of any `attestation.TrustMode`
   in one call (`Development` adds the CSA test PAAs to the snapshot) and
   returns an error for the zero value or an unknown mode, so a mode left
-  unset never becomes a store; `attestation.None` gives
-  `attestation.Unchecked()`, the named store that checks no chain. A host
+  unset never becomes a store; `attestation.None` gives a store that
+  checks no chain, as `attestation.Unchecked()` does. The store is a
+  `controller.TrustStore`, to which the host adds
+  [revocations and roots of its own](#a-hosts-own-revocations-and-roots). A host
   with a trust flag hands `attestation.ParseTrustMode`'s result to it;
   a controller that also asks the online ledger layers a
   `dcl.CertificateStore` over it with `attestation.Trust`.
@@ -527,13 +529,72 @@ The commissioner checks the device's attestation against a trust store:
   test PAAs and accepts test certificates, which trusts the Matter test
   CD signer. It accepts the test devices that the reference bridge and
   chip-tool present.
-- **A nil store** checks without one, as matter.js does without its DCL
-  service.
+- **`controller.Trust(mode, opts)`** holds the roots of the snapshot embedded in
+  the module and takes what the host adds (below).
+- **`attestation.Unchecked()`** checks no chain, as matter.js does without
+  its DCL service. A nil store is refused.
 - **`dcl.OpenCertificateStore`** is the opt-in trust store from the CSA
   Distributed Compliance Ledger. Nothing in `controller/dcl` reaches the
   network unless you construct a `dcl.Client` (package `dcl`) and hand it over. The ledger
   then learns the key identifiers of the PAAs, PAIs and CD signers of the
   devices you attest; no device identity, passcode or fabric key is sent.
+  `CertificateOptions.Store` keeps its certificates between runs,
+  `CertificateOptions.CRLStore` the revocation lists it accepted (in a
+  directory with `dcl.DirectoryCRLStore`, or a store of your own behind
+  `dcl.CRLStore`). With the lists kept, a revocation survives a restart while
+  its list cannot be downloaded or an older one is served. A `Client` without
+  a `CRLStore` is refused with `controller/dcl.ErrCRLStoreRequired`; a host that keeps
+  nothing between runs passes a `dcl.MemoryCRLStore` and has this for the life
+  of the process only.
+
+### A host's own revocations and roots
+
+A host that knows more than the snapshot adds it to the
+`controller.TrustStore` that `controller.Trust` returned. That works before
+the controller is built and while it runs; the next pairing sees it.
+
+```go
+trust, err := controller.Trust(attestation.Production, controller.TrustOptions{Logger: logger})
+// …
+report, err := trust.InstallRevocationSet(data) // the script's JSON
+outcome, err := trust.AddPAA(ctx, der, false)   // false: a root for tests
+// …
+c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
+```
+
+- **`InstallRevocationSet`** takes the JSON that connectedhomeip's
+  `credentials/generate_revocation_set.py` writes. A device whose DAC or PAI
+  the set lists is refused (`attestation.CertificateRevoked`), with or without
+  the online ledger. A set can only add revocations. One that does not read is
+  an error that wraps `attestation.ErrInvalidRevocationSet` and names the entry,
+  and none of it is installed. The report counts the entries, their serial
+  numbers and how many of those were new.
+- **`AddPAA`** takes one Product Attestation Authority certificate in DER. The
+  last argument says what the host vouches for and has no default. `false` is a
+  root for tests: trusted in `Development`, the error finding
+  `TrustedAsTestCertificate` in `Production`, which a policy that rejects
+  refuses. `true` is a root of production: every device it attests is genuine
+  to this controller in both modes. Pass `true` only for an authority whose
+  devices you would accept without the CSA's ledger. Each such root is logged
+  as the warning `attestation.paa.production` on `TrustOptions.Logger`
+  (`slog.Default()` when nil), which names
+  a CSA test PAA as one: its private key is public. A certificate with the key
+  identifier of a root the store has and another key is refused with
+  `attestation.ErrPAAKeyMismatch`; when the store's own root does not parse, the
+  error says that instead.
+
+| Outcome of `AddPAA` | Meaning |
+| --- | --- |
+| `attestation.PAAAdded` | the store did not know the root |
+| `attestation.PAAUpgraded` | a test root, the host's or one of the CSA test PAAs, is one of production now |
+| `attestation.PAAKnown` | nothing changed: the store, its snapshot or the online ledger has the root, which keeps its certificate and its mark |
+
+Neither changes whether the store accepts test certificates; the mode decides
+that. Both live in memory, so the host adds them again at each start and
+keeps its files: removing a file removes the trust at the next start. In
+`attestation.None` both are refused with `attestation.ErrUnchecked`, as nothing
+would be checked against them. Certification Declaration signers cannot be
+added here.
 
 The snapshot also names the vendors offline: `snapshot.Vendors()` and
 `snapshot.Vendor(id)` are the ledger's vendor records it was built with, as
@@ -605,7 +666,7 @@ A rejection matches `commissioner.ErrAttestationRejected` through
 `errors.Is`, besides `commissioner.ErrCommissioning`, so a host tells a
 refused device from a network failure.
 
-*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `internal/attestcert/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
+*Source: `controller/attestation/doc.go` (package doc), `controller/attestation/store.go` (`TestStore`), `controller/attestation/truststore.go` (`TrustStore`), `controller/open.go` (`Trust`), `internal/attestcert/profile.go`, `controller/attestation/cdsigners.go`, `controller/attestation/validate.go`, `controller/attestation/policy.go` (`Policy`), `controller/commissioner/commissioner.go` (`Context.Attestation`), `controller/dcl/doc.go` (package doc), `examples/reference-controller/cli/stack.go` (`openSnapshot`, `openTrust`, `attestationPolicy`).*
 
 ## The registry and the device view
 
@@ -774,7 +835,24 @@ that does not fit is `client.ErrJSONValue`. Every cluster of the Matter
 1.6.1 model has a definition, AccessControl, OperationalCredentials and
 GroupKeyManagement included (their servers are hand-written; their
 packages carry the definition and the typed state only), so an ACL entry
-or a fabric list reads and writes typed. The JSON is written as
+or a fabric list reads and writes typed. A cluster outside the model is
+untyped until the program registers a definition: its own, a
+`*spec.Cluster` under a vendor-prefixed id, or one the module ships under
+`cluster/custom`. That is one call before `controller.New`:
+
+```go
+import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
+
+spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
+```
+
+Importing the package registers nothing, since the registry is the
+process's: a server of that id in the same program is decoded by the
+definition too, and a second definition of one id panics. A program that
+generates types for its own clients reads the shipped definitions from
+`parity.CustomJSON()`, in the form of `parity.SchemaJSON()`'s clusters.
+
+The JSON is written as
 JavaScript's `JSON.stringify` writes it: `<`, `>` and `&` are not escaped,
 and there is no trailing newline.
 
@@ -1297,11 +1375,48 @@ describes each.
 
 *Source: `controller/controller.go`, `controller/code.go`, `controller/client/window.go`, `controller/client/interact.go`, `controller/client/label.go`, `controller/commissioner/fabric.go`, `client/interaction/invoke_batch.go`, `controller/facade_test.go`, `controller/links.go`, `controller/diagnostics.go`, `controller/metrics.go`.*
 
+### Groups
+
+The controller sends group messages under its own identity, the fabric's root
+node id. `Controller.Groups()` holds what it needs for that, per group:
+
+```go
+g := c.Groups()
+err := g.Set(ctx, controller.Group{
+	ID:            0x0101,
+	KeySet:        controller.GroupKeySet{GroupKeySetID: 5, EpochKey0: key, EpochStart0: start},
+	AddressPolicy: controller.GroupAddressIANA, // the zero value is the group's own address
+})
+// …
+err = g.Invoke(ctx, 0x0101, onoff.ToggleRequest{}, controller.GroupRequestOptions{})
+```
+
+- `Set` keeps the key set and the address policy in the controller's database,
+  in place of what the group had, and the next request uses both. It writes
+  nothing to a node: the caller writes the same key set to the members and joins
+  them to the group (GroupKeyManagement with Groups, or Groupcast).
+- `AddressPolicy` has to be the members': `GroupAddressIANA` (FF05::FA) for
+  those that joined through Groupcast with the IanaAddr policy,
+  `GroupAddressPerGroup` for all others. With the other one the message leaves
+  and nobody receives it, and no error says so.
+- `Remove` forgets a group, and its key set unless another group names it;
+  `List` is what the controller holds, keys included.
+- `Invoke` and `Write` send once. No member answers a group message, so a nil
+  error means that it left. `ErrGroupNoKey`, `ErrGroupKeyNotStarted`,
+  `ErrGroupInvalidOperation` and `ErrGroupNoInterface` say why it did not.
+- A request, and `List`, made while `Set` or `Remove` runs waits for it, and a
+  change waits for the requests in flight; each wait ends with the caller's
+  context. A change that has begun is finished, but the database has 10 seconds
+  for it and 10 for the clean-up after it. `Set` may
+  be called again after an error.
+- `Groups()` is never nil. Once the controller's `Close` has begun, its methods
+  answer `controller.ErrClosed`.
+
+*Source: `controller/groups.go`, `controller/groupgate.go`, `controller/groups_test.go`, `controller/groups_wait_test.go`, `controller/groups_closed_test.go`.*
+
 ## What is not here yet
 
 BLE on macOS and Windows (ADR 0024 decision 6) is outside the current
-stages. Group messages and OTA images come from the controller's own
-identity (`Controller.Groups`, `Controller.SetGroupKey`, `Config.OTA`); the
-reference controller's `group` and `ota` commands use them.
+stages.
 
 *Source: `controller/ota.go`, `controller/tcp.go`, `controller/advertise.go`, `controller/softwareupdate`, `controller/ota_provider.go`, `controller/groups.go`, `controller/serve.go`, `client/peer/network.go`, `controller/client/complete.go`, `examples/reference-controller/README.md` (The controller's own identity).*

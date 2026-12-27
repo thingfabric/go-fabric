@@ -13,7 +13,7 @@ import (
 // TestPathLimitsParity: a commissioned peer's requests are measured against
 // the CapabilityMinima of its BasicInformation, as matter.js's peer limits are
 // (packages/protocol/src/peer/Peer.ts:239-249,
-// packages/protocol/src/peer/PeerExchangeProvider.ts:35-41 at effbe2151).
+// packages/protocol/src/peer/PeerExchangeProvider.ts:35-41 at 2fc8945be).
 func TestPathLimitsParity(t *testing.T) {
 	t.Parallel()
 	cp := newClientPair(t, clientPairOptions{configure: func(c *node.Config) {

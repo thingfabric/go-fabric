@@ -134,7 +134,7 @@ type failSafeArm struct {
 	// the command carries one (matter.js re-arms a new PASE session's
 	// fail-safe with the current value,
 	// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:66
-	// at effbe2151).
+	// at 2fc8945be).
 	breadcrumb *uint64
 }
 
@@ -313,14 +313,14 @@ func (g *GeneralCommissioning) disarmFailSafe(ctx context.Context, a failSafeArm
 // for the PASE commissioner, so the command of a CASE session is refused
 // (matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:82-88
-// at effbe2151; connectedhomeip
+// at 2fc8945be; connectedhomeip
 // src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:424-425
 // at 043d5633). A PASE session stays one after AddNOC put it on a fabric.
 //
 // An armed fail-safe belongs to the fabric it is armed for: another one can
 // neither extend it nor end it, which would undo a commissioning it has no
 // part in (matter.js packages/protocol/src/common/FailsafeTimer.ts:53-57 at
-// effbe2151).
+// 2fc8945be).
 func (g *GeneralCommissioning) judgeArmLocked(a failSafeArm) *failSafeRefusal {
 	w := g.failSafe.window
 	switch {
@@ -431,7 +431,7 @@ const (
 // (connectedhomeip
 // src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:141-146
 // at 043d5633; matter.js packages/protocol/src/common/FailsafeContext.ts:318
-// at effbe2151). The DataVersion advances when that or the terms moved, as
+// at 2fc8945be). The DataVersion advances when that or the terms moved, as
 // matter.js's does; connectedhomeip advances it when the Breadcrumb moved
 // (GeneralCommissioningCluster.cpp:377-382, the test
 // GeneralCommissioningCluster.cpp:379).

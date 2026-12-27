@@ -3,7 +3,7 @@
 
 package handshake
 
-// Parity of the CASE responder's rules with matter.js at effbe2151
+// Parity of the CASE responder's rules with matter.js at 2fc8945be
 // (packages/protocol/src/session/case/CaseServer.ts and the status codes of
 // packages/types/src/protocol/definitions/). The expected values are read
 // off the cited TypeScript, not computed by the code under test.

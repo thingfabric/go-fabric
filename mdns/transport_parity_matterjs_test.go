@@ -50,7 +50,7 @@ func (h logRecorder) at(level slog.Level) []string {
 }
 
 // TestMdnsServerTransportNotices ports the remaining cases of matter.js
-// packages/protocol/test/mdns/MdnsServerTransportTest.ts at effbe2151 by
+// packages/protocol/test/mdns/MdnsServerTransportTest.ts at 2fc8945be by
 // meaning, on the fake wire: the once-per-outage notice of a missed
 // multicast — Info here, matter.js's logger.notice — the deferred answer of
 // the one-second rule, the per-datagram reach of a split message, a send
@@ -270,7 +270,7 @@ func TestMdnsServerTransportNotices(t *testing.T) {
 	t.Run("publishes an address the interface gained after its details were read", func(t *testing.T) {
 		t.Parallel()
 		r, w, clk := newWiredResponder(map[int][]string{1: {"192.168.200.1"}})
-		if err := r.Publish(context.Background(), operationalFixture(port1)); err != nil {
+		if err := r.Publish(context.Background(), operationalFixture(port1), EventStartup); err != nil {
 			t.Fatal(err)
 		}
 		w.take()

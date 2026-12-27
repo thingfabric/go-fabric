@@ -5,6 +5,7 @@ package core
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -254,7 +255,7 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpenForTest(fn func() boo
 // an operation of the control moves it.
 func FixedFailSafe(fabric datatype.FabricIndex, armed bool) *FailSafeControl {
 	role := NewTestFailSafe()
-	if _, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: role, Clock: clocktest.New(time.Unix(0, 0))}); err != nil {
+	if _, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: role, Clock: clocktest.New(time.Unix(0, 0))}); err != nil {
 		panic(err)
 	}
 	c := role.Control()
@@ -352,3 +353,16 @@ func NewAdministratorCommissioningForTest(cfg AdministratorCommissioningConfig) 
 // new fail-safe context removed that fabric or could not settle its row,
 // which the Interaction Model answers as FAILURE.
 var ErrGencommArmFabricUnsettled = errGencommArmFabricUnsettled
+
+// NewTestBasicInformation is the BasicInformation server a
+// GeneralCommissioning server needs, with Location "XX" and no store.
+func NewTestBasicInformation() *BasicInformation {
+	b, err := NewBasicInformation(BasicInformationConfig{
+		VendorName: "test", VendorID: 0xFFF1, ProductName: "test", ProductID: 0x8000, UniqueID: "test",
+		Logger: slog.New(slog.DiscardHandler),
+	})
+	if err != nil {
+		panic(err)
+	}
+	return b
+}

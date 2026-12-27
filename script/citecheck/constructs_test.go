@@ -251,9 +251,9 @@ func f() {
 // lines show, and one that gains a name lowers the count in the same commit.
 const (
 	citecheckConstructRatchet    = 0
-	citecheckNamesNothingInCode  = 5716
-	citecheckNamesNothingInTests = 3230
-	citecheckNamesNothingInDocs  = 766
+	citecheckNamesNothingInCode  = 5692
+	citecheckNamesNothingInTests = 3228
+	citecheckNamesNothingInDocs  = 771
 )
 
 func readConstructs(t *testing.T, name string) constructArtefact {

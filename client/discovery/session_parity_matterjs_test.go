@@ -3,7 +3,7 @@
 
 package discovery_test
 
-// Ports of matter.js at effbe2151, by meaning, of
+// Ports of matter.js at 2fc8945be, by meaning, of
 // packages/node/test/behavior/system/controller/discovery/:
 // DiscoveryCancelTest.ts, DiscoveryErrorTest.ts, DiscoveryTransportsTest.ts,
 // ParallelPaseRaceTest.ts and ContinuousDiscoveryTest.ts, on the helpers of
@@ -39,7 +39,7 @@ import (
 )
 
 // fixedTransport is FixedScanner wrapped in FailingScanner
-// (discovery-helpers.ts:32-101).
+// (discovery-helpers.ts:41-110).
 type fixedTransport struct {
 	kind        discovery.TransportKind
 	devices     []discovery.Device
@@ -108,7 +108,7 @@ type testRace struct {
 	session             *discovery.Session[discovery.Candidate]
 }
 
-// race is TestDiscovery (discovery-helpers.ts:121-160): the winner's result is its candidate.
+// race is TestDiscovery (discovery-helpers.ts:130-169): the winner's result is its candidate.
 func race(ctx context.Context, clk *clocktest.Fake, opts discovery.SessionOptions, attempt func(ctx context.Context, win func() bool, index int) error, transports ...discovery.Transport) *testRace {
 	r := &testRace{}
 	opts.Clock = clk
@@ -965,7 +965,7 @@ func TestContinuousDiscoveryParity(t *testing.T) {
 	})
 }
 
-// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:28-71 at effbe2151)
+// TestPASERaceParity: PaseDiscovery (PaseDiscovery.ts:33-76 at 2fc8945be)
 // — the race's winner is the attempt's result, and a race without a
 // device reports ErrDeviceNotDiscovered, a kind of ErrDiscovery
 // (DeviceNotDiscoveredError, DiscoveryError.ts:13-18).
@@ -992,7 +992,7 @@ func TestPASERaceParity(t *testing.T) {
 }
 
 // TestSessionDescriptions: a session names what it looks for as matter.js's
-// Discovery.toString does (Discovery.ts:123-160), and Wait gives up with
+// Discovery.toString does (Discovery.ts:128-165), and Wait gives up with
 // its own context while the discovery runs on.
 func TestSessionDescriptions(t *testing.T) {
 	t.Parallel()

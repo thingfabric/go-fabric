@@ -121,13 +121,13 @@ func TestMeasurementServerOffTheBridgedEndpoints(t *testing.T) {
 				reading.set(20)
 				got, err := fabrictest.ReadWith(ctx, p, client.ReadRequest{
 					Attributes:         []client.AttributePath{path},
-					DataVersionFilters: []client.DataVersionFilter{{Endpoint: at.ep, Cluster: srv.cluster, DataVersion: before.DataVersion}},
+					DataVersionFilters: []client.DataVersionFilter{{Endpoint: at.ep, Cluster: srv.cluster, DataVersion: *before.DataVersion}},
 				})
 				if err != nil {
 					t.Fatalf("read with the version before the change: %v", err)
 				}
-				if len(got.Attributes) != 1 || got.Attributes[0].DataVersion == before.DataVersion {
-					t.Errorf("read with version %d after the change: %+v; want the new value under another version", before.DataVersion, got.Attributes)
+				if len(got.Attributes) != 1 || *got.Attributes[0].DataVersion == *before.DataVersion {
+					t.Errorf("read with version %d after the change: %+v; want the new value under another version", *before.DataVersion, got.Attributes)
 				}
 				// The report waits for the subscription's floor and, for a
 				// quieter attribute, its throttle, on the site's clock.

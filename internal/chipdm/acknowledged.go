@@ -252,8 +252,9 @@ var Acknowledged = []Acknowledgement{
 			"in its source",
 		localOverride + "semtag.ts",
 		"Behaviour depends on it where a host enables the Descriptor TagList (cluster/core/descriptor.go " +
-			"EnableTagList, AddTags; off by default): neither refuses a tag with a manufacturer code and no label, which " +
-			"CHIP's data model makes non-conformant. Finding recorded; known upstream TODO.",
+			"EnableTagList, AddTags; off by default): both refuse a tag with a manufacturer code and no label, as " +
+			"CHIP's data model and TC-DESC-2.1 ask (notes/parity/by_design.md, BD-Spec-Descriptor-ManufacturerTagLabel); " +
+			"the snapshot keeps matter.js's value. Known upstream TODO.",
 	},
 
 	// --- (iv) the harness excuses it -----------------------------------------

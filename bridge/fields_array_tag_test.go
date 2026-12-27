@@ -21,7 +21,7 @@ import (
 // panic for a context tag inside an array. matter.js refuses the array when its
 // "Array element tags should be anonymous.") and answers a payload the
 // schema does not decode InvalidCommand
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:549-563).
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:555-569).
 func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 	t.Parallel()
 	// The input the fuzzer wrote: a structure whose field 1 is an array

@@ -209,7 +209,7 @@ func TestClientAttestationTrustStoreParity(t *testing.T) {
 	t.Run("emits TrustedAsTestCertificate for the test PAA and the test CD signer, callback rejects", func(t *testing.T) {
 		t.Parallel()
 		r := runAttestation(t, testOnly(), attestation.Policy{Decide: reject})
-		// ClientAttestationTest.ts:558-569 at effbe2151: the message names the
+		// ClientAttestationTest.ts:558-569 at 2fc8945be: the message names the
 		// error finding (#4939, :563); two TrustedAsTestCertificate findings,
 		// both errors (:565-566), one naming the test CD signer (:567).
 		r.expectRejected(t, `Device attestation rejected by policy: The root .* is one for tests`)

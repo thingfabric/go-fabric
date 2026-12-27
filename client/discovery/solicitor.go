@@ -17,7 +17,7 @@ import (
 )
 
 // DefaultRetries is the solicitor's schedule: 1 s, doubling, jitter up to
-// 20 %, at most one hour. Mirrors matter.js effbe2151
+// 20 %, at most one hour. Mirrors matter.js 2fc8945be
 // packages/general/src/net/dns-sd/DnssdSolicitor.ts:95-100
 // (DnssdSolicitor.DefaultRetries).
 var DefaultRetries = fabricclock.RetrySchedule{
@@ -107,7 +107,7 @@ func (n *Names) Solicitor() *Solicitor { return n.solicitor }
 
 // Solicit sends one query for the solicitation, coalesced with the other
 // solicitations of the same turn; none on a closed cache. Mirrors matter.js
-// effbe2151 DnssdSolicitor.ts:132-153.
+// 2fc8945be DnssdSolicitor.ts:132-153.
 func (s *Solicitor) Solicit(sol Solicitation) {
 	so := solicitationOf(sol)
 	s.names.turn(func() { s.solicit(so) })
@@ -118,7 +118,7 @@ func (s *Solicitor) Solicit(sol Solicitation) {
 // a name runs, a second one for the same name joins it rather than
 // querying twice, and the first caller's fields drive both. It returns nil
 // when ctx ends or the schedule runs out, [ErrClosed] when the cache
-// closes. Mirrors matter.js effbe2151 DnssdSolicitor.ts:155-206.
+// closes. Mirrors matter.js 2fc8945be DnssdSolicitor.ts:155-206.
 func (s *Solicitor) Discover(ctx context.Context, d Discovery) error {
 	var running *discovery
 	so := solicitationOf(d.Solicitation)
@@ -164,7 +164,7 @@ func (s *Solicitor) solicit(so *solicitation) {
 }
 
 // discover takes part in the discovery of so's name, beginning it when none
-// runs; the caller leaves it once. Mirrors matter.js effbe2151
+// runs; the caller leaves it once. Mirrors matter.js 2fc8945be
 // DnssdSolicitor.ts:155-180.
 //
 // The first query goes out at once — RFC 6762 §5.2's 20–120 ms initial delay
@@ -223,7 +223,7 @@ func (d *discovery) finish() {
 
 // emit puts the pending solicitations in the outbox as one query, none
 // when nothing is asked for. A turn ends with it. Mirrors
-// matter.js effbe2151 DnssdSolicitor.ts:213-268.
+// matter.js 2fc8945be DnssdSolicitor.ts:213-268.
 func (s *Solicitor) emit() {
 	if s.toSolicit.len() == 0 {
 		return
@@ -256,7 +256,7 @@ func (s *Solicitor) query(entries []*pendingSolicitation) {
 	}
 	// A query too large for one message is split as matter.js's
 	// MdnsSocket.send splits it (mdns.PackDNSQueries; MdnsSocket.ts:149-173
-	// at effbe2151), and every message is sent, also after one failed
+	// at 2fc8945be), and every message is sent, also after one failed
 	// (MessageReach.add, :381-394): the first failure is the Warn, a later one
 	// is logged at Debug (MessageReach.result, :400-414).
 	msgs, err := mdns.PackDNSQueries(questions, answers)
@@ -307,7 +307,7 @@ func (s *Solicitor) knownAnswers(entries []*pendingSolicitation, further map[*as
 // whole seconds. The cache-flush bit is a responder's (RFC 6762 §18.12) and
 // goes.
 // Mirrors matter.js packages/general/src/net/dns-sd/DnssdSolicitor.ts:271-292
-// at effbe2151 (knownAnswersOf).
+// at 2fc8945be (knownAnswersOf).
 func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 	out := make([]mdns.DNSRecord, 0, nm.records.len())
 	for _, r := range nm.records.values() {
@@ -323,7 +323,7 @@ func knownAnswersOf(nm *Name, now time.Time) []mdns.DNSRecord {
 	return out
 }
 
-// close aborts every discovery. Mirrors matter.js effbe2151
+// close aborts every discovery. Mirrors matter.js 2fc8945be
 // DnssdSolicitor.ts:208-211.
 func (s *Solicitor) close() {
 	for _, d := range s.discovering {

@@ -460,7 +460,7 @@ type Config struct {
 	// GATT is the host's Bluetooth LE peripheral, on which the bridge
 	// serves BTP and advertises a commissioning window between
 	// [Bridge.StartBLE] and [Bridge.StopBLE] — matter.js `network.ble`
-	// (NetworkServer.ts:28-34 at effbe2151) with the platform's peripheral
+	// (NetworkServer.ts:34-40 at 2fc8945be) with the platform's peripheral
 	// installed. Its service registration [Bridge.StartBLE] answers before
 	// it advertises. nil is no BLE: the bridge never touches a radio.
 	GATT contract.GATTPeripheral
@@ -490,7 +490,7 @@ type Config struct {
 	// [thingfabric.dev/go-fabric/node] sets both. An ICD's record
 	// replaces the threshold and, while LIT, omits SII
 	// ([Bridge.SetICDAdvertisement]). Mirrors matter.js
-	// DeviceAdvertiser.ts:361-364, which advertises the session manager's
+	// DeviceAdvertiser.ts:368-371, which advertises the session manager's
 	// intervals unless the ICD provider governs them.
 	SessionIntervals sessionparams.Intervals
 	// HandlerContext, when set, derives the base context every handler
@@ -565,7 +565,7 @@ type Bridge struct {
 	// operational `_matter._tcp` service [Bridge.AnnounceFabric] published
 	// for it, so the broadcast events reach the session's fabric only
 	// (matter.js packages/protocol/src/advertisement/Advertiser.ts:69-75 at
-	// effbe2151, advertisementForFabric). Guarded by mu.
+	// 2fc8945be, advertisementForFabric). Guarded by mu.
 	operationalByFabric map[datatype.FabricIndex]string
 
 	// rootClusters carry the cluster servers the daemon attached to
@@ -747,9 +747,8 @@ type Bridge struct {
 	// b.mu across that, concurrent reads (Topology, Dispatcher)
 	// would block on the listener's bind latency.
 	startClaim atomic.Bool
-	// stopBegun: a Stop was called; Start is refused from then on with
-	// ErrStopped — the bridge is single-run.
-	stopBegun atomic.Bool
+	// stop is how far a Stop has come.
+	stop stopProgress
 	// lifecycle runs Start and Stop one at a time: a Stop that arrives
 	// while a Start is running waits for it and then stops the run,
 	// instead of finding nothing started and letting the bridge come up
@@ -908,19 +907,19 @@ func isNilPort(port any) bool {
 // included: the command hands that session's turn on first, so the
 // peer's answer to the flushed report is not queued behind it (matter.js's
 // leave closes the fabric's sessions one after another and excepts none, the
-// invoking one included — Fabric.ts:459-463 at effbe2151, each one's shutdown
+// invoking one included — Fabric.ts:459-463 at 2fc8945be, each one's shutdown
 // logic awaited at packages/protocol/src/session/Session.ts:313). Mirrors
-// matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151
+// matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at 2fc8945be
 // `leave`: the leaving event (BasicInformationServer's Leave,
 // BasicInformationServer.ts:175, :186-188), then every session of the fabric
-// runs closeSubscriptions with a flush (NodeSession.ts:383-395,
+// runs closeSubscriptions with a flush (NodeSession.ts:390-402,
 // closeSubscriptions). The fabric's delete follows. Each subscription's flush
 // is one report carrying its events and attributes (the bridge's report sender,
 // a [subscription.Report] with Flush set), and it waits for the peer's
 // StatusResponse before the flush returns, as the matter.js flush awaits its
 // update (ServerSubscription.ts:773-783, #flush) — within 500 ms, as
 // matter.js's closed subscription waits (InteractionMessenger.ts:858 at
-// effbe2151) — so the CloseSession that follows cannot overtake the report. A
+// 2fc8945be) — so the CloseSession that follows cannot overtake the report. A
 // refused flush report terminates the subscription
 // ([Bridge.closeRefusedFlush]). Needs the subscription manager attached;
 // without it there is nothing to flush.
@@ -951,17 +950,17 @@ func (b *Bridge) EmitFabricLeavingContext(ctx context.Context, fabricIndex datat
 // is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:456-466 at
-// effbe2151 `leave(currentExchange)` (OperationalCredentialsServer.ts:426
+// 2fc8945be `leave(currentExchange)` (OperationalCredentialsServer.ts:426
 // `fabric.leave(this.context.exchange)`): each session of the fabric runs
 // `initiateClose` — a session without active exchanges closes at once and its
-// close emits gracefulClose (NodeSession.ts:438-448, :485-496), which the
+// close emits gracefulClose (NodeSession.ts:445-455, :492-503), which the
 // ExchangeManager answers with a CloseSession on a fresh exchange
 // (ExchangeManager.ts:767, :790-800, #sendCloseSession); a session with active
 // exchanges — the invoking one among them — defers its close until they end
-// (NodeSession.ts:443-446, :455-463; Session.ts:315-317).
+// (NodeSession.ts:450-453, :462-470; Session.ts:315-317).
 // `delete` → `#closeSessions` (Fabric.ts:473-497) then force-closes what is
 // left with the current exchange: `NodeSession.initiateForceClose` marks the
-// session peer-lost (NodeSession.ts:450-453), so the deferred close of the
+// session peer-lost (NodeSession.ts:457-460), so the deferred close of the
 // invoking session emits no gracefulClose — it closes after its exchange
 // without a CloseSession.
 func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.FabricIndex) {
@@ -997,13 +996,13 @@ func (b *Bridge) EmitFabricRemoved(ctx context.Context, fabricIndex datatype.Fab
 // is no session to close.
 //
 // Mirrors matter.js packages/protocol/src/fabric/Fabric.ts:441-448 at
-// effbe2151 `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
+// 2fc8945be `replaced(currentExchange)` (OperationalCredentialsServer.ts:374):
 // each session of the fabric runs `initiateClose`, whose close emits
-// gracefulClose and so a CloseSession (NodeSession.ts:438-448, :485-496;
+// gracefulClose and so a CloseSession (NodeSession.ts:445-455, :492-503;
 // ExchangeManager.ts:767, :790-800), before `initiateForceClose`. The invoking
 // session is kept open here, where matter.js closes it after its exchange
 // without a CloseSession (the force close marks it peer-lost,
-// NodeSession.ts:450-453, and spares the invoking exchange,
+// NodeSession.ts:457-460, and spares the invoking exchange,
 // Session.ts:336-340); keeping it is the existing rule of
 // operational.Manager.CloseFabricExcept, which this does not change.
 func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exceptSessionID datatype.SessionID) {
@@ -1022,10 +1021,10 @@ func (b *Bridge) CloseFabricSessionsExcept(fabricIndex datatype.FabricIndex, exc
 // closed at once ([Bridge.CloseFabricSessionsExcept]), and the session
 // that carried UpdateNOC — named by ctx — is closed after its response,
 // without a CloseSession. Mirrors matter.js Fabric.replaced
-// (Fabric.ts:441-448 at effbe2151): every session of the fabric runs
+// (Fabric.ts:441-448 at 2fc8945be): every session of the fabric runs
 // initiateForceClose, the invoking one included, which closes once its
 // exchange ends and, marked peer-lost, sends nothing
-// (NodeSession.ts:450-453, :490-496). The controller reconnects with
+// (NodeSession.ts:457-460, :497-503). The controller reconnects with
 // CASE under the new NOC.
 //
 // A CASE handshake on fabricIndex that has not finished is aborted first,
@@ -1214,7 +1213,7 @@ func (b *Bridge) LocalAddr() string {
 // assigns an ephemeral port, and advertising the 5540 default instead
 // points every commissioner's SRV lookup at a port nothing listens on.
 // Mirrors matter.js packages/node/src/behavior/system/network/
-// ServerNetworkRuntime.ts:243 at effbe2151 (`addTransports` writes the
+// ServerNetworkRuntime.ts:243 at 2fc8945be (`addTransports` writes the
 // bound `ipv6Interface.port` into `network.operationalPort`) which
 // ServerNetworkRuntime.ts:90 then reads when it constructs the
 // MdnsAdvertiser.

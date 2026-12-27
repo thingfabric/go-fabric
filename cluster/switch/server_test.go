@@ -93,7 +93,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // TestWireWriteIsRefused: every Switch attribute is "R V"; a controller's
 // write of CurrentPosition answers UNSUPPORTED_WRITE and changes nothing
 // (matter.js answers it by limits.writable, before it reaches the state,
-// AttributeWriteResponse.ts:238-241 at effbe2151).
+// AttributeWriteResponse.ts:238-241 at 2fc8945be).
 func TestWireWriteIsRefused(t *testing.T) {
 	t.Parallel()
 	s, err := New(Config{Features: swdef.FeatureMomentarySwitch})

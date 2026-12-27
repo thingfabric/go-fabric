@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/descriptor/DescriptorServerTest.ts
-// at effbe2151: the cases the cluster/core Descriptor parity tests do not
+// at 2fc8945be: the cases the cluster/core Descriptor parity tests do not
 // cover — a removed part, the TagList edits, full-family composition, the
 // hierarchy orders, membership changes that keep the count and the PartsList
 // order (DescriptorServer.ts addTags :122-146, #updatePartsList :213-225,
@@ -246,7 +246,9 @@ func TestDescriptorServerAddTags(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		d.EnableTagList(dsTag(1))
+		if err := d.EnableTagList(dsTag(1)); err != nil {
+			t.Fatal(err)
+		}
 		return d
 	}
 	addTags := func(t *testing.T, d *core.Descriptor, tags ...descdef.Semtag) {
@@ -437,7 +439,7 @@ func TestDescriptorServerIndexedHierarchy(t *testing.T) {
 }
 
 // TestDescriptorServerMembershipChangesThatKeepTheCount ports "updates
-// ${parentType.name} …" (DescriptorServerTest.ts:522-583 at effbe2151): of
+// ${parentType.name} …" (DescriptorServerTest.ts:522-583 at 2fc8945be): of
 // two children 2 and 3, 3 is closed and 4 added; the parent settles on
 // [2, 4], the root on the parent and [2, 4]. matter.js adds the
 // replacement one microtask later into the close on each run, until the
@@ -487,7 +489,7 @@ func TestDescriptorServerMembershipChangesThatKeepTheCount(t *testing.T) {
 }
 
 // TestDescriptorServerOrdersPartsListNumerically ports "orders PartsList
-// numerically" (DescriptorServerTest.ts:585-595 at effbe2151): lights numbered 10, 9, 8,
+// numerically" (DescriptorServerTest.ts:585-595 at 2fc8945be): lights numbered 10, 9, 8,
 // 6, 4, 2 and 1 added in that order list [1, 2, 4, 6, 8, 9, 10] on the root.
 // Endpoint 1 is the Go Aggregator, so the lights take the six other
 // numbers, added in matter.js's descending order.

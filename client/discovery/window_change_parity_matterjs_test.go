@@ -4,12 +4,12 @@
 package discovery
 
 // A port of matter.js packages/protocol/test/mdns/
-// CommissionableMdnsScannerWindowChangeTest.ts at effbe2151 by meaning: the
+// CommissionableMdnsScannerWindowChangeTest.ts at 2fc8945be by meaning: the
 // controller has a commissioning window in its cache when the device replaces
 // it by another, about 30 ms later and under the same discriminator. matter.js
 // drives its own responder over a simulated network; the port injects the
 // packets that responder sends — the window's records in one announcement, the
-// goodbyes of a withdrawal (InterfaceResponder.ts #goodbyesFor at effbe2151:
+// goodbyes of a withdrawal (InterfaceResponder.ts #goodbyesFor at 2fc8945be:
 // the host addresses only when no other window publishes them, the cache-flush
 // bit only on a unique type whose set is left empty) — into the cache's fake
 // connection, and answers its address queries as the device would.

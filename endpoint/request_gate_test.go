@@ -64,7 +64,7 @@ func (fanState) ApplyFanSettings(context.Context, fandef.Patch) error { return n
 // TestRequestGateReachesEveryServer: the one request gate sits in the
 // dispatcher in front of every server a wire command reaches
 // ([requestHeld], matter.js ProtocolService.ts:340-343, :664-698 at
-// effbe2151), so the servers without a gate of their own — the
+// 2fc8945be), so the servers without a gate of their own — the
 // specserver.HostHandlers-based self-held servers and the hand-written
 // cluster/core servers — refuse a value an enum does not define with
 // CONSTRAINT_ERROR, and log a misfit that only gets a warning, before
@@ -119,7 +119,7 @@ func TestRequestGateReachesEveryServer(t *testing.T) {
 		{"ColorControl MoveHue, undefined MoveMode", color, ccdef.CmdMoveHue, ccdef.MoveHueRequest{MoveMode: 9, Rate: 1}, true, contract.StatusConstraintError},
 		{"ICDManagement RegisterClient, undefined ClientType", icd, icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: make([]byte, 16), ClientType: 9}, true, contract.StatusConstraintError},
 		// TriggerEffect's two enum fields are relaxed (IdentifyServer.ts:212-216
-		// at effbe2151): nothing the gate refuses or warns of.
+		// at 2fc8945be): nothing the gate refuses or warns of.
 		{"Identify TriggerEffect, undefined EffectIdentifier (relaxed)", identify, identifydef.CmdTriggerEffect, identifydef.TriggerEffectRequest{EffectIdentifier: 0x42}, false, contract.StatusSuccess},
 		// A request without fields is judged as {}: IdentifyTime is missing.
 		{"Identify Identify, without fields", identify, identifydef.CmdIdentify, nil, true, contract.StatusSuccess},

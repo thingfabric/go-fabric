@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ServerSubscriptionTest.ts at
-// effbe2151, the cases a subscription over the wire shows: the negotiated
+// 2fc8945be, the cases a subscription over the wire shows: the negotiated
 // MaxInterval (a floor above the publisher limit, the generic non-ICD
 // calculation), a report of only the changed attribute, and a keep-alive the
 // controller answers with INVALID_SUBSCRIPTION ending the subscription.

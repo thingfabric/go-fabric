@@ -13,7 +13,7 @@ import (
 // Identity is a vendor id and a product id, of a payload or of an
 // advertisement — matter.js CommissioningDiscovery.Identity
 // (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:98-101
-// at effbe2151). 0 is "none given": Matter keeps the value for that (§ 2.5.2,
+// at 2fc8945be). 0 is "none given": Matter keeps the value for that (§ 2.5.2,
 // § 2.5.3), and so our payload codecs and advertisement parser do.
 type Identity struct {
 	VendorID  datatype.VendorID

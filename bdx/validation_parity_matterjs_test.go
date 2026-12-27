@@ -17,7 +17,7 @@ import (
 
 // The inbound validation of a transfer: matter.js
 // packages/protocol/test/bdx/BdxTest.ts "Peer input validation" (at
-// effbe2151), ported by meaning onto runBdxTransfer. A case named after a
+// 2fc8945be), ported by meaning onto runBdxTransfer. A case named after a
 // matter.js case carries its name.
 
 // lastStatus fails unless the last message of recs is a failure

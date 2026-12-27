@@ -17,7 +17,7 @@ import (
 )
 
 // The cases of matter.js packages/protocol/test/mdns/
-// MdnsServerAddressChangeTest.ts at effbe2151 (matter.js #4842), ported by meaning:
+// MdnsServerAddressChangeTest.ts at 2fc8945be (matter.js #4842), ported by meaning:
 // the fake wire's addresses are the test network's interface details, and
 // CheckInterfaces is Network.checkInterfaces. The service's broadcast run
 // is ended after its first announcement (ServiceConnected), as the matter.js
@@ -36,7 +36,7 @@ func newChangeFixture(t *testing.T, links map[int][]string) (*Responder, *fakeWi
 	t.Helper()
 	r, w, clk := newWiredResponder(links)
 	svc := operationalFixture(port1)
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	r.ServiceConnected(svc.InstanceName, svc.ServiceType)

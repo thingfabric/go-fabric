@@ -17,14 +17,14 @@ import (
 
 // GroupDataCounterKey is where the store keeps the counter of the group data
 // messages this node sends, of all groups and fabrics together
-// (GROUP_DATA_COUNTER_KEY, packages/protocol/src/session/SessionManager.ts:227
-// at effbe2151).
+// (GROUP_DATA_COUNTER_KEY, packages/protocol/src/session/SessionManager.ts:235
+// at 2fc8945be).
 const GroupDataCounterKey = "groupDataCounter"
 
 const (
 	// groupDataCounterReserve is how far ahead of the counter the
 	// persisted value is kept, CHIP GROUP_MSG_COUNTER_MIN_INCREMENT.
-	// Mirrors SessionManager.ts:234 (GROUP_DATA_COUNTER_RESERVE).
+	// Mirrors SessionManager.ts:242 (GROUP_DATA_COUNTER_RESERVE).
 	groupDataCounterReserve = 1000
 	// maxCounterValue is the largest 32-bit counter value; the counter
 	// wraps from it to 0. Mirrors MessageCounter.ts:10
@@ -54,7 +54,7 @@ var ErrNoCounterStore = errors.New("groups: the store cannot persist the group d
 // dataCounter numbers the group data messages the node sends: matter.js
 // PersistedMessageCounter
 // (packages/protocol/src/protocol/MessageCounter.ts:100-177) as
-// SessionManager.#createGroupDataMessageCounter (SessionManager.ts:1117-1143)
+// SessionManager.#createGroupDataMessageCounter (SessionManager.ts:1125-1151)
 // configures it — persisted under [GroupDataCounterKey] with a reserve of
 // 1000, rolling over to 0 with a warning near the end instead of failing.
 // The persisted value is a high mark: before a value at or past it is
@@ -86,14 +86,14 @@ func randomCounterStart() (uint32, error) {
 // newDataCounter restores the counter from st, or starts it at random on
 // the first run, and persists the first reserve. random is the seam for
 // the random start. Mirrors PersistedMessageCounter's construction
-// (MessageCounter.ts:118-154) with SessionManager.ts:1120-1136:
+// (MessageCounter.ts:118-154) with SessionManager.ts:1128-1144:
 //
 //   - a persisted value is the counter (MessageCounter.ts:131-143; a value
 //     beyond 32 bits is an error, :133-135); at or within 100 000 of the wrap
 //     the near-rollover warning fires once (:137-143);
 //   - without one the seed applies (MessageCounter.ts:144-149) — matter.js
 //     seeds from the legacy per-key send counters
-//     (SessionManager.ts:1120-1121, MessagingState.ts:41-60); this module
+//     (SessionManager.ts:1128-1129, MessagingState.ts:41-60); this module
 //     never sent a group message and has none, so the seed is absent and the
 //     random start of MessageCounter.ts:60 stays;
 //   - then the first mark is stored (MessageCounter.ts:150-152).
@@ -167,7 +167,7 @@ func (c *dataCounter) next(ctx context.Context) (datatype.MessageCounter, error)
 
 // aboutToRollover can only warn: new epoch keys come from the Administrator
 // (§4.17.3.3), and without them receivers would see used counters again
-// (aboutToRolloverCallback, SessionManager.ts:1131-1135).
+// (aboutToRolloverCallback, SessionManager.ts:1139-1143).
 func (c *dataCounter) aboutToRollover() {
 	c.logger.Warn("matter.groups.counter_near_rollover",
 		slog.Uint64("counter", c.value),

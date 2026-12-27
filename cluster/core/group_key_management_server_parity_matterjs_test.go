@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/group-key-management/GroupKeyManagementServerTest.ts
-// at effbe2151: the provisional Groupcast feature and GroupcastAdoption
+// at 2fc8945be: the provisional Groupcast feature and GroupcastAdoption
 // attribute, the key-count limit, and the multicast policy KeySetWrite
 // ignores and KeySetRead reports as PerGroupID.
 //

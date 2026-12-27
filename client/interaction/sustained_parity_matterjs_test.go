@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/client/subscription/SustainedSubscriptionTest.ts
-// at effbe2151: closing a sustained subscription, its active state, its
+// at 2fc8945be: closing a sustained subscription, its active state, its
 // maximum interval and keepalives, and the event number it resubscribes
 // above. matter.js drives SustainedSubscription with injected subscribe and
 // probe functions; the Go port drives the same loop through

@@ -26,7 +26,7 @@ import (
 
 // TestStepLevel holds StepLevel to matter.js LevelControlServer.ts:551-558
 // stepLogic (current + stepSize * direction) under the transition bounds
-// minLevel..maxLevel (:190-200), at effbe2151.
+// minLevel..maxLevel (:190-200), at 2fc8945be.
 func TestStepLevel(t *testing.T) {
 	t.Parallel()
 	up, down := uint8(lvldef.StepModeUp), uint8(lvldef.StepModeDown)
@@ -52,7 +52,7 @@ func TestStepLevel(t *testing.T) {
 }
 
 // TestCropLevel holds CropLevel to matter.js LevelControlServer.ts:304 /
-// :321 cropValueRange(level, minLevel, maxLevel) at effbe2151.
+// :321 cropValueRange(level, minLevel, maxLevel) at 2fc8945be.
 func TestCropLevel(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ level, min, want uint8 }{
@@ -67,7 +67,7 @@ func TestCropLevel(t *testing.T) {
 // TestTransitionDuration holds TransitionDuration to matter.js
 // moveToLevelLogic (a falsy transition time is at once,
 // LevelControlServer.ts:395-402) in tenths (transitionTimeOf :994-996), at
-// effbe2151.
+// 2fc8945be.
 func TestTransitionDuration(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -88,7 +88,7 @@ func TestTransitionDuration(t *testing.T) {
 
 // TestMoveTransition holds MoveTransition to matter.js Transitions.ts:628
 // (distance / changePerMs) in tenths, Math.round (:911-913), a zero rate at
-// once (:260), at effbe2151.
+// once (:260), at 2fc8945be.
 func TestMoveTransition(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -238,7 +238,7 @@ func wantLog(t *testing.T, d *rampDevice, want ...string) {
 // TestNativeSourceCommands drives the plain commands and StopWithOnOff
 // through the server and checks the ramp or stop each becomes. Mirrors
 // matter.js LevelControlServer.ts moveToLevelLogic :389-406, moveLogic
-// :456-473, stepLogic :544-559 and stopLogic :585-599 at effbe2151.
+// :456-473, stepLogic :544-559 and stopLogic :585-599 at 2fc8945be.
 func TestNativeSourceCommands(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -313,7 +313,7 @@ func TestNativeSourceCommands(t *testing.T) {
 }
 
 // TestNativeSourceExecuteIfOff holds the gate to matter.js
-// LevelControlServer.ts:861-863 #optionsAllowExecution at effbe2151: while the device
+// LevelControlServer.ts:861-863 #optionsAllowExecution at 2fc8945be: while the device
 // is off, a plain command runs only with ExecuteIfOff in effect (from the
 // attribute or the command's override); StopWithOnOff (:571-580) is not
 // gated.
@@ -379,7 +379,7 @@ func TestNativeSourceExecuteIfOff(t *testing.T) {
 }
 
 // TestNativeSourceOnOffCoupling holds the "with On/Off" coupling to
-// matter.js at effbe2151 (transition, LevelControlServer.ts:611-645;
+// matter.js at 2fc8945be (transition, LevelControlServer.ts:611-645;
 // couple to #turnOffAtMinLevel, LevelControlServer.ts:661-757): on before
 // a ramp whose target lies above the minimum, off once a ramp to the
 // minimum has arrived, and a later command cancels a pending switch-off.
@@ -600,7 +600,7 @@ func (s *silentRamp) Stop(context.Context) error { s.log = append(s.log, "stop")
 
 // TestNativeSourceWithoutOnOff: no On/Off cluster means every command
 // executes and none couples (matter.js LevelControlServer.ts:862, :834 at
-// effbe2151).
+// 2fc8945be).
 func TestNativeSourceWithoutOnOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -628,7 +628,7 @@ func TestNativeSourceWithoutOnOff(t *testing.T) {
 // TestNativeSourceRatedMoveOnUnknownLevel: a Move with a Rate on a
 // device that has reported no level answers FAILURE before Options and
 // reaches no ramp — matter.js #assertCurrentLevelKnown in move and
-// moveWithOnOff (LevelControlServer.ts:363-370, :418, :439 at effbe2151,
+// moveWithOnOff (LevelControlServer.ts:363-370, :418, :439 at 2fc8945be,
 // #5097).
 func TestNativeSourceRatedMoveOnUnknownLevel(t *testing.T) {
 	t.Parallel()
@@ -705,7 +705,7 @@ func (m *moverDevice) MoveLevel(_ context.Context, req lvldef.MoveRequest, _ boo
 
 // TestNativeSourceMover (#129): a device implementing NativeMover takes
 // Move and MoveWithOnOff itself (matter.js moveLogic override,
-// LevelControlServer.ts:456-473 at effbe2151) — no ramp, no stop, no coupling; one
+// LevelControlServer.ts:456-473 at 2fc8945be) — no ramp, no stop, no coupling; one
 // without it ramps to the bound.
 func TestNativeSourceMover(t *testing.T) {
 	t.Parallel()
@@ -755,7 +755,7 @@ func (s *slowReportDevice) Ramp(_ context.Context, level uint8, dur time.Duratio
 // minimum with no transition switches off before the command returns,
 // without waiting for the device's report — matter.js sets the target in
 // state at once (Transitions.ts:274, :377-380) and couples off on that
-// commit (LevelControlServer.ts:744-757, :820), at effbe2151.
+// commit (LevelControlServer.ts:744-757, :820), at 2fc8945be.
 func TestNativeSourceImmediateSwitchOff(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -793,7 +793,7 @@ func (f *failingOnOff) SetOnOff(_ context.Context, on bool) error {
 // a "with On/Off" command to MinLevel is the command's result — a refusal
 // fails the command, as matter.js's preCommit failing aborts the
 // transaction (LevelControlServer.ts:820, #coupleOnCommit :722-736 at
-// effbe2151).
+// 2fc8945be).
 func TestNativeSourceImmediateSwitchOffRefused(t *testing.T) {
 	t.Parallel()
 	d := &rampDevice{level: 100, known: true}
@@ -848,7 +848,7 @@ func TestNativeSourceSwitcher(t *testing.T) {
 // TestNativeSourceSettlesAtDeadline (#131): a "with On/Off" ramp to the
 // minimum with a duration switches off when the duration has elapsed even
 // if the device never reports a level — matter.js's last step
-// writes the target itself (Transitions.ts:705-716 at effbe2151).
+// writes the target itself (Transitions.ts:705-716 at 2fc8945be).
 func TestNativeSourceSettlesAtDeadline(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())

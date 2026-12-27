@@ -16,7 +16,7 @@ import (
 )
 
 // TestFabricIcdDeviceRole is the device's half of matter.js
-// packages/protocol/test/icd/FabricIcdTest.ts:23-54 at effbe2151, on the
+// packages/protocol/test/icd/FabricIcdTest.ts:23-54 at 2fc8945be, on the
 // registrations the ICDManagement server holds; the controller's half is
 // icd's TestFabricIcdControllerRole.
 func TestFabricIcdDeviceRole(t *testing.T) {

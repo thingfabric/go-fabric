@@ -46,7 +46,7 @@ var (
 	// fewer, so a surplus shows as a problem to classify, never as a pass.
 	rePyTestMethod = regexp.MustCompile(`(?m)^[ \t]+(?:async[ \t]+)?def[ \t]+(test_[A-Za-z0-9_]+)[ \t]*\(`)
 	// reSemanticName is the generator's semantic_name_pattern
-	// (generate-test-descriptor:485 at effbe2151): group 1 is the family
+	// (generate-test-descriptor:485 at 2fc8945be): group 1 is the family
 	// ("parent"), "<2>.<3>[.<4>]" the case name (lines 486-492) — so a
 	// `_provisional` or `_Simulated` file suffix is part of the case name
 	// (4.11.provisional, 3.2.Simulated), filed and run like any other case.
@@ -55,7 +55,7 @@ var (
 
 // chipPyCaseID derives a Python case's family and case name from its test
 // method name by the generator's own rule: the method name without "test_"
-// and then "TC_" (generate-test-descriptor:394 at effbe2151), split by
+// and then "TC_" (generate-test-descriptor:394 at 2fc8945be), split by
 // semantic_name_pattern (lines 485-492). ok is false for a name the pattern does
 // not match — the descriptor files such a test under no family.
 func chipPyCaseID(method string) (fam, name string, ok bool) {
@@ -91,7 +91,7 @@ func chipCoverageRoot() string {
 
 // chipPythonCases reads every src/python_testing/*.py at commit (the
 // generator globs PYTHON_DIR/*.py, generate-test-descriptor:279 at
-// effbe2151) from the
+// 2fc8945be) from the
 // object store — the checkout's working tree may stand elsewhere or be
 // sparse — and returns family → case name → the files defining it.
 func chipPythonCases(root, commit string) (map[string]map[string][]string, error) {

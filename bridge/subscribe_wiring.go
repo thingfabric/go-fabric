@@ -43,7 +43,7 @@ import (
 // a ServerSubscription that has attribute paths attaches itself to
 // that observable
 // (packages/node/src/node/server/ServerSubscription.ts:752-756), all at
-// effbe2151. Translated to Go: the cluster server is a struct, not a
+// 2fc8945be. Translated to Go: the cluster server is a struct, not a
 // behavior with attached observables, so the source notifies, the bridge
 // looks up the reportable paths via [endpoint.ReportablePaths] and hands
 // them to the subscription manager (OnAttributeChanged), which finds the
@@ -117,7 +117,7 @@ func (b *Bridge) wireMeasurementListeners(mgr *subscription.Manager, topology *e
 		// — whether or not the source notifies: matter.js reports a
 		// change of any behavior's state through that behavior's own
 		// Datasource (packages/node/src/behavior/state/managed/
-		// Datasource.ts:1494-1534 at effbe2151, onChange then the $Changed
+		// Datasource.ts:1494-1534 at 2fc8945be, onChange then the $Changed
 		// events), so a server need not be relayed by its source to be heard.
 		// A metering switch hosts sub-cluster servers (ElectricalPower /
 		// ElectricalEnergy) backed by sibling meter-channel sensors in
@@ -355,7 +355,7 @@ func (b *Bridge) wireRootNotifier(set *listenerSet, mgr *subscription.Manager, e
 // [contract.AttributeReportNotifier] has its attributes marked dirty
 // through its report view — a quieter attribute by its throttle, as
 // matter.js's ServerBehaviorBacking subscribes a QuietEvent's `quiet`
-// observable (ServerBehaviorBacking.ts:256-264 at effbe2151) — and the version
+// observable (ServerBehaviorBacking.ts:256-264 at 2fc8945be) — and the version
 // advanced through OnAttributeChange, which tells of every change at once
 // ([quieterVersion]); any other server is subscribed through
 // OnAttributeChange alone. It takes no lock of b's; the rewire calls it
@@ -407,7 +407,7 @@ func (b *Bridge) wireAttributeNotifiers(set *listenerSet, mgr *subscription.Mana
 // held there. A controller's write is one commit with one advance, the
 // dispatcher's (endpoint/dispatcher.go WriteAuthorized), so the change the
 // write itself reports does not advance it again (matter.js
-// Datasource.ts:1662-1673 at effbe2151, advanceVersion once per commit),
+// Datasource.ts:1662-1673 at 2fc8945be, advanceVersion once per commit),
 // and a change with another origin made while a write to the endpoint is
 // applied is held and settled against the write's record when it ends
 // ([Bridge.markChanged]).
@@ -471,7 +471,7 @@ const (
 // sibling. The write's own change is not the command's and waits for the write's
 // end too: matter.js advances the version before the commit's changes are handed
 // on (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673, :1527 at
-// effbe2151).
+// 2fc8945be).
 //
 // ctx is the change's, which the reports link to ([Bridge.mark]); the marks of a
 // held change link to the command or the write that settles it. Nothing else is
@@ -528,9 +528,9 @@ func (b *Bridge) mark(ctx context.Context, mgr *subscription.Manager, paths []im
 // matter.js advances the version at the commit that changed a value, a
 // quieter property's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151), and at a quiet emit only for a dynamic property
+// 2fc8945be), and at a quiet emit only for a dynamic property
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-262
-// at effbe2151 calls advanceVersionFor, Datasource.ts:845-854) — of the reporting
+// at 2fc8945be calls advanceVersionFor, Datasource.ts:845-854) — of the reporting
 // servers here, LevelControl's and ColorControl's remainingTime
 // (LevelControlServer.ts:932-948, ColorControlServer.ts:2128-2145), which
 // those servers report with their change. A change made while a command
@@ -543,7 +543,7 @@ func (b *Bridge) mark(ctx context.Context, mgr *subscription.Manager, paths []im
 // forwards its port's, saw already advanced the version there; settle
 // ([listenerSet.settlerFor]) tells it, and remembers a change it did not
 // see, so that notification does not advance or report it again — one
-// change of a value, one advance (Datasource.ts:1672-1673 at effbe2151).
+// change of a value, one advance (Datasource.ts:1672-1673 at 2fc8945be).
 func (b *Bridge) quieterChanged(ep *endpointpkg.Endpoint, clusterID datatype.ClusterID, change contract.Change, settle func([]datatype.AttributeID) bool) {
 	if len(change.Attributes) == 0 || change.Origin == contract.OriginControllerWrite {
 		return
@@ -628,7 +628,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // advances the touched clusters' endpoint-hosted DataVersion BEFORE dirty-
 // marking (so the shipped report carries the post-change version and a
 // controller's DataVersionFilter misses on the next read — mirrors matter.js
-// Datasource.ts:1672-1673 at effbe2151, where a commit advances the version in
+// Datasource.ts:1672-1673 at 2fc8945be, where a commit advances the version in
 // its first phase, ahead of the change notifications of postCommit,
 // :1494-1534), then marks every path dirty on the Subscribe manager. The
 // unsubscribe is tracked so a reassemble tears every listener down.
@@ -640,7 +640,7 @@ func (t *invokeCommitTable) advanceAtEnd(endpoint datatype.EndpointNumber, clust
 // for the throttle. matter.js advances the version at the commit that
 // changed a value, a quieter property's included
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151, #noteIfChanged :1692-1709), and broadcasts a quieter property
+// 2fc8945be, #noteIfChanged :1692-1709), and broadcasts a quieter property
 // only when its QuietEvent emits
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:256-265),
 // whose advanceVersionFor adds an advance for a dynamic property alone
@@ -721,7 +721,7 @@ func quieterAttribute(clusterID datatype.ClusterID, attrID datatype.AttributeID)
 // PowerSource's BatPercentRemaining, BatTimeRemaining and
 // BatTimeToFullCharge, where every other quieter attribute has a second
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34 at
-// effbe2151, minimumEmitInterval = Seconds(10)).
+// 2fc8945be, minimumEmitInterval = Seconds(10)).
 const powerSourceBatteryQuietInterval = 10 * time.Second
 
 // quietIntervalOf is the throttle interval of a quieter attribute:
@@ -764,7 +764,7 @@ func quietIntervalOf(clusterID datatype.ClusterID, attrID datatype.AttributeID) 
 // packages/node/src/endpoint/properties/Behaviors.ts:55-57, :777-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
 // change the old instance held back is dropped with it (Observable.ts:1276-1280,
-// Behaviors.ts:486-489) — at effbe2151.
+// Behaviors.ts:486-489) — at 2fc8945be.
 //
 // Parked, it reads nothing and reports nothing: a notification that still reaches it
 // is left to the next wiring, which compares the value with the last one

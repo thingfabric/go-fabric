@@ -134,7 +134,7 @@ func observedNode(h string) (spec.Node, error) {
 // --- TC-DA-1.3 -------------------------------------------------------------------
 
 // attestationNonceLength is §11.18.6.1's (NONCE_LENGTH, tc-da-support.ts:13 at
-// effbe2151).
+// 2fc8945be).
 const attestationNonceLength = 32
 
 type da13Run struct {
@@ -145,7 +145,7 @@ type da13Run struct {
 	nonces   [2][]byte
 }
 
-// caseDA13 mirrors TC-DA-1.3 (certTest, TC-DA-1.3.test.ts:101 at effbe2151): the DUT draws a
+// caseDA13 mirrors TC-DA-1.3 (certTest, TC-DA-1.3.test.ts:101 at 2fc8945be): the DUT draws a
 // new 32-byte AttestationNonce for every commissioning.
 func caseDA13() goCertCase {
 	r := &da13Run{}
@@ -265,7 +265,7 @@ func completed(th *goTH, in observedInvoke) error {
 
 // opcredsClientPICS is what the Go controller declares of the
 // OperationalCredentials client, after matter.js's declarations for its own
-// (InProcessControllerAdapter.ts:473-483 at effbe2151). They are not in
+// (InProcessControllerAdapter.ts:473-483 at 2fc8945be). They are not in
 // goTHPICS: a TH case mirrors these codes onto the daemon.
 var opcredsClientPICS = map[string]string{
 	"OPCREDS.C": "1", "OPCREDS.C.A0002": "1", "OPCREDS.C.A0003": "1", "OPCREDS.C.A0004": "1", "OPCREDS.C.A0005": "1",
@@ -358,7 +358,7 @@ func csrPublicKey(elements []byte) ([]byte, error) {
 	return key.Bytes()
 }
 
-// caseOPCREDS33 mirrors TC-OPCREDS-3.3 (certTest, TC-OPCREDS-3.3.test.ts:455 at effbe2151): the
+// caseOPCREDS33 mirrors TC-OPCREDS-3.3 (certTest, TC-OPCREDS-3.3.test.ts:455 at 2fc8945be): the
 // commands a commissioning sends OperationalCredentials, their fields against
 // each other and against the fabric the device then holds, and the DUT's later
 // use of the cluster.

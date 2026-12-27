@@ -14,7 +14,7 @@ import (
 // transmissionsPerRefresh is how often a fresh Sigma1 is sent. One of them
 // may get lost, and an answer that is slow to come still finds its exchange
 // open. The value is matter.js's
-// (packages/protocol/src/peer/InitialContactSchedule.ts:18 at effbe2151).
+// (packages/protocol/src/peer/InitialContactSchedule.ts:18 at 2fc8945be).
 const transmissionsPerRefresh = 3
 
 // contactOutcome is what a failed attempt ([contactAttempt.fail]) means for
@@ -91,7 +91,7 @@ func (t Timing) sendingAfter(sent int, isDelayedFallback bool) sigma1Sending {
 // peer was there, or somebody has reason to think so.
 //
 // When Sigma1 is repeated and when made anew is matter.js's
-// (packages/protocol/src/peer/InitialContactSchedule.ts:40-177 at effbe2151).
+// (packages/protocol/src/peer/InitialContactSchedule.ts:40-177 at 2fc8945be).
 type initialContactSchedule struct {
 	timing Timing
 	// onUnresponsive is told once per count that Sigma1 was repeated more

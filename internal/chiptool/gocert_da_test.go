@@ -29,7 +29,7 @@ import (
 // presents each of chip's certificate sets for a commissioner under test. The
 // device is chip's all-clusters app, which loads any set it is given
 // (--dac_provider); matter.js runs both cases on that app only (flavors
-// ["chip-local"], TC-DA-1.4.test.ts:466, TC-DA-1.8.test.ts:208 at effbe2151),
+// ["chip-local"], TC-DA-1.4.test.ts:466, TC-DA-1.8.test.ts:208 at 2fc8945be),
 // and this module's daemon checks the chain it serves.
 
 func init() {
@@ -254,7 +254,7 @@ var appStateFiles = []string{"/tmp/chip_factory.ini", "/tmp/chip_config.ini", "/
 // next one, started without the flag, would report that id beside certificates
 // for another product; no commissioner then accepts it. matter.js deletes the
 // files before each case (packages/testing/src/chip/cert/chip-app-subject.ts:407,
-// clearChipLocalPlatformState :429-441 at effbe2151).
+// clearChipLocalPlatformState :429-441 at 2fc8945be).
 func clearAppState(ctx context.Context, h *harness) error {
 	if _, err := h.exec(ctx, append([]string{"rm", "-f"}, appStateFiles...)...); err != nil {
 		return fmt.Errorf("clear the state an earlier app left in the container: %w", err)

@@ -21,7 +21,7 @@ import (
 
 // errDroppedOnController is the cause the controller drops its sessions
 // with — matter.js's dropSessionsOnController (ServerSubscriptionSessionTest.ts
-// at effbe2151), which closes them without telling the device.
+// at 2fc8945be), which closes them without telling the device.
 var errDroppedOnController = errors.New("test: dropped on the controller")
 
 // dropSessionsOnController leaves the device with sessions the controller has
@@ -89,10 +89,10 @@ func newestListed(ctx context.Context, t *testing.T, site *fabrictest.Site, p *f
 }
 
 // TestServerSubscriptionSessionSupersessionOverTheWire ports by meaning, over
-// the site's wire, three cases of matter.js at effbe2151 where a subscription
+// the site's wire, three cases of matter.js at 2fc8945be where a subscription
 // meets another CASE session of its subscriber: beside one the controller
 // dropped it reports on its own; onto a newer one it moves
-// (SessionManager.ts:750-769, ServerSubscription.ts:819-834) — and so
+// (SessionManager.ts:758-777, ServerSubscription.ts:819-834) — and so
 // survives the eviction of the session it was set up on.
 func TestServerSubscriptionSessionSupersessionOverTheWire(t *testing.T) {
 	t.Parallel()

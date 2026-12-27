@@ -117,9 +117,9 @@ func TestWrite(t *testing.T) {
 }
 
 // TestWriteChunksLists: a list is written as REPLACE-ALL with the empty
-// list and one append (ListIndex null) per element (Write.ts:162-184,
-// TlvArray.ts:156-164), timed when asked with a timeout (Write.ts:83);
-// AccessControl ACL is not chunked (:169), nor anything with chunking
+// list and one append (ListIndex null) per element (Write.ts:169-191,
+// TlvArray.ts:163-171), timed when asked with a timeout (Write.ts:90);
+// AccessControl ACL is not chunked (:176), nor anything with chunking
 // off.
 func TestWriteChunksLists(t *testing.T) {
 	t.Parallel()
@@ -204,8 +204,8 @@ func TestWriteSuppressed(t *testing.T) {
 
 // TestWriteMalformed: the requests Write refuses before it sends. The empty
 // list, the version on a wildcard endpoint and the missing attribute are
-// matter.js's refusals (`MalformedRequestError`, Write.ts:73-78,
-// Write.ts:118-120, Write.ts:127-134 and Write.ts:141-144); no value, the
+// matter.js's refusals (`MalformedRequestError`, Write.ts:80-85,
+// Write.ts:125-127, Write.ts:134-141 and Write.ts:148-151); no value, the
 // zero spec.Value and a value of no element are this module's.
 func TestWriteMalformed(t *testing.T) {
 	t.Parallel()

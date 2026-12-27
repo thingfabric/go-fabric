@@ -20,7 +20,7 @@ import (
 // ErrNoCommands is an [Interaction.InvokeBatch] of no command — matter.js
 // Invoke's MalformedRequestError "Invocation requires at least one
 // command" (packages/protocol/src/action/request/Invoke.ts:120-122 at
-// effbe2151).
+// 2fc8945be).
 var ErrNoCommands = errors.New("interaction: an invoke needs at least one command")
 
 // CommandRequest is one command of an [Interaction.InvokeBatch]: the
@@ -56,7 +56,7 @@ func (r CommandRequest) Path() im.ConcreteCommandPath {
 // MaxPathsPerInvoke; at least 1), each on an exchange of its own, the
 // batches in parallel — matter.js ClientInteraction.invoke and
 // #invokeWithSplitting (packages/protocol/src/action/client/ClientInteraction.ts:676-747
-// at effbe2151; a batch size below one is an error, :684-686). A batch of
+// at 2fc8945be; a batch size below one is an error, :684-686). A batch of
 // several commands numbers them with a CommandRef and matches the
 // responses by it; a batch of one sends no CommandRef and takes the
 // responses by position (:529-536, :557); a response for no command of the batch
@@ -92,6 +92,9 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 	for i, cmd := range cmds {
 		if cmd.Request == nil {
 			return nil, fmt.Errorf("%w: command %d has no request", ErrNoCommands, i)
+		}
+		if err := spec.CheckRequest(cmd.Request); err != nil {
+			return nil, fmt.Errorf("command %d: %w", i, err)
 		}
 		paths[i] = cmd.Path()
 	}

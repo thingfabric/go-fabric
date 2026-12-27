@@ -18,8 +18,8 @@ import (
 // A PASE session AddNOC adopted carries the new fabric (AuthModePASE,
 // Fabric X) and is still a PASE session. matter.js asks `session.isPase`
 // in both places these tests cover, not the session's fabric:
-// GeneralCommissioningServer.ts:82-86 at effbe2151 (the test is :85) and
-// OperationalCredentialsServer.ts:128-130 at effbe2151. chip asks the
+// GeneralCommissioningServer.ts:82-86 at 2fc8945be (the test is :85) and
+// OperationalCredentialsServer.ts:128-130 at 2fc8945be. chip asks the
 // subject's AuthMode the same way, GeneralCommissioningCluster.cpp:424-425
 // at 043d5633.
 

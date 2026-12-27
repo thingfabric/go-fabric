@@ -25,7 +25,7 @@ var ErrSemaphoreClosed = errors.New("peer: semaphore closed")
 // somebody waits: that request waits a whole delay from then on, however long
 // ago the last grant was. This, the order of arrival and the timeout of a
 // forgotten slot are the behaviour of matter.js's Semaphore
-// (packages/general/src/util/Semaphore.ts:70-219 at effbe2151).
+// (packages/general/src/util/Semaphore.ts:70-219 at 2fc8945be).
 type Semaphore struct {
 	clock   clock.Clock
 	slots   int

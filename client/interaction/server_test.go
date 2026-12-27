@@ -277,7 +277,7 @@ func TestServeRead(t *testing.T) {
 // controller's node id on the session's fabric, so a concrete path that
 // names another node is answered UnsupportedNode and read for nothing, as
 // the device side answers it (matter.js AttributeReadResponse.ts:205-208
-// at effbe2151); a path that names the controller is read.
+// at 2fc8945be); a path that names the controller is read.
 func TestServeReadAnswersForItsOwnNodeOnly(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -475,7 +475,7 @@ func TestServeChunkedWriteRefusedWhole(t *testing.T) {
 // written, nothing after it; a suppressed one with nothing. matter.js
 // throws the StatusResponseError out of AttributeWriteResponse.process
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:62-96, :426-431 at
-// effbe2151) and the messenger answers it as a StatusResponse unless the
+// 2fc8945be) and the messenger answers it as a StatusResponse unless the
 // request suppressed its response (InteractionMessenger.ts:472-474,
 // :331-336), as the device side does
 // ([im.WriteResponse.Status]).
@@ -779,7 +779,7 @@ func (d *lazyDispatcher) AttributePathStatus(_ context.Context, subject contract
 // before the paths behind it are read, the next only after the peer's
 // StatusResponse — and each path is read once. matter.js fills a message
 // from the read response's generator and awaits the chunk's send before
-// it pulls further (InteractionMessenger.ts:484-524, :569 at effbe2151).
+// it pulls further (InteractionMessenger.ts:484-524, :569 at 2fc8945be).
 func TestServeReadGeneratesChunkByChunk(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -862,7 +862,7 @@ func testServeRefusesOn(t *testing.T, session string, fabric datatype.FabricInde
 // request as it arrived and the exchange it arrived on; the exchange closes
 // once the hook returned, an error of the hook answered with nothing more.
 // matter.js's one server serves it on every session
-// (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
+// (packages/node/src/node/server/InteractionServer.ts:240-268 at 2fc8945be).
 func TestServeHandsOver(t *testing.T) {
 	t.Parallel()
 	request := func(t *testing.T) []byte {

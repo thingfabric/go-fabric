@@ -42,7 +42,7 @@ func buildNeedsAckProto(exchangeID datatype.ExchangeID, msgCounter datatype.Mess
 
 // buildMsgHdr builds a minimal unsecured message.Header with the given
 // counter and the initiator's source node id (an unsecured message carries
-// exactly one node id, matter.js MessageCodec.ts:236-241 at effbe2151).
+// exactly one node id, matter.js MessageCodec.ts:236-241 at 2fc8945be).
 func buildMsgHdr(counter datatype.MessageCounter) *message.Header {
 	return &message.Header{SessionID: 0, MessageCounter: counter, HasSourceNodeID: true, SourceNodeID: 0x5A5A}
 }
@@ -201,7 +201,7 @@ func TestAckPump_EchoesPeerSourceNodeID(t *testing.T) {
 // bridge by node id without naming a source — the responder of a CASE the
 // bridge initiated — gets its StandaloneAck from that node id as the
 // source, so the unsecured acknowledgement carries exactly one node id
-// (matter.js MessageCodec.ts:236-241 at effbe2151, "Unsecured message must
+// (matter.js MessageCodec.ts:236-241 at 2fc8945be, "Unsecured message must
 // have either a source or a destination node id"; the bridge's own parser
 // refuses the other shapes with ErrUnsecuredNodeIDs).
 func TestAckPump_SourceFromTheInboundDestination(t *testing.T) {
@@ -279,7 +279,7 @@ func TestAckPump_Discharge(t *testing.T) {
 // (or an old and a new CASE session of the same controller) can share an
 // exchange ID. matter.js looks an exchange up within its session
 // (this.#exchanges.get(session)?.get(exchangeIndex), ExchangeManager.ts:400
-// at effbe2151).
+// at 2fc8945be).
 func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -374,11 +374,11 @@ func TestAckPump_SessionScopedExchangeCollision(t *testing.T) {
 // requires `payloadHeader.IsInitiator() != IsInitiator()`
 // (src/messaging/ExchangeContext.cpp:384) and matter.js finds an exchange
 // by an index that carries the inbound role (exchangeIndex from
-// isInitiatorMessage, ExchangeManager.ts:397-400 at effbe2151) — leaving
+// isInitiatorMessage, ExchangeManager.ts:397-400 at 2fc8945be) — leaving
 // the StatusResponse unacked until the peer's retransmit cap fires.
 // matter.js stamps every message it sends, standalone acks included, with
 // the exchange's own role (isInitiatorMessage: this.isInitiator,
-// MessageExchange.ts:790 at effbe2151).
+// MessageExchange.ts:790 at 2fc8945be).
 func TestAckPumpStandaloneAckCarriesTheBridgeExchangeRole(t *testing.T) {
 	t.Parallel()
 	tests := []struct {
@@ -545,7 +545,7 @@ func TestTickOutboundReliable_NilListener(t *testing.T) {
 // [mrp.DefaultStandaloneAckDelay] (not 0) so the negative control is
 // meaningful: a zero-delay fixture would make every obligation immediately
 // due regardless of expediting, masking a regression of the underlying fix.
-// Mirrors matter.js MessageExchange.ts:514-524 at effbe2151 (duplicate +
+// Mirrors matter.js MessageExchange.ts:514-524 at 2fc8945be (duplicate +
 // requiresAck → sendStandaloneAckForMessage immediately).
 func TestAckPump_ExpediteDuplicateAck(t *testing.T) {
 	t.Parallel()

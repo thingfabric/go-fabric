@@ -14,7 +14,7 @@ import (
 
 // The download bound of the requestor: matter.js
 // packages/node/test/behaviors/ota/OtaTest.ts "download attempts" (at
-// effbe2151), ported by meaning onto the requestor harness. Its BDX
+// 2fc8945be), ported by meaning onto the requestor harness. Its BDX
 // provider announces the image's length, so a too-large image is refused
 // at the transfer's negotiation.
 

@@ -50,7 +50,7 @@ type ChangeMarker interface {
 //
 // Mirrors matter.js
 // packages/node/src/behavior/internal/ServerBehaviorBacking.ts:178-210 at
-// effbe2151 (markChanged: the empty list :179-181, an attribute not among
+// 2fc8945be (markChanged: the empty list :179-181, an attribute not among
 // the supported ones :188-190, the changesOmitted and quieter refusals
 // :193-204, then datasource.advanceVersion :207 and broadcastChanges
 // :209; Datasource.ts:251 advanceVersion). matter.js also refuses a call
@@ -118,7 +118,7 @@ func (s *Server) markChanged(ctx context.Context, tx *changetx.Tx, attrIDs ...da
 //
 // Mirrors matter.js
 // packages/node/src/behavior/internal/BehaviorBacking.ts:463-467 at
-// effbe2151: the base backing's markChanged refuses ("only a server
+// 2fc8945be: the base backing's markChanged refuses ("only a server
 // behavior reports changes"), so a backing that does not own its version
 // never advances it. ctx is the host's, entered here
 // (internal/hostcall.Enter) before srv sees it, so a ChangeMarker that is

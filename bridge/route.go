@@ -28,7 +28,7 @@ type peerRoute interface {
 	needsListener() bool
 	// usesMRP reports whether MRP runs for the messages of the route: not
 	// over a reliable connection (transport/mrp UsesMRP; matter.js
-	// packages/protocol/src/session/Session.ts:368-370 at effbe2151).
+	// packages/protocol/src/session/Session.ts:368-370 at 2fc8945be).
 	usesMRP() bool
 	// largeMessages reports whether a session on the route carries Large
 	// Messages: exactly over a reliable TCP connection.
@@ -112,7 +112,7 @@ func (r *connRoute) bearer() string {
 // matter.js MessageChannel.maxPayloadSize takes
 // Math.min(channelMax, session.peerMaxTcpMessageSize) on TCP and the channel's
 // maximum otherwise
-// (packages/protocol/src/protocol/MessageChannel.ts:86-92 at effbe2151). A
+// (packages/protocol/src/protocol/MessageChannel.ts:86-92 at 2fc8945be). A
 // connection that names no maximum of its own keeps the UDP limits.
 func (r *connRoute) messageLimit(peerMax func() int) (int, bool) {
 	limit := r.conn.MaxMessageSize()

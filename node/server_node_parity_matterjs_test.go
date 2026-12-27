@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// A port of matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151:
+// A port of matter.js packages/node/test/node/ServerNodeTest.ts at 2fc8945be:
 // the server node end to end — commissioning, its timeout, decommissioning
 // and recommissioning, a second fabric and the removal of the first with its
 // fabric-scoped data, persisted values across a restart, and the Aggregator's
 // composition.
 //
 // matter.js drives a MockServerNode through CommissioningHelper
-// (packages/node/src/testing/node-helpers.ts:181) on mocked exchanges; the
+// (packages/node/src/testing/node-helpers.ts:188) on mocked exchanges; the
 // port commissions over the wire on fabrictest, a second fabric by a second
 // controller after the device opened a window (Device.OpenWindow), and reads
 // the device's fabric-scoped state locally — the node's fabrics, its ACL
@@ -292,7 +292,7 @@ func TestServerNodeParity(t *testing.T) {
 			p2 := secondFabric(t, site, p)
 			ctx := parityCtx(t)
 			// The second fabric's session arms the fail-safe
-			// (FAILSAFE_LENGTH_S, node-helpers.ts:104).
+			// (FAILSAFE_LENGTH_S, node-helpers.ts:111).
 			if _, err := fabrictest.Invoke(ctx, p2, cmdPath(0, gencommClusterID, 0x00).Endpoint, spec.CustomRequest{Cluster: cmdPath(0, gencommClusterID, 0x00).Cluster, Command: cmdPath(0, gencommClusterID, 0x00).Command, Fields: armFailSafeFields{60, 1}}); err != nil {
 				t.Fatal(err)
 			}

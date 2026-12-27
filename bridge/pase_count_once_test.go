@@ -33,7 +33,7 @@ func (h refusingPaseHandler) ProcessPake3(p []byte) (mrp.HandshakeReply, error) 
 // ends. The message that ends it is answered; what the others find is a
 // pairing that is over, acknowledged and no more. Mirrors matter.js, whose
 // PASE server reports a pairing's failure once, after its run
-// (packages/protocol/src/session/pase/PaseServer.ts:98-120 at effbe2151);
+// (packages/protocol/src/session/pase/PaseServer.ts:98-120 at 2fc8945be);
 // connectedhomeip clears the session at the first error and counts there
 // (src/protocols/secure_channel/PASESession.cpp:994-1002 at 043d5633).
 func TestAPairingCountsOnce(t *testing.T) {

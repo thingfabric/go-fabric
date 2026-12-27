@@ -38,7 +38,7 @@ func TestScanner_LiveFindsAnAdvertisedNode(t *testing.T) {
 		DeviceName:        "go-fabric live",
 		Port:              55402,
 	})
-	if err := z.Publish(t.Context(), svc); err != nil {
+	if err := z.Publish(t.Context(), svc, mdns.EventStartup); err != nil {
 		t.Skipf("advertiser: %v", err)
 	}
 

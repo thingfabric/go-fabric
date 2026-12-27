@@ -22,6 +22,6 @@
 // NobleBleChannel.ts at 862ad75f (BD-Matter-BTP-RenegotiationAfterStall).
 //
 // A BTP session is reliable, so the sessions on the channel's BLE route
-// run no MRP (exchange.Session.UsesMRP; matter.js Ble.ts:38,
+// run no MRP (exchange.Session.UsesMRP; matter.js Ble.ts:46,
 // Session.ts:368-369).
 package ble

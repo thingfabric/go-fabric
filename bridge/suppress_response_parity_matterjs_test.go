@@ -21,7 +21,7 @@ import (
 
 // SuppressResponse also suppresses error statuses — matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts
-// InteractionServerMessenger (:320-356 at effbe2151): #decodeRequest records a
+// InteractionServerMessenger (:320-356 at 2fc8945be): #decodeRequest records a
 // Write or Invoke request's SuppressResponse, falling back to
 // suppressResponseOf(payload) when the full decode fails, and the sendStatus
 // override sends nothing while it is set. Each case below fails the request
@@ -95,7 +95,7 @@ func TestParityMatterJS_SuppressResponseSuppressesErrorStatuses(t *testing.T) {
 			},
 			{
 				// A wildcard-endpoint path in a batch: InvalidAction
-				// (process, CommandInvokeResponse.ts:78-84 at effbe2151).
+				// (process, CommandInvokeResponse.ts:84-90 at 2fc8945be).
 				name: "batch reject", opcode: im.OpcodeInvokeRequest,
 				payload: func(s bool) []byte {
 					return encodeInvokeWith(t, s, false, path, im.WildcardCommandPath{Cluster: 0x0006, Command: 0x02})
@@ -193,7 +193,7 @@ func unreadableSuppressResponse() []byte {
 
 // TestSuppressResponseErrorPathsParityMatterJS ports further cases of
 // matter.js packages/node/test/endpoint/server/SuppressResponseTest.ts at
-// effbe2151: an expired timed window, a chunked write, a write without
+// 2fc8945be: an expired timed window, a chunked write, a write without
 // SuppressResponse, and the requests whose SuppressResponse cannot be read;
 // each subtest names its case. Among the cases not ported are those on the
 // status log line: "logs a suppressed status with the suppressed mark",
@@ -290,7 +290,7 @@ func TestSuppressResponseErrorPathsParityMatterJS(t *testing.T) {
 // ends without a reply because of its SuppressResponse is acknowledged when
 // it ends — one standalone acknowledgement and no other message. matter.js
 // suppresses only the status (packages/protocol/src/interaction/InteractionMessenger.ts:331-336
-// at effbe2151) and closes the exchange after the handler (:476), and the
+// at 2fc8945be) and closes the exchange after the handler (:476), and the
 // close sends the standalone acknowledgement of the message it still owes
 // one for (packages/protocol/src/protocol/MessageExchange.ts:1172-1178). The
 // tracker's grace outlasts the test, so the acknowledgement the pump sends
@@ -338,7 +338,7 @@ func TestSuppressedRequestAcknowledgedParity(t *testing.T) {
 					want = append(want, c.firstReply)
 				}
 				// The suppressed message acknowledges the first one's reply,
-				// as a peer does (MessageExchange.ts:534-538 at effbe2151).
+				// as a peer does (MessageExchange.ts:534-538 at 2fc8945be).
 				proto := message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: c.opcode, ExchangeID: x, Initiator: true, NeedsAck: true}
 				if counter, ok := pendingCounterOfExchange(b, paseTestSessionID, x); ok {
 					proto.HasAck, proto.AckCounter = true, datatype.MessageCounter(counter)

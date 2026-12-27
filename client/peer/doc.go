@@ -8,12 +8,12 @@
 // (ADR 0020, stage 1). It is composed of client/discovery (the node's
 // operational DNS-SD service and its status), client/exchange (the sessions
 // and exchanges) and client/handshake (the CASE client). Its behaviour is
-// that of matter.js's peers (packages/protocol/src/peer/ at effbe2151:
+// that of matter.js's peers (packages/protocol/src/peer/ at 2fc8945be:
 // PeerSet.ts, Peer.ts, PeerConnection.ts, PeerAddressMonitor.ts,
 // PeerDescriptor.ts, PeerTimingParameters.ts); each file says what it has
 // from there.
 //
-// The network profiles (network.go, NetworkProfile.ts at effbe2151)
+// The network profiles (network.go, NetworkProfile.ts at 2fc8945be)
 // throttle the peers' connections, exchanges and probes per network and
 // pad their MRP backoff with the network's margin; a peer's profile
 // follows its medium ([Peer.SetMedium]).

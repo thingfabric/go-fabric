@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/icd-management/IcdModeTest.ts
-// at effbe2151: the device's idle/active machine on a fake clock
+// at 2fc8945be: the device's idle/active machine on a fake clock
 // (MockTime.advance is Fake.Advance, MockTime.stepWallClock Fake.StepWall).
 // "with a clock that advances on every read" wraps the fake in a clock whose
 // every reading is a microsecond later, as the case redefines Time.nowUs.

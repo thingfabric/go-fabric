@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientBridgeStructureTest.ts at
-// effbe2151, the cases that feed the client structure Descriptor reports: the
+// 2fc8945be, the cases that feed the client structure Descriptor reports: the
 // tree the controller builds of a bridge — over two interactions, from a root
 // whose list is too short, with an endpoint nobody lists, with lists that
 // change, with an aggregator below an aggregator, with composed bridged
@@ -802,7 +802,7 @@ func pairPeer(t *testing.T, st Store) (*Node, *warnRecorder) {
 
 // TestClientBridgeStructureRootNamesOnlyAggregatorParity is describe("a
 // peer whose root names only its aggregator") (ClientBridgeStructureTest.ts
-// :419-662 at effbe2151). Left: "keeps an endpoint added locally that no
+// :419-662 at 2fc8945be). Left: "keeps an endpoint added locally that no
 // PartsList names" (endpoints.require; the Go image is built from reports
 // and its store only).
 func TestClientBridgeStructureRootNamesOnlyAggregatorParity(t *testing.T) {

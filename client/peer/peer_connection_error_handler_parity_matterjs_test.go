@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionErrorHandlerTest.ts at
-// effbe2151: the error handler's precedence and delay contract and the
+// 2fc8945be: the error handler's precedence and delay contract and the
 // network-error rediscovery gate of handleConnectionError.
 //
 // matter.js tests isolated copies of the expressions; Go drives the

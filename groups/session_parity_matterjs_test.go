@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/session/SecureSessionTest.ts at
-// effbe2151: the GroupSession cases (describe "group privacy") — the
+// 2fc8945be: the GroupSession cases (describe "group privacy") — the
 // group-message round trips, the unmapped-key report, the send address, the
 // cached-session key and the privacy flag — and the describe "GroupKeyMap
 // check" (TestSecureSessionGroupKeyMapCheck). Not ported from the first:
@@ -113,7 +113,7 @@ func secureSessionUnmap(t *testing.T, m *Manager, st *memStore) {
 // key set GroupKeyMap maps to nothing: the key set is never tried, so
 // there is no candidate fabric, and the group is the plain header's id
 // without a fabric — none behind privacy (SecureSessionTest.ts:454-458,
-// :511-515 at effbe2151).
+// :511-515 at 2fc8945be).
 func secureSessionWantNoCandidate(t *testing.T, err error, group datatype.GroupID, hasGroup bool) {
 	t.Helper()
 	var rejected *DecodeError
@@ -286,7 +286,7 @@ func secureSessionKeyMap(t *testing.T, m *Manager, st *memStore, idx datatype.Fa
 }
 
 // secureSessionDatagram is groupDatagram(fabric, { keySetId: 1, groupId }) of
-// packages/protocol/test/session/group-datagrams.ts:37-89 at effbe2151: from
+// packages/protocol/test/session/group-datagrams.ts:37-89 at 2fc8945be: from
 // node 1 under key set 1's epoch key 000102…0f, counter 0x1234567b, privacy,
 // an initiator payload header for exchange 0x1234, protocol 1, opcode 5 and
 // the payload 00112233.
@@ -308,7 +308,7 @@ func secureSessionDatagram(t *testing.T, st *memStore, groupID datatype.GroupID)
 }
 
 // secureSessionAddTwin is addTwinFabric (SecureSessionTest.ts:588-610 at
-// effbe2151): fabric 2 is a copy of fabric 1 with a fabric id of its own,
+// 2fc8945be): fabric 2 is a copy of fabric 1 with a fabric id of its own,
 // keys included, so a session id has a candidate in each.
 func secureSessionAddTwin(t *testing.T, m *Manager, st *memStore) {
 	t.Helper()
@@ -335,12 +335,12 @@ func secureSessionRejection(t *testing.T, m *Manager, datagram []byte) *DecodeEr
 
 // TestSecureSessionGroupKeyMapCheck ports the describe "GroupKeyMap check"
 // of packages/protocol/test/session/SecureSessionTest.ts:582-902 at
-// effbe2151 without the cases that put a fault into the payload codec or the
+// 2fc8945be without the cases that put a fault into the payload codec or the
 // crypto backend, the one that counts the parses, the one with message
 // extensions, and "fails a mapped key whose authenticated payload does not
 // parse", which TestUnparsablePayloadFailsItsCandidate holds.
 // A candidate that opens the message still fails when its group
-// is mapped to key sets without its key (GroupSession.ts:432-434).
+// is mapped to key sets without its key (GroupSession.ts:439-441).
 func TestSecureSessionGroupKeyMapCheck(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

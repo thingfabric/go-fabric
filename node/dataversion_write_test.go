@@ -35,7 +35,7 @@ func (v uint8Value) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag)  { enc.PutUint(tag,
 // does not advance it again for the change the write itself reports
 // (OriginControllerWrite). matter.js advances the version once per commit
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151, advanceVersion), and a write is one commit. Checked for a
+// 2fc8945be, advanceVersion), and a write is one commit. Checked for a
 // specserver.Server store (OnOff's OnTime), a self-held server
 // (LevelControl's OnLevel) and a write that moves companions with it (the
 // thermostat's heating setpoint).
@@ -83,8 +83,8 @@ func TestWriteAdvancesDataVersionOnce(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}
-		if after.DataVersion != before.DataVersion+1 {
-			t.Errorf("%s: DataVersion %d → %d, want one advance", tc.name, before.DataVersion, after.DataVersion)
+		if *after.DataVersion != *before.DataVersion+1 {
+			t.Errorf("%s: DataVersion %d → %d, want one advance", tc.name, *before.DataVersion, *after.DataVersion)
 		}
 	}
 }

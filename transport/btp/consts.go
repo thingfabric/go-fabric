@@ -10,7 +10,7 @@ import (
 
 // The Matter BLE service and its characteristics. Mirrors matter.js
 // packages/protocol/src/ble/BleConsts.ts:12-30 (MatterBle.SERVICE_UUID_SHORT,
-// SERVICE_UUID, isServiceUuid, C1/C2/C3_CHARACTERISTIC_UUID) at effbe2151.
+// SERVICE_UUID, isServiceUuid, C1/C2/C3_CHARACTERISTIC_UUID) at 2fc8945be.
 const (
 	// ServiceUUIDShort is what an advertisement has room for.
 	ServiceUUIDShort = "fff6"
@@ -32,7 +32,7 @@ func IsServiceUUID(uuid string) bool {
 }
 
 // Segment sizes, window sizes and timers. Mirrors matter.js
-// BleConsts.ts:32-82 at effbe2151, value for value.
+// BleConsts.ts:32-82 at 2fc8945be, value for value.
 const (
 	// MinimumATTMTU is the 23-byte minimum ATT_MTU less the 3-byte ATT
 	// operation header (BleConsts.ts:32), the smallest BTP segment.

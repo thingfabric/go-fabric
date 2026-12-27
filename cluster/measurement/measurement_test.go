@@ -476,7 +476,7 @@ func TestBooleanStateServerFalse(t *testing.T) {
 
 // TestBooleanStateServerUnobserved verifies that an unobserved source returns (false, true).
 // BooleanState.StateValue has no quality X (StateValue,
-// packages/model/src/standard/elements/boolean-state.element.ts:24 at effbe2151),
+// packages/model/src/standard/elements/boolean-state.element.ts:24 at 2fc8945be),
 // so null is no value of it; the server answers false until one is observed.
 func TestBooleanStateServerUnobserved(t *testing.T) {
 	t.Parallel()
@@ -1039,7 +1039,7 @@ func TestPM10ConcentrationServerHappyPath(t *testing.T) {
 // TestPowerSourceServerStatusActive verifies Status=uint8(1), Order=uint8(1), and
 // Description="Battery power", matter.js PowerSourceServer.initialize's
 // default for BAT (packages/node/src/behaviors/power-source/PowerSourceServer.ts:40-46
-// at effbe2151).
+// at 2fc8945be).
 func TestPowerSourceServerStatusActive(t *testing.T) {
 	t.Parallel()
 	s := mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery, val: false, obs: true}}}))

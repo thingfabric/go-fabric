@@ -19,11 +19,11 @@ import (
 // TestFabricFilteredFabricsRead — when the request has
 // FabricFiltered=true and fabricIndex=2, MatterRead(Fabrics)
 // returns only the fabric with FabricIndex==2.
-// Mirrors matter.js at effbe2151: the server keeps every fabric in its state
+// Mirrors matter.js at 2fc8945be: the server keeps every fabric in its state
 // (packages/node/src/behaviors/operational-credentials/
 // OperationalCredentialsServer.ts:531-539) and a fabric-filtered read sees
 // the accessing fabric's entries
-// (packages/node/src/behavior/state/managed/values/ListManager.ts:609-621).
+// (packages/node/src/behavior/state/managed/values/ListManager.ts:616-628).
 func TestFabricFilteredFabricsRead(t *testing.T) {
 	t.Parallel()
 

@@ -16,7 +16,7 @@ import (
 )
 
 // The ten cases of matter.js packages/thread-br-client/test/
-// OtbrRestProbeTest.ts at effbe2151, ported by meaning. What holds of
+// OtbrRestProbeTest.ts at 2fc8945be, ported by meaning. What holds of
 // CaseNormalizerTest.ts here, a record that reads alike in both key casings,
 // is TestTranslateReadsBothKeyCasings.
 

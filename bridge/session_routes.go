@@ -39,7 +39,7 @@ type sessionRoutes struct {
 	// MessageChannel (packages/protocol/src/session/Session.ts,
 	// `get channel()`) and refreshes it from a non-duplicate initiator
 	// message that opens a new exchange (ExchangeManager.ts:474-480 at
-	// effbe2151; by_design BD-chip-SessionRouteByNewCounter).
+	// 2fc8945be; by_design BD-chip-SessionRouteByNewCounter).
 	// Entries are dropped on an inbound CloseSession and on every
 	// graceful close the operational manager notifies. Teardown paths
 	// that skip that notifier (fabric removal, NOC rotation, manager
@@ -162,14 +162,14 @@ func (s *sessionRoutes) routeFor(c transport.Conn) peerRoute {
 // it. The UDP path keeps its rule — the source address of the newest such
 // message wins, connectedhomeip's rule; matter.js adopts the address only
 // of a message that opens a new exchange (ExchangeManager.ts:474-480 at
-// effbe2151; by_design BD-chip-SessionRouteByNewCounter). A session is
+// 2fc8945be; by_design BD-chip-SessionRouteByNewCounter). A session is
 // never moved
 // between transports or connections: matter.js replaces a session's
 // channel only when both the old and the new one are UDP
-// (MessageChannel.ts:155-164 at effbe2151), so a session first seen on a TCP
+// (MessageChannel.ts:155-164 at 2fc8945be), so a session first seen on a TCP
 // connection stays bound to it, and one first seen over UDP stays on
 // UDP. The binding is what the connection's drop evicts
-// (ExchangeManager.ts:708-722 #sessionsOnChannel at effbe2151).
+// (ExchangeManager.ts:708-722 #sessionsOnChannel at 2fc8945be).
 //
 // "The same session" is the session object, not the id: an id is
 // reused once its session is gone, and the new session binds afresh
@@ -214,7 +214,7 @@ func (s *sessionRoutes) bind(sid datatype.SessionID, dst peerRoute, sess *channe
 // closing or closed. When the route is a connection and sid was the last
 // session bound to it, the connection is closed, as matter.js
 // closes it (packages/protocol/src/protocol/ExchangeManager.ts:748-755 at
-// effbe2151, #closeTcpChannelIfLastSession, scheduled from #deleteSession
+// 2fc8945be, #closeTcpChannelIfLastSession, scheduled from #deleteSession
 // ExchangeManager.ts:770-788 for every session whose transport channel is TCP).
 // matter.js recounts the live sessions on the channel (#sessionsOnChannel,
 // ExchangeManager.ts:708-722); the bridge keeps the count on the route instead.
@@ -239,7 +239,7 @@ func (s *sessionRoutes) unbind(sid datatype.SessionID, now time.Time) (closeConn
 // otherwise. The caller holds s.mu.
 //
 // matter.js counts the unsecured sessions on the channel with the secure
-// ones (ExchangeManager.ts:708-722 at effbe2151 #sessionsOnChannel, both
+// ones (ExchangeManager.ts:708-722 at 2fc8945be #sessionsOnChannel, both
 // loops at :718-719), so #closeTcpChannelIfLastSession (:748-755) keeps a
 // connection that carries a handshake. A handshake's own end closes
 // nothing: only a secure session's removal schedules the check

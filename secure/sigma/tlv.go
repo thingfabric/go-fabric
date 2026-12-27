@@ -54,7 +54,7 @@ func opt(m member) member {
 // is read twice.
 //
 // matter.js refuses the same: another top-level type
-// (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), a missing member
+// (packages/types/src/tlv/TlvObject.ts:205-207 at 2fc8945be), a missing member
 // (:257-261), another type or length
 // (packages/types/src/tlv/TlvString.ts:67, :92-100). connectedhomeip does for
 // the sealed structures (src/protocols/secure_channel/CASESession.cpp:1751-1792,
@@ -141,6 +141,29 @@ func octets(tag uint8, name string, to *[]byte) member {
 		*to = append([]byte(nil), v...)
 		return nil
 	}}
+}
+
+// certificate is the octet string of a certificate, which is not empty.
+//
+// It is for the optional ICAC of a peer: matter.js parses one whenever the
+// field is there (packages/protocol/src/fabric/Fabric.ts:362 at 2fc8945be, Icac.fromTlv),
+// and a certificate of no bytes does not parse, so its handshake ends. Read
+// as absent it would be left out of the signed data as well, the reading of
+// connectedhomeip (src/protocols/secure_channel/CASESession.cpp:2398-2401 at
+// 043d5633, kSenderICAC).
+func certificate(tag uint8, name string, to *[]byte) member {
+	m := octets(tag, name, to)
+	read := m.read
+	m.read = func(el tlv.Element, dec *tlv.Decoder) error {
+		if err := read(el, dec); err != nil {
+			return err
+		}
+		if len(*to) == 0 {
+			return errors.New("sigma: the certificate is empty")
+		}
+		return nil
+	}
+	return m
 }
 
 // octetsN is an octet string of exactly size bytes.

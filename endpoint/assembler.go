@@ -79,7 +79,7 @@ type Config struct {
 // restarts, under the endpoint's stable key: its
 // BridgedDeviceBasicInformation NodeLabel and its scene table — matter.js
 // keeps both as nonvolatile endpoint state and stores a change in the
-// commit's first phase (Datasource.ts:1420-1470 at effbe2151). A change a
+// commit's first phase (Datasource.ts:1420-1470 at 2fc8945be). A change a
 // controller causes is stored with the change, and a refused store answers
 // FAILURE with nothing applied (the store-error rule of store/doc.go;
 // notes/parity/by_design.md BD-Matter-NonVolatileWrite-StoredBeforeApplied).
@@ -383,6 +383,9 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 		}
 	}
 	if err := checkIdentifyType(spec); err != nil {
+		return nil, err
+	}
+	if err := checkTags(spec); err != nil {
 		return nil, err
 	}
 	if spec.Instance != nil {

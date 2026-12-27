@@ -14,7 +14,7 @@ import (
 // TestUnmarshalStatusResponseTLV_RoundTrip pins that the decoder reads
 // back what MarshalTLV writes, for a Success and for the two statuses a
 // controller uses to disown a subscription (matter.js
-// packages/node/src/node/server/ServerSubscription.ts:977 at effbe2151).
+// packages/node/src/node/server/ServerSubscription.ts:977 at 2fc8945be).
 func TestUnmarshalStatusResponseTLV_RoundTrip(t *testing.T) {
 	t.Parallel()
 	for _, status := range []contract.Status{contract.StatusSuccess, contract.StatusFailure, contract.StatusInvalidSubscription} {
@@ -74,7 +74,7 @@ func TestUnmarshalStatusResponseTLV_Malformed(t *testing.T) {
 // TLV type (packages/types/src/tlv/TlvNumber.ts:289,
 // packages/types/src/tlv/TlvNumber.ts:303 `TlvEnum`,
 // packages/types/src/tlv/TlvNumber.ts:124-131
-// `UnexpectedDataError` at effbe2151). Read as
+// `UnexpectedDataError` at 2fc8945be). Read as
 // Success, a refusal would pass for an acknowledgement.
 func TestUnmarshalStatusResponseTLV_WrongType(t *testing.T) {
 	t.Parallel()

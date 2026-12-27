@@ -16,7 +16,7 @@ import (
 // this node closed, after a RemoveFabric for instance; that an iPhone does so
 // until it is restarted is assumed (no record, no public source). The wire
 // behaviour (silent drop) matches matter.js
-// (ExchangeManager.ts:333-341 at effbe2151) and chip
+// (ExchangeManager.ts:333-341 at 2fc8945be) and chip
 // (src/transport/SessionManager.cpp:978 at 043d5633); the burst log just makes
 // the failure mode self-diagnosing for an operator watching the daemon.
 //

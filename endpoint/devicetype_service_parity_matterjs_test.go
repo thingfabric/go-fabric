@@ -14,7 +14,7 @@ import (
 )
 
 // Parity with matter.js packages/node/test/endpoint/validation/
-// DeviceTypeConformanceServiceTest.ts at effbe2151: the service's logging,
+// DeviceTypeConformanceServiceTest.ts at 2fc8945be: the service's logging,
 // recording and refusal over the Go DeviceTypeValidator, each state of a
 // fake tree judged as one reassembly (service,
 // devicetype_service_helpers_test.go). matter.js validates one endpoint on
@@ -282,7 +282,7 @@ func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	})
 
 	// DeviceTypeConformanceServiceTest.ts:356-363: matter.js judges a runtime change with { refuse: false }
-	// (DeviceTypeConformanceService.ts:295, :335-338 at effbe2151); the Go
+	// (DeviceTypeConformanceService.ts:302, :342-345 at 2fc8945be); the Go
 	// validator has no per-call option and judges a change of an installed
 	// endpoint the same way — a strict validator reports what it violates
 	// rather than refusing it.

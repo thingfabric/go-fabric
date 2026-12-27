@@ -66,7 +66,7 @@ func refusedSigma1s(t *testing.T, ipk [16]byte, dest [32]byte) map[string]struct
 // and its Sigma3 retransmission is still accepted. In matter.js the message
 // changes nothing about a handshake whose Sigma2 is unacknowledged: it
 // never reaches the CASE server on the live exchange
-// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at effbe2151);
+// (packages/protocol/src/protocol/MessageExchange.ts:534-547 at 2fc8945be);
 // once the Sigma2 was acknowledged matter.js ends the handshake for it
 // (packages/protocol/src/securechannel/SecureChannelMessenger.ts:95-98),
 // where this responder keeps it.

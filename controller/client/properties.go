@@ -28,7 +28,7 @@ import (
 
 // Properties are a node's physical properties — matter.js
 // PhysicalDeviceProperties (packages/protocol/src/peer/PhysicalDeviceProperties.ts:32-61
-// at effbe2151) as NodePhysicalProperties computes them from the image
+// at 2fc8945be) as NodePhysicalProperties computes them from the image
 // (packages/node/src/node/NodePhysicalProperties.ts:30-194). A pointer
 // field is nil while unknown.
 type Properties struct {
@@ -55,7 +55,7 @@ type Properties struct {
 
 // Medium is the part of the properties a peer's network profile is
 // selected by (client/peer.NetworkProfiles.ForPeer, NetworkProfile.ts:184-221
-// at effbe2151).
+// at 2fc8945be).
 func (p Properties) Medium() peer.Medium {
 	m := peer.Medium{
 		Thread:              networkInterface(p.SupportsThread, p.ThreadActive),
@@ -167,7 +167,7 @@ func (s *structure) inspectEndpoint(ep *Endpoint, p *Properties, types map[datat
 
 // inspectNetwork: NetworkCommissioning's features and the operational
 // interfaces of GeneralDiagnostics (NodePhysicalProperties.ts:116-142 at
-// effbe2151).
+// 2fc8945be).
 func inspectNetwork(ep *Endpoint, p *Properties) {
 	if nc := readyCluster(ep, networkcommissioning.ClusterID); nc != nil {
 		f := nc.injected.featureMap
@@ -207,7 +207,7 @@ func orBool(b *bool, v bool) *bool {
 
 // inspectPower: PowerSource — wired and Active is mains; not wired, Active
 // and Unspecified are battery (NodePhysicalProperties.ts:144-170 at
-// effbe2151, whose further conditions hold for every source that is not
+// 2fc8945be, whose further conditions hold for every source that is not
 // wired).
 func inspectPower(ep *Endpoint, p *Properties) {
 	ps := readyCluster(ep, powersource.ClusterID)
@@ -228,7 +228,7 @@ func inspectPower(ep *Endpoint, p *Properties) {
 
 // inspectThread: ThreadNetworkDiagnostics — a sleepy end device, and an
 // active network with its PAN and channel (NodePhysicalProperties.ts:172-187
-// at effbe2151).
+// at 2fc8945be).
 func inspectThread(ep *Endpoint, p *Properties) {
 	tnd := readyCluster(ep, threadDiagnostics)
 	if tnd == nil {
@@ -350,7 +350,7 @@ const (
 // former is spread by a random share, a tenth of it or 10 s if that is more,
 // in whole seconds. No ceiling is above 65535 s. Mirrors matter.js
 // PhysicalDeviceProperties.subscriptionIntervalBoundsFor
-// (PhysicalDeviceProperties.ts:77-177 at effbe2151).
+// (PhysicalDeviceProperties.ts:77-177 at 2fc8945be).
 func intervalBounds(p Properties, reqFloor, reqCeiling peer.Setting[time.Duration], rand func() float64, log *slog.Logger) (floor, ceiling time.Duration) {
 	floor, hasFloor := reqFloor.Get()
 	if p.IntermittentlyConnected && (!hasFloor || floor != floorICD) {
@@ -379,7 +379,7 @@ func intervalBounds(p Properties, reqFloor, reqCeiling peer.Setting[time.Duratio
 		deviceCeiling = ceilingWifi
 	}
 	// Mirrors matter.js packages/protocol/src/peer/PhysicalDeviceProperties.ts:138-140
-	// at effbe2151 (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
+	// at 2fc8945be (subscriptionIntervalBoundsFor, isIcdCeiling): an ICD's
 	// IdleModeDuration below the device ceiling would only let it report more
 	// often, so it gets the device ceiling instead.
 	isICDCeiling := p.IntermittentlyConnected && p.IdleModeDuration != nil && *p.IdleModeDuration >= deviceCeiling

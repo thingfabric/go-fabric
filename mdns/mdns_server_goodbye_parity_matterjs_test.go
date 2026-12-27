@@ -4,7 +4,7 @@
 package mdns
 
 // Cases of the describe "Goodbye" of matter.js
-// packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151 (:1715-3164),
+// packages/protocol/test/mdns/MdnsServerTest.ts at 2fc8945be (:1715-3164),
 // ported by meaning on the goodbye fixture (newGoodbyeFixture: "foo" with
 // operational.b.c.d, "window", both announced, a second passed).
 //

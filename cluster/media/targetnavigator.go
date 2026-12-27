@@ -66,7 +66,7 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 }
 
 // EmitTargetUpdated emits TargetUpdated (event 0x00, info;
-// target-navigator.element.ts:31-39 at effbe2151), which the server emits when cfg.Events lists it.
+// target-navigator.element.ts:31-39 at 2fc8945be), which the server emits when cfg.Events lists it.
 // ctx is the host's: entered (internal/hostcall.Enter), the event's
 // emitter sees it, and the call is not abortable.
 func (s *TargetsServer) EmitTargetUpdated(ctx context.Context, ev targetdef.TargetUpdatedEvent) error {

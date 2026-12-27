@@ -25,7 +25,7 @@ import (
 // to the root wires the bridge's counters, which count IM messages and
 // established subscriptions, and the current subscriptions per fabric.
 // Mirrors matter.js's deviceLoadStatus getter
-// (GeneralDiagnosticsServer.ts:625 at effbe2151); connectedhomeip's
+// (GeneralDiagnosticsServer.ts:625 at 2fc8945be); connectedhomeip's
 // TC-IDM-10.2 checks that the mandatory attribute is served.
 func TestDeviceLoadStatusIsWiredAndCounts(t *testing.T) {
 	t.Parallel()

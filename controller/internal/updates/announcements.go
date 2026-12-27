@@ -21,12 +21,12 @@ import (
 
 // The announcements: matter.js OtaAnnouncements
 // (packages/node/src/behavior/system/software-update/OtaAnnouncements.ts at
-// effbe2151) — the daily write of our provider as each node's default
+// 2fc8945be) — the daily write of our provider as each node's default
 // provider, one node at a time, and the AnnounceOTAProvider command of an
 // update.
 
 // announcementDelay is the pause before each node's announcement: at least
-// 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at effbe2151).
+// 1 s, matter.js takes 10 s (OtaAnnouncements.ts:41-44 at 2fc8945be).
 const announcementDelay = 10 * time.Second
 
 const (
@@ -40,7 +40,7 @@ const (
 // once. One timer drives it; each step arms the next one when it is done.
 //
 // The interval runs from one round's begin to the next's, as matter.js's timer
-// does (OtaAnnouncements.ts:82-85, OtaAnnouncements.ts:92-103 at effbe2151). A
+// does (OtaAnnouncements.ts:82-85, OtaAnnouncements.ts:92-103 at 2fc8945be). A
 // round that takes longer than the interval delays the next one until it is
 // done; matter.js adds the nodes of the next round to the queue it is working
 // off.
@@ -73,7 +73,7 @@ func newAnnouncements(m *Manager) *announcements {
 
 // start begins the rounds: the first after 10 to 15 minutes, then one every
 // interval, which is at least a day and gets 60 to 180 s of jitter
-// (OtaAnnouncements.ts:47-75 at effbe2151); none with an interval of 0 or less.
+// (OtaAnnouncements.ts:47-75 at 2fc8945be); none with an interval of 0 or less.
 func (a *announcements) start(interval time.Duration) {
 	if interval <= 0 {
 		return
@@ -132,11 +132,11 @@ func (a *announcements) online() []exchange.PeerAddress {
 }
 
 // announceDefaultProvider is #announceOtaProvider (OtaAnnouncements.ts:146-200
-// at effbe2151): an
+// at 2fc8945be): an
 // applicable node gets our DefaultOTAProviders record unless it holds the
 // same one; a failed write waits for the next day. matter.js deliberately
 // sends no Simple Announcement after it (OtaAnnouncements.ts:192-194 at
-// effbe2151).
+// 2fc8945be).
 func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.PeerAddress) {
 	n := a.m.nodeAt(p)
 	if n == nil || !n.IsCommissioned() {
@@ -152,7 +152,7 @@ func (a *announcements) announceDefaultProvider(ctx context.Context, p exchange.
 		return
 	}
 	// Fabric-scoped: the write replaces our entry (OtaAnnouncements.ts:171-184
-	// at effbe2151).
+	// at 2fc8945be).
 	value := spec.List[otareq.ProviderLocation]{record}
 	statuses, err := n.Write(ctx, []client.WriteRequest{{Path: client.AttributeAt(ota.endpoint, otareq.ClusterID, otareq.AttrDefaultOtaProviders), Value: value}}, client.WriteOptions{})
 	if err == nil {
@@ -193,7 +193,7 @@ func defaultProvider(n *client.Node, endpoint datatype.EndpointNumber, fabric da
 // can be the network's, the node's or ctx's.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/OtaAnnouncements.ts:252-272
-// at effbe2151 (announceOtaProvider).
+// at 2fc8945be (announceOtaProvider).
 func (a *announcements) announceOtaProvider(ctx context.Context, n *client.Node, endpoint datatype.EndpointNumber, reason otareq.AnnouncementReasonEnum) error {
 	providerNodeID, providerEndpoint := a.m.provider()
 	req := otareq.AnnounceOtaProviderRequest{
@@ -222,10 +222,10 @@ type otaTarget struct {
 }
 
 // peerApplicableForUpdate is peerApplicableForUpdate
-// (OtaAnnouncements.ts:202-241 at effbe2151): a node
+// (OtaAnnouncements.ts:202-241 at 2fc8945be): a node
 // with BasicInformation, commissioned, enabled and subscribed — so the
 // manager works on current data — with an OTA requestor endpoint
-// (#findOtaRequestorEndpointOn, OtaAnnouncements.ts:243-250 at effbe2151).
+// (#findOtaRequestorEndpointOn, OtaAnnouncements.ts:243-250 at 2fc8945be).
 func peerApplicableForUpdate(n *client.Node, log *slog.Logger) (otaTarget, bool) {
 	if _, ok := basicInformation(n); !ok {
 		return otaTarget{}, false

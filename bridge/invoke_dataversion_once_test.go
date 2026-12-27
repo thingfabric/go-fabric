@@ -79,7 +79,7 @@ func (s *valueNotifyingCounterServer) MatterInvoke(context.Context, datatype.Com
 // TestCommandAdvancesTheDataVersionOnce: a command is one commit and advances its cluster's DataVersion
 // once, whether the server reports its own change during the command, reports it as a value change, or
 // reports nothing and the before/after comparison finds it (matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at effbe2151: a commit notes each
+// packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at 2fc8945be: a commit notes each
 // changed property, then advances the version once). A change the server reports outside a command still
 // advances the version by itself, once.
 func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // The network-profile cases of matter.js
-// packages/node/test/node/ClientTuningTest.ts at effbe2151: a commissioned
+// packages/node/test/node/ClientTuningTest.ts at 2fc8945be: a commissioned
 // Ethernet peer uses the fast profile without an MRP margin, configured
 // profiles reach the controller's NetworkProfiles and the own profile sets
 // the sender-side margin. The site's devices are Ethernet-attached (node's

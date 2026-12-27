@@ -53,7 +53,7 @@ const pumpStopGrace = 500 * time.Millisecond
 // acknowledgement this node sends. matter.js keeps the two apart: an
 // acknowledgement the message carries stops the exchange's
 // retransmission (packages/protocol/src/protocol/MessageExchange.ts:549-555
-// at effbe2151), and a message that requires one is acknowledged in any
+// at 2fc8945be), and a message that requires one is acknowledged in any
 // case (:566-573). Wired as the AckHandler port before (removed), a failure
 // StatusReport that ended a handshake and acknowledged the node's last
 // reply was never acknowledged.
@@ -107,7 +107,7 @@ func (b *Bridge) outboundEvicted(m outboundMessage) {
 // 0 does not come here: it carries the initiator's own timing
 // ([outboundMessage]); the bridge's own handshakes as initiator stay on the
 // idle default, as matter.js assumes an idle peer for them
-// (UnsecuredSession.ts:36 at effbe2151).
+// (UnsecuredSession.ts:36 at 2fc8945be).
 func (b *Bridge) outboundBaseInterval(sessionID datatype.SessionID) time.Duration {
 	s, _ := b.peerSchedule(sessionID)
 	return s.BaseInterval()
@@ -129,7 +129,7 @@ type exchangeReplyTarget struct {
 	// messages of a CASE the bridge initiated carry only a destination
 	// (bridge/case_initiator.go). An ack to such a message names that
 	// id as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:236-241 at effbe2151,
+	// the two node ids (matter.js MessageCodec.ts:236-241 at 2fc8945be,
 	// "The CHIP SDK drops these too").
 	hasPeerDestNodeID bool
 	peerDestNodeID    datatype.NodeID
@@ -188,7 +188,7 @@ func exchangeOf(hdr *message.Header, proto message.ProtocolHeader) mrp.ExchangeK
 func (b *Bridge) owedInboundAck(rx inbound) {
 	// Over a reliable connection the R flag is ignored and no
 	// acknowledgement is owed (matter.js MessageExchange.ts:492-496 at
-	// effbe2151; transport/mrp UsesMRP).
+	// 2fc8945be; transport/mrp UsesMRP).
 	if !usesMRP(rx.src) {
 		return
 	}
@@ -203,7 +203,7 @@ func (b *Bridge) owedInboundAck(rx inbound) {
 	// unique per session AND per side, so two controllers sharing an
 	// exchange ID — or a peer-opened exchange colliding with a
 	// bridge-opened one — must not overwrite each other's reply
-	// route. Mirrors matter.js ExchangeManager.ts:400 at effbe2151
+	// route. Mirrors matter.js ExchangeManager.ts:400 at 2fc8945be
 	// (session-scoped resolution, `this.#exchanges.get(session)?.get(exchangeIndex)`)
 	// and :397-399, :171 (role folded into the exchange key, `exchangeId | 0x10000`).
 	key := rx.exchange()
@@ -231,7 +231,7 @@ func (b *Bridge) owedInboundAck(rx inbound) {
 				// that obligation. Its own acknowledgement goes to it at
 				// once. matter.js keeps each initiator's exchanges in its
 				// own unsecured session (ExchangeManager.ts:307-311 and
-				// :400 at effbe2151);
+				// :400 at 2fc8945be);
 				b.routing.ackRouteMu.Unlock()
 				b.emitStandaloneAck(mrp.AckObligation{
 					AckCounter: rx.hdr.MessageCounter,
@@ -255,7 +255,7 @@ func (b *Bridge) owedInboundAck(rx inbound) {
 	// invert the peer's flag is discarded as unsolicited (chip
 	// src/messaging/ExchangeContext.cpp:384 at 043d5633; matter.js states the
 	// role rule at packages/protocol/src/protocol/MessageExchange.ts:218-233
-	// at effbe2151), leaving the peer to retransmit until its cap fires.
+	// at 2fc8945be), leaving the peer to retransmit until its cap fires.
 	tracker.Owe(key, rx.hdr.MessageCounter, b.clk().Now())
 	b.routing.ackRouteMu.Unlock()
 	b.wakeAckPump()
@@ -402,7 +402,7 @@ func (b *Bridge) expediteDuplicateAck(key mrp.ExchangeKey) {
 // peer's active interval and threshold are the session's
 // ([Bridge.peerSchedule]), the defaults where it states none — as
 // matter.js reads session.parameters
-// (packages/protocol/src/protocol/MessageExchange.ts:615 at effbe2151).
+// (packages/protocol/src/protocol/MessageExchange.ts:615 at 2fc8945be).
 // MRP runs over UDP only, so the retransmission goes out through the
 // listener as the tracker's own do ([Bridge.tickOutboundReliable]).
 func (b *Bridge) kickForLiveness(hdr *message.Header, proto message.ProtocolHeader) bool {
@@ -538,7 +538,7 @@ func (b *Bridge) runAckPump(ctx context.Context) {
 		// per exchange instead of polling — the ack receipt timer and the
 		// retransmission timer
 		// (packages/protocol/src/protocol/MessageExchange.ts:274, :810 at
-		// effbe2151) — so its idle exchange layer holds no timer.
+		// 2fc8945be) — so its idle exchange layer holds no timer.
 		seen := ticker.Wakes()
 		due, ok := b.ackPumpDue(tracker, outbound, b.clk().Now())
 		ticker.Rest(seen, due, ok)
@@ -668,7 +668,7 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 		if givenUp {
 			// The message's exchange closes with it: a revoked PASE
 			// session waiting for it may be idle now (matter.js
-			// MessageExchange.ts:995-1006 at effbe2151, the budget spent
+			// MessageExchange.ts:995-1006 at 2fc8945be, the budget spent
 			// while closing).
 			gaveUpOn = append(gaveUpOn, r.exchange.SessionID)
 			b.noteReportUndelivered(r.exchange.SessionID, r.exchange.ExchangeID, r.counter)
@@ -700,8 +700,8 @@ func (b *Bridge) tickOutboundReliable(outbound *outboundReliableTracker, now tim
 // retransmissionBroadcast is matter.js's "retransmit" broadcast event: each
 // retransmission on a secure session with a fabric triggers one broadcast
 // of that fabric's operational advertisement, unless it is broadcasting
-// already (packages/protocol/src/protocol/DeviceAdvertiser.ts:164-172,
-// MdnsAdvertiser.ts:234-242 at effbe2151). fabrics are the
+// already (packages/protocol/src/protocol/DeviceAdvertiser.ts:171-179,
+// MdnsAdvertiser.ts:234-242 at 2fc8945be). fabrics are the
 // distinct fabrics of one tick's re-sent sessions; each fabric's announced
 // service takes the event once, a fabric without one is skipped.
 // mdns.Noop's ServiceRetransmission is empty.

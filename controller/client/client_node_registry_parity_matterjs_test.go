@@ -28,7 +28,7 @@ import (
 )
 
 // A port of matter.js packages/node/test/node/ClientNodeTest.ts at
-// effbe2151, the registry cases: a commission with an explicit local id (:511-541),
+// 2fc8945be, the registry cases: a commission with an explicit local id (:511-541),
 // the scanners told to forget a commissioned device (:783-944), the
 // fabricIndexOnPeer backfill on reload (:3048-3065) and the version filters of a
 // peer with a PowerSource on its root (:3373-3404). matter.js's ScannerSet is the

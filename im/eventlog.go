@@ -13,7 +13,7 @@ import (
 )
 
 // EventRecord is one persisted event entry.
-// Mirrors matter.js packages/protocol/src/events/Occurrence.ts at effbe2151
+// Mirrors matter.js packages/protocol/src/events/Occurrence.ts at 2fc8945be
 // (Occurrence, NumberedOccurrence).
 //
 // EpochMS is milliseconds since the Unix epoch (Matter §7.14.1.2
@@ -42,10 +42,10 @@ type EventRecord struct {
 	// payloads vary per (cluster, event) pair and cannot be expressed in
 	// a single Go type without fragmenting the interface.
 	Payload any
-	// Fabric is the fabric the event belongs to, while HasFabric: the node
-	// sets both where the event is emitted ([contract.FabricEvent]). A
-	// record of a fabric-sensitive event without it is disclosed to nobody
-	// ([AuthorizeEventReports]).
+	// Fabric is the fabric the event states, while HasFabric; 0 is a statement
+	// too, of no fabric. The node sets both where the event is emitted
+	// ([contract.FabricEvent]). A record of a fabric-sensitive event without
+	// a fabric, or of fabric 0, is disclosed to nobody ([AuthorizeEventReports]).
 	Fabric    datatype.FabricIndex
 	HasFabric bool
 }
@@ -156,7 +156,7 @@ func (c bufferConfig) normalized() bufferConfig {
 // numbering continues after a reboot instead of restarting.
 //
 // Mirrors matter.js packages/protocol/src/events/OccurrenceManager.ts at
-// effbe2151 (OccurrenceManager, over BaseEventStore.ts for the
+// 2fc8945be (OccurrenceManager, over BaseEventStore.ts for the
 // numbering).
 type EventLog struct {
 	// ceilingMu serialises the persistence of a new counter ceiling
@@ -351,7 +351,7 @@ func (l *EventLog) raiseCeiling() bool {
 // says (BasicInformation's Leave carries the index of the fabric it left).
 // Mirrors matter.js
 // packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:111-159 at
-// effbe2151 (limitNodeDataToAllowedFabrics: the occurrences of events whose
+// 2fc8945be (limitNodeDataToAllowedFabrics: the occurrences of events whose
 // access is fabric-scoped or fabric-sensitive, bound to a fabric that is
 // not allowed, are removed), run when a fabric is deleted
 // (ServerEnvironment.ts:187-195).
@@ -379,7 +379,7 @@ func (l *EventLog) DropFabric(fabricIndex datatype.FabricIndex) int {
 // MinEventAllowance appends rather than on every one.
 //
 // Follows matter.js
-// packages/protocol/src/events/OccurrenceManager.ts:347-426 at effbe2151,
+// packages/protocol/src/events/OccurrenceManager.ts:347-426 at 2fc8945be,
 // #dropOldOccurrences, statement by statement.
 // Two rules carry the behaviour:
 //

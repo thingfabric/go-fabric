@@ -15,7 +15,7 @@ import (
 // TestVendorInfoJoinerSharesTheOutcome: an Update that finds a refresh
 // running waits for it and answers what it answered, a failure included, as
 // matter.js's second caller awaits the first one's fetch
-// (packages/protocol/src/dcl/DclVendorInfoService.ts:243-256 at effbe2151);
+// (packages/protocol/src/dcl/DclVendorInfoService.ts:243-256 at 2fc8945be);
 // a waiter whose own context ends answers that. One fetch, one notification.
 func TestVendorInfoJoinerSharesTheOutcome(t *testing.T) {
 	t.Parallel()

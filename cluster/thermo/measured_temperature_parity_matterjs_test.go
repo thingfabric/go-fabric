@@ -17,7 +17,7 @@ import (
 // adds LocalTemperatureCalibration × 10 to a non-null value; the direct
 // setter stores as given; a null measurement sets the attribute null; with
 // LTNE the attribute stays null — matter.js ThermostatServer.ts:985-1001 at
-// effbe2151: the calibration :986-988, the write unless LTNE :990-993 (the
+// 2fc8945be: the calibration :986-988, the write unless LTNE :990-993 (the
 // guard :991), a null measurement setting the attribute null :992 and
 // leaving the internal value :997; the handler of the external measurement
 // :971-975.

@@ -15,15 +15,15 @@ import "context"
 //
 // matter.js's IdentifyServer runs the application's override of identify
 // and triggerEffect (packages/node/src/behaviors/identify/IdentifyServer.ts:145-147,
-// :157-180 at effbe2151) and emits startIdentifying, stopIdentifying and
-// effectTriggered (:100-123, :179 at effbe2151); here the assembler's server keeps
+// :157-180 at 2fc8945be) and emits startIdentifying, stopIdentifying and
+// effectTriggered (:100-123, :179 at 2fc8945be); here the assembler's server keeps
 // the IdentifyTime countdown and the host's handler runs first.
 //
 // MatterIdentify runs with the server's IdentifyTime queue held: a request
 // holds it from the handler's call to the stored value, the countdown from
 // its decrement to the stop it reports with 0 (cluster/core, Identify.op —
 // matter.js runs its tick under the behaviour's lock and the handler as a
-// reactor of the same value, IdentifyServer.ts:62, :66 at effbe2151). The
+// reactor of the same value, IdentifyServer.ts:62, :66 at 2fc8945be). The
 // handler therefore must not set IdentifyTime on the same server from
 // inside the call — neither an IdentifyTime write nor the Identify command,
 // directly or by waiting for a goroutine that does: the nested request
@@ -38,7 +38,7 @@ import "context"
 // not MatterTriggerEffect; any other effect calls MatterIdentify with 0,
 // then MatterTriggerEffect, and an error of either leaves the countdown
 // running (matter.js IdentifyServer.ts:triggerEffect, :157-180 at
-// effbe2151, as the CHIP SDK does).
+// 2fc8945be, as the CHIP SDK does).
 //
 // Removing the endpoint does not wait for the handler: the server's Close
 // returns while a MatterIdentify is still running — a request's, or the

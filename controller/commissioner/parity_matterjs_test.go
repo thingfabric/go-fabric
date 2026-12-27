@@ -20,9 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// TestParityConstants: matter.js packages/protocol/src/peer/ at effbe2151 —
-// ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:125,
-// :282, :674-675, :763 and CommissioningConnection.ts:36.
+// TestParityConstants: matter.js packages/protocol/src/peer/ at 2fc8945be —
+// ControllerCommissioningFlow.ts:305-317, ControllerCommissioner.ts:130,
+// :287, :679-680, :768 and CommissioningConnection.ts:36.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	rows := []struct {
@@ -33,9 +33,9 @@ func TestParityConstants(t *testing.T) {
 		{"CASE_RECONNECT_TIMEOUT (ControllerCommissioningFlow.ts:311)", CASEReconnectTimeout, 5 * time.Minute},
 		{"FAILSAFE_PROCESSING_MARGIN (ControllerCommissioningFlow.ts:314)", FailSafeProcessingMargin, 10 * time.Second},
 		{"FAILSAFE_MAX_SEND_TIME (ControllerCommissioningFlow.ts:317)", FailSafeMaxSendTime, 10 * time.Second},
-		{"DEFAULT_CASE_CONNECTION_TIMEOUT (ControllerCommissioner.ts:125)", DefaultCASEConnectionTimeout, 255 * time.Second},
-		{"PASE timeout (ControllerCommissioner.ts:282)", DefaultPASETimeout, 30 * time.Second},
-		{"NoSharedTrustRoots retry (ControllerCommissioner.ts:763)", noSharedTrustRootsRetry, 15 * time.Second},
+		{"DEFAULT_CASE_CONNECTION_TIMEOUT (ControllerCommissioner.ts:130)", DefaultCASEConnectionTimeout, 255 * time.Second},
+		{"PASE timeout (ControllerCommissioner.ts:287)", DefaultPASETimeout, 30 * time.Second},
+		{"NoSharedTrustRoots retry (ControllerCommissioner.ts:768)", noSharedTrustRootsRetry, 15 * time.Second},
 		{"DELAY_BEFORE_NEXT_ADDRESS (CommissioningConnection.ts:36)", DelayBeforeNextAddress, 10 * time.Second},
 	}
 	for _, r := range rows {
@@ -44,7 +44,7 @@ func TestParityConstants(t *testing.T) {
 		}
 	}
 	if DefaultRegulatoryLocation != gencomm.RegulatoryLocationTypeOutdoor || DefaultRegulatoryCountryCode != "XX" {
-		t.Error("regulatory defaults differ from ControllerCommissioner.ts:674-675")
+		t.Error("regulatory defaults differ from ControllerCommissioner.ts:679-680")
 	}
 	if rootEndpoint != 0 || attestationNonceSize != 32 || csrNonceSize != 32 {
 		t.Error("RootEndpointNumber (ControllerCommissioningFlow.ts:329) or the nonce sizes (ControllerCommissioningFlow.ts:1354, :1509) differ")

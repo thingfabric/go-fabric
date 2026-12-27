@@ -41,7 +41,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // TestFeatureMapIsDerivedFromWhatTheServerServes pins the FeatureMaps the
 // server serves — every combination of Lift and Tilt, each with or
 // without its position-aware feature, as matter.js's WindowCoveringServer
-// branches per feature (configStatus, WindowCoveringServer.ts:123-143 at effbe2151) —
+// branches per feature (configStatus, WindowCoveringServer.ts:123-143 at 2fc8945be) —
 // and the refusal of the rest with ErrFeatures: AbsolutePosition, a position-aware
 // feature without its axis, no axis.
 func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
@@ -79,7 +79,7 @@ func TestFeatureMapIsDerivedFromWhatTheServerServes(t *testing.T) {
 // UpOrOpen Opening, DownOrClose Closing, StopMotion Stopped — as matter.js's
 // WindowCoveringServer does without position awareness
 // (WindowCoveringServer.ts:123-127, :384-464, :487-504, :518-560 at
-// effbe2151).
+// 2fc8945be).
 func TestLiftWithoutPositionAwareness(t *testing.T) {
 	t.Parallel()
 	srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift})
@@ -122,7 +122,7 @@ func TestLiftWithoutPositionAwareness(t *testing.T) {
 		}
 	}
 	// GoToLiftPercentage 0 is UpOrOpen, any other value DownOrClose
-	// (WindowCoveringServer.ts:586-590 at effbe2151).
+	// (WindowCoveringServer.ts:586-590 at 2fc8945be).
 	for _, c := range []struct {
 		pct  uint16
 		want uint8

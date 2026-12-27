@@ -17,7 +17,7 @@ import (
 // TestFlowProgress: Options.Progress hears every step started and then
 // its result — Success and Stop as succeeded, Skipped as skipped, a
 // Failure without an error as failed (ControllerCommissioningFlow.ts:179-184
-// at effbe2151) — a recoverable error as failed with the flow going on
+// at 2fc8945be) — a recoverable error as failed with the flow going on
 // (:459-464), and a terminating status error as failed with the
 // CommissioningError the flow returns (:468-491).
 func TestFlowProgress(t *testing.T) {

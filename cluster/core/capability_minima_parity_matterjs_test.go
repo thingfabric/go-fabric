@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/basic-information/CapabilityMinimaTest.ts
-// at effbe2151: the four Matter 1.6 CapabilityMinima fields
+// at 2fc8945be: the four Matter 1.6 CapabilityMinima fields
 // BasicInformationServer.initialize seeds (BasicInformationServer.ts:27-30,
 // :78-87). "seeds the four 1.6 fields with the advertised defaults" is
 // TestCapabilityMinimaRev6Defaults (basic_information_test.go).

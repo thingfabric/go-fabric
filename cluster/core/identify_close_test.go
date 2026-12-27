@@ -259,7 +259,7 @@ func (r *identifyRecorder) handled() []uint16 {
 // — and leaves IdentifyTime and the version alone; a Close with no
 // countdown running, and a second Close, tell nothing. Mirrors
 // matter.js IdentifyServer.ts:134-138 → #emitStop (:118-123, only for a
-// start without a stop yet) at effbe2151.
+// start without a stop yet) at 2fc8945be.
 func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 	t.Parallel()
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -305,7 +305,7 @@ func TestIdentify_CloseReportsARunningCountdownsStop(t *testing.T) {
 // TestParityMatterJS_IdentifyServerCloseBeforeTheStartCommits ports
 // matter.js packages/node/test/behaviors/identify/IdentifyServerTest.ts
 // "stops identifying at close when the start has not finished its commit"
-// at effbe2151: a Close while the Identify command's host call is in
+// at 2fc8945be: a Close while the Identify command's host call is in
 // flight — the start told, its countdown not yet running — reports the
 // stop once the call returned, as matter.js's [Symbol.asyncDispose]
 // emits stopIdentifying for a start it emitted

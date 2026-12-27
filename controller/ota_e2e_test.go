@@ -34,7 +34,7 @@ import (
 // and a device with the module's OTA requestor (in harness mode its applier
 // applies in place and reports the new version, ota_applier_test.go) — the
 // setting of matter.js's OtaTest: a controller with the provider, a device
-// with the requestor (initOtaSite, ota-utils.ts:204-246 at effbe2151).
+// with the requestor (initOtaSite, ota-utils.ts:204-246 at 2fc8945be).
 type otaRig struct {
 	site   *fabrictest.Site
 	dev    *fabrictest.Device
@@ -249,7 +249,7 @@ func (r *otaRig) updateDone() bool {
 // TestOTAPushFromTheController: the controller serves an image
 // the controller pushes to a device — consent, announcement, the image query,
 // a BDX download, the apply request and the applied notification — and the
-// device runs the new version (OtaTest.ts:273 at effbe2151, "Successfully
+// device runs the new version (OtaTest.ts:273 at 2fc8945be, "Successfully
 // processes a software update", the download followed by the
 // applyUpdateRequest at :284 and :353). It is the end-to-end proof of the OTA
 // push. The provider reports the states in their order: the final BlockAckEof
@@ -298,7 +298,7 @@ var wantPushStatuses = []mattercore.OTAUpdateStatus{mattercore.OTAUpdateQuerying
 // still holds, the provider closes the transfer
 // without force — no ota.provider.bdx_close_failed, no failed transfer —
 // as matter.js's provider does once the transfer is known as completed
-// (OtaSoftwareUpdateProviderServer.ts:341-347 at effbe2151).
+// (OtaSoftwareUpdateProviderServer.ts:341-347 at 2fc8945be).
 func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 	t.Parallel()
 	applying := make(chan struct{})
@@ -346,7 +346,7 @@ func TestOTAPushApplyServedBeforeTheQueuedEOFAck(t *testing.T) {
 // session its transfer runs on is Busy, and the transfer goes on to the
 // update's end; a provider that took it for the requestor's restart would
 // cancel the transfer and offer the image again. Mirrors matter.js
-// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at effbe2151
+// packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1826-1866 at 2fc8945be
 // (admitQuery).
 func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {
 	t.Parallel()
@@ -408,7 +408,7 @@ func TestOTAQueryDuringTheTransferIsBusy(t *testing.T) {
 // gets, and the QueryImage, the ApplyUpdateRequest and the
 // NotifyUpdateApplied are each reported with the answer — the record
 // matter.js's cert harness keeps (InProcessControllerAdapter.ts:632-818 at
-// effbe2151).
+// 2fc8945be).
 func TestOTAPushScriptedProvider(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

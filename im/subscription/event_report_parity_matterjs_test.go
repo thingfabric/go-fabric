@@ -4,7 +4,7 @@
 package subscription_test
 
 // How a subscription reports events, held against matter.js
-// packages/node/src/node/server/ServerSubscription.ts at effbe2151.
+// packages/node/src/node/server/ServerSubscription.ts at 2fc8945be.
 // ServerSubscriptionTest.ts covers events where a failed update is sent
 // again (ServerSubscriptionTest.ts:1775-1825); for the other clauses each
 // case names the source lines it holds:

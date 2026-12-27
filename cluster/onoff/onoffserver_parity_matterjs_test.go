@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/on-off/OnOffServerTest.ts
-// at effbe2151: an async observer of OnOff, the OnWithTimedOff countdowns
+// at 2fc8945be: an async observer of OnOff, the OnWithTimedOff countdowns
 // (0xFFFF holds, the timed-on and delayed-off timers, writes during a
 // countdown) and the OffOnly feature.
 //
@@ -39,13 +39,13 @@ import (
 	"thingfabric.dev/go-fabric/node"
 )
 
-// holdTime is OnOffServerTest.ts:15 HOLD.
+// holdTime is OnOffServerTest.ts:22 HOLD.
 const holdTime = 0xFFFF
 
 // skip marks an attribute [mockLight.want] does not check.
 const skip = -1
 
-// mockLight is setupLight (OnOffServerTest.ts:323-329): a node with an
+// mockLight is setupLight (OnOffServerTest.ts:330-336): a node with an
 // OnOffLight whose OnOff starts off, the case's initial values over it.
 type mockLight struct {
 	site *fabrictest.Site
@@ -157,7 +157,7 @@ func u16(t *testing.T, srv *onoff.Server, attr datatype.AttributeID) uint16 {
 	return u
 }
 
-// myOnOffServer is OnOffServerTest.ts:19-28 MyOnOffServer, a subclass of
+// myOnOffServer is OnOffServerTest.ts:26-35 MyOnOffServer, a subclass of
 // OnOffServer that overrides on(). The Go form of a host's on/off
 // override is the Sink (Server's doc): the type satisfies it.
 type myOnOffServer struct{}
@@ -184,7 +184,7 @@ func TestParityMatterJS_OnOffServerTest(t *testing.T) {
 }
 
 // testAsyncObservers: an observer of OnOff that finishes asynchronously
-// sees both toggles, in order (OnOffServerTest.ts:30-52). The observer
+// sees both toggles, in order (OnOffServerTest.ts:37-59). The observer
 // hands each value to a goroutine of its own; matter.js awaits each
 // observer before the act returns, which the port mirrors by waiting for
 // the observation before the next toggle.
@@ -220,8 +220,8 @@ func testAsyncObservers(t *testing.T) {
 	}
 }
 
-// testOffOnlyCommands is the OffOnly case (OnOffServerTest.ts:303-314).
-// OffOnlyDevice (OnOffServerTest.ts:317-321) is the vendor device type
+// testOffOnlyCommands is the OffOnly case (OnOffServerTest.ts:310-321).
+// OffOnlyDevice (OnOffServerTest.ts:324-328) is the vendor device type
 // 0xFFF1_FC20 with OnOffServer.with("OffOnly"); here the endpoint
 // advertises OnOffPlugInUnit — the device type is not what the case
 // checks.
@@ -264,7 +264,7 @@ func testOffOnlyCommands(t *testing.T) {
 }
 
 // testOnWithTimedOff is the "OnWithTimedOff" describe block
-// (OnOffServerTest.ts:54-301).
+// (OnOffServerTest.ts:61-308).
 func testOnWithTimedOff(t *testing.T) {
 	t.Run("holds OnTime indefinitely when set to 0xFFFF", func(t *testing.T) {
 		m := setupLight(t, onoffdef.Patch{})

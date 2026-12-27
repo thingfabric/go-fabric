@@ -299,10 +299,10 @@ func uintValue(v uint64) func(enc *tlv.Encoder, tag tlv.Tag) {
 // that moved nothing advances nothing and reports nothing. matter.js
 // gives each attribute data its own transaction
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:433-445
-// at effbe2151, openForWrite then commit), and a commit advances the
+// at 2fc8945be, openForWrite then commit), and a commit advances the
 // version once for whatever it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151).
+// 2fc8945be).
 func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Parallel()
 	write := func(h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID, v uint64) func() {

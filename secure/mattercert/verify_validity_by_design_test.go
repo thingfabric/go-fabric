@@ -21,7 +21,7 @@ import (
 // them: a notBefore in the future is a warning, whose throw is commented out,
 // and notAfter is compared with nothing
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
-// effbe2151). TestVerify_Expired, …_ICAC_Expired and
+// 2fc8945be). TestVerify_Expired, …_ICAC_Expired and
 // TestCheckValidity_NotYetValid hold three of the four cases one by one; this
 // test holds all four against one reference instant.
 func TestCertValidityNotEnforced(t *testing.T) {
@@ -95,7 +95,7 @@ func TestCertValidityNotEnforced(t *testing.T) {
 			}
 			pub, err := v.Verify(nocRaw, icacRaw)
 			if err != nil {
-				t.Fatalf("Verify = %v; the chain verifies whatever its validity period says (OperationalBase.ts:99-106 at effbe2151)", err)
+				t.Fatalf("Verify = %v; the chain verifies whatever its validity period says (OperationalBase.ts:99-106 at 2fc8945be)", err)
 			}
 			if !pub.PublicKey.Equal(&nocPriv.PublicKey) {
 				t.Fatal("the extracted key is not the NOC's")

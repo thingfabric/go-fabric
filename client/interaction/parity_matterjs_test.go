@@ -14,7 +14,7 @@ import (
 
 // TestParityConstants: matter.js
 // packages/protocol/src/action/client/ClientInteraction.ts:194-195 at
-// effbe2151.
+// 2fc8945be.
 func TestParityConstants(t *testing.T) {
 	t.Parallel()
 	if interaction.DefaultTimedRequestTimeout != 10*time.Second {
@@ -36,7 +36,7 @@ func TestParityProviderPathFloors(t *testing.T) {
 
 // TestParityWriteExemption: the paths whose list values are not chunked
 // by default — AccessControl (0x001F) acl (0x0000) and extension (0x0001),
-// action/request/Write.ts:16-29 with the ids of
+// action/request/Write.ts:23-36 with the ids of
 // packages/model/src/standard/elements/access-control.element.ts:20, :31, :35.
 func TestParityWriteExemption(t *testing.T) {
 	t.Parallel()

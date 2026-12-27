@@ -11,7 +11,7 @@
 // nothing. The matched count ([primingSource.matched]) is therefore
 // taken BEFORE DataVersionFilter suppression, as in matter.js
 // (validAttributes === 0 && validEvents === 0, ServerSubscription.ts:727-731
-// at effbe2151). Companion to subscribe_reject_test.go
+// at 2fc8945be). Companion to subscribe_reject_test.go
 // (the rejection side of the same gate).
 
 package bridge
@@ -37,7 +37,7 @@ import (
 // StatusResponse(Success). Since the chunk loop abandons the
 // interaction when a chunk goes unanswered (matter.js
 // InteractionMessenger.ts:853-858 waitForSuccess →
-// MessageExchange.ts:894-920 at effbe2151), a peer that only reads never reaches the
+// MessageExchange.ts:894-920 at 2fc8945be), a peer that only reads never reaches the
 // SubscribeResponse — so the reader and the request must run
 // concurrently. The returned channel carries the opcodes the peer saw,
 // in order, and closes when the peer's read deadline expires.
@@ -159,7 +159,7 @@ func TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies(t *testing.T)
 // the priming is gone. Mirrors matter.js InteractionMessenger.ts:858,
 // where the chunk's status is awaited with `waitForSuccess` (it throws on
 // any status but Success), and InteractionServer.ts:834-840, both at
-// effbe2151, where a failed sendInitialReport closes the subscription and
+// 2fc8945be, where a failed sendInitialReport closes the subscription and
 // rethrows, so the SubscribeResponse is never sent.
 func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testing.T) {
 	t.Parallel()
@@ -218,7 +218,7 @@ func TestHandleSubscribeRequest_PrimingReportRefused_EstablishesNothing(t *testi
 // matter.js counts alike: the existent attributes its rejection asks for
 // include the version-filtered ones (counts, #filteredCount,
 // AttributeReadResponse.ts:125-131, read by ServerSubscription.ts:694 as
-// attributeReader.counts.existent, at effbe2151).
+// attributeReader.counts.existent, at 2fc8945be).
 //
 // Constructed hermetically: mounts the real cluster/core.AccessControl
 // server (which embeds contract.DataVersionTracker, matching production

@@ -57,7 +57,7 @@ var (
 	// TCP connection the connection's largest message, bounded by the
 	// MaxTcpMessageSize the peer stated; over UDP 1178 bytes of payload
 	// (matter.js MAX_UDP_MESSAGE_SIZE less the message overhead,
-	// MessageExchange.ts:478-482 at effbe2151). Every signal is a Large Message command,
+	// MessageExchange.ts:478-482 at 2fc8945be). Every signal is a Large Message command,
 	// which a node sends over TCP only ([ErrNoLargeMessageTransport]), so
 	// UDP's bound applies only to a [PeerConnector] that does not hold the
 	// signals to the quality — the bridge's peer path, which returns this

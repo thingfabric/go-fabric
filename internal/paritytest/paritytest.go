@@ -163,7 +163,7 @@ var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage 
 // other commands the server supports.
 //
 // It models the forms the clusters checked here use, as matter.js reads them
-// (packages/model/src/aspects/Conformance.ts:913-1062 at effbe2151):
+// (packages/model/src/aspects/Conformance.ts:913-1062 at 2fc8945be):
 // comma-separated terms are alternatives tried in order ("Resume, O",
 // "PRSCONST, [AUTO]"); a term in brackets is optional when it holds; "M" is
 // mandatory, "O" optional; "X" and "D" (disallowed, deprecated) never hold; a

@@ -19,12 +19,12 @@ const bindingClusterID datatype.ClusterID = 0x001E
 // Binding server on an endpoint whose DeviceTypeList lists deviceTypes and
 // that declares clients — the facts of the endpoint as its Descriptor
 // states them, as matter.js's #addBaseServers judges them
-// (DeviceTypeConformanceService.ts:361-369 at effbe2151, a pass over
+// (DeviceTypeConformanceService.ts:368-376 at 2fc8945be, a pass over
 // ServerEndpointFacts, whose device types are the DeviceTypeList's). Base
 // states Binding as "Simple & Client", and the Client condition holds for
 // a declared client application cluster a binding may direct — matter.js
 // ResolvedEndpoint.hasBindableApplicationClient
-// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:129-139),
+// (packages/model/src/logic/device-types/ResolvedEndpoint.ts:136-146),
 // which ownStructuralConditionsOf turns into the condition
 // (ConditionAssertions.ts:623-625). The conditions are those the
 // endpoint's own device types and client declarations decide (Node, App,

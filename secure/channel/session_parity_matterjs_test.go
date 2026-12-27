@@ -4,7 +4,7 @@
 package channel_test
 
 // A port of matter.js packages/protocol/test/session/SecureSessionTest.ts at
-// effbe2151: of the NodeSession cases, the peer's paths per invoke, decrypt
+// 2fc8945be: of the NodeSession cases, the peer's paths per invoke, decrypt
 // and encrypt against the pinned vectors. Not in this file: its
 // "MAX_TCP_MESSAGE_SIZE", "peer loss" and "AES-CCM limits of a received
 // payload" cases. The GroupSession cases live beside their subject in
@@ -95,7 +95,7 @@ func TestSecureSessionEncrypt(t *testing.T) {
 		// counter the session hands out first.
 		s := secureSession(t, 12519906)
 		// NodeSession.encode stamps the peer session id over 0x351d
-		// (packetHeader.sessionId, NodeSession.ts:309); the Go caller does
+		// (packetHeader.sessionId, NodeSession.ts:316); the Go caller does
 		// the same.
 		hdr := message.Header{SessionID: s.PeerSessionID(), SessionType: message.SessionUnicast} // type 0: unicast
 		ph := message.ProtocolHeader{

@@ -31,7 +31,7 @@ func assertClosed(t *testing.T, g *GeneralCommissioning) {
 func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: NewTestFailSafe()})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -75,7 +75,7 @@ func TestGeneralCommissioningArmWaitingForARollbackRefusedAfterClose(t *testing.
 func TestGeneralCommissioningArmRunningTheStartHookRefusedAfterClose(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: NewTestFailSafe()})
+		g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 		if err != nil {
 			t.Fatal(err)
 		}

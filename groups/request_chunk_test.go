@@ -29,8 +29,8 @@ func (l u8List) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // TestSenderWriteListChunked: a group write of a list value is the unicast
 // write's list chunking in one message — REPLACE-ALL with the empty list, then
 // one append per element (matter.js ClientGroupInteraction.write →
-// ClientInteraction.write → Write(), Write.ts:162-184 at effbe2151);
-// AccessControl's ACL is not chunked (Write.ts:26-29, :164-169), nor a write
+// ClientInteraction.write → Write(), Write.ts:169-191 at 2fc8945be);
+// AccessControl's ACL is not chunked (Write.ts:33-36, :171-176), nor a write
 // with DisableListChunking.
 func TestSenderWriteListChunked(t *testing.T) {
 	t.Parallel()
@@ -97,6 +97,25 @@ func TestSenderWriteRefusesAValueOfNoElement(t *testing.T) {
 	path := im.ConcreteAttributePath{Cluster: 0x0006, Attribute: 0x4001, HasCluster: true, HasAttribute: true}
 	if err := s.Write(ctx, path, spec.ValueOf(map[string]int{"a": 1}), RequestOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
 		t.Errorf("a value of no element: %v, want ErrUnencodableValue", err)
+	}
+}
+
+// TestSenderInvokeRefusesAStringWithAnIS1: a group command whose fields hold a
+// character string with U+001F is refused, as a unicast one.
+func TestSenderInvokeRefusesAStringWithAnIS1(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	m, _, _ := senderSetup(t)
+	s, err := m.Sender(ctx, 1, 257)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := spec.CustomRequest{Cluster: 0x0030, Command: 2, Fields: spec.Node{
+		El:       tlv.Element{Type: tlv.TypeStructure, IsContainer: true},
+		Children: []spec.Node{{El: tlv.Element{Tag: tlv.ContextTag(1), Type: tlv.TypeUTF8Str1, String: "a\x1F"}}},
+	}}
+	if err := s.Invoke(ctx, req, RequestOptions{}); !errors.Is(err, im.ErrUnencodableValue) {
+		t.Errorf("a string with an IS1: %v, want ErrUnencodableValue", err)
 	}
 }
 

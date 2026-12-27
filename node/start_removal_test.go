@@ -24,11 +24,11 @@ type removingAdvertiser struct {
 	remove func(ctx context.Context)
 }
 
-func (a *removingAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *removingAdvertiser) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeOperational {
 		a.once.Do(func() { a.remove(ctx) })
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 // TestLastFabricRemovedDuringStartReopensTheWindow: a commissioned node
@@ -93,14 +93,14 @@ type recordingAdvertiser struct {
 	live   map[string]bool
 }
 
-func (a *recordingAdvertiser) Publish(ctx context.Context, svc mdns.Service) error {
+func (a *recordingAdvertiser) Publish(ctx context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	if svc.ServiceType == mdns.ServiceTypeOperational {
 		a.once.Do(func() { a.remove(ctx) })
 		a.mu.Lock()
 		a.live[svc.InstanceName] = true
 		a.mu.Unlock()
 	}
-	return a.Noop.Publish(ctx, svc)
+	return a.Noop.Publish(ctx, svc, event)
 }
 
 func (a *recordingAdvertiser) Withdraw(ctx context.Context, instance, serviceType string) error {

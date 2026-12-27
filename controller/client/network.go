@@ -26,7 +26,7 @@ import (
 // defaultRequest is the default subscription — every attribute, every
 // event urgent, fabric-filtered, replacing our other subscriptions —
 // narrowed by the stored options (the options branch of
-// NetworkClient.#defaultSubscribe, NetworkClient.ts:265-271 at effbe2151).
+// NetworkClient.#defaultSubscribe, NetworkClient.ts:265-271 at 2fc8945be).
 // The caller holds the lock.
 func (n *Node) defaultRequest() SubscribeRequest {
 	r := SubscribeRequest{
@@ -53,7 +53,7 @@ func (n *Node) defaultRequest() SubscribeRequest {
 // ends without a word, whatever its ActiveChanged latched. Mirrors matter.js
 // NetworkClient.#endDefaultSubscription
 // (packages/node/src/behavior/system/network/NetworkClient.ts:243-252 at
-// effbe2151).
+// 2fc8945be).
 //
 // only, when not nil, is the subscription to end: another one that took its
 // place meanwhile stays.
@@ -126,7 +126,7 @@ func (n *Node) tellStatuses() (told <-chan struct{}) {
 
 // syncAutoSubscribe is NetworkClient.#syncAutoSubscribe with the node's
 // autoSubscribe, serialised with the other reactions (subSync, the
-// subscriptionChanges queue, NetworkClient.ts:114-116 at effbe2151).
+// subscriptionChanges queue, NetworkClient.ts:114-116 at 2fc8945be).
 func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
@@ -134,7 +134,7 @@ func (n *Node) syncAutoSubscribe(ctx context.Context) error {
 }
 
 // syncToSettings brings the default subscription to what the node's settings
-// ask for (desiredState, NetworkClient.ts:131 at effbe2151). The caller holds
+// ask for (desiredState, NetworkClient.ts:131 at 2fc8945be). The caller holds
 // subSync.
 func (n *Node) syncToSettings(ctx context.Context) error {
 	n.mu.RLock()
@@ -144,7 +144,7 @@ func (n *Node) syncToSettings(ctx context.Context) error {
 }
 
 // syncSubscription is NetworkClient.#syncAutoSubscribe
-// (NetworkClient.ts:131-238 at effbe2151): a newly commissioned node reads
+// (NetworkClient.ts:131-238 at 2fc8945be): a newly commissioned node reads
 // the default subscription's paths once (NetworkClient.ts:143-153, unless
 // NoInitialRead); then, when a subscription is desired and none is held, the default
 // subscription is established, sustained, with the event minimum past the
@@ -170,7 +170,7 @@ func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 		// nothing, so its events and cursor are not ahead. While the flag
 		// stands a sync toward off reads first too, so it fails as long as
 		// the peer does not answer; Stop, then the change, is the way out. A module rule: matter.js clears the flag before
-		// its read (packages/node/src/behavior/system/network/NetworkClient.ts:147-150 at effbe2151). The caller holds
+		// its read (packages/node/src/behavior/system/network/NetworkClient.ts:147-150 at 2fc8945be). The caller holds
 		// subSync, so no other sync runs meanwhile.
 		if _, err := n.read(ctx, ReadRequest{Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter}, true); err != nil {
 			return err
@@ -198,7 +198,7 @@ func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 // keeps a default subscription, the new one is established — matter.js
 // NetworkClient.#handleDefaultSubscriptionChange
 // (packages/node/src/behavior/system/network/NetworkClient.ts:118-129 at
-// effbe2151), a reaction to the defaultSubscription state that runs one at
+// 2fc8945be), a reaction to the defaultSubscription state that runs one at
 // a time with Start and [Node.SetAutoSubscribe] (:114-116, :93-98). An
 // unchanged request is nothing.
 //
@@ -219,7 +219,7 @@ func (n *Node) syncSubscription(ctx context.Context, desired bool) error {
 // the cache keeps its filter. Every error therefore means "not
 // replaced". matter.js runs the same steps in the same order as a state
 // reaction with no caller to tell (NetworkClient.ts:118-128, :131-162 at
-// effbe2151); the uniform error contract is this method's own.
+// 2fc8945be); the uniform error contract is this method's own.
 func (n *Node) SetDefaultSubscription(ctx context.Context, o *SubscribeOptions) error {
 	n.subSync.Lock()
 	defer n.subSync.Unlock()
@@ -292,7 +292,7 @@ func sameSubscribeOptions(a, b *SubscribeOptions) bool {
 // when the cache had that filter and only the record failed. Mirrors
 // matter.js NetworkClient.#adoptFabricFilter
 // (packages/node/src/behavior/system/network/NetworkClient.ts:280-298 at
-// effbe2151). The caller holds subSync.
+// 2fc8945be). The caller holds subSync.
 //
 // Its error is ctx's and nothing else: ctx ended while the node's report jobs
 // were still queued, the adoption did not begin, and the caller answers with
@@ -330,7 +330,7 @@ func (n *Node) adoptDefaultFabricFilter(ctx context.Context) error {
 // Interactions that began before the change belong to an older epoch and
 // leave no version. One call runs at a time. Mirrors matter.js
 // ClientStructure.adoptFabricFilter
-// (packages/node/src/node/client/ClientStructure.ts:371-404 at effbe2151).
+// (packages/node/src/node/client/ClientStructure.ts:371-404 at 2fc8945be).
 //
 // The drain it starts with ends with ctx, and it is the adoption's first
 // step: when ctx ends while jobs are still queued (a hook that blocks), begun
@@ -386,7 +386,7 @@ func (n *Node) adoptFabricFilterDrained(ctx context.Context, filtered bool) erro
 
 // recordCacheFabricFilteredLocked adds the write that records the cache's
 // fabric filter — ClientNodeStore.recordCacheFabricFiltered
-// (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at effbe2151),
+// (packages/node/src/storage/client/ClientNodeStore.ts:88-97 at 2fc8945be),
 // in the settings' entry — unless one of the forgets added before it
 // failed. Once it ended the filter is the cache's, or stays the old one, and
 // a new epoch begins. The caller holds n.mu.
@@ -423,7 +423,7 @@ func (n *Node) writeCacheFabricFiltered(io context.Context, filtered bool, forge
 
 // establishDefaultSubscription establishes the default subscription of
 // req, sustained, and adopts it while it is still current — the tail of
-// NetworkClient.#syncAutoSubscribe (NetworkClient.ts:131-238 at effbe2151).
+// NetworkClient.#syncAutoSubscribe (NetworkClient.ts:131-238 at 2fc8945be).
 func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRequest, didRead bool) error {
 	sreq := req
 	sustain := &interaction.SustainOptions{}
@@ -447,7 +447,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		part.BootstrapRead = func(ctx context.Context) error { return n.bootstrapRead(ctx, req, isCurrent()) }
 	}
 	// Once d is not the node's any more, its callbacks do nothing
-	// (NetworkClient.ts:164-237 at effbe2151).
+	// (NetworkClient.ts:164-237 at 2fc8945be).
 	alive := func(ctx context.Context) {
 		if !isCurrent() {
 			return
@@ -462,7 +462,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	}
 	// The status is announced only for the adopted subscription, and only
 	// while it is current: matter.js observes `active` once
-	// activeSubscription is set (NetworkClient.ts:225-228 at effbe2151).
+	// activeSubscription is set (NetworkClient.ts:225-228 at 2fc8945be).
 	// Before adoption the value is kept for adoptDefaultSubscription, not
 	// dropped: here the subscription's loop runs on its own goroutine and
 	// can go active before adoption. Repeats of true are announced, as the
@@ -482,7 +482,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 	// stopped: no default subscription is established on it. The check after
 	// the read is this module's own; matter.js's #syncAutoSubscribe looks at
 	// the node's runtime once, before the read (NetworkClient.ts:131-134 at
-	// effbe2151).
+	// 2fc8945be).
 	n.mu.Lock()
 	if !n.started || n.closing {
 		n.mu.Unlock()
@@ -501,7 +501,7 @@ func (n *Node) establishDefaultSubscription(ctx context.Context, req SubscribeRe
 		return err
 	}
 	// A Stop or a replacement took d away during the establishment: nobody
-	// would close s later (NetworkClient.ts:219-223 at effbe2151).
+	// would close s later (NetworkClient.ts:219-223 at 2fc8945be).
 	if !n.adoptDefaultSubscription(s, d) { //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 		s.Close()
 	}
@@ -520,8 +520,8 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, d *d
 	if active {
 		// matter.js goes live only once the priming report's updated has
 		// drained (ClientInteraction.ts:1198-1199, SustainedSubscription.ts:224,
-		// :282 at effbe2151), and emits alive after that, unconditionally
-		// (NetworkClient.ts:226-236 at effbe2151); here the priming report's
+		// :282 at 2fc8945be), and emits alive after that, unconditionally
+		// (NetworkClient.ts:226-236 at 2fc8945be); here the priming report's
 		// hooks may still be queued, so the alive queues behind them. It
 		// needs no subscription id, and it is the only alive of a
 		// subscription going live: the priming report's was dropped when it
@@ -539,16 +539,16 @@ func (n *Node) announceSubscriptionStatus(ctx context.Context, active bool, d *d
 // updated iterates the whole mutate — its drained queue, the structural
 // announcements, the delayed events — before it emits subscriptionAlive
 // (packages/node/src/behavior/system/network/NetworkClient.ts:179-190,
-// packages/node/src/node/client/ClientStructure.ts:496-511 at effbe2151),
+// packages/node/src/node/client/ClientStructure.ts:496-511 at 2fc8945be),
 // so a consumer's batch end follows every change and event of the batch.
 // Called inline, it ran before the report's EndpointInstalled and Event
 // hooks, and the camera service's sweep missed an endpoint the batch added. A
 // keepalive's alive queues behind the reports before it.
 //
 // matter.js gates a report's alive on the subscription id
-// (NetworkClient.ts:179-191 at effbe2151), and the id is assigned only after
+// (NetworkClient.ts:179-191 at 2fc8945be), and the id is assigned only after
 // the priming report's updated returned (ClientInteraction.ts:1099 before
-// :1102, SustainedSubscription.ts:224 before :226 at effbe2151): the
+// :1102, SustainedSubscription.ts:224 before :226 at 2fc8945be): the
 // priming report emits no alive, and a subscription going live emits
 // exactly one, the going-live one. Here the report's hooks drain later, on
 // the job queue, by when the SubscribeResponse has usually set the id, so
@@ -639,7 +639,7 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEven
 }
 
 // SubscriptionActive reports whether the default subscription holds an
-// established subscription (NetworkClient.ts:362-367 at effbe2151).
+// established subscription (NetworkClient.ts:362-367 at 2fc8945be).
 func (n *Node) SubscriptionActive() bool {
 	n.mu.RLock()
 	s := n.adoptedLocked()
@@ -648,7 +648,7 @@ func (n *Node) SubscriptionActive() bool {
 }
 
 // observePeer binds the peer's signals (NetworkClient.ts:85-88 at
-// effbe2151): an unresponsive establishment and a missed Check-In of a
+// 2fc8945be): an unresponsive establishment and a missed Check-In of a
 // registered ICD (checkInMissed, :100-107) set the likely-offline latch
 // (:404-407), a new session clears it (:414-417), a deleted session and a
 // change of the peer's operational service recompute the connection state —
@@ -730,7 +730,7 @@ func (n *Node) checkInMissed(run context.Context, added uint64) {
 // an operational address or an address of its operational service.
 // Without one no establishment runs, so the establishment-unresponsive
 // signal that marks the peer likely offline never fires. Mirrors matter.js
-// NetworkClient.ts:541-546 (hasAnyAddress) at effbe2151.
+// NetworkClient.ts:541-546 (hasAnyAddress) at 2fc8945be.
 func hasAnyAddress(p *peer.Peer) bool {
 	if len(p.Sessions()) > 0 || p.Descriptor().OperationalAddress != nil {
 		return true
@@ -741,7 +741,7 @@ func hasAnyAddress(p *peer.Peer) bool {
 
 // recompute sets the connection state from the liveness signals —
 // NetworkClient.#recomputeConnectionState (NetworkClient.ts:374-398 at
-// effbe2151): an active subscription with a session of the peer is
+// 2fc8945be): an active subscription with a session of the peer is
 // Connected (:382-384), a disabled or stopped node Disconnected
 // (:385-389), the latch or a peer without any address to try
 // WaitingForDeviceDiscovery (:390-392), anything else Reconnecting; a
@@ -788,7 +788,7 @@ func (n *Node) recompute() {
 }
 
 // connectionStateFor is the decision of NetworkClient.ts:382-396 at
-// effbe2151; waiting is the latch or a peer without any address.
+// 2fc8945be; waiting is the latch or a peer without any address.
 func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionState {
 	switch {
 	case active && hasSession:
@@ -804,7 +804,7 @@ func connectionStateFor(active, hasSession, offline, waiting bool) ConnectionSta
 // deliverEvent hands an event to the Event hook and stores its number as the
 // cursor; a closing node drops it. A known event is decoded, any other
 // delivered raw and logged once ([Node.noteUnknown]). Mirrors matter.js
-// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at effbe2151,
+// packages/node/src/node/client/ClientEventEmitter.ts:40-75 at 2fc8945be,
 // which ignores an event it does not know (:46-54, :143-159).
 // BD-Matter-ClientNode-UnknownEventsDelivered.
 func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
@@ -859,7 +859,7 @@ func (n *Node) deliverEvent(ctx context.Context, e *EventData, live bool) {
 // says further ones of the node are not logged and nothing more is
 // recorded. A module rule: matter.js's set has no bound
 // (packages/node/src/node/client/ClientEventEmitter.ts:38, :145-147,
-// :155-157 at effbe2151), and a peer that reports events under ever new
+// :155-157 at 2fc8945be), and a peer that reports events under ever new
 // ids grew it for the node's life, charged to no quota. Event handling
 // is not touched, only the logging.
 const maxUnknownWarned = 256
@@ -904,7 +904,7 @@ func (n *Node) noteUnknown(cluster datatype.ClusterID, event datatype.EventID, i
 // as there is a second endpoint. It logs a node that turns out to be a root
 // and nothing else, a Root Node by its device types. Mirrors matter.js
 // Peers.#evaluateSeeded (packages/node/src/node/client/Peers.ts:784-816 at
-// effbe2151).
+// 2fc8945be).
 func (n *Node) evaluateSeeded(ctx context.Context) {
 	n.mu.Lock()
 	if n.seeded || n.s.root == nil || readyCluster(n.s.root, basicinformation.ClusterID) == nil {

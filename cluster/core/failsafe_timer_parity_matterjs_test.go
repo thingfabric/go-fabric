@@ -4,7 +4,7 @@
 package core_test
 
 // A port of three of the five cases of matter.js
-// packages/protocol/test/common/FailsafeTimerTest.ts at effbe2151: the
+// packages/protocol/test/common/FailsafeTimerTest.ts at 2fc8945be: the
 // fail-safe's expiry on a re-arm with 0, on the cumulative limit and its
 // absence after completion. "Expiry callback is called when failsafe
 // expires" (FailsafeTimerTest.ts:17-24) and "Expiry callback is called

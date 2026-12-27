@@ -15,11 +15,12 @@ import (
 )
 
 // Store keeps the trust store between runs — the "certificates" storage
-// of matter.js's DclCertificateService (DclCertificateService.ts:341-343
-// at effbe2151: the index and one DER per key identifier), here one blob the
-// CertificateStore of controller/dcl writes whole. What it keeps is a cache of ledger
-// answers: a blob that does not parse is logged and read as nothing
-// stored, and the next update refetches.
+// of matter.js's DclCertificateService (DclCertificateService.ts:414-415
+// at 2fc8945be: the index and one DER per key identifier), here one blob the
+// CertificateStore of controller/dcl writes whole. What it keeps is a cache of
+// ledger answers: a blob that does not parse is logged and read as nothing
+// stored, and the next update refetches. The revocation lists stand in a store
+// of their own, a [CRLStore].
 type Store interface {
 	// Load returns what Save last stored; nil and no error when nothing is.
 	Load(ctx context.Context) ([]byte, error)
@@ -58,19 +59,25 @@ type FileStore struct {
 }
 
 // Load implements [Store]; a missing file is nothing stored.
-func (f FileStore) Load(context.Context) ([]byte, error) {
-	b, err := os.ReadFile(f.Path)
+func (f FileStore) Load(context.Context) ([]byte, error) { return readFile(f.Path) }
+
+// Save implements [Store].
+func (f FileStore) Save(_ context.Context, data []byte) error { return writeFile(f.Path, data) }
+
+// readFile is the content of the file at path; nil and no error without one.
+func readFile(path string) ([]byte, error) {
+	b, err := os.ReadFile(path) //nolint:gosec // the host names the file
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
 	}
 	return b, err
 }
 
-// Save implements [Store]. The temporary file is synced before the rename,
-// so a crash leaves the former file or the new one, not a short one
+// writeFile replaces the file at path. The temporary file is synced before the
+// rename, so a crash leaves the former file or the new one, not a short one
 // (as bdx.FileSink).
-func (f FileStore) Save(_ context.Context, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(f.Path), filepath.Base(f.Path)+".*")
+func writeFile(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
 	if err != nil {
 		return err
 	}
@@ -88,7 +95,7 @@ func (f FileStore) Save(_ context.Context, data []byte) error {
 		_ = os.Remove(tmp.Name())
 		return err
 	}
-	return os.Rename(tmp.Name(), f.Path)
+	return os.Rename(tmp.Name(), path)
 }
 
 // Settings is a string key-value store — store.Settings' GetSetting and

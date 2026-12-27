@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("ExpiringUser timeout (spec § 5.2.6.18.8)")
+// at 2fc8945be: describe("ExpiringUser timeout (spec § 5.2.6.18.8)")
 // (:1099-1298), on setUpScheduledLock (doorlockserver_harness_test.go).
 //
 // MockTime keeps two readings: timers run on the monotonic one, and

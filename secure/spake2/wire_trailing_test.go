@@ -14,7 +14,7 @@ import (
 // TestPASEDecodersTakeBytesAfterTheMessageEnd: every PASE decoder reads
 // one top-level structure and does not look at what follows its
 // end-of-container, as matter.js decodes one element and drops the
-// reader (packages/types/src/tlv/TlvSchema.ts:48-50 at effbe2151). A
+// reader (packages/types/src/tlv/TlvSchema.ts:48-50 at 2fc8945be). A
 // message with two bytes appended decodes to the same values as the
 // message alone; refusing them would be stricter than matter.js and is
 // a divergence, not a fix.

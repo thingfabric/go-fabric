@@ -35,9 +35,9 @@ const (
 // is commissioned in parallel and the first to establish PASE wins
 // (discovery.CommissioningRace, matter.js CommissioningDiscovery over
 // ParallelPaseDiscovery, packages/node/src/behavior/system/controller/
-// discovery/CommissioningDiscovery.ts:24-92 at effbe2151, which
+// discovery/CommissioningDiscovery.ts:24-92 at 2fc8945be, which
 // CommissioningController.commissionNode runs, CommissioningController.ts:465-503).
-// The transports are matter.js's selection (Discovery.ts:272-273): the IP
+// The transports are matter.js's selection (Discovery.ts:277-278): the IP
 // network always, BLE where a QR code's capabilities name it or the code
 // names none (a manual code).
 func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCode, identity discovery.Identity, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
@@ -105,7 +105,7 @@ type pairAttempt struct {
 // run commissions the candidate; the race's gate is the commissioner's
 // ClaimNodeIDAfterPASE, matter.js's continueCommissioningAfterPase
 // (packages/node/src/behavior/system/controller/discovery/CommissioningDiscovery.ts:66-74
-// at effbe2151). The attempt ends with Pair's ctx as well as with the race,
+// at 2fc8945be). The attempt ends with Pair's ctx as well as with the race,
 // and after [PairOptions].CommissionTimeout when one is set.
 func (a pairAttempt) run(raceCtx, pairCtx context.Context) (*client.Node, error) {
 	actx, stop := bothContexts(raceCtx, pairCtx)
@@ -185,10 +185,10 @@ func (a pairAttempt) dial(ctx context.Context) (*ble.Channel, error) {
 // way out.
 //
 // In matter.js opening the channel is a part of the attempt
-// (packages/protocol/src/peer/ControllerCommissioner.ts:459-466 at effbe2151),
+// (packages/protocol/src/peer/ControllerCommissioner.ts:464-471 at 2fc8945be),
 // and all of these are a BleError by the third try
-// (packages/nodejs-ble/src/NobleBleChannel.ts:152-160 at effbe2151;
-// packages/protocol/src/common/BleScanner.ts:148-151 at effbe2151). Here the
+// (packages/nodejs-ble/src/NobleBleChannel.ts:152-160 at 2fc8945be;
+// packages/protocol/src/common/BleScanner.ts:148-151 at 2fc8945be). Here the
 // first failure ends the attempt.
 func notReached(ctx context.Context, err error) error {
 	if ctx.Err() != nil {

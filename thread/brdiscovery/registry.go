@@ -6,7 +6,7 @@
 // Package brdiscovery is a passive registry of the Thread border routers
 // on the LAN, discovered over DNS-SD: a port of matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at
-// effbe2151 for the fields a network topology needs. It watches the
+// 2fc8945be for the fields a network topology needs. It watches the
 // `_meshcop._udp.local` and `_trel._udp.local` instances the controller's
 // DNS-SD cache (client/discovery) admits, keys each border router by its
 // extended address — the TXT `xa`, 8 bytes, or for a TREL instance the
@@ -44,13 +44,13 @@ import (
 // listed after it was last seen; pruning is lazy, on [Registry.List],
 // [Registry.Get] and a newly discovered instance. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:28-33
-// (STALE_RETENTION, 24 hours) at effbe2151.
+// (STALE_RETENTION, 24 hours) at 2fc8945be.
 const StaleRetention = 24 * time.Hour
 
 // maxEntries caps the registry; a new border router past it evicts the
 // oldest stale entry, else the oldest live one. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:23
-// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at effbe2151.
+// (REGISTRY_MAX_ENTRIES) and :565-610 (#evictOldest) at 2fc8945be.
 const maxEntries = 256
 
 // maxInstances caps the instances the registry watches, with the
@@ -60,12 +60,12 @@ const maxEntries = 256
 // one that never carries a valid xa and so never becomes an entry — is
 // kept until its last record goes.
 //
-// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :242-267 (#evictOldestPendingInstance) at effbe2151; the tombstones and their bound are the module's own.
+// Mirrors matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:24-27 (INSTANCE_OBSERVER_CAP), :225-233 (the eviction loop) and :242-267 (#evictOldestPendingInstance) at 2fc8945be; the tombstones and their bound are the module's own.
 const maxInstances = 512
 
 // The service suffixes the registry watches. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:34-37 at
-// effbe2151.
+// 2fc8945be.
 const (
 	meshcopType   = "_meshcop._udp.local"
 	trelType      = "_trel._udp.local"
@@ -75,7 +75,7 @@ const (
 
 // Entry is one border router — matter.js BorderRouterEntry
 // (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:15-27 at
-// effbe2151) for the fields a topology reads.
+// 2fc8945be) for the fields a topology reads.
 type Entry struct {
 	// ExtAddress is the border router's 64-bit Thread extended address,
 	// 16 upper-case hex digits: the key, the value a commissioned node's
@@ -99,7 +99,7 @@ type EventKind uint8
 
 // The event kinds — matter.js's events.added, updated and removed
 // (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:73-77 at
-// effbe2151).
+// 2fc8945be).
 const (
 	// EventAdded: a border router entered the registry.
 	EventAdded EventKind = iota + 1
@@ -170,7 +170,7 @@ type watcher interface {
 // New starts a registry on names: it watches the border routers'
 // instances and asks the LAN once for both service types, as matter.js's
 // start does (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:121-136
-// at effbe2151). The cache must admit the two types — client/discovery
+// at 2fc8945be). The cache must admit the two types — client/discovery
 // admits them by default.
 func New(names *discovery.Names, cfg Config) *Registry {
 	r := newRegistry(names, cfg)
@@ -323,7 +323,7 @@ func (r *Registry) tellNext() {
 // pruneLocked drops every entry no instance carries whose LastSeen is
 // older than [StaleRetention]. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:181-193
-// (#pruneExpired) at effbe2151.
+// (#pruneExpired) at 2fc8945be.
 func (r *Registry) pruneLocked() {
 	cutoff := r.clk.Now().Add(-StaleRetention)
 	for xa, rec := range r.entries.All() {
@@ -383,7 +383,7 @@ func (r *Registry) observeLocked(st discovery.NameState) {
 // goneLocked is an instance whose last record went: its source no longer
 // carries the entry, which keeps its fields and its LastSeen. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:269-304
-// (#onInstanceChanged) at effbe2151.
+// (#onInstanceChanged) at 2fc8945be.
 func (r *Registry) goneLocked(key, source string) {
 	delete(r.evicted, key)
 	inst, ok := r.instances[key]
@@ -398,7 +398,7 @@ func (r *Registry) goneLocked(key, source string) {
 
 // upsertLocked parses an instance into its entry. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:329-476
-// (#parseAndUpsert) at effbe2151 for the entry's fields: the key from xa
+// (#parseAndUpsert) at 2fc8945be for the entry's fields: the key from xa
 // (8 bytes) or a TREL instance's name (:335-346); xp (8 bytes) and the SRV
 // target from the meshcop instance once one contributed (:391-401); nn,
 // vn and mn from a meshcop instance only (:416-423); meshcop listed before
@@ -454,14 +454,14 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 	// An instance whose xa changed is repointed without its source leaving
 	// the previous entry, so that entry keeps the source (and is never
 	// pruned as stale) until it is evicted. Mirrors matter.js
-	// BorderRouterRegistry.ts:470-472 (tracking.xaKey = xaKey) at effbe2151.
+	// BorderRouterRegistry.ts:470-472 (tracking.xaKey = xaKey) at 2fc8945be.
 	inst.xa = xa
 }
 
 // evictOldestLocked removes the oldest stale entry, else the oldest live
 // one, and ignores its instances until they go and come back. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:565-610
-// (#evictOldest) at effbe2151, where the evicted entry's instance observers
+// (#evictOldest) at 2fc8945be, where the evicted entry's instance observers
 // are released.
 func (r *Registry) evictOldestLocked() bool {
 	var stale, live string
@@ -531,7 +531,7 @@ func (r *Registry) tombstoneLocked(key string) {
 // rawHex is key's raw TXT bytes as upper-case hex, "" when absent, empty
 // or not n bytes long. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:630-634
-// (rawHex) at effbe2151.
+// (rawHex) at 2fc8945be.
 func rawHex(p discovery.Parameters, key string, n int) string {
 	b, ok := p.Raw(key)
 	if !ok || len(b) == 0 || len(b) != n {
@@ -543,7 +543,7 @@ func rawHex(p discovery.Parameters, key string, n int) string {
 // xaOfTrelInstance is the extended address a TREL instance's name states:
 // its first label when that is 16 hex digits, upper-cased. Mirrors
 // matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:642-647
-// (deriveXaFromTrelInstance) at effbe2151.
+// (deriveXaFromTrelInstance) at 2fc8945be.
 func xaOfTrelInstance(qname string) string {
 	label, _, _ := strings.Cut(qname, ".")
 	if len(label) != 16 {

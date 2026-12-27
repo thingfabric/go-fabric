@@ -102,9 +102,9 @@ type FeatureContext interface {
 // absent below — matter.js's runtime conformance compiler decides the
 // node when it compiles the schema, whose revision defaults to 1
 // (packages/node/src/behavior/state/validation/conformance-compiler.ts:251-255
-// at effbe2151). A context without a revision leaves the condition conditional,
+// at 2fc8945be). A context without a revision leaves the condition conditional,
 // as matter.js's model-level computeApplicability does
-// (packages/model/src/aspects/Conformance.ts:995-997, :1005-1007 at effbe2151).
+// (packages/model/src/aspects/Conformance.ts:995-997, :1005-1007 at 2fc8945be).
 type RevisionContext interface {
 	FeatureContext
 	Revision() uint16
@@ -165,7 +165,7 @@ func (c Conformance) Applicability(ctx FeatureContext) Applicability {
 // ApplicabilityDeprecatedOptional is [Conformance.Applicability] with the
 // terms that deprecate or retire an element optional — applicabilityFor's
 // deprecatedIsOptional (packages/model/src/aspects/Conformance.ts:182,
-// :985-987 at effbe2151), which a client judges an element the peer
+// :985-987 at 2fc8945be), which a client judges an element the peer
 // implements by.
 func (c Conformance) ApplicabilityDeprecatedOptional(ctx FeatureContext) Applicability {
 	return c.applicability(ctx, true)
@@ -304,7 +304,7 @@ func rhsOf(c Conformance) Conformance {
 // and elements — in the order they appear, each once. A chain of "." over
 // plain names is one name ("RootNode.GroupcastListenerCond"). It answers what
 // matter.js's collectNames does
-// (packages/model/src/logic/device-types/ModelLookups.ts:234-276 at effbe2151).
+// (packages/model/src/logic/device-types/ModelLookups.ts:234-276 at 2fc8945be).
 func (c Conformance) Names() []string { return c.appendNames(nil) }
 
 func (c Conformance) appendNames(names []string) []string {
@@ -322,7 +322,7 @@ func (c Conformance) appendNames(names []string) []string {
 
 // qualifiedName is the name c spells, "" when it is neither a name nor a
 // chain of names (matter.js collectDotSegments,
-// packages/model/src/aspects/Conformance.ts:845 at effbe2151).
+// packages/model/src/aspects/Conformance.ts:845 at 2fc8945be).
 func (c Conformance) qualifiedName() string {
 	switch c.Op {
 	case ConfName:

@@ -38,7 +38,7 @@ import (
 
 // The values a host states for the attributes New refuses a type without
 // (Type.RequiredInitial). Each is taken from the fixtures of matter.js
-// packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts at effbe2151, the line cited; a
+// packages/node/test/endpoint/validation/StandardDeviceTypeCorpusTest.ts at 2fc8945be, the line cited; a
 // value matter.js gives none for — a server its corpus does not build
 // (StandardDeviceTypeCorpusTest.ts:366-384) — is the lowest valid value of the type or constraint,
 // marked "test input, no reference value".

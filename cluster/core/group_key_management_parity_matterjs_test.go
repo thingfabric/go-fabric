@@ -122,7 +122,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 			{"application group ids within the cap", 2, []gkmdef.GroupKeyMapStruct{{GroupId: 1, GroupKeySetId: 1}, {GroupId: 0xFEFF, GroupKeySetId: 1}}, contract.StatusSuccess},
 			// GroupKeyMapStruct.GroupKeySetId carries "1 to 65535"
 			// (group-key-management.element.ts:109); matter.js validates
-			// every entry as the list accepts it (ListManager.ts:367-375),
+			// every entry as the list accepts it (ListManager.ts:374-382),
 			// before the $Changing reactor runs #validateGroupKeyMap, so the
 			// key set's ConstraintError wins over the other entries' rules.
 			{"key set 0 (the IPK) cannot be mapped", 0, []gkmdef.GroupKeyMapStruct{{GroupId: 5, GroupKeySetId: 0}}, contract.StatusConstraintError},
@@ -162,7 +162,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 // fabric (a PASE session before AddNOC has none) answers UnsupportedAccess and
 // stores nothing — whatever FabricIndex the entries carry. Parity: chip
 // src/app/WriteHandler.cpp:804-810 at 043d5633 and matter.js
-// packages/protocol/src/action/server/AccessControl.ts:363-365 at effbe2151
+// packages/protocol/src/action/server/AccessControl.ts:363-365 at 2fc8945be
 // (authorizeWrite, "No accessing fabric", Status.UnsupportedAccess).
 func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
@@ -212,7 +212,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 // matter.js's KeySetWrite since 8f562cda9: an epoch slot whose start time
 // is MAX_64BIT_TIME is disabled first, its start time and key null
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:437-448
-// at effbe2151), and the checks read the key set so disabled (:450-497),
+// at 2fc8945be), and the checks read the key set so disabled (:450-497),
 // before the budget (:512-519). A disabled first slot is INVALID_COMMAND
 // (its key or its start time is missing, :461-463) and stores
 // nothing; a disabled slot 1 or 2 is an absent slot, so a null key beside
@@ -367,7 +367,7 @@ func (s *commitFailStore) RemoveGroupKeySet(ctx context.Context, fabric datatype
 
 // TestParityMatterJS_FabricGroupsFollowTheCommittedState ports the two
 // commit-failure cases of GroupKeyManagementServerTest.ts "FabricGroups
-// sync" (matter.js 8f562cda9, at effbe2151) that have a Go counterpart:
+// sync" (matter.js 8f562cda9, at 2fc8945be) that have a Go counterpart:
 // the group state follows what was committed, so a KeySetWrite or
 // KeySetRemove whose store write fails leaves the fabric's key sets — in
 // the store and in the group state — as they were. matter.js syncs after
@@ -443,7 +443,7 @@ func TestParityMatterJS_FabricGroupsFollowTheCommittedState(t *testing.T) {
 // included), packages/node/src/behaviors/groupcast/GroupcastServer.ts:317,
 // :326 (JoinGroup passes existing?.groupName) and
 // packages/node/src/behaviors/groups/GroupsServer.ts:148 (groupName ?? "")
-// at effbe2151; TC-SC-5.1 step 12b (TC_SC_5_1.py:350-351 at connectedhomeip
+// at 2fc8945be; TC-SC-5.1 step 12b (TC_SC_5_1.py:350-351 at connectedhomeip
 // 043d5633) reads the joined group's name as absent.
 func TestParityMatterJS_GroupTableNameOfAJoinedGroup(t *testing.T) {
 	t.Parallel()

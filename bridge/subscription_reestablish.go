@@ -184,7 +184,7 @@ func (b *Bridge) reestablishPeer(ctx context.Context, k peerKey, recs []subscrip
 	// From the last saved record to the first, the reverse of the store's
 	// order: the loop stops at the first record the peer refuses, and the
 	// chance that it still knows one falls with the record's age. As matter.js
-	// SubscriptionsServer.ts:323-325 at effbe2151
+	// SubscriptionsServer.ts:323-325 at 2fc8945be
 	// (`peerSubscriptions.reverse()`);
 	for _, rec := range slices.Backward(recs) {
 		if block.has(k) {

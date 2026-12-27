@@ -4,7 +4,7 @@
 package mdns_test
 
 // A port of matter.js packages/protocol/test/advertisement/ServiceDescriptionTest.ts at
-// effbe2151: ICD operating mode and session intervals on an operational
+// 2fc8945be: ICD operating mode and session intervals on an operational
 // service description.
 
 import (

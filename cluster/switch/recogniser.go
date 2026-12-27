@@ -19,7 +19,7 @@ import (
 //
 // The events, their order and the rules beyond the cluster's text are
 // matter.js's, packages/node/src/behaviors/switch/SwitchServer.ts:230-377 at
-// effbe2151.
+// 2fc8945be.
 type recogniser struct {
 	// multiPress tells sequences of presses (MSM). action tells the sequences
 	// alone (AS): neither a ShortRelease nor the count as it goes.

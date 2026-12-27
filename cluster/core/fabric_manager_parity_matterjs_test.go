@@ -4,7 +4,7 @@
 package core_test
 
 // A port of matter.js packages/protocol/test/fabric/FabricManagerTest.ts at
-// effbe2151: replacing a fabric (UpdateNOC) keeps its group and access
+// 2fc8945be: replacing a fabric (UpdateNOC) keeps its group and access
 // control state, a restore keeps group changes made meanwhile, and a
 // replacement from another root is refused.
 //

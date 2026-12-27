@@ -5,7 +5,7 @@ package subscription_test
 
 // The keep-alive follows the subscription's last report by a send interval,
 // whatever that report carried
-// (packages/node/src/node/server/ServerSubscription.ts:484-489 at effbe2151). A
+// (packages/node/src/node/server/ServerSubscription.ts:484-489 at 2fc8945be). A
 // report with nothing left for the subscriber counts as well; the bridge's
 // sender sends it empty (bridge/subscribe_filtered_events_keepalive_test.go).
 

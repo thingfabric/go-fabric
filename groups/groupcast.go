@@ -77,7 +77,7 @@ func (f *fabricGroups) multicastAddress(groupID datatype.GroupID) net.IP {
 // FabricGroups.multicastAddressFor. Group id 0 is [ErrInvalidGroupID].
 func (m *Manager) MulticastAddressFor(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (net.IP, error) {
 	// Mirrors matter.js packages/protocol/src/groups/Groups.ts:107-108 at
-	// effbe2151 (GroupId.assertGroupId refuses the unspecified group id 0).
+	// 2fc8945be (GroupId.assertGroupId refuses the unspecified group id 0).
 	if groupID == 0 {
 		return nil, ErrInvalidGroupID
 	}
@@ -149,7 +149,8 @@ func (m *Manager) fabricMembershipsLocked(f *fabricGroups) []GroupcastMembership
 // not call the manager.
 // Mirrors matter.js GroupcastServer #upsertGroupProperties. A policy change
 // of a group with member endpoints moves its multicast membership, as
-// ServerGroupNetworking rebinds on a policy change.
+// ServerGroupNetworking rebinds on a policy change, and ends the group's
+// [Sender] ([ErrSenderEnded]).
 func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID, edit func(p *GroupProperties)) error {
 	var changed, rebind bool
 	if err := m.change(ctx, fabricIndex, func(f *fabricGroups) error {
@@ -181,6 +182,7 @@ func (m *Manager) UpdateGroupProperties(ctx context.Context, fabricIndex datatyp
 	}); err != nil || !changed {
 		return err
 	}
+	m.endMovedSenders(fabricIndex)
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()
@@ -210,6 +212,7 @@ func (m *Manager) RemoveGroupProperties(ctx context.Context, fabricIndex datatyp
 	}); err != nil || !changed {
 		return err
 	}
+	m.endMovedSenders(fabricIndex)
 	m.notifyGroupcast(ctx, fabricIndex)
 	if rebind {
 		m.notify()

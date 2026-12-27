@@ -9,7 +9,7 @@
 // border router's IPv6 routes.
 //
 // [Client] has the behaviour of matter.js
-// packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at effbe2151:
+// packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts at 2fc8945be:
 // the read-only endpoints under /node and /diagnostics, the key-casing
 // detection of caseNormalizer.ts (pascal on older builds, camel after
 // 2024), the parse helpers of parseHexBytes.ts and the error classification

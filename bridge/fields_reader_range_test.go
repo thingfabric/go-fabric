@@ -22,8 +22,8 @@ import (
 // TestCommandFieldDecoders_RejectOverWideIntegers pins that every
 // narrow integer field is validated against its schema width. matter.js
 // validates each command against its TlvSchema before the invoker runs
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:484-487 at
-// effbe2151 requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:490-493 at
+// 2fc8945be requestTlv.validate; TlvNumber.ts:151-156 validateBoundaries
 // throws ValidationOutOfBoundsError, a ValidationError carrying
 // Status.ConstraintError). Truncating instead would execute a value the
 // controller never asked for: 0x10099 mireds would be 153, and an
@@ -78,12 +78,12 @@ func TestCommandFieldDecoders_RejectOverWideIntegers(t *testing.T) {
 // CertificateChainRequest's CertificateType 0x100 to INVALID_COMMAND, not
 // CONSTRAINT_ERROR: the field's TLV is an enum over a 32-bit integer, so
 // the value decodes (packages/types/src/tlv/TlvOfModel.ts:221-224 at
-// effbe2151); the command is model-validated, so the TLV check is skipped
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:317, :359,
-// :485-487 at effbe2151); the model rejects the undefined member
+// 2fc8945be); the command is model-validated, so the TLV check is skipped
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:323, :365,
+// :491-493 at 2fc8945be); the model rejects the undefined member
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:176-181
-// at effbe2151) and the server's onValidationError answers INVALID_COMMAND
-// (Supervision, OperationalCredentialsServer.ts:636-638 at effbe2151, called
+// at 2fc8945be) and the server's onValidationError answers INVALID_COMMAND
+// (Supervision, OperationalCredentialsServer.ts:636-638 at 2fc8945be, called
 // from ProtocolService.ts:686-687, onValidationError(errors[0])).
 func TestCertificateChainRequest_UndefinedTypeIsInvalidCommand(t *testing.T) {
 	t.Parallel()

@@ -30,6 +30,9 @@ func newGencomm(t *testing.T, cfg core.GeneralCommissioningConfig) *core.General
 	if cfg.FailSafeContext == nil {
 		cfg.FailSafeContext = core.NewTestFailSafe()
 	}
+	if cfg.BasicInformation == nil {
+		cfg.BasicInformation = core.NewTestBasicInformation()
+	}
 	gc, err := core.NewGeneralCommissioning(cfg)
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
@@ -97,6 +100,7 @@ func TestGencomm_ClusterRevision(t *testing.T) {
 func TestGencomm_InvalidLocationCapability(t *testing.T) {
 	t.Parallel()
 	_, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		BasicInformation:   core.NewTestBasicInformation(),
 		FailSafeContext:    core.NewTestFailSafe(),
 		LocationCapability: 99,
 	})
@@ -118,6 +122,7 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	} {
 		cfg.LocationCapability = gencommdef.RegulatoryLocationTypeIndoor
 		cfg.FailSafeContext = core.NewTestFailSafe()
+		cfg.BasicInformation = core.NewTestBasicInformation()
 		if gc, err := core.NewGeneralCommissioning(cfg); !errors.Is(err, core.ErrFailSafeLimitsContradict) || gc != nil {
 			t.Errorf("NewGeneralCommissioning(%d/%d) = %v, %v; want ErrFailSafeLimitsContradict",
 				cfg.FailSafeExpiryLengthSeconds, cfg.MaxCumulativeFailsafeSeconds, gc, err)
@@ -279,7 +284,7 @@ func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 // TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit: an
 // ExpiryLengthSeconds above FailSafeExpiryLengthSeconds arms, as matter.js arms or
 // extends with the value as sent (GeneralCommissioningServer.ts:90-107 at
-// effbe2151) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
+// 2fc8945be) and chip arms it as given (GeneralCommissioningCluster.cpp:439-441
 // at 043d5633); the cumulative limit's own timer ends the window
 // (FailsafeTimer.ts:33-35, FailSafeContext.cpp:112-119). The server used to
 // answer ValueOutsideRange.
@@ -712,7 +717,9 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	}
 }
 
-func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
+// The definition's constraint "2" refuses an empty code on the wire; the
+// server called directly refuses it as any other length.
+func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeRefused(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
@@ -726,8 +733,8 @@ func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeAccepted(t *testing.T) {
 	if err != nil {
 		t.Fatalf("SetRegulatoryConfig empty CC: %v", err)
 	}
-	if resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorOk {
-		t.Fatalf("ErrorCode != OK for empty CountryCode")
+	if resp.(gencommdef.SetRegulatoryConfigResponse).ErrorCode != gencommdef.CommissioningErrorValueOutsideRange {
+		t.Fatalf("ErrorCode != ValueOutsideRange for empty CountryCode")
 	}
 }
 
@@ -1005,7 +1012,7 @@ func TestArmOnPaseSession_ReArmsTheWindowOfNoFabric(t *testing.T) {
 // TestArmOnPaseSession_KeepsTheBreadcrumb: a new PASE session arms the
 // fail-safe with the current Breadcrumb, fresh or not, as matter.js does
 // (GeneralCommissioningServer.ts:66 `breadcrumb: this.state.breadcrumb`,
-// written back at :118-120, at effbe2151) — a value written while the
+// written back at :118-120, at 2fc8945be) — a value written while the
 // fail-safe was disarmed stays, and nothing moved that a subscriber would
 // miss.
 func TestArmOnPaseSession_KeepsTheBreadcrumb(t *testing.T) {
@@ -1349,7 +1356,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 // that changes — written, or reset by the fail-safe timer's expiry —
 // advances the cluster's DataVersion, so a DataVersionFilter of the
 // version a controller holds does not hide it. Mirrors matter.js
-// Datasource.ts:1672-1673 at effbe2151 (`if (changes) {
+// Datasource.ts:1672-1673 at 2fc8945be (`if (changes) {
 // this.#internals.advanceVersion();`) and chip
 // DefaultServerCluster.cpp:100-102 at 043d5633 (NotifyAttributeChanged →
 // IncreaseDataVersion). An unchanged write

@@ -56,7 +56,7 @@ func (a *controllerAdvertiser) ServiceRetransmission(string, string) {}
 // Err implements [mdns.Advertiser]: the in-memory records cannot fail.
 func (a *controllerAdvertiser) Err() error { return nil }
 
-func (a *controllerAdvertiser) Publish(_ context.Context, svc mdns.Service) error {
+func (a *controllerAdvertiser) Publish(_ context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	for i := range a.services {

@@ -1,6 +1,15 @@
 {
   "entries": [
     {
+      "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
+      "status": "ported",
+      "go": [
+        "cluster/custom/unittesting:TestUnitTestingClusterParityMatterjsServer"
+      ],
+      "reason": "The UnitTesting definition's four writable attributes. The definition is matter.js's (unit-testing-cluster.ts); what matterjs-server's states otherwise is not in the test.",
+      "snapshotSha": "aa3849200ff7cbf1157e0dabec57c054e293e540"
+    },
+    {
       "path": "packages/ws-client/test/TopologyUtilsTest.ts",
       "status": "ported",
       "go": [

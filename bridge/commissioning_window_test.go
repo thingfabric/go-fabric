@@ -391,7 +391,7 @@ func TestCommissioningWindow_PaseSessionCloser_ErrorDoesNotAbortRevoke(t *testin
 
 // TestCommissioningWindow_KindBasic_StatusBasic verifies that a
 // window opened with the basic kind returns CommissioningWindowStatusBasicWindowOpen (2).
-// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at effbe2151.
+// Mirrors matter.js AdministratorCommissioningServer.ts:126, :202 at 2fc8945be.
 func TestCommissioningWindow_KindBasic_StatusBasic(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()
@@ -409,7 +409,7 @@ func TestCommissioningWindow_KindBasic_StatusBasic(t *testing.T) {
 
 // TestCommissioningWindow_KindEnhanced_StatusEnhanced verifies that
 // a window opened with the enhanced kind returns CommissioningWindowStatusEnhancedWindowOpen (1).
-// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at effbe2151.
+// Mirrors matter.js AdministratorCommissioningServer.ts:108-112, :202 at 2fc8945be.
 func TestCommissioningWindow_KindEnhanced_StatusEnhanced(t *testing.T) {
 	t.Parallel()
 	w := bridge.NewDisarmedWindowForTest()

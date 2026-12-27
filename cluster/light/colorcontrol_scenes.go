@@ -14,7 +14,7 @@ import (
 
 // MatterApplySceneValues recalls a scene's ColorControl values: matter.js
 // ColorControlServer #applySceneValues (ColorControlServer.ts:1973-2012
-// at effbe2151), which ScenesManagementServer calls through
+// at 2fc8945be), which ScenesManagementServer calls through
 // implementScenes. values holds the scene's non-null values by attribute
 // id; transitionMs is the scene's transition in milliseconds.
 //
@@ -50,7 +50,7 @@ func (s *ColorControlServer) MatterApplySceneValues(ctx context.Context, values 
 // rollback; the caller holds s.cmd.
 func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype.AttributeID]uint64, transitionMs uint32) error {
 	// The scene's milliseconds exactly, without a cap: matter.js moves over
-	// Millis(transitionTimeMs) (ColorControlServer.ts:1999 at effbe2151) at
+	// Millis(transitionTimeMs) (ColorControlServer.ts:1999 at 2fc8945be) at
 	// distance / fractional seconds (#transitionTo :1822, changePerS
 	// :87-89), as LevelControl's recall does (cluster/levelcontrol/scenes.go).
 	tenths := float64(transitionMs) / 100
@@ -101,7 +101,7 @@ func (s *ColorControlServer) applyScene(ctx context.Context, values map[datatype
 
 // sceneColorMove returns the function that moves to the values of a colour
 // mode, nil when one of them is not in values. Mirrors matter.js
-// #sceneColorMove (ColorControlServer.ts:2017-2066 at effbe2151).
+// #sceneColorMove (ColorControlServer.ts:2017-2066 at 2fc8945be).
 func (s *ColorControlServer) sceneColorMove(mode ccdef.EnhancedColorModeEnum, values map[datatype.AttributeID]uint64, tenths float64) func(context.Context) error {
 	sat, hasSat := values[ccdef.AttrCurrentSaturation]
 	sat = min(sat, maxSaturationValue)

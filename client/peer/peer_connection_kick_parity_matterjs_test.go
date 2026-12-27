@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionKickTest.ts at
-// effbe2151: the kick timing parameters, the kick throttle, the per-origin
+// 2fc8945be: the kick timing parameters, the kick throttle, the per-origin
 // restart cooldown and the restart of one try.
 //
 // matter.js models the closures in isolation; Go tests the closures of
@@ -223,7 +223,7 @@ func TestPeerConnectionKickRateLimiting(t *testing.T) {
 // kickOpen reports whether a kick may restart the first try's exchange x:
 // retransmitted often enough and a restart saving enough — the gate the
 // schedule's attempt applies (kickBlocker, InitialContactSchedule.ts:112-126
-// at effbe2151; matter.js #4794 moved it there from the connection, its
+// at 2fc8945be; matter.js #4794 moved it there from the connection, its
 // "kick gate" describe to InitialContactScheduleTest.ts).
 func kickOpen(x *exchange.Exchange) bool {
 	timing := DefaultTiming()

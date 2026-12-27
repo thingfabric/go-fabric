@@ -156,7 +156,7 @@ func TestTcpSessionBindingConnectionDropEvictsSessions(t *testing.T) {
 	t.Run("exchange can be closed with error", func(t *testing.T) {
 		// The session's exchange state goes with the drop
 		// (exchange.close with a TransportClosedError,
-		// ExchangeManager.ts:734-736 at effbe2151).
+		// ExchangeManager.ts:734-736 at 2fc8945be).
 		b, _ := tcpSessionBindingBridge(t, nil)
 		ch := &tcpSessionBindingChannel{name: "tcp-1"}
 		r := tcpSessionBindingSession(b, ch, 1)

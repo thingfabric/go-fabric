@@ -25,7 +25,7 @@ import (
 )
 
 // validatePeerDetails is #matchingBasicInformation
-// (SoftwareUpdateManager.ts:615-629 at effbe2151). Beside it, a
+// (SoftwareUpdateManager.ts:615-629 at 2fc8945be). Beside it, a
 // query whose ids are not the node's attested ones is logged
 // ([Manager.noteAttestedIdentity]); the answer does not depend on it.
 func (m *Manager) validatePeerDetails(p exchange.PeerAddress, version uint32, vid datatype.VendorID, pid uint16) bool {
@@ -68,7 +68,7 @@ func (m *Manager) noteAttestedIdentity(p exchange.PeerAddress, rec client.Record
 // a prod or test image not bound to a ledger checksum, unless
 // [ImagesConfig].AllowUnverifiedLedgerImages) is no candidate.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:657-715 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:657-715 at 2fc8945be
 // (updateExistsFor).
 func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, req provdef.QueryImageRequest) (softwareupdate.AvailableDetails, bool) {
 	if !m.validatePeerDetails(p, req.SoftwareVersion, req.VendorId, req.ProductId) {
@@ -100,7 +100,7 @@ func (m *Manager) UpdateExistsFor(ctx context.Context, p exchange.PeerAddress, r
 // version is the peer's consent for the product, else — when delegate —
 // the newest one, flagged consent-required; nil for none. m.mu is held.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:698-701 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:698-701 at 2fc8945be
 // (the consented candidate, else the delegated one).
 func (m *Manager) offerOfLocked(p exchange.PeerAddress, candidates []softwareupdate.StoredImage, vid datatype.VendorID, pid uint16, delegate bool) (*softwareupdate.StoredImage, bool) {
 	if v, ok := m.targetOfLocked(p, vid, pid); ok {
@@ -121,7 +121,7 @@ func (m *Manager) offerOfLocked(p exchange.PeerAddress, candidates []softwareupd
 // ([Config].DelegateConsentToRequestor), and its cached Basic Information
 // exists and does not have LocalConfigDisabled set. Called without m.mu.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:638-647 at 2fc8945be
 // (mayDelegateConsentTo).
 func (m *Manager) mayDelegateConsentTo(p exchange.PeerAddress, req provdef.QueryImageRequest) bool {
 	if req.RequestorCanConsent == nil || !*req.RequestorCanConsent || !m.cfg.DelegateConsentToRequestor {
@@ -136,9 +136,9 @@ func (m *Manager) mayDelegateConsentTo(p exchange.PeerAddress, req provdef.Query
 // [Images.applicable] selects them for the update check — the same set in
 // the same order.
 //
-// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at effbe2151
+// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:685-690 at 2fc8945be
 // (updateExistsFor's findApplicable call; #includeNonProductionImages at
-// SoftwareUpdateManager.ts:653-655 at effbe2151).
+// SoftwareUpdateManager.ts:653-655 at 2fc8945be).
 func (m *Manager) storedCandidates(ctx context.Context, vid datatype.VendorID, pid uint16, version uint32) []softwareupdate.StoredImage {
 	return applicable(m.cfg.Images, ctx, vid, pid, version, m.storedModes())
 }
@@ -174,7 +174,7 @@ func (m *Manager) checkForUpdates(ctx context.Context) error {
 }
 
 // cleanupObsoleteUpdates is #cleanupObsoleteUpdates
-// (SoftwareUpdateManager.ts:734-799 at effbe2151): a stored
+// (SoftwareUpdateManager.ts:734-799 at 2fc8945be): a stored
 // prod or test image every node of its product runs at or above goes, and
 // so does every test image while test images are not allowed; local
 // images stay.
@@ -309,8 +309,8 @@ func (m *Manager) queryUpdates(ctx context.Context, only *client.Node, includeSt
 // observed, the update it found, a startUp to suppress, its attempts, its
 // consent (reported as [UpdateConsentChanged], as NodeDeleted does), and
 // its queued update, without an event — what #forgetPeer drops
-// (SoftwareUpdateManager.ts:312-342 at effbe2151) and #dequeueIfGone
-// (SoftwareUpdateManager.ts:1342-1353 at effbe2151). A check of every node
+// (SoftwareUpdateManager.ts:312-342 at 2fc8945be) and #dequeueIfGone
+// (SoftwareUpdateManager.ts:1342-1353 at 2fc8945be). A check of every node
 // runs it, so what a node that left the registry without NodeDeleted
 // leaves behind lasts until the next check or queue run.
 func (m *Manager) forgetGone() {
@@ -351,7 +351,7 @@ func (m *Manager) suppressed() bool {
 }
 
 // checkProductForUpdates is #checkProductForUpdates
-// (SoftwareUpdateManager.ts:876-938 at effbe2151): the
+// (SoftwareUpdateManager.ts:876-938 at 2fc8945be): the
 // product's update is found and made available in the store; a node the
 // manager holds a consent for exactly that version is queued, every other
 // one reported as needing consent.
@@ -370,7 +370,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		return nil, nil
 	}
 	if errors.Is(err, dcl.ErrNotFound) {
-		// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:886-888 at effbe2151
+		// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:886-888 at 2fc8945be
 		// (a check that finds nothing returns before knownUpdates.set at :920, so it leaves knownUpdates as it is): the
 		// product's kept updates are withdrawn
 		// (BD-Matter-OTAManager-KnownUpdatesKept).
@@ -390,7 +390,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 	}
 	peers := make([]exchange.PeerAddress, 0, len(targets))
 	for _, t := range targets {
-		// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:876-938 at effbe2151
+		// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:876-938 at 2fc8945be
 		// (#checkProductForUpdates, its loop :902-935: a node removed during the check is
 		// skipped; a consent for the product queues its version; consent is
 		// asked when there is none or it is below the version found).
@@ -403,7 +403,7 @@ func (m *Manager) checkProductForUpdates(ctx context.Context, vid datatype.Vendo
 		seen, observed := m.observed[t.peer]
 		reached := observed && seen >= details.SoftwareVersion
 		if reached {
-			// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:920 at effbe2151
+			// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:920 at 2fc8945be
 			// (knownUpdates is set without comparing the node's version): the
 			// node reported the found version or a higher one while the check
 			// ran, so the update is not kept, one kept before is withdrawn,

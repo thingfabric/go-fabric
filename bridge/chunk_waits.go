@@ -59,7 +59,7 @@ import (
 // module's: matter.js bounds the open exchanges of a session, at 30, and
 // closes the least recently active one past it
 // (packages/protocol/src/protocol/ExchangeManager.ts:62, :587-605 at
-// effbe2151); connectedhomeip reserves read and subscription resources per
+// 2fc8945be); connectedhomeip reserves read and subscription resources per
 // fabric (src/app/InteractionModelEngine.h:113-116, :676-689 at 043d5633).
 
 // maxChunkWaitsPerSession bounds the interactions of one session that

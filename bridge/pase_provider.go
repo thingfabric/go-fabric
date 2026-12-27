@@ -68,7 +68,7 @@ func NewPerExchangePaseProvider(factory func() *PaseAdapter) *PerExchangePasePro
 //
 // The adapter's time runs from here, as matter.js starts its timer when it
 // takes a pairing request (packages/protocol/src/session/pase/PaseServer.ts:35,
-// :129-138 at effbe2151), and a further Resolve does not extend it.
+// :129-138 at 2fc8945be), and a further Resolve does not extend it.
 func (p *PerExchangePaseProvider) Resolve(key HandshakeKey) PaseHandler {
 	for {
 		a, era, open := p.held(key)

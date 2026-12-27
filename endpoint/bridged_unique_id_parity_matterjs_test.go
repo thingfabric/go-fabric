@@ -63,7 +63,7 @@ func readUID(t *testing.T, topo *endpoint.Topology, ep *endpoint.Endpoint) any {
 // served, whatever the development rotation; without one the endpoint
 // serves the hash of its key, unchanged. Mirrors matter.js
 // packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:39-43
-// at effbe2151 (a uniqueId is created only where the state has none).
+// at 2fc8945be (a uniqueId is created only where the state has none).
 func TestBridgedUniqueIDStated(t *testing.T) {
 	t.Parallel()
 	long := strings.Repeat("u", 32)
@@ -108,7 +108,7 @@ func TestBridgedUniqueIDStated(t *testing.T) {
 // its uniqueId and refuses two of one name
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:86-98,
 // packages/node/src/endpoint/properties/EndpointContainer.ts:150-155 at
-// effbe2151, IdentityConflictError).
+// 2fc8945be, IdentityConflictError).
 func TestBridgedUniqueIDRefused(t *testing.T) {
 	t.Parallel()
 	other := uidOfOther

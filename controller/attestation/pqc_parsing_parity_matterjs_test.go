@@ -87,14 +87,14 @@ func pqcRefused(t *testing.T, der []byte, paa *x509.Certificate) string {
 }
 
 // TestPqcAttestationCertificatesParsingParityMatterJS ports the six
-// PqcAttestationCertificatesTest.ts parsing cases (:194-258 at effbe2151),
+// PqcAttestationCertificatesTest.ts parsing cases (:193-257 at 2fc8945be),
 // five of them on paiMlDsa44ByPaaMlDsa44, in which Pai.fromAsn1 refuses
 // the DER: differing inner and outer
-// signature algorithms (:194-204), an ML-DSA signature of the wrong
-// length (:206-214), an ML-DSA signature algorithm with parameters
-// (:216-232), a signature BIT STRING with unused bits (:234-239), a
-// signature that is not a BIT STRING (:241-251) and a public key BIT
-// STRING with unused bits (:253-258). Go's parser is crypto/x509; what it
+// signature algorithms (:193-203), an ML-DSA signature of the wrong
+// length (:205-213), an ML-DSA signature algorithm with parameters
+// (:215-231), a signature BIT STRING with unused bits (:233-238), a
+// signature that is not a BIT STRING (:240-250) and a public key BIT
+// STRING with unused bits (:252-257). Go's parser is crypto/x509; what it
 // does not refuse on the structure fails the issuer's verification, so no
 // such certificate is ever accepted.
 func TestPqcAttestationCertificatesParsingParityMatterJS(t *testing.T) {

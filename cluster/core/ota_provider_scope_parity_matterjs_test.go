@@ -20,9 +20,9 @@ import (
 // The provider lets a requestor read only the image it offered: matter.js
 // packages/node/test/behaviors/ota/OtaTest.ts "refuses a requestor that …
 // after an offer" and "downloads the offered image to two requestors at
-// the same time" (at effbe2151), ported by meaning. The offer registers
+// the same time" (at 2fc8945be), ported by meaning. The offer registers
 // the peer for the offered file and ReceiveInit only
-// (OtaSoftwareUpdateProviderServer.ts:252-307 at effbe2151).
+// (OtaSoftwareUpdateProviderServer.ts:252-307 at 2fc8945be).
 
 // otaRequestorTransfer runs a whole BDX transfer of the requestor peer on
 // a new exchange against the provider's responder.

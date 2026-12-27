@@ -56,7 +56,7 @@ func (b *Bridge) nextUnsecuredCounter() datatype.MessageCounter {
 // Tx activity timestamp on success — the single outbound-activity
 // chokepoint shared by every secure send path (IM replies, unsolicited
 // subscription reports, standalone acks). Mirrors matter.js
-// packages/protocol/src/protocol/MessageExchange.ts:428-431 at effbe2151,
+// packages/protocol/src/protocol/MessageExchange.ts:428-431 at 2fc8945be,
 // #notifySent, which a new message calls (:723). There a retransmission calls
 // it too (:1011); here one resends the sealed datagram and refreshes nothing.
 //
@@ -87,9 +87,9 @@ func (b *Bridge) encryptSecureOutbound(sess *channel.Session, localSessionID dat
 // cascade). Before the CloseSession, what the session's subscriptions owe
 // is reported ([subscription.Manager.FlushSession]), bounded by the run's
 // handler context, which Stop cancels. Mirrors matter.js
-// packages/protocol/src/session/NodeSession.ts:469-483
+// packages/protocol/src/session/NodeSession.ts:476-490
 // #scheduleRolloverClose — initiateClose with `closeSubscriptions(true)`,
-// a flush through the session (:476-482, :383-395, at effbe2151) — which a timer
+// a flush through the session (:483-489, :390-402, at 2fc8945be) — which a timer
 // runs, off the sender's stack. Here a goroutine of its own does: the sender
 // may hold locks the close hooks take. Without a registry the session is
 // closed locally.
@@ -243,7 +243,7 @@ func (b *Bridge) sendReplyBy(rx inbound, opcode uint8, payload []byte, by replyD
 	// tracker keeps test fixtures (which never wire one) functional.
 	// Over a reliable connection MRP is off altogether: no R flag, no
 	// piggybacked acknowledgement (matter.js MessageExchange.ts:706, :725-732
-	// at effbe2151; transport/mrp UsesMRP).
+	// at 2fc8945be; transport/mrp UsesMRP).
 	usesMRP := usesMRP(rx.src)
 	needsAck := by.reliable && tracker != nil && usesMRP
 	respProto := replyProtocolHeader(rx, opcode, usesMRP, needsAck)
@@ -345,7 +345,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 		// No P bit: a unicast message never carries privacy
 		// enhancements, as matter.js sends it
 		// (packages/protocol/src/protocol/MessageExchange.ts:748 at
-		// effbe2151, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
+		// 2fc8945be, `hasPrivacyEnhancements: false`); a request that carried the bit was dropped
 		// before it reached here (bridge/privacy.go refuseUnicastPrivacy, as
 		// matter.js refuses hasPrivacyEnhancements off a group session,
 		// MessageCodec.ts:252-255).
@@ -377,7 +377,7 @@ func unicastReplyHeader(requestHdr *message.Header) message.Header {
 	// that addressed us by node id without a source (the responder of a
 	// CASE the bridge initiated, bridge/case_initiator.go) gets that id
 	// back as our source: an unsecured message carries exactly one of
-	// the two node ids (matter.js MessageCodec.ts:236-241 at effbe2151).
+	// the two node ids (matter.js MessageCodec.ts:236-241 at 2fc8945be).
 	if requestHdr.SessionID == 0 && !requestHdr.HasSourceNodeID && requestHdr.DestSize == message.DestNodeID {
 		respHdr.HasSourceNodeID = true
 		respHdr.SourceNodeID = requestHdr.DestNodeID
@@ -438,7 +438,7 @@ const reportChunkHardCap = reportchunk.UDPHardCap
 // 200-byte margin for the headers and the AES-CCM tag, as for
 // [reportChunkHardCap]: matter.js sizes report chunks by the exchange's
 // maxPayloadSize, the channel's less MATTER_MESSAGE_OVERHEAD
-// (MessageExchange.ts:478-481 at effbe2151).
+// (MessageExchange.ts:478-481 at 2fc8945be).
 type chunkLimits struct {
 	budget, hardCap int
 }
@@ -470,7 +470,7 @@ func connChunkLimits(n int) chunkLimits {
 }
 
 // maxUDPMessageSize is matter.js MAX_UDP_MESSAGE_SIZE, 1280 - 48
-// (packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151): the floor
+// (packages/general/src/net/udp/UdpSocket.ts:12 at 2fc8945be): the floor
 // of a peer's TCP message limit.
 const maxUDPMessageSize = 1280 - 48
 
@@ -480,7 +480,7 @@ const maxUDPMessageSize = 1280 - 48
 // session states ([SessionLookup].TransportParametersFor), else matter.js's fallback:
 // peerMaxTcpMessageSize is max(maxTcpMessageSize ?? 64000,
 // MAX_UDP_MESSAGE_SIZE) (packages/protocol/src/session/Session.ts:237-239,
-// packages/protocol/src/session/SessionParameters.ts:187 at effbe2151).
+// packages/protocol/src/session/SessionParameters.ts:187 at 2fc8945be).
 func (b *Bridge) connMessageLimit(dst peerRoute, sessionID datatype.SessionID) (int, bool) {
 	if dst == nil {
 		return 0, false
@@ -504,7 +504,7 @@ func (b *Bridge) connMessageLimit(dst peerRoute, sessionID datatype.SessionID) (
 // [tcp.ErrMessageTooLarge] — the sender splits by the limit, it is never
 // cut. matter.js MessageChannel.send throws MessageTooLargeError for an
 // encoded message above maxPayloadSize on a TCP channel, before the write
-// (packages/protocol/src/protocol/MessageChannel.ts:104-112 at effbe2151).
+// (packages/protocol/src/protocol/MessageChannel.ts:104-112 at 2fc8945be).
 func (b *Bridge) sendRouted(listener *udp.Listener, dst peerRoute, sessionID datatype.SessionID, datagram []byte) error {
 	if connectionOf(dst) != nil && dst.largeMessages() {
 		if limit, ok := b.connMessageLimit(dst, sessionID); ok && len(datagram) > limit {

@@ -13,7 +13,7 @@ import (
 )
 
 // Mode is the storage mode of an image — OtaStorageMode
-// (DclOtaUpdateService.ts:41 at effbe2151): "prod" and "test" images came
+// (DclOtaUpdateService.ts:41 at 2fc8945be): "prod" and "test" images came
 // from the production and test-net ledgers, "local" ones from the host.
 type Mode string
 
@@ -132,7 +132,7 @@ const (
 
 // imageName is the identity of a stored image, which its file name spells
 // "<vendor hex>.<product hex>.<mode>.<version>" (#fileName,
-// DclOtaUpdateService.ts:555-557 at effbe2151).
+// DclOtaUpdateService.ts:555-557 at 2fc8945be).
 type imageName struct {
 	vendor, product uint64
 	mode            Mode
@@ -149,7 +149,7 @@ func (n imageName) String() string {
 	return strconv.FormatUint(n.vendor, 16) + "." + strconv.FormatUint(n.product, 16) + "." + string(n.mode) + "." + strconv.FormatUint(n.version, 10)
 }
 
-// filenamePattern is OTA_FILENAME_REGEX (DclOtaUpdateService.ts:61 at effbe2151),
+// filenamePattern is OTA_FILENAME_REGEX (DclOtaUpdateService.ts:61 at 2fc8945be),
 // case-insensitive as its `i` flag makes it.
 var filenamePattern = regexp.MustCompile(`(?i)^[0-9a-f]+[./][0-9a-f]+[./](?:prod|test|local)[./]\d+$`)
 

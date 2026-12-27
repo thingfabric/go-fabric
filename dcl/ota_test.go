@@ -38,7 +38,7 @@ func sum256(b []byte) string {
 }
 
 // TestOTAVersions: the highest applicable version above the current one
-// (DclOtaUpdateService.ts:234-287 at effbe2151) — present
+// (DclOtaUpdateService.ts:234-287 at 2fc8945be) — present
 // with its checksum; a version that is not valid, has no https URL or whose
 // range excludes the current one is skipped (#isVersionApplicable, :807-840);
 // a vendor the ledger does not know has none; a targeted version alone is
@@ -100,7 +100,7 @@ func TestOTAVersions(t *testing.T) {
 
 	// Download and verify. The ledger's URLs are https; the fake serves plain
 	// http, which Download admits (DclOtaUpdateService.ts:700-705 at
-	// effbe2151).
+	// 2fc8945be).
 	var buf bytes.Buffer
 	dl := u.SoftwareVersion
 	dl.OTAURL = f.url("/img/3")
@@ -113,7 +113,7 @@ func TestOTAVersions(t *testing.T) {
 }
 
 // TestOTATestNet: the test-net ledger is asked too and the higher version wins
-// (checkForUpdate, DclOtaUpdateService.ts:299-383 at effbe2151); a failing
+// (checkForUpdate, DclOtaUpdateService.ts:299-383 at 2fc8945be); a failing
 // production ledger does not hide the test-net update, and with both
 // failing the check is a failure, not "no update".
 func TestOTATestNet(t *testing.T) {
@@ -143,7 +143,7 @@ func TestOTATestNet(t *testing.T) {
 		t.Fatal("a failing production ledger hid the test-net update")
 	}
 	// A version record that answers another version
-	// (DclOtaUpdateService.ts:756-761 at effbe2151).
+	// (DclOtaUpdateService.ts:756-761 at 2fc8945be).
 	test.json("/dcl/model/versions/65521/32768/3", 200, map[string]any{"modelVersion": versionRecord(4, "https://x", "1", "", 0)})
 	// With the production ledger failing as well, the check is a failure,
 	// not "no update".
@@ -152,7 +152,7 @@ func TestOTATestNet(t *testing.T) {
 	}
 }
 
-// TestVerifyImage: #verifyUpdate (DclOtaUpdateService.ts:409-445 at effbe2151)
+// TestVerifyImage: #verifyUpdate (DclOtaUpdateService.ts:409-445 at 2fc8945be)
 // — the whole-file checksum of the stated type, the ledger's file size unless
 // the checksum matched, and the header's vendor, product and version.
 func TestVerifyImage(t *testing.T) {
@@ -204,7 +204,7 @@ func TestVerifyImage(t *testing.T) {
 }
 
 // TestOTADownload: only http and https URLs are fetched
-// (DclOtaUpdateService.ts:688-705 at effbe2151); a failing server is an
+// (DclOtaUpdateService.ts:688-705 at 2fc8945be); a failing server is an
 // OTAError.
 func TestOTADownload(t *testing.T) {
 	t.Parallel()

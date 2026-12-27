@@ -339,7 +339,7 @@ func TestGoControllerSubscribesReferenceBridge(t *testing.T) {
 	defer cancel()
 	if err := adv.Publish(ctx, mdns.BuildOperationalService(mdns.OperationalServiceConfig{
 		CompressedFabricID: fabric.Identity.CompressedFabricID, NodeID: goControllerNodeID, Port: uint16(l.LocalAddr().Port), //nolint:gosec // a bound port
-	})); err != nil {
+	}), mdns.EventStartup); err != nil {
 		t.Skipf("cannot advertise on the host's DNS-SD: %v", err)
 	}
 

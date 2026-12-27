@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientEventNotificationTest.ts
-// at effbe2151: the delivery of a peer's events to the controller's
+// at 2fc8945be: the delivery of a peer's events to the controller's
 // observers and the event number the client node stores. matter.js's
 // observers are peer.eventsOf(...) and the ChangeNotificationService; the
 // Go client node has one event, OnEvent, whose observers receive every event
@@ -277,7 +277,7 @@ func TestClientEventNotificationEventNumbersParity(t *testing.T) {
 		}
 	})
 
-	// ClientEventNotificationTest.ts:1004-1032 at effbe2151: the
+	// ClientEventNotificationTest.ts:1004-1032 at 2fc8945be: the
 	// device drops the subscription, its sessions stay, and the two events
 	// are not delivered again: the replacement asks above the highest event
 	// number seen, as matter.js's does (#requestNewEvents,

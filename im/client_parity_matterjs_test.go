@@ -263,7 +263,7 @@ func encodeClientRequest(t *testing.T, rec fixtureRecord) (got []byte, ok bool) 
 // byte for byte — the optional lists omitted when empty, the
 // InteractionModelRevision stamped (TlvReadRequest.ts:19-35,
 // TlvSubscribeRequest.ts:19-44; suppressResponse to
-// interactionModelRevision, TlvWriteRequest.ts:16-35, with Write.ts:69;
+// interactionModelRevision, TlvWriteRequest.ts:16-35, with Write.ts:76;
 // TlvTimedRequest.ts:13-17).
 func TestParityClientRequestFixtures(t *testing.T) {
 	t.Parallel()

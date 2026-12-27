@@ -30,7 +30,7 @@ func TestNoop_Publish_ValidService_ActiveCount(t *testing.T) {
 	t.Parallel()
 	n := mdns.NewNoop()
 	svc := validService(t)
-	if err := n.Publish(context.Background(), svc); err != nil {
+	if err := n.Publish(context.Background(), svc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	if got := len(n.Active()); got != 1 {
@@ -43,7 +43,7 @@ func TestNoop_Publish_InvalidService_ReturnsValidationError(t *testing.T) {
 	n := mdns.NewNoop()
 	svc := validService(t)
 	svc.InstanceName = "" // triggers ErrInvalidService
-	err := n.Publish(context.Background(), svc)
+	err := n.Publish(context.Background(), svc, mdns.EventStartup)
 	if err == nil {
 		t.Fatal("expected error for invalid service, got nil")
 	}
@@ -58,13 +58,13 @@ func TestNoop_Publish_SameKey_Replaces(t *testing.T) {
 	ctx := context.Background()
 
 	svc := validService(t)
-	if err := n.Publish(ctx, svc); err != nil {
+	if err := n.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		t.Fatalf("first Publish: %v", err)
 	}
 
 	// Publish same instance + serviceType with a different port.
 	svc.Port = 9999
-	if err := n.Publish(ctx, svc); err != nil {
+	if err := n.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		t.Fatalf("second Publish: %v", err)
 	}
 
@@ -83,14 +83,14 @@ func TestNoop_Publish_DifferentKey_IncreasesCount(t *testing.T) {
 	ctx := context.Background()
 
 	svc1 := validService(t)
-	if err := n.Publish(ctx, svc1); err != nil {
+	if err := n.Publish(ctx, svc1, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish svc1: %v", err)
 	}
 
 	// Different InstanceName → different key.
 	svc2 := validService(t)
 	svc2.InstanceName = "AAAAAAAAAAAAAAAA-0000000099999999"
-	if err := n.Publish(ctx, svc2); err != nil {
+	if err := n.Publish(ctx, svc2, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish svc2: %v", err)
 	}
 
@@ -107,7 +107,7 @@ func TestNoop_Withdraw_Existing_Removes(t *testing.T) {
 	ctx := context.Background()
 
 	svc := validService(t)
-	if err := n.Publish(ctx, svc); err != nil {
+	if err := n.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 	if err := n.Withdraw(ctx, svc.InstanceName, svc.ServiceType); err != nil {
@@ -151,7 +151,7 @@ func TestNoop_Active_LengthConsistentAfterMutate(t *testing.T) {
 	ctx := context.Background()
 
 	svc := validService(t)
-	if err := n.Publish(ctx, svc); err != nil {
+	if err := n.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 
@@ -183,7 +183,7 @@ func TestNoop_Concurrent_Race(t *testing.T) {
 
 	// Pre-populate one entry so Withdraw has something to hit sometimes.
 	base := validService(t)
-	if err := n.Publish(ctx, base); err != nil {
+	if err := n.Publish(ctx, base, mdns.EventStartup); err != nil {
 		t.Fatalf("initial Publish: %v", err)
 	}
 
@@ -197,12 +197,12 @@ func TestNoop_Concurrent_Race(t *testing.T) {
 			switch i % 4 {
 			case 0:
 				// Publish the base service (replace).
-				_ = n.Publish(ctx, base)
+				_ = n.Publish(ctx, base, mdns.EventStartup)
 			case 1:
 				// Publish a distinct service.
 				svc := validService(t)
 				svc.InstanceName = "BBBBBBBBBBBBBBBB-000000000000000" + string(rune('0'+i%10))
-				_ = n.Publish(ctx, svc)
+				_ = n.Publish(ctx, svc, mdns.EventStartup)
 			case 2:
 				// Withdraw base — may or may not exist.
 				_ = n.Withdraw(ctx, base.InstanceName, base.ServiceType)
@@ -226,14 +226,14 @@ func TestNoop_Active_PublishOrder(t *testing.T) {
 	for i := range 24 {
 		svc := validService(t)
 		svc.InstanceName = fmt.Sprintf("inst-%02d", i)
-		if err := n.Publish(ctx, svc); err != nil {
+		if err := n.Publish(ctx, svc, mdns.EventStartup); err != nil {
 			t.Fatalf("Publish %d: %v", i, err)
 		}
 		want = append(want, svc.InstanceName)
 	}
 	again := validService(t)
 	again.InstanceName = "inst-05"
-	if err := n.Publish(ctx, again); err != nil {
+	if err := n.Publish(ctx, again, mdns.EventStartup); err != nil {
 		t.Fatalf("re-Publish: %v", err)
 	}
 	if err := n.Withdraw(ctx, "inst-10", again.ServiceType); err != nil {

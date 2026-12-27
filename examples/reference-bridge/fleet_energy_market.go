@@ -639,12 +639,12 @@ func (m *demoElectricalMeter) testEventTrigger(ctx context.Context, trigger uint
 // fakeReadingsEndpointMask cuts the endpoint out of a trigger code; the
 // readings are started on every endpoint if that leaves 0.
 // Mirrors matter.js support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts:13-14
-// at effbe2151 (TRIGGER_ENDPOINT_MASK).
+// at 2fc8945be (TRIGGER_ENDPOINT_MASK).
 const fakeReadingsEndpointMask = contract.TestEventTriggerEndpointMask
 
 // What the start triggers simulate: a 1 kW consumer with a reading each 2 s,
 // or a 3 kW generator with one each 5 s. Mirrors matter.js
-// FakeElectricalReadingsHandler.ts:35-53 at effbe2151 (LOAD_1KW,
+// FakeElectricalReadingsHandler.ts:35-53 at 2fc8945be (LOAD_1KW,
 // GENERATOR_3KW).
 var (
 	fakeLoad1kW = fakeLoad{
@@ -661,7 +661,7 @@ var (
 // handleTestEventTrigger: a trigger whose endpoint bits name another
 // endpoint is not this endpoint's; the three EnergyReporting codes stop,
 // start the load or start the generator; any other code is not handled.
-// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at effbe2151
+// Mirrors matter.js FakeElectricalReadingsHandler.ts:67-87 at 2fc8945be
 // (handleTestEventTrigger), the codes :16-19. Endpoint bits of 0 reach
 // both of the meter's measurement endpoints — a divergence, see the branch.
 func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger uint64) bool {
@@ -680,7 +680,7 @@ func (m *demoElectricalMeter) fakeReadingsTrigger(ctx context.Context, trigger u
 		// trigger. matter.js's dispatcher stops at the first endpoint whose
 		// handler accepts
 		// (support/chip-testing/src/cluster/TestGeneralDiagnosticsServer.ts:28
-		// at effbe2151, !handled), chip's delegate at the first handler
+		// at 2fc8945be, !handled), chip's delegate at the first handler
 		// (src/app/TestEventTriggerDelegate.h:78-85 at 043d5633), whose
 		// energy-management app reads on the fixed endpoint 1
 		// (EnergyReportingEventTriggers.cpp:38, :52). The two endpoints are
@@ -738,14 +738,14 @@ func (m *demoElectricalMeter) device(ctx context.Context, opts device.Options) (
 
 // fakeLoadSteps is how many values a reading steps through, from the base
 // minus the randomness to the base plus it. Mirrors matter.js
-// FakeElectricalReadingsHandler.ts:21-22 at effbe2151 (STEP_COUNT).
+// FakeElectricalReadingsHandler.ts:21-22 at 2fc8945be (STEP_COUNT).
 const fakeLoadSteps = 9
 
 // fakeLoad is one start trigger's load: the base power, voltage and
 // current with their randomness, and the reading interval. A positive
 // power is a load (imported energy), a negative one a generator (exported
 // energy). Mirrors matter.js FakeElectricalReadingsHandler.ts:24-33 at
-// effbe2151 (FakeLoad).
+// 2fc8945be (FakeLoad).
 type fakeLoad struct {
 	power, voltage, current                               int64 // mW, mV, mA
 	powerRandomness, voltageRandomness, currentRandomness int64 // mW, mV, mA
@@ -763,7 +763,7 @@ type measurementTarget struct {
 
 // fakeReadings is matter.js's FakeElectricalReadingsHandler on one endpoint
 // (support/chip-testing/src/cluster/FakeElectricalReadingsHandler.ts:55-165 at
-// effbe2151): start stops a running load, resets the energy totals and reads
+// 2fc8945be): start stops a running load, resets the energy totals and reads
 // at once, then every interval; stop ends the readings and the last ones stay.
 // The values go round in nine steps about the base, which makes every reading
 // a change, unlike a random one (FakeElectricalReadingsHandler.ts:61-62); the
@@ -801,7 +801,7 @@ func (r *fakeReadings) at(n datatype.EndpointNumber) bool {
 	return ok && got == n
 }
 
-// start is #start (FakeElectricalReadingsHandler.ts:89-100 at effbe2151):
+// start is #start (FakeElectricalReadingsHandler.ts:89-100 at 2fc8945be):
 // stop, take the load, reset the totals, read at once and then every
 // interval.
 func (r *fakeReadings) start(ctx context.Context, load fakeLoad) {
@@ -888,7 +888,7 @@ func (r *fakeReadings) readLocked(ctx context.Context) {
 // imported one has an attribute. As matter.js's setMeasurement, every reading sets it with its end
 // timestamp and emits a CumulativeEnergyMeasured event with it
 // (packages/node/src/behaviors/electrical-energy-measurement/ElectricalEnergyMeasurementServer.ts:44-63
-// at effbe2151), a generator's reading included, whose imported total stays 0. The end timestamp is
+// at 2fc8945be), a generator's reading included, whose imported total stays 0. The end timestamp is
 // Matter epoch seconds, the attribute's epoch-s type.
 func (r *fakeReadings) snapshot(ctx context.Context, now uint32) {
 	imported := eemdef.EnergyMeasurementStruct{Energy: r.imported, EndTimestamp: &now}

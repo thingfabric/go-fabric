@@ -4,7 +4,7 @@
 package commissioner
 
 // A port of matter.js packages/protocol/test/peer/CommissioningConnectionTest.ts at
-// effbe2151: the PASE connection over a device's candidate addresses — the
+// 2fc8945be: the PASE connection over a device's candidate addresses — the
 // per-address stagger, the responder hold, the credential drop, the
 // session closes of late and losing attempts and the abort paths. The
 // credential drop and the unbounded hold are matter.js's; this module is
@@ -304,7 +304,7 @@ func TestCommissioningConnection(t *testing.T) {
 
 	// Ahead of matter.js: matter.js drops the device on invalid credentials
 	// and closes the late session (CommissioningConnection.ts:169-172, the
-	// late session :141-159 at effbe2151); here the confirmation failure
+	// late session :141-159 at 2fc8945be); here the confirmation failure
 	// ends that address only, as connectedhomeip tries the next address
 	// after any PASE failure (SetUpCodePairer.cpp:982-989 at 043d5633), so
 	// the device's other address still wins.
@@ -634,7 +634,7 @@ func TestCommissioningConnectionStagger(t *testing.T) {
 
 	// Ahead of matter.js: matter.js holds the next address while an attempt
 	// holds its responder, without a bound (CommissioningConnection.ts:98
-	// at effbe2151); here the hold lasts at most the delay from its start
+	// at 2fc8945be); here the hold lasts at most the delay from its start
 	// (the module's rule), and the next address then starts while the
 	// holding attempt runs on.
 	t.Run("holds the next address for at most the delay while an attempt has reached its responder (ahead of matter.js)", func(t *testing.T) {

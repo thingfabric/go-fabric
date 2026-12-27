@@ -4,7 +4,7 @@
 package sigma_test
 
 // A port of the destination-id cases of matter.js
-// packages/protocol/test/fabric/FabricTest.ts at effbe2151: the CASE
+// packages/protocol/test/fabric/FabricTest.ts at 2fc8945be: the CASE
 // destination id of a fabric against the matter.js vectors. "generates
 // the correct destination ID 2" takes its fabric, and so its root key,
 // from TestFabric and is not ported.

@@ -20,7 +20,7 @@ func (panickingConnector) ConnectOTAProvider(context.Context, datatype.FabricInd
 // TestOTARequestor_QueryRunningClearedOnPanic: a query that panics still
 // clears queryRunning, so the next timer queries again — matter.js clears
 // it in a finally block (OtaSoftwareUpdateRequestorServer.ts:585-590 at
-// effbe2151).
+// 2fc8945be).
 func TestOTARequestor_QueryRunningClearedOnPanic(t *testing.T) {
 	t.Parallel()
 	h := newOtaHarness(t, func(c *OTARequestorConfig) { c.Connector = panickingConnector{} })

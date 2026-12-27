@@ -25,7 +25,7 @@
 // position-aware feature has no position: UpOrOpen and DownOrClose set
 // its movement in OperationalStatus, StopMotion stops it, as matter.js's
 // WindowCoveringServer does (WindowCoveringServer.ts:123-132, :412-446,
-// :487-504, :518-560 at effbe2151). GoToLiftPercentage and GoToTiltPercentage decode through
+// :487-504, :518-560 at 2fc8945be). GoToLiftPercentage and GoToTiltPercentage decode through
 // the definition; the position arithmetic and the travel are the server's.
 package cover
 
@@ -92,7 +92,7 @@ var ErrEnumValue = errors.New("cover: Type or EndProductType not allowed under t
 // Mover is the optional host port: the device that moves. It is the Go
 // form of a matter.js host overriding handleMovement / handleStopMovement
 // (packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:338,
-// :487 at matter.js effbe2151; "do not invoke super.handleMovement()",
+// :487 at matter.js 2fc8945be; "do not invoke super.handleMovement()",
 // :328): the server validates the command, infers the target (UpOrOpen
 // open, DownOrClose closed — on every served axis, :521-535, :545-559 —
 // GoToLiftPercentage / GoToTiltPercentage the percentage on its axis,
@@ -145,7 +145,7 @@ func servedOptional(features uint32) []datatype.AttributeID {
 // GoToLiftPercentage on a Lift axis without position awareness ("LF &
 // PA_LF, [LF]") and GoToTiltPercentage likewise, which matter.js's
 // WindowCoveringServer implements for every axis, so its ValidatedElements
-// lists them as supported (WindowCoveringServer.ts:576-618 at effbe2151).
+// lists them as supported (WindowCoveringServer.ts:576-618 at 2fc8945be).
 func servedOptionalCommands(features uint32) []datatype.CommandID {
 	var out []datatype.CommandID
 	if features&uint32(wcdef.FeatureLift) != 0 && features&uint32(wcdef.FeaturePositionAwareLift) == 0 {
@@ -161,7 +161,7 @@ func servedOptionalCommands(features uint32) []datatype.CommandID {
 // awareness: 0 is UpOrOpen, any other value DownOrClose, each moving every
 // served axis as those commands do. Mirrors matter.js
 // packages/node/src/behaviors/window-covering/WindowCoveringServer.ts:586-590,
-// :608-612 at effbe2151.
+// :608-612 at 2fc8945be.
 func openOrClose(pct uint16, both func(uint16) command) command {
 	if pct == 0 {
 		return both(0)
@@ -196,7 +196,7 @@ type Config struct {
 	// CurrentPositionLiftPercentage and TargetPositionLiftPercent100ths
 	// read null — matter.js's defaults
 	// (window-covering-cluster.element.ts:47-48, :59-60, :71-72 at
-	// effbe2151) — until [WindowCoveringServer.SetCurrentPosition] reports
+	// 2fc8945be) — until [WindowCoveringServer.SetCurrentPosition] reports
 	// a position or, without a [Mover] and a MoveStep, a command moves the
 	// covering. InitialPositionPercent100ths is then unused.
 	InitialPositionUnknown bool
@@ -279,7 +279,7 @@ type axis struct {
 	current, target uint16
 	// currentNull and targetNull: the position, the target, is unknown and
 	// reads null (the attributes are "X", default null,
-	// window-covering-cluster.element.ts:59-64, :71-76 at effbe2151).
+	// window-covering-cluster.element.ts:59-64, :71-76 at 2fc8945be).
 	currentNull, targetNull bool
 	// move is the running movement; nil when the axis stands still.
 	move *movement
@@ -313,7 +313,7 @@ const (
 // globalStatus is the OperationalStatus bitmap for the given lift and
 // tilt movement: global tracks lift while it moves, otherwise tilt
 // (matter.js #handleOperationalStatusChanging,
-// WindowCoveringServer.ts:203-214 at effbe2151).
+// WindowCoveringServer.ts:203-214 at 2fc8945be).
 func globalStatus(lift, tilt uint8) uint8 {
 	global := tilt
 	if lift != movementStopped {
@@ -354,7 +354,7 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(ctx context.Context, ch
 // (PositionAwareTilt) but not Lift (Tilt) is refused with [ErrFeatures]:
 // advertising it would list attributes or commands the server does not
 // serve, or break the features' conformance (PA_LF "LF", PA_TL "TL",
-// window-covering-cluster.element.ts at effbe2151). A Mover together with
+// window-covering-cluster.element.ts at 2fc8945be). A Mover together with
 // a non-zero MoveStep is refused with [ErrMoverWithMoveStep], a Type or
 // EndProductType the FeatureMap disallows with [ErrEnumValue], and an
 // initial position of a position-aware axis above 10000 with
@@ -381,7 +381,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 	// a TypeEnum or EndProductTypeEnum member whose conformance the features
 	// disallow is refused (window-covering-cluster.element.ts:150-192).
 	// Mirrors matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:49-76
-	// at effbe2151 (invokeInitializer validates the behavior's state, :64-67,
+	// at 2fc8945be (invokeInitializer validates the behavior's state, :64-67,
 	// once the behavior's initializer ran, :70-75) and
 	// packages/node/src/behavior/state/validation/conformance-compiler.ts:734-746
 	// (disallowEnumValue :734 throws EnumValueConformanceError, :740).
@@ -423,7 +423,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 			aware:   features&paLift != 0,
 			current: cfg.InitialPositionPercent100ths, target: cfg.InitialPositionPercent100ths,
 			// initialize copies the position into the target, null
-			// included (WindowCoveringServer.ts:138-143 at effbe2151).
+			// included (WindowCoveringServer.ts:138-143 at 2fc8945be).
 			currentNull: cfg.InitialPositionUnknown, targetNull: cfg.InitialPositionUnknown,
 			attrCurrent: wcdef.AttrCurrentPositionLiftPercent100ths, attrPercentage: wcdef.AttrCurrentPositionLiftPercentage,
 			attrTarget: wcdef.AttrTargetPositionLiftPercent100ths, shift: liftShift,
@@ -475,7 +475,7 @@ func (s *WindowCoveringServer) MatterRead(ctx context.Context, attrID datatype.A
 			// Deprecated uint8 field; the scaled-down value for Matter 1.0
 			// controllers, null while the position is unknown (matter.js
 			// #syncLiftCurrentPositions / #syncTiltCurrentPositions,
-			// WindowCoveringServer.ts:237-240, :255-258 at effbe2151).
+			// WindowCoveringServer.ts:237-240, :255-258 at 2fc8945be).
 			if a.currentNull {
 				return nil, true
 			}
@@ -551,7 +551,7 @@ var (
 // a Mode outside "max 15" — the four ModeBitmap bits — CONSTRAINT_ERROR.
 //
 // A Mode that passes is synced as matter.js #handleModeChanging does
-// (WindowCoveringServer.ts:162-200 at effbe2151): MaintenanceMode takes
+// (WindowCoveringServer.ts:162-200 at 2fc8945be): MaintenanceMode takes
 // priority over CalibrationMode, which is cleared beside it; a
 // CalibrationMode left set is CONSTRAINT_ERROR, as matter.js answers
 // without supportsCalibration (its default, :73, :620) — the server has no
@@ -563,7 +563,7 @@ var (
 // when it moved and ConfigStatus when the Mode moved it; none for the Mode
 // in effect. Mirrors matter.js: a commit names a property only when its
 // value differs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697,
-// the list handed on at :1527, at effbe2151).
+// the list handed on at :1527, at 2fc8945be).
 func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
 	v, err := s.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
@@ -603,7 +603,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	// The written Mode and the ConfigStatus it moves reach the listeners
 	// from the write, as matter.js emits each $Changed on the commit
 	// (queued with the write's session, Datasource.ts:1702-1708, emitted
-	// by postCommit, :1510-1525, at effbe2151).
+	// by postCommit, :1510-1525, at 2fc8945be).
 	var changed []datatype.AttributeID // ascending: ConfigStatus 0x0007, Mode 0x0017
 	if moved {
 		changed = append(changed, wcdef.AttrConfigStatus)
@@ -626,7 +626,7 @@ type command struct {
 
 // parseCommand validates cmdID and fields and infers the targets:
 // UpOrOpen 0 and DownOrClose 10000 on every served axis
-// (WindowCoveringServer.ts:521-535, :545-559 at matter.js effbe2151),
+// (WindowCoveringServer.ts:521-535, :545-559 at matter.js 2fc8945be),
 // GoToLiftPercentage / GoToTiltPercentage the value on its axis
 // (:576-584, :598-606), StopMotion a stop (:566-570). A GoTo command of
 // an unserved axis is not in AcceptedCommandList and is refused here too.
@@ -773,7 +773,7 @@ func (o observed) changedSince(before observed) []datatype.AttributeID {
 func (s *WindowCoveringServer) simulateLocked(ctx context.Context, c command) {
 	if c.stop {
 		// matter.js handleStopMovement (WindowCoveringServer.ts:487-504 at
-		// effbe2151): each position-aware axis stops where it is, and the
+		// 2fc8945be): each position-aware axis stops where it is, and the
 		// target follows the position; with no position-aware axis every
 		// movement is Stopped.
 		anyAware := false
@@ -886,7 +886,7 @@ func (s *WindowCoveringServer) SetCurrentPosition(ctx context.Context, lift, til
 // SetTargetPosition records a target the host infers from the device's
 // own movement — a covering a wall button or a programme started, which
 // matter.js has no command for: there every movement starts with a target
-// write (WindowCoveringServer.ts:524, :548, :580, :602 at effbe2151) and a
+// write (WindowCoveringServer.ts:524, :548, :580, :602 at 2fc8945be) and a
 // stop snaps the target to the position (:491-496). lift is
 // TargetPositionLiftPercent100ths, tilt TargetPositionTiltPercent100ths;
 // nil leaves an axis unchanged, an unserved axis is ignored, a value
@@ -951,7 +951,7 @@ func (s *WindowCoveringServer) setPositions(ctx context.Context, lift, tilt *uin
 
 // SetOperationalStatus records the OperationalStatus bitmap the device
 // reports (global in bits 0-1, lift in bits 2-3, tilt in bits 4-5 —
-// window-covering-cluster.element.ts:128-131 at matter.js effbe2151),
+// window-covering-cluster.element.ts:128-131 at matter.js 2fc8945be),
 // stored without the [Mover] and reported through the change notifier.
 // Bits above the attribute's "max 63" (:55-56) are dropped and logged.
 // ctx is the host's, entered as [WindowCoveringServer.SetCurrentPosition]
@@ -982,7 +982,7 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 	if !a.aware {
 		// An axis without a position moves in the command's direction until
 		// StopMotion (matter.js #prepareMovement sets the axis's
-		// OperationalStatus, WindowCoveringServer.ts:384-464 at effbe2151;
+		// OperationalStatus, WindowCoveringServer.ts:384-464 at 2fc8945be;
 		// handleMovement moves no position, :336-356).
 		dir := movementOpening
 		if target != 0 {
@@ -997,14 +997,14 @@ func (s *WindowCoveringServer) moveToLocked(ctx context.Context, a *axis, target
 	if s.moveStep == 0 || (!a.currentNull && cur == target) {
 		// matter.js's default handleMovement sets the position to the
 		// target, a null one included (WindowCoveringServer.ts:347-363 at
-		// effbe2151).
+		// 2fc8945be).
 		a.current, a.currentNull = target, false
 		s.setAxisStatusLocked(a, movementStopped)
 		return
 	}
 	if a.currentNull {
 		// The CHIP test node does not travel from an unknown position
-		// (TestWindowCoveringServer.ts:55-62 at effbe2151); the axis is
+		// (TestWindowCoveringServer.ts:55-62 at 2fc8945be); the axis is
 		// Stopped, #computeOperationalState's answer for a null position
 		// (WindowCoveringServer.ts:273-275).
 		s.setAxisStatusLocked(a, movementStopped)
@@ -1065,7 +1065,7 @@ func (s *WindowCoveringServer) tick(ctx context.Context, a *axis, m *movement) {
 	if a.currentNull {
 		// The host set the position unknown during the travel: a step
 		// moves nothing, and the last ends the travel
-		// (TestWindowCoveringServer.ts:103-110, :120-125 at effbe2151).
+		// (TestWindowCoveringServer.ts:103-110, :120-125 at 2fc8945be).
 		if m.counter >= moveSteps {
 			a.move = nil
 		} else {

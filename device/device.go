@@ -14,6 +14,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booleanstatedef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
@@ -173,7 +174,7 @@ var assemblerMounted = map[datatype.ClusterID]string{
 //
 // Mirrors matter.js's construction of an Endpoint from its generated
 // MutableEndpoint type (packages/node/src/devices/dimmable-light.ts:103-116,
-// packages/node/src/endpoint/Endpoint.ts:600-641 at effbe2151).
+// packages/node/src/endpoint/Endpoint.ts:600-641 at 2fc8945be).
 func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Device, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%w: no device type", ErrConfiguration)
@@ -228,6 +229,9 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 		if _, ok := schema.DeviceTypeRevision(id); !ok {
 			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in the schema", t.Name, uint32(id))
 		}
+	}
+	if err := core.CheckTagList(opts.Tags); err != nil {
+		return nil, fmt.Errorf("%w: Options.Tags: %w", ErrConfiguration, err)
 	}
 	opts.DeviceTypes = slices.Clone(opts.DeviceTypes)
 	opts.Tags = slices.Clone(opts.Tags)
@@ -496,7 +500,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 	}
 	// The generated default is matter.js's generated behavior: its
 	// commands are unimplemented until the host registers handlers
-	// (ValidatedElements.ts:341-343, :361-368 at effbe2151). Its state
+	// (ValidatedElements.ts:341-343, :361-368 at 2fc8945be). Its state
 	// starts where matter.js's does: the default server's initialize
 	// values, then SelectDefaultValue for what is still unset
 	// (defaults_fallback.go).
@@ -599,7 +603,7 @@ func powerSource(cfg *specserver.Config, features uint32, self func() (datatype.
 
 // powerSourceDefaults fills what matter.js's PowerSourceServer.initialize
 // sets when the state leaves it unset (packages/node/src/behaviors/power-source/PowerSourceServer.ts:36-62
-// at effbe2151): Status Unspecified; Description "Mains power" with WIRED,
+// at 2fc8945be): Status Unspecified; Description "Mains power" with WIRED,
 // else "Battery power" with BAT; with BAT, BatChargeLevel Ok and
 // BatReplaceability Unspecified; with WIRED, WiredCurrentType AC.
 func powerSourceDefaults(features uint32, initial map[datatype.AttributeID]any) {
@@ -631,8 +635,8 @@ func powerSourceDefaults(features uint32, initial map[datatype.AttributeID]any) 
 // endpoints a bridged device's power source feeds are its own, unless the
 // declaration's Initial names them. matter.js's PowerSourceServer sets no
 // EndpointList (packages/node/src/behaviors/power-source/PowerSourceServer.ts:21-63
-// at effbe2151), and the model makes EndpointList mandatory
-// (power-source-cluster.element.ts:130 at effbe2151), so the application
+// at 2fc8945be), and the model makes EndpointList mandatory
+// (power-source-cluster.element.ts:130 at 2fc8945be), so the application
 // fills it; the kit fills it as the measurement-projected server does
 // (cluster/measurement SetEndpoint).
 type ownEndpointList struct {
@@ -655,7 +659,7 @@ func (o ownEndpointList) MatterAttribute(_ context.Context, attrID datatype.Attr
 // conformance mandates: BooleanStateServer enables ChangeEvent, so
 // StateChange is served and emitted as it was before Matter 1.6 gated it
 // behind the feature (packages/node/src/behaviors/boolean-state/
-// BooleanStateServer.ts:11-13 at effbe2151; the INTENTIONALLY_ENABLED
+// BooleanStateServer.ts:11-13 at 2fc8945be; the INTENTIONALLY_ENABLED
 // table of packages/node/test/behavior/cluster/ClusterBehaviorFeaturesTest.ts:28-38).
 // They join the default selection only: a host's selection replaces it.
 var serverEnabledFeatures = map[datatype.ClusterID]uint32{
@@ -755,7 +759,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // (its deviceType requirements, schema.DeviceTypeDefinitionOf, through its
 // base types), except under a BridgedNode, whose "Separate Endpoints"
 // pattern hosts any application device type on descendants
-// (packages/node/src/endpoints/bridged-node.ts:39-73 at effbe2151).
+// (packages/node/src/endpoints/bridged-node.ts:39-73 at 2fc8945be).
 //
 // A part of another device moves while it is bound to no running node:
 // it leaves its former owner's parts — and that owner's node, which has
@@ -763,7 +767,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // is added. The bookkeeping mirrors matter.js's owner setter, which
 // removes the endpoint from its former owner's container before it adds
 // it to the new one (packages/node/src/endpoint/Endpoint.ts:710-729 at
-// effbe2151); matter.js completes that move only while the endpoint is not
+// 2fc8945be); matter.js completes that move only while the endpoint is not
 // initialised. A part bound to a running node is refused with
 // [ErrComposition] and stays with its former owner, nothing moved: matter.js
 // refuses the move of a live endpoint too — the add starts its
@@ -901,7 +905,7 @@ func (d *Device) composeLocked(parts []*Device, via deviceseam.Host, check func(
 		if former == d {
 			continue
 		}
-		// The move (packages/node/src/endpoint/Endpoint.ts:710-722 at effbe2151): out of the former owner, then in.
+		// The move (packages/node/src/endpoint/Endpoint.ts:710-722 at 2fc8945be): out of the former owner, then in.
 		var formerHost deviceseam.Host
 		if former != nil {
 			former.mu.Lock()

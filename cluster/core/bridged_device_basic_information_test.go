@@ -50,7 +50,7 @@ func TestBridgedBasicInfo_ValidationEmptyUniqueID(t *testing.T) {
 
 // TestBridgedBasicInfo_EmptyNodeLabelAccepted: NodeLabel is optional on the
 // bridged cluster, in matter.js too
-// (BridgedDeviceBasicInformationServer.ts:20 at effbe2151); the attribute's conformance is "O"
+// (BridgedDeviceBasicInformationServer.ts:20 at 2fc8945be); the attribute's conformance is "O"
 // (bridged-device-basic-information.element.ts:30).
 // A device whose host stated an empty name serves the empty string; one
 // whose host stated none serves no NodeLabel
@@ -166,7 +166,7 @@ func TestBridgedBasicInfo_WriteNodeLabelTooLong(t *testing.T) {
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, strings.Repeat("z", 33))
 	// CONSTRAINT_ERROR, as matter.js's string-length validator answers it
-	// (constraint.ts:204-215 at effbe2151) and the root cluster does.
+	// (constraint.ts:204-215 at 2fc8945be) and the root cluster does.
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusConstraintError {
 		t.Fatalf("NodeLabel > 32 bytes: %v, want CONSTRAINT_ERROR", err)
 	}
@@ -179,8 +179,8 @@ func TestBridgedBasicInfo_WriteNodeLabelWrongType(t *testing.T) {
 	t.Parallel()
 	b := newValidBridged(t)
 	_, err := b.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0005, 42)
-	if specserver.StatusOf(err) != contract.StatusFailure {
-		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusFailure)
+	if specserver.StatusOf(err) != contract.StatusInvalidDataType {
+		t.Fatalf("NodeLabel of the wrong type: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusInvalidDataType)
 	}
 }
 

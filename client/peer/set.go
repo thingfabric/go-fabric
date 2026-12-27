@@ -43,7 +43,7 @@ type Context struct {
 	// Names is the DNS-SD cache a peer's operational service lives on.
 	Names *discovery.Names
 	// Fabrics returns our side of the fabric of a peer address — matter.js
-	// SessionManager.fabricFor (session/SessionManager.ts:496-501).
+	// SessionManager.fabricFor (session/SessionManager.ts:504-509).
 	Fabrics func(exchange.PeerAddress) (handshake.Fabric, bool)
 	// Resumption keeps the CASE resumption records; nil keeps none.
 	Resumption handshake.ResumptionStore
@@ -65,7 +65,7 @@ type Context struct {
 
 	// DialTCP opens a TCP connection for a connection attempt over TCP;
 	// nil is no TCP interface — an attempt over TCP fails as a network
-	// error (PeerSet.ts:285-288 at effbe2151).
+	// error (PeerSet.ts:285-288 at 2fc8945be).
 	DialTCP DialTCP
 	// TransportPreference is the transport preference each new peer takes
 	// (PeerSet.ts:151-157, :178-180): [route.TransportTCP] or UDP.
@@ -73,13 +73,13 @@ type Context struct {
 	// Networks are the network profiles that throttle the peers'
 	// connections and exchanges and pad their MRP backoff; nil is
 	// NewNetworkProfiles over the defaults on Clock (matter.js PeerSet's
-	// env.get(NetworkProfiles), PeerSet.ts:212 at effbe2151).
+	// env.get(NetworkProfiles), PeerSet.ts:212 at 2fc8945be).
 	Networks *NetworkProfiles
 }
 
 // Set manages the peers on our fabrics and their operational connections.
 // It is matter.js PeerSet (packages/protocol/src/peer/PeerSet.ts:56-339 at
-// effbe2151), without group lookups. It is safe for concurrent use.
+// 2fc8945be), without group lookups. It is safe for concurrent use.
 type Set struct {
 	ctx   Context
 	log   *slog.Logger
@@ -130,7 +130,7 @@ func NewSet(c Context) (*Set, error) {
 
 // Initiated reports a session a connection process of the set opened —
 // a CASE session we initiated, not one the peer opened towards us
-// (the armer's session isInitiator, RebootResubscribeArmer.ts:140-143).
+// (the armer's session isInitiator, RebootResubscribeArmer.ts:150-153).
 func (s *Set) Initiated(x *exchange.Session) bool {
 	_, ok := s.initiated.Load(x)
 	return ok

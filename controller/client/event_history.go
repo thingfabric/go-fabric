@@ -34,7 +34,7 @@ type RecordedEvent struct {
 // BD-Matter-ClientNodeEventHistory): matter.js's ClientNode emits a peer's
 // event to its observers and the ChangeNotificationService and keeps none
 // (packages/node/src/node/client/ClientEventEmitter.ts:45-75 at
-// effbe2151). matterjs-server keeps one global list of the last 25
+// 2fc8945be). matterjs-server keeps one global list of the last 25
 // events of every node (packages/ws-controller/src/server/
 // WebSocketControllerHandler.ts:112, :368-380 at 0bd06f22).
 type eventHistory struct {
@@ -114,7 +114,7 @@ func (h *eventHistory) query(since datatype.EventNumber, limit int) []RecordedEv
 // Subscribe does not reach it. The result is a copy the caller may keep.
 //
 // matter.js's ClientNode keeps no event history (ClientEventEmitter.ts:45-75
-// at effbe2151): this is the module's (by_design.md
+// at 2fc8945be): this is the module's (by_design.md
 // BD-Matter-ClientNodeEventHistory), so a UI's event log and a server's
 // diagnostics read one source.
 func (n *Node) EventHistory(since datatype.EventNumber, limit int) []RecordedEvent {

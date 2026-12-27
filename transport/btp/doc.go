@@ -10,21 +10,21 @@
 // radio: the GATT characteristics a session writes to and is fed from
 // are callbacks (ADR 0024, decision 2).
 //
-// Its behaviour is that of matter.js at effbe2151: packages/protocol/src/ble/BleConsts.ts
+// Its behaviour is that of matter.js at 2fc8945be: packages/protocol/src/ble/BleConsts.ts
 // (the constants), packages/protocol/src/codec/BtpCodec.ts (the codec and
 // the BLE advertisement's service data) and
 // packages/protocol/src/ble/BtpSessionHandler.ts (the session, both
 // roles). The central role is what the commissioner uses
 // (controller/ble); the peripheral role is the node's, served on a GATT
 // connection by [Accept] — matter.js's BlenoBleServer
-// (packages/nodejs-ble/src/BlenoBleServer.ts at effbe2151) without its
+// (packages/nodejs-ble/src/BlenoBleServer.ts at 2fc8945be) without its
 // platform, so every BLE platform and the tests' in-memory radio share
 // it.
 //
 // A BTP session is a reliable channel: Matter's MRP does not run over
 // it. matter.js's BleChannel declares `isReliable = true`
-// (packages/protocol/src/ble/Ble.ts:38) and a session on a reliable
-// channel does not use MRP (packages/protocol/src/session/Session.ts:368-370 at effbe2151,
+// (packages/protocol/src/ble/Ble.ts:46) and a session on a reliable
+// channel does not use MRP (packages/protocol/src/session/Session.ts:368-370 at 2fc8945be,
 // `usesMrp = supportsMRP && !channel?.isReliable`). [Conn] therefore
 // reports [Conn.Reliable] true, as transport/tcp does.
 //

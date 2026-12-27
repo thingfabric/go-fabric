@@ -156,7 +156,7 @@ type Subscription struct {
 // CurrentSessionID changes with [Manager.MoveSession], so do not keep the
 // answer.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:217-219
-// at effbe2151 (the session getter).
+// at 2fc8945be (the session getter).
 func (s *Subscription) CurrentSessionID() datatype.SessionID {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -207,7 +207,7 @@ func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...cont
 // Caller must hold s.mu.
 //
 // Mirrors matter.js's `#determineSendingIntervals` formula in
-// `packages/node/src/node/server/ServerSubscription.ts:273-295` at effbe2151
+// `packages/node/src/node/server/ServerSubscription.ts:273-295` at 2fc8945be
 //
 //	sendInterval = maxInterval / 2           // ideally half
 //	if sendInterval < 60 s:
@@ -222,7 +222,7 @@ func (s *Subscription) markDirty(paths []im.ConcreteAttributePath, links ...cont
 // The MaxInterval it follows from has no random part. matter.js adds one, up to
 // 10 s by default, to the value it grants, so that devices powered on together
 // do not report at the same instant
-// (packages/node/src/node/server/ServerSubscription.ts:329-346 at effbe2151, the
+// (packages/node/src/node/server/ServerSubscription.ts:329-346 at 2fc8945be, the
 // term at :341, the reason at :93-97; notes/parity/by_design.md, L10-D09).
 func (s *Subscription) sendIntervalLocked() time.Duration {
 	if s.sendIntervalOverride > 0 {
@@ -245,7 +245,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	}
 	// Upper clamp, which matter.js does not have: the MaxInterval it grants
 	// is at most three minutes and ten seconds by default (ServerSubscription.ts
-	// :71, :109, :329-346 at effbe2151), so its send interval is 95 s at most,
+	// :71, :109, :329-346 at 2fc8945be), so its send interval is 95 s at most,
 	// unless the subscriber's floor is higher. This daemon
 	// runs a 5-minute idle reaper on the operational session manager, and
 	// on an otherwise quiet CASE session the heartbeat report (plus the
@@ -260,7 +260,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 	}
 	// Final clamp: never below the requested MinIntervalFloor
 	// (commissioner-side rate limit) and never below matter.js's minimum
-	// interval of 2 s (ServerSubscription.ts:288-293 at effbe2151,
+	// interval of 2 s (ServerSubscription.ts:288-293 at 2fc8945be,
 	// #determineSendingIntervals).
 	floor := time.Duration(s.MinIntervalFloor) * time.Second
 	if send < floor {
@@ -274,7 +274,7 @@ func (s *Subscription) sendIntervalLocked() time.Duration {
 
 // minGrantedIntervalSeconds is the shortest MaxInterval a subscription is
 // granted and the shortest interval its reports are sent at: matter.js
-// packages/node/src/node/server/ServerSubscription.ts:72 at effbe2151,
+// packages/node/src/node/server/ServerSubscription.ts:72 at 2fc8945be,
 // MIN_INTERVAL = Seconds(2).
 const minGrantedIntervalSeconds = 2
 
@@ -346,10 +346,10 @@ func (s *Subscription) touchLastReport(now time.Time) {
 // initial report afterwards (ServerSubscription.ts: the subscription is
 // activated only once the initial report completed — activate() (:415)
 // sets #sendUpdatesActivated,
-// packages/node/src/node/server/ServerSubscription.ts:433 at effbe2151).
+// packages/node/src/node/server/ServerSubscription.ts:433 at 2fc8945be).
 // The events fired in that window go with them, urgent or not: matter.js
 // sends whatever is outstanding at activation, attribute changes and
-// events alike (ServerSubscription.ts:447-449 at effbe2151). There they
+// events alike (ServerSubscription.ts:447-449 at 2fc8945be). There they
 // go at once; here they wait for MinIntervalFloor, as connectedhomeip
 // holds the floor from the establishment: the priming done, the handler
 // is registered with the scheduler at now (src/app/ReadHandler.cpp:249-259,
@@ -374,7 +374,7 @@ func (s *Subscription) EndPriming(now time.Time) {
 // during the priming would otherwise go out twice. Without a later one nothing
 // is owed.
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:435-441
-// at effbe2151 (activate). A priming report that carried no event does not
+// at 2fc8945be (activate). A priming report that carried no event does not
 // call it.
 func (s *Subscription) PrimedEvents(latest datatype.EventNumber) {
 	s.mu.Lock()
@@ -434,7 +434,7 @@ type dueWork struct {
 // event.
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts at
-// effbe2151:
+// 2fc8945be:
 //
 //   - A report is asked for by an attribute change
 //     (ServerSubscription.ts:383-385) or by an event an urgent path of the
@@ -537,7 +537,7 @@ func (s *Subscription) drainLocked(now time.Time, src EventSource, flush, resend
 // counted from the failed one (BD-Matter-DelayReportData-OwedKeepAlive).
 //
 // Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts
-// :569-577 at effbe2151 (sentOn !== this.session: #requeueUpdate,
+// :569-577 at 2fc8945be (sentOn !== this.session: #requeueUpdate,
 // #keepAliveOwed ||= !onlyWithData, #sendNextUpdateImmediately, no error
 // count) and :612-624 (the loop sends the next update at once unless
 // #deferredUntil holds it, onlyWithData = !#keepAliveOwed).
@@ -585,7 +585,7 @@ func (s *Subscription) moveTo(sessionID datatype.SessionID) {
 // matter.js builds every update by running the subscription's request
 // through AttributeSubscriptionResponse with the changed paths as a filter
 // (packages/node/src/node/server/ServerSubscription.ts:898-906 at
-// effbe2151): the request's paths in order
+// 2fc8945be): the request's paths in order
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:88-100),
 // each walked as the priming report walks it — a deterministic order, the
 // priming report's.
@@ -640,7 +640,7 @@ func (s *Subscription) requestPathIndex(p im.ConcreteAttributePath) int {
 // queueEvent records that the event numbered number is owed to the
 // subscriber: it lowers the watermark to number and, when urgent — an
 // urgent path of the subscriber covers the event — asks for a report.
-// Mirrors matter.js ServerSubscription.ts:388-402 at effbe2151
+// Mirrors matter.js ServerSubscription.ts:388-402 at 2fc8945be
 // (#handleAddedEvents: the number is kept for every event, :395-397, and
 // #prepareDataUpdate runs only for an urgent one, :399-401); the minimum
 // rather than the first number keeps a firing that lost a race to a later
@@ -668,7 +668,7 @@ func (s *Subscription) queueEvent(number datatype.EventNumber, urgent bool) {
 
 // eventUrgency reports whether one of the subscription's event paths
 // covers path, and whether one that does is urgent. Mirrors matter.js
-// ServerSubscription.ts:404-412 at effbe2151 (#sendEventUrgently: some
+// ServerSubscription.ts:404-412 at 2fc8945be (#sendEventUrgently: some
 // request path with isUrgent whose endpoint, cluster and event are each
 // absent or equal to the event's); the event's priority is not read.
 func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent bool) {
@@ -689,7 +689,7 @@ func (s *Subscription) eventUrgency(path im.ConcreteEventPath) (selected, urgent
 // them could not be sent. The events are owed, not due: they leave with
 // the next report another cause starts — a change, an urgent event, the
 // send interval — as [Subscription.RequeueAttributes]'s paths do.
-// Mirrors matter.js at effbe2151: after a failed update it puts the
+// Mirrors matter.js at 2fc8945be: after a failed update it puts the
 // attribute filter back through #addOutstandingAttributes, which only
 // fills the set (packages/node/src/node/server/ServerSubscription.ts:630-640,
 // :349-360), sets the event number back (:641-643) and schedules nothing
@@ -797,7 +797,7 @@ func (s *Subscription) requeueAttributesLocked(paths []im.ConcreteAttributePath)
 // takeEventsLocked hands out the events the subscription owes: it takes
 // the watermark and reads the subscription's events from src. Number
 // order and timestamps are the log's, the same as a Read answers
-// (matter.js ServerSubscription.ts:912-925 at effbe2151 reads the
+// (matter.js ServerSubscription.ts:912-925 at 2fc8945be reads the
 // occurrences from the events' minimum number on). Caller must hold s.mu.
 func (s *Subscription) takeEventsLocked(src EventSource) []im.EventReport {
 	if !s.eventsPending {

@@ -16,7 +16,7 @@ import (
 // connectedhomeip refuses it the same way (src/ble/BtpEngine.cpp:142-162
 // IsValidAck, BtpEngine.cpp:169 BLE_ERROR_INVALID_ACK; the error closes the end point,
 // BLEEndPoint.cpp:1293-1297 at 043d5633); matter.js accepts it
-// (packages/protocol/src/ble/BtpSessionHandler.ts:310-327 at effbe2151).
+// (packages/protocol/src/ble/BtpSessionHandler.ts:310-327 at 2fc8945be).
 func TestSession_RepeatedAckIsRefused(t *testing.T) {
 	t.Parallel()
 	clk := newFakeClock()

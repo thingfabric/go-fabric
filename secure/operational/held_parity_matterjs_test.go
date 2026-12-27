@@ -116,8 +116,8 @@ func TestHeldIDOutlivesAFullTable(t *testing.T) {
 // TestSupersessionAcrossTables: a session another table keeps supersedes
 // and is superseded as one of this manager's, by the same rule — the same
 // fabric and peer node with equal CATs, whoever opened either. Mirrors
-// matter.js packages/protocol/src/session/SessionManager.ts:1233-1250 at
-// effbe2151 (supersedes: "The role does not matter").
+// matter.js packages/protocol/src/session/SessionManager.ts:1241-1258 at
+// 2fc8945be (supersedes: "The role does not matter").
 func TestSupersessionAcrossTables(t *testing.T) {
 	t.Parallel()
 	type pair struct{ older, newer datatype.SessionID }

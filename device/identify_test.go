@@ -89,7 +89,7 @@ func TestIdentifyReachesTheHost(t *testing.T) {
 	mu.Unlock()
 	// An effect other than FinishEffect and StopEffect while identifying
 	// stops the identification first (HandleIdentify with 0), as matter.js
-	// IdentifyServer.ts:triggerEffect at effbe2151.
+	// IdentifyServer.ts:triggerEffect at 2fc8945be.
 	if _, err := fabrictest.Invoke(ctx, pair, ep, identifydef.TriggerEffectRequest{EffectIdentifier: identifydef.EffectIdentifierBlink, EffectVariant: identifydef.EffectVariantDefault}); err != nil {
 		t.Fatal(err)
 	}

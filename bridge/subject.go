@@ -29,7 +29,7 @@ import (
 // src/transport/SecureSession.cpp:158-186 at 043d5633); matter.js reads
 // the session's fabric and subject once, when it builds the interaction's
 // context (packages/node/src/behavior/context/server/RemoteActorContext.ts:84-85
-// at effbe2151).
+// at 2fc8945be).
 //
 // The bridge computes it once per interaction, hands it to the im
 // handlers as a parameter and carries it between its own steps of that

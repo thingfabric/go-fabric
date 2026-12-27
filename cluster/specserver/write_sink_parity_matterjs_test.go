@@ -19,7 +19,7 @@ import (
 // the server holds reaches no Sink, stores nothing and answers unchanged;
 // a write of another value reaches the Sink, then the store, and answers
 // changed. matter.js emits neither `$Changing` for a field whose value
-// equals the held one (Datasource.ts:1615-1616 at effbe2151,
+// equals the held one (Datasource.ts:1615-1616 at 2fc8945be,
 // #computePreCommitChange) nor `$Changed` (:1695, #noteIfChanged), and
 // stores only the noted fields (:1663-1667) — a write of the held value
 // reaches no observer.
@@ -75,7 +75,7 @@ func TestSinkHearsNoWriteOfTheHeldValue(t *testing.T) {
 // (contract.ClusterServer) names the written attribute when its stored
 // value moved and nothing for a write of the held value; a refused write
 // names nothing and carries its error. matter.js notes a name in a commit's change list only
-// when its value differs (Datasource.ts:1692-1700 at effbe2151).
+// when its value differs (Datasource.ts:1692-1700 at 2fc8945be).
 func TestWriteCommitNamesTheChangedAttribute(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -116,7 +116,7 @@ func (k *siblingSink) MatterWriteAttribute(_ context.Context, attrID datatype.At
 // the written attribute — and the server's version advances once for the
 // write, not once per Set. matter.js advances a datasource's version once
 // per transaction for every field it noted (Datasource.ts:1672-1673,
-// :1692-1700 at effbe2151).
+// :1692-1700 at 2fc8945be).
 func TestWriteCommitNamesTheSiblingItsSinkMoves(t *testing.T) {
 	t.Parallel()
 	sk := &siblingSink{}

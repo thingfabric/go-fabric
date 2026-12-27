@@ -76,7 +76,7 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 // packages/node/src/endpoint/properties/Behaviors.ts:55-56, :777-803), so its
 // first quieter change is emitted at once (Observable.ts:1238-1246) and a
 // change the old instance held back is dropped with it
-// (Observable.ts:1276-1280, Behaviors.ts:486-489) — at effbe2151.
+// (Observable.ts:1276-1280, Behaviors.ts:486-489) — at 2fc8945be.
 func TestNewInstanceStartsAFreshQuietThrottle(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

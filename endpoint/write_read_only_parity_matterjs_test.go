@@ -86,7 +86,7 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 // attribute that is not writable, in the references' order: the View pass,
 // the existence statuses, UNSUPPORTED_WRITE, and only then the write
 // privilege and the DataVersion. matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts at effbe2151:
+// packages/protocol/src/action/server/AttributeWriteResponse.ts at 2fc8945be:
 // AttributeWriteResponse.ts:222 the View pass, AttributeWriteResponse.ts:228-236 existence, AttributeWriteResponse.ts:238-241 `!limits.writable` →
 // UnsupportedWrite, AttributeWriteResponse.ts:243-248 the write privilege, AttributeWriteResponse.ts:251-258 timed and the
 // accessing fabric, AttributeWriteResponse.ts:261-264 the DataVersion; AttributeWriteResponse.ts:338-340 the wildcard path
@@ -207,7 +207,7 @@ func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 // TestWriteToAnAbsentAttributeStaysUnsupportedAttribute holds the status
 // ahead of UNSUPPORTED_WRITE: an attribute the schema marks read-only but
 // the server does not list answers UNSUPPORTED_ATTRIBUTE to a View subject
-// (AttributeWriteResponse.ts:234-236 at effbe2151, before :238-241).
+// (AttributeWriteResponse.ts:234-236 at 2fc8945be, before :238-241).
 func TestWriteToAnAbsentAttributeStaysUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	d, root, _ := readOnlyRig(0x005B, []datatype.AttributeID{0x7777}, datatype.PrivilegeView)

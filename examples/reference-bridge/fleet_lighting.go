@@ -24,7 +24,7 @@ const extendedColorFeatures = colorcontroldef.FeatureHueSaturation | colorcontro
 
 // lightingLevelMin is MinLevel under the Lighting feature — the only value
 // LT allows (matter.js LevelControlServer.ts:90-92, :209-214 at
-// effbe2151).
+// 2fc8945be).
 const lightingLevelMin uint8 = 1
 
 // The light's colour-temperature range: the physical limits and the

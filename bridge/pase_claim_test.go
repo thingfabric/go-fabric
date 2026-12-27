@@ -112,7 +112,7 @@ func TestPaseClaimRunsFromItsFirstRequest(t *testing.T) {
 // goes on: matter.js throws "Previous message ack is missing" before the
 // message reaches the PASE server
 // (packages/protocol/src/protocol/MessageExchange.ts:534-538 at
-// effbe2151).
+// 2fc8945be).
 func TestRepeatedPBKDFParamRequestEndsThePairing(t *testing.T) {
 	for _, acked := range []bool{true, false} {
 		t.Run(map[bool]string{true: "the response acknowledged", false: "the response unacknowledged"}[acked], func(t *testing.T) {
@@ -294,7 +294,7 @@ func TestPASEClaimHeldUntilItsTimeoutPasses(t *testing.T) {
 // the slot — also a reply younger than the claim, which its own lifetime
 // would keep. The replies of a pairing that ended before, and so holds no
 // claim, stay. Mirrors matter.js
-// packages/protocol/src/session/pase/PaseServer.ts:129-138 at effbe2151: the
+// packages/protocol/src/session/pase/PaseServer.ts:129-138 at 2fc8945be: the
 // pairing timer closes the exchange with a cause.
 func TestExpiredPaseClaimDropsItsReplies(t *testing.T) {
 	for _, tc := range []struct {

@@ -634,7 +634,7 @@ func (t *icdCommit) follow(entry icd.Peer, reg *ICDRegistration) {
 // store write; every change of it goes through here (IcdClient.ts:444-456).
 // The registration in memory takes reg either way; a store error is logged — a
 // commit that fails in its second phase, whose state stays committed in
-// memory (IcdClientTest.ts:806-824 at effbe2151).
+// memory (IcdClientTest.ts:806-824 at 2fc8945be).
 func (t *icdCommit) persist(reg *ICDRegistration) {
 	c := t.c
 	c.mu.Lock()
@@ -845,7 +845,7 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	// A store that refused the registration fails the call; the
 	// registration stays committed in memory (matter.js: #commitIfOwned on
 	// failure follows the committed registration again and rethrows, and
-	// register awaits it, IcdClient.ts:356-372, :576-591 at effbe2151).
+	// register awaits it, IcdClient.ts:356-372, :576-591 at 2fc8945be).
 	return c.abandoned(op, stored)
 }
 
@@ -1178,7 +1178,7 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 	}
 	// A pending key the store refused is not offered: the refresh
 	// fails, the key stays pending in memory and the next Check-In
-	// retries (IcdClient.ts:882-901, :860-869 at effbe2151; the commit
+	// retries (IcdClient.ts:882-901, :860-869 at 2fc8945be; the commit
 	// that persists it rejects).
 	if stored != nil {
 		return c.abandoned(op, fmt.Errorf("client: storing the offered ICD key: %w", stored))
@@ -1233,7 +1233,7 @@ func (t *icdCommit) pendKey(table *icd.PeerTable, addr PeerAddress, own datatype
 }
 
 // noteActive restarts the peer's awake time: it has just answered or reported
-// (IcdClient.ts:156-158; NodeSession.ts:367-372).
+// (IcdClient.ts:156-158; NodeSession.ts:374-379).
 func (c *ICDClient) noteActive() {
 	if w := c.Wakefulness(); w != nil {
 		w.NoteActive()
@@ -1253,7 +1253,7 @@ func (c *ICDClient) onSubscriptionActive(active bool) {
 // (SetOperatingMode): matter.js runs them with no await between, so a
 // sustained subscription's recreate, woken by the flip, finds the peer
 // awake and keeps the subscription live. Mirrors matter.js packages/node/src/behavior/system/icd/IcdClient.ts:166-178
-// at effbe2151 (#onOperatingModeChanged).
+// at 2fc8945be (#onOperatingModeChanged).
 func (c *ICDClient) onOperatingModeChanged() {
 	if w := c.Wakefulness(); w != nil {
 		lit := c.litOperating()
@@ -1440,7 +1440,7 @@ func (c *ICDClient) removePeer(fed *PeerAddress) {
 // keeps the stored registration (close). A module rule: matter.js removes
 // the peer on decommission only
 // (packages/node/src/behavior/system/icd/IcdClient.ts:104, :426-437 at
-// effbe2151), and its dispose removes nothing (:930-934).
+// 2fc8945be), and its dispose removes nothing (:930-934).
 func (c *ICDClient) onDeleted() (was icdReception) {
 	c.mu.Lock()
 	// Closed at once: until close runs inside the node's Close — after its

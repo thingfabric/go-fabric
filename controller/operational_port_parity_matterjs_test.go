@@ -34,7 +34,7 @@ func offlineNames(log *slog.Logger) (*discovery.Names, error) {
 // TestOperationalPortParityMatterJS ports the two controller-node cases of
 // matter.js packages/node/test/node/ServerNodeTest.ts:339-350 and
 // "honors an explicit port on a controller node"
-// (ServerNodeTest.ts:365-376) at effbe2151; the commissionable node's case
+// (ServerNodeTest.ts:365-376) at 2fc8945be; the commissionable node's case
 // between them is package bridge's, in the test of the same name:
 // a controller without an explicit port takes an ephemeral one, not the
 // standard 5540, and an explicit port is honoured. The Go controller role

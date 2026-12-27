@@ -42,7 +42,7 @@ func (d *endpointZeroDenied) Read(_ context.Context, subject contract.Subject, p
 // read is answered in the priming report with the access check's status, ahead of the
 // values, and counts for no existent attribute; a wildcard path leaves the denied
 // endpoint out. A re-established subscription reports no status. Mirrors matter.js at
-// effbe2151: the method addConcrete
+// 2fc8945be: the method addConcrete
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:202-310)
 // answers a denied concrete path with a status at its View pass and at its
 // read-level pass (#authorize, AttributeReadResponse.ts:463-485) and does not
@@ -98,7 +98,7 @@ func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im
 }
 
 // TestPrimingMatchesStopsAtTheFirstMatch: whether a Subscribe matches
-// anything (matter.js ServerSubscription.ts:727-731 at effbe2151, "no
+// anything (matter.js ServerSubscription.ts:727-731 at 2fc8945be, "no
 // attributes or events are matching the query") is decided by reading the
 // request's paths in turn up to the first readable attribute; the order the
 // priming report gives its statuses plays no part in it.

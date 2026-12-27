@@ -38,7 +38,7 @@ import (
 // matter.js cert requestor does the same through a real restart only when
 // started with --rebootAfterApply (support/chip-testing/src/
 // OtaRequestorTestInstance.ts:42-47, :151-164, :188, :262-264 at
-// effbe2151); without it, it leaves SoftwareVersion alone.
+// 2fc8945be); without it, it leaves SoftwareVersion alone.
 type otaApplier struct {
 	vendorID  datatype.VendorID
 	productID uint16
@@ -60,7 +60,7 @@ var _ node.OTAApplier = (*otaApplier)(nil)
 // RequestUserConsent implements [node.OTAApplier]. The daemon has no
 // user to ask; it declares CanConsent only in harness mode, where it
 // consents as the matter.js cert requestor does
-// (OtaRequestorTestInstance.ts:166-168, :340 at effbe2151).
+// (OtaRequestorTestInstance.ts:166-168, :340 at 2fc8945be).
 func (a *otaApplier) RequestUserConsent(context.Context, uint32, string) (bool, error) {
 	return a.harness, nil
 }
@@ -76,7 +76,7 @@ func (a *otaApplier) RequestUserConsent(context.Context, uint32, string) (bool, 
 // nothing here verifies who made it. matter.js's requestor leaves a
 // signature check to an override of its default validation, too
 // (packages/node/src/behaviors/ota-software-update-requestor/
-// OtaSoftwareUpdateRequestorServer.ts:1161-1168 at effbe2151). A product
+// OtaSoftwareUpdateRequestorServer.ts:1161-1168 at 2fc8945be). A product
 // verifies its vendor's signature over the payload before it installs the
 // image.
 func (a *otaApplier) ApplyUpdate(ctx context.Context, newSoftwareVersion uint32, file string) error {
@@ -181,7 +181,7 @@ func (a *otaApplier) verify(version uint32, file string) (node.OTAImageHeader, e
 // StartUp with the version now running — the event a node emits on every
 // start (node.Node.Start), which the matter.js cert requestor's restart
 // into its applied image emits too and TC-SU-2.5 waits for
-// (support/chip-testing/test/cert/TC-SU-2.5.test.ts:89-107 at effbe2151) —
+// (support/chip-testing/test/cert/TC-SU-2.5.test.ts:89-107 at 2fc8945be) —
 // then the requestor's own. It gives up, emitting nothing, once ctx — the
 // daemon's lifetime — ends.
 func (a *otaApplier) restartedWhenIdle(ctx context.Context) {

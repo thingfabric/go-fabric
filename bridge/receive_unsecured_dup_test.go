@@ -27,7 +27,7 @@ func unsecuredHeader(sourceNodeID datatype.NodeID, counter datatype.MessageCount
 // node id + counter) is flagged duplicate so the caller acks it without
 // re-invoking the PASE handshake handler. Mirrors matter.js UnsecuredSession,
 // which counts with a MessageReceptionStateUnencryptedWithRollover
-// (UnsecuredSession.ts:37 at effbe2151).
+// (UnsecuredSession.ts:37 at 2fc8945be).
 func TestDecryptIfNeeded_UnsecuredDuplicateDetection(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

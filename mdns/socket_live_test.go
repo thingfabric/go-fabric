@@ -135,7 +135,7 @@ func livePublish(t *testing.T, instance string) *Responder {
 		HostName:           liveHost,
 	})
 	svc.InstanceName = instance
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Skipf("the responder could not publish on this host's multicast interfaces: %v", err)
 	}
 	return r

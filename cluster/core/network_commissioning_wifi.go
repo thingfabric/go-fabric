@@ -850,7 +850,7 @@ func (w *WiFiNetworkCommissioning) driverSwitch(ctx context.Context, v bool) err
 // ConnectNetwork, the one chip driver that models the switch
 // (src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:205-213
 // at 043d5633); matter.js has no server logic here (NetworkCommissioningServer.ts:18 at
-// effbe2151). The DataVersion advances with the attribute and the change is reported through
+// 2fc8945be). The DataVersion advances with the attribute and the change is reported through
 // OnAttributeChange, so a persister stores it; the rejoin of the committed network is not started,
 // the command's own join being the join. A driver that does not switch on
 // fails the command, as a write of true does (judgement: chip's driver
@@ -875,7 +875,7 @@ func (w *WiFiNetworkCommissioning) enableForConnect(ctx context.Context) error {
 // network step again, so a Busy from the node's own retry would fail the
 // commissioning: matter.js's flow ends it on a refused command
 // (packages/protocol/src/peer/ControllerCommissioningFlow.ts:468-492 at
-// effbe2151), connectedhomeip's goes to its cleanup on any error
+// 2fc8945be), connectedhomeip's goes to its cleanup on any error
 // (src/controller/AutoCommissioner.cpp:477-480 at 043d5633). Caller holds mu.
 func (w *WiFiNetworkCommissioning) yieldLocked() (ended <-chan struct{}) {
 	if w.rejoin.attempt == nil {

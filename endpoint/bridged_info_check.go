@@ -20,7 +20,7 @@ import (
 // to the generated definition's constraint, the check a controller's write
 // of the attribute meets (specserver.CheckWrite: a string's length in UTF-8
 // bytes, spec.StringLength, as matter.js's constraint.ts:203-206 at
-// effbe2151, and its codepoints against cpMax). A value
+// 2fc8945be, and its codepoints against cpMax). A value
 // beyond it refuses the assembly, naming the endpoint and the attribute:
 // the assembler serves a stated value as stated, never cut. device.New refuses
 // the same values earlier, so a device of package device never reaches this
@@ -71,7 +71,7 @@ func checkBridgedInfo(s *Spec, part bool) error {
 // names the endpoint, which it does where the host gave the endpoint no id
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:86-98,
 // packages/node/src/endpoint/properties/EndpointContainer.ts:150-155 at
-// effbe2151).
+// 2fc8945be).
 var ErrUniqueIDShared = errors.New("endpoint: two bridged endpoints share a UniqueID")
 
 // uniqueIDHolder is the bridged endpoint that serves a UniqueID: its key,
@@ -112,9 +112,23 @@ func checkIdentifyType(s *Spec) error {
 	if s.IdentifyType <= identifydef.IdentifyTypeActuator {
 		return nil
 	}
-	key := "<no key>"
-	if s.StableKey != nil {
-		key = s.StableKey.String()
+	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", keyName(s), s.IdentifyType)
+}
+
+// checkTags refuses [Spec.Tags] the endpoint's Descriptor would not serve
+// (cluster/core CheckTagList), naming the endpoint. device.New refuses them
+// earlier.
+func checkTags(s *Spec) error {
+	if err := mattercore.CheckTagList(s.Tags); err != nil {
+		return fmt.Errorf("endpoint: %s: %w", keyName(s), err)
 	}
-	return fmt.Errorf("endpoint: %s: IdentifyType %d is not an IdentifyTypeEnum value", key, s.IdentifyType)
+	return nil
+}
+
+// keyName is s's stable key for an error.
+func keyName(s *Spec) string {
+	if s.StableKey == nil {
+		return "<no key>"
+	}
+	return s.StableKey.String()
 }

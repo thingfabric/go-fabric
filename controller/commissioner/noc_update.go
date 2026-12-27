@@ -34,7 +34,7 @@ import (
 // The fail-safe bounds of [Commissioner.UpdateOperationalCertificate].
 // Mirrors matter.js packages/protocol/src/peer/OperationalCertificateUpdate.ts:56
 // (COMMISSIONING_COMPLETE_MARGIN), :59 (MIN_FAILSAFE), :62 (MAX_FAILSAFE)
-// and :108 (DEFAULT_FAILSAFE) at effbe2151.
+// and :108 (DEFAULT_FAILSAFE) at 2fc8945be.
 const (
 	// DefaultCertificateUpdateFailsafe is what
 	// [CertificateUpdateOptions].Failsafe 0 means.
@@ -60,7 +60,7 @@ var forgetDisconnectBound = 5 * time.Second
 // CertificateUpdateOptions configures
 // [Commissioner.UpdateOperationalCertificate] — matter.js
 // OperationalCertificateUpdate.Options (OperationalCertificateUpdate.ts:121-138
-// at effbe2151); the abort signal is the call's context.
+// at 2fc8945be); the abort signal is the call's context.
 type CertificateUpdateOptions struct {
 	// Address is the peer whose certificate to replace. Required.
 	Address exchange.PeerAddress
@@ -79,7 +79,7 @@ type CertificateUpdateOptions struct {
 // CertificateUpdateResult is the result of a successful
 // [Commissioner.UpdateOperationalCertificate] — matter.js
 // OperationalCertificateUpdate.Result (OperationalCertificateUpdate.ts:145-154
-// at effbe2151).
+// at 2fc8945be).
 type CertificateUpdateResult struct {
 	// FabricIndexOnPeer is the peer's CurrentFabricIndex, which it stated
 	// before the update. The NOCResponse confirms it, unless that was lost.
@@ -91,7 +91,7 @@ type CertificateUpdateResult struct {
 // CertificateUpdateOutcome is which certificate the peer holds after a
 // failed update, as far as the update could determine it. matter.js
 // states it only in the error's message
-// (OperationalCertificateUpdate.ts:281-284, :329-352 at effbe2151); this
+// (OperationalCertificateUpdate.ts:281-284, :329-352 at 2fc8945be); this
 // module carries it as a value, so a host decides retry or alarm without
 // parsing English (the Ahead of matter.js register).
 type CertificateUpdateOutcome int
@@ -140,7 +140,7 @@ var (
 	// or ArmFailSafe was answered with BusyWithOtherAdmin; both hint at a
 	// fail-safe of somebody else. A later try can succeed. Mirrors matter.js
 	// OperationalCertificateUpdateBusyError
-	// (OperationalCertificateUpdate.ts:89-93 at effbe2151).
+	// (OperationalCertificateUpdate.ts:89-93 at 2fc8945be).
 	ErrCertificateUpdateBusy = errors.New("commissioner: the peer's fail-safe is possibly taken")
 	// ErrCertificateUpdateRefused: not until something changes on the peer. It
 	// answered ArmFailSafe with another error code than BusyWithOtherAdmin, or
@@ -154,7 +154,7 @@ var (
 // [Commissioner.UpdateOperationalCertificate] once the update reached the
 // peer over CASE — matter.js OperationalCertificateUpdateError with its
 // Busy and Refused subclasses (OperationalCertificateUpdate.ts:64-100 at
-// effbe2151), the subclass an errors.Is kind ([ErrCertificateUpdateBusy],
+// 2fc8945be), the subclass an errors.Is kind ([ErrCertificateUpdateBusy],
 // [ErrCertificateUpdateRefused]).
 type CertificateUpdateError struct {
 	// Outcome is which certificate the peer holds afterwards; zero on an
@@ -194,7 +194,7 @@ func (e *CertificateUpdateError) Unwrap() []error {
 
 // armRefusal reports whether err, a Busy or a Refused error, came before there
 // was a fail-safe. Then there is no rollback to wait for. Mirrors matter.js
-// OperationalCertificateUpdate.ts:842-847 at effbe2151 (isArmRefusal).
+// OperationalCertificateUpdate.ts:842-847 at 2fc8945be (isArmRefusal).
 func armRefusal(err error) bool {
 	var e *CertificateUpdateError
 	return errors.As(err, &e) && (e.kind == ErrCertificateUpdateBusy || e.kind == ErrCertificateUpdateRefused) //nolint:errorlint // the identity of the kind
@@ -207,8 +207,8 @@ func armRefusal(err error) bool {
 // text carries the update's reason. It is not transient: it does not match exchange.ErrTransient.
 // Mirrors matter.js FabricChangedError, which extends PeerCommunicationError,
 // not TransientPeerCommunicationError:
-// packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at effbe2151 (FabricChangedError)
-// packages/protocol/src/peer/OperationalCertificateUpdate.ts:790 at effbe2151 (forgetSessions' disconnect cause)
+// packages/protocol/src/peer/PeerCommunicationError.ts:105-112 at 2fc8945be (FabricChangedError)
+// packages/protocol/src/peer/OperationalCertificateUpdate.ts:790 at 2fc8945be (forgetSessions' disconnect cause)
 var ErrFabricChanged = errors.New("commissioner: the session is on another fabric now")
 
 // fabricChangedError is the reason-carrying form of ErrFabricChanged the
@@ -227,7 +227,7 @@ func (fabricChangedError) Is(target error) bool { return target == ErrFabricChan
 // and reads, the CASE connection, the resumption record's delete and the
 // subscriptions' restart. A test replaces them to inject the faults
 // matter.js injects in packages/node/test/node/OperationalCertificateUpdateTest.ts
-// at effbe2151, by replacing
+// at 2fc8945be, by replacing
 // ClientInteraction.prototype.invoke and read (:304-355,
 // :465-498),
 // Peer.prototype.connect (:741-749),
@@ -291,7 +291,7 @@ func (c *Commissioner) nocSeam() nocUpdateSeam {
 // fabric does not change: node id, CASE Authenticated Tags, fabric-scoped
 // data.
 // Mirrors matter.js packages/protocol/src/peer/OperationalCertificateUpdate.ts:158-353
-// at effbe2151 (OperationalCertificateUpdate.update); which situation leads to
+// at 2fc8945be (OperationalCertificateUpdate.update); which situation leads to
 // which step is its table (OperationalCertificateUpdate.ts:185-214).
 //
 // Nothing is armed before one fabric-filtered read of Breadcrumb, NOCs and
@@ -412,7 +412,7 @@ type nocUpdate struct {
 
 // complete runs the passes after UpdateNOC and turns their completion
 // into the result. Mirrors matter.js OperationalCertificateUpdate.ts:288-352
-// at effbe2151: pass 1 within the fail-safe left after the margin; one
+// at 2fc8945be: pass 1 within the fail-safe left after the margin; one
 // recovery pass unless ctx ended; the final switch.
 func (u *nocUpdate) complete(ctx context.Context, installed installed, failsafeLeft func() time.Duration) (CertificateUpdateResult, error) {
 	address, fabricIndex := u.address, installed.fabricIndex
@@ -496,7 +496,7 @@ func (c *Commissioner) fabricOf(address exchange.PeerAddress, f *Fabric) (*Fabri
 
 // connectionTimeoutOf is the connection timeout of a fail-safe budget d.
 // matter.js connects with max(d, 0) (OperationalCertificateUpdate.ts:292-295
-// at effbe2151), where 0 gives up at once (Peer.ts:461-462); a zero
+// at 2fc8945be), where 0 gives up at once (Peer.ts:461-462); a zero
 // ConnectionTimeout is the peer set's default here, so an exhausted
 // budget is the shortest positive one.
 func connectionTimeoutOf(d time.Duration) time.Duration {
@@ -504,14 +504,14 @@ func connectionTimeoutOf(d time.Duration) time.Duration {
 }
 
 // peerName is matter.js PeerAddress.toString, "@<fabric index>:<node id>"
-// in hex (packages/protocol/src/peer/PeerAddress.ts:59-62 at effbe2151).
+// in hex (packages/protocol/src/peer/PeerAddress.ts:59-62 at 2fc8945be).
 func peerName(a exchange.PeerAddress) string {
 	return fmt.Sprintf("@%x:%x", a.FabricIndex, a.NodeID)
 }
 
 // randomBreadcrumb marks a fail-safe as this update's: a later read of another
 // value, or of 0, is not ours. Never 0, which is no mark. Mirrors matter.js
-// OperationalCertificateUpdate.ts:540-544 at effbe2151 (randomBreadcrumb).
+// OperationalCertificateUpdate.ts:540-544 at 2fc8945be (randomBreadcrumb).
 func randomBreadcrumb(r io.Reader) (uint64, error) {
 	var b [8]byte
 	if _, err := io.ReadFull(r, b[:]); err != nil {
@@ -540,7 +540,7 @@ func (e *aggregateError) Unwrap() []error { return e.errs }
 
 // adminSession is a CASE session with the interaction bound to exactly
 // it — matter.js AdministratorSession (OperationalCertificateUpdate.ts:802-805
-// at effbe2151).
+// at 2fc8945be).
 type adminSession struct {
 	session *exchange.Session
 	ia      *interaction.Interaction
@@ -550,7 +550,7 @@ type adminSession struct {
 // peer set's default) and binds an interaction to it; a cancel of ctx
 // while or before the session is obtained returns its cause and sends
 // nothing. Mirrors matter.js OperationalCertificateUpdate.ts:807-824 at
-// effbe2151 (connectCase): the abort is checked again after the connect
+// 2fc8945be (connectCase): the abort is checked again after the connect
 // (:814).
 func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adminSession, error) {
 	s, err := u.seam.connect(ctx, u.peer, peer.ConnectOptions{ConnectionTimeout: timeout})
@@ -574,7 +574,7 @@ func (u *nocUpdate) connectCase(ctx context.Context, timeout time.Duration) (adm
 // may have, and does not say so. Ours are closed, the resumption record
 // belongs to a certificate that is gone, and the subscriptions start anew at
 // once, not after a timeout. A step that fails is logged and the next runs.
-// Mirrors matter.js OperationalCertificateUpdate.ts:784-800 at effbe2151
+// Mirrors matter.js OperationalCertificateUpdate.ts:784-800 at 2fc8945be
 // (forgetSessions).
 //
 // The disconnect waits for the peer's connection process to end after its
@@ -593,7 +593,7 @@ func (u *nocUpdate) forgetSessions(ctx context.Context, reason string) {
 
 // installKind is how far installNewCertificate came: not to a new NOC, perhaps
 // to one, or to one. Mirrors matter.js InstalledCertificate
-// (OperationalCertificateUpdate.ts:356-360 at effbe2151).
+// (OperationalCertificateUpdate.ts:356-360 at 2fc8945be).
 type installKind int
 
 const (
@@ -625,7 +625,7 @@ func (u *nocUpdate) invoke(ctx context.Context, ia *interaction.Interaction, req
 
 // responseOf decodes a command's response fields; a bare success status
 // in its place is unexpected data. Mirrors matter.js
-// OperationalCertificateUpdate.ts:913-922 at effbe2151 (responseOf).
+// OperationalCertificateUpdate.ts:913-922 at 2fc8945be (responseOf).
 func responseOf(res interaction.Result, command string, decode func(spec.Node) error) error {
 	if !res.HasFields {
 		return fmt.Errorf("%w: only a status came back for %s", errUnexpectedResponse, command)
@@ -636,7 +636,7 @@ func responseOf(res interaction.Result, command string, decode func(spec.Node) e
 // receivedStatus reports whether err is a status the peer sent in place
 // of the response — matter.js ReceivedStatusResponseError
 // (packages/protocol/src/action/response/ResultStatus.ts:26-35 at
-// effbe2151): the client's *interaction.StatusError, which only a status
+// 2fc8945be): the client's *interaction.StatusError, which only a status
 // decoded from the peer's message produces.
 func receivedStatus(err error) bool {
 	var se *interaction.StatusError
@@ -649,7 +649,7 @@ func receivedStatus(err error) bool {
 // What goes wrong up to there, a Breadcrumb other than 0 included, leaves no
 // fail-safe; what goes wrong between ArmFailSafe and UpdateNOC, or is
 // UpdateNOC's refusal, ends the fail-safe on s. Mirrors matter.js
-// OperationalCertificateUpdate.ts:382-532 at effbe2151
+// OperationalCertificateUpdate.ts:382-532 at 2fc8945be
 // (installNewCertificate).
 func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) installed {
 	addr := peerName(u.address)
@@ -749,7 +749,7 @@ func (u *nocUpdate) installNewCertificate(ctx context.Context, s adminSession) i
 }
 
 // issueCertificate is the DAC, the CSR and the NOC of
-// OperationalCertificateUpdate.ts:431-475 at effbe2151: the DAC's key
+// OperationalCertificateUpdate.ts:431-475 at 2fc8945be: the DAC's key
 // (:432-445), a CSRRequest with a 32-byte nonce and IsForUpdateNOC
 // (:447-460), the CSR checked against the session's attestation
 // challenge, the nonce and the DAC key (:461-464, NocsrValidator.validate),
@@ -804,7 +804,7 @@ func (u *nocUpdate) issueCertificate(ctx context.Context, s adminSession, cats [
 // armFailsafe arms the update's fail-safe with its Breadcrumb; an error
 // code is a Busy (BusyWithOtherAdmin) or Refused error carrying
 // fabricIndex. Mirrors matter.js OperationalCertificateUpdate.ts:849-877
-// at effbe2151 (armFailsafe): the expiry in whole seconds, rounded up, and
+// at 2fc8945be (armFailsafe): the expiry in whole seconds, rounded up, and
 // no extended response timeout.
 func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction, fabricIndex datatype.FabricIndex) error {
 	expiry := uint16((u.failsafe + time.Second - 1) / time.Second) //nolint:gosec // bounded by MaxCertificateUpdateFailsafe
@@ -836,7 +836,7 @@ func (u *nocUpdate) armFailsafe(ctx context.Context, ia *interaction.Interaction
 // Breadcrumb 0 and with no extended response timeout, and reports whether it
 // agreed. If it did not, the peer rolls back later, by the fail-safe's timer,
 // so that is logged and no more. Mirrors matter.js
-// OperationalCertificateUpdate.ts:879-907 at effbe2151 (disarmFailsafe).
+// OperationalCertificateUpdate.ts:879-907 at 2fc8945be (disarmFailsafe).
 func (u *nocUpdate) disarmFailsafe(ctx context.Context, ia *interaction.Interaction) bool {
 	res, err := u.invoke(ctx, ia, gencomm.ArmFailSafeRequest{}, false)
 	var resp gencomm.ArmFailSafeResponse
@@ -854,7 +854,7 @@ func (u *nocUpdate) disarmFailsafe(ctx context.Context, ia *interaction.Interact
 }
 
 // commissioningErrorText is "<name> (<code>)[, <debug text>]" —
-// OperationalCertificateUpdate.ts:909-911 at effbe2151.
+// OperationalCertificateUpdate.ts:909-911 at 2fc8945be.
 func commissioningErrorText(code gencomm.CommissioningErrorEnum, debugText string) string {
 	text := fmt.Sprintf("%s (%d)", enumName(gencomm.CommissioningErrorEnumDef, uint64(code)), code)
 	if debugText != "" {
@@ -864,7 +864,7 @@ func commissioningErrorText(code gencomm.CommissioningErrorEnum, debugText strin
 }
 
 // completionKind is matter.js Completion's kind
-// (OperationalCertificateUpdate.ts:547 at effbe2151).
+// (OperationalCertificateUpdate.ts:547 at 2fc8945be).
 type completionKind int
 
 const (
@@ -892,7 +892,7 @@ type disarmed struct {
 // unanswered CommissioningComplete; where the peer had refused to commit and
 // the later read failed too, it holds both. timeout is the connection timeout,
 // 0 the default. Mirrors matter.js OperationalCertificateUpdate.ts:556-628 at
-// effbe2151 (completeUpdate).
+// 2fc8945be (completeUpdate).
 func (u *nocUpdate) completeUpdate(ctx context.Context, cert installed, timeout time.Duration) (*completion, error) {
 	u.forgetSessions(ctx, "The peer has a new certificate")
 	done, ended, err := u.commitOrDisarm(ctx, cert, timeout)
@@ -981,7 +981,7 @@ func (u *nocUpdate) readState(ctx context.Context, timeout time.Duration) (certi
 // response timeout; a status the peer sent in place of the response is
 // returned as refusal, not as error. It fails when no answer arrives, the
 // answer lacks the command's response or is a bare success status.
-// Mirrors matter.js OperationalCertificateUpdate.ts:630-651 at effbe2151
+// Mirrors matter.js OperationalCertificateUpdate.ts:630-651 at 2fc8945be
 // (commissioningComplete).
 func (u *nocUpdate) commissioningComplete(ctx context.Context, ia *interaction.Interaction) (resp gencomm.CommissioningCompleteResponse, refusal, err error) {
 	res, err := u.invoke(ctx, ia, gencomm.CommissioningCompleteRequest{}, true)
@@ -997,7 +997,7 @@ func (u *nocUpdate) commissioningComplete(ctx context.Context, ia *interaction.I
 // certificateState is what the update reads of the accessing fabric:
 // Breadcrumb, the NOCs and CurrentFabricIndex, each nil when the peer
 // reported no value — matter.js CertificateState
-// (OperationalCertificateUpdate.ts:659-668 at effbe2151).
+// (OperationalCertificateUpdate.ts:659-668 at 2fc8945be).
 type certificateState struct {
 	breadcrumb  *uint64
 	nocs        []operationalCertificate
@@ -1016,7 +1016,7 @@ type operationalCertificate struct {
 // decisions of the update rest on: Breadcrumb, NOCs, CurrentFabricIndex. The
 // caller's cancel does not end it. What has the wrong type is as if not
 // reported, and a NOCs entry without the octet string of a NOC is left out.
-// Mirrors matter.js OperationalCertificateUpdate.ts:736-775 at effbe2151
+// Mirrors matter.js OperationalCertificateUpdate.ts:736-775 at 2fc8945be
 // (certificateState).
 func (u *nocUpdate) certificateState(ctx context.Context, ia *interaction.Interaction) (certificateState, error) {
 	values, ok, err := u.seam.read(context.WithoutCancel(ctx), ia, []im.ConcreteAttributePath{
@@ -1078,7 +1078,7 @@ func nocEntry(n spec.Node) (operationalCertificate, bool) {
 
 // startState refuses to begin on a guess: each of the three values has to have
 // been reported, and CurrentFabricIndex has to be one a fabric can have.
-// Mirrors matter.js OperationalCertificateUpdate.ts:688-701 at effbe2151
+// Mirrors matter.js OperationalCertificateUpdate.ts:688-701 at 2fc8945be
 // (readStartState).
 func (st certificateState) startState(addr string) error {
 	switch {
@@ -1106,7 +1106,7 @@ const (
 // heldNOC says which certificate st found on the peer. It is the new or the
 // old one only when NOCs has a single entry that is byte for byte that
 // certificate; all else is heldOther. Mirrors matter.js
-// OperationalCertificateUpdate.ts:670-686 at effbe2151 (heldNoc).
+// OperationalCertificateUpdate.ts:670-686 at 2fc8945be (heldNoc).
 func (st certificateState) heldNOC(cert installed) held {
 	if len(st.nocs) != 1 {
 		return heldOther
@@ -1127,7 +1127,7 @@ func (st certificateState) heldNOC(cert installed) held {
 // id, or the peer could give itself a tag. And its tags are sessionCATs, those
 // of the CASE session, or the peer could show an old NOC of its own, by our CA
 // and valid, to get back a tag that was taken from it. Mirrors matter.js
-// OperationalCertificateUpdate.ts:703-734 at effbe2151 (verifiedCurrentNoc),
+// OperationalCertificateUpdate.ts:703-734 at 2fc8945be (verifiedCurrentNoc),
 // with Fabric.verifyCredentials
 // (packages/protocol/src/fabric/Fabric.ts:359-369) as the fabric's verifier.
 func (u *nocUpdate) verifiedCurrentNOC(nocs []operationalCertificate, sessionCATs []uint32) (noc []byte, cats []uint32, err error) {

@@ -37,7 +37,7 @@ func copiesOf(conn *net.UDPConn, opcode mrp.SCOpcode, want int, within time.Dura
 // states time the answer once the Sigma1 named a fabric of ours; the report
 // for one that named none is retransmitted at the default intervals. Mirrors
 // matter.js packages/protocol/src/session/case/CaseServer.ts:145-155, :181
-// and :247 at effbe2151 (#adoptPeerTimingParameters and its two callers).
+// and :247 at 2fc8945be (#adoptPeerTimingParameters and its two callers).
 func TestCASEServerTimesARejectedSigma1ByTheDefaults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

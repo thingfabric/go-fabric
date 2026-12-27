@@ -181,7 +181,7 @@ func (r *exchangeRouting) maybeSweepExpiredTimedDeadlines(now time.Time, at time
 // deadline is unambiguously garbage: [Bridge.checkTimedGate] rejects
 // the follow-up Write / Invoke with TIMEOUT once it passes, so nothing
 // downstream can ever consume the entry again. matter.js arms one
-// per-exchange timer instead (MessageExchange.ts:1088-1106 at effbe2151); a
+// per-exchange timer instead (MessageExchange.ts:1088-1106 at 2fc8945be); a
 // table plus a periodic sweep costs one Range a minute rather than one
 // goroutine per in-flight timed interaction.
 func (r *exchangeRouting) sweepExpiredTimedDeadlines(now time.Time) int {
@@ -232,7 +232,7 @@ const writeTxTTL = time.Minute
 // have open at once: each keeps the hold of its last chunk's attribute
 // until its final chunk or [writeTxTTL] — a hold taken once the ACL grants
 // the write (matter.js takes it before, InteractionServer.ts:539-548 at
-// effbe2151; this module after), so without the bound a session could hold
+// 2fc8945be; this module after), so without the bound a session could hold
 // one attribute it may write per exchange id (by_design
 // BD-chip-ChunkedWritesBounded). A controller runs
 // one write interaction per exchange and one chunked write at a time;
@@ -354,7 +354,7 @@ func (r *exchangeRouting) openWriteTxs(sessionID datatype.SessionID) int {
 // and timed deadlines do, not at [writeTxTTL] — so a session's holds and
 // its count against [maxChunkedWritesPerSession] do not outlive it.
 // matter.js releases a chunked write's holds when handleWriteRequest
-// leaves its scope (InteractionServer.ts:465-474 at effbe2151), which the
+// leaves its scope (InteractionServer.ts:465-474 at 2fc8945be), which the
 // session's force-close ends.
 func (r *exchangeRouting) dropSessionWriteTxs(sessionID datatype.SessionID) {
 	for key := range onSession(&r.writeTxs, sessionID) {
@@ -420,7 +420,7 @@ func (b *Bridge) chunkWriteTransaction(key mrp.ExchangeKey, more bool) *im.Write
 // endWriteInteraction ends the Write interaction of key: its transaction
 // leaves the exchange's table and gives back every hold, as matter.js's
 // handleWriteRequest releases its held paths whichever way it leaves
-// (packages/node/src/node/server/InteractionServer.ts:465-474 at effbe2151,
+// (packages/node/src/node/server/InteractionServer.ts:465-474 at 2fc8945be,
 // the disposal of `_held`). A transaction no longer in the table is a
 // fresh one, whose release is a no-op.
 func (b *Bridge) endWriteInteraction(key mrp.ExchangeKey) {

@@ -38,7 +38,7 @@ func invokeResponseWithFields(t *testing.T, put func(enc *tlv.Encoder)) []byte {
 	return b
 }
 
-// TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse (R2-C2-wire-0551):
+// TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse:
 // a command response whose CommandFields is not a structure does not
 // decode; the response is an error, never an entry that reads as a Success
 // without fields. A typed reject of the client's own fields reader fails it
@@ -96,12 +96,12 @@ func TestInvokeResponseFieldsThatDoNotDecodeFailTheResponse(t *testing.T) {
 	}
 }
 
-// TestInvokeResponseFieldsATypedReaderRejectFailTheResponse
-// (R2-C2-wire-0551): a typed reject (a [StatusCodeError]) of the client's
+// TestInvokeResponseFieldsATypedReaderRejectFailTheResponse:
+// a typed reject (a [StatusCodeError]) of the client's
 // fields reader for a structure CommandFields fails the decode with the
 // reader's error, as matter.js's invoke throws from the response's
 // decodeTlv (packages/protocol/src/action/client/ClientInteraction.ts:580
-// at effbe2151, no catch in #invokeSingle) — never an entry that reads as a
+// at 2fc8945be, no catch in #invokeSingle) — never an entry that reads as a
 // Success without fields, never a per-command status. It fails every
 // command of the response, the ones that decoded included (#executeBatch
 // rejects them all, :1007-1012).
@@ -177,7 +177,7 @@ func (missingFieldReject) FieldsContainerConsumed() bool     { return true }
 // "Discarding invoke response without mandated payload" and skips the entry
 // when commandFields is undefined and the response schema is not TlvVoid
 // (packages/protocol/src/action/client/ClientInteraction.ts:573-578 at
-// effbe2151); the command then has no response, which the client reports as
+// 2fc8945be); the command then has no response, which the client reports as
 // NoCommandResponse (:638-666). The other entries stand; a reader that
 // takes {} keeps the entry.
 func TestInvokeResponseWithoutMandatedFieldsIsDiscarded(t *testing.T) {

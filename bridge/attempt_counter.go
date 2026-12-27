@@ -21,7 +21,7 @@ type attemptCounter struct {
 	// open when the last one failed, or closed last. A window opened since
 	// starts at 0, as matter.js counts each window's own failedAttempts
 	// (packages/protocol/src/protocol/DeviceCommissioner.ts:181-199, :289-299
-	// at effbe2151).
+	// at 2fc8945be).
 	n      int
 	window uint64
 	// lockout is the one in force; its until is zero for none.

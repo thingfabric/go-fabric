@@ -24,7 +24,7 @@ const (
 	// instead of answering Busy, and RevokeCommissioning closes it — matter.js
 	// keeps byAdministrator false for it
 	// (packages/protocol/src/protocol/DeviceCommissioner.ts:230-243 at
-	// effbe2151).
+	// 2fc8945be).
 	windowOwn
 	// windowAdminBasic: an administrator's OpenBasicCommissioningWindow, with
 	// the node's own passcode.
@@ -51,7 +51,7 @@ type windowState struct {
 	// another window, a restart of the node's own included, as matter.js makes
 	// another CommissioningWindow object
 	// (packages/protocol/src/protocol/DeviceCommissioner.ts:274-298 at
-	// effbe2151).
+	// 2fc8945be).
 	generation uint64
 	openedAt   time.Time
 	timeout    time.Duration
@@ -77,7 +77,7 @@ func (s windowState) byAdministrator() bool { return s.open() && !s.own() }
 // administrator is what the AdministratorCommissioning cluster reads:
 // matter.js keeps its window state for administrators' windows only
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:99-112
-// at effbe2151).
+// at 2fc8945be).
 func (s windowState) administrator() core.WindowStatusSnapshot {
 	if !s.byAdministrator() {
 		return core.WindowStatusSnapshot{}
@@ -132,7 +132,7 @@ type WindowState struct {
 // WindowCloseReason is why a commissioning window closed. Neither
 // reference keeps it: matter.js's #closeWindow logs the end with no reason
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:318-334 at
-// effbe2151), and connectedhomeip's Cleanup hands its delegate none
+// 2fc8945be), and connectedhomeip's Cleanup hands its delegate none
 // (src/app/server/CommissioningWindowManager.cpp:159-163 at 043d5633). The
 // window records it at each caller, for the node's pairing report.
 type WindowCloseReason string

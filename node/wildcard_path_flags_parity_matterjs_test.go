@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the WildcardPathFlags cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151:
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at 2fc8945be:
 // the wildcardTestCases table (:1049-1105) the "replies with attributes with
 // ${testCase} wildcard Filter" case runs (:1262-1290), and the
 // WildcardFilterConfigurationVersion cases (:1293-1322).
@@ -31,7 +31,7 @@ import (
 // beyond the matter.js test node's: Reachable and SerialNumber
 // (cluster/core/basic_information.go instanceOptions), where the matter.js
 // node sets LocalConfigDisabled (InteractionProtocolTest.ts:1163-1182 at
-// effbe2151); both default ProductLabel to the ProductName
+// 2fc8945be); both default ProductLabel to the ProductName
 // (BasicInformationServer.ts:67). Every count below that includes the
 // three is one higher here; skipFixedAttributes keeps 4, ProductLabel and
 // SerialNumber being fixed.

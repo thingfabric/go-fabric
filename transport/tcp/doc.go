@@ -10,9 +10,9 @@
 //
 // Framing: every Matter message is preceded by its length as a 4-byte
 // little-endian uint32 (TcpChannel.ts:31-36, FRAMING_HEADER_SIZE = 4 at
-// :29 at effbe2151). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
+// :29 at 2fc8945be). The configured maximum payload size is MAX_TCP_MESSAGE_SIZE,
 // the length prefix not counted, so a message may carry MaxPayloadSize
-// bytes (TcpChannel.ts:37-41 at effbe2151); a larger send is refused
+// bytes (TcpChannel.ts:37-41 at 2fc8945be); a larger send is refused
 // (:116-120) and a larger announced length, or a zero one, closes the
 // connection (:242-256). The received bytes have no cap of their own: the
 // header check bounds an incomplete message (:204).
@@ -28,7 +28,7 @@
 // timeout — and an accept that fails is retried rather than ending Serve.
 //
 // A connection is reliable ([Conn.Reliable] is true): the layers above
-// do not run MRP over it (matter.js Session.ts:368-370 at effbe2151). Each
+// do not run MRP over it (matter.js Session.ts:368-370 at 2fc8945be). Each
 // connection's messages are handed to the handler in arrival order,
 // one at a time, each starting once its predecessor returned or
 // released its turn — the same contract as transport/udp ServeOrdered,

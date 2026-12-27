@@ -189,7 +189,7 @@ func TestGeneralDiagnosticsMatchesTheGeneratedDefinition(t *testing.T) {
 // selection it serves (no TC).
 func TestGeneralCommissioningMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	g, err := NewGeneralCommissioning(GeneralCommissioningConfig{FailSafeContext: NewTestFailSafe()})
+	g, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: NewTestFailSafe()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -256,7 +256,7 @@ func (h *commissioningHost) publishUnlocked(ctx, bleCtx context.Context, window 
 	case st.Administrator.Status == admdef.CommissioningWindowStatusBasicWindowOpen:
 		// An administrator's basic window: the record under the configured
 		// discriminator, CM=1, as matter.js #openWindow advertises it
-		// (DeviceCommissioner.ts:269-301 at effbe2151).
+		// (DeviceCommissioner.ts:269-301 at 2fc8945be).
 		if live {
 			h.announce(ctx, h.withRotatingID(ctx, adv), "commissioning.basic_window.announce")
 			h.withdrawBLE(ctx)
@@ -326,7 +326,7 @@ const bleStopTimeout = 5 * time.Second
 // node has no fabric — matter.js adds the BLE advertiser only to an
 // uncommissioned node
 // (packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:258-274
-// at effbe2151), and its peripheral registers the GATT service only once it
+// at 2fc8945be), and its peripheral registers the GATT service only once it
 // advertises (packages/nodejs-ble/src/BlenoBleServer.ts:237-242). A node with a fabric — committed or still
 // under the fail-safe — advertises nothing over BLE; the GATT service and
 // a central stay until the node is commissioned ([Node]'s
@@ -528,7 +528,7 @@ func (c *WindowCredentials) validate() error {
 // (packages/node/src/behaviors/administrator-commissioning/
 // AdministratorCommissioningServer.ts:115-127), and DeviceCommissioner
 // #openWindow advertises `discriminator ?? commissioningConfig.discriminator`
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:269-301 at effbe2151). This is a
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:269-301 at 2fc8945be). This is a
 // host extension, exposed as the facade's own API rather than as a cluster
 // command.
 func (n *Node) OpenBasicWindow(ctx context.Context, creds WindowCredentials) error {
@@ -573,7 +573,7 @@ func stoppedAs(err error) error {
 //
 // Mirrors matter.js DeviceCommissioner.allowBasicCommissioning
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:129-136 at
-// effbe2151), which opens the window with the node's configured passcode; ADR
+// 2fc8945be), which opens the window with the node's configured passcode; ADR
 // 0025 principle 3 (the window's wiring stays behind [Node.Bridge]). Before
 // [Node.Start] completed it returns [ErrNotStarted], and from the first
 // [Node.Stop] on [ErrStopped]; either way it opens nothing — a node with
@@ -606,7 +606,7 @@ func (n *Node) OpenOwnWindow(ctx context.Context, timeout time.Duration) error {
 // [Node.Stop] on.
 //
 // Mirrors matter.js DeviceCommissioner.endCommissioning
-// (packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at effbe2151), whose
+// (packages/protocol/src/protocol/DeviceCommissioner.ts:351-359 at 2fc8945be), whose
 // #closeWindow removes the PASE commissioner and exits commissioning mode
 // (:318-334); ADR 0025 principle 3.
 func (n *Node) CloseWindow(ctx context.Context) error {

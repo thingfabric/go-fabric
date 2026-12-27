@@ -6,7 +6,7 @@
 // SpecificationVersion a BasicInformation server reports — a test stands
 // in for a node of an older release with it, as matter.js's IcdClientTest
 // sets basicInformation.specificationVersion (IcdClientTest.ts:567-582 at
-// effbe2151); a release node always reports the release the module
+// 2fc8945be); a release node always reports the release the module
 // implements. Unset, a server serves as it always does.
 //
 // One hook serves production: the bridge installs its live PartsList on

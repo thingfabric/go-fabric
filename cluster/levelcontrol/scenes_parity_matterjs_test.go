@@ -45,11 +45,11 @@ func (p *scenesPort) take() int {
 
 // TestCommandsInvalidateTheSceneAfterTheGate holds the engine path to
 // matter.js packages/node/src/behaviors/level-control/LevelControlServer.ts
-// at effbe2151: the plain commands invalidate the current scene only past
+// at 2fc8945be: the plain commands invalidate the current scene only past
 // the ExecuteIfOff gate (moveToLevel :299-306, move :420-425, step
 // :494-499, stop :562-567), the "with On/Off" ones always (:323, :441,
 // :520, :578); a command that fails changes nothing, its transaction
-// rolled back (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-516).
+// rolled back (packages/protocol/src/action/server/CommandInvokeResponse.ts:515-522).
 func TestCommandsInvalidateTheSceneAfterTheGate(t *testing.T) {
 	d := newDevice(100, false)
 	srv := engineServer(d, nil)
@@ -208,7 +208,7 @@ var _ levelcontrol.ColorTemperatureCoupling = (*ctProbe)(nil)
 
 // TestSceneRecallOfTheLevel ports matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:873-881
-// at effbe2151 (#applySceneValues): a level that is absent or outside
+// at 2fc8945be (#applySceneValues): a level that is absent or outside
 // MinLevel..MaxLevel is ignored; any other — the current one too — is
 // moved to through moveToLevelLogic with only ExecuteIfOff in effect — it
 // applies on a light that is off, does not couple the colour temperature
@@ -265,7 +265,7 @@ func TestSceneRecallOfTheLevel(t *testing.T) {
 // packages/node/test/behaviors/level-control/LevelControlScenesTest.ts
 // "stops a transition away from the scene level when the scene is
 // recalled" and "leaves an off device off when a recalled scene holds the
-// current level" (at effbe2151, #5149): a recall at the current level
+// current level" (at 2fc8945be, #5149): a recall at the current level
 // goes through moveToLevelLogic, which ends the running transition with
 // RemainingTime 0, and switches nothing.
 func TestSceneRecallAtTheCurrentLevel(t *testing.T) {

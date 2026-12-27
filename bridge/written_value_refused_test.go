@@ -46,7 +46,7 @@ func attrPath(cluster datatype.ClusterID, attr datatype.AttributeID) im.Concrete
 	return im.ConcreteAttributePath{Endpoint: 1, Cluster: cluster, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 }
 
-// TestContainerWrittenToAScalarIsRefused (R2-P6-wire-0442): a structure or
+// TestContainerWrittenToAScalarIsRefused: a structure or
 // list written to a scalar attribute is not a null: it decodes to a value
 // the definition refuses, for a nullable attribute as for another.
 func TestContainerWrittenToAScalarIsRefused(t *testing.T) {

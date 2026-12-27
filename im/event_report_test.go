@@ -301,7 +301,7 @@ func TestEventReport_Marshal_DataIB(t *testing.T) {
 
 // TestEventReport_Marshal_DataIB_MatterJsParity locks the wire-byte
 // layout of EventDataIB against matter.js's TlvEventData
-// (packages/types/src/protocol/types/TlvEventData.ts:17-27 at effbe2151;
+// (packages/types/src/protocol/types/TlvEventData.ts:17-27 at 2fc8945be;
 // Matter Core Spec §10.6.9):
 //
 //	tag 0  Path                       (List)
@@ -501,7 +501,7 @@ func TestEventReport_Marshal_DataIB_NullPayload_OmitsData(t *testing.T) {
 // ---- EventReport.marshal: IsUrgent stripped from EventDataIB path ----
 
 // TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath mirrors matter.js
-// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at effbe2151
+// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at 2fc8945be
 // (#3988, Matter §8.9.3.4): an EventDataIB path must not carry
 // tagEventPathIsUrgent (context tag 4) even when Path.IsUrgent=true on the
 // EventReport. IsUrgent is a SubscribeRequest path qualifier; it is deleted
@@ -567,7 +567,7 @@ func TestEventReport_Marshal_DataIB_IsUrgentNotInDataPath(t *testing.T) {
 			break
 		}
 		if inner.Tag.Kind == tlv.TagKindContext && inner.Tag.Number == uint32(tagEventPathIsUrgent) {
-			t.Errorf("EventDataIB path carries tagEventPathIsUrgent (tag 4); must be stripped per matter.js AttributeDataEncoder.ts:137 at effbe2151")
+			t.Errorf("EventDataIB path carries tagEventPathIsUrgent (tag 4); must be stripped per matter.js AttributeDataEncoder.ts:137 at 2fc8945be")
 		}
 	}
 }
@@ -664,7 +664,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 // TestBuildEventReports_EmptyPaths verifies that an empty path slice
 // produces nil output. matter.js answers a request with neither attribute
 // nor event paths before it reads anything
-// (packages/node/src/node/server/InteractionServer.ts:357-364 at effbe2151,
+// (packages/node/src/node/server/InteractionServer.ts:357-364 at 2fc8945be,
 // `eventRequests === undefined`).
 func TestBuildEventReports_EmptyPaths(t *testing.T) {
 	t.Parallel()

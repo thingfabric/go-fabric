@@ -252,7 +252,8 @@ with its value, in the same transaction, when the value is deleted.
 
 | Key | Written by | Holds |
 | --- | --- | --- |
-| `basic_information.node_label`, `basic_information.location` | the facade | the root's NodeLabel and Location as a controller wrote them, the NodeLabel also as `Node.SetNodeLabel` set it; both in one write |
+| `basic_information.node_label`, `basic_information.location` | the facade | the root's NodeLabel and Location as a controller wrote them, the NodeLabel also as `Node.SetNodeLabel` set it, the Location also as a commissioner's SetRegulatoryConfig set it; both in one write. The Location returns to `XX` once the last fabric is gone and the node idle, or at the next start when the node stopped before that |
+| `basic_information.location_commissioned` | the facade | present from a completed commissioning until the Location was returned after the last fabric; a start without a fabric that finds it returns the Location |
 | `basic_information.configuration_version` | the facade | the root's ConfigurationVersion |
 | `basic_information.unique_id` | the facade | UniqueID, derived on the first boot and pinned |
 | `commissioning.rotating_device_id.unique_id` | the facade | with `Commissioning.RotatingDeviceID`: the Rotating Device Identifier's unique id, 16 random bytes in hex, drawn at the first advertised window, sealed under `store.NewSealed`; its lifetime counter is the `matter_metadata` counter `rotating_device_id_lifetime_counter` |
@@ -356,7 +357,7 @@ build while the key is not in a table of this page.
 | group keys, group table, Groupcast properties | the event log's events (their numbers continue past the stored ceiling) |
 | endpoint numbers, labels, ConfigurationVersions, scene tables, bindings, the nonvolatile attributes the module holds (`nonvolatile.` keys) | an open commissioning window (an uncommissioned node opens its own again at `Start`) |
 | CASE resumption records | the diagnostic event ring behind DiagnosticLogs |
-| the subscriptions of active CASE sessions, re-established under their old ids (not on an ICD node, whose controllers re-subscribe on a Check-In) | |
+| the subscriptions the node held when it stopped, on CASE sessions, re-established under their old ids (not on an ICD node, whose controllers re-subscribe on a Check-In) | |
 | UniqueID, RebootCount, operational time, OTA default providers | |
 | an ICD node's Check-In registrations and ICDCounter | |
 
@@ -376,6 +377,7 @@ and `sqlstore.Apply`:
 | `matter_settings` `controller.ca` | the CA: root certificate, root key, certificate counter (JSON, matter.js field names) |
 | `matter_settings` `controller.ca.fabric` | our fabric: fabric id, root node id, IPK, index, label, our key and NOC |
 | `matter_settings` `controller.dcl.trust` | the DCL trust store (reference controller, with `--dcl`) |
+| not in the database: `controller/dcl.CertificateOptions.CRLStore` | the revocation lists in use per issuer, and the day each issuer was last asked about; the reference controller keeps them in the directory `<db>.crls/` (`dcl.DirectoryCRLStore`) |
 | `matter_settings` `controller.ota.consents` | the OTA update manager's consents, with `Config.OTA`: peer, target, transfer options, the time a failed update failed (JSON; no key while there is none) |
 | `matter_settings` `controller.ota.available` | the updates the OTA update manager's checks found, with `Config.OTA`: peer, the update's details, the node's version it was found against, when, whether the finding check asked the ledgers only, the last failed check of its product (JSON; no key while there is none) |
 | `matter_settings` `controller.diagreport.index` | the heads of the kept diagnostic reports, newest first, the newest 20 per kind ([Diagnostic reports](diagnostic-reports.md); JSON) |

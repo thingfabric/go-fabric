@@ -13,7 +13,7 @@ import (
 )
 
 // TestParityMatterJS_BridgedIdentityIsRefused pins matter.js
-// basic-information-validators.ts:32-40 at effbe2151 (validateBasicInfoAttributes,
+// basic-information-validators.ts:32-40 at 2fc8945be (validateBasicInfoAttributes,
 // which the bridged server runs): a vendorId that is set and 0 or above
 // 0xfff4, and a productId of 0, are an ImplementationError — refused, not
 // warned.

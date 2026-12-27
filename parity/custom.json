@@ -1,0 +1,183 @@
+{
+  "sources": [
+    {
+      "name": "matter.js",
+      "repository": "https://github.com/matter-js/matter.js",
+      "commit": "2fc8945be5066dea9957abb4d86a361b947fb400",
+      "licence": "Apache-2.0"
+    }
+  ],
+  "clusters": [
+    {
+      "id": 4294048773,
+      "name": "UnitTesting",
+      "revision": 1,
+      "featureMap": 0,
+      "attributes": [
+        {
+          "id": 23,
+          "name": "floatSingle",
+          "type": "single",
+          "access": "RW",
+          "effective": {
+            "type": "single",
+            "metatype": "float",
+            "primitive": "single",
+            "access": {
+              "rw": "RW"
+            }
+          }
+        },
+        {
+          "id": 25,
+          "name": "octetString",
+          "type": "octstr",
+          "access": "RW",
+          "effective": {
+            "type": "octstr",
+            "metatype": "bytes",
+            "primitive": "octstr",
+            "access": {
+              "rw": "RW"
+            }
+          }
+        },
+        {
+          "id": 37,
+          "name": "structAttr",
+          "type": "SimpleStruct",
+          "access": "RW",
+          "effective": {
+            "type": "SimpleStruct",
+            "metatype": "object",
+            "primitive": "struct",
+            "scope": "cluster",
+            "access": {
+              "rw": "RW"
+            }
+          }
+        },
+        {
+          "id": 42,
+          "name": "listLongOctetString",
+          "type": "list",
+          "access": "RW",
+          "effective": {
+            "type": "list",
+            "metatype": "array",
+            "primitive": "list",
+            "entry": {
+              "type": "octstr",
+              "metatype": "bytes",
+              "primitive": "octstr"
+            },
+            "access": {
+              "rw": "RW"
+            }
+          }
+        }
+      ],
+      "commands": [],
+      "events": [],
+      "features": [],
+      "datatypes": [
+        {
+          "name": "SimpleEnum",
+          "type": "enum8",
+          "metatype": "enum",
+          "primitive": "uint8",
+          "fields": [
+            {
+              "id": 0,
+              "name": "Unspecified"
+            },
+            {
+              "id": 1,
+              "name": "ValueA"
+            },
+            {
+              "id": 2,
+              "name": "ValueB"
+            },
+            {
+              "id": 3,
+              "name": "ValueC"
+            }
+          ],
+          "scope": "cluster"
+        },
+        {
+          "name": "SimpleStruct",
+          "type": "struct",
+          "metatype": "object",
+          "primitive": "struct",
+          "fields": [
+            {
+              "id": 0,
+              "name": "a",
+              "type": "uint8",
+              "metatype": "integer",
+              "primitive": "uint8"
+            },
+            {
+              "id": 1,
+              "name": "b",
+              "type": "bool",
+              "metatype": "boolean",
+              "primitive": "bool"
+            },
+            {
+              "id": 2,
+              "name": "c",
+              "type": "SimpleEnum",
+              "metatype": "enum",
+              "primitive": "uint8",
+              "scope": "cluster"
+            },
+            {
+              "id": 3,
+              "name": "d",
+              "type": "octstr",
+              "metatype": "bytes",
+              "primitive": "octstr"
+            },
+            {
+              "id": 4,
+              "name": "e",
+              "type": "string",
+              "metatype": "string",
+              "primitive": "string"
+            },
+            {
+              "id": 5,
+              "name": "f",
+              "type": "uint8",
+              "metatype": "integer",
+              "primitive": "uint8"
+            },
+            {
+              "id": 6,
+              "name": "g",
+              "type": "single",
+              "metatype": "float",
+              "primitive": "single"
+            },
+            {
+              "id": 7,
+              "name": "h",
+              "type": "double",
+              "metatype": "float",
+              "primitive": "double"
+            }
+          ],
+          "scope": "cluster"
+        }
+      ],
+      "source": {
+        "name": "matter.js",
+        "path": "support/chip-testing/src/cert/unit-testing-cluster.ts",
+        "lines": "24-107"
+      }
+    }
+  ]
+}

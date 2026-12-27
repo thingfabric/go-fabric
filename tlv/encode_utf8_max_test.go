@@ -11,7 +11,7 @@ import (
 // PutUTF8Bounded with maxBytes ≤ 0 imposes no bound: a
 // negative maximum from a host's BoundedString must not panic the encoder,
 // as a plain b[:maxBytes] would. matter.js refuses a negative maxLength at
-// schema construction (TlvString.ts:54 at effbe2151), never per encode.
+// schema construction (TlvString.ts:54 at 2fc8945be), never per encode.
 func TestPutUTF8Bounded_NonPositiveMaxIsUnbounded(t *testing.T) {
 	t.Parallel()
 	for _, maxBytes := range []int{-1, 0} {
@@ -34,7 +34,7 @@ func TestPutUTF8Bounded_NonPositiveMaxIsUnbounded(t *testing.T) {
 
 // A character string is never emitted ill-formed: each ill-formed byte
 // sequence becomes U+FFFD, as matter.js's TextEncoder-based
-// Bytes.fromString (Bytes.ts:125-131 at effbe2151) can produce nothing
+// Bytes.fromString (Bytes.ts:125-131 at 2fc8945be) can produce nothing
 // else; each maximal subpart becomes one U+FFFD, as the decoder reads
 // them. The bounded writer trims the sanitised string, so an input that
 // is ill-formed from its first byte trims to replacement characters, not

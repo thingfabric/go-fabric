@@ -18,7 +18,7 @@ import (
 // manager's socket: a TCP connection (a *transport/tcp.Conn satisfies it).
 // matter.js binds every session to a channel — the UDP socket's address or
 // a TcpChannel (packages/protocol/src/transport/tcp/TcpChannel.ts:43 at
-// effbe2151); here a session without one sends on the manager's [Conn].
+// 2fc8945be); here a session without one sends on the manager's [Conn].
 // The channel names its transport itself, as matter.js's MessageChannel
 // names its type (packages/protocol/src/protocol/MessageChannel.ts:74).
 type Channel interface {
@@ -48,7 +48,7 @@ type Channel interface {
 // ErrTransportClosed is the cause an exchange or session of a TCP
 // connection is closed with when the connection drops — matter.js
 // TransportClosedError("TCP connection dropped")
-// (packages/protocol/src/protocol/ExchangeManager.ts:724-740 at effbe2151).
+// (packages/protocol/src/protocol/ExchangeManager.ts:724-740 at 2fc8945be).
 var ErrTransportClosed = errors.New("exchange: TCP connection dropped")
 
 // ErrUnboundRoute is the error a session is refused with when its route
@@ -65,7 +65,7 @@ var ErrUnboundRoute = errors.New("exchange: route names no carrier of the manage
 // MRP when it is reliable and never moves to another address. A UDP
 // route to the same address is another route and never selects ch. When
 // ch closes, every session bound to it is closed with
-// [ErrTransportClosed] (ExchangeManager.ts:724-740 at effbe2151); when the
+// [ErrTransportClosed] (ExchangeManager.ts:724-740 at 2fc8945be); when the
 // last of them closes, so does ch (:748-755, :779-784). It is matter.js's
 // ServerAddress with type "tcp" a session's channel is opened for
 // (packages/protocol/src/peer/PeerSet.ts:274-304). Attaching ch again
@@ -145,7 +145,7 @@ func (m *Manager) stillBound(r route.Route, ch Channel) error {
 }
 
 // watchChannel evicts ch's sessions once it closes (ExchangeManager.ts:724-740
-// at effbe2151).
+// at 2fc8945be).
 func (m *Manager) watchChannel(ch Channel) {
 	<-ch.Closed()
 	m.mu.Lock()
@@ -223,7 +223,7 @@ func (s *Session) Transport() route.Transport { return s.Route().Transport() }
 // Channel is the connection a TCP session is bound to, nil for a session
 // over UDP or BLE — matter.js Session.channel's transportChannel
 // (packages/protocol/src/session/Session.ts:361, MessageChannel.ts:145 at
-// effbe2151). Closing it severs the connection under the session without
+// 2fc8945be). Closing it severs the connection under the session without
 // telling the peer anything, as matter.js's cert controller does to drop a
 // TCP session (support/chip-testing/src/cert/
 // InProcessControllerAdapter.ts:1873-1901, severTransportConnection); the
@@ -234,7 +234,7 @@ func (s *Session) Channel() Channel { return s.channel }
 // session sends: [MaxPayloadSize] over UDP, over TCP the largest message
 // the session sends ([Session.PeerMaxTCPMessageSize] under the channel's
 // own limit) less the Matter message overhead (MessageExchange.ts:478-482,
-// :189 at effbe2151).
+// :189 at 2fc8945be).
 func (s *Session) MaxPayloadSize() int {
 	if s.channel != nil {
 		return s.maxTCPMessageSize() - (26 + 12 + 16)
@@ -245,7 +245,7 @@ func (s *Session) MaxPayloadSize() int {
 // MaxUDPMessageSize is the largest Matter message a UDP datagram carries:
 // the IPv6 minimum MTU less the IP and UDP headers. Every node accepts it,
 // so a peer's TCP limit is never taken below it. Mirrors matter.js
-// packages/general/src/net/udp/UdpSocket.ts:12 at effbe2151
+// packages/general/src/net/udp/UdpSocket.ts:12 at 2fc8945be
 // (MAX_UDP_MESSAGE_SIZE = 1280 - 48).
 const MaxUDPMessageSize = 1280 - 48
 
@@ -254,7 +254,7 @@ const MaxUDPMessageSize = 1280 - 48
 // the peer announced, 64000 for none or 0, raised to [MaxUDPMessageSize]
 // when it is smaller: below the overhead of a message [Session.MaxPayloadSize]
 // would leave no payload. Mirrors matter.js Session.peerMaxTcpMessageSize
-// (packages/protocol/src/session/Session.ts:230-239 at effbe2151, matter.js
+// (packages/protocol/src/session/Session.ts:230-239 at 2fc8945be, matter.js
 // #4793; the fallback SessionParameters.ts:66-73, :187).
 func (s *Session) PeerMaxTCPMessageSize() int {
 	s.mu.Lock()
@@ -269,7 +269,7 @@ func (s *Session) PeerMaxTCPMessageSize() int {
 // maxTCPMessageSize is what the session sends at most in one message on its
 // TCP channel: the smaller of the channel's own limit and the peer's
 // ([Session.PeerMaxTCPMessageSize]), as in matter.js
-// (MessageChannel.ts:78-92 maxPayloadSize at effbe2151).
+// (MessageChannel.ts:78-92 maxPayloadSize at 2fc8945be).
 func (s *Session) maxTCPMessageSize() int {
 	return min(s.channel.MaxMessageSize(), s.PeerMaxTCPMessageSize())
 }
@@ -278,7 +278,7 @@ func (s *Session) maxTCPMessageSize() int {
 // sending it: the peer would close the connection, which ends every
 // exchange on it. A session without a channel is not checked here.
 // Mirrors matter.js MessageChannel.send (MessageChannel.ts:104-112 at
-// effbe2151).
+// 2fc8945be).
 func (s *Session) checkSize(datagram []byte) error {
 	if s.channel == nil {
 		return nil

@@ -8,7 +8,7 @@ import "testing"
 // TestDecodeUTF8_ReplacesIllFormedLikeTextDecoder pins the matter.js read
 // of an ill-formed UTF-8 string element: DataReader.readUtf8String uses a
 // non-fatal TextDecoder (packages/general/src/util/DataReader.ts:66-69 at
-// effbe2151), which replaces each maximal subpart with one U+FFFD.
+// 2fc8945be), which replaces each maximal subpart with one U+FFFD.
 func TestDecodeUTF8_ReplacesIllFormedLikeTextDecoder(t *testing.T) {
 	cases := []struct {
 		name string
@@ -56,7 +56,7 @@ func TestDecoder_IllFormedUTF8StringElement(t *testing.T) {
 // TestBoundedWriters_SmallestFit pins the nullable-bounded writers to
 // matter.js's encoding: the nullable schema wraps a TlvNumber schema
 // whose length follows the value (packages/types/src/tlv/TlvNumber.ts:247-300
-// at effbe2151), so 1 goes out as a one-byte integer whatever the type.
+// at 2fc8945be), so 1 goes out as a one-byte integer whatever the type.
 func TestBoundedWriters_SmallestFit(t *testing.T) {
 	writes := map[string]func(*Encoder) error{
 		"Uint8":  func(e *Encoder) error { return e.PutUint8Bounded(AnonymousTag(), 1) },

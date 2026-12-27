@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/netip"
 	"strconv"
+	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/internal/ordered"
@@ -18,7 +19,7 @@ import (
 // addresses, and may be two nodes. matter.js identifies an address the same
 // way, by its text with the zone
 // (packages/general/src/net/ServerAddress.ts:98-103, :131-134 at
-// effbe2151). The zone names an interface, and the two sources of an
+// 2fc8945be). The zone names an interface, and the two sources of an
 // address have to name it alike: discovery takes the name of the interface
 // a record arrived on (in matter.js
 // packages/general/src/net/dns-sd/IpService.ts:392-404, the name from
@@ -121,6 +122,10 @@ type candidate struct {
 	// retention is set while the process keeps the address although
 	// discovery stopped advertising it (retainLocked).
 	retention *retention
+	// notBefore is the earliest start of an address whose deletion let the next
+	// one start (deleteAddressLocked), or that was the superseded fallback: when
+	// the wait it had begun would have ended. Zero for any other.
+	notBefore time.Time
 	// fallback is the address, with its host, while it is the one the process
 	// tries for want of a discovered one: at most one is.
 	fallback *discovery.Address
@@ -245,14 +250,20 @@ func (t *candidates) attemptedBeside(ap netip.AddrPort) bool {
 	return false
 }
 
-// queuedBeside reports whether another address than ap is queued.
-func (t *candidates) queuedBeside(ap netip.AddrPort) bool {
-	for v := range t.queue.Keys() {
-		if v.ap != ap {
-			return true
+// returnAt records that the address ap does not start again before at, and
+// forgets the times that are over, so that addresses that come and go leave
+// nothing behind.
+func (t *candidates) returnAt(ap netip.AddrPort, at, now time.Time) {
+	var over []netip.AddrPort
+	for known, k := range t.known.All() {
+		if !k.notBefore.IsZero() && !k.notBefore.After(now) {
+			over = append(over, known)
 		}
 	}
-	return false
+	for _, o := range over {
+		t.note(o, func(k *candidate) { k.notBefore = time.Time{} })
+	}
+	t.note(ap, func(k *candidate) { k.notBefore = at })
 }
 
 // unqueue takes the variants of the address ap off the queue and reports
@@ -266,12 +277,12 @@ func (t *candidates) unqueue(ap netip.AddrPort) bool {
 	return found
 }
 
-// next takes the best target off the queue, of equals the one queued first;
-// ok is false for an empty queue. compare is negative when its first target
-// goes first.
-func (t *candidates) next(compare func(a, b target) int) (best target, ok bool) {
+// next takes the best target off the queue that is not held, of equals the one
+// queued first; ok is false when there is none. compare is negative when its
+// first target goes first.
+func (t *candidates) next(held func(target) bool, compare func(a, b target) int) (best target, ok bool) {
 	for v, a := range t.queue.All() {
-		if x := (target{addr: a, tcp: v.tcp}); !ok || compare(x, best) < 0 {
+		if x := (target{addr: a, tcp: v.tcp}); !held(x) && (!ok || compare(x, best) < 0) {
 			best, ok = x, true
 		}
 	}

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/binding/BindingIntegrationTest.ts
-// (the lines here are those of effbe2151): the group kind of "Binding integration" and the describe
+// (the lines here are those of 2fc8945be): the group kind of "Binding integration" and the describe
 // "Binding integration, group sends". The client kind written by an
 // administrator is node:TestLiveBinding. Of the self-binding
 // binding:TestDormantThenWoken holds its resolution to this node's server; the

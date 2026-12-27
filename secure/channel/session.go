@@ -142,7 +142,7 @@ func New(cfg Config) (*Session, error) {
 		// session re-establishes before the counter rolls over. The
 		// window starts anchored at counter 0, so the counters below the
 		// peer's first one stay acceptable within the 32-window. Mirrors
-		// matter.js packages/protocol/src/session/NodeSession.ts:133
+		// matter.js packages/protocol/src/session/NodeSession.ts:140
 		// `messageReceptionState: new MessageReceptionStateEncryptedWithoutRollover(0)`
 		// and connectedhomeip src/protocols/secure_channel/PairingSession.cpp:50.
 		in: mrp.NewWindowNoRolloverAt(0),
@@ -157,13 +157,13 @@ func New(cfg Config) (*Session, error) {
 // packages/protocol/src/protocol/MessageCounter.ts:13
 // `const ROLLOVER_INFO_DIFFERENCE = 100_000;`, the margin NodeSession's
 // counter calls #scheduleRolloverClose at (MessageCounter.ts:71-76,
-// NodeSession.ts:132, both at effbe2151).
+// NodeSession.ts:139, both at 2fc8945be).
 const rolloverInfoDifference = 100_000
 
 // RolloverDue reports, once, that the session's outbound counter has
 // come within 100 000 messages of 0xFFFFFFFF (or is used up): the caller
 // then ends the session gracefully while its keys still seal, as matter.js
-// does (packages/protocol/src/session/NodeSession.ts:469-483 at effbe2151,
+// does (packages/protocol/src/session/NodeSession.ts:476-490 at 2fc8945be,
 // #scheduleRolloverClose → initiateClose with closeSubscriptions). Every
 // later call returns false. A session that is not closed keeps sending
 // until [Encrypt] refuses with [mrp.ErrCounterExhausted].
@@ -204,7 +204,7 @@ func (s *Session) Encrypt(header *message.Header, plaintext []byte) (sealed []by
 	// reuses an AES-CCM nonce under the live key (Matter §4.6.6). An
 	// exhausted counter makes the session permanently unusable; the
 	// peer re-establishes via CASE/PASE. matter.js closes the session
-	// before rollover (NodeSession.ts:469-483 at effbe2151); [Session.RolloverDue]
+	// before rollover (NodeSession.ts:476-490 at 2fc8945be); [Session.RolloverDue]
 	// tells the caller when.
 	counter, err := s.out.NextNoRollover()
 	if err != nil {
@@ -214,7 +214,7 @@ func (s *Session) Encrypt(header *message.Header, plaintext []byte) (sealed []by
 	// Secure unicast omits the Source Node ID on the wire (S flag = 0):
 	// the peer derives the nonce node id from the resolved session
 	// context, not from the header. Mirrors matter.js NodeSession.ts
-	// encode (packages/protocol/src/session/NodeSession.ts:308-321 at effbe2151),
+	// encode (packages/protocol/src/session/NodeSession.ts:315-328 at 2fc8945be),
 	// which stamps only the peer session id and builds the nonce from
 	// the local fabric node id. The nonce below binds to
 	// s.localNodeID so the peer's session-derived node id matches.
@@ -262,13 +262,13 @@ func (s *Session) Decrypt(header *message.Header, ciphertext []byte) (plain []by
 	// the Source Node ID on the wire, and a frame that does carry one
 	// still has to authenticate under the session's own identity, or
 	// the nonce becomes partly sender-chosen. Mirrors matter.js
-	// NodeSession.ts:293 (generateNonce with this.#peerNodeId) and chip
+	// NodeSession.ts:300 (generateNonce with this.#peerNodeId) and chip
 	// CryptoContext::BuildNonce fed from session->GetPeerNodeId().
 	nonce := buildNonce(header.NonceSecurityFlags(), header.MessageCounter, s.peerNodeID)
 	// Authenticate the exact raw received header bytes, not a re-encoded
 	// copy — a reserved wire bit that does not round-trip through Marshal
 	// must not change the AAD. Mirrors matter.js authenticating the raw
-	// received header (ExchangeManager.ts:295-296 at effbe2151). Falls back to Marshal
+	// received header (ExchangeManager.ts:295-296 at 2fc8945be). Falls back to Marshal
 	// for in-memory headers (Raw nil).
 	aad := header.AAD()
 	decCipher := s.decCipher.Load()
@@ -328,8 +328,8 @@ func (s *Session) PeerCATs() []uint32 {
 // once the ciphers are dropped the report can no longer be sealed.
 // The operational manager owns that ordering via its graceful-close
 // notifier; the split mirrors matter.js, where initiateClose
-// (session/Session.ts:304 at effbe2151) leads to gracefulClose, emitted
-// in session/NodeSession.ts:490-492 (skipped for a peer-lost session)
+// (session/Session.ts:304 at 2fc8945be) leads to gracefulClose, emitted
+// in session/NodeSession.ts:497-499 (skipped for a peer-lost session)
 // while the keys are live, and the exchange layer, subscribed at
 // protocol/ExchangeManager.ts:767, ships the report (#sendCloseSession,
 // :790-800) before the session state is dropped.

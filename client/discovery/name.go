@@ -24,7 +24,7 @@ import (
 
 // DefaultTTLGraceFactor keeps a record past its TTL for a while: a refresh
 // that comes a little late finds the record still there. Mirrors matter.js
-// effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:25
+// 2fc8945be packages/general/src/net/dns-sd/DnssdName.ts:25
 // DEFAULT_TTL_GRACE_FACTOR.
 const DefaultTTLGraceFactor = 1.05
 
@@ -90,7 +90,7 @@ func (r *Record) dnsRecord() mdns.DNSRecord {
 func (r *Record) ipString() string { return r.IP.String() }
 
 // isUnique reports whether records of type t form a unique set that a
-// cache-flush record replaces. Mirrors matter.js effbe2151
+// cache-flush record replaces. Mirrors matter.js 2fc8945be
 // packages/general/src/codec/DnsCodec.ts:198-207 (SRV, TXT, A, AAAA).
 func isUnique(t mdns.DNSType) bool {
 	switch t {
@@ -105,7 +105,7 @@ func isUnique(t mdns.DNSType) bool {
 // recordKey is the identity of a record within its name: A, AAAA and PTR
 // by type and value, SRV by type and target:port, TXT by type and its
 // entries (hex, sorted). A record of another type has no key and is not
-// cached. Mirrors matter.js effbe2151
+// cached. Mirrors matter.js 2fc8945be
 // packages/general/src/net/dns-sd/DnssdName.ts:348-373 (keyOf).
 func recordKey(r *Record) string {
 	t := strconv.Itoa(int(r.Type))
@@ -132,7 +132,7 @@ func recordKey(r *Record) string {
 
 // isAvailableService is false for an SRV record nobody can connect to, by its
 // target, "" or "." (RFC 2782), or by its port, 0 (RFC 6763 §8). Mirrors
-// matter.js effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:340-346;
+// matter.js 2fc8945be packages/general/src/net/dns-sd/DnssdName.ts:340-346;
 // the port is 16-bit on the wire, so its "> 65535" arm cannot occur here.
 func isAvailableService(srv mdns.DNSSRV) bool {
 	if srv.Target == "" || srv.Target == "." {
@@ -177,7 +177,7 @@ func (p Parameters) Raw(key string) ([]byte, bool) {
 
 // signature is the canonical form matter.js compares parameter sets by:
 // the sorted keys with their hex values, NUL-separated. Mirrors matter.js
-// effbe2151 packages/general/src/net/dns-sd/IpService.ts:381-386.
+// 2fc8945be packages/general/src/net/dns-sd/IpService.ts:381-386.
 func (p Parameters) signature() string {
 	keys := make([]string, 0, len(p))
 	for k := range p {
@@ -336,7 +336,7 @@ func (n *Name) follow(fn func(Changes), resolves bool) *nameHold {
 }
 
 // release ends the hold, once, and deletes the name if nothing keeps it.
-// Mirrors matter.js effbe2151 DnssdName.ts:58-61.
+// Mirrors matter.js 2fc8945be DnssdName.ts:58-61.
 func (h *nameHold) release() {
 	if h.released {
 		return
@@ -359,7 +359,7 @@ func (h *nameHold) release() {
 // at the first "=", a key without "=" having an empty value, and the first
 // occurrence of a key winning whatever its case. Mirrors matter.js
 // packages/general/src/net/dns-sd/DnssdName.ts:76-107 (the entries) and
-// DnssdParameters.ts:27-34 (first wins, the key folded) at effbe2151.
+// DnssdParameters.ts:27-34 (first wins, the key folded) at 2fc8945be.
 func (n *Name) parameters() Parameters {
 	if n.params != nil {
 		return n.params
@@ -404,7 +404,7 @@ func (n *Name) parameters() Parameters {
 }
 
 // installRecord caches rec and reports whether it was kept. Mirrors
-// matter.js effbe2151 packages/general/src/net/dns-sd/DnssdName.ts:114-178.
+// matter.js 2fc8945be packages/general/src/net/dns-sd/DnssdName.ts:114-178.
 func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool {
 	key := recordKey(rec)
 	if key == "" {
@@ -505,7 +505,7 @@ func (n *Name) installedFor(rec *Record) (string, *Record) {
 }
 
 // expireRecord leaves a record the eviction delay to live, or less where less
-// was left. Mirrors matter.js effbe2151 DnssdName.ts:198-205.
+// was left. Mirrors matter.js 2fc8945be DnssdName.ts:198-205.
 func (n *Name) expireRecord(rec *Record) {
 	key, installed := n.installedFor(rec)
 	if installed == nil {
@@ -516,7 +516,7 @@ func (n *Name) expireRecord(rec *Record) {
 
 // expireOthersSupersededBy retires the records of rec's type that arrived
 // before the eviction-delay window rec's set arrived in. Mirrors matter.js
-// effbe2151 DnssdName.ts:212-219.
+// 2fc8945be DnssdName.ts:212-219.
 func (n *Name) expireOthersSupersededBy(rec *Record, at time.Time, exceptKey string) {
 	before := at.Add(-n.names.evictionDelay)
 	for _, key := range n.records.snapshotKeys() {
@@ -527,7 +527,7 @@ func (n *Name) expireOthersSupersededBy(rec *Record, at time.Time, exceptKey str
 	}
 }
 
-// retire. Mirrors matter.js effbe2151 DnssdName.ts:221-232.
+// retire. Mirrors matter.js 2fc8945be DnssdName.ts:221-232.
 func (n *Name) retire(key string, current *Record) {
 	delay := n.names.evictionDelay
 	expiresAt := n.names.clock.Now().Add(delay)
@@ -542,7 +542,7 @@ func (n *Name) retire(key string, current *Record) {
 	n.records.set(key, &expiring)
 }
 
-// deleteRecord. Mirrors matter.js effbe2151 DnssdName.ts:234-262.
+// deleteRecord. Mirrors matter.js 2fc8945be DnssdName.ts:234-262.
 func (n *Name) deleteRecord(rec *Record) {
 	key, installed := n.installedFor(rec)
 	if installed == nil {
@@ -566,7 +566,7 @@ func (n *Name) deleteRecord(rec *Record) {
 // deleteIfUnused schedules the name's removal once it has neither records
 // nor observers, checked again at the end of the turn's changes: a name
 // that a later record or observer of the turn needs stays. matter.js
-// (packages/general/src/net/dns-sd/DnssdName.ts:264-291 at effbe2151) means
+// (packages/general/src/net/dns-sd/DnssdName.ts:264-291 at 2fc8945be) means
 // to assess it after a batch too, but its deletion runs at once
 // (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) deleteIfUnused() bool {
@@ -590,7 +590,7 @@ func (n *Name) deleteStillUnused() {
 
 // notify records a change; the name's observers hear all of the turn's
 // changes in one notification, the last one per record. matter.js
-// (packages/general/src/net/dns-sd/DnssdName.ts:294-327 at effbe2151) tells
+// (packages/general/src/net/dns-sd/DnssdName.ts:294-327 at 2fc8945be) tells
 // the first change of a tick at once and alone and coalesces the later ones
 // (notes/parity/by_design.md BD-Matter-DnssdNameTurn).
 func (n *Name) notify(deleted bool, key string, rec *Record) {

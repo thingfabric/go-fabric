@@ -13,7 +13,7 @@ import (
 )
 
 // TestKnownAnswersParityMatterJS mirrors
-// packages/general/test/net/dns-sd/DnssdNamesTest.ts:1577-1637 at effbe2151
+// packages/general/test/net/dns-sd/DnssdNamesTest.ts:1577-1637 at 2fc8945be
 // (describe "known answers"): which records a query names as known, by their
 // age, and with which TTL.
 func TestKnownAnswersParityMatterJS(t *testing.T) {

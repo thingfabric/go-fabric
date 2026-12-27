@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2023 Project CHIP Authors, Apache-2.0.
 
 // Withdraw and Close of an [mdns.Advertiser], beside matter.js's
-// packages/protocol/src/mdns/MdnsServer.ts at effbe2151: the withdrawal of a
+// packages/protocol/src/mdns/MdnsServer.ts at 2fc8945be: the withdrawal of a
 // service takes it out of the registrations and has every interface say goodbye
 // to it (#withdraw, MdnsServer.ts:172-185); its end stops the answers and closes
 // the interfaces, without a goodbye for what is still registered (#close,
@@ -46,7 +46,7 @@ func TestParityMatterJS_Goodbye_WithdrawRemovesFromActive(t *testing.T) {
 	adv := mdns.NewNoop()
 
 	svc := buildGoodbyeTestService(t)
-	if err := adv.Publish(ctx, svc); err != nil {
+	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish: %v", err)
 	}
 
@@ -114,10 +114,10 @@ func TestParityMatterJS_Goodbye_CloseDoesNotError(t *testing.T) {
 		SessionIdleInterval:   5000,
 		SessionActiveInterval: 300,
 	})
-	if err := adv.Publish(ctx, svc1); err != nil {
+	if err := adv.Publish(ctx, svc1, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish svc1: %v", err)
 	}
-	if err := adv.Publish(ctx, svc2); err != nil {
+	if err := adv.Publish(ctx, svc2, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish svc2: %v", err)
 	}
 
@@ -171,10 +171,10 @@ func TestParityMatterJS_Goodbye_WithdrawOperationalLeavesCommissionable(t *testi
 		Addresses:         []net.IP{net.ParseIP("192.0.2.1")},
 	})
 
-	if err := adv.Publish(ctx, opSvc); err != nil {
+	if err := adv.Publish(ctx, opSvc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish operational: %v", err)
 	}
-	if err := adv.Publish(ctx, commSvc); err != nil {
+	if err := adv.Publish(ctx, commSvc, mdns.EventStartup); err != nil {
 		t.Fatalf("Publish commissionable: %v", err)
 	}
 	if len(adv.Active()) != 2 {

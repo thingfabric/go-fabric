@@ -33,7 +33,7 @@ import (
 
 // This file is the requestor's query, download and apply flow, a port of
 // matter.js packages/node/src/behaviors/ota-software-update-requestor/
-// OtaSoftwareUpdateRequestorServer.ts:494-1329 at effbe2151.
+// OtaSoftwareUpdateRequestorServer.ts:494-1329 at 2fc8945be.
 
 // queryTimer is the update query timer (internal.updateQueryTimer, OtaSoftwareUpdateRequestorServer.ts:1451).
 // A timer that fired stays set, no longer running, as matter.js's Timer
@@ -153,7 +153,7 @@ func (r *OTASoftwareUpdateRequestor) performUpdateQuery(ctx context.Context) {
 // ends — a panic included, which would otherwise leave the flag set and
 // every later timer skipping. Mirrors `try { await this.#queryForUpdate() }
 // finally { this.internal.queryRunning = false }`
-// (OtaSoftwareUpdateRequestorServer.ts:585-590 at effbe2151). It returns
+// (OtaSoftwareUpdateRequestorServer.ts:585-590 at 2fc8945be). It returns
 // the update the query prepared, if any.
 func (r *OTASoftwareUpdateRequestor) runUpdateQuery(ctx context.Context) (pending *pendingApply) {
 	defer func() {
@@ -195,7 +195,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 	}
 
 	// matter.js applies a valid file already downloaded without asking a
-	// provider (OtaSoftwareUpdateRequestorServer.ts:600-618 at effbe2151); this requestor never applies an
+	// provider (OtaSoftwareUpdateRequestorServer.ts:600-618 at 2fc8945be); this requestor never applies an
 	// image without the provider's Proceed (BD-Matter-OTARequestor-
 	// NoApplyWithoutProceed): a file left over is dropped and the update
 	// asked for again.
@@ -221,7 +221,7 @@ func (r *OTASoftwareUpdateRequestor) queryForUpdate(ctx context.Context) {
 		outcome, err = r.queryOtaProvider(ctx, sess, *provider)
 	}
 	if err != nil {
-		// OtaSoftwareUpdateRequestorServer.ts:641-646 at effbe2151: handled as no update available, but
+		// OtaSoftwareUpdateRequestorServer.ts:641-646 at 2fc8945be: handled as no update available, but
 		// reported for what it is — matter.js returns to Idle with reason
 		// Success (OtaSoftwareUpdateRequestorServer.ts:648-650), this requestor with Failure
 		// (BD-Spec-OTARequestor-QueryFailureReason).
@@ -412,7 +412,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 	}
 	r.signal(applied)
 	if err != nil {
-		// matter.js keeps the file (OtaSoftwareUpdateRequestorServer.ts:795-798 at effbe2151) and applies it at
+		// matter.js keeps the file (OtaSoftwareUpdateRequestorServer.ts:795-798 at 2fc8945be) and applies it at
 		// the next query; this requestor drops it, so the next query asks
 		// and downloads again (BD-Matter-OTARequestor-NoApplyWithoutProceed).
 		r.logger.InfoContext(ctx, "matter.ota.apply_request_failed", slog.Any("err", err))
@@ -554,7 +554,7 @@ func (r *OTASoftwareUpdateRequestor) requestUserConsent(ctx context.Context, ver
 	return ok, err
 }
 
-// otaDownloadError is OtaDownloadError (OtaSoftwareUpdateRequestorServer.ts:99-109 at effbe2151): a platform
+// otaDownloadError is OtaDownloadError (OtaSoftwareUpdateRequestorServer.ts:99-109 at 2fc8945be): a platform
 // code — nil when the failure has none, which the DownloadError event
 // reports as null — and how far the download came.
 type otaDownloadError struct {
@@ -580,7 +580,7 @@ func (e *otaDownloadError) Unwrap() error { return e.cause }
 func otaCode(v int64) *int64 { return &v }
 
 // handleDownload mirrors matter.js #handleDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1116-1159 at effbe2151): a bdx:// or
+// (OtaSoftwareUpdateRequestorServer.ts:1116-1159 at 2fc8945be): a bdx:// or
 // https:// URI whose protocol the requestor announces moves to
 // Downloading and is fetched, any other URI — http:// among them — is
 // refused (:1150); the file is then validated against the offered version
@@ -675,13 +675,13 @@ func (t *otaIdleTimer) halt() {
 }
 
 // handleHTTPSDownload mirrors matter.js #handleHttpsDownload
-// (OtaSoftwareUpdateRequestorServer.ts:1032-1106 at effbe2151): a GET of the
+// (OtaSoftwareUpdateRequestorServer.ts:1032-1106 at 2fc8945be): a GET of the
 // URI; a status outside 2xx is an OtaDownloadError carrying it
 // (:1034-1036); the body streams into the download location with progress
 // from Content-Length (:1037-1092); a failure while streaming is an
 // OtaDownloadError with the status and the bytes received (:1093-1105).
 // The GET runs on the [OTAHTTPClient]. As matter.js (:1043-1050,
-// :1069-1076 at effbe2151), a Content-Length above MaxDownloadSize ends the
+// :1069-1076 at 2fc8945be), a Content-Length above MaxDownloadSize ends the
 // download before the body is read, and a body that passes it ends the
 // download at the read that would pass it, which is not written; both are
 // an otaDownloadError without a code. Beyond fetch, the download ends when
@@ -731,12 +731,12 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 	}
 	limit := uint64(r.cfg.MaxDownloadSize) //nolint:gosec // positive, defaulted in the constructor
 	if total != nil && *total > limit {
-		// OtaSoftwareUpdateRequestorServer.ts:1043-1050 at effbe2151: refused before the body is read and
+		// OtaSoftwareUpdateRequestorServer.ts:1043-1050 at 2fc8945be: refused before the body is read and
 		// before the progress is set; no file is made.
 		return &otaDownloadError{msg: fmt.Sprintf("HTTP download of %dbytes exceeds maxDownloadSize of %dbytes", *total, limit), cause: errOtaHTTPSTooLarge}
 	}
 	zero := uint8(0)
-	r.setProgress(ctx, &zero) // OtaSoftwareUpdateRequestorServer.ts:1052 at effbe2151
+	r.setProgress(ctx, &zero) // OtaSoftwareUpdateRequestorServer.ts:1052 at 2fc8945be
 	w := &otaHTTPSWriter{
 		sink: bdx.NewFileSink(r.downloadPath()), limit: limit,
 		total: total, progress: func(n uint64, total *uint64) { r.updateProgress(ctx, n, total) }, idle: idle,
@@ -761,7 +761,7 @@ func (r *OTASoftwareUpdateRequestor) handleHTTPSDownload(ctx context.Context, ur
 // otaHTTPSWriter writes an HTTPS download into its sink, counting the bytes
 // for #updateProgress and re-arming the idle timer; a read that would pass
 // the size cap is refused whole, none of it written (OtaSoftwareUpdateRequestorServer.ts:1069-1076 at
-// effbe2151).
+// 2fc8945be).
 type otaHTTPSWriter struct {
 	sink     *bdx.FileSink
 	n, limit uint64
@@ -781,7 +781,7 @@ func (w *otaHTTPSWriter) Write(p []byte) (int, error) {
 	return n, err
 }
 
-// handleBdxDownload mirrors #handleBdxDownload (OtaSoftwareUpdateRequestorServer.ts:968-1029 at effbe2151):
+// handleBdxDownload mirrors #handleBdxDownload (OtaSoftwareUpdateRequestorServer.ts:968-1029 at 2fc8945be):
 // up to three attempts of a receiver-driven transfer into the download
 // location, in 8192-byte blocks over TCP and 1024-byte blocks otherwise
 // ([bdxMaxBlockSize]), bounded by MaxDownloadSize (OtaSoftwareUpdateRequestorServer.ts:982-991). An image
@@ -1056,7 +1056,7 @@ func (r *OTASoftwareUpdateRequestor) emitDownloadErrorEvent(ctx context.Context,
 }
 
 // otaNullableCode is a platform code as the event carries it: null for
-// none (`platformCode ?? null`, OtaSoftwareUpdateRequestorServer.ts:1266-1276 at effbe2151).
+// none (`platformCode ?? null`, OtaSoftwareUpdateRequestorServer.ts:1266-1276 at 2fc8945be).
 func otaNullableCode(c *int64) spec.Nullable[int64] {
 	if c == nil {
 		return spec.Nullable[int64]{Null: true}
@@ -1132,7 +1132,7 @@ func (r *OTASoftwareUpdateRequestor) dropDownloadedImage(ctx context.Context, ms
 // provider's fabric was dropped meanwhile or the record could not be stored: without
 // it nobody would learn after the restart whether the update runs. matter.js records
 // and changes the state in the query's transaction, which a refused store rolls back
-// with the apply (OtaSoftwareUpdateRequestorServer.ts:1284-1315 at effbe2151).
+// with the apply (OtaSoftwareUpdateRequestorServer.ts:1284-1315 at 2fc8945be).
 func (r *OTASoftwareUpdateRequestor) prepareApplyUpdate(ctx context.Context, version uint32, file string, loc *otadef.ProviderLocation, token []byte) bool {
 	r.mu.Lock()
 	if r.queryFabricGone && loc != nil && loc.FabricIndex == r.queryFabric {

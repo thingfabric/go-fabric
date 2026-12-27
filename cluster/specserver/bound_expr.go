@@ -62,7 +62,7 @@ func boundOf[T any](i *Elements, b *spec.Bound, peers Siblings, m arithmetic[T])
 
 // compute is the number of the expression e, by the rules matter.js
 // evaluates one with (packages/model/src/aspects/Constraint.ts:969-1096 at
-// effbe2151): an operator needs both its operands, maxOf and minOf pass over
+// 2fc8945be): an operator needs both its operands, maxOf and minOf pass over
 // an argument without a number (Constraint.ts:14-36).
 func compute[T any](i *Elements, e *spec.BoundExpr, peers Siblings, m arithmetic[T]) (T, bool) {
 	var out T
@@ -110,7 +110,7 @@ func siblingNumber[T any](i *Elements, ref string, peers Siblings, m arithmetic[
 
 // applyFloat is l op r. matter.js's parser puts a unary minus into the base
 // of a power, so a negative base is read as the negated power of its
-// magnitude (Constraint.ts:1038-1061 at effbe2151).
+// magnitude (Constraint.ts:1038-1061 at 2fc8945be).
 func applyFloat(op spec.BoundOp, l, r float64) (float64, bool) {
 	switch op {
 	case spec.BoundAdd:
@@ -139,7 +139,7 @@ const maxExactExponent = 256
 // applyExact is l op r exactly; a division by zero has no number. A power
 // is exact for an integer base and a whole exponent up to maxExactExponent,
 // where matter.js computes one above Number.MAX_SAFE_INTEGER as a BigInt
-// (Constraint.ts:1049-1058 at effbe2151); any other goes through float64.
+// (Constraint.ts:1049-1058 at 2fc8945be); any other goes through float64.
 func applyExact(op spec.BoundOp, l, r *big.Rat) (*big.Rat, bool) {
 	switch op {
 	case spec.BoundAdd:

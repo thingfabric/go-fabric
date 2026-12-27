@@ -59,9 +59,9 @@ type teardownRule struct {
 // asked for the close or caused it with a command, where it does not answer,
 // and where it holds too many sessions: matter.js marks the peer lost in the
 // last two, and a session of a lost peer closes without a word
-// (packages/protocol/src/session/SessionManager.ts:806-808,
-// packages/protocol/src/session/NodeSession.ts:412-415, :450-453, :490-496 at
-// effbe2151).
+// (packages/protocol/src/session/SessionManager.ts:814-816,
+// packages/protocol/src/session/NodeSession.ts:419-422, :457-460, :497-503 at
+// 2fc8945be).
 //
 // The fabric is not announced again where it goes, where the advertiser stops
 // with the node, and where the peer has a newer session.

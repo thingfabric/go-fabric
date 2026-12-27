@@ -203,7 +203,7 @@ type Constraint struct {
 	In string
 	// CpMax bounds a string's codepoints beside its length ("max
 	// 128{32}"); 0 states none. matter.js Constraint.cpMax
-	// (packages/model/src/aspects/Constraint.ts:60 at effbe2151).
+	// (packages/model/src/aspects/Constraint.ts:60 at 2fc8945be).
 	CpMax int
 	// Entry constrains each entry of a list.
 	Entry *Constraint
@@ -272,7 +272,7 @@ type Field struct {
 	// its constraint, nor an enum to its values. matter.js relaxes a field
 	// by extending its server's schema (constraint "none",
 	// packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-75
-	// at effbe2151); empty for a field held to the model. On a list's
+	// at 2fc8945be); empty for a field held to the model. On a list's
 	// [Type.Entry] it relaxes each entry, the list's own constraint
 	// staying the model's. Written by script/clustergen from its
 	// relaxation table (relaxed.go).
@@ -472,18 +472,18 @@ type Command struct {
 
 // RequestCheck is a server's departure from the request check matter.js
 // applies before the server runs (requestTlv.validate,
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:474-488,
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:480-494,
 // and the model's validation, packages/node/src/node/integration/
-// ProtocolService.ts:664-698, at effbe2151). Written by script/clustergen
+// ProtocolService.ts:664-698, at 2fc8945be). Written by script/clustergen
 // from its relaxation table.
 type RequestCheck struct {
 	// Refusal is the status a request the definition refuses answers in
 	// place of the schema's own — every error of its request, the
 	// decoder's and the gate's; zero keeps the schema's. matter.js's
 	// Supervision onValidationError, which answers errors[0]
-	// (ProtocolService.ts:686-687 at effbe2151), and whose command skips the
+	// (ProtocolService.ts:686-687 at 2fc8945be), and whose command skips the
 	// request schema's own check (modelValidatedCommands,
-	// CommandInvokeResponse.ts:317, :359 at effbe2151).
+	// CommandInvokeResponse.ts:323, :365 at 2fc8945be).
 	Refusal contract.Status
 	// Ref is the reference line of the departure.
 	Ref string

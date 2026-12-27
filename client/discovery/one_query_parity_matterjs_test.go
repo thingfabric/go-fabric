@@ -16,7 +16,7 @@ import (
 // TestParityDiscovery_OneQueryPerResponse: all that one received packet
 // leads to is asked for in one query: what the records themselves leave
 // open and, behind it, the host a resolution needs once its service has
-// changed. The packets are what matter.js at effbe2151 sends for the three
+// changed. The packets are what matter.js at 2fc8945be sends for the three
 // record orders, as notes/parity/matter/dnssd-query-packets.ts prints them.
 // In matter.js the service's pause before it tells its change begins before
 // the solicitor's pause before it gathers
@@ -56,7 +56,7 @@ func TestParityDiscovery_OneQueryPerResponse(t *testing.T) {
 // TestParityDiscovery_RetriesDueTogether: the retries of two names whose
 // timers are due at one instant ask in one query. A search asks for the
 // service type and its own subtype from one call; without jitter their
-// timers stay together. matter.js at effbe2151 sends one packet for each
+// timers stay together. matter.js at 2fc8945be sends one packet for each
 // retry then, as notes/parity/matter/dnssd-query-packets.ts
 // prints ("retries", apartMs 0): Node runs the timers that are due in one
 // pass, and the solicitor gathers after a pause that begins with the first

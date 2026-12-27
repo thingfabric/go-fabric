@@ -6,7 +6,7 @@
 // Package lock contains the DoorLock cluster server (0x0101), with the
 // behaviour of matter.js DoorLockBaseServer (packages/node/src/behaviors/
 // door-lock/DoorLockServer.ts, LockAuth.ts and LockSchedule.ts at
-// effbe2151).
+// 2fc8945be).
 //
 // The cluster's identity is the generated definition (cluster/spec/
 // doorlock, ADR 0013): ids, revision, the enums, the attribute, command
@@ -314,7 +314,7 @@ type serverTimer struct {
 // It is entered (hostcall.Enter): the arming call's host values, none of its
 // request's module values. The timer's events name no source: matter.js emits the
 // auto relock and the expiry with fabricIndex and sourceNode null
-// (DoorLockServer.ts:984-1010, :1273-1284 at effbe2151), chip locks with kAuto
+// (DoorLockServer.ts:984-1010, :1273-1284 at 2fc8945be), chip locks with kAuto
 // and null defaults (door-lock-server/CodegenIntegration.cpp:4379-4389 at
 // 043d5633), and emitAuto / disableUserLocked pass nulls.
 func timerContext(ctx context.Context) context.Context {
@@ -799,7 +799,7 @@ func (s *DoorLockServer) SetLockState(ctx context.Context, state lockdef.LockSta
 // (#handleDoorStateChange, the doorState$Changed reactor :179). A state
 // equal to the stored one is no change: matter.js's $Changed does not
 // fire for it (packages/node/src/behavior/state/managed/Datasource.ts:1692-1697
-// at effbe2151, #noteIfChanged: an equal value notes no change), so
+// at 2fc8945be, #noteIfChanged: an equal value notes no change), so
 // nothing is emitted or counted.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
@@ -851,7 +851,7 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 		// The PINCode is authorized whatever the features, although its
 		// conformance is "[COTA & PIN]": matter.js passes request.pinCode
 		// to #actuate and #authorize identifies it without a feature test
-		// (DoorLockServer.ts:198-201, :1049-1080 at effbe2151).
+		// (DoorLockServer.ts:198-201, :1049-1080 at 2fc8945be).
 		s.op.Lock()
 		defer s.op.Unlock()
 		err = s.actuate(ctx, actuation, pinCode)
@@ -878,9 +878,9 @@ func (s *DoorLockServer) lockCommand(actuation Actuation) specserver.CommandHand
 // state is the hardware's — and the auto-relock follows the lock. The
 // command answers FAILURE, as matter.js answers a commit that fails after
 // the hardware moved: it moves the hardware inside the command
-// (DoorLockServer.ts:1033-1041 at effbe2151), saves at the transaction
-// commit after it (CommandInvokeResponse.ts:493) and answers a failed
-// commit FAILURE (:509-520) with the state rolled back
+// (DoorLockServer.ts:1033-1041 at 2fc8945be), saves at the transaction
+// commit after it (CommandInvokeResponse.ts:499) and answers a failed
+// commit FAILURE (:515-526) with the state rolled back
 // (Datasource.ts:1539-1550), where go-fabric keeps it.
 var errRecordsNotSaved = errors.New("lock: save records")
 
@@ -1271,7 +1271,7 @@ func (s *DoorLockServer) uint16Attr(attrID datatype.AttributeID) (uint16, bool) 
 
 // modeSupported reports whether SupportedOperatingModes supports mode: a
 // set bit marks it as not supported (§ 5.2.9.25). Mirrors matter.js
-// DoorLockServer.ts:1605-1608 at effbe2151 (isOperatingModeSupported).
+// DoorLockServer.ts:1605-1608 at 2fc8945be (isOperatingModeSupported).
 func modeSupported(supported lockdef.OperatingModesBitmap, mode lockdef.OperatingModeEnum) bool {
 	if mode > lockdef.OperatingModePassage {
 		return false

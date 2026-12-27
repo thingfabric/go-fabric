@@ -123,10 +123,10 @@
 //
 // # The Go-TH leg
 //
-// matter.js has 121 certification cases at effbe2151 in
+// matter.js has 121 certification cases at 2fc8945be in
 // support/chip-testing/test/cert/TC-*.test.ts, and in most of them its own
 // controller is the DUT and a device app the TH
-// (support/chip-testing/README.md:114-120): the controller halves of the
+// (support/chip-testing/README.md:143-149): the controller halves of the
 // CHIP test plans, which CHIP's harness has as manual cases and the
 // families therefore leave as "manual" rows. gocert_test.go reads those
 // files mirrored: the reference daemon is the DUT, the module's own

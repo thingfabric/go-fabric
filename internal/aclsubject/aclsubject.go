@@ -37,7 +37,7 @@ func Covers(subject uint64, node datatype.NodeID, cats []uint32) bool {
 
 // SameCATs reports whether a and b hold the same tags, as sets: order and
 // repetition say nothing. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:1246-1250 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:1254-1258 at 2fc8945be
 // (hasEqualCats).
 func SameCATs(a, b []uint32) bool {
 	in := func(tags []uint32) func(uint32) bool {
@@ -52,7 +52,7 @@ func SameCATs(a, b []uint32) bool {
 // (src/lib/core/CASEAuthTag.h:184-200 at 043d5633,
 // CheckSubjectAgainstCATs); matter.js's subject match has no rule for it,
 // its server refuses the entry when it is written
-// (AccessControlServer.ts:205-212 at effbe2151;
+// (AccessControlServer.ts:205-212 at 2fc8945be;
 // BD-Matter-ACL-CATVersionZero).
 func CoversCAT(tag, held uint32) bool {
 	version := tag & 0xFFFF

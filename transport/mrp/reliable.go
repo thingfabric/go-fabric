@@ -6,11 +6,11 @@ package mrp
 // UsesMRP reports whether the Message Reliability Protocol runs for a
 // session's exchanges. It does when the session type supports MRP and
 // its channel is not reliable by itself. Mirrors matter.js
-// packages/protocol/src/session/Session.ts:368-370 at effbe2151
+// packages/protocol/src/session/Session.ts:368-370 at 2fc8945be
 // (`usesMrp = supportsMRP && !channel?.isReliable`); supportsMRP is true
-// for secure and unsecured unicast sessions (NodeSession.ts:62,
+// for secure and unsecured unicast sessions (NodeSession.ts:69,
 // UnsecuredSession.ts:29) and false for group sessions
-// (GroupSession.ts:115).
+// (GroupSession.ts:122).
 //
 // When it is false — a session over TCP — matter.js's MessageExchange
 // drops every MRP mechanism:

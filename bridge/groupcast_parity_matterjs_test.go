@@ -433,7 +433,7 @@ func nullableOf[T any](p *T) spec.Nullable[T] {
 // no GroupName (a group Groupcast JoinGroup created) carries no field 3,
 // as matter.js leaves groupName out of such an entry
 // (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:610-615,
-// :639-644 at effbe2151; TC_SC_5_1.py:350-351 at connectedhomeip 043d5633
+// :639-644 at 2fc8945be; TC_SC_5_1.py:350-351 at connectedhomeip 043d5633
 // reads it as absent). The bytes are the group_table fixture's entry shape
 // (bridge/testdata/groupcast-wire-fixtures.json) without its name.
 func TestGroupTableEntryWithoutNameLeavesTheFieldOut(t *testing.T) {

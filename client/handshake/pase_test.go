@@ -78,7 +78,7 @@ func TestPASEWrongPasscode(t *testing.T) {
 // TestPASECancelledBeforePake3: a ctx cancelled once the device answered the
 // parameter request ends the handshake before Pake1 is sent, and the device
 // is told with InvalidParam all the same (as matter.js does,
-// packages/protocol/src/session/pase/PaseClient.ts:99-108 at effbe2151).
+// packages/protocol/src/session/pase/PaseClient.ts:99-108 at 2fc8945be).
 func TestPASECancelledBeforePake3(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t)
@@ -99,7 +99,7 @@ func TestPASECancelledBeforePake3(t *testing.T) {
 
 // TestPASECancelledAfterPake3: a ctx cancelled once Pake3 is on the wire
 // does not end the handshake — the device has committed its state
-// (PaseClient.ts:192-197 at effbe2151) — and no InvalidParam is sent.
+// (PaseClient.ts:192-197 at 2fc8945be) — and no InvalidParam is sent.
 func TestPASECancelledAfterPake3(t *testing.T) {
 	t.Parallel()
 	_, addr := startNode(t)

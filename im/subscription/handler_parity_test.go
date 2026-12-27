@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // handler_parity_test.go locks Subscribe lifecycle semantics against
-// matter.js at effbe2151.
+// matter.js at 2fc8945be.
 //
 // Primary sources:
 //   - packages/node/src/node/server/ServerSubscription.ts

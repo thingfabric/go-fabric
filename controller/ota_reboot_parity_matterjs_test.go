@@ -17,7 +17,7 @@ import (
 )
 
 // The reboot-armer case of matter.js's OtaTest
-// (packages/node/test/behaviors/ota/OtaTest.ts at effbe2151) that runs a
+// (packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be) that runs a
 // device and listens on the report notifications the armer is fed;
 // controller.ObserveArmer is that listener here (export_ota_test.go).
 
@@ -52,7 +52,7 @@ func (l *reportLog) reports() []*exchange.Session {
 // report the device pushes over the sustained subscription announces to
 // the armer the session it arrived over — the peer's one live session
 // (ClientSubscriptions.reportStarted, which the armer observes at
-// RebootResubscribeArmer.ts:77 at effbe2151; the Go controller's
+// RebootResubscribeArmer.ts:87 at 2fc8945be; the Go controller's
 // reportStarted).
 func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 	t.Parallel()
@@ -90,7 +90,7 @@ func TestOTAReportAnnouncesItsSessionParity(t *testing.T) {
 
 // TestOTASessionActivityIsThePeersLastMessage: the update manager is given
 // when a node last sent on a session, for its admission of a query
-// (SoftwareUpdateManager.ts:1845, :1863 at effbe2151); a session the stack
+// (SoftwareUpdateManager.ts:1845, :1863 at 2fc8945be); a session the stack
 // does not hold has none.
 func TestOTASessionActivityIsThePeersLastMessage(t *testing.T) {
 	t.Parallel()

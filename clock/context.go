@@ -26,7 +26,7 @@ import (
 //
 // This is the deadline form of matter.js's Time port: every timer and
 // timeout of the stack goes through the injectable Time
-// (packages/general/src/time/Time.ts:73-118 at effbe2151, getTimer and
+// (packages/general/src/time/Time.ts:74-119 at 2fc8945be, getTimer and
 // sleep), so MockTime decides when it fires.
 func WithTimeout(parent context.Context, c Clock, d time.Duration) (context.Context, context.CancelFunc) {
 	if c == nil {

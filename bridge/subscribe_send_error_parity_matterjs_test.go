@@ -5,7 +5,7 @@ package bridge
 
 // A failed ongoing report owes the subscriber the same data again: matter.js
 // puts the attribute filter back and restores #outstandingEventsMinNumber
-// (#requeueUpdate, ServerSubscription.ts:629-644 at effbe2151) while
+// (#requeueUpdate, ServerSubscription.ts:629-644 at 2fc8945be) while
 // #sendUpdateErrorCounter <= 2 (ServerSubscription.ts:579-585). A report
 // that carried both owes both again.
 
@@ -319,7 +319,7 @@ func (r *undeliveredReportRig) sessionsKept(t *testing.T, when string) {
 // TestUndeliveredReportIsOneFailedUpdateParity ports matter.js
 // packages/node/test/node/ServerSubscriptionTest.ts "abandons the
 // subscription after repeated MRP exhaustion, leaving the session alone"
-// at effbe2151: a report whose message runs out of retransmissions is one
+// at 2fc8945be: a report whose message runs out of retransmissions is one
 // failed update, and the subscription ends after the third
 // (ServerSubscription.ts:569-604). It is no peer loss: report
 // exchanges are opened with suppressPeerLoss (InteractionServer.ts:96-97,
@@ -353,7 +353,7 @@ func TestUndeliveredReportIsOneFailedUpdateParity(t *testing.T) {
 // TestDeliveredReportRestartsTheFailedUpdateCount: a report the peer
 // answers with a Success StatusResponse is a delivered update, and the
 // count of failed ones starts again. matter.js ServerSubscription.ts:560-562
-// at effbe2151 resets #sendUpdateErrorCounter when #sendUpdateMessage
+// at 2fc8945be resets #sendUpdateErrorCounter when #sendUpdateMessage
 // returns, which is after the peer's StatusResponse to the report
 // (packages/protocol/src/interaction/InteractionMessenger.ts:852-859,
 // waitForSuccess at :858). The report's acknowledgement alone delivers
@@ -417,7 +417,7 @@ func (r *undeliveredReportRig) inFlight() int {
 // acknowledged report still waits — and the changes made meanwhile leave
 // in one next report once it is answered. matter.js sends no update while
 // one is in flight (packages/node/src/node/server/ServerSubscription.ts:524-533
-// at effbe2151), an update lasts until sendDataReport's waitForSuccess
+// at 2fc8945be), an update lasts until sendDataReport's waitForSuccess
 // (packages/protocol/src/interaction/InteractionMessenger.ts:852-859), and
 // what changed meanwhile is sent as one next report (ServerSubscription.ts
 // :349-360, :541-547, :612-624).
@@ -458,7 +458,7 @@ func TestOneReportInFlightUntilItsStatusResponseParity(t *testing.T) {
 
 // TestRefusedReportEndsTheSubscriptionParity: an error status in answer to a
 // report ends the subscription at once, without a retry, and leaves its
-// sessions. matter.js ServerSubscription.ts:976-988 at effbe2151: every error
+// sessions. matter.js ServerSubscription.ts:976-988 at 2fc8945be: every error
 // status marks the subscription terminated and #closeFromUpdate cancels it.
 func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 	t.Parallel()
@@ -486,7 +486,7 @@ func TestRefusedReportEndsTheSubscriptionParity(t *testing.T) {
 // TestKeepAliveWaitsForItsStatusResponseParity: the keep-alive, an empty
 // report, waits for the peer's StatusResponse as a report with data does
 // — its reporter returns only once it is answered. matter.js sends it with
-// `suppressResponse: false` (ServerSubscription.ts:951-952 at effbe2151)
+// `suppressResponse: false` (ServerSubscription.ts:951-952 at 2fc8945be)
 // through the same sendDataReport and its waitForSuccess
 // (InteractionMessenger.ts:852-859).
 func TestKeepAliveWaitsForItsStatusResponseParity(t *testing.T) {

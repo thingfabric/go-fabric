@@ -29,11 +29,11 @@ func TestTrustModes(t *testing.T) {
 	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	online := &onlineStore{revoked: true}
 
-	// None is the Unchecked store, whatever the snapshot and the online
-	// store hold: no root, no test certificates.
-	none, err := attestation.Trust(attestation.None, snap, online)
-	if err != nil || none != attestation.Unchecked() {
-		t.Fatalf("Trust(None) = %v, %v; want Unchecked", none, err)
+	// None trusts nothing, whatever the snapshot and the online store
+	// hold: no root, no test certificates.
+	none, err := attestation.Trust(attestation.None, snap, online, attestation.TrustOptions{})
+	if err != nil {
+		t.Fatalf("Trust(None): %v", err)
 	}
 	if _, ok := none.PAA(context.Background(), secattestation.TestPAAFFF1SKID); ok || none.AcceptsTestCertificates() {
 		t.Fatal("None trusts a root")
@@ -50,7 +50,7 @@ func TestTrustModes(t *testing.T) {
 		t.Fatal("Development misses the test roots")
 	}
 	// The test CD signer is built in and trusted while test certificates
-	// are (CdSigners.ts:76-83 at effbe2151), so no store lists it.
+	// are (CdSigners.ts:76-83 at 2fc8945be), so no store lists it.
 	if s, ok := attestation.KnownCDSigner(secattestation.TestCMSSignerSKID); !ok || !s.IsTestSigner {
 		t.Fatal("the test CD signer is not built in")
 	}
@@ -90,7 +90,7 @@ func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 	snap := roots(false, attestation.PAA{DER: secattestation.TestPAAFFF1Cert, Production: true})
 	var unset attestation.TrustMode
 	for _, mode := range []attestation.TrustMode{unset, attestation.TrustMode(99), attestation.TrustMode(-1)} {
-		if store, err := attestation.Trust(mode, snap, nil); err == nil || store != nil {
+		if store, err := attestation.Trust(mode, snap, nil, attestation.TrustOptions{}); err == nil || store != nil {
 			t.Fatalf("Trust(%v) = %v, %v; want an error and no store", mode, store, err)
 		}
 	}
@@ -105,9 +105,9 @@ func TestTrustRefusesAnUnsetOrUnknownMode(t *testing.T) {
 }
 
 // mustTrust is attestation.Trust of a valid mode.
-func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attestation.PAAStore) attestation.PAAStore {
+func mustTrust(t *testing.T, mode attestation.TrustMode, snapshot, online attestation.PAAStore) *attestation.TrustStore {
 	t.Helper()
-	s, err := attestation.Trust(mode, snapshot, online)
+	s, err := attestation.Trust(mode, snapshot, online, attestation.TrustOptions{})
 	if err != nil {
 		t.Fatalf("Trust(%v): %v", mode, err)
 	}

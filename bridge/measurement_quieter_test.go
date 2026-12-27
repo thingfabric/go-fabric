@@ -112,7 +112,7 @@ func (r *quietMeterRig) step(t *testing.T, when string, v0, advance uint32, repo
 // TestProjectedQuieterAttributeIsThrottled: a measurement-projected
 // attribute of quality Q — ElectricalPowerMeasurement.ActivePower
 // (packages/model/src/standard/elements/electrical-power-measurement.element.ts:70-71
-// at effbe2151) — is reported as matter.js reports it: each change advances
+// at 2fc8945be) — is reported as matter.js reports it: each change advances
 // the cluster's DataVersion at once, as the commit that changed the value
 // does (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673,
 // #noteIfChanged :1692-1709, no exception for a quieter property), and
@@ -156,7 +156,7 @@ func TestProjectedQuieterAttributeIsThrottled(t *testing.T) {
 // (packages/node/src/endpoint/properties/Behaviors.ts:486-489), which
 // packages/node/src/endpoint/Endpoint.ts:934 and :1013 call and nothing else
 // in packages/node/src, and in the destructor (:1014-1018) — at
-// effbe2151. The re-wiring restarts no interval: the change after it is still
+// 2fc8945be. The re-wiring restarts no interval: the change after it is still
 // held.
 func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 	t.Parallel()
@@ -188,7 +188,7 @@ func TestHeldQuieterChangeSurvivesReassemble(t *testing.T) {
 // takes the path up: the DataVersion advances and the throttle is told,
 // as the change's commit would have done (matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151), without waiting for the source's next notification.
+// 2fc8945be), without waiting for the source's next notification.
 func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -222,7 +222,7 @@ func TestQuieterChangeInTheRewiringGapIsReportedAtAttach(t *testing.T) {
 // matter.js commit advances a cluster's version once, for all the
 // properties it changed
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151).
+// 2fc8945be).
 func TestQuieterChangesInTheRewiringGapAdvanceTheirClusterOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -277,7 +277,7 @@ const (
 // BatTimeRemaining and BatTimeToFullCharge are throttled to ten seconds,
 // every other quieter attribute to [cluster.QuietMinimumInterval]
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34 at
-// effbe2151).
+// 2fc8945be).
 func TestPowerSourceBatteryQuietInterval(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct {
@@ -301,7 +301,7 @@ func TestPowerSourceBatteryQuietInterval(t *testing.T) {
 // ElectricalPowerMeasurement reports Voltage, ActiveCurrent and Frequency
 // on change as it serves them, and as each has the quieter quality
 // (packages/model/src/standard/elements/electrical-power-measurement.element.ts:54-55,
-// :58-59, :94-95 at effbe2151) through its throttle, as matter.js
+// :58-59, :94-95 at 2fc8945be) through its throttle, as matter.js
 // broadcasts every conformant quieter property when its QuietEvent emits
 // (packages/node/src/behavior/internal/ServerBehaviorBacking.ts:233-265):
 // a change from null at once,
@@ -372,7 +372,7 @@ func (f *fakeLowBat) set(low bool) {
 // no quieter quality, advances PowerSource's DataVersion once, as one
 // matter.js commit advances a cluster's version once
 // (packages/node/src/behavior/state/managed/Datasource.ts:1662-1673 at
-// effbe2151, advanceVersion in the commit's first phase).
+// 2fc8945be, advanceVersion in the commit's first phase).
 func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

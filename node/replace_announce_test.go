@@ -31,7 +31,7 @@ import (
 // announces every readable attribute to the running subscriptions, as
 // matter.js does for a re-added endpoint (a new Datasource per behaviour,
 // Datasource.ts:763; addCluster emits every readable attribute,
-// ProtocolService.ts:290-296, at effbe2151). The key-scoped state a
+// ProtocolService.ts:290-296, at 2fc8945be). The key-scoped state a
 // controller wrote stays with the key.
 
 // announcePlug builds the plug of the issue's reproduction under key.
@@ -97,7 +97,7 @@ func newAnnounceRig(ctx context.Context, t *testing.T, served ...node.Endpoint) 
 	for _, rep := range r.got {
 		for i := range rep.Attributes {
 			if a := &rep.Attributes[i]; a.Path.Endpoint == r.ep {
-				r.versions[uint32(a.Path.Cluster)] = uint32(a.DataVersion)
+				r.versions[uint32(a.Path.Cluster)] = uint32(*a.DataVersion)
 			}
 		}
 	}
@@ -174,7 +174,7 @@ func (r *announceRig) wantAnnounced(ctx context.Context, t *testing.T) {
 		t.Errorf("SoftwareVersionString after the change: %+v (reported %v), want 2.0", a.Value, ok)
 	}
 	for k := range attrs {
-		if v := attrs[k].DataVersion; v == datatype.DataVersion(r.versions[k[0]]) {
+		if v := *attrs[k].DataVersion; v == datatype.DataVersion(r.versions[k[0]]) {
 			t.Errorf("cluster 0x%04x reported at its old DataVersion %d", k[0], v)
 		}
 	}

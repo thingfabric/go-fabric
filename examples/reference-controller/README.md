@@ -144,11 +144,14 @@ its error on stderr.
   reference-controller events 0x4321 0/BasicInformation/StartUp
   ```
 
-- `group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--keyset N]`
+- `group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--keyset N] [--address group|iana]`
   — writes the key set (GroupKeyManagement KeySetWrite) on each node and
   joins the group on its endpoints with Groupcast JoinGroup and the
-  auxiliary ACL entry; the controller keeps the key set in its own
-  database, as the sender. The key set id defaults to the group id. A node whose
+  auxiliary ACL entry; the controller keeps the key set and the address in its
+  own database, as the sender. The key set id defaults to the group id.
+  `--address iana` puts the group on the address all such groups share
+  (FF05::FA, Groupcast's IanaAddr policy) in place of its own; a node without
+  Groupcast's PerGroup feature listens on that one only. A node whose
   root ServerList lacks Groupcast (before Matter 1.5) is provisioned the
   pre-1.5 way instead: GroupKeyMap entry, Groups AddGroup on each endpoint
   and a Group ACL entry granting the group Operate on them.
@@ -293,7 +296,7 @@ one controller node. `group` and `ota` therefore open the controller with
 its OTA push (`controller.Config.OTA`): the provider sits at
 `controller.OTAProviderEndpoint` of the controller's own endpoint tree, the
 controller advertises its operational record on DNS-SD while the command
-runs, and `group send` goes through `Controller.Groups()`. `pair`, `read`,
+runs, and `group send` is `Controller.Groups().Invoke`. `pair`, `read`,
 `write`, `invoke`, `subscribe`, `events`, `bind`, `unbind`, `links` and `unpair` open the
 controller without the OTA push.
 
@@ -315,7 +318,8 @@ One SQLite file holds:
 | `matter_settings` `controller.group.<id>` | Each group `group create` made (key set id, members, endpoints). The epoch key is not here: it is in the controller's key set (`matter_group_keys`). A record an earlier version wrote with an `epochKey` is rewritten without it by the next `bind --group` of that group. |
 | `matter_settings` `controller.self`, `controller.ownnode` | Only in a database from before v0.18.0: the record of the second node the tool ran then (passcode, discriminator, salt, node id). The first `group` or `ota` command removes it. |
 | `matter_client_values`, `matter_client_versions` | The client registry: every paired node's record and cached image (`controller/client/sqlstore`). |
-| `matter_group_keys`, `matter_group_key_map` | The key sets of the groups the controller sends to (`Controller.SetGroupKey`). |
+| `matter_group_keys`, `matter_group_key_map` | The key sets of the groups the controller sends to (`Controller.Groups().Set`). |
+| `matter_groupcast_groups` | The groups of them that are on the shared address, `--address iana`. |
 | `matter_resumption` | One CASE resumption record per node the tool had a session with: that session's shared secret, so a later run resumes instead of running full CASE (`controller.New`'s store). |
 | the other `matter_*` tables | In a database from before v0.18.0: the store of the second node the tool ran then (its fabric, keys, ACL). The migration removes that node's record and the registry's node, not these rows. |
 
@@ -345,5 +349,8 @@ CD signer and the revocation points by their subject key identifiers. The
 ledger learns which manufacturers' devices the controller commissions; no
 device identity, passcode or fabric key is sent. The store is kept in the
 database between runs. GitHub's development certificates are not fetched.
+The revocation lists it used are kept beside the database, in
+`<db>.crls/`: a later `pair` does not take an older list for a newer one, nor
+lose a revocation while a list cannot be downloaded.
 The other commands never contact the ledger: `ota serve`'s image store has
 none, so it offers the given image only.

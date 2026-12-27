@@ -15,7 +15,7 @@ import (
 // TestRevisionConditionResolvesAgainstTheDefinition: "Rev >= vN" is
 // decided against the definition's revision, as matter.js's runtime
 // conformance compiler decides it (ConformantNode or NonconformantNode,
-// conformance-compiler.ts:252-254 at effbe2151): an element "Rev >= v7" or
+// conformance-compiler.ts:252-254 at 2fc8945be): an element "Rev >= v7" or
 // "Rev >= v7, O" is mandatory on a v7 definition; on a v6 one the first is
 // refused and the second optional. "[Rev >= v7]" is optional on v7 and not
 // applicable on v6. A feature selection is not judged on the revision

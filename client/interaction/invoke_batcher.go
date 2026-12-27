@@ -20,13 +20,13 @@ import (
 
 // maxCommandRef is the highest command reference the batcher hands out
 // before it wraps to 1 — matter.js MAX_COMMAND_REF
-// (packages/protocol/src/action/client/ClientInteraction.ts:117 at effbe2151).
+// (packages/protocol/src/action/client/ClientInteraction.ts:117 at 2fc8945be).
 const maxCommandRef = 0xffff
 
 // maxPathsPerInvoke is the peer's limit, at least 1 —
 // `this.#exchangeProvider.maxPathsPerInvoke ?? 1`
 // (packages/protocol/src/action/client/ClientInteraction.ts:731 at
-// effbe2151).
+// 2fc8945be).
 func (c *Interaction) maxPathsPerInvoke() int {
 	return max(c.provider.Limits().MaxPathsPerInvoke, 1)
 }
@@ -40,8 +40,8 @@ func (c *Interaction) maxPathsPerInvoke() int {
 // Large Message quality, an interaction model revision other than the
 // default (:215-217), a DelayReportData (:222), an address override
 // (:229), an existing session required (ClientInteraction.ts:230 at
-// effbe2151), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
-// effbe2151) — goes on its own. Network does not block (:211): it picks the
+// 2fc8945be), OmitFalseFlags (omitFalseFlags, ClientInteraction.ts:223 at
+// 2fc8945be) — goes on its own. Network does not block (:211): it picks the
 // batch's lane (:775). beforeDispatch, the remaining field isBatchable
 // classifies (:232), is "Server only" (Invoke.ts:53-57) and has no Go
 // client option. A command timed-required in the snapshot is a
@@ -109,7 +109,7 @@ func (p *pendingCommand) finish(res Result, answered bool, err error) {
 
 // invokeBatched queues one command for the batch of its lane and waits for
 // its answer — matter.js ClientInteraction.#invokeWithBatching
-// (ClientInteraction.ts:754-833 at effbe2151):
+// (ClientInteraction.ts:754-833 at 2fc8945be):
 //
 //   - a closed interaction refuses, and an already-aborted ctx fails
 //     before anything is queued (ClientInteraction.ts:755-761);

@@ -18,7 +18,7 @@ type reading struct{ power, voltage, current, imported int64 }
 // The nine steps of the two loads: base − randomness + ⌊k × 2 ×
 // randomness / 8⌋ for k = 0…8 (matter.js LOAD_1KW and GENERATOR_3KW,
 // FakeElectricalReadingsHandler.ts:35-53, and stepped,
-// FakeElectricalReadingsHandler.ts:114-115 at effbe2151).
+// FakeElectricalReadingsHandler.ts:114-115 at 2fc8945be).
 var (
 	loadPowerSteps     = [9]int64{980_000, 985_000, 990_000, 995_000, 1_000_000, 1_005_000, 1_010_000, 1_015_000, 1_020_000}
 	loadVoltageSteps   = [9]int64{229_000, 229_250, 229_500, 229_750, 230_000, 230_250, 230_500, 230_750, 231_000}
@@ -68,7 +68,7 @@ func (g *fakeReadingsRig) read(t *testing.T, i int) reading {
 
 // TestEnergyReportingFakeReadings holds the grid meter's fake readings to
 // matter.js's FakeElectricalReadingsHandler
-// (FakeElectricalReadingsHandler.ts at effbe2151; matter.js's own cases,
+// (FakeElectricalReadingsHandler.ts at 2fc8945be; matter.js's own cases,
 // "AllDevicesTestInstance electrical-sensor",
 // all-devices-test-instance.test.ts:319-424, are ported as
 // TestFakeElectricalReadingsHandler below): the readings step through the
@@ -244,7 +244,7 @@ func (m *mountedReadings) exported() int64 {
 
 // TestFakeElectricalReadingsHandler ports matter.js's "AllDevicesTestInstance
 // electrical-sensor" cases
-// (all-devices-test-instance.test.ts:319-424 at effbe2151) by meaning, through
+// (all-devices-test-instance.test.ts:319-424 at 2fc8945be) by meaning, through
 // the daemon's TestEventTrigger dispatch on a started fleet. The daemon's
 // meter declares ImportedEnergy and CumulativeEnergy only, so the periodic
 // and the exported measurements matter.js's cases read are checked on the

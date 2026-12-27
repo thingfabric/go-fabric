@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 package core_test
 
@@ -257,7 +257,7 @@ func TestDescriptor_WriteErrorWrapsReadOnly(t *testing.T) {
 // TestDescriptor_ServerListProvider_Overrides:
 // SetServerListProvider replaces the static list and every MatterRead
 // reflects the provider's current return value. Mirrors matter.js
-// DescriptorServer.#serverList (DescriptorServer.ts:275-284 at effbe2151) — the
+// DescriptorServer.#serverList (DescriptorServer.ts:275-284 at 2fc8945be) — the
 // advertised ServerList is always the set of mounted behaviors, never
 // a hardcoded list that can drift when a cluster is added without
 // updating the list.
@@ -516,7 +516,9 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 	v0 := d.MatterDataVersion()
 
 	label := func(s string) *spec.Nullable[string] { return &spec.Nullable[string]{Value: s} }
-	d.EnableTagList(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("left")})
+	if err := d.EnableTagList(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1, Label: label("left")}); err != nil {
+		t.Fatal(err)
+	}
 	v1 := d.MatterDataVersion()
 	if v1 == v0 {
 		t.Error("selecting the TagList feature kept the version")
@@ -528,7 +530,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Fatalf("an unchanged TagList moved the version %d → %d", v1, v)
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	v2 := d.MatterDataVersion()
@@ -536,7 +538,7 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("AddTags after the first read kept the version")
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1, Label: label("right")}); err != nil {
 		t.Fatal(err)
 	}
 	v3 := d.MatterDataVersion()
@@ -544,10 +546,52 @@ func TestDescriptorDataVersionFollowsTagList(t *testing.T) {
 		t.Error("a replaced label kept the version")
 	}
 
-	if err := d.AddTags(descdef.Semtag{NamespaceId: 7, Tag: 2}); err != nil {
+	if err := d.AddTags(descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if v := d.MatterDataVersion(); v != v3 {
 		t.Errorf("AddTags that changed nothing moved the version %d → %d", v3, v)
+	}
+}
+
+// TestDescriptorRefusesAManufacturerTagWithoutLabel: a tag with a manufacturer
+// code and no label is refused and nothing of the call kept, where matter.js
+// lists it; a listed one may be given again without its label. A null label is a
+// label that is there: it is listed, as in matter.js. The absent label is what
+// TC-DESC-2.1 checks (src/python_testing/TC_DeviceBasicComposition.py:1303-1305
+// at 043d5633, fail_current_test).
+func TestDescriptorRefusesAManufacturerTagWithoutLabel(t *testing.T) {
+	t.Parallel()
+	standard := descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 7, Tag: 1}
+	mfg := func(label *spec.Nullable[string]) descdef.Semtag {
+		return descdef.Semtag{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 7, Tag: 2, Label: label}
+	}
+	tags := func(d *core.Descriptor) int {
+		v, ok := d.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), descdef.AttrTagList)
+		if !ok {
+			return -1
+		}
+		return len(v.([]descdef.Semtag))
+	}
+	unlabelled, null := mfg(nil), mfg(&spec.Nullable[string]{Null: true})
+	d := defaultDescriptor(t)
+	if err := d.EnableTagList(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != -1 {
+		t.Errorf("EnableTagList %v, %d tags; want ErrTagWithoutLabel and no TagList", err, tags(d))
+	}
+	if err := d.EnableTagList(); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.AddTags(standard, unlabelled); !errors.Is(err, core.ErrTagWithoutLabel) || tags(d) != 0 {
+		t.Errorf("AddTags %v, %d tags; want ErrTagWithoutLabel and none", err, tags(d))
+	}
+	if err := d.AddTags(null, unlabelled); err != nil || tags(d) != 1 {
+		t.Errorf("AddTags with a null label, and again without one: %v, %d tags; want one", err, tags(d))
+	}
+	if err := d.AddTags(mfg(&spec.Nullable[string]{Value: "Porch"}), unlabelled); err != nil || tags(d) != 1 {
+		t.Errorf("the label, and the tag again without: %v, %d tags; want one", err, tags(d))
+	}
+	d = defaultDescriptor(t)
+	if err := d.EnableTagList(standard, null); err != nil || tags(d) != 2 {
+		t.Errorf("EnableTagList with a null label: %v, %d tags; want two", err, tags(d))
 	}
 }

@@ -26,7 +26,7 @@ func groupHeader(privacy bool) message.Header {
 // TestEncryptGroupOpensWithTheReceiveNonce: the ciphertext EncryptGroup
 // seals opens under the nonce and AAD the receive path builds — the
 // Security Flags byte, the counter and the source node id, the
-// unobfuscated header (GroupSession.ts:307-311, GroupSession.ts:411-413).
+// unobfuscated header (GroupSession.ts:314-318, GroupSession.ts:418-420).
 func TestEncryptGroupOpensWithTheReceiveNonce(t *testing.T) {
 	t.Parallel()
 	key := bytes.Repeat([]byte{0xA5}, 16)
@@ -76,7 +76,7 @@ func TestEncryptGroupRefusals(t *testing.T) {
 // TestObfuscateIsTheReceiveKeystream: ObfuscateGroupHeader masks the
 // region past the Security Flags with the keystream the receive path
 // removes (PrivacyKeystream + ApplyPrivacyMask), and the first four bytes
-// stay in the clear (GroupSession.ts:321-324).
+// stay in the clear (GroupSession.ts:328-331).
 func TestObfuscateIsTheReceiveKeystream(t *testing.T) {
 	t.Parallel()
 	opKey := bytes.Repeat([]byte{0x3C}, 16)

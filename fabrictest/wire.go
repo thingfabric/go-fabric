@@ -19,8 +19,8 @@ import (
 // The wire helpers: a test speaks to a commissioned pair's device over the
 // wire through the pair's controller, one interaction per call, after
 // matter.js's node-helpers.ts `interaction` namespace
-// (packages/node/src/testing/node-helpers.ts: connect :374, write :385,
-// read :404, invoke :431, subscribe :469). matter.js's helpers call the
+// (packages/node/src/testing/node-helpers.ts: connect :381, write :392,
+// read :411, invoke :438, subscribe :476). matter.js's helpers call the
 // device's InteractionServer directly over a mock exchange; these send the
 // messages over the site's network, so the device's whole receive path —
 // session, MRP, the IM gates, the dispatcher, ACL — is in the test. Every
@@ -54,7 +54,7 @@ func runFor[T any](ctx context.Context, p *Pair, fn func(ctx context.Context) (T
 // connect returns the controller's interaction with the pair's device
 // (internal/fabrictestseam.Pair.Connect),
 // opening a CASE session first when the peer holds none —
-// node-helpers.ts interaction.connect (:374), which creates a secure
+// node-helpers.ts interaction.connect (:381), which creates a secure
 // session on the node.
 func connect(ctx context.Context, p *Pair) (*interaction.Interaction, error) {
 	err := run(ctx, p, func(ctx context.Context) error {
@@ -71,7 +71,7 @@ func connect(ctx context.Context, p *Pair) (*interaction.Interaction, error) {
 }
 
 // Read reads one attribute and returns its data — node-helpers.ts
-// interaction.read (:404), which returns the first attribute data's
+// interaction.read (:411), which returns the first attribute data's
 // payload. The read is fabric-filtered. An attribute status in place of
 // the data is an *StatusError with the path.
 func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.AttributeData, error) {
@@ -82,7 +82,7 @@ func Read(ctx context.Context, p *Pair, path client.AttributePath) (client.Attri
 	for _, st := range r.Statuses {
 		if st.Status != contract.StatusSuccess {
 			at := st.Path
-			return client.AttributeData{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
+			return client.AttributeData{}, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
 		}
 	}
 	if len(r.Attributes) == 0 {
@@ -120,7 +120,7 @@ func ReadCluster(ctx context.Context, p *Pair, endpoint datatype.EndpointNumber,
 	for _, st := range r.Statuses {
 		if st.Status != contract.StatusSuccess {
 			at := st.Path
-			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at}
+			return nil, &client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Path: &at, Received: true}
 		}
 	}
 	return r.Values(endpoint, cluster), nil
@@ -136,7 +136,7 @@ func Events(ctx context.Context, p *Pair, paths ...client.EventPath) ([]client.E
 	}
 	for _, st := range r.EventStatuses {
 		if st.Status != contract.StatusSuccess {
-			return r.Events, &eventStatusError{StatusError: client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus}, path: st.Path}
+			return r.Events, &eventStatusError{StatusError: client.StatusError{Status: st.Status, ClusterStatus: st.ClusterStatus, Received: true}, path: st.Path}
 		}
 	}
 	return r.Events, nil
@@ -155,7 +155,7 @@ func (e *eventStatusError) Error() string {
 // Unwrap lets errors.As find the *StatusError.
 func (e *eventStatusError) Unwrap() error { return &e.StatusError }
 
-// Write writes one attribute — node-helpers.ts interaction.write (:385), a
+// Write writes one attribute — node-helpers.ts interaction.write (:392), a
 // single-item write request. The path's status other than Success is an
 // *StatusError with the path.
 func Write(ctx context.Context, p *Pair, path client.AttributePath, value spec.Encodable) error {
@@ -178,7 +178,7 @@ func write(ctx context.Context, p *Pair, path client.AttributePath, value spec.E
 }
 
 // Invoke invokes one command and returns the device's answer —
-// node-helpers.ts interaction.invoke (:431), which hands the first invoke
+// node-helpers.ts interaction.invoke (:438), which hands the first invoke
 // response to its responder. fields is the request payload, nil for an
 // empty one; a command status other than Success is an
 // *StatusError.
@@ -195,7 +195,7 @@ func InvokeUntimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req
 }
 
 // InvokeTimed is [Invoke] as a timed invoke — interaction.invoke with
-// options.timed (node-helpers.ts:436-451).
+// options.timed (node-helpers.ts:443-458).
 func InvokeTimed(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.RequestPayload) (client.Result, error) {
 	return invoke(ctx, p, ep, req, client.InvokeOptions{Timed: true})
 }
@@ -208,7 +208,7 @@ func invoke(ctx context.Context, p *Pair, ep datatype.EndpointNumber, req spec.R
 
 // Subscribe subscribes and returns once the device has answered with its
 // priming report and SubscribeResponse — node-helpers.ts
-// interaction.subscribe (:469). The reports that follow arrive through
+// interaction.subscribe (:476). The reports that follow arrive through
 // req.Updated as the site's clock reaches the subscription's intervals.
 func Subscribe(ctx context.Context, p *Pair, req client.SubscribeRequest) (*client.Subscription, error) {
 	return runFor(ctx, p, func(ctx context.Context) (*client.Subscription, error) {

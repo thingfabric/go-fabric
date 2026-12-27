@@ -69,7 +69,7 @@ type ClusterRequirement struct {
 	// Mandatory is true for a cluster in matter.js's `server.mandatory`
 	// (or `client.mandatory`) block: the requirement's conformance is
 	// mandatory, or the Base device type mandates the server
-	// (RequirementGenerator.ts:188 at effbe2151).
+	// (RequirementGenerator.ts:188 at 2fc8945be).
 	Mandatory bool
 	// BaseMandated marks a server the device type does not state but the
 	// Base device type mandates for it (RequirementGenerator.ts:71-106,
@@ -195,7 +195,7 @@ func cloneRequirements(rs []ClusterRequirement) []ClusterRequirement {
 //
 // A client view resolves a remote endpoint's device type through it, as
 // matter.js's ClientStructure resolves it through the model
-// (packages/node/src/node/client/ClientStructure.ts:1029 at effbe2151,
+// (packages/node/src/node/client/ClientStructure.ts:1029 at 2fc8945be,
 // this.#node.matter.deviceTypes(dt.deviceType)).
 func Lookup(id datatype.DeviceTypeID) (*Type, bool) {
 	t, ok := typesByID[id]

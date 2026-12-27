@@ -6,7 +6,7 @@
 // instance of a commissioned one (ADR 0020, stage 1).
 //
 // It has the behaviour of these parts of matter.js's discovery stack, read
-// at effbe2151:
+// at 2fc8945be:
 //
 //   - [Names] and [Name] are the shared record cache, matter.js
 //     DnssdNames and DnssdName (packages/general/src/net/dns-sd/).

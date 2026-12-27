@@ -18,7 +18,7 @@ import (
 
 // ProbeOptions configure [Interaction.Probe] — matter.js
 // ClientProbeOptions (packages/protocol/src/action/client/ClientInteraction.ts:1396-1411
-// at effbe2151). The abort is the ctx Probe takes.
+// at 2fc8945be). The abort is the ctx Probe takes.
 type ProbeOptions struct {
 	// Network names the network profile whose throttle the probe takes a
 	// slot of; "" is the interaction's [Config].Network, then the peer's
@@ -40,7 +40,7 @@ type ProbeOptions struct {
 // Probe checks that the peer answers on an existing session with an empty
 // read and reports whether it did. Mirrors matter.js ClientInteraction.probe
 // (packages/protocol/src/action/client/ClientInteraction.ts:378-430 at
-// effbe2151): a closed interaction probes nothing (:379-381); the exchange
+// 2fc8945be): a closed interaction probes nothing (:379-381); the exchange
 // requires an existing session — never a new connection — and goes to
 // opts.AddressOverride when set (:387-392), a provider without a session
 // failing the probe (:393-396); the read has no paths and no fabric filter

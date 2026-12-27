@@ -211,7 +211,7 @@ func (a *AccessControl) settleOwedAuxiliary(ctx context.Context) {
 // an earlier, failed synchronisation owes. So does matter.js, where a later
 // writer of a transaction takes the place of an earlier
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:632-634,
-// :785-802 at effbe2151) and one run names one context
+// :785-802 at 2fc8945be) and one run names one context
 // (AccessControlServer.ts:524-526, :534). request is that of the command
 // behind this run, which signalled no change of its own fabric: it is named
 // only where nothing else is known, never for a change another left owed.
@@ -410,7 +410,7 @@ func (a *AccessControl) auxiliaryACLList(ctx context.Context, src AuxiliaryACLSo
 		return nil, false
 	}
 	// Split by the configured limits, the ones the capacity attributes
-	// advertise. Mirrors matter.js effbe2151 packages/node/src/behaviors/
+	// advertise. Mirrors matter.js 2fc8945be packages/node/src/behaviors/
 	// access-control/AccessControlServer.ts:67-70 (auxiliaryEntryLimits from
 	// the state) and :669, :679-680 (#auxiliaryAclFor).
 	maxSubjects, maxTargets := int(a.subjectsPerEntry()), int(a.targetsPerEntry())

@@ -322,7 +322,7 @@ func (p *Provider) removeSessionReport(ctx context.Context, origin contract.Orig
 // it wakes, reads through Sessions() the table it is told about. keep runs
 // under the spec server's lock, so it takes only mu, and no holder of mu
 // calls the spec server: the lock order is pub, then the server's, then
-// mu. Mirrors matter.js Datasource.ts at effbe2151: commit2 makes the
+// mu. Mirrors matter.js Datasource.ts at 2fc8945be: commit2 makes the
 // committed values canonical (:1475-1489, the assignment :1488) before
 // postCommit emits the change events (:1520), and a refused commit's
 // values never become canonical (rollback, :1539-1540). The table is
@@ -886,7 +886,7 @@ func (p *Provider) readPlain(attrID datatype.AttributeID) (any, bool) {
 
 // readScoped is MatterRead's read by its reader:
 // CurrentSessions is fabric-sensitive ("R S M"), so a peer's read sees its
-// own fabric's sessions only (matter.js ListManager.ts:608-627, as the
+// own fabric's sessions only (matter.js ListManager.ts:615-634, as the
 // requestor's).
 func (p *Provider) readScoped(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
 	subject := contract.SubjectOf(ctx)

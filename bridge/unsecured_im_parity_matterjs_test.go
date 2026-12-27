@@ -17,7 +17,7 @@ import (
 // Interaction Model request is served on the unsecured session 0: Read,
 // Write, Invoke, Subscribe and Timed each surface ErrUnsecuredIM and
 // nothing goes back to the sender. matter.js's handler declares
-// `requiresSecureSession = true` (InteractionServer.ts:161 at effbe2151),
+// `requiresSecureSession = true` (InteractionServer.ts:161 at 2fc8945be),
 // and a message on the unsecured session never reaches it
 // (handlerSecurityMismatch, ExchangeManager.ts:442-461).
 func TestParityMatterJS_IMOnUnsecuredSessionIsDropped(t *testing.T) {

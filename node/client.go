@@ -154,7 +154,7 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		// A requestor downloads the image on the session it queried on,
 		// which may be one this stack opened: matter.js's one BdxProtocol
 		// takes the BDX exchanges of every session (BdxProtocol.ts:166-187
-		// at effbe2151).
+		// at 2fc8945be).
 		cs.exchanges.SetProtocolHandler(bdx.ProtocolID, serveBDX(hostcall.WithHostValues(n.life, n.handlers), n.bdx))
 	}
 	if cs.names == nil {
@@ -164,8 +164,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		cs.ownNames = true
 	}
 	// One resumption record per peer for both roles: the store's, which
-	// the CASE responder reads and writes (matter.js SessionManager.ts:263,
-	// :988-1000 at effbe2151). A node restarted resumes with a bound peer.
+	// the CASE responder reads and writes (matter.js SessionManager.ts:271,
+	// :996-1008 at 2fc8945be). A node restarted resumes with a bound peer.
 	cs.resumption = handshake.NewStoreResumption(n.st)
 	pctx := peer.Context{
 		Exchanges: cs.exchanges, Names: cs.names, Fabrics: n.clientFabric,
@@ -416,10 +416,10 @@ func (n *Node) clientFabric(addr exchange.PeerAddress) (handshake.Fabric, bool) 
 // forgetClientPeers deletes every client-stack peer of a removed fabric:
 // its sessions close, its resumption record and its descriptor go
 // (peer.Peer.Delete). Mirrors matter.js, where every NodeSession
-// registers with its fabric whatever its role (NodeSession.ts:163-166),
+// registers with its fabric whatever its role (NodeSession.ts:170-173),
 // the fabric's deletion force-closes them all (Fabric.ts:487-497) and
 // SessionManager deletes the fabric's resumption records
-// (SessionManager.ts:310-312, :583-598 at effbe2151).
+// (SessionManager.ts:318-320, :591-606 at 2fc8945be).
 //
 // A RemoveFabric invoked on one of the peer's own client-stack sessions
 // gets its response first: that peer is deleted once the response is out
@@ -458,11 +458,11 @@ func invokingClientSession(ctx context.Context) *exchange.Session {
 // identity moved (Node.fabricUpdated); the peers stay and connect again under the new
 // one. Mirrors matter.js FailsafeContext.ts:171-174 (replaceFabric →
 // SessionManager.deleteResumptionRecordsForFabric) with the fabric's
-// sessions, which every role registers with it (NodeSession.ts:163-166);
+// sessions, which every role registers with it (NodeSession.ts:170-173);
 // the sessions are closed by the command itself, all but the one its
 // response goes out on
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at effbe2151).
+// at 2fc8945be).
 func (n *Node) closeClientFabricSessions(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	invoking := invokingClientSession(ctx)
 	for _, cs := range n.clientStacks() {

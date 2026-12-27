@@ -131,7 +131,7 @@ func TestOpenDBAndProductionTrust(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	trust, err := controller.ProductionTrust()
+	trust, err := controller.ProductionTrust(controller.TrustOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}

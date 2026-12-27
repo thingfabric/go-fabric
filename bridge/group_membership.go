@@ -76,7 +76,7 @@ const groupJoinRetryInterval = 30 * time.Second
 // pass's caller returns. matter.js serializes its runs the same way and has one
 // follow every request that came meanwhile
 // (packages/node/src/behavior/system/network/ServerGroupNetworking.ts:105-158 at
-// effbe2151); there a caller can await the run.
+// 2fc8945be); there a caller can await the run.
 type groupSocket struct {
 	host   groupHost
 	member multicastMember
@@ -124,7 +124,7 @@ func (g *groupMembership) start(h groupHost, member multicastMember) {
 // stop detaches the socket and leaves every address it joined, before the
 // socket closes, as matter.js does
 // (packages/node/src/behavior/system/network/ServerGroupNetworking.ts:233-247 at
-// effbe2151).
+// 2fc8945be).
 func (g *groupMembership) stop() {
 	g.mu.Lock()
 	s := g.socket

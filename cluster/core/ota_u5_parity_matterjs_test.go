@@ -38,7 +38,7 @@ func otaU5BDXAdmits(t *testing.T, f *otaFixture, designator bdx.FileDesignator) 
 }
 
 // TestParityMatterJS_OTAProviderDownloadProtocolAnswers ports
-// packages/node/test/behaviors/ota/OtaTest.ts at effbe2151, it "answers
+// packages/node/test/behaviors/ota/OtaTest.ts at 2fc8945be, it "answers
 // ${what}" (its four rows): the QueryImage answer for the protocols the
 // requestor supports and the HTTPS URI of the update, whether the
 // requestor is enabled for BDX, and whether the attempt is answered.

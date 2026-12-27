@@ -32,7 +32,7 @@ import (
 // A list or a struct decodes by the attribute's registered definition
 // ([definedValue]), as matter.js decodes each value with the attribute's own
 // TlvSchema (packages/protocol/src/action/server/AttributeWriteResponse.ts:436,
-// :455, #decodeWithSchema :477 at effbe2151). One without a decoder — a
+// :455, #decodeWithSchema :477 at 2fc8945be). One without a decoder — a
 // read-only list such as OperationalCredentials.TrustedRootCertificates — is
 // read through and refused by the dispatcher or as undecodable.
 //
@@ -72,7 +72,7 @@ func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 // definition types. matter.js decodes a written value strictly — the
 // integer relaxation is the client's alone — and throws for another type,
 // which ends the write interaction (TlvNumber.ts:124-131, TlvString.ts:67, TlvBoolean.ts:23 at
-// effbe2151).
+// 2fc8945be).
 func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 	if el.IsContainer {
 		return nil
@@ -115,7 +115,7 @@ func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
 // nullToNonNullableScalar is the refusal of a null written to a scalar
 // attribute that is not nullable: matter.js decodes the write with the
 // attribute's TLV schema, which is nullable only when the attribute is
-// (packages/types/src/tlv/TlvOfModel.ts:234-236, :242-244 at effbe2151),
+// (packages/types/src/tlv/TlvOfModel.ts:234-236, :242-244 at 2fc8945be),
 // and its number, boolean and string codecs throw on another TLV type
 // (TlvNumber.ts:124-131, TlvBoolean.ts:22-23, TlvString.ts:66-67) before
 // any validation — a throw that is no status ends the write interaction
@@ -144,7 +144,7 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // checks the string's UTF-8 byte length (`byteLengthOf(value) >
 // this.maxLength`) before it slices at the IS1
 // (packages/types/src/tlv/TlvString.ts:66-79, the check :72-73, at
-// effbe2151) and answers the ValidationOutOfBoundsError CONSTRAINT_ERROR. The
+// 2fc8945be) and answers the ValidationOutOfBoundsError CONSTRAINT_ERROR. The
 // value is an [undecodedValue], which the server's write check answers
 // CONSTRAINT_ERROR. Attributes of a cluster no registered definition describes,
 // and strings that fit, pass through truncated.
@@ -205,7 +205,7 @@ func refusedValue(def *spec.Cluster, err error) any {
 // interaction. matter.js decodes an ADD with the list schema's elementSchema
 // and pushes it
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// effbe2151); the schema's error is no status and is rethrown (:463-471).
+// 2fc8945be); the schema's error is no status and is rethrown (:463-471).
 func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (v im.AttributeValue, ok bool, err error) {
 	def := spec.Lookup(path.Cluster)
 	if def == nil || el.IsNull || !el.IsContainer && !path.ListAppend {
@@ -222,7 +222,7 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 			// A value its schema does not decode, read through to its end:
 			// undecodable, the write interaction ends with FAILURE, as matter.js's
 			// TlvArray throws for an array element with a tag
-			// (packages/types/src/tlv/TlvArray.ts:78 at effbe2151, the class of
+			// (packages/types/src/tlv/TlvArray.ts:85 at 2fc8945be, the class of
 			// G3).
 			return im.AttributeValue{Value: im.UndecodableValue{Err: fmt.Errorf("%s: %w", def.Name, err)}}, true, nil
 		}
@@ -233,14 +233,13 @@ func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decode
 	if path.ListAppend {
 		n = spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}, Children: []spec.Node{n}}
 	}
-	if attr.Access.Fabric == spec.FabricScoped {
-		// The dispatcher sets the accessing fabric
-		// (endpoint.TopologyDispatcher.WriteAuthorized), as matter.js injects
-		// it into the decoded value (AttributeWriteResponse.ts:477-484 at
-		// effbe2151, #decodeWithSchema).
-		n = spec.DropWrittenFabricIndex(n)
-	}
-	decoded, refused := attr.Decode(n)
+	// For every attribute: the server's description may scope one its definition
+	// does not mark ([contract.ClusterDescription.FabricScopes]), and the path does
+	// not name the server. The dispatcher sets the accessing fabric
+	// (endpoint.TopologyDispatcher.WriteAuthorized); matter.js injects it into the
+	// decoded value of every write (AttributeWriteResponse.ts:477-484 at
+	// 2fc8945be, #decodeWithSchema).
+	decoded, refused := attr.Decode(spec.DropWrittenFabricIndex(n))
 	if refused != nil {
 		return im.AttributeValue{Value: refusedValue(def, refused)}, true, nil
 	}
@@ -270,7 +269,7 @@ func plainList(v any) any {
 // [undecodedValue]: without a cluster-aware decoder the bridge cannot
 // surface its structure, and a value that is neither null nor anything
 // was a written null to the dispatcher — a structure written to a
-// nullable scalar cleared it with Success (R2-P6-wire-0442). The write
+// nullable scalar cleared it with Success. The write
 // interaction ends there with FAILURE ([im.UndecodableValue]).
 func primitiveAttributeValue(el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if el.IsNull {

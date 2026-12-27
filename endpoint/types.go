@@ -42,7 +42,7 @@ type Snapshot struct {
 	// (packages/node/src/storage/server/ServerEndpointStores.ts:33-45
 	// load, :109-130 assignNumber;
 	// packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-	// eraseDescendant, :67-69 deactivateDescendant at effbe2151). The
+	// eraseDescendant, :67-69 deactivateDescendant at 2fc8945be). The
 	// owner erases a number with [Store.RemoveEndpoint].
 	Endpoints []Spec
 }
@@ -66,7 +66,7 @@ type Snapshot struct {
 // It is assumed, not on record, that Apple Home shows such a bridge as empty
 // even though the pair lands. matter.js's bridge example has the three tiers
 // above: it adds an Aggregator endpoint to the node and the devices to that
-// (BridgedDevicesNode.ts:77-78 at effbe2151).
+// (BridgedDevicesNode.ts:77-78 at 2fc8945be).
 type Endpoint struct {
 	// ID is the Matter endpoint identifier. 0 = root, 1 = aggregator,
 	// 2..65534 = bridged.
@@ -261,7 +261,7 @@ type Endpoint struct {
 	// DataVersion trackers and keeps the key's controller-written state
 	// ([keyState]). Mirrors matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// effbe2151 (version sampled once per Datasource, bound to the
+	// 2fc8945be (version sampled once per Datasource, bound to the
 	// behavior's lifetime) / :1672-1673 (increment per committed change,
 	// advanceVersion :856-865). The root and
 	// the Aggregator an [Assembler] builds carry its own root and
@@ -554,7 +554,7 @@ func newEndpointState(clk clock.Clock) *endpointState {
 
 // renewed returns a state for a new instance behind s's key: new
 // DataVersion trackers, first read at a new random value (as matter.js
-// samples a new version per Datasource, Datasource.ts:763 at effbe2151),
+// samples a new version per Datasource, Datasource.ts:763 at 2fc8945be),
 // no kept servers, and s's key state.
 func (s *endpointState) renewed(instance any, uniqueID string) *endpointState {
 	return &endpointState{keyState: s.keyState, instance: instance, uniqueID: uniqueID, assembled: true, trackers: make(map[datatype.ClusterID]*contract.DataVersionTracker)}
@@ -761,7 +761,7 @@ func (e *Endpoint) ClusterDataVersion(clusterID datatype.ClusterID) datatype.Dat
 // BumpClusterDataVersion advances the per-(endpoint, cluster)
 // DataVersion after a state change so DataVersionFilters miss and
 // subscribers receive the fresh value. Mirrors matter.js
-// Datasource.ts:856-865 at effbe2151 (advanceVersion), which a commit that
+// Datasource.ts:856-865 at 2fc8945be (advanceVersion), which a commit that
 // changed a property calls once (:1672-1673); past 0xFFFF_FFFF it wraps to
 // 0 there (:862-864), and so does the tracker
 // ([contract.DataVersionTracker.Bump]).
@@ -838,7 +838,7 @@ func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 // the attribute ([mattercore.BridgedDeviceBasicInformation.SetReachable]).
 // changed reports whether the value changed. Mirrors matter.js, where the
 // host sets the bridged server's reachable state and the server emits the
-// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at effbe2151).
+// event (BridgedDeviceBasicInformationServer.ts:37, :100-102 at 2fc8945be).
 // ctx is the host's: entered as every host setter enters it, it is the
 // context the listeners and the event emitter see.
 func (e *Endpoint) SetReachable(ctx context.Context, reachable bool) (changed bool) {
@@ -864,7 +864,7 @@ func (e *Endpoint) ConfigurationVersion() uint32 {
 // [Spec.ConfigurationVersion]); the cluster's server reports the change.
 // It does not raise the bridge's version: bridge.Bridge.IncreaseConfigurationVersion
 // is the entry that does (matter.js BridgedDeviceBasicInformationServer.ts:79-88
-// at effbe2151). A version not enabled refuses with
+// at 2fc8945be). A version not enabled refuses with
 // [mattercore.ErrConfigurationVersionNotEnabled]. ctx is the host's:
 // entered as every host setter enters it, it is the context the
 // listeners see.

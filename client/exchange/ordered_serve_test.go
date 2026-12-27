@@ -22,7 +22,7 @@ import (
 // takes a session's messages in the order they arrived, so a later message
 // never overtakes an earlier one on the receive path — matter.js handles
 // each datagram's non-I/O continuation before the next (ExchangeManager.ts:670
-// at effbe2151, a runtime property), chip on its one thread
+// at 2fc8945be, a runtime property), chip on its one thread
 // (ExchangeMgr.cpp:295-302 at 043d5633). Without the order the listener
 // gives every datagram a goroutine of its own and a burst arrives shuffled.
 func TestOrderedServeKeepsASessionsDatagramsInOrder(t *testing.T) {

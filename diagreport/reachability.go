@@ -79,7 +79,7 @@ const (
 // ReachICD is the controller's view of an intermittently connected peer.
 type ReachICD struct {
 	// LIT reports a Long Idle Time ICD: it is never probed (matter.js
-	// PeerAddressMonitor.ts:143-146 at effbe2151).
+	// PeerAddressMonitor.ts:143-146 at 2fc8945be).
 	LIT bool `json:"lit"`
 	// Registered reports that the controller holds a Check-In
 	// registration with the peer: without one no wake signal comes.
@@ -158,7 +158,7 @@ func (r SendReach) Left() bool { return r == SendReachedAll || r == SendReachedS
 const (
 	// EndPeerCancel: the subscriber replaced it (a new Subscribe with
 	// KeepSubscriptions false, on any of its sessions or on the same
-	// one; matter.js InteractionServer.ts:657-669 at effbe2151).
+	// one; matter.js InteractionServer.ts:657-669 at 2fc8945be).
 	EndPeerCancel = "peer-cancel"
 	// EndPeerRefused: the subscriber answered a report with an error
 	// status (InvalidSubscription, Failure).

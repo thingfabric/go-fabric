@@ -16,7 +16,7 @@ var stepStart = time.Date(2026, 11, 4, 12, 0, 0, 0, time.UTC)
 
 // StepWall moves Now alone: the monotonic reading and the armed timers
 // stay (MockTime.stepWallClock, packages/testing/src/mocks/time.ts:472-478
-// at effbe2151).
+// at 2fc8945be).
 func TestStepWallMovesNowAndNotTheMonotonicReading(t *testing.T) {
 	t.Parallel()
 	f := clocktest.New(stepStart)

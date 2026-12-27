@@ -9,7 +9,7 @@ import "fmt"
 // GroupKeyManagement servers, and the defaults a zero value takes. matter.js
 // keeps each of them as server state the node's configuration may set
 // (AccessControlServer.ts:56-66 initialize,
-// GroupKeyManagementServer.ts:788-789 at effbe2151); the constants below are
+// GroupKeyManagementServer.ts:788-789 at 2fc8945be); the constants below are
 // those defaults.
 const (
 	// DefaultAccessControlEntriesPerFabric is the attribute's value when
@@ -25,11 +25,11 @@ const (
 	// (AccessControlServer.ts:61-63).
 	DefaultTargetsPerAccessControlEntry = accessControlTargetsPerEntry
 	// DefaultMaxGroupsPerFabric is GroupKeyManagement's MaxGroupsPerFabric
-	// when [GroupKeyMgmtConfig] leaves it 0 (GroupKeyManagementServer.ts:789 at effbe2151).
+	// when [GroupKeyMgmtConfig] leaves it 0 (GroupKeyManagementServer.ts:789 at 2fc8945be).
 	DefaultMaxGroupsPerFabric = defaultMaxGroupsPerFabric
 	// DefaultMaxGroupKeysPerFabric is GroupKeyManagement's
 	// MaxGroupKeysPerFabric when [GroupKeyMgmtConfig] leaves it 0
-	// (GroupKeyManagementServer.ts:788 at effbe2151).
+	// (GroupKeyManagementServer.ts:788 at 2fc8945be).
 	DefaultMaxGroupKeysPerFabric = defaultMaxGroupKeysPerFabric
 )
 

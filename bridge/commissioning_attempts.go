@@ -23,14 +23,14 @@ import (
 // closes, in one step with its state ([CommissioningWindow]); matter.js's PASE
 // server is set and removed with the window the same way
 // (packages/protocol/src/protocol/DeviceCommissioner.ts:242-249, :327 at
-// effbe2151).
+// 2fc8945be).
 func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 	if mrp.SCOpcode(rx.proto.Opcode) == mrp.SCOpcodePBKDFParamRequest && b.sc.paseHandlerProvider() == nil {
 		// Before the PASE-session gate: the window's timer closes the
 		// window without closing a PASE session that is still alive
 		// (CommissioningWindow.closeLocked), and with no PASE server set
 		// matter.js answers whatever sessions remain
-		// (SecureChannelProtocol.ts:122-130 at effbe2151).
+		// (SecureChannelProtocol.ts:122-130 at 2fc8945be).
 		b.refusePaseWindowClosed(rx)
 		return true
 	}
@@ -40,7 +40,7 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 		}
 		// An established PASE session that is not closing: no new PASE
 		// exchange is accepted until it ends. matter.js ignores the
-		// exchange (PaseServer.ts:86-88 at effbe2151); connectedhomeip
+		// exchange (PaseServer.ts:86-88 at 2fc8945be); connectedhomeip
 		// unregisters the PBKDFParamRequest handler once the PASE session is
 		// established (src/app/server/CommissioningWindowManager.cpp:263,
 		// :611-612 at 043d5633). Nothing is resolved or counted; the MRP
@@ -58,7 +58,7 @@ func (b *Bridge) paseWindowAndSessionGates(rx inbound) (handled bool) {
 // acceptor with a failure report (GeneralFailure, InvalidParameter); the
 // pairing report names it window-closed, which is what leaves a node without
 // one. matter.js sends InvalidParam when no PASE server is set
-// (SecureChannelProtocol.ts:122-130 at effbe2151). It begins no handshake: the
+// (SecureChannelProtocol.ts:122-130 at 2fc8945be). It begins no handshake: the
 // single-active-PASE claim is not taken and no PASE failure is counted.
 func (b *Bridge) refusePaseWindowClosed(rx inbound) {
 	b.pairSignal(pairsignal.Event{Kind: pairsignal.PASERefused, Cause: "window-closed", Peer: srcString(rx.src), Transport: transportOf(rx.src)})
@@ -74,7 +74,7 @@ func (b *Bridge) refusePaseWindowClosed(rx inbound) {
 // paseMaxErrors is the number of failed commissioning attempts within a
 // commissioning window that closes the window ([Bridge.recordFailedAttempt]).
 // Mirrors matter.js packages/protocol/src/protocol/DeviceCommissioner.ts:44
-// at effbe2151 (MAX_FAILED_COMMISSIONING_ATTEMPTS = 20). Without this cap an
+// at 2fc8945be (MAX_FAILED_COMMISSIONING_ATTEMPTS = 20). Without this cap an
 // attacker on the LAN could hammer passcode guesses for the whole window
 // — up to 900 s commissioned, or 48 h for an uncommissioned bridge.
 const paseMaxErrors = 20
@@ -92,7 +92,7 @@ const (
 )
 
 // String is the reason matter.js logs for the attempt
-// (DeviceCommissioner.ts:171, :251 at effbe2151).
+// (DeviceCommissioner.ts:171, :251 at 2fc8945be).
 func (a failedAttempt) String() string {
 	if a == attemptFailSafeEnded {
 		return "fail-safe ended without commissioning"
@@ -132,7 +132,7 @@ const (
 // bridge has scheduled ([Bridge.paseSessionsCloser]) is closing from that
 // moment, as a matter.js session is from initiateClose on
 // (packages/protocol/src/session/Session.ts:190-192 `isClosing`, :304-311
-// at effbe2151), though it stays in the table until the response its close
+// at 2fc8945be), though it stays in the table until the response its close
 // follows is out.
 func (b *Bridge) paseSessionExists() bool {
 	b.mu.RLock()
@@ -147,7 +147,7 @@ func (b *Bridge) paseSessionExists() bool {
 // recordFailedAttempt counts one failed commissioning attempt and, when the
 // count reaches [paseMaxErrors], closes the open commissioning window and
 // engages a timed PASE lockout. Mirrors matter.js
-// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at effbe2151
+// packages/protocol/src/protocol/DeviceCommissioner.ts:181-199 at 2fc8945be
 // (#countFailedAttempt): a window counts a PASE pairing that failed before
 // its session was established (pairingFailed, wired at :251) and a fail-safe
 // that ends without commissioning (:160-174, here
@@ -204,7 +204,7 @@ func (b *Bridge) recordFailedAttempt(ctx context.Context, reason failedAttempt) 
 	})
 	if win != nil {
 		// The window the attempts were counted for, not one opened since
-		// (DeviceCommissioner.ts:198 at effbe2151). A host's
+		// (DeviceCommissioner.ts:198 at 2fc8945be). A host's
 		// callback of the close may attach a standing acceptor or bring the
 		// node's own window back: the lockout stays through both
 		// ([attemptCounter.reset]).

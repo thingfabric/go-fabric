@@ -466,7 +466,7 @@ func (p *peripheral) dropAll(disconnect bool) {
 // BlueZ applies to the running advertisement (:144-152;
 // BLEManagerImpl.cpp:781-801). matter.js hands bleno the payload's AD
 // structures as they are and sets no name (BlenoBleServer.ts:372-407 at
-// effbe2151); BlueZ composes the advertisement from properties, so it gets the
+// 2fc8945be); BlueZ composes the advertisement from properties, so it gets the
 // service data as one of them.
 //
 // With Discoverable set, bluetoothd puts "BR/EDR not supported" into the flags
@@ -1801,7 +1801,7 @@ func (c *pconn) setWrite(f *os.File) bool {
 // HandleTXCharCCCDWrite posts an unsubscription only for a connection
 // without NotifyAcquired (BLEManagerImpl.cpp:710-723), which no caller at
 // the pin produces — but matter.js closes on the unsubscription
-// (BlenoBleServer.ts:93-96 at effbe2151), so the port reports it.
+// (BlenoBleServer.ts:93-96 at 2fc8945be), so the port reports it.
 func (c *pconn) setNotify(f *os.File, mtu uint16) bool {
 	c.order.Lock()
 	c.mu.Lock()

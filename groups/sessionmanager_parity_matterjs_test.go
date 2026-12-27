@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts at
-// effbe2151: describe "group data message counter" — the node-global group
+// 2fc8945be: describe "group data message counter" — the node-global group
 // data counter and the group message reception state a key set's removal
 // or rewrite forgets. Not ported: "closes the counter it replaces when
 // cleared" and "seeds the global counter above legacy per-key counters and

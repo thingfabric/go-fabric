@@ -16,7 +16,7 @@ import (
 // a Read's wildcard expansion, a priming report, a change report — is
 // matter.js's: a matter.js server walks a cluster's attributes in the order
 // Scope.membersOf yields its model's members
-// (packages/node/src/node/integration/ProtocolService.ts:450-524 at effbe2151,
+// (packages/node/src/node/integration/ProtocolService.ts:450-524 at 2fc8945be,
 // clusterTypeProtocolOf; the read response walks that list as built,
 // packages/protocol/src/action/server/AttributeReadResponse.ts:379-381). The
 // snapshot carries that order per cluster (attributeOrder in parity/schema.json,
@@ -86,7 +86,7 @@ func TestCompareAttributeIDsFollowsTheSnapshotOrder(t *testing.T) {
 // that the cluster's model does not list. matter.js lists the members a
 // server's schema adds to a cluster's model before the model's own
 // (findAllMembers visits the extending schema before its base,
-// packages/model/src/logic/Scope.ts:287-333 at effbe2151), in the order
+// packages/model/src/logic/Scope.ts:287-333 at 2fc8945be), in the order
 // the extension defines them; that order is not known here, so such
 // attributes come first in ascending id order — this module's rule. A
 // cluster the snapshot does not define has the global attributes as its

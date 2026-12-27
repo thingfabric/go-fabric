@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/door-lock/DoorLockServerTest.ts
-// at effbe2151: describe("authorization of lock operations") (:1300-1563)
+// at 2fc8945be: describe("authorization of lock operations") (:1300-1563)
 // without its nested "wrong-code lockout" and "OperatingMode" — the
 // operating modes that refuse remote operations and the user types the
 // authorization treats apart, on setUpScheduledLock

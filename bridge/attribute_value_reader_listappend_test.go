@@ -46,7 +46,7 @@ var listAppendCluster = func() *spec.Cluster {
 // answers another one, []any, CONSTRAINT_ERROR); an entry the entry type
 // refuses is refused. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
-// effbe2151 (an ADD decoded with the list schema's elementSchema, :455).
+// 2fc8945be (an ADD decoded with the list schema's elementSchema, :455).
 func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 	t.Parallel()
 	spec.Register(listAppendCluster)
@@ -95,7 +95,7 @@ func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 // the list — is refused by the list's decoder as the wrong type: an
 // undecodable value, which ends the write interaction with FAILURE (im
 // valueGateFor). matter.js's element schema throws a non-status error for another
-// TLV type (packages/types/src/tlv/TlvObject.ts:205-207 at effbe2151), which
+// TLV type (packages/types/src/tlv/TlvObject.ts:205-207 at 2fc8945be), which
 // writeValue rethrows
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:463-471).
 func TestScalarAppendedToAStructListEndsTheWrite(t *testing.T) {

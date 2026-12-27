@@ -52,7 +52,7 @@ func initiate(t *testing.T, site *fabrictest.Site, u *fabrictest.Pair, nodeID da
 // TestSplitCommissioningParity ports three of the six cases of matter.js's
 // SplitCommissioningTest
 // (packages/node/test/node/SplitCommissioningTest.ts at 862ad75f) onto
-// Registry.CompleteCommissioning (Peers.ts:242-365 at effbe2151). matter.js
+// Registry.CompleteCommissioning (Peers.ts:242-365 at 2fc8945be). matter.js
 // runs the two halves on two controllers that share a fabric; fabrictest
 // gives each controller its own CA and fabric, so the port runs both
 // halves on one controller — the commissioner's FinalizeCommissioning

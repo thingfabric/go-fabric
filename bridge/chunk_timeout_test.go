@@ -19,7 +19,7 @@ import (
 
 // TestChunkStatusResponseTimeoutSumsBothDirections: the bound on a
 // chunk's StatusResponse is matter.js's maximum peer response time for a
-// UDP session (MRP.ts:100-108 at effbe2151): the peer's retransmission
+// UDP session (MRP.ts:100-108 at 2fc8945be): the peer's retransmission
 // schedule, plus this node's own — its intervals, active at first and
 // idle once the wait passes its active threshold (:198-224) — plus the
 // expected processing time and the buffer. The peer's interval is the
@@ -57,7 +57,7 @@ func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 // TestChunkStatusResponseTimeoutOverAConnection: over a reliable connection
 // (TCP, BLE) the bound is max(30 s, 2 s) + 5 s = 35 s whatever the session
 // intervals, as matter.js's maxPeerResponseTimeOf for such a channel
-// (packages/protocol/src/protocol/MRP.ts:90-92, :111-113 at effbe2151); a UDP
+// (packages/protocol/src/protocol/MRP.ts:90-92, :111-113 at 2fc8945be); a UDP
 // peer keeps the retransmission sum.
 func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	t.Parallel()

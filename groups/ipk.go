@@ -13,7 +13,7 @@ import (
 
 // Key set 0 is the fabric's Identity Protection Key set. matter.js keeps it
 // in the fabric's KeySets — seeded from the IPK of AddNOC
-// (FabricGroups.ts:35-50), replaced by a KeySetWrite of id 0 — but never
+// (FabricGroups.ts:43-58), replaced by a KeySetWrite of id 0 — but never
 // in the session index (KeySets.ts #updateSessions skips id 0), so it
 // authenticates no group message. Its keys are the CASE destination
 // identifier's: the responder matches a Sigma1 against every key of key

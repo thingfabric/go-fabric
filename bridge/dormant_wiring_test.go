@@ -82,7 +82,7 @@ func newAssembledDeviceBridge(t *testing.T) (*Bridge, *endpointpkg.Endpoint) {
 // ReachableNewValue=false at priority info, and that setting the value it
 // already holds fires nothing. Mirrors matter.js
 // BridgedDeviceBasicInformationServer.ts:37 and
-// BridgedDeviceBasicInformationServer.ts:100-102 at effbe2151 (the
+// BridgedDeviceBasicInformationServer.ts:100-102 at 2fc8945be (the
 // event from the change of the server's own reachable state, payload
 // { reachableNewValue }) and bridged-device-basic-information.element.ts:55
 // (priority info); reachable defaults to true (BridgedDeviceBasicInformationServer.ts:130-131).

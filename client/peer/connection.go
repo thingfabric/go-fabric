@@ -81,7 +81,7 @@ type ConnectOptions struct {
 // table (candidates).
 //
 // Its behaviour is that of matter.js's PeerConnection
-// (packages/protocol/src/peer/PeerConnection.ts:100-822 at effbe2151): the
+// (packages/protocol/src/peer/PeerConnection.ts:100-822 at 2fc8945be): the
 // addresses, their order, the pauses and what ends an attempt. Where it goes
 // ahead of matter.js, the function that does names it.
 type connection struct {
@@ -403,17 +403,16 @@ func (c *connection) signal() {
 }
 
 // sleep waits d on the peer's clock; false when ctx ended first.
-func (c *connection) sleep(ctx context.Context, d time.Duration, wake <-chan struct{}) bool {
+func (c *connection) sleep(ctx context.Context, d time.Duration) bool {
 	fired := make(chan struct{})
 	t := c.p.set.clock.AfterFunc(d, func() { close(fired) })
 	defer t.Stop()
 	select {
 	case <-fired:
-	case <-wake:
+		return true
 	case <-ctx.Done():
 		return false
 	}
-	return true
 }
 
 // adopt takes the session an attempt established and ends the process. Two

@@ -16,7 +16,7 @@ import (
 // slowReports is a manager whose reporter records the engine time of each
 // report and holds the reports whose index is in held until released —
 // matter.js ServerSubscriptionTest.ts's subscribeWithSlowReports
-// (:792-902 at effbe2151), whose mocked report exchanges are acknowledged
+// (:792-902 at 2fc8945be), whose mocked report exchanges are acknowledged
 // when the test releases them. The engine is driven by tick with explicit
 // times, which returns while a held report is still in flight.
 type slowReports struct {
@@ -130,7 +130,7 @@ func (r *slowReports) sent() []time.Time {
 }
 
 // TestSlowReportParityMatterJS ports the cases of matter.js
-// packages/node/test/node/ServerSubscriptionTest.ts at effbe2151 in which a
+// packages/node/test/node/ServerSubscriptionTest.ts at 2fc8945be in which a
 // report is still being sent when the next falls due, but for the flush on
 // close of a queued report under a deferral and the wall clock steps
 // (script/testparity/register.json).
@@ -304,24 +304,25 @@ func TestSlowReportParityMatterJS(t *testing.T) {
 }
 
 // TestSessionShutdownParityMatterJS ports ServerSubscriptionTest.ts:307-323
-// at effbe2151 ("keeps a subscription that joins a session closing for
+// at 2fc8945be ("keeps a subscription that joins a session closing for
 // shutdown"): a subscription closed with its session for shutdown is not
 // terminated, and one that joins the session afterwards is not terminated
-// by the session's later close — Go never terminates on a session close
-// (Manager.CloseSession), matter.js remembers the shutdown on the session.
+// by the session's later close. The manager remembers the shutdown
+// (Manager.BeginShutdown), matter.js the session.
 func TestSessionShutdownParityMatterJS(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		m := newTestManager(Config{})
 		terminated := map[uint32]bool{}
 		var mu sync.Mutex
-		state := EndFunc(func(sub *Subscription, forGood bool) { mu.Lock(); terminated[sub.ID] = forGood; mu.Unlock() })
+		state := EndFunc(func(sub *Subscription, end End) { mu.Lock(); terminated[sub.ID] = end.Terminated(); mu.Unlock() })
 		args := SubscribeArgs{State: state, FabricIndex: 1, PeerNodeID: 1, SessionID: 7, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		first, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)
 		}
-		m.closeSession(args.SessionID, false) // closeSubscriptionsForShutdown
+		m.BeginShutdown()
+		m.CloseSession(args.SessionID) // closeSubscriptionsForShutdown
 		late, err := m.Subscribe(args)
 		if err != nil {
 			t.Fatal(err)

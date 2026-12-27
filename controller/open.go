@@ -33,7 +33,7 @@ import (
 // it (packages/matter.js/src/MatterController.ts:177), and the node's
 // store opens its own there with a "nodes" context
 // (packages/node/src/storage/server/ServerNodeStore.ts:183-188), at
-// effbe2151; the Go controller keeps them in the SQL database the host
+// 2fc8945be; the Go controller keeps them in the SQL database the host
 // owns, so the opener is a convenience over database/sql with no matter.js
 // counterpart of its own.
 func OpenDB(path string) (*sql.DB, error) {
@@ -51,25 +51,30 @@ func OpenDB(path string) (*sql.DB, error) {
 // of a production controller for [Config].Attestation, the Product
 // Attestation Authorities and Certification Declaration signers of the DCL
 // snapshot embedded in the module (controller/dcl/snapshot, the production
-// set), and nothing else. It reaches no network: a controller that also
+// set), and nothing else until the host adds to it ([Trust]). It reaches no
+// network: a controller that also
 // asks the online ledger layers a dcl.CertificateStore over it with
 // attestation.Trust.
-func ProductionTrust() (PAAStore, error) {
-	return Trust(attestation.Production)
+func ProductionTrust(opts TrustOptions) (*TrustStore, error) {
+	return Trust(attestation.Production, opts)
 }
 
 // Trust is the trust store of mode for [Config].Attestation, built on the
 // DCL snapshot embedded in the module (controller/dcl/snapshot, the
-// production set) — attestation.Trust(mode, snapshot, nil):
+// production set) — attestation.Trust(mode, snapshot, nil, opts):
 //
 //   - [attestation.Production]: the snapshot's Product Attestation
-//     Authorities and Certification Declaration signers, nothing else;
+//     Authorities and Certification Declaration signers;
 //   - [attestation.Development]: those and the CSA test PAAs
 //     (attestation.TestStore), so a device in development attests too —
 //     the store's AcceptsTestCertificates is true;
-//   - [attestation.None]: attestation.Unchecked(), no chain is checked
-//     (the commissioner's DclServiceUnavailable warning); the snapshot is
-//     not read.
+//   - [attestation.None]: no chain is checked (the commissioner's
+//     DclServiceUnavailable warning); the snapshot is not read.
+//
+// The host adds to the store what it knows itself, before the controller is
+// built or while it runs: revocation sets
+// (attestation.TrustStore.InstallRevocationSet) and Product Attestation
+// Authorities (attestation.TrustStore.AddPAA). Neither survives the store.
 //
 // It reaches no network: a controller that also asks the online ledger
 // layers a dcl.CertificateStore over it with attestation.Trust. A snapshot
@@ -80,21 +85,21 @@ func ProductionTrust() (PAAStore, error) {
 // attestation.ParseTrustMode and hands the mode here.
 //
 // It mirrors the trust of matter.js's DclCertificateService
-// (packages/protocol/src/dcl/DclCertificateService.ts at effbe2151):
+// (packages/protocol/src/dcl/DclCertificateService.ts at 2fc8945be):
 // #fetchCertificates always loads the production ledger's set and adds the
-// test ledger's on top with fetchTestCertificates (:1095-1104), and
-// acceptsTestCertificates follows that option (:433-434), as
+// test ledger's on top with fetchTestCertificates (:1209-1218), and
+// acceptsTestCertificates follows that option (:510-511), as
 // attestation.Trust documents.
-func Trust(mode TrustMode) (PAAStore, error) {
-	return trustFrom(mode, snapshot.Embedded)
+func Trust(mode TrustMode, opts TrustOptions) (*TrustStore, error) {
+	return trustFrom(mode, opts, snapshot.Embedded)
 }
 
 // trustFrom is [Trust] over the snapshot load gives (the test seam for a
 // malformed snapshot).
-func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStore, error) {
+func trustFrom(mode TrustMode, opts TrustOptions, load func() (*snapshot.Snapshot, error)) (*TrustStore, error) {
 	switch mode {
 	case attestation.None:
-		return attestation.Trust(mode, nil, nil)
+		return attestation.Trust(mode, nil, nil, opts)
 	case attestation.Production, attestation.Development:
 	default:
 		return nil, fmt.Errorf("%w: trust mode %v", ErrConfiguration, mode)
@@ -103,7 +108,7 @@ func trustFrom(mode TrustMode, load func() (*snapshot.Snapshot, error)) (PAAStor
 	if s == nil {
 		return nil, fmt.Errorf("controller: DCL snapshot: %w", err)
 	}
-	trust, terr := attestation.Trust(mode, s, nil)
+	trust, terr := attestation.Trust(mode, s, nil, opts)
 	if terr != nil {
 		return nil, terr
 	}

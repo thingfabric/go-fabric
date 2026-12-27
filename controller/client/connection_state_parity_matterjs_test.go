@@ -2,10 +2,10 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/network/ConnectionStateTest.ts
-// at effbe2151.
+// at 2fc8945be.
 //
 // matter.js commissions a pair on a MockSite and reads the controller's
-// peer (subscribedPeer, node-helpers.ts:548-565): lifecycle.connectionState
+// peer (subscribedPeer, node-helpers.ts:555-572): lifecycle.connectionState
 // and connectionStateChanged. The Go peer is the registry's client.Node of
 // the commissioned device (clientPair): Node.ConnectionState and the
 // ConnectionStateChanged hook, which every node of the registry gets

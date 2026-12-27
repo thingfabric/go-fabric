@@ -27,12 +27,8 @@ import (
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	groupmsg "thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/setup"
-	"thingfabric.dev/go-fabric/store"
-	"thingfabric.dev/go-fabric/store/memstore"
-	"thingfabric.dev/go-fabric/transport/udp"
 )
 
 // The SC cases TC-SC-4.2, 4.8, 5.3 and 6.1, whose DUT in matter.js is the
@@ -65,7 +61,7 @@ func (th *goTH) names() (*discovery.Names, error) {
 //
 // It counts only answers received on the wire while it runs: a DNS-SD
 // cache opened for the check alone ([goTH.probeNames], gocert_mdns_test.go),
-// as matter.js's probes do (mdns-probe.ts at effbe2151).
+// as matter.js's probes do (mdns-probe.ts at 2fc8945be).
 func (th *goTH) commissionable(d uint16, port int, timeout time.Duration) (*discovery.Device, error) {
 	return th.commissionableAmong(d, port, timeout, nil)
 }
@@ -210,7 +206,7 @@ func caseSC42() goCertCase {
 				svc := mdns.BuildCommissionableService(cfg)
 				svc.TXT = append(svc.TXT, mdns.TXTRecord{Key: "AB", Value: "12345"})
 				alias = mdns.NewResponder()
-				if err := alias.Publish(th.ctx, svc); err != nil {
+				if err := alias.Publish(th.ctx, svc, mdns.EventStartup); err != nil {
 					return err
 				}
 				var seen, ownSeen bool
@@ -316,7 +312,7 @@ func caseSC48() goCertCase {
 			first := d.cfid
 			addr, _ := d.node.PeerAddress()
 			inst := operationalInstance(ctrl.Fabric().Identity.CompressedFabricID, addr.NodeID)
-			// recordUnpair (tc-dd-support.ts:1620-1666 at effbe2151): the
+			// recordUnpair (tc-dd-support.ts:1620-1666 at 2fc8945be): the
 			// instance answers before the removal, the control of the
 			// absence check after it.
 			live, err := th.operationalPresent(inst, 30*time.Second)
@@ -572,7 +568,7 @@ func (g *groupPlan) joinGroup(th *goTH) error {
 // caseSC53 mirrors TC-SC-5.3: the group is provisioned on the daemon, and a
 // command sent as a group message reaches the endpoint that joined.
 // The TS also reads the group send off its controller's log (ianaSentCheck,
-// TC-SC-5.3.test.ts:309-321 at effbe2151); this port does not carry that check.
+// TC-SC-5.3.test.ts:309-321 at 2fc8945be); this port does not carry that check.
 func caseSC53() goCertCase {
 	g := &groupPlan{}
 	return goCertCase{
@@ -592,51 +588,23 @@ func caseSC53() goCertCase {
 	}
 }
 
-// toggleOverGroupcast sends OnOff Toggle to group 1 from the TH's own
-// group state — the controller's key set 1 on its fabric, the IANA
-// address the Groupcast join chose — and holds the joined endpoint to
-// have toggled (TC-SC-5.3.test.ts:465-476).
+// toggleOverGroupcast sends OnOff Toggle to group 1 from the controller —
+// key set 1, the IANA address the Groupcast join chose — and holds the joined
+// endpoint to have toggled (TC-SC-5.3.test.ts:465-476).
 func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 	path := attrPath(g.ep, onoff.ClusterID, onoff.AttrOnOff)
 	before, err := th.readValue(g.node, path)
 	if err != nil {
 		return err
 	}
-	f := g.ctrl.Fabric()
-	st := memstore.New()
-	idx, err := st.AddFabric(th.ctx, store.FabricRecord{
-		FabricID: f.FabricID, NodeID: f.RootNodeID, RootPublicKey: f.RootPublicKey, CompressedID: f.Identity.CompressedFabricID, VendorID: f.RootVendorID,
-	})
-	if err != nil {
-		return err
-	}
-	ks := groupKeySet()
-	if err := st.UpsertGroupKeySet(th.ctx, store.GroupKeySet{
-		FabricIndex: idx, GroupKeySetID: groupKeySetID, EpochKey0: groupEpochKey0, EpochStart0: ks.EpochStartTime0.Value,
+	if err := g.ctrl.Groups().Set(th.ctx, gocontroller.Group{
+		ID:            groupID,
+		KeySet:        gocontroller.GroupKeySet{GroupKeySetID: groupKeySetID, EpochKey0: groupEpochKey0, EpochStart0: groupKeySet().EpochStartTime0.Value},
+		AddressPolicy: gocontroller.GroupAddressIANA,
 	}); err != nil {
 		return err
 	}
-	if err := st.SetGroupKeyMapping(th.ctx, store.GroupKeyMapping{FabricIndex: idx, GroupID: groupID, GroupKeySetID: groupKeySetID}); err != nil {
-		return err
-	}
-	if err := st.UpsertGroupcastGroup(th.ctx, store.GroupcastGroup{FabricIndex: idx, GroupID: groupID, McastAddrPolicy: uint8(groupcast.MulticastAddrPolicyIanaAddr)}); err != nil {
-		return err
-	}
-	m, err := groupmsg.NewManager(st, th.log)
-	if err != nil {
-		return err
-	}
-	l, err := udp.New(udp.Config{LocalAddr: "[::]:0"})
-	if err != nil {
-		return err
-	}
-	defer func() { _ = l.Close() }()
-	m.SetTransport(l)
-	s, err := m.Sender(th.ctx, idx, groupID)
-	if err != nil {
-		return err
-	}
-	if err := s.Invoke(th.ctx, onoff.ToggleRequest{}, groupmsg.RequestOptions{}); err != nil {
+	if err := g.ctrl.Groups().Invoke(th.ctx, groupID, onoff.ToggleRequest{}, gocontroller.GroupRequestOptions{}); err != nil {
 		return err
 	}
 	want := !before.El.Bool
@@ -646,9 +614,9 @@ func (g *groupPlan) toggleOverGroupcast(th *goTH) error {
 		return err == nil && after.El.Bool == want
 	})
 	if !ok {
-		return fmt.Errorf("OnOff on endpoint %d reads %s after the group Toggle to %s, was %v", g.ep, describeNode(after), s.Address(), before.El.Bool)
+		return fmt.Errorf("OnOff on endpoint %d reads %s after the group Toggle to the IANA address, was %v", g.ep, describeNode(after), before.El.Bool)
 	}
-	th.note("group Toggle to [%s]:5540 on session %d: endpoint %d toggled %v → %v", s.Address(), s.SessionID(), g.ep, before.El.Bool, want)
+	th.note("group Toggle to the IANA address: endpoint %d toggled %v → %v", g.ep, before.El.Bool, want)
 	return nil
 }
 

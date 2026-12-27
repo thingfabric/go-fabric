@@ -41,7 +41,7 @@ type Transitions struct {
 	// ExecuteIfOff gate and drives it for the "with On/Off" commands, with or
 	// without the OO feature, as matter.js's dependency follows the presence
 	// of the On/Off cluster (#couplesOnOff and #optionsAllowExecution,
-	// LevelControlServer.ts:833-835, :861-863 at effbe2151). Nil means the
+	// LevelControlServer.ts:833-835, :861-863 at 2fc8945be). Nil means the
 	// endpoint has none: every command executes and none couples (matter.js
 	// `!this.agent.has(OnOffServer)`). With OO, and when it also reports its
 	// changes ([contract.AttributeChangeNotifier]), the server reacts to them
@@ -66,7 +66,7 @@ type OnOff interface {
 	OnOff() bool
 	// SetOnOff switches the device as the On/Off cluster's On or Off
 	// command does (matter.js OnOffServer.on() / off(),
-	// LevelControlServer.ts:715, :756 at effbe2151). The server calls it
+	// LevelControlServer.ts:715, :756 at 2fc8945be). The server calls it
 	// for the "with On/Off" commands only: on, once, before a transition
 	// towards a level above the minimum, off once one ends at the minimum.
 	// The change it causes is the level command's: the server applies no
@@ -86,7 +86,7 @@ type ColorTemperatureCoupling interface {
 	// value at once, at the end of the level's transition the colour
 	// temperature moves with (matter.js ColorControl
 	// transitions.reportNow("colorTemperatureMireds"), Transitions.ts
-	// reportNow :232-236 at effbe2151). It must not call back into the
+	// reportNow :232-236 at 2fc8945be). It must not call back into the
 	// LevelControl server.
 	ReportColorTemperatureNow()
 }
@@ -109,7 +109,7 @@ type coupling struct {
 //
 // follows (the OO feature) makes the server react to the On/Off cluster's
 // changes ([Server.followOnOff]), as matter.js sets the reaction up only
-// with OO (LevelControlServer.ts:144-146 at effbe2151).
+// with OO (LevelControlServer.ts:144-146 at 2fc8945be).
 func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 	s.onOff, s.ct = cfg.OnOff, cfg.ColorTemperature
 	defer func() {
@@ -135,7 +135,7 @@ func (s *Server) initEngine(cfg Transitions, manage, follows bool) {
 		// advances the cluster's DataVersion for the report (bridge
 		// quieterChanged), as matter.js
 		// packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264
-		// at effbe2151 (the quiet observer runs advanceVersionFor before it
+		// at 2fc8945be (the quiet observer runs advanceVersionFor before it
 		// broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 		// for a dynamic property) and
 		// packages/node/src/behaviors/level-control/LevelControlServer.ts:932-948
@@ -200,7 +200,7 @@ func (s *Server) applyLevel(changes []transition.Change) error {
 // The change listeners see it at once, from origin, as every observer of
 // matter.js's currentLevel$Changed does (#noteIfChanged queues it for a
 // state write that changed the value, Datasource.ts:1702-1708, and
-// postCommit emits it, :1510-1525, at effbe2151; Events.ts:269-296
+// postCommit emits it, :1510-1525, at 2fc8945be; Events.ts:269-296
 // QuietEvent is an
 // OnlineEvent whose own observers are not throttled). Under the engine
 // the wire report follows the quieter rules of the "Q" quality (matter.js
@@ -313,7 +313,7 @@ func (s *Server) describeSelfReported() []datatype.AttributeID {
 // with its timer, both without a report, so no timer of the server
 // outlives it. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:888-893
-// at effbe2151 ([Symbol.asyncDispose] closes the transitions) and
+// at 2fc8945be ([Symbol.asyncDispose] closes the transitions) and
 // packages/general/src/util/Observable.ts:806-815, :1276-1280 (disposing
 // the behavior's events disposes each QuietObservable, which stops its
 // "delayed emit" timer, #stop :1309-1314). The quieter stays usable: a
@@ -349,7 +349,7 @@ func (*Server) MatterStart(context.Context) error { return nil }
 // Speaker). [Server.optionsMask] stays the Options attribute's
 // conformance, not this. Options is read under ctx. Mirrors matter.js
 // packages/node/src/behaviors/level-control/LevelControlServer.ts:846-863
-// at effbe2151 (#calculateEffectiveOptions, #optionsAllowExecution).
+// at 2fc8945be (#calculateEffectiveOptions, #optionsAllowExecution).
 func (s *Server) effectiveOptions(ctx context.Context, mask, override uint8) uint8 {
 	eff := ((s.src.Options(ctx) &^ mask) | (override & mask)) & (OptionExecuteIfOff | OptionCoupleColorTempToLevel)
 	if !s.lighting {
@@ -460,10 +460,10 @@ func (s *Server) runStop(ctx context.Context, req lvldef.StopRequest, withOnOff 
 // transitionAndInvalidate is [Server.transition] for a command past its
 // ExecuteIfOff gate, which then ends the current scene. matter.js
 // invalidates before the logic runs (LevelControlServer.ts:306, :323,
-// moveToLevelLogic :404, :425, :441, :499, :520 at effbe2151), inside the
+// moveToLevelLogic :404, :425, :441, :499, :520 at 2fc8945be), inside the
 // command's transaction,
 // which a failing command rolls back
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:509-516):
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:515-522):
 // the scene ends when the command succeeds.
 func (s *Server) transitionAndInvalidate(ctx context.Context, target, rate float64, rateFrom func(current float64) float64, withOnOff bool, options uint8) error {
 	if err := s.transition(ctx, target, rate, rateFrom, withOnOff, options); err != nil {
@@ -477,7 +477,7 @@ func (s *Server) transitionAndInvalidate(ctx context.Context, target, rate float
 // a "with On/Off" command towards a level above the minimum switches the
 // device on, once; the switch is the command's own, to which no OnLevel
 // is applied (#reactToOnOffChange, LevelControlServer.ts:279-282 at
-// effbe2151; [Server.couple]) — then derive the rate
+// 2fc8945be; [Server.couple]) — then derive the rate
 // from the level that leaves, start the engine, and couple what the level
 // arrived at. Every step of the transition records its coupling again
 // but switches nothing ([Server.stepCouple]). rate is a
@@ -492,7 +492,7 @@ func (s *Server) transition(ctx context.Context, target, rate float64, rateFrom 
 	// derived while CurrentLevel is null: the level is then set at once.
 	// Mirrors matter.js
 	// packages/node/src/behaviors/level-control/LevelControlServer.ts:622-625
-	// at effbe2151 (`changePerS = currentLevel === null ? undefined :
+	// at 2fc8945be (`changePerS = currentLevel === null ? undefined :
 	// changePerS(currentLevel)`); the engine keeps the rate 0 for an
 	// unknown value (transition.Transition.RateFrom), which applies the
 	// target at once. The rate is computed from the value the engine reads
@@ -528,7 +528,7 @@ func (s *Server) nextCoupling() uint64 {
 // stepCouple records what a step couples to, as [Server.couple] does, but
 // switches nothing: the command's own couple has done that before the first
 // step (matter.js transition's onStep, LevelControlServer.ts:617-619,
-// :661-693 at effbe2151).
+// :661-693 at 2fc8945be).
 func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target float64) {
 	c := s.couplingOf(withOnOff, options, target)
 	s.mu.Lock()
@@ -539,7 +539,7 @@ func (s *Server) stepCouple(gen uint64, withOnOff bool, options uint8, target fl
 }
 
 // couplingOf is what a level change couples to (matter.js couple,
-// LevelControlServer.ts:661-694 at effbe2151): the On/Off cluster for a
+// LevelControlServer.ts:661-694 at 2fc8945be): the On/Off cluster for a
 // "with On/Off" command whenever the endpoint has one, also without the OO
 // feature (#couplesOnOff :833-835), turned off where the cropped target is
 // the minimum; the colour temperature under Lighting with
@@ -559,7 +559,7 @@ func (s *Server) couplesColorTemperature(options uint8) bool {
 
 // couple is matter.js LevelControlServer.couple followed by
 // #turnOnForLevel (transition, LevelControlServer.ts:612-619 at
-// effbe2151): it records what the transition couples to and switches the
+// 2fc8945be): it records what the transition couples to and switches the
 // device on, once, for a "with On/Off" command whose transition does not
 // end at the minimum (#turnOnForLevel :703-716). The switch is the level
 // command's own: OnLevel is not applied to it ([Server.followOnOff]), so
@@ -587,7 +587,7 @@ func (s *Server) couple(ctx context.Context, gen uint64, withOnOff bool, options
 
 // switchOnOff is a level command's switch of the On/Off cluster (matter.js
 // #expectOnOffChange then OnOffServer.on() / off(),
-// LevelControlServer.ts:715-716, :755-756, :763-765 at effbe2151): the
+// LevelControlServer.ts:715-716, :755-756, :763-765 at 2fc8945be): the
 // change it causes is the command's, which the reaction to the On/Off
 // cluster skips ([Server.followOnOff]). matter.js scopes that to the
 // command's transaction; here it is the change stored with s as its author
@@ -618,7 +618,7 @@ func switchIndex(on bool) int {
 // true (a device that reports the switch by feedback). Mirrors matter.js
 // #turnOffAtMinLevel, which clears coupling.turnsOff before it calls
 // off() (packages/node/src/behaviors/level-control/LevelControlServer.ts:744-757
-// at effbe2151; doc :738-741, "at most once per transaction").
+// at 2fc8945be; doc :738-741, "at most once per transaction").
 func (s *Server) commit(ctx context.Context) error {
 	level, known := s.src.CurrentLevel(ctx)
 	if !known {

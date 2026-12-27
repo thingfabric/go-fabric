@@ -89,7 +89,7 @@ func (*gateDispatcher) EventPathStatus(p ConcreteEventPath) contract.Status {
 // a concrete path that passes its checks and the targets of a wildcard, none
 // for a refused path; and the wildcard invoke runs on the targets only.
 // Mirrors three cases of matter.js
-// packages/node/test/node/CommandInvokeResponseTest.ts:667-790 at effbe2151
+// packages/node/test/node/CommandInvokeResponseTest.ts:667-790 at 2fc8945be
 // ("names the endpoint of a concrete path", "names every endpoint a wildcard
 // path expands to", "leaves out a concrete path that fails validation"). Its
 // cases for a missing timed interaction and for a fabric-scoped command on a
@@ -126,7 +126,7 @@ func TestDispatchEndpoints(t *testing.T) {
 
 // TestDeniedEventPathStatusesExistence: a concrete event path that does not
 // exist answers its existence status (EventReadResponse.ts:158-224 at
-// effbe2151); a wildcard is skipped. The event scope of Messages 0x00 is
+// 2fc8945be); a wildcard is skipped. The event scope of Messages 0x00 is
 // fabric-sensitive, and AccountLogin 0x00 reads at Administer.
 func TestDeniedEventPathStatusesExistence(t *testing.T) {
 	t.Parallel()
@@ -157,7 +157,7 @@ func (c levelChecker) CheckACL(_ context.Context, _ contract.Subject, _ datatype
 
 // TestEventPathVerdictUsesTheEventPrivilege: a concrete event path is
 // denied at its event's read privilege, not at the lowest of its cluster's
-// (EventReadResponse.ts:220-225 at effbe2151, the event's readLevel), the
+// (EventReadResponse.ts:220-225 at 2fc8945be, the event's readLevel), the
 // level AuthorizeEventReports holds the event's records to.
 func TestEventPathVerdictUsesTheEventPrivilege(t *testing.T) {
 	t.Parallel()

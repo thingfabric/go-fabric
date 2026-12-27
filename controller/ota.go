@@ -22,7 +22,7 @@ import (
 // controller's own node (packages/node/src/behavior/system/software-update/
 // SoftwareUpdateManager.ts, packages/node/src/behaviors/
 // ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts at
-// effbe2151; docs/OTA.md "Enable OTA Provider on Controller Creation").
+// 2fc8945be; docs/OTA.md "Enable OTA Provider on Controller Creation").
 //
 // The controller serves the provider itself, under its one operational
 // identity: [New] builds the update manager (controller/softwareupdate)
@@ -195,15 +195,15 @@ func (c *Controller) otaNodeDeleted(p client.PeerAddress) {
 }
 
 // armerContext is the reboot armer's view of the stack — matter.js's
-// SessionManager and ClientSubscriptions (RebootResubscribeArmer.ts:72-78
-// at effbe2151).
+// SessionManager and ClientSubscriptions (RebootResubscribeArmer.ts:82-88
+// at 2fc8945be).
 func (c *Controller) armerContext() peer.RebootArmerContext {
 	return peer.RebootArmerContext{
 		Clock: c.clock, Logger: c.log,
 		// The sessions registered before the returning one are given up,
 		// as handlePeerShutdown with that session does
-		// (RebootResubscribeArmer.ts:156-159, SessionManager.ts:722-735 at
-		// effbe2151) — whatever their creation times.
+		// (RebootResubscribeArmer.ts:166-169, SessionManager.ts:730-743 at
+		// 2fc8945be) — whatever their creation times.
 		ClosePeerSessionsRegisteredBefore: func(p client.PeerAddress, keep peer.ArmerSession) {
 			mgr := c.live.mgr.Load()
 			as, ok := keep.(armerSession)
@@ -213,7 +213,7 @@ func (c *Controller) armerContext() peer.RebootArmerContext {
 			mgr.HandlePeerLossBefore(p, client.ErrPeerShutdown, as.s)
 		},
 		// The return's sessions: the returning one and every one
-		// registered since (RebootResubscribeArmer.ts:149 at effbe2151).
+		// registered since (RebootResubscribeArmer.ts:159 at 2fc8945be).
 		SessionsRegisteredSince: func(s peer.ArmerSession) []peer.ArmerSession {
 			mgr := c.live.mgr.Load()
 			as, ok := s.(armerSession)
@@ -251,14 +251,14 @@ func (c *Controller) initiated(s *exchange.Session) bool {
 
 // armerObserver sees the report sessions the reboot armer is fed — a test
 // seam (export_ota_test.go), as matter.js's OtaTest listens on
-// ClientSubscriptions.reportStarted (OtaTest.ts:1102-1104 at effbe2151). It
+// ClientSubscriptions.reportStarted (OtaTest.ts:1102-1104 at 2fc8945be). It
 // observes only; nil in production.
 type armerObserver struct {
 	ReportStarted func(s peer.ArmerSession)
 }
 
 // sessionAdded feeds a peer's new session to the armer
-// (RebootResubscribeArmer.ts:133-164 at effbe2151).
+// (RebootResubscribeArmer.ts:143-174 at 2fc8945be).
 func (c *Controller) sessionAdded(s *exchange.Session) {
 	if c.armer != nil && s.IsSecure() {
 		c.armer.SessionAdded(armerSession{s: s, c: c})
@@ -266,7 +266,7 @@ func (c *Controller) sessionAdded(s *exchange.Session) {
 }
 
 // reportStarted feeds a report's session to the armer
-// (RebootResubscribeArmer.ts:77, :179-193 at effbe2151).
+// (RebootResubscribeArmer.ts:87, :189-203 at 2fc8945be).
 func (c *Controller) reportStarted(_ context.Context, s *exchange.Session) {
 	if c.armer != nil {
 		as := armerSession{s: s, c: c}

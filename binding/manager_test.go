@@ -478,7 +478,7 @@ func sourcedBinding() *mattercore.Binding {
 // TestDetachRemovesInTheOrderOfEstablishment: removed is emitted for a
 // disposed server's entries in the order they were established, as matter.js
 // iterates its Map (disposeServer, BindingManager.ts:191-228 at
-// effbe2151), not in the order of their keys.
+// 2fc8945be), not in the order of their keys.
 func TestDetachRemovesInTheOrderOfEstablishment(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -520,7 +520,7 @@ func entryKeys(rs []Resolution) []string {
 // endpoints' first entries came, and within one in the order of its
 // entries — the order matter.js walks its two Maps in
 // (packages/node/src/behaviors/binding/BindingManager.ts:514-515 at
-// effbe2151) — whatever the numbers of the endpoints and groups are.
+// 2fc8945be) — whatever the numbers of the endpoints and groups are.
 func TestRecheckGroupsResolvesInRegistrationOrder(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)
@@ -585,7 +585,7 @@ func TestRecheckGroupsAfterReattach(t *testing.T) {
 // peer's session came last, when nothing observed established any more —
 // resolves last, as in matter.js's Map of them (BindingManager.entryKey and
 // rec.dormant, packages/node/src/behaviors/binding/BindingManager.ts:380-383,
-// :416-418 at effbe2151).
+// :416-418 at 2fc8945be).
 func TestWakeResolvesInDormantOrder(t *testing.T) {
 	t.Parallel()
 	h := newHarness(t, nil)

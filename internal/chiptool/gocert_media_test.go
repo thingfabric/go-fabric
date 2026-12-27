@@ -32,7 +32,7 @@ import (
 // --media pair (examples/reference-bridge/media.go), which every daemon
 // of the leg carries (TestGoCertificationCases requires the flag,
 // bridge_test.go startBridgeWith adds it). The TS line citations in this
-// file are those of effbe2151; the case files are the same at
+// file are those of 2fc8945be; the case files are the same at
 // [goCertReadAt].
 //
 // Every step is sendsTvCommand (tc-tv-client-support.ts:47-57) or, for

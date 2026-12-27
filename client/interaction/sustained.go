@@ -30,7 +30,7 @@ import (
 //
 // Mirrors matter.js
 // packages/protocol/src/action/client/subscription/SustainedSubscription.ts:614-630
-// (SustainedSubscription.DefaultRetrySchedule) at effbe2151.
+// (SustainedSubscription.DefaultRetrySchedule) at 2fc8945be.
 var defaultSustainRetries = clock.RetrySchedule{
 	InitialInterval: 15 * time.Second,
 	BackoffFactor:   2,
@@ -55,7 +55,7 @@ const NoJitter float64 = -1
 // "RetrySchedule.Configuration(SustainedSubscription.DefaultRetrySchedule,
 // sustainRetries)" (packages/protocol/src/action/client/ClientInteraction.ts:267-270),
 // "{ ...defaults, ...config }" (packages/general/src/net/RetrySchedule.ts:114-119)
-// at effbe2151. matter.js sets that configuration per ClientInteraction
+// at 2fc8945be. matter.js sets that configuration per ClientInteraction
 // (ClientInteraction.ts:178, :1177), this module per request.
 func sustainRetries(asked clock.RetrySchedule) clock.RetrySchedule {
 	s := asked.WithDefaults(defaultSustainRetries)
@@ -90,7 +90,7 @@ type sustainedState struct {
 // event; it never decreases. A plain subscription reports none. Mirrors
 // matter.js SustainedSubscription.maxEventNumber
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:105-114)
-// at effbe2151.
+// at 2fc8945be.
 func (s *Subscription) MaxEventNumber() (datatype.EventNumber, bool) {
 	if s.sustained == nil {
 		return 0, false
@@ -104,7 +104,7 @@ func (s *Subscription) MaxEventNumber() (datatype.EventNumber, bool) {
 // returned. Mirrors matter.js SustainedSubscription.#deliver and
 // #raiseMaxEventNumber
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:339-364)
-// at effbe2151, the maxEventNumberChanged hook included: a failure of the
+// at 2fc8945be, the maxEventNumberChanged hook included: a failure of the
 // consumer is the subscriber's own, logged by #logLocalFailure's rule
 // (:344-348), and the report's events still count (:349-351).
 func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(context.Context, *Report) error) error {
@@ -133,7 +133,7 @@ func (st *sustainedState) deliver(ctx context.Context, r *Report, consumer func(
 // first as a warning, later ones at debug, since a peer can trigger one with
 // every report. Mirrors matter.js SustainedSubscription.#logLocalFailure
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:366-377)
-// at effbe2151.
+// at 2fc8945be.
 func (st *sustainedState) logLocalFailure(what string, err error) {
 	if st.log == nil {
 		return
@@ -150,7 +150,7 @@ func (st *sustainedState) logLocalFailure(what string, err error) {
 }
 
 // delivering is the consumer reached through deliver, nil without one
-// (SustainedSubscription.ts:120-121 at effbe2151).
+// (SustainedSubscription.ts:120-121 at 2fc8945be).
 func (st *sustainedState) delivering(consumer func(context.Context, *Report) error) func(context.Context, *Report) error {
 	if consumer == nil {
 		return nil
@@ -162,7 +162,7 @@ func (st *sustainedState) delivering(consumer func(context.Context, *Report) err
 // the request's filters kept until then. Mirrors matter.js
 // SustainedSubscription.#requestNewEvents
 // (packages/protocol/src/action/client/subscription/SustainedSubscription.ts:379-384)
-// at effbe2151. After an event numbered 2^64-1 the bound is held at
+// at 2fc8945be. After an event numbered 2^64-1 the bound is held at
 // 2^64-1 rather than wrapping to 0, which would ask the peer for every
 // event it still holds again: this module's own choice, as the
 // controller's nextEventMin.
@@ -204,7 +204,7 @@ func (s *Subscription) Active() bool {
 }
 
 // sustain starts a sustained subscription — ClientInteraction.ts:1160-1186 at
-// effbe2151 with SustainedSubscription: the subscription is returned at once
+// 2fc8945be with SustainedSubscription: the subscription is returned at once
 // and its loop ([sustainRun]) establishes the underlying one,
 // with a connection that does not time out (ClientInteraction.ts:1161-1163).
 func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, node interactionseam.SustainNode) (*Subscription, error) {
@@ -222,7 +222,7 @@ func (c *Interaction) sustain(peer exchange.PeerAddress, req SubscribeRequest, n
 }
 
 // setActive is the active/inactive observable pair
-// (SustainedSubscription.ts:403-447 at effbe2151).
+// (SustainedSubscription.ts:403-447 at 2fc8945be).
 //
 //nolint:contextcheck // the callbacks get the handler base, not a caller's ctx
 func (s *Subscription) setActive(active bool) {
@@ -234,7 +234,7 @@ func (s *Subscription) setActive(active bool) {
 	// Every new underlying subscription is told to the host, also the one
 	// made after a mode flip, through which the subscription stayed active;
 	// the end of one only when it was active. Mirrors matter.js
-	// SustainedSubscription.ts:403-447 (#setLive) at effbe2151.
+	// SustainedSubscription.ts:403-447 (#setLive) at 2fc8945be.
 	if (active || changed) && st.opts.ActiveChanged != nil {
 		st.opts.ActiveChanged(s.reg.BaseContext(), active)
 	}
@@ -243,12 +243,12 @@ func (s *Subscription) setActive(active bool) {
 // SITRetryInterval is the delay before a sustained subscription retries a
 // peer whose subscribe failed while it required awaiting and that stopped
 // requiring it since — a runtime LIT→SIT flip leaves no wake edge to park
-// for (SIT_RETRY_INTERVAL, SustainedSubscription.ts:539-551 at effbe2151).
+// for (SIT_RETRY_INTERVAL, SustainedSubscription.ts:539-551 at 2fc8945be).
 const SITRetryInterval = 15 * time.Second
 
 // sustainRun keeps a sustained subscription established until its context
 // ends: matter.js SustainedSubscription.#run (SustainedSubscription.ts:116-337
-// at effbe2151). It is a state machine on one goroutine. Each state does its
+// at 2fc8945be). It is a state machine on one goroutine. Each state does its
 // part and returns the next; what only the next one needs goes along as its
 // argument, and the fields hold what outlives them.
 //
@@ -269,7 +269,7 @@ type sustainRun struct {
 	bootstrap func(context.Context) error
 	// losses paces consecutive short-lived subscriptions, a schedule beside
 	// that of the attempts, which starts over with every start as matter.js's
-	// does (SustainedSubscription.ts:203 inside the loop of :139 at effbe2151;
+	// does (SustainedSubscription.ts:203 inside the loop of :139 at 2fc8945be;
 	// connectedhomeip resets its count at every SubscribeResponse,
 	// src/app/ReadClient.cpp:1189 at 043d5633). A subscription lost before it
 	// lasted losses' current interval waits the next step before the
@@ -440,7 +440,7 @@ func (r *sustainRun) live(closed <-chan struct{}) sustainPhase {
 		// The subscription is inactive before its hold on the wakefulness ends,
 		// so a Check-In found overdue then leaves the peer waiting for its
 		// discovery. matter.js ends in the same state without fixing the order
-		// (#setLive in #run, SustainedSubscription.ts:287-293 at effbe2151;
+		// (#setLive in #run, SustainedSubscription.ts:287-293 at 2fc8945be;
 		// #onCheckInMissed, IcdClient.ts:800-814): by a count of its promise
 		// hops, not by a run, it reports the subscription not live first.
 		r.sub.setActive(false)
@@ -550,7 +550,7 @@ func (r *sustainRun) record(inner *Subscription, id uint32) {
 // probe asks whether the peer still answers on its session. When it does not,
 // the attempt that follows connects anew. A TCP session that is there has its
 // connection, and nothing to probe (ClientInteraction.ts:1179-1183 at
-// effbe2151).
+// 2fc8945be).
 func (r *sustainRun) probe(ctx context.Context) {
 	if s := r.c.provider.Session(); s != nil && s.Transport() == route.TransportTCP {
 		return

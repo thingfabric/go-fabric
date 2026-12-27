@@ -19,7 +19,7 @@ import (
 // without one, or none attached — is answered with a failure report
 // (GeneralFailure, InvalidParameter) and begins nothing: no claim, no
 // counted failure. matter.js sends InvalidParam when no PASE server is set
-// (SecureChannelProtocol.ts:122-128 at effbe2151). The control: an acceptor
+// (SecureChannelProtocol.ts:122-128 at 2fc8945be). The control: an acceptor
 // attached while the window is closed runs the handshake.
 func TestPBKDFParamRequestOnAClosedWindowIsAnsweredInvalidParam(t *testing.T) {
 	t.Parallel()
@@ -97,7 +97,7 @@ func (r paseListingRegistry) Sessions() []operational.SessionInfo {
 // timer closes the window and leaves a PASE session alive; a
 // PBKDFParamRequest then meets the closed window first and is answered
 // InvalidParameter, as matter.js answers it with no PASE server set
-// whatever sessions remain (SecureChannelProtocol.ts:121-129 at effbe2151).
+// whatever sessions remain (SecureChannelProtocol.ts:121-129 at 2fc8945be).
 func TestPBKDFParamRequestOnAClosedWindowBesideALivePASESession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

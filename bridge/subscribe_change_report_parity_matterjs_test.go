@@ -25,7 +25,7 @@ import (
 // values of the changed paths and no status — a changed path whose read no
 // longer succeeds (its endpoint removed) is left out. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeSubscriptionResponse.ts:91-93
-// at effbe2151 (addStatus suppressed "For Filtered responses"), which
+// at 2fc8945be (addStatus suppressed "For Filtered responses"), which
 // packages/node/src/node/server/ServerSubscription.ts:898-906 builds every
 // update through.
 func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
@@ -49,7 +49,7 @@ func TestSubscriptionAttributeReportsCarryNoStatus(t *testing.T) {
 // TestPrimingReportStatusesFirst: the statuses of a priming report's
 // concrete paths precede its first value. Mirrors matter.js
 // packages/node/src/node/server/ServerSubscription.ts:663-691 at
-// effbe2151, which emits AttributeReadResponse's reports — every status of
+// 2fc8945be, which emits AttributeReadResponse's reports — every status of
 // the request first (addConcrete, AttributeReadResponse.ts:88-100) — holding
 // the statuses back until the first value (delayedStatusReports).
 func TestPrimingReportStatusesFirst(t *testing.T) {
@@ -160,7 +160,7 @@ func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p
 // (im.AttributePathChecker) — an absent endpoint or cluster is not read —
 // and reads every other concrete path once, the statuses still first.
 // matter.js decides a concrete path's status from the model
-// (AttributeReadResponse.ts:255-270 at effbe2151) and reads its value
+// (AttributeReadResponse.ts:255-270 at 2fc8945be) and reads its value
 // once, in the producer (:283-309).
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()

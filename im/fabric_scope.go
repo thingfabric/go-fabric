@@ -55,8 +55,8 @@ type FabricScope struct {
 //     scope.Fields names;
 //   - the reader's own entry is kept as it is.
 //
-// Mirrors matter.js at effbe2151: the list filter of
-// packages/node/src/behavior/state/managed/values/ListManager.ts:608-618
+// Mirrors matter.js at 2fc8945be: the list filter of
+// packages/node/src/behavior/state/managed/values/ListManager.ts:615-625
 // (createProxy filters a fabric-scoped list for a remote reader when the
 // read is fabric-filtered, or for every remote read of a fabric-sensitive
 // list) and the field mask of StructManager.ts:63, StructManager.ts:77-79, StructManager.ts:109-112 (an
@@ -70,7 +70,7 @@ type FabricScope struct {
 // packages/protocol/src/interaction/InteractionMessenger.ts:593-597,
 // InteractionMessenger.ts:880). An entry without a FabricIndex is the one place it departs:
 // matter.js's FabricFilteredListProxyHandler shows such an entry to every
-// fabric (ListManager.ts:491-497); connectedhomeip's list encoder refuses
+// fabric (ListManager.ts:498-504); connectedhomeip's list encoder refuses
 // it with CHIP_ERROR_INVALID_FABRIC_INDEX when its index is
 // kUndefinedFabricIndex, 0 (src/app/AttributeValueEncoder.h:100,
 // src/lib/core/DataModelTypes.h:69 at 043d5633), and the report engine

@@ -75,7 +75,7 @@ func TestGroupKeyManagementCommandsOverTheWire(t *testing.T) {
 
 		// KeySetWrite with GroupKeyMulticastPolicy=AllNodes: matter.js accepts
 		// any policy and ignores it (GroupKeyManagementServer.ts:48, :201-206,
-		// :500 at effbe2151).
+		// :500 at 2fc8945be).
 		if _, _, status, isStatus := invokeResult(t, h.invoke(0, gkmCluster, gkmCmdKeySetWrite, putKeySet(0x01A1, key, 2220000, 1))); !isStatus || status != contract.StatusSuccess {
 			t.Fatalf("KeySetWrite status = %v (isStatus=%v), want Success", status, isStatus)
 		}

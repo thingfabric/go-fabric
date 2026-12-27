@@ -4,11 +4,11 @@
 package groups
 
 // A port of matter.js packages/protocol/test/session/SessionManagerTest.ts
-// at effbe2151, the reception-state cases of a key set's removal: matter.js
+// at 2fc8945be, the reception-state cases of a key set's removal: matter.js
 // keys the replay window on the operational key
 // (packages/protocol/src/groups/MessagingState.ts:80-90) and forgets it when
 // the last key set deriving that key goes
-// (packages/protocol/src/groups/FabricGroups.ts:190-225,
+// (packages/protocol/src/groups/FabricGroups.ts:198-233,
 // #forgetUnreferencedReceptionState). The case of a forgotten fabric is this
 // module's own.
 

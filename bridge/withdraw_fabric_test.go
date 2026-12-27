@@ -33,8 +33,8 @@ func activeOperationalInstances(noop *mdns.Noop) map[string]bool {
 // (compressedFabricID, nodeID) identity. A republish alone cannot retire
 // the record — the advertiser only re-announces what it still holds —
 // so RemoveFabric and a NodeID-changing UpdateNOC both need the explicit
-// withdraw. Mirrors matter.js DeviceAdvertiser.ts:80-107, :109-112 at
-// effbe2151.
+// withdraw. Mirrors matter.js DeviceAdvertiser.ts:87-114, :116-119 at
+// 2fc8945be.
 func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -120,7 +120,9 @@ type failingAdvertiser struct{ *mdns.Noop }
 
 var errAdvertiser = errors.New("advertiser refuses")
 
-func (*failingAdvertiser) Publish(context.Context, mdns.Service) error { return errAdvertiser }
+func (*failingAdvertiser) Publish(context.Context, mdns.Service, mdns.BroadcastEvent) error {
+	return errAdvertiser
+}
 
 func (*failingAdvertiser) Withdraw(context.Context, string, string) error { return errAdvertiser }
 

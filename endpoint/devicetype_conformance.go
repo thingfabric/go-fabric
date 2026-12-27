@@ -115,7 +115,7 @@ func (p *dtPass) of(ep datatype.EndpointNumber) *dtResolved {
 		// tallies each endpoint's application device types as a set
 		// (packages/model/src/logic/device-types/ConditionAssertions.ts:715-727
 		// applicationDeviceTypeIdsOf returns a Set, tallied at :699-703, at
-		// effbe2151), and in what the endpoint is judged against.
+		// 2fc8945be), and in what the endpoint is judged against.
 		if dt, ok := p.l.m.deviceTypes[id]; ok && !listed[id] {
 			listed[id] = true
 			r.deviceTypes = append(r.deviceTypes, dt)
@@ -557,7 +557,7 @@ func (s *dtScopeConditions) conditionsOf(ep datatype.EndpointNumber) map[string]
 // names among ep's conditions that hold only because an endpoint of the
 // node scope asserts them at Root; none for any endpoint but the node
 // endpoint. Mirrors packages/model/src/logic/device-types/
-// ConditionAssertions.ts:411-417 at effbe2151.
+// ConditionAssertions.ts:411-417 at 2fc8945be.
 func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[string]bool {
 	if ep != s.nodeEp {
 		return nil
@@ -570,7 +570,7 @@ func (s *dtScopeConditions) rootAssertedOf(ep datatype.EndpointNumber) map[strin
 // on it: its own at Self, those above it at Descendant, and at Root any in the
 // scope. A condition set here sets no other. For rootAssertedOf it notes what
 // is true by a Root assertion alone (#assertedOn,
-// ConditionAssertions.ts:449-471 at effbe2151).
+// ConditionAssertions.ts:449-471 at 2fc8945be).
 func (s *dtScopeConditions) assertedOn(ep datatype.EndpointNumber) map[string]bool {
 	conds := map[string]bool{}
 	for c := range s.underivedOf(ep) {
@@ -671,8 +671,8 @@ type dtContext struct {
 // what is new (DeviceTypeConformance.check). judged is check for an endpoint in
 // a node scope, and nothing for one no node endpoint is above: matter.js's
 // service judges the endpoints of a node scope and leaves any other unjudged
-// (packages/node/src/node/server/DeviceTypeConformanceService.ts:480-484 at
-// effbe2151, #judge). check judges any endpoint, as DeviceTypeConformance.check
+// (packages/node/src/node/server/DeviceTypeConformanceService.ts:487-491 at
+// 2fc8945be, #judge). check judges any endpoint, as DeviceTypeConformance.check
 // does.
 func (p *dtPass) judged(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	if _, ok := p.nodeEndpointOf(ep); !ok {
@@ -694,7 +694,7 @@ func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 	judged := p.checkDeviceTypes(facts, conditions, collection, true)
 	if rootAsserted := collection.rootAssertedOf(ep); len(rootAsserted) > 0 {
 		// Judge again without the Root assertions and see whether it is still
-		// there (DeviceTypeConformance.ts:65-79 at effbe2151).
+		// there (DeviceTypeConformance.ts:71-85 at 2fc8945be).
 		unasserted := map[string]bool{}
 		for name := range conditions {
 			if !rootAsserted[name] {
@@ -733,7 +733,7 @@ func (p *dtPass) check(ep datatype.EndpointNumber) []DeviceTypeViolation {
 // their cluster requirements and the composition each requires.
 // memoize reads the components from the pass's cache, which holds them
 // under the endpoint's own conditions; a re-check under others groups
-// them afresh. Mirrors DeviceTypeConformance.ts:256-282 at effbe2151,
+// them afresh. Mirrors DeviceTypeConformance.ts:262-288 at 2fc8945be,
 // checkDeviceTypes.
 func (p *dtPass) checkDeviceTypes(facts *dtResolved, conditions map[string]bool, collection *dtScopeConditions, memoize bool) []DeviceTypeViolation {
 	var violations []DeviceTypeViolation
@@ -961,15 +961,27 @@ func (p *dtPass) groupComponents(dt *schema.DeviceTypeDefinition, conditions, un
 }
 
 // candidatesOf goes by the exact device type; a type derived from the
-// component's is not one.
+// component's is not one. The composing endpoint comes first when it carries the
+// component itself (listsUtility). Mirrors matter.js
+// packages/model/src/logic/device-types/DeviceTypeConformance.ts:602-619 at
+// 2fc8945be (candidatesOf, listsUtility).
 func (p *dtPass) candidatesOf(facts *dtResolved, comp *dtComponent) []*dtResolved {
 	var out []*dtResolved
+	if facts.listsUtility(comp) {
+		out = append(out, facts)
+	}
 	for _, ep := range facts.compositionScope() {
 		if r := p.of(ep); r.listsDeviceType(comp.deviceType.ID) {
 			out = append(out, r)
 		}
 	}
 	return out
+}
+
+// listsUtility reports whether comp is a utility device type the endpoint lists:
+// one an endpoint may have beside its application device type (Core § 9.2.1).
+func (r *dtResolved) listsUtility(comp *dtComponent) bool {
+	return comp.deviceType.Classification == schema.DeviceClassUtility && r.listsDeviceType(comp.deviceType.ID)
 }
 
 // failuresOf: the departures of candidate from the requirements nested in
@@ -1281,12 +1293,17 @@ type dtFilling struct {
 }
 
 // fillingsOf: the component requirements of composer's device types that
-// facts' endpoint fills with at least one applying instance.
+// facts' endpoint fills with at least one applying instance. Where the
+// two are one endpoint, only a utility component counts (listsUtility).
 func (p *dtPass) fillingsOf(composer datatype.EndpointNumber, facts *dtResolved, conditions map[string]bool) []dtFilling {
 	var filled []dtFilling
 	for _, dt := range p.of(composer).deviceTypes {
 		for _, comp := range p.componentsOf(composer, dt, conditions) {
-			if !facts.listsDeviceType(comp.deviceType.ID) {
+			fills := facts.listsDeviceType(comp.deviceType.ID)
+			if composer == facts.ep {
+				fills = facts.listsUtility(comp)
+			}
+			if !fills {
 				continue
 			}
 			var insts []dtInstance
@@ -1339,14 +1356,17 @@ func (p *dtPass) unfilled(composer datatype.EndpointNumber, facts *dtResolved, f
 }
 
 // checkComponentOf looks up from the endpoint: whichever ancestor needs it as
-// a component also says what it must have. unfilled does the comparison.
+// a component also says what it must have, and so does the endpoint itself of a
+// utility component it carries. unfilled does the comparison. Mirrors matter.js
+// packages/model/src/logic/device-types/DeviceTypeConformance.ts:932-996 at
+// 2fc8945be (checkComponentOf).
 func (p *dtPass) checkComponentOf(violations *[]DeviceTypeViolation, facts *dtResolved, collection *dtScopeConditions) {
-	if len(facts.deviceTypes) == 0 || facts.isNodeEndpoint() {
+	if len(facts.deviceTypes) == 0 {
 		return
 	}
-	for composer, ok := p.facts.parentOf(facts.ep); ok; composer, ok = p.facts.parentOf(composer) {
+	for composer, ok := facts.ep, true; ok; composer, ok = p.facts.parentOf(composer) {
 		filled := p.fillingsOf(composer, facts, collection.conditionsOf(composer))
-		if len(filled) > 0 && p.of(composer).composes(facts.ep) {
+		if len(filled) > 0 && (composer == facts.ep || p.of(composer).composes(facts.ep)) {
 			for _, f := range filled {
 				if v, bad := p.unfilled(composer, facts, f, collection); bad {
 					*violations = append(*violations, v)

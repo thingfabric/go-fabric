@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/color-control/ColorControlServerTest.ts
-// at effbe2151: the case of describe "ColorControl stop" in which
+// at 2fc8945be: the case of describe "ColorControl stop" in which
 // StopMoveStep leaves a running colour loop and its remaining time alone.
 // The cyclic hue transition is ported in cluster/transition
 // (TestCyclicHueDownwards), other stop cases in this package
@@ -130,7 +130,7 @@ func TestParityMatterJS_ColorControlServerTest(t *testing.T) {
 			c.invoke(t, ccdef.CmdMoveToSaturation, ccdef.MoveToSaturationRequest{Saturation: 254, TransitionTime: 100})
 			c.wantReports(t, 100)
 			c.invoke(t, ccdef.CmdStopMoveStep, ccdef.StopMoveStepRequest{})
-			c.wantReports(t, 100, 0) // the loop has no end, so nothing steps to an end (effbe2151)
+			c.wantReports(t, 100, 0) // the loop has no end, so nothing steps to an end (2fc8945be)
 			if got := c.read(t, ccdef.AttrColorLoopActive); got != colorLoopActive {
 				t.Errorf("ColorLoopActive %v, want Active", got)
 			}

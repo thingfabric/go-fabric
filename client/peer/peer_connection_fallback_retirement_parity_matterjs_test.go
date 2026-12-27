@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionFallbackRetirementTest.ts at
-// effbe2151: retiring the speculative fallback address once discovery
+// 2fc8945be: retiring the speculative fallback address once discovery
 // settled without it, the supersession decision, the keep-alive guard of
 // deleteAddress and the scheduler stagger.
 //

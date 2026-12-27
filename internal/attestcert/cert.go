@@ -29,7 +29,7 @@ import (
 
 // maxDERSize is matter.js MAX_DER_CERTIFICATE_SIZE
 // (kinds/common.ts:13), the limit of a traditional certificate
-// (Certificate.ts:672-677, :811-816, MAX_DER_CERTIFICATE_SIZE).
+// (Certificate.ts:650-655, :789-794 at 2fc8945be, MAX_DER_CERTIFICATE_SIZE).
 const maxDERSize = 600
 
 // maxPQCDERSize is matter.js MAX_PQC_DER_CERTIFICATE_SIZE
@@ -47,7 +47,7 @@ var ErrMLDSADisabled = errors.New("attestation: no ML-DSA in attestation certifi
 const MatterEpochOffset int64 = 946684800
 
 // NonWellDefined is X520.NON_WELL_DEFINED_DATE, 99991231235959Z, which
-// matter.js reads as 0 (Certificate.ts:631-635).
+// matter.js reads as 0 (Certificate.ts:609-613).
 var NonWellDefined = time.Date(9999, 12, 31, 23, 59, 59, 0, time.UTC)
 
 // Cert is a parsed attestation certificate.
@@ -60,18 +60,18 @@ type Cert struct {
 }
 
 // Parse is Paa/Pai/Dac.fromAsn1 (kinds/AttestationCertificates.ts:50-233
-// at effbe2151): the DER parse with the size limit and the required
+// at 2fc8945be): the DER parse with the size limit and the required
 // extensions of the kind, the Matter vendor and product id of the subject,
 // the validity in Matter epoch seconds; a DAC's key is EC P-256 (the Dac
-// constructor, :235-247 at effbe2151), and a DAC or PAI is held to its
-// profile (:107-196 at effbe2151), a violation being a [*ProfileError]. It
+// constructor, :235-247 at 2fc8945be), and a DAC or PAI is held to its
+// profile (:107-196 at 2fc8945be), a violation being a [*ProfileError]. It
 // parses with PQC Phase 1's size limit (parseAttestationCertificate,
-// :50-63 at effbe2151); a traditional certificate stays bound to 600 bytes,
+// :50-63 at 2fc8945be); a traditional certificate stays bound to 600 bytes,
 // and one that uses ML-DSA while the feature is off is
 // [ErrMLDSADisabled]. The PAA profile is not checked.
 //
 // acceptProfileViolation is AttestationParseOptions.acceptProfileViolation
-// (AttestationCertificates.ts:29-48 at effbe2151): no profile check, and basic constraints not
+// (AttestationCertificates.ts:29-48 at 2fc8945be): no profile check, and basic constraints not
 // required of a PAA either; key usage and the key identifiers stay
 // required, as a certificate without them is unusable.
 func Parse(raw []byte, kind Kind, acceptProfileViolation bool) (*Cert, error) {
@@ -84,9 +84,9 @@ func Parse(raw []byte, kind Kind, acceptProfileViolation bool) (*Cert, error) {
 		// twice (RFC 5280 §4.2) or a version field above 2, which
 		// matter.js parses and refuses in the DAC and PAI profile
 		// (assertCommonProfile, AttestationCertificates.ts:122-129 at
-		// effbe2151) — after the required extensions of the parse
+		// 2fc8945be) — after the required extensions of the parse
 		// (Certificate.ts:589-593), which come first here too.
-		if (kind == KindDAC || kind == KindPAI) && !acceptProfileViolation {
+		if (kind == KindDAC || kind == KindPAI) && !acceptProfileViolation && CheckValidityForm(raw) == nil {
 			if enc, encErr := ReadEncoding(raw); encErr == nil {
 				if reqErr := checkRequiredExtensions(kind, false, &enc); reqErr != nil {
 					return nil, reqErr
@@ -99,11 +99,14 @@ func Parse(raw []byte, kind Kind, acceptProfileViolation bool) (*Cert, error) {
 		return nil, err
 	}
 	// The issuer's and the subject's vendor and product id are read as
-	// the DER parse reads them, issuer first, before the required
-	// extensions and the traditional size limit (Certificate.ts:729, :740,
-	// :792, :812 at effbe2151) and before the ML-DSA check of
+	// the DER parse reads them, issuer first and the validity between them,
+	// before the required extensions and the traditional size limit
+	// (Certificate.ts:707, :714-715, :718, :770, :790 at 2fc8945be) and before the ML-DSA check of
 	// parseAttestationCertificate (AttestationCertificates.ts:56-61).
 	if _, _, err := MatterIDsOfRaw(c.RawIssuer); err != nil {
+		return nil, err
+	}
+	if err := CheckValidityForm(raw); err != nil {
 		return nil, err
 	}
 	vid, pid, err := MatterIDsOfRaw(c.RawSubject)
@@ -151,7 +154,41 @@ func Parse(raw []byte, kind Kind, acceptProfileViolation bool) (*Cert, error) {
 	return a, nil
 }
 
-// matterTime is Certificate.ts:601-639 (parseDate): 0 for the
+// CheckValidityForm refuses a certificate whose notBefore or notAfter is in no
+// form RFC 5280 §4.1.2.5 allows ([der.Time]). crypto/x509 takes a UTCTime
+// without seconds and either type with a zone offset, so the times are read
+// again beside it. The error is no [*ProfileError]: the certificate does not
+// parse.
+//
+// Mirrors matter.js packages/protocol/src/certificate/kinds/Certificate.ts:
+// 710-715 and :601-607 at 2fc8945be (parseAsn1Certificate, parseDate).
+func CheckValidityForm(raw []byte) error {
+	cert, err := DecodeDER(raw)
+	if err != nil {
+		return err
+	}
+	if len(cert.Elements) < 1 {
+		return errors.New("attestation: invalid certificate structure")
+	}
+	tbs := cert.Elements[0].Elements
+	// Serial, signature algorithm and issuer stand before the validity, and a
+	// version before them where the certificate states one.
+	idx := 3
+	if len(tbs) > 0 && tbs[0].Tag == 0xa0 {
+		idx++
+	}
+	if idx >= len(tbs) || len(tbs[idx].Elements) != 2 {
+		return errors.New("attestation: invalid validity structure")
+	}
+	for i, field := range []string{"notBefore", "notAfter"} {
+		if _, err := der.Time(&tbs[idx].Elements[i]); err != nil {
+			return fmt.Errorf("attestation: invalid certificate %s: %w", field, err)
+		}
+	}
+	return nil
+}
+
+// matterTime is Certificate.ts:609-616 at 2fc8945be (parseDate): 0 for the
 // non-well-defined date, else Matter epoch seconds.
 func matterTime(t time.Time) int64 {
 	if t.Equal(NonWellDefined) {

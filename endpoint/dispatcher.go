@@ -56,7 +56,7 @@ func ownDataVersion(ep *Endpoint, srv contract.ClusterServer) (contract.ClusterD
 // persistent [Endpoint] keeps for the cluster otherwise — every cluster
 // instance has a version, the root's and the Aggregator's included.
 // Mirrors matter.js
-// packages/node/src/behavior/state/managed/Datasource.ts:763 at effbe2151
+// packages/node/src/behavior/state/managed/Datasource.ts:763 at 2fc8945be
 // (every Datasource starts its version at a random uint32). ok is false
 // only without an endpoint to keep one.
 func clusterDataVersionFor(ep *Endpoint, srv contract.ClusterServer) (version datatype.DataVersion, ok bool) {
@@ -362,7 +362,7 @@ var (
 // [im.AttributeExpansion] hands out a status for a fully concrete path
 // alone, as matter.js
 // packages/protocol/src/action/server/AttributeReadResponse.ts at
-// effbe2151 does (a wildcard path goes to addWildcard, :88-94, which
+// 2fc8945be does (a wildcard path goes to addWildcard, :88-94, which
 // adds no status, :149-197).
 //
 // subject is stamped into the context every server's MatterRead receives
@@ -371,7 +371,7 @@ var (
 // (OperationalCredentials.Fabrics, AccessControl.ACL) down to the
 // requesting fabric. Mirrors matter.js InteractionServer.ts
 // #executeReadInteraction → #prepareOnlineContext(…, isFabricFiltered)
-// (:306-326 at effbe2151). The zero subject reads nothing: a concrete path
+// (:306-326 at 2fc8945be). The zero subject reads nothing: a concrete path
 // answers UnsupportedAccess, a wildcard path selects nothing
 // ([refusesSubject]).
 func (d *TopologyDispatcher) Read(ctx context.Context, subject contract.Subject, path im.ConcreteAttributePath) []im.ReadResult {
@@ -457,7 +457,7 @@ func (d *TopologyDispatcher) AttributePathStatus(ctx context.Context, subject co
 // grant drives no read of the server. matter.js authorises a location
 // before it reads the value
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:250, :272
-// at effbe2151). A request without a stamped check — PASE, a local caller,
+// at 2fc8945be). A request without a stamped check — PASE, a local caller,
 // an im without an ACL checker — is not asked here; im's per-result check
 // stays the gate of what is reported.
 func (d *TopologyDispatcher) readAuthorized(ctx context.Context, path im.ConcreteAttributePath) bool {
@@ -476,7 +476,7 @@ func (d *TopologyDispatcher) readAuthorized(ctx context.Context, path im.Concret
 // path, the attribute skipped under a wildcard — matter.js
 // AttributeReadResponse.ts:272 with :474-476 (concrete path:
 // UNSUPPORTED_ACCESS) and :408-415 (wildcard: the attribute is skipped) at
-// effbe2151, and chip src/app/reporting/Engine.cpp:81-88.
+// 2fc8945be, and chip src/app/reporting/Engine.cpp:81-88.
 func readAllowed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
 	allowed := srv.MatterDescribe().ReadAccess
 	if allowed == nil {
@@ -516,7 +516,7 @@ func (d *TopologyDispatcher) ReadAtEndpoint(ctx context.Context, subject contrac
 // the cluster answers UnsupportedCluster; under a wildcard endpoint it is
 // skipped, and so is an attribute whose read does not succeed
 // (AttributeReadResponse.ts:259-261, :342-345, :387-388, :408-415 and
-// :420-425 at effbe2151).
+// :420-425 at 2fc8945be).
 func (d *TopologyDispatcher) readAt(ctx context.Context, ep *Endpoint, path im.ConcreteAttributePath, wildcardEndpoint bool, results []im.ReadResult) []im.ReadResult {
 	ePath := path
 	ePath.Endpoint = ep.ID
@@ -717,11 +717,11 @@ func (w *attributeWrite) attributeGate(srv contract.ClusterServer, clusterID dat
 	// access of every attribute of every snapshot cluster. A
 	// concrete path is answered with UNSUPPORTED_WRITE (mirrors
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:238-241
-	// at effbe2151, `if (!limits.writable) … return
+	// at 2fc8945be, `if (!limits.writable) … return
 	// this.#asStatus(path, Status.UnsupportedWrite)`; chip
 	// src/app/WriteHandler.cpp:789-790 at 043d5633); a wildcard
 	// path silently skips the attribute (mirrors
-	// AttributeWriteResponse.ts:338-340 at effbe2151, `if
+	// AttributeWriteResponse.ts:338-340 at 2fc8945be, `if
 	// (!attribute.limits.writable) return;`). An attribute without a read-only
 	// record — a writable one, one of a cluster the snapshot does not have
 	// (known == false) — falls through unchanged.
@@ -767,7 +767,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// without an accessing fabric does not write it, for every server, a
 	// declarer's attribute included — im's gate knows only the snapshot's.
 	// matter.js answers it after the timed check
-	// (AttributeWriteResponse.ts:255-258 at effbe2151).
+	// (AttributeWriteResponse.ts:255-258 at 2fc8945be).
 	scope := fabricScopeFor(ctx, srv, aPath.Attribute)
 	noFabric := scope != nil && !im.HasAccessingFabric(scope.Fabric)
 	// A path whose value im's authorizer ends the interaction
@@ -776,7 +776,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// before authorize, so the gate fires where the value would
 	// be written, which matter.js does in writeValue
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:250-259,
-	// :350-352 before :426-436 at effbe2151). The order against
+	// :350-352 before :426-436 at 2fc8945be). The order against
 	// the access check is kept: on a concrete path im decided
 	// access before dispatch and the authorizer is the gate
 	// alone, on a wildcard path every refusal skips the
@@ -794,7 +794,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// after the writability verdict and before the value is
 	// applied — the order matter.js uses in
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:338-348
-	// at effbe2151 (`if (!attribute.limits.writable) return;` then
+	// at 2fc8945be (`if (!attribute.limits.writable) return;` then
 	// `session.authorityAt(attribute.limits.writeLevel, …)`; the concrete
 	// path :238-248).
 	// A denied wildcard-endpoint location is skipped silently so
@@ -812,7 +812,7 @@ func (w *attributeWrite) accessGate(ctx context.Context, srv contract.ClusterSer
 	// attribute. Mirrors matter.js
 	// packages/protocol/src/action/server/AttributeWriteResponse.ts:251-254
 	// (`if (limits.timed && !this.session.timed) … Status.NeedsTimedInteraction`)
-	// and :350-352 for the wildcard path at effbe2151; chip
+	// and :350-352 for the wildcard path at 2fc8945be; chip
 	// src/app/WriteHandler.cpp:796-801 at 043d5633.
 	if timedRefused {
 		return refuseWrite(contract.StatusNeedsTimedInteraction, w.concrete(), pairsignal.OriginTimed), scope
@@ -863,7 +863,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// one the stamp does not reach stays FabricIndex 0, no fabric (Core §7.5.2).
 	// matter.js sets it too, when it decodes the value for the behaviour
 	// (packages/protocol/src/action/server/AttributeWriteResponse.ts:477-484
-	// at effbe2151).
+	// at 2fc8945be).
 	if scope != nil {
 		v.Value = stampAccessingFabric(v.Value, scope.Fabric)
 	}
@@ -871,7 +871,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// before any server runs: what matter.js validates as the value enters
 	// the behavior's state
 	// (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
-	// effbe2151), for every server with a generated definition, the
+	// 2fc8945be), for every server with a generated definition, the
 	// hand-written ones included.
 	if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
@@ -883,7 +883,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// nothing leaves it, as matter.js advances a datasource's
 	// version once per commit, only when a value changed
 	// (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-	// at effbe2151, an equal value no change at :1692-1697). The
+	// at 2fc8945be, an equal value no change at :1692-1697). The
 	// verdict is the server's ([writeOne], res.Commit); a server
 	// without one changed the written attribute. A root or
 	// Aggregator server with a tracker of its own advances it
@@ -952,8 +952,8 @@ func refusedWrite(ctx context.Context, path im.ConcreteAttributePath, status con
 // markHandlerError marks the origin of a handler's error for the device
 // side's command report: a host's [contract.StatusError], or an error of
 // no status type (answered FAILURE, as matter.js answers an unhandled
-// error, packages/protocol/src/action/server/CommandInvokeResponse.ts:512,
-// :519-520 at effbe2151), is the host's; a typed Interaction Model status of a
+// error, packages/protocol/src/action/server/CommandInvokeResponse.ts:518,
+// :525-526 at 2fc8945be), is the host's; a typed Interaction Model status of a
 // cluster server is the server's — unless it wraps an error of no status type,
 // the host port's failure a server answered FAILURE for (cluster/onoff's sink,
 // say).
@@ -1024,10 +1024,10 @@ func (d *TopologyDispatcher) CommandPathStatus(path im.ConcreteCommandPath) cont
 // endpoint does not serve, UNSUPPORTED_EVENT for an event its server does
 // not list, Success otherwise — the existence checks of matter.js
 // packages/protocol/src/action/server/EventReadResponse.ts:158-221 at
-// effbe2151 (#addConcrete), in their order. A path that names no event is
+// 2fc8945be (#addConcrete), in their order. A path that names no event is
 // UNSUPPORTED_EVENT when the server lists none: matter.js registers a
 // wildcard event path per event of the cluster (EventReadResponse.ts:277-284
-// at effbe2151), so such a cluster selects nothing. A server whose description
+// at 2fc8945be), so such a cluster selects nothing. A server whose description
 // lists no event ([contract.ClusterDescription.Events]), so neither shape of
 // path exists on it (EventReadResponse.ts:216-218 for a named one).
 func (d *TopologyDispatcher) EventPathStatus(path im.ConcreteEventPath) contract.Status {
@@ -1076,7 +1076,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 			// As the concrete path does ([TopologyDispatcher.Invoke]):
 			// matter.js runs a wildcard-endpoint or group invoke per
 			// endpoint exactly as a concrete one
-			// (CommandInvokeResponse.ts:330-358), and the scene
+			// (CommandInvokeResponse.ts:336-364), and the scene
 			// invalidation is the command's.
 			t.ep.invalidateSceneOnCommand(t.srv, path.Cluster)
 		}
@@ -1205,7 +1205,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	// cluster itself does not return a value. EventList (0xFFFA) is left out:
 	// matter.js marks it deprecated
 	// (packages/model/src/standard/elements/event-list.element.ts:12 at
-	// effbe2151, conformance D). In this project's pairing runs of 2026-05
+	// 2fc8945be, conformance D). In this project's pairing runs of 2026-05
 	// Apple Home answered it with `MTRErrorDomain Code=12 "No known schema for
 	// decoding attribute value."` and dropped the report stream
 	// (notes/parity/by_design.md, L2-D01); the public Matter.framework at the
@@ -1234,7 +1234,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 	// (im.CompareAttributeIDs) — a cluster without attributes of its own
 	// included, whose globals matter.js lists in its model's order too
 	// (packages/node/src/node/integration/ProtocolService.ts:450-524 at
-	// effbe2151).
+	// 2fc8945be).
 	clusterID := srv.MatterDescribe().ID
 	slices.SortFunc(out, func(a, b datatype.AttributeID) int { return im.CompareAttributeIDs(clusterID, a, b) })
 	return out
@@ -1253,7 +1253,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // it, so the server can project fabric-sensitive lists (e.g.
 // OperationalCredentials.Fabrics) to the requesting fabric. Mirrors
 // matter.js InteractionServer.ts #executeReadInteraction →
-// #prepareOnlineContext(…, isFabricFiltered) (:306-326 at effbe2151). The
+// #prepareOnlineContext(…, isFabricFiltered) (:306-326 at 2fc8945be). The
 // server's (nil, false) on a request for a fabric-scoped attribute is a
 // failed scoped read ([fabricScopedReadFailed]); on any other listed
 // attribute that is not a global it is a failed read too, answered
@@ -1270,7 +1270,7 @@ func (d *TopologyDispatcher) attributesFor(srv contract.ClusterServer, path im.C
 // this in HandleReadRequest for DataVersionFilter evaluation.
 // Mirrors matter.js, whose attribute value carries the cluster's version
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:302-308,
-// :508-515 at effbe2151).
+// :508-515 at 2fc8945be).
 func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path im.ConcreteAttributePath) im.ReadResult {
 	if !isGlobalAttribute(path.Attribute) && !slices.Contains(srv.MatterDescribe().Attributes, path.Attribute) {
 		return im.ReadResult{Path: path, Status: contract.StatusUnsupportedAttribute}
@@ -1308,7 +1308,7 @@ func readOne(ctx context.Context, ep *Endpoint, srv contract.ClusterServer, path
 		// (src/protocols/interaction_model/StatusCode.cpp:62); matter.js
 		// answers a read that throws with Status.Failure
 		// (packages/protocol/src/interaction/InteractionMessenger.ts:439-472
-		// at effbe2151). Neither answers UNSUPPORTED_ATTRIBUTE for an
+		// at 2fc8945be). Neither answers UNSUPPORTED_ATTRIBUTE for an
 		// attribute that exists.
 		return im.ReadResult{Path: path, Status: contract.StatusFailure}
 	}
@@ -1346,7 +1346,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 		// adds to a standard cluster: scoped as its own declaration states,
 		// as matter.js takes an element's scope from that element's own
 		// schema (packages/protocol/src/action/server/AccessControl.ts:509-525
-		// at effbe2151).
+		// at 2fc8945be).
 		ds, ok := srv.MatterDescribe().FabricScopes[attrID]
 		if !ok {
 			return nil
@@ -1370,7 +1370,7 @@ func fabricScopeFor(ctx context.Context, srv contract.ClusterServer, attrID data
 //
 // Mirrors matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:439-474 at
-// effbe2151 (InteractionServerMessenger.handleRequest: a read that throws
+// 2fc8945be (InteractionServerMessenger.handleRequest: a read that throws
 // is answered with Status.Failure, no other read stands in for it). There
 // the whole interaction answers it; here the attribute's path does.
 func fabricScopedReadFailed(ctx context.Context, srv contract.ClusterServer, attrID datatype.AttributeID) (contract.Status, bool) {
@@ -1427,7 +1427,7 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	// The two command lists read in ascending id order, whatever order the
 	// server lists them in; the server's own slice stays as it is. Mirrors
 	// matter.js packages/node/src/behavior/internal/ServerBehaviorBacking.ts:139-140
-	// at effbe2151 (acceptedIds.sort, [...generatedIds].sort, ascending).
+	// at 2fc8945be (acceptedIds.sort, [...generatedIds].sort, ascending).
 	case spec.AttrAcceptedCommandList:
 		return ascending(srv.MatterDescribe().AcceptedCommands), true
 	case spec.AttrGeneratedCommandList:
@@ -1435,7 +1435,7 @@ func synthesizeGlobalRead(srv contract.ClusterServer, attrID datatype.AttributeI
 	case spec.AttrEventList:
 		// EventList is deprecated (matter.js
 		// packages/model/src/standard/elements/event-list.element.ts:12 at
-		// effbe2151); [TopologyDispatcher.attributesFor] has the finding with
+		// 2fc8945be); [TopologyDispatcher.attributesFor] has the finding with
 		// Apple Home. Treat the attribute as unsupported (return false): a
 		// concrete read of it is answered StatusUnsupportedAttribute; a
 		// wildcard read never names it (attributesFor leaves it out), and an
@@ -1499,7 +1499,7 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 // request and its response validation: the request held first
 // ([requestHeld]), then the server, then its response ([responseHeld]).
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:634-790
-// at effbe2151 (invokeCommand: the request gate :664-698, the behavior's
+// at 2fc8945be (invokeCommand: the request gate :664-698, the behavior's
 // method, completeResponse :710-726).
 //
 // Each stage marks the origin of the status it fails with for the device
@@ -1541,7 +1541,7 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 // judged.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:710-726
-// at effbe2151 (completeResponse; the response validated as `data ?? {}`,
+// at 2fc8945be (completeResponse; the response validated as `data ?? {}`,
 // :617-618).
 func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
 	switch response.(type) {
@@ -1568,10 +1568,10 @@ func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatyp
 // cluster without a registered definition is not judged.
 //
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:340-343
-// at effbe2151 (each command of the per-endpoint cluster state bound to
+// at 2fc8945be (each command of the per-endpoint cluster state bound to
 // invokeCommand, whose gate is :664-698), reached only from the wire path
-// (packages/protocol/src/action/server/CommandInvokeResponse.ts:316, :358)
-// after the accepted-command check (:269-271) and the access check.
+// (packages/protocol/src/action/server/CommandInvokeResponse.ts:322, :364)
+// after the accepted-command check (:275-277) and the access check.
 func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, fields any) error {
 	def := spec.Lookup(srv.MatterDescribe().ID)
 	if def == nil {
@@ -1646,7 +1646,7 @@ func writeOne(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, 
 // A status error naming Success
 // answers FAILURE. Mirrors matter.js's answer to a StatusResponseError a
 // behaviour throws, its code and clusterCode
-// (packages/types/src/common/StatusResponseError.ts:18-25 at effbe2151).
+// (packages/types/src/common/StatusResponseError.ts:18-25 at 2fc8945be).
 // Returns (status, clusterStatus, hasClusterStatus).
 func classifyError(err error) (contract.Status, uint8, bool) {
 	if err == nil {
@@ -1694,13 +1694,13 @@ func hostStatusError(err error) (contract.StatusError, bool) {
 // View, so a View subject read their Administer attributes. matter.js
 // authorizes every read against the attribute's limits.readLevel
 // (packages/protocol/src/action/server/AttributeReadResponse.ts:272, and
-// :409-412 on the wildcard path, at effbe2151).
+// :409-412 on the wildcard path, at 2fc8945be).
 //
 // A path that does not resolve — no such endpoint, no such cluster on it,
 // an attribute the cluster does not list — takes no floor from the data
 // model: matter.js authorizes a concrete read at View first, answers the
 // existence statuses next and checks limits.readLevel only for an
-// attribute that exists (AttributeReadResponse.ts:250-274 at effbe2151), as
+// attribute that exists (AttributeReadResponse.ts:250-274 at 2fc8945be), as
 // [MinWritePrivilege] does for a write. The attribute list is asked only
 // for an attribute the data model reads above View.
 func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
@@ -1736,14 +1736,14 @@ func (d *TopologyDispatcher) MinReadPrivilege(endpoint datatype.EndpointNumber, 
 // authorizes a concrete write at View first, answers the existence
 // statuses next, and checks the write privilege only for an attribute that
 // exists (packages/protocol/src/action/server/AttributeWriteResponse.ts:207-248
-// at effbe2151, core spec §8.7.3.2), so a View subject learns that an
+// at 2fc8945be, core spec §8.7.3.2), so a View subject learns that an
 // attribute is absent, as it does on a read. The dispatcher's Write then
 // answers UNSUPPORTED_ENDPOINT, _CLUSTER or _ATTRIBUTE.
 //
 // An attribute that is not writable needs View only as well: both
 // references answer UNSUPPORTED_WRITE between the View pass and the
 // write-privilege pass (AttributeWriteResponse.ts:222, AttributeWriteResponse.ts:238-241, AttributeWriteResponse.ts:243-248 at
-// effbe2151; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794 at
+// 2fc8945be; chip src/app/WriteHandler.cpp:776, WriteHandler.cpp:789-790, WriteHandler.cpp:793-794 at
 // 043d5633 — a read-only attribute has no write privilege there at all), so
 // a subject that may view the cluster learns that the attribute is
 // read-only whatever else it may do. Before, such a subject was answered
@@ -1784,8 +1784,8 @@ func (d *TopologyDispatcher) MinWritePrivilege(endpoint datatype.EndpointNumber,
 // a command its server does not accept — needs Operate only: matter.js
 // authorizes a concrete invoke at Operate first, answers the existence
 // statuses next, and checks the command's privilege only for a command
-// that exists (packages/protocol/src/action/server/CommandInvokeResponse.ts:241-278
-// at effbe2151, core spec §8.8.3.2), so an Operate subject learns that a
+// that exists (packages/protocol/src/action/server/CommandInvokeResponse.ts:247-284
+// at 2fc8945be, core spec §8.8.3.2), so an Operate subject learns that a
 // Manage command's cluster is absent. The existence check then answers
 // UNSUPPORTED_ENDPOINT, _CLUSTER or _COMMAND.
 func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) datatype.Privilege {
@@ -1812,7 +1812,7 @@ func (d *TopologyDispatcher) MinInvokePrivilege(endpoint datatype.EndpointNumber
 // description of the cluster server the path resolves to lists
 // ([contract.ClusterDescription.TimedCommands]) — a description adds a
 // command, never drops one the model marks.
-// Mirrors matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:292-295
+// Mirrors matter.js packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301
 // (`limits.timed` read from the command's model).
 func (d *TopologyDispatcher) IsTimedCommand(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool {
 	if schema.IsTimedInvoke(clusterID, cmdID) {
@@ -1852,7 +1852,7 @@ const FabricIndexUnresolvable datatype.FabricIndex = 255
 // bridge could not resolve — because AddNOC adopts the commissioner's PASE
 // session onto the new fabric (matter.js OperationalCredentialsServer.ts:280-284
 // `session.fabric = fabric`) while the implicit Administer grant stays
-// (FabricAccessControl.ts:190 at effbe2151, `authMode === Pase &&
+// (FabricAccessControl.ts:190 at 2fc8945be, `authMode === Pase &&
 // isCommissioning`; isCommissioning is set only in the PASE branch of
 // #getIsdFromMessage, :320-323, so the auth mode is the whole condition).
 // Without the auth-mode term every post-AddNOC ACL write, GroupKeySetWrite
@@ -1888,7 +1888,7 @@ func (d *TopologyDispatcher) CheckACL(ctx context.Context, subject contract.Subj
 		// which grants on a fabric, never on a missing one. The implicit
 		// Administer is keyed on the PASE auth mode alone — matter.js
 		// packages/protocol/src/interaction/FabricAccessControl.ts:190 at
-		// effbe2151 (`authMode === Pase && isCommissioning`;
+		// 2fc8945be (`authMode === Pase && isCommissioning`;
 		// isCommissioning is set only in the PASE branch of
 		// #getIsdFromMessage, :320-323, so the auth mode is the whole
 		// condition);
@@ -2100,7 +2100,7 @@ func hasDeviceTypeOn(ep *Endpoint) func(datatype.DeviceTypeID) bool {
 //
 // Mirrors what matter.js compares a write's DataVersion with
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:261-264 at
-// effbe2151, cluster.version). Returns (0, false) only when the cluster is
+// 2fc8945be, cluster.version). Returns (0, false) only when the cluster is
 // not found.
 func (d *TopologyDispatcher) CurrentDataVersion(_ context.Context, endpoint datatype.EndpointNumber, clusterID datatype.ClusterID) (datatype.DataVersion, bool) {
 	ep := d.topology.FindByID(endpoint)
@@ -2133,8 +2133,8 @@ func isGlobalAttribute(id datatype.AttributeID) bool { return id >= 0xFFF8 && id
 // fabric's entries: on a request the dispatcher hands the server that
 // fabric's entries with the new element, whatever the server's read
 // returns ([writersEntries]). Mirrors matter.js, whose write context is
-// always fabric-filtered (InteractionServer.ts:489-494, ListManager.ts:608-622,
-// AttributeWriteResponse.ts:447-460 at effbe2151).
+// always fabric-filtered (InteractionServer.ts:489-494, ListManager.ts:615-629,
+// AttributeWriteResponse.ts:447-460 at 2fc8945be).
 //
 // The node itself ([contract.InternalSubject]) stays the node itself: its
 // append reads every fabric's entries whole — a server reads them so for
@@ -2145,7 +2145,7 @@ func isGlobalAttribute(id datatype.AttributeID) bool { return id >= 0xFFF8 && id
 // An attribute whose value is not a list — a slice other than an octet
 // string — answers INVALID_ACTION. Mirrors matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:446-453 at
-// effbe2151 (`if (!(tlv instanceof ArraySchema)) throw … Status.InvalidAction`,
+// 2fc8945be (`if (!(tlv instanceof ArraySchema)) throw … Status.InvalidAction`,
 // inside the try of writeValue, so the path's status). The attribute's type
 // is read from its current value: a nil one (a null list, or none) stays
 // CONSTRAINT_ERROR.

@@ -19,7 +19,7 @@ import (
 // The onboarding payloads the DD cases hand the DUT. The negative cases need
 // some that secure/setup refuses to encode, so this file packs the bits and
 // digits itself and checks nothing. matter.js's harness has the same
-// (support/chip-testing/test/cert/tc-dd-support.ts at effbe2151).
+// (support/chip-testing/test/cert/tc-dd-support.ts at 2fc8945be).
 
 // base38Alphabet is § 5.1.3's Base-38 alphabet.
 const base38Alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-."

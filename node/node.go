@@ -197,7 +197,7 @@ type Node struct {
 	// goroutine, `On…Async` queues it on the node's callback goroutine, and
 	// both return the unsubscribe function — as matter.js's node events are
 	// Observables a handler attaches to with `on` and detaches from with
-	// `off` (packages/general/src/util/Observable.ts:55, :70 at effbe2151).
+	// `off` (packages/general/src/util/Observable.ts:55, :70 at 2fc8945be).
 	// A callback's panic is contained and logged as observerPanic.
 	healthListeners    obs.Listeners[healthEvent]
 	otaStatusListeners obs.Listeners[otaProviderStatus]
@@ -266,7 +266,7 @@ type Node struct {
 	// were active.
 	reopenChecked func(armed bool, sessions int)
 	// commissioned is matter.js's CommissioningServer state.commissioned
-	// (CommissioningServer.ts:148-165 at effbe2151): true from a start
+	// (CommissioningServer.ts:148-165 at 2fc8945be): true from a start
 	// with stored fabrics and from a committed CommissioningComplete, false
 	// once the last fabric of a commissioned node is removed. A fabric
 	// that only a fail-safe added leaves it false, so the fail-safe's
@@ -981,7 +981,7 @@ func (n *Node) withdrawFabric(ctx context.Context, fabricIndex datatype.FabricIn
 // fabricLeaving is the cluster's OnFabricLeaving hook: the Leave event,
 // then the flush of the fabric's subscriptions, both while the store
 // still holds the fabric. Mirrors matter.js Fabric.leave
-// (packages/protocol/src/fabric/Fabric.ts:456-466 at effbe2151, leave):
+// (packages/protocol/src/fabric/Fabric.ts:456-466 at 2fc8945be, leave):
 // the leaving event BasicInformationServer answers with Leave
 // (BasicInformationServer.ts:175, :186-188), then every session's
 // closeSubscriptions(true), then the delete. A fail-safe's revert
@@ -1020,7 +1020,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 	}
 	n.br.EmitFabricRemoved(ctx, fabricIndex)
 	// The removed fabric's fabric-sensitive events leave the log
-	// (FabricScopedDataHandler.ts:111-159 at effbe2151), and one that a
+	// (FabricScopedDataHandler.ts:111-159 at 2fc8945be), and one that a
 	// server still emits is not taken (BD-Matter-Event-GoneFabric).
 	if log := n.br.EventLog(); log != nil {
 		log.DropFabric(fabricIndex)
@@ -1049,7 +1049,7 @@ func (n *Node) fabricRemoved(ctx context.Context, fabricIndex datatype.FabricInd
 // only the fail-safe added — a first commissioning rolled back — does not
 // decommission the node: matter.js's #syncCommissioned sees no change
 // for it (commissioned was never set, CommissioningServer.ts:148-152 at
-// effbe2151; a deletion is synced at once, :118-134) and starts no reset
+// 2fc8945be; a deletion is synced at once, :118-134) and starts no reset
 // (:136-140), so the window stays as the commissioning left it.
 func (n *Node) reopenIfDecommissionedWhenIdle(ctx context.Context) {
 	if !n.commissioned.Load() {
@@ -1086,6 +1086,7 @@ func (n *Node) reopenWhenIdle() {
 			armed := n.root.GeneralCommissioning != nil && n.root.GeneralCommissioning.FailSafeArmed()
 			sessions := n.sec.sessions.Active()
 			if !armed && sessions == 0 {
+				n.resetLocationIfDecommissioned()
 				n.reopenUnlessStopping()
 				return
 			}
@@ -1101,6 +1102,55 @@ func (n *Node) reopenWhenIdle() {
 	})
 	if !started {
 		n.reopenPending.Store(false)
+	}
+}
+
+// resetLocationIfDecommissioned returns BasicInformation's Location, which
+// a commissioner's SetRegulatoryConfig may have set, to the node's own once
+// the last fabric is gone and the node idle. matter.js erases the whole node
+// there (CommissioningServer.ts:200-201 at 2fc8945be, #endPendingReset and erase); the rest of what it
+// erases stays (BD-Matter-LastFabricReopenWithoutErase). A fabric that
+// exists by now keeps the Location. A stopping node does too, and resets it when
+// it starts again (settleLocation).
+func (n *Node) resetLocationIfDecommissioned() {
+	if n.stopBegan() || n.root.BasicInformation == nil {
+		return
+	}
+	if fabrics, err := n.st.ListFabrics(n.windowLife); err != nil || len(fabrics) > 0 {
+		return
+	}
+	n.resetLocation(n.windowLife)
+}
+
+// resetLocation is the reset of resetLocationIfDecommissioned. The mark that it
+// is due goes after it, so one that fails or is cut short is made at the next
+// start.
+func (n *Node) resetLocation(ctx context.Context) {
+	err := n.root.BasicInformation.ResetLocation(ctx)
+	if err == nil {
+		err = n.st.DeleteSettings(ctx, store.Setting(rootLocationCommissionedKey))
+	}
+	if err != nil {
+		n.logger.WarnContext(ctx, "node.location.reset", slog.Any("err", err))
+	}
+}
+
+// settleLocation is what a start does about the Location of a node that holds
+// fabrics or none: with one it is marked as the commissioning's, without one it
+// is reset when it still is, as the node stopped before it was idle.
+func (n *Node) settleLocation(ctx context.Context, fabrics int) {
+	if n.root.BasicInformation == nil {
+		return
+	}
+	if fabrics > 0 {
+		n.persisted.markLocation(ctx)
+		return
+	}
+	switch due, err := n.persisted.locationCommissioned(ctx); {
+	case err != nil:
+		n.logger.WarnContext(ctx, "node.location.reset", slog.Any("err", err))
+	case due:
+		n.resetLocation(ctx)
 	}
 }
 
@@ -1151,11 +1201,11 @@ func (n *Node) goKeeper(fn func()) bool {
 // sessions and records towards the fabric's peers
 // ([Node.closeClientFabricSessions]). Mirrors matter.js
 // packages/protocol/src/common/FailsafeContext.ts:171-174 (replaceFabric →
-// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:583);
+// SessionManager.deleteResumptionRecordsForFabric, SessionManager.ts:591);
 // the sessions close by the command itself,
 // `await timedOp.associatedFabric.replaced(this.context.exchange)`
 // (packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:373-374
-// at effbe2151).
+// at 2fc8945be).
 func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	oldCompressed, oldNode, hadOld := n.caseIDs.announceIdentity(fabricIndex)
 	loadErr := n.caseIDs.load(ctx, n.st, fabricIndex)
@@ -1192,7 +1242,7 @@ func (n *Node) fabricUpdated(ctx context.Context, fabricIndex datatype.FabricInd
 	// no group state moved, so no Groupcast observer runs under the NOC
 	// lock and no DataVersion moves. matter.js reads the node id through
 	// the fabric manager on every access
-	// (packages/protocol/src/session/GroupSession.ts:228-230 at effbe2151).
+	// (packages/protocol/src/session/GroupSession.ts:235-237 at 2fc8945be).
 	if err := n.groups.ReloadNodeID(ctx, fabricIndex); err != nil {
 		n.logger.WarnContext(ctx, "groups.fabric.node_id_reload_failed", slog.Int("fabric_index", int(fabricIndex)), slog.Any("err", err))
 	}
@@ -1475,8 +1525,8 @@ func (n *Node) observedFabricUpdated(ctx context.Context, fabricIndex datatype.F
 // no operational record, no session), the host sees the fabric as the
 // store now holds it. matter.js reports these as an "updated" fabric, the
 // fabric's persist emitting its replaced event (FabricManager.ts:265-278 at
-// effbe2151), which the node hands on as fabricsChanged
-// (CommissioningServer.ts:118-141 at effbe2151).
+// 2fc8945be), which the node hands on as fabricsChanged
+// (CommissioningServer.ts:118-141 at 2fc8945be).
 func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.notifyFabricUpdated(ctx, fabricIndex)
 }
@@ -1487,6 +1537,7 @@ func (n *Node) observedFabricChanged(ctx context.Context, fabricIndex datatype.F
 func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.FabricIndex) {
 	n.failSafe.completed(ctx, fabricIndex)
 	n.commissioned.Store(true)
+	n.persisted.markLocation(context.WithoutCancel(ctx))
 	n.leaveRadioWhenCommissioned() //nolint:contextcheck // the stop outlives the CommissioningComplete request on purpose (its response must not wait for the radio); it is bounded by the node's lifetime, n.life
 	// Matter §11.10.7.6 step 4, the PASE sessions cleared after the
 	// response, is the bridge's: it reads the command's response on its
@@ -1505,7 +1556,7 @@ func (n *Node) commissioningCompleted(ctx context.Context, fabricIndex datatype.
 // leaveRadioWhenCommissioned takes a node with a BLE radio off it once its
 // commissioning is committed — matter.js endUncommissionedMode on the
 // commissioned event (ServerNetworkRuntime.ts:294-308, wired at :386, at
-// effbe2151), which a fabric added under a fail-safe raises only once the
+// 2fc8945be), which a fabric added under a fail-safe raises only once the
 // fail-safe ended in its commit (CommissioningServer.ts:118-127, :148-158).
 // matter.js hands the deletion of the advertiser and the transport to the
 // runtime (:300-307); here it runs on a goroutine of its own, so the
@@ -1552,7 +1603,7 @@ func (n *Node) notifyFabricUpdated(ctx context.Context, fabricIndex datatype.Fab
 // The node counts as started once Start completed. A Start that fails
 // leaves the node startable, as matter.js's Node.start does — it sets the
 // target state back to "offline" and rethrows (Node.ts:124-126 at
-// effbe2151): the node is not started, a later Start runs the whole start
+// 2fc8945be): the node is not started, a later Start runs the whole start
 // path again, and what New opened (the store file of StorePath.Path) stays
 // open until Stop.
 // Every step that can fail — the DataModelTest check, the PartsList
@@ -1626,7 +1677,7 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// The DataModelTest feature against the node's MaxPathsPerInvoke, before
 	// anything goes online. Mirrors matter.js
 	// packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts
-	// #online (:414-415) → #assertDataModelTest (:186-204 at effbe2151):
+	// #online (:414-415) → #assertDataModelTest (:186-204 at 2fc8945be):
 	// without the feature a MaxPathsPerInvoke above one fails the node's
 	// start, with it a limit of one is logged.
 	if err := n.checkDataModelTest(); err != nil {
@@ -1719,6 +1770,9 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// only on a node already marked commissioned; marking it at the end
 	// would mark it again from this stale count.
 	n.commissioned.Store(err == nil && stored > 0)
+	if err == nil {
+		n.settleLocation(ctx, stored)
+	}
 	loaded, failed := n.loadStoredFabrics(ctx, fabrics)
 	n.fabricsStep(rec, begun, fabrics, loaded, failed, err)
 	incomplete = append(incomplete, failed...)
@@ -1753,14 +1807,14 @@ func (n *Node) startLocked(ctx context.Context, rec *diagrecord.StartRecorder) (
 	// queue flushes on the node's online event).
 	n.startBindings()
 	// An uncommissioned node opens its own window (main.go:475-485 at b4ea1f96^;
-	// matter.js CommissioningServer.ts:275-287 at effbe2151, which asks,
+	// matter.js CommissioningServer.ts:275-287 at 2fc8945be, which asks,
 	// before enterCommissionableMode, whether the fabric table is empty —
 	// not whether its identities loaded). A node with stored fabrics none
 	// of which loaded is a broken commissioned node, not a new one: advertising
 	// it as commissionable would invite a stranger onto a bridge its owners
 	// still administer. A store that cannot list its fabrics fails closed the
 	// same way. With Commissioning.WindowOnDemand the host opens it
-	// (CommissioningServer.ts:266-273 at effbe2151, `enabled: false`).
+	// (CommissioningServer.ts:266-273 at 2fc8945be, `enabled: false`).
 	switch {
 	case err != nil:
 	case stored == 0 && n.window.onDemand:
@@ -1919,7 +1973,7 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// OnFabricRemoved before Stop returns, instead of at the next start
 	// on this store — or never, when none follows. Mirrors matter.js
 	// packages/protocol/src/protocol/DeviceCommissioner.ts:361-374 at
-	// effbe2151 (close closes the fail-safe context), which the node's stop
+	// 2fc8945be (close closes the fail-safe context), which the node's stop
 	// reaches (packages/node/src/behavior/system/network/
 	// ServerNetworkRuntime.ts:446, `await env.close(DeviceCommissioner)`),
 	// and packages/protocol/src/common/FailsafeContext.ts:198-207 (a close
@@ -1949,6 +2003,9 @@ func (n *Node) stopParts(ctx context.Context, work *countedWork) error {
 	// Every live binding is removed before the client stack goes
 	// (BindingServer.ts:52, :160-163).
 	n.bindings.Close()
+	// The client stacks close their sessions before the bridge closes its own:
+	// the subscriptions on them end at the shutdown too, their records kept.
+	n.sec.subs.BeginShutdown()
 	n.closeClientStacks(ctx, work)
 	if n.resolverNames != nil {
 		_ = n.resolverNames.Close()
@@ -2172,7 +2229,7 @@ func (n *Node) advertisedInterfaces() []string {
 // or SoftwareUpdateCompleted for a start into the update the node's OTA
 // requestor recorded. A host passes it to a lighting OnOff server it builds
 // (onoff.Config.BootReason), which skips StartUpOnOff after a software
-// update (OnOffServer.ts:33-39, :325-330 at effbe2151).
+// update (OnOffServer.ts:33-39, :325-330 at 2fc8945be).
 func (n *Node) BootReason() gendiagdef.BootReasonEnum { return n.bootReason }
 
 // Store returns the credential store the node runs on.
@@ -2264,7 +2321,7 @@ func (r ringLogs) Logs(ctx context.Context, intent diaglogsdef.IntentEnum) ([]by
 
 // checkDataModelTest holds the DataModelTest feature against the node's
 // MaxPathsPerInvoke (GeneralDiagnosticsServer.ts #assertDataModelTest,
-// :186-204 at effbe2151).
+// :186-204 at 2fc8945be).
 func (n *Node) checkDataModelTest() error {
 	maxPaths := n.cfg.Limits.MaxPathsPerInvoke
 	if maxPaths == 0 {

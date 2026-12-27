@@ -138,7 +138,7 @@ func TestCommandFieldsReaderRefusesWhatTheDefinitionRefuses(t *testing.T) {
 // validateBoundaries throws ValidationOutOfBoundsError
 // (packages/types/src/tlv/TlvNumber.ts:151-156), and a ValidationError is
 // ConstraintError unless its subclass says otherwise (errorCode =
-// Status.ConstraintError, ValidationError.ts:16-29 at effbe2151).
+// Status.ConstraintError, ValidationError.ts:16-29 at 2fc8945be).
 // A field of the wrong TLV type is the definition's INVALID_COMMAND. A
 // payload that is not a whole structure is refused.
 func TestCommandFieldsReaderFieldCases(t *testing.T) {

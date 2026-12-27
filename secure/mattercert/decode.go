@@ -57,7 +57,7 @@ var (
 	// answer it with NOCResponse InvalidNodeOpId instead of InvalidNOC.
 	// Mirrors matter.js
 	// packages/protocol/src/certificate/kinds/Noc.ts:20 (OperationalNodeIdError
-	// extends CertificateError) thrown at :86-88, at effbe2151.
+	// extends CertificateError) thrown at :86-88, at 2fc8945be.
 	ErrNonOperationalNodeID = errors.New("mattercert: the NOC names a node id no node can have")
 	// ErrUnsupportedAlgorithm is returned for non-ECDSA signatures or
 	// non-P-256 keys.
@@ -91,7 +91,7 @@ type Certificate struct {
 // Root CAs carry a matter-rcac-id and never a matter-node-id; per
 // Matter §6.5.6.1 the matter-fabric-id attribute is OPTIONAL on a root. Apple's
 // root in matter.js's fixtures has one
-// (packages/protocol/test/certificate/TestCertificates.ts:48-56 at effbe2151);
+// (packages/protocol/test/certificate/TestCertificates.ts:48-56 at 2fc8945be);
 // the earlier `!HasFabricID` clause rejected such a root and aborted AddNOC
 // with "cert is not a root CA".
 func (c *Certificate) IsRoot() bool {
@@ -176,7 +176,7 @@ func Decode(raw []byte) (*Certificate, error) {
 	// The members whose zero value is a value of its own: absent, each would
 	// pass for one the issuer wrote. validateMandatory sees the others, and
 	// serves DER, which has these by its form. matter.js refuses a missing
-	// member (packages/types/src/tlv/TlvObject.ts:253-262 at effbe2151),
+	// member (packages/types/src/tlv/TlvObject.ts:253-262 at 2fc8945be),
 	// connectedhomeip too (src/credentials/CHIPCertToX509.cpp:63, CHIPCertToX509.cpp:68, CHIPCertToX509.cpp:522,
 	// CHIPCertToX509.cpp:529 at 043d5633).
 	for _, m := range []struct {
@@ -211,7 +211,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		return assignName(cert, el, tag, d)
 	case tagNotBefore, tagNotAfter:
 		// notBefore/notAfter are TlvUInt32 (operational.ts:138-139 at
-		// effbe2151), and matter.js's Schema.decode validates the bounds.
+		// 2fc8945be), and matter.js's Schema.decode validates the bounds.
 		v, err := uintField(el, 32, "validity time")
 		if err != nil {
 			return err
@@ -231,7 +231,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 		// The extensions are a TLV list, as the encoder writes them
 		// (encode.go); a structure, an array or a scalar is malformed,
 		// not descended into as if it were one. Mirrors matter.js: a
-		// TlvTaggedListPreservingOrder (operational.ts:37, :150 at effbe2151)
+		// TlvTaggedListPreservingOrder (operational.ts:37, :150 at 2fc8945be)
 		// is of type List (TlvObject.ts:392-393) and refuses another type
 		// (:205-207).
 		if el.Type != tlv.TypeList {
@@ -262,7 +262,7 @@ func assignField(cert *Certificate, el tlv.Element, d *tlv.Decoder) error {
 // assignName reads the issuer or the subject. Each is a TLV list; a structure
 // (TC-JFADMIN-1.2 step 16 writes one) or anything else is refused, as by
 // matter.js (packages/protocol/src/certificate/kinds/DistinguishedName.ts:636-638
-// at effbe2151) and connectedhomeip (src/credentials/CHIPCert.cpp:784 at
+// at 2fc8945be) and connectedhomeip (src/credentials/CHIPCert.cpp:784 at
 // 043d5633).
 func assignName(cert *Certificate, el tlv.Element, tag uint8, d *tlv.Decoder) error {
 	what, into := "issuer", &cert.Issuer
@@ -304,7 +304,7 @@ func assignAlgorithm(cert *Certificate, el tlv.Element, tag uint8) error {
 // TLV type, or a value wider than the member's bits, is refused — not
 // masked to the width or read as 0. The encoding's own width is free; only the value is
 // bounded. Mirrors matter.js's number schemas, which refuse another type
-// (packages/types/src/tlv/TlvNumber.ts:124-131 at effbe2151) and validate the bounds
+// (packages/types/src/tlv/TlvNumber.ts:124-131 at 2fc8945be) and validate the bounds
 // (:151-155) of the certificate's integer members
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:129-151; the DN's Matter
 // ids :58-64).
@@ -322,7 +322,7 @@ func uintField(el tlv.Element, bits uint, name string) (uint64, error) {
 
 // octetsField is an octet-string member's value; an element of another
 // TLV type is refused rather than read as empty, as matter.js refuses
-// it (packages/types/src/tlv/TlvString.ts:67 at effbe2151).
+// it (packages/types/src/tlv/TlvString.ts:67 at 2fc8945be).
 func octetsField(el tlv.Element, name string) ([]byte, error) {
 	if el.Type < tlv.TypeOctetStr1 || el.Type > tlv.TypeOctetStr8 {
 		return nil, fmt.Errorf("%w: %s: TLV type 0x%02X, want an octet string", ErrMalformed, name, uint8(el.Type))
@@ -352,7 +352,7 @@ func skipContainer(d *tlv.Decoder) error {
 // maxSerialSize is the longest serial number taken: one byte more than a
 // certificate may have, for devices in the field that carry it (matter.js
 // packages/protocol/src/certificate/kinds/OperationalBase.ts:63-74 at
-// effbe2151).
+// 2fc8945be).
 const maxSerialSize = 21
 
 // validateMandatory judges what every certificate has in common, read from
@@ -397,5 +397,5 @@ func validateMandatory(c *Certificate) error {
 // keyIDSize is the length of the subject and authority key identifiers:
 // 160 bits, as matter.js's certificate schema bounds them
 // (packages/protocol/src/certificate/kinds/definitions/operational.ts:47-48
-// at effbe2151).
+// at 2fc8945be).
 const keyIDSize = 20

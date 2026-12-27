@@ -94,7 +94,7 @@ type ICDUserActiveModeTrigger struct {
 }
 
 // ICDModeEvent is a transition of the device's idle/active mode
-// (matter.js IcdManagementServer.ts:813-820 at effbe2151, Events).
+// (matter.js IcdManagementServer.ts:813-820 at 2fc8945be, Events).
 type ICDModeEvent uint8
 
 // The three events.

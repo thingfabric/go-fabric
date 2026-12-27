@@ -4,7 +4,7 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerAddressMonitorTest.ts at
-// effbe2151: verifyReachability's address-change and session-suspect runs,
+// 2fc8945be: verifyReachability's address-change and session-suspect runs,
 // their coalescing, close, a caller's abort, and the probe backoff.
 //
 // matter.js drives the monitor against a scripted fake peer; Go drives it
@@ -287,7 +287,7 @@ func TestPeerAddressMonitorBackoff(t *testing.T) {
 }
 
 // TestPeerAddressMonitorSleepingLITICD ports the four sleeping-LIT-ICD
-// cases of PeerAddressMonitorTest.ts (:280-344 at effbe2151): the peer
+// cases of PeerAddressMonitorTest.ts (:280-344 at 2fc8945be): the peer
 // awaits an ICD check-in (SetICDAwait), no probe answers, and the monitor
 // neither probes nor closes the session; it adopts a discovered address
 // on trust, in the session's IP family first, and keeps one still

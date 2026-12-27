@@ -424,7 +424,7 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // served requestor answers NOT_FOUND to an Answer whose session is unknown to
 // it (cluster/camera Requestor.findSessionStrict; matter.js
 // packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:305-336
-// at effbe2151). The registration at the arrival is why the controller takes no
+// at 2fc8945be). The registration at the arrival is why the controller takes no
 // Requestor.HoldUnknownSignals hold (notes/parity/by_design.md,
 // BD-Matter-Camera-RequestorRegistersAtArrival). matterjs-server registers the
 // session after the invoke resolves, and its requestor takes signals from the

@@ -23,7 +23,7 @@ import (
 
 // TestLightSwitchEntryKeys: all five fields of a binding entry are in its key,
 // a missing one as "" (entryKey, LightSwitchTestInstance.ts:65-68 at
-// effbe2151).
+// 2fc8945be).
 func TestLightSwitchEntryKeys(t *testing.T) {
 	t.Parallel()
 	node, ep, cl := datatype.NodeID(5), datatype.EndpointNumber(0), datatype.ClusterID(6)

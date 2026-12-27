@@ -301,7 +301,7 @@ func LoadScenesState(data []byte, cfg ScenesStateConfig) (*ScenesState, error) {
 // the bound counted UTF-16 units can be longer. What it drops or cuts is
 // logged. The cut mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
-// effbe2151 (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
+// 2fc8945be (shortenStoredStrings, Bytes.truncateUtf8 at load, #4995).
 func (st *ScenesState) validTable(table []SceneEntry) []SceneEntry {
 	type key struct {
 		f datatype.FabricIndex
@@ -451,7 +451,7 @@ func (st *ScenesState) infoOf(fabric datatype.FabricIndex) scenesdef.SceneInfoSt
 // quota left, bounded by the free entries of the endpoint's table, which
 // the other fabrics share. Mirrors matter.js
 // packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:1051-1059
-// at effbe2151 (#remainingCapacityForFabric, #4963), which AddScene
+// at 2fc8945be (#remainingCapacityForFabric, #4963), which AddScene
 // (ScenesManagementServer.ts:268-269, RESOURCE_EXHAUSTED at 0) and GetSceneMembership (ScenesManagementServer.ts:479) read
 // as this does; chip FabricTableImpl::GetRemainingCapacity
 // (src/app/storage/FabricTableImpl.ipp) reads the same, the value TC-S-2.6
@@ -492,8 +492,8 @@ func (st *ScenesState) storeOwing(ctx context.Context) error {
 // and whose current scene is valid, nothing else. A change the store
 // refuses is undone — a removal that invalidated the current scene leaves
 // it valid — and answers FAILURE. Mirrors matter.js
-// packages/protocol/src/action/server/CommandInvokeResponse.ts:509-520
-// at effbe2151: an error that is no status error answers FAILURE and is
+// packages/protocol/src/action/server/CommandInvokeResponse.ts:515-526
+// at 2fc8945be: an error that is no status error answers FAILURE and is
 // logged at error level. Caller holds mu.
 func (st *ScenesState) command(ctx context.Context, fabric datatype.FabricIndex, mutate func() (status contract.Status, changed bool)) contract.Status {
 	if err := st.ensureLoaded(ctx); err != nil {
@@ -739,7 +739,7 @@ var (
 )
 
 // The global scene: matter.js GLOBAL_SCENE_ID in UNDEFINED_GROUP
-// (ScenesManagementServer.ts:85-89 at effbe2151), the scene OnOff's OffWithEffect
+// (ScenesManagementServer.ts:85-89 at 2fc8945be), the scene OnOff's OffWithEffect
 // stores and OnWithRecallGlobalScene recalls.
 const (
 	scenesUndefinedGroup  datatype.GroupID = 0
@@ -906,7 +906,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		// server initialises and adds one only when a fabric's scene count is
 		// updated (ScenesManagementServer.ts:984-1005
 		// #initializeFabricSceneInfo, :1009-1029
-		// #updateFabricSceneInfoCountsForFabric at effbe2151; a read creates
+		// #updateFabricSceneInfoCountsForFabric at 2fc8945be; a read creates
 		// none), so a fabric commissioned after start reads an empty list until
 		// its first scene or a restart. This module serves the entry from the
 		// start, on purpose (the by_design entry for FabricSceneInfo). Without
@@ -990,7 +990,7 @@ func (s *ScenesManagement) MatterInvoke(ctx context.Context, cmdID datatype.Comm
 	// A scene command that arrived as a group message with a GroupID of 0
 	// is refused. Mirrors matter.js
 	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:238-243
-	// at effbe2151 (#assertSceneCommandParameter, which every scene command
+	// at 2fc8945be (#assertSceneCommandParameter, which every scene command
 	// calls, CopyScene for both of its groups, :497-505). The check runs
 	// before the command's own; matter.js runs some of those first
 	// (AddScene's and RecallScene's range checks, :292-294, :444-449),
@@ -1096,7 +1096,7 @@ func (s *ScenesManagement) addScene(ctx context.Context, fabric datatype.FabricI
 	// A SceneName over 16 bytes in UTF-8 is refused with the SceneID and
 	// TransitionTime bounds. Mirrors matter.js
 	// packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:292
-	// at effbe2151 (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
+	// at 2fc8945be (`Bytes.utf8Length(sceneName) > 16`, CONSTRAINT_ERROR with
 	// the scene id, #4995), as connectedhomeip refuses it
 	// (src/app/clusters/scenes-server/ScenesManagementCluster.cpp:535-541
 	// at 043d5633); it used to be cut to 16 and stored with SUCCESS.

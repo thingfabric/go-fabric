@@ -105,7 +105,7 @@ type Config struct {
 	// (0x400D): the colour temperature LevelControl's
 	// CoupleColorTempToLevel option couples the maximum level to. Zero is
 	// the physical minimum, the value matter.js falls back to when the
-	// attribute is unset (ColorControlServer.ts:1690 at effbe2151,
+	// attribute is unset (ColorControlServer.ts:1690 at 2fc8945be,
 	// `coupleColorTempToLevelMinMireds ?? minimumColorTemperatureMireds`).
 	CoupleColorTempToLevelMinMireds uint16
 	// InitialColorMode is the colour mode at start; nil is the XY mode
@@ -160,7 +160,7 @@ type Config struct {
 	// the physical range, a value other than the current colour
 	// temperature becomes ColorTemperatureMireds and switches the colour
 	// mode to it (matter.js ColorControlServer.ts:425-443
-	// initializeColorTemperature at effbe2151). It is state only, as matter.js
+	// initializeColorTemperature at 2fc8945be). It is state only, as matter.js
 	// writes the state there and runs no logic method or transition (:436-440):
 	// no [ccdef.ColorTemperatureWriter] is driven with it, and the host applies
 	// the colour temperature [ColorControlServer.Color] reads after
@@ -168,11 +168,11 @@ type Config struct {
 	StartUpColorTemperatureMireds *uint16
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpColorTemperatureMireds is not applied after a
-	// software update (ColorControlServer.ts:428 at effbe2151). nil applies it.
+	// software update (ColorControlServer.ts:428 at 2fc8945be). nil applies it.
 	BootReason func() gddef.BootReasonEnum
 	// Bridged marks a server on an endpoint under the Aggregator: matter.js
 	// does not apply StartUpColorTemperatureMireds there
-	// (ColorControlServer.ts:430 at effbe2151, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
+	// (ColorControlServer.ts:430 at 2fc8945be, `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 	Bridged bool
 }
 
@@ -335,7 +335,7 @@ type ColorControlServer struct {
 	colorWriter ccdef.ColorWriter
 	// startUpMireds is StartUpColorTemperatureMireds (0x4010); nil is
 	// null, "keep the previous colour temperature at start-up" (the
-	// attribute's quality X, matter.js ColorControlServer.ts:432 at effbe2151,
+	// attribute's quality X, matter.js ColorControlServer.ts:432 at 2fc8945be,
 	// `startUpColorTemperatureMireds ?? null`).
 	startUpMireds *uint16
 	// options is the Options bitmap (0x000F, "RW VO"): bit 0
@@ -349,7 +349,7 @@ type ColorControlServer struct {
 	// outside one: a Set of that colour is the device confirming it.
 	inflight *colorState
 	// loopEngaged is matter.js's internal colorLoopEngaged
-	// (ColorControlServer.ts:2093 at effbe2151): a colour loop moves the
+	// (ColorControlServer.ts:2093 at 2fc8945be): a colour loop moves the
 	// enhanced hue — set once ColorLoopSet started it, cleared when a hue
 	// command, a colour mode switch, a scene recall or Deactivate ended
 	// that movement. Not part of the rolled-back state, as matter.js's
@@ -415,7 +415,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	s.st = colorState{
 		// Cropped to the range the server works in, an unset physical
 		// bound read as matter.js reads it (#cropColorTemperature,
-		// ColorControlServer.ts:1930-1936 at effbe2151).
+		// ColorControlServer.ts:1930-1936 at 2fc8945be).
 		mireds:      min(max(cfg.InitialMireds, s.minimumMireds()), s.maximumMireds()),
 		x:           cfg.InitialX,
 		y:           cfg.InitialY,
@@ -423,7 +423,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 		saturation:  min(cfg.InitialSaturation, maxSaturationValue),
 		enhancedHue: cfg.InitialEnhancedHue,
 		loopActive:  colorLoopActiveInactive,
-		// matter.js's default (ColorControlServer.ts:2126 at effbe2151).
+		// matter.js's default (ColorControlServer.ts:2126 at 2fc8945be).
 		loopDirection: colorLoopDecrement,
 		loopTime:      defaultColorLoopTime,
 		loopStart:     defaultColorLoopStart,
@@ -483,7 +483,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 // initializeColorTemperature applies StartUpColorTemperatureMireds at
 // construction. Mirrors matter.js
 // packages/node/src/behaviors/color-control/ColorControlServer.ts:425-443
-// at effbe2151 (initializeColorTemperature, run with the CT feature,
+// at 2fc8945be (initializeColorTemperature, run with the CT feature,
 // :413-415): not after a software update, not on an endpoint an
 // Aggregator owns; a non-null value, cropped to the physical range
 // (#cropColorTemperature), that differs from the cropped current value sets
@@ -663,7 +663,7 @@ func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.Att
 		return s.cfg.MaxMireds, true
 	case ccdef.AttrCoupleColorTempToLevelMinMireds:
 		// The configured coupling floor, else the value matter.js falls
-		// back to: the physical minimum (ColorControlServer.ts:1690 at effbe2151,
+		// back to: the physical minimum (ColorControlServer.ts:1690 at 2fc8945be,
 		// `coupleColorTempToLevelMinMireds ?? minimumColorTemperatureMireds`).
 		if s.cfg.CoupleColorTempToLevelMinMireds != 0 {
 			return s.cfg.CoupleColorTempToLevelMinMireds, true
@@ -751,7 +751,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 	// A change is reported to the server's listeners, as matter.js emits
 	// <attribute>$Changed when the write commits (#noteIfChanged queues it,
 	// Datasource.ts:1702-1708, and postCommit emits it, :1510-1525, at
-	// effbe2151).
+	// 2fc8945be).
 	if changed {
 		s.changes.NotifyFrom(ctx, contract.OriginFrom(ctx), attrID)
 	}
@@ -769,7 +769,7 @@ func (s *ColorControlServer) writeChanged(ctx context.Context, attrID datatype.A
 // start-up, where [Config.StartUpColorTemperatureMireds]
 // carries it back — not on a Bridged endpoint, where matter.js does not
 // apply it (ColorControlServer.ts:425-443 initializeColorTemperature at
-// effbe2151:
+// 2fc8945be:
 // `!this.endpoint.ownerOfType(AggregatorEndpoint)`).
 //
 // It names the written attribute when [ColorControlServer.writeChanged] reports a change.
@@ -838,7 +838,7 @@ func (s *ColorControlServer) MatterInvalidatesScenes() bool { return s.scenes.Lo
 
 // invalidateScenes is matter.js #invalidateScenes
 // (packages/node/src/behaviors/color-control/ColorControlServer.ts:2069-2071
-// at effbe2151), called by MoveToSaturation (:664), MoveToHueAndSaturation
+// at 2fc8945be), called by MoveToSaturation (:664), MoveToHueAndSaturation
 // (:792), MoveToColor (:839), EnhancedMoveToHueAndSaturation (:1110) and
 // ColorLoopSet (:1175), each after #optionsAllowExecution.
 func (s *ColorControlServer) invalidateScenes() {

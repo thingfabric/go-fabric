@@ -17,7 +17,7 @@ import (
 )
 
 // ErrDisconnected marks a GATT write that failed because the peer is gone
-// — matter.js BleDisconnectedError (packages/protocol/src/ble/Ble.ts:15).
+// — matter.js BleDisconnectedError (packages/protocol/src/ble/Ble.ts:23).
 // A [Callbacks].Write error wrapping it ends the session without being
 // reported to the sender (BtpSessionHandler.ts:557-577).
 var ErrDisconnected = errors.New("btp: BLE disconnected")
@@ -95,7 +95,7 @@ const (
 // CloseReason is why a BTP connection ended, typed as connectedhomeip
 // types it (src/ble/BleError.h:58-300 at 043d5633, the BLE_ERROR_* names);
 // matter.js closes with one untyped close()
-// (packages/protocol/src/ble/BtpSessionHandler.ts:542-555 at effbe2151).
+// (packages/protocol/src/ble/BtpSessionHandler.ts:542-555 at 2fc8945be).
 type CloseReason string
 
 // The close reasons.
@@ -155,7 +155,7 @@ type Event struct {
 // a session may negotiate ([MaximumWindowSize]): as many messages as that
 // window has segments. Neither reference bounds the queue — matter.js
 // queues every message (packages/protocol/src/ble/BtpSessionHandler.ts:42
-// and :413 at effbe2151), connectedhomeip chains each onto its send queue
+// and :413 at 2fc8945be), connectedhomeip chains each onto its send queue
 // (src/ble/BLEEndPoint.cpp:591-602 at 043d5633); the bound is this
 // module's own.
 const maxQueuedMessages = MaximumWindowSize
@@ -202,7 +202,7 @@ const (
 )
 
 // Session is one BTP session — matter.js BtpSessionHandler
-// (packages/protocol/src/ble/BtpSessionHandler.ts:31-738 at effbe2151, as
+// (packages/protocol/src/ble/BtpSessionHandler.ts:31-738 at 2fc8945be, as
 // every reference to it in this file). It is safe for concurrent use.
 //
 // The bytes on the wire come from one place, [Session.flush]: whoever has
@@ -328,7 +328,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 	// VerifyOrReturnError(req.mWindowSize > 0, CHIP_ERROR_INVALID_ARGUMENT),
 	// after which Receive releases the connection, src/ble/BLEEndPoint.cpp:1162-1169, src/ble/BLEEndPoint.cpp:1294-1297).
 	// matter.js answers it with window 0
-	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at effbe2151); a
+	// (packages/protocol/src/ble/BtpSessionHandler.ts:130 at 2fc8945be); a
 	// peer that can never be sent a packet is no session (by_design).
 	if req.ClientWindowSize == 0 {
 		return nil, protocolError("BTP handshake request states a window size of 0")
@@ -350,7 +350,7 @@ func NewPeripheral(maxDataSize int, handshakeRequest []byte, cb Callbacks, opts 
 
 // NewCentral returns the central's session for the peripheral's handshake
 // response — matter.js createAsCentral (BtpSessionHandler.ts:166-214 at
-// effbe2151): requestedSegmentSize, the size the central offered, must be
+// 2fc8945be): requestedSegmentSize, the size the central offered, must be
 // at least the minimum; the segment size is the smallest of the
 // peripheral's choice, the offered size and the maximum, so a peripheral
 // echoing a larger size cannot undo a deliberate reduction. A response
@@ -367,7 +367,7 @@ func NewCentral(handshakeResponse []byte, cb Callbacks, requestedSegmentSize int
 	}
 	fragment := min(int(resp.ATTMTU), requestedSegmentSize, MaximumBTPMTU)
 	// Mirrors matter.js packages/protocol/src/ble/BtpSessionHandler.ts:
-	// createAsCentral (:197-204 at effbe2151), as connectedhomeip refuses a
+	// createAsCentral (:197-204 at 2fc8945be), as connectedhomeip refuses a
 	// window of 0 too (src/ble/BLEEndPoint.cpp:1081 at 043d5633). A segment
 	// below the minimum leaves no room for a payload byte beside the
 	// largest header.
@@ -438,7 +438,7 @@ func (s *Session) OnStall(f func(replay [][]byte)) {
 
 // Stalled reports whether the session was suspended by its stall report.
 // matter.js suspends and emits in one synchronous step
-// (BtpSessionHandler.ts:680-681 at effbe2151); here the observer runs
+// (BtpSessionHandler.ts:680-681 at 2fc8945be); here the observer runs
 // after the lock is released, so a transport whose Send met the inactive
 // session in between asks this and waits for the renegotiation the
 // report starts.
@@ -489,7 +489,7 @@ func (s *Session) receive(data []byte) (msg []byte, done bool, err error) {
 		// Apple seems to read the ATT_MTU as the size of one ATT packet, by
 		// matter.js's comment
 		// (packages/protocol/src/ble/BtpSessionHandler.ts:264-275 at
-		// effbe2151): three bytes over are accepted.
+		// 2fc8945be): three bytes over are accepted.
 		if len(data) > s.fragmentSize+3 {
 			return nil, false, protocolError(fmt.Sprintf("a packet of %d bytes, segments have %d at most", len(data), s.fragmentSize))
 		}

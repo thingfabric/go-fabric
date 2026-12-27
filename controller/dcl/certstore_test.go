@@ -25,6 +25,9 @@ func openStore(t *testing.T, opts CertificateOptions) *CertificateStore {
 // openStoreChecking is [openStore] with the check of the CD signers.
 func openStoreChecking(t *testing.T, opts CertificateOptions, verify cdSignerCheck) *CertificateStore {
 	t.Helper()
+	if opts.Client != nil && opts.CRLStore == nil {
+		opts.CRLStore = &dcl.MemoryCRLStore{}
+	}
 	s, err := openCertificateStore(context.Background(), opts, verify)
 	if err != nil {
 		t.Fatal(err)
@@ -35,7 +38,7 @@ func openStoreChecking(t *testing.T, opts CertificateOptions, verify cdSignerChe
 
 // TestCertificateStoreRoundTrip: the production roots are fetched and stored,
 // persisted through the Store and found by an offline store over the same
-// Store; FetchedAt survives (DclCertificateService.ts:1454-1457 at effbe2151).
+// Store; FetchedAt survives (DclCertificateService.ts:1568-1571 at 2fc8945be).
 func TestCertificateStoreRoundTrip(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -76,7 +79,7 @@ func TestCertificateStoreRoundTrip(t *testing.T) {
 }
 
 // TestCertificateStoreDailyRefresh: the periodic update runs a day later
-// (Days.one, DclCertificateService.ts:353-359 at effbe2151) and stores a root
+// (Days.one, DclCertificateService.ts:430-436 at 2fc8945be) and stores a root
 // added meanwhile; a negative interval schedules none; Close stops it.
 func TestCertificateStoreDailyRefresh(t *testing.T) {
 	t.Parallel()
@@ -115,10 +118,10 @@ func TestCertificateStoreDailyRefresh(t *testing.T) {
 
 // TestCertificateStoreTestNet: test-net roots are fetched with
 // FetchTestCertificates, stored as test, accepted by default then
-// (acceptsTestCertificates, DclCertificateService.ts:433-435 at effbe2151),
+// (acceptsTestCertificates, DclCertificateService.ts:510-512 at 2fc8945be),
 // upgraded when the production ledger lists them too
-// (DclCertificateService.ts:1183-1200) and never downgraded
-// (DclCertificateService.ts:1448-1452).
+// (DclCertificateService.ts:1297-1314) and never downgraded
+// (DclCertificateService.ts:1562-1566).
 func TestCertificateStoreTestNet(t *testing.T) {
 	t.Parallel()
 	prod := newFakeDCL(t)
@@ -177,8 +180,8 @@ func storeOf(t *testing.T, s *CertificateStore) (copied dcl.Store) {
 }
 
 // TestCertificateStoreRejectsBadRoots: a root whose DER carries another key
-// identifier than the ledger states (DclCertificateService.ts:521-528 at
-// effbe2151), one that is not PEM and one that does not parse are skipped.
+// identifier than the ledger states (DclCertificateService.ts:598-605 at
+// 2fc8945be), one that is not PEM and one that does not parse are skipped.
 func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -208,8 +211,8 @@ func TestCertificateStoreRejectsBadRoots(t *testing.T) {
 
 // TestCertificateStoreCDSigner: a CSA-issued CD signer absent locally is
 // fetched by key identifier from the production ledger and stored as a
-// production CD signer (lookupCdSigner, DclCertificateService.ts:901-970 at
-// effbe2151); the next lookup is local. A PAA is not a CD signer; a key
+// production CD signer (lookupCdSigner, DclCertificateService.ts:1014-1083 at
+// 2fc8945be); the next lookup is local. A PAA is not a CD signer; a key
 // identifier the ledger lacks is none.
 func TestCertificateStoreCDSigner(t *testing.T) {
 	t.Parallel()
@@ -260,8 +263,8 @@ func TestCertificateStoreCDSigner(t *testing.T) {
 }
 
 // TestCertificateStoreSelfHeal: a stored root that no longer parses is
-// re-fetched once (getCertificateAsDer, DclCertificateService.ts:457-488 at
-// effbe2151).
+// re-fetched once (getCertificateAsDer, DclCertificateService.ts:534-565 at
+// 2fc8945be).
 func TestCertificateStoreSelfHeal(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -301,9 +304,9 @@ func TestCertificateStoreSelfHeal(t *testing.T) {
 // TestCertificateStoreGitHub: the development-certificate fallback is off by
 // default — GitHub is never asked — and, turned on with FetchTestCertificates,
 // stores the PAAs (but the dcld_mirror_ files) and CD signers of the
-// repository as test certificates (DclCertificateService.ts:1287-1437 at
-// effbe2151); a rate-limited GitHub skips the rest of the update
-// (DclCertificateService.ts:1275-1282).
+// repository as test certificates (DclCertificateService.ts:1401-1551 at
+// 2fc8945be); a rate-limited GitHub skips the rest of the update
+// (DclCertificateService.ts:1389-1396).
 func TestCertificateStoreGitHub(t *testing.T) {
 	t.Parallel()
 	f := newFakeDCL(t)
@@ -342,7 +345,7 @@ func TestCertificateStoreGitHub(t *testing.T) {
 	}
 	// Stored as a test CD signer, but a certificate the CSA CD root did
 	// not issue is no CD signer (lookupCdSigner,
-	// DclCertificateService.ts:918-940 at effbe2151).
+	// DclCertificateService.ts:1031-1053 at 2fc8945be).
 	if _, ok := on.CDSigner(context.Background(), signer.skid()); ok {
 		t.Fatal("a GitHub certificate the CSA did not issue was trusted as CD signer")
 	}

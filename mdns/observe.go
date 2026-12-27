@@ -32,7 +32,7 @@ const (
 	// responder sends on changed (Interface, Change); announcements
 	// follow (matter.js
 	// packages/protocol/src/mdns/MdnsServer.ts:44-47, :305-307 at
-	// effbe2151 announces again, with goodbyes for lost addresses).
+	// 2fc8945be announces again, with goodbyes for lost addresses).
 	ResponderInterfacesChanged ResponderEventKind = "interfaces-changed"
 )
 

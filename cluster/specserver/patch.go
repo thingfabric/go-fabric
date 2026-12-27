@@ -35,7 +35,7 @@ import (
 //
 // Mirrors matter.js
 // packages/node/src/behavior/state/managed/values/ValuePatcher.ts at
-// effbe2151: StructPatcher (:79-179; a key the schema does not declare is
+// 2fc8945be: StructPatcher (:79-179; a key the schema does not declare is
 // refused, :135-139) and ListPatcher (:184-251; a new entry patched over
 // its defaults, :230-234) over getDefaults (:51-74), which takes each
 // member's StoredDefaultValue under the supervisor's features
@@ -214,7 +214,7 @@ func (i *Elements) patchStruct(ctx schema.FeatureContext, name string, s *spec.S
 
 // storedDefault is the value storage holds for f absent one, as a value
 // of the Go type t: matter.js StoredDefaultValue (SelectDefaultValue.ts:46-65
-// at effbe2151) — nothing unless f is mandatory under the features, then
+// at 2fc8945be) — nothing unless f is mandatory under the features, then
 // the stated default, else the null of a nullable f.
 func (i *Elements) storedDefault(ctx schema.FeatureContext, f *spec.Field, t reflect.Type) (reflect.Value, bool) {
 	if f.Conformance.Applicability(ctx) != schema.ApplicabilityMandatory {

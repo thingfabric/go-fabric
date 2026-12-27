@@ -38,7 +38,7 @@ import (
 // TC-WEBRTCR-2.1 to 2.7: chip's scripts with chip-camera-app as TH_SERVER and
 // the Go controller with its camera service (controller/camera) as the DUT,
 // after matter.js's tc-webrtcr-support.ts and TC-WEBRTCR-2.x.test.ts at
-// effbe2151. What each prompt asks is carried out through the service; what is
+// 2fc8945be. What each prompt asks is carried out through the service; what is
 // answered is what the service, the requestor cluster and the peer connection
 // report.
 //

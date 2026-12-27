@@ -32,9 +32,9 @@ type resetStores struct {
 }
 
 // staleUniqueID is the UniqueID the store holds before the reset, the
-// value the node to be reset serves (node-helpers.ts:135-138 sets a known
+// value the node to be reset serves (node-helpers.ts:142-145 sets a known
 // uniqueId so the reset's effect is visible); after the reset the store
-// holds another one or none (:164-165).
+// holds another one or none (:171-172).
 const staleUniqueID = "asdf"
 
 func newResetStores(t *testing.T) resetStores {
@@ -51,7 +51,7 @@ func (s resetStores) configure(cfg *node.Config) {
 }
 
 // assertFactoryState holds testFactoryReset's checks (matter.js
-// packages/node/src/testing/node-helpers.ts:112-175 at effbe2151) on the Go
+// packages/node/src/testing/node-helpers.ts:119-182 at 2fc8945be) on the Go
 // node: no fabric is left, the UniqueID the old node served did not
 // persist (the store holds none, or the one a node that came back pinned),
 // the device's BasicInformation and pairing codes are there, and the
@@ -93,7 +93,7 @@ func assertFactoryState(t *testing.T, d *fabrictest.Device, s resetStores, wantR
 }
 
 // TestServerNodeFactoryResetParityMatterJS ports six factory-reset cases of
-// matter.js packages/node/test/node/ServerNodeTest.ts at effbe2151: the four
+// matter.js packages/node/test/node/ServerNodeTest.ts at 2fc8945be: the four
 // of testFactoryReset, the one on sanitizing and the one on endpoint numbers;
 // its other factory-reset cases (ServerNodeTest.ts:671, :1266, :1304, :1317
 // and after) are not in this test. A Go
@@ -139,7 +139,7 @@ func TestServerNodeFactoryResetParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertFactoryState(t, p.Device, s, true)
-		// node-helpers.ts:164-165: the node that came back serves its own.
+		// node-helpers.ts:171-172: the node that came back serves its own.
 		got := p.Device.Node().UniqueID()
 		if got == "" || got == staleUniqueID {
 			t.Fatalf("UniqueID %q served after the reset", got)

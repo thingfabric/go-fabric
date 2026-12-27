@@ -58,7 +58,7 @@ func newRevocationFixtureWith(t *testing.T, wrap func(http.RoundTripper) http.Ro
 
 // dacRevoked asks the store about the fixture's DAC as the validator does
 // (dclCertificateService.isRevoked, DeviceAttestationValidator.ts:480-484 at
-// effbe2151).
+// 2fc8945be).
 func (x *revocationFixture) dacRevoked(t *testing.T) bool {
 	t.Helper()
 	dac := x.pki.dac.cert
@@ -83,9 +83,8 @@ func pointsPath(issuer testCert) string { return "/dcl/pki/revocation-points/" +
 
 // TestRevocationPAISignedCRL: a CRL the PAI signs (§6.2.4.1, a PAI that is not
 // delegated) revokes the DAC serial it lists, under the PAI's name; another
-// serial or issuer name is not revoked. The lookup is cached and lives an hour
-// past its last use, where matter.js's lives up to two
-// (BD-Matter-DCL-RevocationCacheHour).
+// serial or issuer name is not revoked. The lookup is cached and made again an
+// hour after it was made, however often it was used.
 func TestRevocationPAISignedCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -101,23 +100,19 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 		t.Fatal("revoked under another issuer name")
 	}
 	// No issuer name matches any issuer (matchRevocation,
-	// DclCertificateService.ts:235-247 at effbe2151).
+	// DclCertificateService.ts:288-300 at 2fc8945be).
 	if r, _ := x.s.IsRevoked(context.Background(), dac.AuthorityKeyId, serialContent(dac.SerialNumber), nil); !r {
 		t.Fatal("not revoked without an issuer name")
 	}
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 || x.f.hit(crlPath) != 1 {
 		t.Fatalf("lookups %d/%d, want one each (cached)", x.f.hit(pointsPath(x.pki.pai)), x.f.hit(crlPath))
 	}
-	// Used within the hour, the entry lives on.
-	x.clock.advance(59 * time.Minute)
-	x.dacRevoked(t)
 	x.clock.advance(59 * time.Minute)
 	x.dacRevoked(t)
 	if x.f.hit(pointsPath(x.pki.pai)) != 1 {
 		t.Fatal("a cached lookup was fetched again")
 	}
-	// An hour unused, it is fetched again.
-	x.clock.advance(61 * time.Minute)
+	x.clock.advance(time.Minute)
 	x.dacRevoked(t)
 	if x.f.hit(pointsPath(x.pki.pai)) != 2 {
 		t.Fatalf("lookups %d, want a second after the hour", x.f.hit(pointsPath(x.pki.pai)))
@@ -125,11 +120,11 @@ func TestRevocationPAISignedCRL(t *testing.T) {
 }
 
 // TestRevocationLookupFailures: an issuer without points (NOT_FOUND) is cached
-// as not revoked (DclCertificateService.ts:1561-1565 at effbe2151); a ledger
-// failure is not revoked and not cached (DclCertificateService.ts:1566-1571);
+// as not revoked (DclCertificateService.ts:1677-1682 at 2fc8945be); a ledger
+// failure is not revoked and not cached (DclCertificateService.ts:1683-1689);
 // a CRL the server refuses (4xx; matter.js excepts 408 and 429) is a
 // rejected point, cached; one it fails (5xx) is transient, not cached
-// (DclCertificateService.ts:1642-1647).
+// (DclCertificateService.ts:1831-1836).
 func TestRevocationLookupFailures(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -328,7 +323,7 @@ func TestRevocationRejectedPoints(t *testing.T) {
 // TestRevocationPartitioned: several CRLs of one issuer and vendor each name
 // their own URL in a critical Issuing Distribution Point (§6.2.4.1 step 7.b)
 // and contribute; points of another revocation type or another issuer are not
-// read (DclCertificateService.ts:1574-1582 at effbe2151).
+// read (DclCertificateService.ts:1691-1700 at 2fc8945be).
 func TestRevocationPartitioned(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -420,10 +415,9 @@ func TestRevocationPAIDelegated(t *testing.T) {
 	}
 }
 
-// TestRevocationExpiredCRL: a CRL past its nextUpdate still counts.
-// matter.js parses nextUpdate (DclCertificateService.ts:1964-1989) and
-// returns it (nextUpdateMs) but no line of the service reads it; the
-// port does the same.
+// TestRevocationExpiredCRL: a CRL past its nextUpdate still counts, as in
+// matter.js, whose authentication reads no date but asks for a thisUpdate
+// (#authenticateCrl, DclCertificateService.ts:1991-2058 at 2fc8945be).
 func TestRevocationExpiredCRL(t *testing.T) {
 	t.Parallel()
 	x := newRevocationFixture(t)
@@ -432,7 +426,7 @@ func TestRevocationExpiredCRL(t *testing.T) {
 		t.Fatal("an expired CRL was ignored")
 	}
 	r, err := parseCRL(crl, nil)
-	if err != nil || !r.nextUpdate.Equal(time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)) {
+	if err != nil || r.nextUpdate == nil || !r.nextUpdate.Equal(time.Date(2025, 2, 1, 0, 0, 0, 0, time.UTC)) {
 		t.Fatalf("nextUpdate %v (%v)", r.nextUpdate, err)
 	}
 }
@@ -467,7 +461,7 @@ func TestParseCRLIndirect(t *testing.T) {
 	if err != nil || r.unsupportedCriticalExtension != "" {
 		t.Fatalf("parse %v %q", err, r.unsupportedCriticalExtension)
 	}
-	if !r.serials.has([]byte{1}) || len(r.serials) != 1 {
+	if !r.serials.Has([]byte{1}) || len(r.serials) != 1 {
 		t.Fatalf("serials %v, want 01 alone", r.serials)
 	}
 	r, _ = parseCRL(mk(false), pki.pai.cert.RawSubject)
@@ -491,48 +485,6 @@ func (randReader) Read(b []byte) (int, error) {
 	return len(b), nil
 }
 
-// TestSameName: RFC 5280 §7.1 as sameName reads it — case, whitespace and
-// PrintableString versus UTF8String do not matter; values do.
-func TestSameName(t *testing.T) {
-	t.Parallel()
-	enc := func(tag int, s string) []byte {
-		v, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassUniversal, Tag: tag, Bytes: []byte(s)})
-		oid, _ := asn1.Marshal(oidCN)
-		atv, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagSequence, IsCompound: true, Bytes: append(oid, v...)})
-		set, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagSet, IsCompound: true, Bytes: atv})
-		name, _ := asn1.Marshal(asn1.RawValue{Class: asn1.ClassUniversal, Tag: asn1.TagSequence, IsCompound: true, Bytes: set})
-		return name
-	}
-	if !sameName(enc(asn1.TagPrintableString, "Matter  PAA "), enc(asn1.TagUTF8String, "matter paa")) {
-		t.Fatal("equivalent names differ")
-	}
-	if sameName(enc(asn1.TagUTF8String, "Matter PAA"), enc(asn1.TagUTF8String, "Matter PAI")) {
-		t.Fatal("different names match")
-	}
-	if !sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "x")) || sameName(enc(asn1.TagOctetString, "x"), enc(asn1.TagOctetString, "y")) {
-		t.Fatal("non-string attributes")
-	}
-	if sameName([]byte{0x30, 0x81}, []byte{0x30, 0x00}) {
-		t.Fatal("malformed names match")
-	}
-	// A BIT STRING attribute value compares by its content as DerCodec's
-	// DerNode holds it (_bytes), without the unused-bits octet (see content
-	// in crl.go): unused bits 0 and 1 over the same bits are the same name,
-	// different bits are not.
-	bits := func(padding byte, b ...byte) []byte {
-		return enc(asn1.TagBitString, string(append([]byte{padding}, b...)))
-	}
-	if !sameName(bits(0, 0xab), bits(1, 0xab)) {
-		t.Fatal("BIT STRING attribute: the unused-bits octet decides the name")
-	}
-	if sameName(bits(0, 0xab), bits(0, 0xac)) {
-		t.Fatal("BIT STRING attribute: different bits match")
-	}
-	if !strings.HasPrefix(idText(nil), "undefined") || idText(new(datatype.VendorID(5))) != "5" {
-		t.Fatal("idText")
-	}
-}
-
 // TestDownloadCRLBounded pins the CRL download bound: a body past
 // maxCRLSize without a DataFileSize is a rejection, and one past the
 // point's DataFileSize is read only to DataFileSize+1 bytes (the size
@@ -553,5 +505,14 @@ func TestDownloadCRLBounded(t *testing.T) {
 	}
 	if b, err := newRevocationCache(s).downloadCRL(ctx, f.url("/small.crl"), 100); err != nil || len(b) != 100 {
 		t.Errorf("a body of DataFileSize: %d bytes, %v", len(b), err)
+	}
+}
+
+// TestIDText: a log line names an id in decimal, one that is not there as
+// undefined.
+func TestIDText(t *testing.T) {
+	t.Parallel()
+	if !strings.HasPrefix(idText(nil), "undefined") || idText(new(datatype.VendorID(5))) != "5" {
+		t.Fatal("idText")
 	}
 }

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientStructureOffloadTest.ts
-// at effbe2151: the controller applying a multi-cluster priming report, and
+// at 2fc8945be: the controller applying a multi-cluster priming report, and
 // an event of the same interaction delivered to its observers. matter.js
 // queues the work a report brings and runs it one job at a time (mutate with
 // its MutateContext, ClientStructure.ts:417-513); the Go node applies the

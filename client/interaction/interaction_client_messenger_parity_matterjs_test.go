@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/interaction/InteractionClientMessengerTest.ts
-// at effbe2151: the client messenger's read, subscribe and write
+// at 2fc8945be: the client messenger's read, subscribe and write
 // exchanges, driven through Interaction against a scripted peer. The
 // trimming of DataVersionFilters is held by TestEncodeFitting, the chunking of
 // a write TestInteractionClientMessengerWriteChunking. The
@@ -121,7 +121,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
 		// One DataVersionFilter, which fits (InteractionClientMessengerTest.ts:236
-		// at effbe2151).
+		// at 2fc8945be).
 		filter := im.DataVersionFilter{Endpoint: 1, Cluster: 0, DataVersion: 1}
 		done := subscribeAsync(c, interaction.SubscribeRequest{
 			Attributes:         []im.ConcreteAttributePath{{}},
@@ -161,7 +161,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 			t.Fatalf("subscription %d, %v", res.sub.ID(), res.sub.MaxInterval())
 		}
 		// allDataVersionFiltersSent (InteractionClientMessengerTest.ts:239-240 at
-		// effbe2151): every filter was sent, so the wildcard subscription
+		// 2fc8945be): every filter was sent, so the wildcard subscription
 		// primes compactly — an unacknowledged final report status closes it
 		// (PeerSubscription.ts:104).
 		interaction.ReportInterrupted(res.sub, "final-unacknowledged")
@@ -176,7 +176,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 		// The shortening itself is held by
 		// TestEncodeFitting;
 		// this case holds allDataVersionFiltersSent false
-		// (InteractionClientMessengerTest.ts:288-289 at effbe2151) through the compact-priming estimate.
+		// (InteractionClientMessengerTest.ts:288-289 at 2fc8945be) through the compact-priming estimate.
 		s := newScripted(t)
 		reg := interaction.NewSubscriptions(interaction.SubscriptionsConfig{Clock: s.clock})
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{Subscriptions: reg})
@@ -261,7 +261,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 
 	t.Run("leaves false flags out of the encoded write when forced", func(t *testing.T) {
 		t.Parallel()
-		// InteractionClientMessengerTest.ts:602-610 at effbe2151 (matter.js #5069):
+		// InteractionClientMessengerTest.ts:602-610 at 2fc8945be (matter.js #5069):
 		// with omitFalseFlags the WriteRequest carries neither flag.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})
@@ -279,7 +279,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 	t.Run("refuses a timed write whose statuses would not fit one WriteResponse", func(t *testing.T) {
 		t.Parallel()
 		// smallValuesFitting (InteractionClientMessengerTest.ts:647-655 at
-		// effbe2151): booleans until the WriteRequest is full; their worst
+		// 2fc8945be): booleans until the WriteRequest is full; their worst
 		// statuses do not fit one WriteResponse.
 		small := func(n int) []im.AttributeWrite {
 			out := make([]im.AttributeWrite, 0, n)
@@ -349,7 +349,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 	t.Run("sends a timed versioned list write that fits one message unchanged", func(t *testing.T) {
 		t.Parallel()
 		// versionedList(2) (InteractionClientMessengerTest.ts:766-774 at
-		// effbe2151): a REPLACE with the empty list and two
+		// 2fc8945be): a REPLACE with the empty list and two
 		// ADDs, every IB at DataVersion 7; Go builds it from the list value.
 		s := newScripted(t)
 		c := interaction.Bind(interaction.SessionProvider(s.mgr, s.session), interaction.Config{})

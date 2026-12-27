@@ -54,7 +54,7 @@ func (c *countedConn) Disconnect() error {
 }
 
 // TestDialAttemptsParityMatterJS ports cases of the describe "openChannel" of
-// packages/nodejs-ble/test/NobleBleChannelTest.ts at effbe2151 by meaning:
+// packages/nodejs-ble/test/NobleBleChannelTest.ts at 2fc8945be by meaning:
 // how matter.js opens a BLE channel in three attempts, and what ends them
 // early. Not here are the cases of a closed or reopened interface, of a
 // peripheral left failed or still reserved, of a connect error raised within

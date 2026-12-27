@@ -107,8 +107,8 @@ func TestSessionSupersededGuards(t *testing.T) {
 	// A newer session the lookup still holds is judged, not waved through.
 	// matter.js supersedes only with a CASE session of the same peer that
 	// has equal CATs (supersedes,
-	// packages/protocol/src/session/SessionManager.ts:1242-1250 at
-	// effbe2151), so a held newer session that resolves to no fabric, to
+	// packages/protocol/src/session/SessionManager.ts:1250-1258 at
+	// 2fc8945be), so a held newer session that resolves to no fabric, to
 	// node 0 or to PASE takes nothing.
 	for _, tc := range []struct {
 		name string

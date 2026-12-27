@@ -6,7 +6,7 @@ package node_test
 // The node's wirings of the system clusters: the GeneralDiagnostics feature
 // selection and MaxPathsPerInvoke in node.Config with the DataModelTest check at
 // Start (GeneralDiagnosticsServer.ts #online :414, #assertDataModelTest :186-204 at
-// effbe2151), MaxPathsPerInvoke enforced as advertised (InteractionServer.ts:198,
+// 2fc8945be), MaxPathsPerInvoke enforced as advertised (InteractionServer.ts:198,
 // :1022), CapabilityMinima in node.Config (CapabilityMinimaTest.ts:25-43, the host's
 // values are kept), and the grouped ConfigurationVersion on the Aggregator,
 // persisted once (BasicInformationServer.ts:132-138,
@@ -162,7 +162,7 @@ func TestMaxPathsPerInvokeIsEnforced(t *testing.T) {
 
 // TestConfigCapabilityMinima: the host's CapabilityMinima reach the root
 // BasicInformation, its zero fields take the defaults
-// (CapabilityMinimaTest.ts:25-43 at effbe2151).
+// (CapabilityMinimaTest.ts:25-43 at 2fc8945be).
 func TestConfigCapabilityMinima(t *testing.T) {
 	t.Parallel()
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))

@@ -33,7 +33,7 @@ type setpointState struct {
 	auto       bool
 	// occ is the Occupancy feature: the Unoccupied setpoints take part
 	// (matter.js #setpointViolation and #fixSetpoints skip them without
-	// it, ThermostatServer.ts:1392-1394, :1528-1531 at effbe2151).
+	// it, ThermostatServer.ts:1392-1394, :1528-1531 at 2fc8945be).
 	occ bool
 	// deadband is MinSetpointDeadBand (matter.js setpointDeadBand:
 	// minSetpointDeadBand * 10; 0 without AUTO).
@@ -228,7 +228,7 @@ func scope(heat bool) string {
 
 // assertLimitWithinAbs answers CONSTRAINT_ERROR to a written limit outside
 // [absMin, absMax]; the reconcile comes after it. Mirrors matter.js
-// #assertLimitWithinAbs (ThermostatServer.ts:1345-1352 at effbe2151) and
+// #assertLimitWithinAbs (ThermostatServer.ts:1345-1352 at 2fc8945be) and
 // chip's ChangeLimits.
 func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 	if m := st.mode(heat); v < m.absMin || v > m.absMax {
@@ -238,7 +238,7 @@ func (st *setpointState) assertLimitWithinAbs(heat bool, v int) error {
 }
 
 // assertSetpointWithinLimits is matter.js #assertSetpointWithinLimits
-// (ThermostatServer.ts:1326-1339 at effbe2151): a directly written setpoint
+// (ThermostatServer.ts:1326-1339 at 2fc8945be): a directly written setpoint
 // within the effective limits.
 //
 // A setpoint or SystemMode write that violates limit constraints answers
@@ -261,7 +261,7 @@ func (st *setpointState) assertSetpointWithinLimits(heat, unoccupied bool, v int
 }
 
 // assertUserSetpointLimits is matter.js #assertUserSetpointLimits
-// (ThermostatServer.ts:1266-1289 at effbe2151): an absolute limit a device
+// (ThermostatServer.ts:1266-1289 at 2fc8945be): an absolute limit a device
 // changes keeps absMin <= min <= max <= absMax. The texts are matter.js's.
 func (st *setpointState) assertUserSetpointLimits(heat bool) error {
 	m, mode := st.mode(heat), scope(heat)
@@ -287,7 +287,7 @@ func (c changedSet) has(ids ...datatype.AttributeID) bool {
 
 // violation describes the first violated setpoint invariant, "" when all
 // hold. Mirrors matter.js packages/node/src/behaviors/thermostat/
-// ThermostatServer.ts:1377-1422 at effbe2151 (#setpointViolation, chip
+// ThermostatServer.ts:1377-1422 at 2fc8945be (#setpointViolation, chip
 // Setpoints::Valid()): per served mode, ordered absolute limits, user
 // limits ordered and nested in them, the occupied — and with OCC the
 // unoccupied — setpoint within the user limits; with AUTO, the deadband
@@ -364,7 +364,7 @@ func (st *setpointState) reconcile(changed datatype.AttributeID) error {
 // its user limits and occupied setpoint and MinCoolSetpointLimit are the
 // "changed" set. It returns the violation found ("" when the configuration
 // was valid) and the adjustments as "key before -> after"; an error when a
-// violation remains. Mirrors matter.js effbe2151
+// violation remains. Mirrors matter.js 2fc8945be
 // packages/node/src/behaviors/thermostat/ThermostatServer.ts:1474-1501
 // (#reconcileInitialSetpoints). The changed set names the kept side's
 // unoccupied setpoint too; without OCC it takes no part ([setpointState]
@@ -394,7 +394,7 @@ func (st *setpointState) reconcileInitial() (violation string, adjusted []string
 func adjustedText(adjusted []string) string { return strings.Join(adjusted, ", ") }
 
 // fixSetpoints is matter.js #fixSetpoints (ThermostatServer.ts:1517-1532
-// at effbe2151): user limits, then the AUTO limit deadband (max, then min),
+// at 2fc8945be): user limits, then the AUTO limit deadband (max, then min),
 // then the occupied setpoint range and, with OCC, the unoccupied one.
 func (st *setpointState) fixSetpoints(changed changedSet) {
 	for _, heat := range []bool{true, false} {
@@ -468,7 +468,7 @@ func userLimits(heat bool, setpoints ...datatype.AttributeID) []datatype.Attribu
 }
 
 // fixSetpointRange is matter.js #fixSetpointRange (ThermostatServer.ts:1601-1642 at
-// effbe2151; chip's FixRange) for the occupied or the
+// 2fc8945be; chip's FixRange) for the occupied or the
 // unoccupied setpoints.
 func (st *setpointState) fixSetpointRange(unoccupied bool, changed changedSet) {
 	heat, cool := st.setpoint(true, unoccupied), st.setpoint(false, unoccupied)
@@ -503,7 +503,7 @@ func (m *modeSetpoints) holds(v int) bool { return v >= m.min && v <= m.max }
 
 // raiseLower is st with the setpoints in effect — the unoccupied pair when
 // unoccupied — moved by delta as SetpointRaiseLower moves them (matter.js
-// ThermostatServer.ts:406-492 at effbe2151), held to the user limits.
+// ThermostatServer.ts:406-492 at 2fc8945be), held to the user limits.
 // delta is in 0.01 °C.
 //
 // Both moves heating and cooling together: each one's overshoot past its

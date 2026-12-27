@@ -4,7 +4,7 @@
 package mdns
 
 // The one-second hold of a multicast record, ported by meaning from
-// matter.js packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151. The cases:
+// matter.js packages/protocol/test/mdns/MdnsServerTest.ts at 2fc8945be. The cases:
 // "server answers the same ANY query within a second once the second has
 // passed" (:644-710) and the describe "Last multicast answer (RFC 6762
 // §5.4 and §6, as CHIP counts it)" (:1227-1340), on the fake wire and the

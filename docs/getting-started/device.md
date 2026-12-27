@@ -206,6 +206,7 @@ with `node.ErrInvalidConfig` when any check fails. It checks:
   PrimaryColor inside their enums;
 - `LocationCapability` is a valid regulatory location (zero is IndoorOutdoor,
   matter.js's default), and `IndoorOnly` comes with no other value;
+- every `CountryCodeWhitelist` entry has two characters;
 - `Network.WiFi`, when set, has its `Driver`, its `Reporter` or both;
 - `Network.TCP.MaxInboundConnections` is not negative;
 - every name in `node.MDNSResponder.Interfaces` is non-empty and named once, and
@@ -241,6 +242,7 @@ Defaults worth knowing:
 | `Limits.SupportedFabrics` | 5 (matter.js defaults to 254) |
 | `BootReason` | Unspecified, matter.js's default; a start into the version the node's own OTA requestor recorded as its update in progress reports SoftwareUpdateCompleted whatever this states |
 | `Commissioning.LocationCapability` | IndoorOutdoor, matter.js's default; `Commissioning.IndoorOnly` states Indoor |
+| `Commissioning.RefuseCountryCodeChange`, `CountryCodeWhitelist` | the commissioner's country code becomes the root's Location, matter.js's default; the first refuses every other code than the one held and `XX`, the second every code it does not name |
 | `OTAProvider.GrantFabric` | with `OTAProvider` set: the provider's ACL entry is written into no fabric — the fabric's administrator grants the access, or the host returns true for the fabrics it opens the provider to. A grant only adds: an entry written while a grant stood, or by a version that wrote it into every fabric, stays when the grant goes, until the fabric's administrator writes the ACL without it |
 | `WebRTCRequestor.GrantFabric` | the ACL entry that lets a camera reach a WebRtcTransportRequestor the topology serves is written into no fabric — the fabric's administrator grants the access, or the host returns true for the fabrics its cameras signal on. A grant only adds: an entry written while a grant stood, or by a version that wrote it into the first fabric, stays when the grant goes, until the fabric's administrator writes the ACL without it |
 | `BasicInformation.NodeLabel` | `BasicInformation.ProductName` |

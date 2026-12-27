@@ -156,7 +156,7 @@ func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 
 // TestBridgedNodePartsListIsFullFamily pins that BridgedNode composes its
 // full family (matter.js
-// packages/model/src/standard/elements/bridged-node.element.ts:17 at effbe2151,
+// packages/model/src/standard/elements/bridged-node.element.ts:17 at 2fc8945be,
 // Device Library § 2.5.6, the refrigerator example). A bridged
 // Refrigerator with two cabinets, one of which has a part of its own,
 // lists all three descendants in its PartsList; the intermediate cabinet,

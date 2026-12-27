@@ -8,9 +8,9 @@ package discovery
 // The controller's discovery of commissionable devices as matter.js shapes
 // it: a cancelable search over every transport a request allows, in the
 // kinds of packages/node/src/behavior/system/controller/discovery/ at
-// effbe2151 — Discovery.ts (the engine, :38-486), InstanceDiscovery.ts
+// 2fc8945be — Discovery.ts (the engine, :43-491), InstanceDiscovery.ts
 // (:18-46), ContinuousDiscovery.ts (:18-44), ParallelPaseDiscovery.ts
-// (:46-240, the race) with its two subclasses PaseDiscovery.ts (:28-71)
+// (:46-240, the race) with its two subclasses PaseDiscovery.ts (:33-76)
 // and CommissioningDiscovery.ts (:24-92), and DiscoveryError.ts (:13-30).
 // matter.js's ActiveDiscoveries.ts (the node's registry of running
 // discoveries, closed with the node) and index.ts have no counterpart: a
@@ -40,7 +40,7 @@ const (
 
 // Transport is one way a discovery searches — a matter.js Scanner of the
 // node's ScannerSet, its findCommissionableDevicesContinuously
-// (Discovery.ts:285-296).
+// (Discovery.ts:290-301).
 type Transport interface {
 	// Kind is the transport's kind.
 	Kind() TransportKind
@@ -79,9 +79,9 @@ func CapabilitiesOf(bitmap uint8) Capabilities {
 }
 
 // SelectTransports is the transports of available a discovery with caps
-// runs on — ScannerSet.select (Discovery.ts:275-276): every one for nil
+// runs on — ScannerSet.select (Discovery.ts:280-281): every one for nil
 // caps, else the IP network regardless of its bit and BLE only where caps
-// name it (Discovery.Options.discoveryCapabilities, :497-505).
+// name it (Discovery.Options.discoveryCapabilities, :502-510).
 func SelectTransports(available []Transport, caps *Capabilities) []Transport {
 	if caps == nil {
 		return available
@@ -105,12 +105,12 @@ type Candidate struct {
 }
 
 // SessionOptions configure a discovery — matter.js Discovery.Options and
-// InstanceOptions (Discovery.ts:488-516).
+// InstanceOptions (Discovery.ts:493-521).
 type SessionOptions struct {
 	// Identifier selects the devices; the zero value is any commissionable
-	// device (Discovery.#identifier, Discovery.ts:165-196).
+	// device (Discovery.#identifier, Discovery.ts:170-201).
 	Identifier Identifier
-	// Timeout ends the search after it as Stop does (Discovery.ts:300-302); 0 searches
+	// Timeout ends the search after it as Stop does (Discovery.ts:305-307); 0 searches
 	// until stopped, cancelled or the context ends.
 	Timeout time.Duration
 	// Capabilities are the transports the device is expected on; nil is
@@ -118,11 +118,11 @@ type SessionOptions struct {
 	Capabilities *Capabilities
 	// Prepare, when set, runs for each device found, before the discovery
 	// takes it; a host makes its registry node here, say (matter.js's
-	// ClientNodeFactory step, #found, Discovery.ts:336-365). A device whose
+	// ClientNodeFactory step, #found, Discovery.ts:341-370). A device whose
 	// Prepare fails is left out. The error is logged once per device, and
 	// where the discovery would have ended with "not discovered" the first of
-	// them is the outcome instead (Discovery.ts:425-455). The discovery ends
-	// only after every preparation finished (Discovery.ts:310-331). At most 16
+	// them is the outcome instead (Discovery.ts:430-460). The discovery ends
+	// only after every preparation finished (Discovery.ts:315-336). At most 16
 	// devices are prepared at once; while 16 are, the transport that found the
 	// next one waits until a preparation has finished. This bound drops no
 	// device; the delivery queue of [IPTransport]'s search, which holds what
@@ -174,7 +174,7 @@ func (e *AggregateError) Error() string {
 func (e *AggregateError) Unwrap() []error { return e.Errs }
 
 // kind is what a discovery does with what it finds — Discovery's abstract
-// onDiscovered and onComplete and its onInterrupt hook (Discovery.ts:103-104, :206-208).
+// onDiscovered and onComplete and its onInterrupt hook (Discovery.ts:108-109, :211-213).
 type kind[T any] interface {
 	onDiscovered(s *Session[T], c Candidate)
 	onComplete(s *Session[T]) (T, error)
@@ -183,15 +183,15 @@ type kind[T any] interface {
 }
 
 // cancelKind is a kind that takes a cancel itself instead of having it
-// interrupt the discovery — matter.js's onCancel override (Discovery.ts:198-200
-// at effbe2151 is the default, the interruption): onCancel reports whether
+// interrupt the discovery — matter.js's onCancel override (Discovery.ts:203-205
+// at 2fc8945be is the default, the interruption): onCancel reports whether
 // it took it.
 type cancelKind[T any] interface {
 	onCancel(s *Session[T], reason error) bool
 }
 
 // Session is one running discovery — matter.js Discovery, a cancelable promise
-// (Discovery.ts:38-486). It can be ended in two ways: [Session.Stop] is
+// (Discovery.ts:43-491). It can be ended in two ways: [Session.Stop] is
 // content with what was found so far, [Session.Cancel] is not, and its reason
 // becomes the outcome. The end of the context it was started under counts as a
 // Cancel, and so does the failure of every transport; the failure of only some
@@ -241,7 +241,7 @@ func start[T any](ctx context.Context, k kind[T], transports []Transport, opts S
 	s.ctx = context.WithoutCancel(ctx)
 	s.scan, s.stopFn = context.WithCancel(s.ctx) //nolint:gosec // G118: Stop and the end of run call stopFn
 	// The caller's context ends the discovery as a cancel with its cause
-	// does (the abort option, Discovery.ts:492-495), at once when it already
+	// does (the abort option, Discovery.ts:497-500), at once when it already
 	// ended.
 	s.caller = ctx
 	s.callerHookDone = make(chan struct{})
@@ -263,7 +263,7 @@ func (s *Session[T]) checkCaller() {
 	}
 }
 
-// String names the discovery as matter.js's toString does (Discovery.ts:123-160).
+// String names the discovery as matter.js's toString does (Discovery.ts:128-165).
 func (s *Session[T]) String() string { return s.description }
 
 // Done is closed once the discovery has its outcome.
@@ -282,7 +282,7 @@ func (s *Session[T]) Wait(ctx context.Context) (T, error) {
 }
 
 // Stop ends the search: the outcome is what it would be at the timeout
-// (Discovery.stop, Discovery.ts:114-121).
+// (Discovery.stop, Discovery.ts:119-126).
 func (s *Session[T]) Stop() {
 	s.mu.Lock()
 	if s.stopped {
@@ -297,7 +297,7 @@ func (s *Session[T]) Stop() {
 
 // Cancel interrupts the discovery with reason (nil is context.Canceled):
 // the search stops and the outcome is reason, unless the discovery
-// already has its result. The first reason stays (Discovery.ts:210-217). In a race
+// already has its result. The first reason stays (Discovery.ts:215-222). In a race
 // ([CommissioningRace], [PASERace]) whose candidate has won PASE, the
 // cancel ends the winner's attempt context with reason instead, and the
 // winner's outcome decides (raceKind.onCancel).
@@ -330,7 +330,7 @@ func (s *Session[T]) isStopped() bool {
 	return s.stopped
 }
 
-// run is #performDiscovery and #afterDiscovery (Discovery.ts:266-308, :460-485).
+// run is #performDiscovery and #afterDiscovery (Discovery.ts:271-313, :465-490).
 func (s *Session[T]) run(transports []Transport) {
 	selected := SelectTransports(transports, s.opts.Capabilities)
 	s.reportTransports(transports, selected)
@@ -389,7 +389,7 @@ func (s *Session[T]) run(transports []Transport) {
 const maxConcurrentPreparations = 16
 
 // prepare readies a found device, then hands it to the kind (#prepare,
-// #tryFound, #found, Discovery.ts:314-365). It waits for one of the
+// #tryFound, #found, Discovery.ts:319-370). It waits for one of the
 // maxConcurrentPreparations slots first, on the transport's goroutine. No
 // device is dropped while the search runs; one still waiting when the
 // search stops is not prepared — a transport may hand over a batch after
@@ -421,7 +421,7 @@ func (s *Session[T]) prepare(c Candidate) {
 	})
 }
 
-// scannerFailed is #scannerFailed (Discovery.ts:371-378): one failed transport is a
+// scannerFailed is #scannerFailed (Discovery.ts:376-383): one failed transport is a
 // warning; every one failed interrupts the discovery.
 func (s *Session[T]) scannerFailed(t Transport, err error) {
 	s.log.Warn("matter.controller.discovery.scanner_failed", slog.String("discovery", s.description), slog.String("transport", string(t.Kind())), slog.Any("err", err))
@@ -443,7 +443,7 @@ func (s *Session[T]) scannerFailure() error {
 	}
 }
 
-// reportTransports is #reportTransports (Discovery.ts:389-418).
+// reportTransports is #reportTransports (Discovery.ts:394-423).
 func (s *Session[T]) reportTransports(available, selected []Transport) {
 	bleInstalled, bleUsed := false, false
 	for _, t := range available {
@@ -466,7 +466,7 @@ func (s *Session[T]) reportTransports(available, selected []Transport) {
 	}
 }
 
-// localFailure is #localFailure (Discovery.ts:425-433): a found device that cannot be
+// localFailure is #localFailure (Discovery.ts:430-438): a found device that cannot be
 // used, a warning once per device.
 func (s *Session[T]) localFailure(c Candidate, err error) {
 	s.mu.Lock()
@@ -484,7 +484,7 @@ func (s *Session[T]) localFailure(c Candidate, err error) {
 }
 
 // failure prefers the real cause over "not discovered" (#failure,
-// Discovery.ts:439-455): an unusable device, a failed transport, no transport at all.
+// Discovery.ts:444-460): an unusable device, a failed transport, no transport at all.
 func (s *Session[T]) failure(err error) error {
 	if !errors.Is(err, ErrDeviceNotDiscovered) {
 		return err
@@ -503,7 +503,7 @@ func (s *Session[T]) failure(err error) error {
 	return err
 }
 
-// describe names a discovery of id (Discovery.#description, Discovery.ts:131-160).
+// describe names a discovery of id (Discovery.#description, Discovery.ts:136-165).
 func describe(id Identifier) string {
 	switch id.kind {
 	case identifyAny:

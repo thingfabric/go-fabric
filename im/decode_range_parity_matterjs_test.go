@@ -11,7 +11,7 @@ package im
 // throws UnexpectedDataError for it (TlvNumber.ts:124-131), which carries
 // no status, and the request's catch answers that with Status.Failure
 // (packages/protocol/src/interaction/InteractionMessenger.ts:439-474 at
-// effbe2151).
+// 2fc8945be).
 
 import (
 	"errors"
@@ -85,7 +85,7 @@ func TestDecodeRangeParity(t *testing.T) {
 		t.Parallel()
 		// List { anonymous uint8 7, endpoint 1, cluster 6 }: a tagged
 		// list refuses a non-context member (TlvObject.ts:205-214 at
-		// effbe2151).
+		// 2fc8945be).
 		raw := []byte{0x17, 0x04, 0x07, 0x24, 0x02, 0x01, 0x24, 0x03, 0x06, 0x18}
 		if p, err := UnmarshalAttributePathTLV(tlv.NewDecoder(raw)); err == nil {
 			t.Fatalf("UnmarshalAttributePathTLV = %+v; want the path refused", p)

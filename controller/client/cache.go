@@ -21,7 +21,7 @@ import (
 )
 
 // cache is one cluster's values and DataVersion — matter.js DatasourceCache
-// (packages/node/src/storage/client/DatasourceCache.ts at effbe2151) without
+// (packages/node/src/storage/client/DatasourceCache.ts at 2fc8945be) without
 // a write path. matter.js settles the values the peer accepted in the cache
 // (RemoteWriteParticipant.ts:59-96); here writes go to the peer, not through
 // the cache (BD-Matter-ClientNode-WriteNotThroughCache). Its fields are
@@ -106,7 +106,7 @@ func (c *cache) externalSet(values map[datatype.AttributeID]*spec.Node, version 
 }
 
 // externalSetUnversioned is externalSet with the version set unknown —
-// #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:692-696 at effbe2151).
+// #applyUpdates' UNKNOWN_VERSION (ClientStructure.ts:692-696 at 2fc8945be).
 func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Node) []saveJob {
 	if c.erased {
 		return nil
@@ -119,7 +119,7 @@ func (c *cache) externalSetUnversioned(values map[datatype.AttributeID]*spec.Nod
 // forgetVersion makes the version unknown in memory and in the store, after
 // the writes added before. Mirrors matter.js DatasourceCache.forgetVersion
 // (packages/node/src/storage/client/DatasourceCache.ts:325-339 at
-// effbe2151). The caller holds the node's lock.
+// 2fc8945be). The caller holds the node's lock.
 func (c *cache) forgetVersion() *storeWrite {
 	if c.erased {
 		return nil
@@ -154,7 +154,7 @@ func (c *cache) discard() {
 }
 
 // erase disables the cache and erases its cluster from the store
-// (DatasourceCache.ts:358-361 at effbe2151).
+// (DatasourceCache.ts:358-361 at 2fc8945be).
 func (c *cache) erase() {
 	c.discard()
 	c.p.eraseCluster(c.ep, c.cluster)
@@ -259,7 +259,7 @@ func (p *persister) write(jobs []saveJob) {
 // old filter's, which the store must not hold under the new one, and
 // memory holds none either. matter.js decides the version when its deferred job
 // runs, not when the report arrived: the job sets it UNKNOWN when the epoch changed
-// since the interaction began (ClientStructure.ts:690-696 at effbe2151) and applies
+// since the interaction began (ClientStructure.ts:690-696 at 2fc8945be) and applies
 // values and version through the cache's externalSet (:717).
 func (p *persister) addLocked(jobs []saveJob) {
 	for _, j := range jobs {
@@ -349,7 +349,7 @@ type flushJob struct {
 }
 
 // flush writes every dirty cache in one pass and returns once that is done
-// (ClientCacheBuffer.ts:110-160 at effbe2151). Beside another flush it leaves
+// (ClientCacheBuffer.ts:110-160 at 2fc8945be). Beside another flush it leaves
 // the work to that one and waits for the writes under way.
 func (p *persister) flush() {
 	p.mu.Lock()
@@ -377,7 +377,7 @@ func (p *persister) flush() {
 }
 
 // addFlush adds the writes of a flush (DatasourceCache.ts:382-445 at
-// effbe2151): a cache whose write fails keeps its dirty keys for the next
+// 2fc8945be): a cache whose write fails keeps its dirty keys for the next
 // one (ClientCacheBuffer.ts:129-137). The writes take their place
 // under the node's lock, so an older flush lands before a newer one, and
 // the erase of a cluster behind the flush that still wrote it.

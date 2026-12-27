@@ -6,7 +6,7 @@ package light
 // The attribute-range scalers a host needs when its device speaks degrees,
 // percent or a bounded mireds window and the ColorControl attributes speak
 // their Matter ranges. Each one is the arithmetic of a matter.js
-// ColorControlServer accessor (effbe2151,
+// ColorControlServer accessor (2fc8945be,
 // packages/node/src/behaviors/color-control/ColorControlServer.ts), which
 // the server already uses internally ([hueAttribute]); exporting them keeps
 // a host from re-deriving the rounding. The saturation and mireds scalers

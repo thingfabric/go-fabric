@@ -5,7 +5,7 @@ package operational
 
 // The supersession hooks of one establishment run before those of the
 // next. matter.js emits them synchronously inside the establishment
-// (packages/protocol/src/session/SessionManager.ts:750-769 at effbe2151,
+// (packages/protocol/src/session/SessionManager.ts:758-777 at 2fc8945be,
 // #sessionEstablished), on one thread, so two establishments never
 // interleave their emits; here two goroutines can, between the computation
 // under the table's lock and the hook. No matter.js `it(` covers it

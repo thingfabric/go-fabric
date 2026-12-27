@@ -51,7 +51,7 @@ func peerLossKeys(t *testing.T) sigma.SessionKeys {
 // exchange is force-closed without a CloseSession, a session the peer
 // established afterwards survives, and the next connect no longer finds
 // a session to reuse. Mirrors matter.js MessageExchange.ts:656-664 →
-// ExchangeManager.ts:630-653 → SessionManager.ts:742-748 at effbe2151.
+// ExchangeManager.ts:630-653 → SessionManager.ts:750-756 at 2fc8945be.
 // connectedhomeip's TC-SU-2.2 restarts the provider in step 2
 // (restart_provider_not_available, TC_SU_2_2.py:552 at 043d5633): a
 // requestor that kept the session would go on invoking on a dead one.
@@ -284,7 +284,7 @@ func (p *chunkedReportPeer) firstChunk(t *testing.T) (key mrp.ExchangeKey, count
 // send waits for its StatusResponse. The send fails with that wait, the
 // reporter counts one failed update, and nothing else ends: report
 // exchanges suppress peer loss (matter.js
-// packages/node/src/node/server/InteractionServer.ts:96-97 at effbe2151),
+// packages/node/src/node/server/InteractionServer.ts:96-97 at 2fc8945be),
 // so the subscription and every session of the peer stay, and no
 // CloseSession is sent. The other two chunks are never sent.
 func TestChunkedReportFirstChunkUnacknowledgedIsOneFailedUpdate(t *testing.T) {

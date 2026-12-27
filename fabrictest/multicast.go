@@ -19,7 +19,7 @@ import (
 // network records the groups per host address and delivers a datagram
 // sent to a group to the socket open on the datagram's port of every host
 // that holds it. It mirrors matter.js MockNetwork
-// (packages/general/src/net/mock/MockNetwork.ts at effbe2151):
+// (packages/general/src/net/mock/MockNetwork.ts at 2fc8945be):
 // addMembership / dropMembership / isMemberOf on the host, and
 // shouldReceive, which takes a multicast datagram for a host that joined
 // its group. As there, the membership is the host's: it outlives the
@@ -241,7 +241,7 @@ func (s *socket) LeaveGroup(group net.IP) error {
 // group on port, through the network's filter and delivery options, and
 // reaches the socket on that port of every host holding the group. Mirrors
 // matter.js MockUdpSocket.send (packages/general/src/net/mock/
-// MockUdpSocket.ts:87-98 at effbe2151), which hands the packet to the
+// MockUdpSocket.ts:87-98 at 2fc8945be), which hands the packet to the
 // simulator's router, and MockNetwork.shouldReceive (MockNetwork.ts:67-69),
 // which takes it for a host that joined its group.
 func (s *socket) SendMulticast(group net.IP, port int, payload []byte) error {

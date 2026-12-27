@@ -16,7 +16,7 @@ import (
 // The composite device types pass the node's strict device-type
 // validation with their components as parts — matter.js counts a simple
 // component on an endpoint below the composite
-// (DeviceTypeConformance.ts:596-613 at effbe2151) — and fail it without
+// (DeviceTypeConformance.ts:602-619 at 2fc8945be) — and fail it without
 // them (FloodlightCamera, StandardDeviceTypeCorpusTest.ts:328-332, and
 // VideoDoorbell, StandardDeviceTypeCorpusTest.ts:355-359).
 func TestCompositeDeviceTypesValidate(t *testing.T) {

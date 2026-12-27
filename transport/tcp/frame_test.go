@@ -14,7 +14,7 @@ import (
 // read in matter.js: TcpChannel.ts:29 (FRAMING_HEADER_SIZE = 4),
 // packages/general/src/net/tcp/TcpConnection.ts:15
 // (DEFAULT_MAX_TCP_MESSAGE_SIZE = 64_000), TcpTransport.ts:28 and :31 at
-// effbe2151.
+// 2fc8945be.
 func TestFramingConstantsMirrorMatterJS(t *testing.T) {
 	if FramingHeaderSize != 4 || DefaultMaxPayloadSize != 64_000 {
 		t.Fatalf("framing constants drifted: header=%d max=%d", FramingHeaderSize, DefaultMaxPayloadSize)
@@ -43,7 +43,7 @@ func TestEncodeFrameLittleEndianLength(t *testing.T) {
 }
 
 func TestEncodeFrameRejectsAboveMaxMessageSize(t *testing.T) {
-	// The limit excludes the length prefix (TcpChannel.ts:116 at effbe2151).
+	// The limit excludes the length prefix (TcpChannel.ts:116 at 2fc8945be).
 	if _, err := encodeFrame(make([]byte, 16), 16); err != nil {
 		t.Fatalf("16 bytes at max payload 16 must fit: %v", err)
 	}
@@ -115,7 +115,7 @@ func TestAssemblerOversizedAnnouncedLengthCloses(t *testing.T) {
 
 func TestAssemblerNoReceiveBufferCap(t *testing.T) {
 	// The buffered bytes have no cap of their own (TcpChannel.ts:204 at
-	// effbe2151): a chunk of many complete frames is taken whole, an
+	// 2fc8945be): a chunk of many complete frames is taken whole, an
 	// incomplete one is bounded by the header check.
 	a := newAssembler(16)
 	chunk := bytes.Repeat(frameOf(make([]byte, 16)), 8) // 160 bytes, ten times the limit

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/rvc-operational-state/RvcOperationalStateServerTest.ts
-// at effbe2151. matter.js adds a RoboticVacuumCleanerDevice whose
+// at 2fc8945be. matter.js adds a RoboticVacuumCleanerDevice whose
 // RvcOperationalState lists only Error and is in Error (createNode,
 // RvcOperationalStateServerTest.ts:17-51); the server implements none of
 // the base commands, so pause() throws NotImplementedError. The Go server

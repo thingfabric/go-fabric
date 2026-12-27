@@ -40,7 +40,7 @@
 //	    sharedSecret, salt=IPK || transcriptHash_3, info="SessionKeys", L=48)
 //
 // matter.js computes the same (packages/protocol/src/session/case/CaseServer.ts
-// :253-259, :273, :288-293, :320-323 at effbe2151): the salts bind the
+// :253-259, :273, :288-293, :320-323 at 2fc8945be): the salts bind the
 // transcript, the encryption takes no additional data.
 //
 // The signature inside encrypted2 / encrypted3 binds the operational

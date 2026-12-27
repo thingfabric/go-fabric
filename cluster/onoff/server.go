@@ -132,7 +132,7 @@ type Config struct {
 	Initial onoffdef.Patch
 	// BootReason optionally returns the node's GeneralDiagnostics
 	// BootReason; StartUpOnOff is not applied after a software update
-	// (OnOffServer.ts:36, #getBootReason :325-330, at effbe2151). nil
+	// (OnOffServer.ts:36, #getBootReason :325-330, at 2fc8945be). nil
 	// applies it.
 	BootReason func() gddef.BootReasonEnum
 	// TimeSource paces the OnTime / OffWaitTime countdown and the scene
@@ -153,7 +153,7 @@ type Config struct {
 var ErrInvalidConfig = errors.New("onoff: configuration outside the cluster's model")
 
 // Server is the default OnOff server: matter.js OnOffBaseServer
-// (packages/node/src/behaviors/on-off/OnOffServer.ts at effbe2151). The
+// (packages/node/src/behaviors/on-off/OnOffServer.ts at 2fc8945be). The
 // lists, globals, privileges, codecs and write checks come from the
 // generated definition through [specserver.Server]; the command logic, the
 // StartUpOnOff at construction and the two countdown timers (timed on,
@@ -564,7 +564,7 @@ func (s *Server) tellSink(ctx context.Context, on bool) error {
 // follows the sink's consent: matter.js would roll it back with the
 // refused command's transaction. "A change to on" is OnOff at command
 // start not on — matter.js tests this.state.onOff before the command
-// changes it (OnOffServer.ts:99-101 at effbe2151), so the host's synchronous echo of
+// changes it (OnOffServer.ts:99-101 at 2fc8945be), so the host's synchronous echo of
 // this very change through [Server.Set] does not hide it — or OnOff as
 // stored after the sink returned not on, a host value the command
 // overwrites (notes/parity/by_design.md
@@ -592,7 +592,7 @@ func (s *Server) on(ctx context.Context, st *state) error {
 // scene (:121-123); OnOff false; with LT the timed-on timer stops, OnTime
 // is 0, and OffWaitTime in 1..0xFFFE starts the delayed-off timer
 // (:130-138). As in on, the change is judged on OnOff at command start
-// (this.state.onOff, OnOffServer.ts:121-123 at effbe2151) or as stored
+// (this.state.onOff, OnOffServer.ts:121-123 at 2fc8945be) or as stored
 // after the sink returned.
 func (s *Server) off(ctx context.Context, st *state) error {
 	before := st.onOff
@@ -776,7 +776,7 @@ func timerContext(ctx context.Context) context.Context {
 }
 
 // MatterApplySceneValues implements cluster/core's SceneValuesApplier:
-// matter.js #applySceneValues (OnOffServer.ts:268-290 at effbe2151), registered with
+// matter.js #applySceneValues (OnOffServer.ts:268-290 at 2fc8945be), registered with
 // ScenesManagementServer.implementScenes (:61-64). A pending delayed apply
 // is dropped; a value that is not a boolean (0 / 1) or equals OnOff is
 // ignored; with transition time 0 the server turns on or off at once,
@@ -839,7 +839,7 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 }
 
 // clearSceneApply is #clearDelayedSceneApplyData (OnOffServer.ts:292-296 at
-// effbe2151). The caller holds s.mu.
+// 2fc8945be). The caller holds s.mu.
 func (s *Server) clearSceneApply() {
 	if !s.sceneApply.pending {
 		return
@@ -853,7 +853,7 @@ func (s *Server) clearSceneApply() {
 }
 
 // applyDelayedSceneOnOffValue is #applyDelayedSceneOnOffValue
-// (OnOffServer.ts:298-309 at effbe2151): the pending value, if still pending,
+// (OnOffServer.ts:298-309 at 2fc8945be): the pending value, if still pending,
 // turns the server on or off, under the values of the call that armed it
 // (ctx, [timerContext]).
 func (s *Server) applyDelayedSceneOnOffValue(ctx context.Context, gen uint64) {
@@ -1036,9 +1036,9 @@ func (s *Server) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fie
 // [Sink], the scene invalidation of a change, and with LT GlobalSceneControl,
 // OnTime and OffWaitTime — as another server of the endpoint switches the
 // cluster: matter.js's coupling calls the methods OnOffServer.on() / off()
-// (LevelControlServer.ts:715, :756 at effbe2151), which exist on the class
+// (LevelControlServer.ts:715, :756 at 2fc8945be), which exist on the class
 // whatever its features; only the commands are disabled by conformance
-// (OnOffServer.ts:26, on :98-113, off :120-140 at effbe2151). So a
+// (OnOffServer.ts:26, on :98-113, off :120-140 at 2fc8945be). So a
 // LevelControl "with On/Off" command switches an OFFONLY server on, whose On
 // command answers UNSUPPORTED_COMMAND ([Server.MatterInvoke]). It bypasses a
 // host's handler for the command ([Server.Handle]), which runs only when the

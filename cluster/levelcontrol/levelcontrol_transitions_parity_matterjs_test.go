@@ -292,7 +292,7 @@ func TestMoveToLevelTransitionReadsPartWay(t *testing.T) {
 // and a command adds no report of its own; the bridge advances the
 // endpoint's DataVersion once per report. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151 (every commit that changed a value advances the version; a
+// 2fc8945be (every commit that changed a value advances the version; a
 // step writes currentLevel in a commit of its own); the quiet emit's
 // advanceVersionFor (ServerBehaviorBacking.ts:261-262) advances only for a
 // dynamic property (Datasource.ts:845-854), which currentLevel is not and
@@ -335,7 +335,7 @@ func TestEveryLevelChangeIsReportedOnce(t *testing.T) {
 // the Stop that cancels it — is one change report each, for which the
 // bridge advances the endpoint's DataVersion once. Mirrors matter.js
 // packages/node/src/behavior/internal/ServerBehaviorBacking.ts:261-264 at
-// effbe2151 (the quiet observer of a "Q" attribute runs advanceVersionFor
+// 2fc8945be (the quiet observer of a "Q" attribute runs advanceVersionFor
 // before it broadcasts), Datasource.ts:845-854 (advanceVersionFor advances
 // for a dynamic property) and LevelControlServer.ts:932-948 (remainingTime
 // is served from Val.properties, a dynamic property).
@@ -380,7 +380,7 @@ func TestRemainingTimeIsReportedOnItsOwn(t *testing.T) {
 // when the stopped transition was 1 s or longer
 // (LevelControlCluster.cpp:351, :731-735, :701-706 at 043d5633; 60 s here);
 // matter.js reports it too, where no gradual transition follows the one
-// replaced (Transitions.ts:159-173, :190-221 at effbe2151).
+// replaced (Transitions.ts:159-173, :190-221 at 2fc8945be).
 func TestImmediateMoveEndsTheRunningTransition(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(10, true)
@@ -592,7 +592,7 @@ func TestOnOffCoupling(t *testing.T) {
 // on derives its rate from the level the host has after the switch-on.
 // The lamp of this test applies OnLevel in its own SetOnOff; the server
 // does not, as matter.js applies no OnLevel to the switch a level command
-// makes (#reactToOnOffChange, LevelControlServer.ts:279-285 at effbe2151).
+// makes (#reactToOnOffChange, LevelControlServer.ts:279-285 at 2fc8945be).
 func TestOnLevelOnSwitchOn(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		d := newDevice(1, false)
@@ -874,7 +874,7 @@ func TestQuiesceAndRefusal(t *testing.T) {
 
 // TestStepMoveAndStartup ports matter.js
 // packages/node/test/behaviors/level-control/LevelControlServerTest.ts
-// describe "LevelControl step, move and startup" (at effbe2151, #5097) by
+// describe "LevelControl step, move and startup" (at 2fc8945be, #5097) by
 // meaning: StepSize 0 answers INVALID_COMMAND and a null CurrentLevel
 // answers Move, MoveWithOnOff, Step and StepWithOnOff with FAILURE, both
 // before Options (#assertStepSize LevelControlServer.ts:350-354, #assertCurrentLevelKnown

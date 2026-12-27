@@ -4,7 +4,7 @@
 package mdns_test
 
 // A port of matter.js packages/protocol/test/advertisement/AdvertisementTest.ts at
-// effbe2151: privacy masking of a commissionable advertisement.
+// 2fc8945be: privacy masking of a commissionable advertisement.
 
 import (
 	"slices"

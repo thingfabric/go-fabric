@@ -22,7 +22,7 @@ import (
 )
 
 // The cases of matter.js packages/thread-br-client/test/OtbrRestClientTest.ts
-// at effbe2151, ported by meaning. matter.js stubs fetch (installFetch,
+// at 2fc8945be, ported by meaning. matter.js stubs fetch (installFetch,
 // OtbrRestClientTest.ts:32-42) and routes it (MockOtbrServer,
 // OtbrRestClientTest.ts:51-94); here an http.Client whose transport is the
 // stub does the same, so the host "br.example" is never resolved. Left out:

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behaviors/basic-information/BasicInformationValidatorsTest.ts
-// at effbe2151: the VendorID/ProductID identity check of
+// at 2fc8945be: the VendorID/ProductID identity check of
 // validateBasicInfoAttributes (basic-information-validators.ts:29-40).
 //
 // matter.js calls the validator directly; BasicInformationServer.ts:118 and

@@ -297,7 +297,7 @@ func (i *Elements) EventPriority(eventID datatype.EventID) contract.EventPriorit
 // membership in createEnumValidator
 // (packages/node/src/behavior/state/validation/ValueValidator.ts:162-185) and the
 // member's conformance in addEnumMemberValidation
-// (conformance-compiler.ts:762-862, both at effbe2151).
+// (conformance-compiler.ts:762-862, both at 2fc8945be).
 func (i *Elements) EnumSupported(e *spec.Enum, v uint64) bool {
 	return spec.EnumSupported(e, v, i.Context())
 }

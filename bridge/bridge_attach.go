@@ -151,7 +151,7 @@ func (b *Bridge) AttachACLLister(l endpoint.ACLLister) error {
 // #applyFabricAcl, which installs a fabric's real entries followed by its
 // auxiliary ones and sets FabricAccessControl.auxiliaryFeatureEnabled
 // (packages/node/src/behaviors/access-control/AccessControlServer.ts:463-473
-// at effbe2151).
+// at 2fc8945be).
 func (b *Bridge) AttachAuxiliaryACL(src endpoint.AuxiliaryACLLister) {
 	if b == nil {
 		return

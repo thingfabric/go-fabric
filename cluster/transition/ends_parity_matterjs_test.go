@@ -88,7 +88,7 @@ var names = map[datatype.AttributeID]string{attrA: "a", attrB: "b", attrHue: "hu
 var twoLevels = []transition.Property{{Attribute: attrA, Min: 0, Max: 254}, {Attribute: attrB, Min: 0, Max: 254}}
 
 // TestOnEndRunsAtEveryEnd pins the table of matter.js Transition.onEnd
-// (Transitions.ts:1104-1122 at effbe2151): after the value when the target
+// (Transitions.ts:1104-1122 at 2fc8945be): after the value when the target
 // is reached; at the conclusion of a cancelling or replacing command,
 // after the values and before RemainingTime; before Stop returns; never on
 // Close or a failing step.
@@ -184,7 +184,7 @@ func TestOnEndRunsAtEveryEnd(t *testing.T) {
 // several transitions" and "reports the end of level and hue transitions
 // that one transaction replaces" onto the engine: the ends of one
 // command's operations are reported at its conclusion, the values first,
-// RemainingTime once (Transitions.ts #commandEndOf :178-207 at effbe2151).
+// RemainingTime once (Transitions.ts #commandEndOf :178-207 at 2fc8945be).
 func TestCommandReportsItsEndsOnce(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
@@ -208,7 +208,7 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 	// A cancel of one axis and a gradual start of the other in one command
 	// reports the new remaining time once, not 0 in between (matter.js
 	// MoveColor holding an idle axis, #moveXy and #holdAxis,
-	// ColorControlServer.ts:968-983 at effbe2151).
+	// ColorControlServer.ts:968-983 at 2fc8945be).
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0, attrB: 0})
 		_ = j.engine.Start(transition.Transition{Attribute: attrB, Rate: 10, Target: 200})
@@ -227,7 +227,7 @@ func TestCommandReportsItsEndsOnce(t *testing.T) {
 // TestCancelAllSettlesInTheOrderOfTheConfiguration: a cancel of everything
 // settles the configured properties in their order, whichever of them move
 // (matter.js cancel without names walks #config.properties first,
-// Transitions.ts:550-551 at effbe2151).
+// Transitions.ts:550-551 at 2fc8945be).
 func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		props := []transition.Property{{Attribute: attrB, Max: 254}, {Attribute: attrA, Max: 254}}
@@ -248,7 +248,7 @@ func TestCancelAllSettlesInTheOrderOfTheConfiguration(t *testing.T) {
 // meaning: the step timer comes earlier where a transition reaches its
 // end before the next interval, so the transition ends at its transition
 // time, not on the next interval (#scheduleStep, #nextStepDelay
-// Transitions.ts:401-426 at effbe2151).
+// Transitions.ts:401-426 at 2fc8945be).
 func TestLastStepLandsAtTheEnd(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})
@@ -274,7 +274,7 @@ func TestLastStepLandsAtTheEnd(t *testing.T) {
 // TestCyclicWithoutTargetStartsAtItsBound: a cyclic property without a
 // target moves up from its maximum and wraps to its minimum — matter.js
 // applies the bound check to bounded properties only (`!cyclic &&`,
-// Transitions.ts:292-296 at effbe2151; #5074).
+// Transitions.ts:292-296 at 2fc8945be; #5074).
 func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		props := []transition.Property{{Attribute: attrHue, Min: 0, Max: 254, Cyclic: true}}
@@ -297,7 +297,7 @@ func TestCyclicWithoutTargetStartsAtItsBound(t *testing.T) {
 // also at the end of a transition shorter than one second (matter.js
 // #reportEndIfNoStepsLeft Transitions.ts:487-492;
 // suppressReportingRemainingTimeOnFinish is no longer read, :1171-1174 at
-// effbe2151).
+// 2fc8945be).
 func TestZeroAfterAShortTransitionWhereSomethingWasReported(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		j := newJournal(twoLevels, map[datatype.AttributeID]float64{attrA: 0})

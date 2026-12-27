@@ -17,7 +17,7 @@ import (
 // P-256 public key, no attributes, signed ecdsa-with-SHA256 — matter.js
 // Certificate.createCertificateSigningRequest
 // (packages/protocol/src/certificate/kinds/Certificate.ts:259-272 at
-// effbe2151). The commissioner's CA ignores the subject and issues the
+// 2fc8945be). The commissioner's CA ignores the subject and issues the
 // operational subject DN of its own. rnd is the signature's randomness;
 // nil is crypto/rand.
 func CreateCSR(key *ecdsa.PrivateKey, rnd io.Reader) ([]byte, error) {

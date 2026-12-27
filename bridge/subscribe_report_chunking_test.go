@@ -140,7 +140,7 @@ func chunkTestPeer(t *testing.T, b *Bridge, n *memnet.Network, sessionID datatyp
 // chunkResponder answers every non-final chunk drainReportDataChunks
 // reads with a StatusResponse(SUCCESS), the way a controller does: the
 // bridge, like matter.js, sends the next chunk only after that answer
-// (sendDataReportMessage, InteractionMessenger.ts:524 at effbe2151). The
+// (sendDataReportMessage, InteractionMessenger.ts:524 at 2fc8945be). The
 // answer goes to the bridge's wait hook, as the receive path would deliver
 // it. The bridge keys its wait by its own local session ID — the ID an
 // inbound StatusResponse carries — so the responder names it explicitly.
@@ -223,7 +223,7 @@ func drainReportDataChunks(t *testing.T, peerConn deadlineConn, peerSess *channe
 // refreshes all its values marks one dirty path per bridged endpoint
 // before the next MinInterval drain. matter.js chunks ongoing updates
 // through the same messenger as the initial report (sendDataReport,
-// InteractionMessenger.ts:484 at effbe2151).
+// InteractionMessenger.ts:484 at 2fc8945be).
 func TestReportSubscriptionChunksAnOversizedOngoingReport(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -371,7 +371,7 @@ func TestOngoingReportWaitsForEachChunksStatusResponse(t *testing.T) {
 // exchange that waits for one (IsWaitingForAck,
 // src/messaging/ExchangeContext.cpp:585-594 at 043d5633), so the chunk
 // would be lost there. matter.js piggybacks the pending ack on every send
-// (#receivedMessageToAck, MessageExchange.ts:725-732 at effbe2151).
+// (#receivedMessageToAck, MessageExchange.ts:725-732 at 2fc8945be).
 func TestOngoingReportChunkPiggybacksTheStatusResponseAck(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -4,7 +4,7 @@
 package exchange
 
 // Parity of the exchange layer's constants and formulas with matter.js at
-// effbe2151 (packages/protocol/src). The expected values are computed by
+// 2fc8945be (packages/protocol/src). The expected values are computed by
 // hand from the cited TypeScript, not by the Go code under test.
 
 import (
@@ -21,7 +21,7 @@ import (
 )
 
 // TestParityMRPConstants: protocol/MRP.ts:33-61 and
-// ExchangeManager.ts:62, :171, SessionManager.ts:200, MessageCodec.ts:33.
+// ExchangeManager.ts:62, :171, SessionManager.ts:208, MessageCodec.ts:33.
 func TestParityMRPConstants(t *testing.T) {
 	t.Parallel()
 	checks := []struct {
@@ -37,7 +37,7 @@ func TestParityMRPConstants(t *testing.T) {
 		{"PEER_RESPONSE_TIME_BUFFER (MRP.ts:61)", peerResponseTimeBuffer, 5 * time.Second},
 		{"MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION (ExchangeManager.ts:62)", MaxConcurrentExchangesPerSession, 30},
 		{"exchange index flag (ExchangeManager.ts:171)", initiatedExchangeFlag, uint32(0x10000)},
-		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:200)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
+		{"ID_SPACE_UPPER_BOUND (SessionManager.ts:208)", sessionIDUpperBound, datatype.SessionID(0xFFFF)},
 		{"UNICAST_UNSECURE_SESSION_ID (MessageCodec.ts:33)", datatype.UnsecuredSessionID, datatype.SessionID(0)},
 	}
 	for _, c := range checks {

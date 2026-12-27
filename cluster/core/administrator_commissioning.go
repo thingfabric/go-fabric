@@ -223,7 +223,7 @@ type AdministratorCommissioningConfig struct {
 	// :94 (OpenBasicCommissioningWindow) at 043d5633:
 	// VerifyOrReturnError(IsFailSafeFullyDisarmed(), Busy); matter.js
 	// takes the commissioner from its environment, so the check always
-	// runs (AdministratorCommissioningServer.ts:216-224 at effbe2151,
+	// runs (AdministratorCommissioningServer.ts:216-224 at 2fc8945be,
 	// DeviceCommissioner.isFailsafeArmed). Required:
 	// [NewAdministratorCommissioning] fails without it
 	// ([ErrFailSafeProbeMissing]), so no server opens a window over a
@@ -374,7 +374,7 @@ func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datat
 // assertNoCommissioningInProgress is Busy while the fail-safe is armed
 // or an administrator's window is open, and without a controller to
 // open one. Mirrors matter.js
-// AdministratorCommissioningServer.ts:216-224 at effbe2151
+// AdministratorCommissioningServer.ts:216-224 at 2fc8945be
 // (#assertNoCommissioningInProgress: isFailsafeArmed, then
 // isAdministratorWindowOpen). The probe is called without the server's
 // lock. A server without a probe — the zero value, which
@@ -434,13 +434,13 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 		// (cluster-specific 0x04) if no window is open. Snapshot the
 		// window state BEFORE calling RevokeWindow so the PASE close still
 		// fires when the window is already closed — matter.js
-		// AdministratorCommissioningServer.ts:137-161 at effbe2151 + chip
+		// AdministratorCommissioningServer.ts:137-161 at 2fc8945be + chip
 		// AdministratorCommissioningLogic.cpp:113-121 at 043d5633.
 		//
 		// The node's own window is an open one here, although
 		// WindowStatus reads WindowNotOpen for it (matter.js
 		// revokeCommissioning consults DeviceCommissioner.windowStatus,
-		// AdministratorCommissioningServer.ts:139-141 at effbe2151): a controller that reports it through
+		// AdministratorCommissioningServer.ts:139-141 at 2fc8945be): a controller that reports it through
 		// [AnyWindowReporter] has it closed here, not answered
 		// WindowNotOpen.
 		wasOpen := c.CurrentWindow(ctx).Status != admdef.CommissioningWindowStatusWindowNotOpen
@@ -463,7 +463,7 @@ func (a *AdministratorCommissioning) MatterInvoke(ctx context.Context, cmdID dat
 // carries the command's own fields and its kind, everything else is set here.
 //
 // The check order is matter.js's openCommissioningWindow
-// (AdministratorCommissioningServer.ts:70-113 at effbe2151, #4878): the
+// (AdministratorCommissioningServer.ts:70-113 at 2fc8945be, #4878): the
 // administrator's fabric first — a session without one (PASE before AddNOC)
 // answers PAKEParameterError as chip does (#adminFabric, :171-180) — then
 // Busy for an armed fail-safe or an administrator's open window
@@ -545,7 +545,7 @@ func admCommRequest[T any](fields any) (req T, ok bool) {
 // PakeParameterError and WindowNotOpenError
 // (packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:216-224,
 // AdministratorCommissioningServer.ts:82-90 and
-// AdministratorCommissioningServer.ts:157-160 at effbe2151). They are exported
+// AdministratorCommissioningServer.ts:157-160 at 2fc8945be). They are exported
 // for a [WindowController], which answers with them too.
 var (
 	// ErrAdmCommBusy: a commissioning is in progress, or none can start. It is

@@ -27,7 +27,7 @@ import (
 // device's ICDManagement server receives — by the span the node opens for
 // each — and refuses RegisterClient while refuse is set, its store refusing
 // the registration: matter.js's CountingIcdServer and RefusingIcdServer
-// (IcdClientTest.ts:265-274, IcdClientTest.ts:298-312 at effbe2151).
+// (IcdClientTest.ts:265-274, IcdClientTest.ts:298-312 at 2fc8945be).
 type icdCommands struct {
 	mu                             sync.Mutex
 	registrations, unregistrations int
@@ -165,7 +165,7 @@ func (p *icdPair) restarted(t *testing.T) *client.Node {
 // commands (icdCommands), a controller restarted across a pending key or an
 // abandoned unregister (fabrictest.Controller.Restart), a sleeping peer
 // (fabrictest.Network.Filter dropping the device's datagrams). A port of
-// packages/node/test/behavior/system/icd/IcdClientTest.ts at effbe2151; each
+// packages/node/test/behavior/system/icd/IcdClientTest.ts at 2fc8945be; each
 // case names its lines.
 func TestIcdClientSeamParity(t *testing.T) {
 	t.Parallel()

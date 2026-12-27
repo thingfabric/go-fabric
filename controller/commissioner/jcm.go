@@ -30,7 +30,7 @@ import (
 // host's consent. A port of connectedhomeip src/controller/jcm
 // (DeviceCommissioner.cpp, AutoCommissioner.{h,cpp}) at 043d5633; matter.js's
 // commissioning flow has no such step (ControllerCommissioningFlow.ts:565-685
-// at effbe2151). client/jcm has what both roles share: the run of the stages
+// at 2fc8945be). client/jcm has what both roles share: the run of the stages
 // and the Vendor ID Verification.
 
 // JointFabricOptions turns on Joint Commissioning ([Options].JointFabric).

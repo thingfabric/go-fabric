@@ -38,9 +38,9 @@ import (
 // (gCdSigningKey001Kid … gCdSigningKey005Kid,
 // src/credentials/attestation_verifier/DefaultDeviceAttestationVerifier.cpp:146-256
 // at the harness pin 043d5633). matter.js builds in the same five keys
-// (packages/protocol/src/certificate/CdSigners.ts:19-43 at effbe2151) and asks
+// (packages/protocol/src/certificate/CdSigners.ts:19-43 at 2fc8945be) and asks
 // the ledger by key identifier for any other CD signer a declaration names
-// (DclCertificateService.ts:918-970, lookupCdSigner); the
+// (DclCertificateService.ts:1031-1083, lookupCdSigner); the
 // ledger has no listing of CD signers, so the set is named here. A CD
 // signer missing from it is still fetched online with --dcl.
 var CDSignerKeyIDs = []string{

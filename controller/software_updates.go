@@ -13,7 +13,7 @@ import (
 
 // SoftwareUpdates is the controller's update manager as a host drives it
 // — matter.js's SoftwareUpdateManager (docs/OTA.md "Triggering an
-// Update", "Monitoring Update Progress" at effbe2151): the consents, the
+// Update", "Monitoring Update Progress" at 2fc8945be): the consents, the
 // checks, the queue and the events. The manager itself is the
 // controller's: it observes the nodes, serves the provider and runs its
 // queue, and nothing of that is the host's to call. [Controller.SoftwareUpdates]
@@ -69,10 +69,10 @@ func (s *SoftwareUpdates) Observe(fn func(ctx context.Context, ev OTAUpdateEvent
 //
 // The controller keeps the consents in [Config].DB across a restart
 // (BD-Matter-OTAManager-ConsentsPersist); matter.js keeps them in memory only
-// (SoftwareUpdateManager.ts:1557-1558 at effbe2151).
+// (SoftwareUpdateManager.ts:1557-1558 at 2fc8945be).
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1538-1567
-// at effbe2151 (addUpdateConsent).
+// at 2fc8945be (addUpdateConsent).
 func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p client.PeerAddress, t OTATarget) (bool, error) {
 	queued, err := s.m.AddUpdateConsent(ctx, p, t)
 	return queued, closed(err)
@@ -95,7 +95,7 @@ func (s *SoftwareUpdates) AddUpdateConsent(ctx context.Context, p client.PeerAdd
 // for it.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1455-1524
-// at effbe2151 (forceUpdate).
+// at 2fc8945be (forceUpdate).
 func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p client.PeerAddress, t OTATarget) error {
 	return closed(s.m.ForceUpdate(ctx, p, t))
 }
@@ -122,7 +122,7 @@ func (s *SoftwareUpdates) ForceUpdate(ctx context.Context, p client.PeerAddress,
 // before it succeeds may have the consent back.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1639-1723
-// at effbe2151 (removeConsent).
+// at 2fc8945be (removeConsent).
 func (s *SoftwareUpdates) RemoveConsent(p client.PeerAddress, version uint32) error {
 	return closed(s.m.RemoveConsent(p, version))
 }
@@ -130,7 +130,7 @@ func (s *SoftwareUpdates) RemoveConsent(p client.PeerAddress, version uint32) er
 // HasConsent answers for one version, or for any when version is 0.
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:1627-1637
-// at effbe2151 (hasConsent).
+// at 2fc8945be (hasConsent).
 func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool {
 	return s.m.HasConsent(p, version)
 }
@@ -138,7 +138,7 @@ func (s *SoftwareUpdates) HasConsent(p client.PeerAddress, version uint32) bool 
 // QueryUpdates checks every node, or only, for updates over the ledgers
 // and — with includeStored — the stored images, and returns the nodes it
 // found one for — queryUpdates (SoftwareUpdateManager.ts:810-870 at
-// effbe2151). A check the manager ran (it was not suppressed) ends with an
+// 2fc8945be). A check the manager ran (it was not suppressed) ends with an
 // [softwareupdate.UpdateCheckFinished] event. A product whose check failed is
 // logged and passed over and the others are still checked: the nodes returned
 // are those of the products that succeeded, and the error joins the failures,
@@ -156,7 +156,7 @@ func (s *SoftwareUpdates) QueryUpdates(ctx context.Context, only *client.Node, i
 // out, a caller learns of them by [softwareupdate.UpdateFailed].
 //
 // Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:388-430
-// at effbe2151 (queuedUpdates).
+// at 2fc8945be (queuedUpdates).
 func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.QueuedUpdates() }
 
 // AvailableUpdates is a snapshot of the updates the checks found, one per
@@ -165,7 +165,7 @@ func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.Queued
 // node's product that failed since. An update stays listed until the
 // node's queued update completes (also to a lower version than the one
 // found, as matter.js's #completeUpdate drops it,
-// SoftwareUpdateManager.ts:1126-1127 at effbe2151), the node reports the
+// SoftwareUpdateManager.ts:1126-1127 at 2fc8945be), the node reports the
 // found version or a higher one, or another vendor or product than the
 // update's ([softwareupdate.UpdateWithdrawn]), a check
 // of the product succeeds without an update within the scope the update
@@ -178,7 +178,7 @@ func (s *SoftwareUpdates) QueuedUpdates() []OTAPendingUpdate { return s.m.Queued
 // when it comes back, dropping by the same rule those whose node is gone,
 // changed its vendor or product or runs the version by then.
 //
-// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2272 at effbe2151
+// Ahead of matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2272 at 2fc8945be
 // (knownUpdates, in memory only, without a getter; read only in
 // queryUpdates, :854; not cleared by a check that finds nothing,
 // :886-888): BD-Matter-OTAManager-KnownUpdatesKept.
@@ -186,7 +186,7 @@ func (s *SoftwareUpdates) AvailableUpdates() []OTAAvailableUpdate { return s.m.A
 
 // CheckForUpdates checks every node for updates, stored images included,
 // and purges the stored images no node needs — checkForUpdates
-// (SoftwareUpdateManager.ts:722-725 at effbe2151). It runs under every
+// (SoftwareUpdateManager.ts:722-725 at 2fc8945be). It runs under every
 // [softwareupdate.CheckPolicy], [softwareupdate.CheckOnRequestOnly] included: the host asked.
 // A product whose check failed is logged and passed over, the others are
 // still checked and the purge still runs; the error joins the failures of

@@ -44,7 +44,7 @@ func TestGroupMessageOutcomes(t *testing.T) {
 
 	// Decode failures: a rejection names no fabric and carries the
 	// candidate fabrics and the group with its owner (matter.js
-	// SessionManager.ts:903-912 at effbe2151).
+	// SessionManager.ts:911-920 at 2fc8945be).
 	ev, ok := decodeFailureEvent(src, &groups.DecodeError{
 		CandidateFabrics: []datatype.FabricIndex{2}, GroupID: 0x0303, HasGroupID: true, GroupFabricIndex: 2,
 	})

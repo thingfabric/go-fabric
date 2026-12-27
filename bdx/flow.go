@@ -96,7 +96,7 @@ func (f *flow) run(ctx context.Context, step func(context.Context) (done bool, e
 }
 
 // report is BdxSession.processTransfer's catch (BdxSession.ts:190-205 at
-// effbe2151): a BDX [Error] is reported to the peer, best effort, unless
+// 2fc8945be): a BDX [Error] is reported to the peer, best effort, unless
 // the session is closed — ctx ended, no peer is left to tell — and records
 // how far the transfer came.
 func (f *flow) report(ctx context.Context, err error) error {

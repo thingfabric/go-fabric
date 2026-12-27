@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/node/ClientSubscribeTest.ts at
-// effbe2151: the controller's subscribe through a client node — the empty
+// 2fc8945be: the controller's subscribe through a client node — the empty
 // subscription refused, the data version filters a read or subscription
 // sends (injected, the caller's kept and winning, none with the other
 // fabric filter, recomputed for a replaced sustained subscription), and

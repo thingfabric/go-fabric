@@ -27,10 +27,10 @@ func RandomPasscode() (uint32, error) { return setup.RandomPasscode(rand.Reader)
 
 // RandomSalt returns 32 random bytes for the Spake2+ Verifier — the
 // longest salt Matter §3.9 admits (16 to 32 bytes). Mirrors matter.js
-// packages/protocol/src/protocol/DeviceCommissioner.ts:133 at effbe2151 (the basic
+// packages/protocol/src/protocol/DeviceCommissioner.ts:133 at 2fc8945be (the basic
 // window's `randomBytes(32)`) and
 // packages/node/src/behavior/system/commissioning/CommissioningClient.ts:617
-// at effbe2151 (the enhanced window's).
+// at 2fc8945be (the enhanced window's).
 func RandomSalt() ([]byte, error) {
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {

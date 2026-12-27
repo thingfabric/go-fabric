@@ -80,6 +80,9 @@ type BasicInformation struct {
 	// Mutable.
 	nodeLabel string
 	location  string
+	// factoryLocation is the Location the server was built with
+	// ([BasicInformation.ResetLocation]).
+	factoryLocation string
 	// identityLabel is the NodeLabel the cluster was constructed with.
 	// It feeds [BasicInformation.uniqueID] instead of the live
 	// nodeLabel: UniqueID carries quality F (fixed for the lifetime of
@@ -254,7 +257,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	}
 	loc := cfg.Location
 	if loc == "" {
-		loc = "XX"
+		loc = locationUnset
 	}
 	dmr := cfg.DataModelRevision
 	if dmr == 0 {
@@ -287,18 +290,18 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	// strings violate the spec's lower bound. The default is the decimal
 	// rendering of the numeric version, one byte even for 0. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/BasicInformationServer.ts:70
-	// at effbe2151 — setDefault("hardwareVersionString",
+	// at 2fc8945be — setDefault("hardwareVersionString",
 	// state.hardwareVersion.toString()).
 	hwStr := cfg.HardwareVersionStr
 	if hwStr == "" {
 		hwStr = strconv.FormatUint(uint64(cfg.HardwareVersion), 10)
 	}
 	// ProductLabel defaults to the ProductName, and is then served. Mirrors
-	// matter.js BasicInformationServer.ts:67 at effbe2151 —
+	// matter.js BasicInformationServer.ts:67 at 2fc8945be —
 	// setDefault("productLabel", state.productName).
 	productLabel := cmp.Or(cfg.ProductLabel, cfg.ProductName)
 	// NodeLabel defaults to the ProductName as well. Mirrors matter.js
-	// BasicInformationServer.ts:68 at effbe2151 —
+	// BasicInformationServer.ts:68 at 2fc8945be —
 	// setDefault("nodeLabel", state.productName).
 	nodeLabel := cmp.Or(cfg.NodeLabel, cfg.ProductName)
 	// SoftwareVersion (0x0009) and SoftwareVersionString (0x000A) must
@@ -348,6 +351,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		identityLabel:        nodeLabel,
 		pinnedUniqueID:       cfg.UniqueID,
 		location:             loc,
+		factoryLocation:      loc,
 		capabilityMinima:     defaultCapabilityMinima(cfg.CapabilityMinima),
 		configurationVersion: cfgVer,
 		maxPathsPerInvoke:    maxPaths,
@@ -508,7 +512,7 @@ func validateBasicInfoAttributes(cfg BasicInformationConfig, log *slog.Logger) {
 // defaultCapabilityMinima floors CaseSessionsPerFabric and
 // SubscriptionsPerFabric at the Matter §11.1.5.20 minimum of 3, as matter.js
 // packages/model/src/standard/elements/basic-information.element.ts:164-171
-// at effbe2151 constrains them (default 3), and gives the four revision-6
+// at 2fc8945be constrains them (default 3), and gives the four revision-6
 // minima their default. Without the floor, the zero value `{0, 0}` reaches the
 // wire: a node that states it holds no session and no subscription.
 func defaultCapabilityMinima(in CapabilityMinimaStruct) CapabilityMinimaStruct {
@@ -628,7 +632,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	case basicInfoAttrSerialNumber:
 		// Served only when the host stated it: matter.js's
 		// BasicInformationServer defaults no serialNumber
-		// (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an
+		// (BasicInformationServer.ts:54-75, :89-91 at 2fc8945be), and an
 		// unset optional attribute is not listed (ValidatedElements.ts:252,
 		// :270-278). No value is derived from UniqueID.
 		if b.serialNumber == "" {
@@ -638,7 +642,7 @@ func (b *BasicInformation) MatterRead(ctx context.Context, attrID datatype.Attri
 	// LocalConfigDisabled (0x10) is optional
 	// (basic-information.element.ts:79) and matter.js's
 	// BasicInformationServer sets no value for it
-	// (BasicInformationServer.ts:41-118 at effbe2151), so the root serves
+	// (BasicInformationServer.ts:41-118 at 2fc8945be), so the root serves
 	// none. Reachable (0x11) is optional too (basic-information.element.ts:82)
 	// and matter.js's BasicInformationServer gives it no value of its own
 	// (setDefault, BasicInformationServer.ts:54-75; it reacts to one the
@@ -723,7 +727,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 		}
 		s, ok := value.(string)
 		if !ok {
-			return false, fmt.Errorf("core: NodeLabel write expected string, got %T", value)
+			return false, wrongWrittenType("NodeLabel", "string", value)
 		}
 		return b.commitLabel(ctx, attrID, s)
 	case basicInfoAttrLocation:
@@ -732,7 +736,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 		}
 		s, ok := value.(string)
 		if !ok {
-			return false, fmt.Errorf("core: Location write expected string, got %T", value)
+			return false, wrongWrittenType("Location", "string", value)
 		}
 		return b.commitLabel(ctx, attrID, s)
 	}
@@ -758,7 +762,7 @@ func (b *BasicInformation) writeChanged(ctx context.Context, attrID datatype.Att
 // or [BasicInformation.SetNodeLabel]'s OriginHostSet; an unchanged value
 // and a store failure commit nothing (commitLabel). Mirrors matter.js's
 // one commit path for a controller's write and a host's set of the
-// behavior state, Datasource.ts at effbe2151: #computeStoredChanges
+// behavior state, Datasource.ts at 2fc8945be: #computeStoredChanges
 // (:1651-1686) collects the changed store fields (:1662-1670) and calls
 // advanceVersion (:1672-1682), commit1 (:1444, store.set :1469) writes
 // the store fields, and postCommit (:1494) emits the change events.
@@ -774,7 +778,7 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.Attr
 
 // commitLabel sets NodeLabel or Location to s. An unchanged value commits
 // nothing: no store write, no advance, no report — the write still
-// succeeds. Mirrors matter.js Datasource.ts:1693-1711 at effbe2151
+// succeeds. Mirrors matter.js Datasource.ts:1693-1711 at 2fc8945be
 // (#noteIfChanged returns early when oldval === newval or
 // isDeepEqual(newval, oldval)), so a commit without a change neither
 // advances the version nor broadcasts (:1672-1682).
@@ -785,7 +789,7 @@ func (b *BasicInformation) MatterWrite(ctx context.Context, attrID datatype.Attr
 // report the attribute with the context's origin. A store failure fails
 // the write and changes nothing served: no advance, no report — the host
 // gets the error, a controller's write FAILURE. Mirrors matter.js's
-// commit order at effbe2151: commit1 (Datasource.ts:1424-1469) hands the
+// commit order at 2fc8945be: commit1 (Datasource.ts:1424-1469) hands the
 // changed store fields to store.set, commit2 (:1475-1489) makes the
 // values canonical, postCommit (:1494-1532) emits the change events, and
 // a failed store write rolls back (:1539-1550) to the canonical values
@@ -834,10 +838,10 @@ func (b *BasicInformation) commitLabel(ctx context.Context, attrID datatype.Attr
 // checkLabelWrite holds a NodeLabel or Location write to the attribute's
 // constraint — NodeLabel "max 32", Location "2"
 // (packages/model/src/standard/elements/basic-information.element.ts:36,
-// :40 at effbe2151) — and refuses a violation with CONSTRAINT_ERROR, as
+// :40 at 2fc8945be) — and refuses a violation with CONSTRAINT_ERROR, as
 // matter.js's string-length validator does. Mirrors matter.js
 // packages/node/src/behavior/state/validation/constraint.ts:204-215 at
-// effbe2151 (ConstraintError, "String length of … is not within bounds");
+// 2fc8945be (ConstraintError, "String length of … is not within bounds");
 // the refusal used to surface as FAILURE. A value that is no string — the
 // bridge's stand-in for a string its schema refused, one too long before
 // its IS1 among them — is CONSTRAINT_ERROR as well, the definition's
@@ -865,9 +869,9 @@ func (b *BasicInformation) MatterInvoke(_ context.Context, cmdID datatype.Comman
 // is the host's. A host reaches it as node.Node.SetNodeLabel.
 // matter.js has no separate host API: a host assigns
 // state.basicInformation.nodeLabel, which BasicInformationServer.ts:68 at
-// effbe2151 only defaults (setDefault to the productName), and the
+// 2fc8945be only defaults (setDefault to the productName), and the
 // datasource persists the non-volatile attribute (quality N,
-// basic-information.element.ts:35-38 at effbe2151, NodeLabel "max 32") and
+// basic-information.element.ts:35-38 at 2fc8945be, NodeLabel "max 32") and
 // reports the change as it does a controller's write.
 //
 // [BasicInformation.RestoreNodeLabel] is the boot-time restore and stays
@@ -890,7 +894,7 @@ func (b *BasicInformation) SetNodeLabel(ctx context.Context, label string) error
 // next write of NodeLabel or Location ([BasicInformation.SetOnPersistentWrite]
 // stores both); until then each restore cuts it again. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:124-163 at
-// effbe2151 (shortenStoredStrings at load, #4995). Held to the
+// 2fc8945be (shortenStoredStrings at load, #4995). Held to the
 // attribute's constraint as the Matter write path is
 // ([BasicInformation.checkLabelWrite], CONSTRAINT_ERROR).
 // Does NOT fire the persistence hook — restores must not echo
@@ -913,7 +917,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // shortenStored cuts a stored string attribute's value to its numeric
 // maximum in UTF-8 bytes, between two runes, and warns when it cut — as
 // matter.js's datasource does with a stored value at load
-// (Datasource.ts:149-165 at effbe2151; a bound that is not a numeric
+// (Datasource.ts:149-165 at 2fc8945be; a bound that is not a numeric
 // maximum leaves the value, :150-153). NodeLabel and Location are not
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.
@@ -958,7 +962,7 @@ func (b *BasicInformation) OTANodeInformation() OTANodeInformation {
 // only for changesOmitted and quieter, :233-246; SoftwareVersion is
 // neither, basic-information.element.ts:51-52), and a value equal to the
 // held one advances nothing and names nothing (Datasource.ts:1672-1673,
-// :1692-1697 at effbe2151). ctx is the host's, entered as
+// :1692-1697 at 2fc8945be). ctx is the host's, entered as
 // [BasicInformation.SetNodeLabel] enters it; the listeners see it.
 func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint32, versionString string) error {
 	ctx = hostcall.Enter(ctx)
@@ -982,6 +986,24 @@ func (b *BasicInformation) SetSoftwareVersion(ctx context.Context, version uint3
 	b.dataVersion.Bump()
 	b.changes.NotifyFrom(ctx, contract.OriginHostSet, changed...)
 	return nil
+}
+
+// locationUnset is the Location of a node whose country nobody stated.
+const locationUnset = "XX"
+
+// currentLocation is the Location the server serves.
+func (b *BasicInformation) currentLocation() string {
+	b.mu.RLock()
+	defer b.mu.RUnlock()
+	return b.location
+}
+
+// ResetLocation returns Location to the value the server was built with, as
+// a factory reset does, stored and reported as the host's write. ctx is the
+// host's, entered as [BasicInformation.SetNodeLabel] enters it.
+func (b *BasicInformation) ResetLocation(ctx context.Context) error {
+	_, err := b.MatterWrite(contract.WithOrigin(hostcall.Enter(ctx), contract.OriginHostSet), basicInfoAttrLocation, b.factoryLocation)
+	return err
 }
 
 // RestoreLocation is the boot-time restore of a persisted Location (a
@@ -1104,7 +1126,7 @@ func (b *BasicInformation) EmitStartUp(ctx context.Context) {
 // EmitShutDown fires the Matter §11.1.6.2 ShutDown event (id 0x0001,
 // priority Critical, no fields). No-op when the emitter has not been
 // wired yet — the daemon calls this in its shutdown hook. Mirrors
-// matter.js basic-information.element.ts:111 at effbe2151.
+// matter.js basic-information.element.ts:111 at 2fc8945be.
 // ctx is the host's, entered as [BasicInformation.EmitStartUp] enters it.
 func (b *BasicInformation) EmitShutDown(ctx context.Context) {
 	b.mu.RLock()

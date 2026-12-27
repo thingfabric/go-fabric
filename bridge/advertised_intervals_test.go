@@ -11,10 +11,10 @@ import (
 )
 
 // The operational record carries the node's session intervals
-// (Config.SessionIntervals), as matter.js DeviceAdvertiser.ts:361-364
+// (Config.SessionIntervals), as matter.js DeviceAdvertiser.ts:368-371
 // advertises the session manager's, capped by
 // SessionIntervals.forAdvertisement (SessionIntervals.ts:69-92) at
-// effbe2151; an ICD's provider replaces them.
+// 2fc8945be; an ICD's provider replaces them.
 func TestOperationalRecordCarriesSessionIntervals(t *testing.T) {
 	newBridge := func(t *testing.T, iv sessionparams.Intervals) (*Bridge, *deviceAdvertiserRecorder) {
 		t.Helper()

@@ -6,6 +6,7 @@ package interaction
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -68,7 +69,7 @@ func TestAssemblerTagCompression(t *testing.T) {
 	if len(r.Attributes) != 2 || len(r.Statuses) != 1 {
 		t.Fatalf("report %+v", r)
 	}
-	if c := r.Attributes[1]; c.Path != full(1, 6, 0x4000) || c.DataVersion != 5 || c.Value.El.Uint != 2 {
+	if c := r.Attributes[1]; c.Path != full(1, 6, 0x4000) || *c.DataVersion != 5 || c.Value.El.Uint != 2 {
 		t.Fatalf("compressed %+v", c)
 	}
 	if s := r.Statuses[0]; s.Path != full(1, 6, 0x4001) || *s.ClusterStatus != 1 {
@@ -76,8 +77,87 @@ func TestAssemblerTagCompression(t *testing.T) {
 	}
 }
 
+// TestAssemblerDataVersion: a value says the version its entry stated, 0 like
+// any other, and none when it stated none; a compressed entry takes the one of
+// the last complete path (InputChunk.ts:198-204 at 2fc8945be).
+func TestAssemblerDataVersion(t *testing.T) {
+	t.Parallel()
+	entry := func(cluster uint32, version *datatype.DataVersion) im.AttributeReport {
+		e := dataEntry(full(1, cluster, 0), uintNode(1))
+		if version != nil {
+			e.DataVersion, e.HasDataVersion = *version, true
+		}
+		return e
+	}
+	compressed := func() im.AttributeReport {
+		e := dataEntry(im.ConcreteAttributePath{Attribute: 1, HasAttribute: true}, uintNode(2))
+		e.TagCompression = true
+		return e
+	}
+	a := newAssembler(slog.New(slog.DiscardHandler))
+	a.add(&im.ReportData{Reports: []im.AttributeReport{
+		entry(6, new(datatype.DataVersion(0))), compressed(),
+		entry(8, nil), compressed(),
+		entry(9, new(datatype.DataVersion(3))),
+	}})
+	want := []*datatype.DataVersion{new(datatype.DataVersion(0)), new(datatype.DataVersion(0)), nil, nil, new(datatype.DataVersion(3))}
+	if len(a.report.Attributes) != len(want) {
+		t.Fatalf("report %+v", a.report)
+	}
+	for i, w := range want {
+		if got := a.report.Attributes[i].DataVersion; (got == nil) != (w == nil) || got != nil && *got != *w {
+			t.Errorf("value %d at %+v: version %v, want %v", i, a.report.Attributes[i].Path, got, w)
+		}
+	}
+	if a.report.Attributes[0].DataVersion == a.report.Attributes[1].DataVersion {
+		t.Error("two values share one version")
+	}
+}
+
+// TestAssemblerDuplicateVersion: of several values one report has for an
+// attribute that is no list, the version is the one of the value that was
+// chosen, and a value with a version goes before one without.
+func TestAssemblerDuplicateVersion(t *testing.T) {
+	t.Parallel()
+	entry := func(value uint64, version *datatype.DataVersion) im.AttributeReport {
+		e := dataEntry(full(1, 6, 0), uintNode(value))
+		if version != nil {
+			e.DataVersion, e.HasDataVersion = *version, true
+		}
+		return e
+	}
+	v := func(n datatype.DataVersion) *datatype.DataVersion { return &n }
+	for name, tc := range map[string]struct {
+		entries []im.AttributeReport
+		value   uint64
+		version *datatype.DataVersion
+	}{
+		"none, then 0":      {[]im.AttributeReport{entry(1, nil), entry(2, v(0))}, 2, v(0)},
+		"0, then none":      {[]im.AttributeReport{entry(1, v(0)), entry(2, nil)}, 1, v(0)},
+		"3, then 5":         {[]im.AttributeReport{entry(1, v(3)), entry(2, v(5))}, 2, v(5)},
+		"5, then 3":         {[]im.AttributeReport{entry(1, v(5)), entry(2, v(3))}, 1, v(5)},
+		"3 twice":           {[]im.AttributeReport{entry(1, v(3)), entry(2, v(3))}, 1, v(3)},
+		"none of them":      {[]im.AttributeReport{entry(1, nil), entry(2, nil)}, 1, nil},
+		"none between them": {[]im.AttributeReport{entry(1, v(3)), entry(2, nil), entry(3, v(4))}, 3, v(4)},
+	} {
+		a := newAssembler(slog.New(slog.DiscardHandler))
+		a.add(&im.ReportData{Reports: tc.entries})
+		if len(a.report.Attributes) != 1 {
+			t.Errorf("%s: %d values, want 1", name, len(a.report.Attributes))
+			continue
+		}
+		got := a.report.Attributes[0]
+		if !reflect.DeepEqual(got.Value, uintNode(tc.value)) {
+			t.Errorf("%s: value %+v, want %d", name, got.Value, tc.value)
+		}
+		if !reflect.DeepEqual(got.DataVersion, tc.version) {
+			t.Errorf("%s: version %v, want %v", name, got.DataVersion, tc.version)
+		}
+	}
+}
+
 // TestAssemblerLists: adjacent entries of one path form a list
-// (decodeFromChunkedArray, TlvArray.ts:130-154): no index replaces, null
+// (decodeFromChunkedArray, TlvArray.ts:137-161): no index replaces, null
 // appends, an index with null removes, an index sets; a group whose first
 // entry carries an index is skipped; a list at the end of a chunk with more
 // to come waits for the next chunk (InputChunk.ts:242-250).
@@ -217,7 +297,7 @@ func TestEncodeFitting(t *testing.T) {
 // ActiveChanged, the second as well as the first — a subscription made anew
 // after a mode flip was live all the time; a call with false does only
 // after one with true. Mirrors matter.js SustainedSubscription.ts:403-447
-// (#setLive) at effbe2151.
+// (#setLive) at 2fc8945be.
 func TestSetActiveAnnouncesGoingLiveAgain(t *testing.T) {
 	t.Parallel()
 	var got []bool

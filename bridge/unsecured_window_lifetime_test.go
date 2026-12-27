@@ -35,7 +35,7 @@ func sendAtCounter(p *pipelinePeer, counter datatype.MessageCounter, opcode mrp.
 // of an unsecured source lives as long as the handshake it serves, as
 // matter.js ties the reception state to the unsecured session that ends with
 // its last exchange (packages/protocol/src/protocol/ExchangeManager.ts:244-255
-// at effbe2151; a message that starts no handshake leaves no session).
+// at 2fc8945be; a message that starts no handshake leaves no session).
 //
 // 256 datagrams from as many claimed source node ids, none of which starts a
 // handshake, leave no window behind; a commissioner then completes PASE, its

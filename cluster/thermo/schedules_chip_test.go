@@ -356,7 +356,7 @@ func TestChipThermostatSchedulesWrite(t *testing.T) {
 	t.Run("BeginWriteSeedsPendingSchedulesFromExistingList (:214)", func(t *testing.T) {
 		// The peer holding the write reads the stored list until it writes
 		// (matter.js's schedules getter falls back to the stored value
-		// without a pending one, ThermostatServer.ts:3222-3243 at effbe2151).
+		// without a pending one, ThermostatServer.ts:3222-3243 at 2fc8945be).
 		p := chipThermostat(t, withSchedules(builtInSchedule(0x01)))
 		p.atomic(t, p.pair, beginWrite, schedulesAttribute)
 		pending := p.readSchedules(t, p.pair)

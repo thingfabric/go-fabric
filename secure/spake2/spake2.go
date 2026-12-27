@@ -258,7 +258,7 @@ const VerifierLSize = 65
 // only the (w0, L) pair, never the passcode, so the device can run PASE
 // against the commissioner-selected passcode. Mirrors matter.js
 // PaseServer.fromVerificationValue
-// (packages/protocol/src/session/pase/PaseServer.ts:58-67 at effbe2151 —
+// (packages/protocol/src/session/pase/PaseServer.ts:58-67 at 2fc8945be —
 // `w0 = asBigInt(slice(0,32)); L = slice(32, 32+65)`).
 //
 // L is validated on the curve: ParseUncompressedPublicKey rejects
@@ -734,7 +734,7 @@ func (p *Prover) Close() {
 // and with its SensitiveDataBuffer (src/crypto/CHIPCryptoPALOpenSSL.cpp:
 // 1120-1155, src/crypto/CHIPCryptoPAL.h:299-306 at 043d5633), matter.js
 // does not (packages/protocol/src/session/pase/PaseServer.ts:181-197 at
-// effbe2151 hands Ke on and drops the rest to the collector).
+// 2fc8945be hands Ke on and drops the rest to the collector).
 //
 // It is a best effort, and Go sets its limit: the runtime gives no
 // guarantee that the bytes overwritten here were the only copy. Values

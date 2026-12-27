@@ -27,7 +27,7 @@ import (
 // and its StartUp event — on the node's job queue, as matter.js's updated
 // iterates the whole mutate (drained queue, structural announcements,
 // delayed events) before it emits subscriptionAlive (NetworkClient.ts:179-190,
-// ClientStructure.ts:496-511 at effbe2151). A consumer's batch end — the
+// ClientStructure.ts:496-511 at 2fc8945be). A consumer's batch end — the
 // camera service's sweep — relies on it. The report's Changed hook holds the
 // queue; it fails when the alive hook runs inline, while the report's hooks
 // still wait. In a synctest bubble: a hook that never runs deadlocks the
@@ -119,7 +119,7 @@ func TestSubscriptionAliveFollowsTheReportsHooks(t *testing.T) {
 
 // TestSubscriptionAliveNotAfterStop: an alive hook queued behind a report
 // does not run once the node stopped meanwhile — matter.js asks isCurrent
-// after the drain (NetworkClient.ts:184-189 at effbe2151). Run after the
+// after the drain (NetworkClient.ts:184-189 at 2fc8945be). Run after the
 // stop, it would start the fabric-label reconciliation of a stopped node.
 func TestSubscriptionAliveNotAfterStop(t *testing.T) {
 	t.Parallel()
@@ -200,7 +200,7 @@ func waitGoneLive(t *testing.T, live *atomic.Bool) {
 // EndpointInstalled of an endpoint the priming report adds. matter.js goes
 // live only once the priming report's updated drained
 // (ClientInteraction.ts:1198-1199, SustainedSubscription.ts:224, :282 at
-// effbe2151) and then emits alive (NetworkClient.ts:226-236). The priming
+// 2fc8945be) and then emits alive (NetworkClient.ts:226-236). The priming
 // report's own alive has no subscription id yet, so the established alive
 // is the batch end of the priming report, and the only alive.
 func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
@@ -300,9 +300,9 @@ func TestEstablishedAliveFollowsThePrimingReportsHooks(t *testing.T) {
 
 // TestOneAlivePerSubscriptionGoingLive: a subscription going live emits
 // exactly one SubscriptionAlive. matter.js gates a report's alive on the
-// subscription id (NetworkClient.ts:179-191 at effbe2151) and assigns the id
+// subscription id (NetworkClient.ts:179-191 at 2fc8945be) and assigns the id
 // only after the priming report's updated returned (ClientInteraction.ts:1099
-// before :1102, SustainedSubscription.ts:224 before :226 at effbe2151), so
+// before :1102, SustainedSubscription.ts:224 before :226 at 2fc8945be), so
 // the priming report emits none and the going-live emission
 // (NetworkClient.ts:226-236) is the one. Were the priming report's alive
 // decided when its job runs, the SubscribeResponse could have set the id by

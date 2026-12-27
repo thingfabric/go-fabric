@@ -12,13 +12,13 @@ package bridge
 //     failed attempt of the commissioning window
 //     (packages/protocol/src/session/pase/PaseServer.ts:151-153 → :102-103,
 //     :118-120, packages/protocol/src/protocol/DeviceCommissioner.ts:251 at
-//     effbe2151).
+//     2fc8945be).
 //   - A malformed / invalid-point Pake1 must surface its error (not be
 //     swallowed into a self-emitted StatusReport with a nil Go error) so
 //     the SecureChannel router (paseFailed) counts the attempt
 //     toward the cap, as matter.js counts every pairing that fails before its
 //     session is established (PaseServer.ts:179-181 → :102-103, :118-120 at
-//     effbe2151).
+//     2fc8945be).
 //
 // Lives in package bridge (not bridge_test) so it can reach the
 // unexported PaseAdapter internals, dispatchSecureChannel, and the
@@ -84,7 +84,7 @@ func primedPaseAdapter(t *testing.T) *PaseAdapter {
 // PBKDFParamRequest with PasscodeId != 0 is rejected with
 // ErrUnsupportedPasscodeID and produces no reply, while the default
 // PasscodeId 0 is still accepted. Mirrors matter.js PaseServer.ts:151-153 at
-// effbe2151 (throw UnexpectedDataError on passcodeId !== DEFAULT_PASSCODE_ID).
+// 2fc8945be (throw UnexpectedDataError on passcodeId !== DEFAULT_PASSCODE_ID).
 func TestPaseAdapter_NonDefaultPasscodeID_Rejected(t *testing.T) {
 	t.Parallel()
 	a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
@@ -136,7 +136,7 @@ func TestDispatchSecureChannel_NonDefaultPasscodeID_CountsPaseFailure(t *testing
 // malformed or invalid-point Pake1 surfaces its error (opcode 0, nil
 // body) and clears the freshly-allocated verifier, so paseFailed counts
 // the attempt toward the brute-force cap. Mirrors matter.js
-// PaseServer.ts:179-181 → :102-103, :118-120 at effbe2151 (a pairing that
+// PaseServer.ts:179-181 → :102-103, :118-120 at 2fc8945be (a pairing that
 // fails before its session counts as a failed attempt).
 func TestPaseAdapter_Pake1Failure_SurfacesErrorForBruteForceCount(t *testing.T) {
 	t.Parallel()

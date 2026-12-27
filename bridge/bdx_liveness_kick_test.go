@@ -18,7 +18,7 @@ import (
 )
 
 // kickLookup is a session lookup stating SLOW_PEER's schedule for its
-// session (matter.js MessageExchangeTest.ts:219 at effbe2151): both
+// session (matter.js MessageExchangeTest.ts:219 at 2fc8945be): both
 // intervals 7 s, the active threshold its own.
 type kickLookup struct {
 	*OperationalSessionLookup // nil: knows no session
@@ -98,7 +98,7 @@ func (r *kickRig) duplicate(t *testing.T, gap time.Duration, dup uint32) bool {
 
 // TestBDXLivenessKickOnDuplicate ports matter.js
 // packages/protocol/test/protocol/MessageExchangeTest.ts:207-355 at
-// effbe2151 (describe "liveness kick on duplicate") onto the bridge's
+// 2fc8945be (describe "liveness kick on duplicate") onto the bridge's
 // reliable tracker: the duplicate's verdict, the retransmission of the
 // outstanding message through the listener, its schedule restarted. As in
 // matter.js, the peer's intervals are 7 s: with the margin every wait would

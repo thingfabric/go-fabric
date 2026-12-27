@@ -4,7 +4,7 @@
 package mrp
 
 // A port of matter.js packages/protocol/test/protocol/MessageReceptionStateTest.ts
-// at effbe2151: the window vectors of the three reception states.
+// at 2fc8945be: the window vectors of the three reception states.
 //
 // matter.js intercepts calculateDiff and calculateMessageCounterBitmap; the
 // Go surface is Window.diff (read before Accept, as updateMessageCounter

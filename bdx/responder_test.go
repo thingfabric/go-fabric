@@ -150,7 +150,7 @@ func TestResponder_ScopeRules(t *testing.T) {
 }
 
 // TestResponder_Refusals: a first message that is no *Init is answered
-// UnexpectedMessage (BdxProtocol.ts:264-268 at effbe2151); an Init for a
+// UnexpectedMessage (BdxProtocol.ts:264-268 at 2fc8945be); an Init for a
 // scope the peer is not enabled for, or without a file,
 // FileDesignatorUnknown (:185-199); a SendInit on a scope that allows only
 // ReceiveInit UnexpectedMessage (:204-213), one that is allowed on a

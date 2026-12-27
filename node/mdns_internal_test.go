@@ -93,7 +93,7 @@ func (a *connectedAdvertiser) ServiceConnected(instance, serviceType string) {
 
 // TestOperationalConnectedEndsTheBroadcast: a CASE session on a fabric
 // tells the advertiser that fabric's operational service is connected
-// (matter.js DeviceAdvertiser.ts:114-129); a session without a loaded
+// (matter.js DeviceAdvertiser.ts:121-136); a session without a loaded
 // identity, or a PASE session's fabric index 0, tells it nothing.
 func TestOperationalConnectedEndsTheBroadcast(t *testing.T) {
 	adv := &connectedAdvertiser{Noop: mdns.NewNoop()}

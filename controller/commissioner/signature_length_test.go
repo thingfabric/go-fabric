@@ -37,7 +37,7 @@ func (v signedValue) EncodeTLV(e *tlv.Encoder, tag tlv.Tag) {
 // TestCSRSignatureOfAnyLength: a CSRResponse signature that is not 64
 // bytes is decoded and fails as the NOCSR check AttestationSignatureInvalid,
 // a commissioning error — not as a decode error of the response
-// (NocsrValidator.ts:100-109 at effbe2151).
+// (NocsrValidator.ts:100-109 at 2fc8945be).
 func TestCSRSignatureOfAnyLength(t *testing.T) {
 	t.Parallel()
 	dev := func(req imRequest) (uint8, []byte, bool) {

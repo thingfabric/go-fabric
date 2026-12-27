@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
-// Package tlv — codec parity tests ported from matter.js at effbe2151.
+// Package tlv — codec parity tests ported from matter.js at 2fc8945be.
 //
 // These tests lock the TLV wire bytes of the primitive types and of the
 // opening of a structure, an array and a list, with an anonymous or a
@@ -19,7 +19,7 @@
 //   - packages/types/test/tlv/TlvObjectTest.ts
 //   - packages/types/test/tlv/TlvArrayTest.ts
 //
-// Line citations are at effbe2151.
+// Line citations are at 2fc8945be.
 
 package tlv
 

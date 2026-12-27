@@ -13,7 +13,7 @@ import (
 // random part added and is then cut to MaximumInterval. It is the one
 // schedule of the module's repeated work — DNS-SD queries and broadcasts,
 // sustained subscriptions — and matter.js's RetrySchedule.Configuration
-// (packages/general/src/net/RetrySchedule.ts:67-109 at effbe2151).
+// (packages/general/src/net/RetrySchedule.ts:67-109 at 2fc8945be).
 //
 // A zero field is unset: the owner of a schedule fills it from its own
 // default ([RetrySchedule.WithDefaults]); in the schedule that runs it
@@ -47,7 +47,7 @@ type RetrySchedule struct {
 
 // WithDefaults is the schedule with its unset fields taken from defaults.
 // Mirrors matter.js packages/general/src/net/RetrySchedule.ts:114-119 at
-// effbe2151.
+// 2fc8945be.
 func (s RetrySchedule) WithDefaults(defaults RetrySchedule) RetrySchedule {
 	if s.Timeout == 0 {
 		s.Timeout = defaults.Timeout
@@ -121,7 +121,7 @@ func (r *RetryIntervals) Current() time.Duration { return r.capped(r.base) }
 
 // Next is the next interval to wait, false once the schedule's timeout or
 // count is used up. Mirrors matter.js
-// packages/general/src/net/RetrySchedule.ts:28-60 at effbe2151: the jitter
+// packages/general/src/net/RetrySchedule.ts:28-60 at 2fc8945be: the jitter
 // is whole milliseconds, the last interval is cut to what the timeout
 // leaves, and the maximum counts with the jitter.
 func (r *RetryIntervals) Next() (time.Duration, bool) {

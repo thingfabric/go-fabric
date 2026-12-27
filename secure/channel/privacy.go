@@ -165,7 +165,7 @@ func PrivacyKeystream(privacyKey []byte, sessionID datatype.SessionID, mic []byt
 // The caller selects the region: the header from byte 4 to its end. That
 // is the counter and whichever node ids or group id follow it; the two
 // flag bytes and the session id before it stay clear
-// (matter.js packages/protocol/src/session/GroupSession.ts:322-324;
+// (matter.js packages/protocol/src/session/GroupSession.ts:329-331;
 // connectedhomeip src/transport/raw/MessageHeader.h:232-233).
 //
 // Privacy mode is XOR-symmetric: the same call recovers the

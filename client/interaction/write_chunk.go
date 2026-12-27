@@ -19,7 +19,7 @@ import (
 // The chunking of a write into WriteRequest messages — matter.js
 // InteractionClientMessenger.#chunkWriteRequest and sendWriteCommand
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1551 at
-// effbe2151, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
+// 2fc8945be, Matter 1.6.1 § 10.6.4.3.1, § 10.7.6.2).
 
 // writeValue encodes an AttributeDataIB's Data: a [spec.Encodable]
 // value that writes exactly one element ([spec.EncodeWritten]), and
@@ -37,7 +37,7 @@ func writeValue(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 // with the same how the chunks are sent with: the flags are decided once,
 // before the write is chunked, as matter.js applies requestFlagsForSending
 // before #chunkWriteRequest (InteractionMessenger.ts:1348-1349 at
-// effbe2151), so every chunk goes without the omitted flags.
+// 2fc8945be), so every chunk goes without the omitted flags.
 func encodeWrite(req im.WriteRequest, how im.RequestEncoding) ([]byte, error) {
 	enc := tlv.NewEncoder()
 	if err := req.MarshalTLVWith(enc, writeValue, how); err != nil {
@@ -200,7 +200,7 @@ func (c *writeChunker) add(w im.AttributeWrite) error {
 
 // write adds w, in one piece when a message has room for it; a list that has
 // none becomes a REPLACE and ADDs (InteractionMessenger.ts:1509-1544 at
-// effbe2151).
+// 2fc8945be).
 func (c *writeChunker) write(w im.AttributeWrite) error {
 	entries := c.oversizedListEntries(w)
 	if entries == nil {
@@ -277,7 +277,7 @@ type versionedReplace struct {
 // peer's, and the entry would join the list the REPLACE was to remove.
 // Mirrors matter.js sendWriteCommand
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1344-1407 at
-// effbe2151).
+// 2fc8945be).
 func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) (send []im.AttributeWrite, notSent WriteStatuses) {
 	send = make([]im.AttributeWrite, 0, len(writes))
 	for _, w := range writes {
@@ -309,7 +309,7 @@ func splitReplacedAdds(writes []im.AttributeWrite, replaces []versionedReplace) 
 }
 
 // noteReplaces records the status of each versioned REPLACE a chunk sent
-// (sendWriteCommand, InteractionMessenger.ts:1344-1407 at effbe2151). No
+// (sendWriteCommand, InteractionMessenger.ts:1344-1407 at 2fc8945be). No
 // other write of the same attribute stands behind such a REPLACE in a chunk,
 // so the last status with its path is the REPLACE's; without one it counts
 // as FAILURE.
@@ -340,7 +340,7 @@ func noteReplaces(replaces []versionedReplace, sent []im.AttributeWrite, statuse
 // write: an empty WriteRequest with MoreChunkedMessages false, on which the
 // peer gives up its hold on the attributes. What comes back changes no
 // status, so an error is logged and dropped. Mirrors matter.js #endWrite
-// (InteractionMessenger.ts:1415-1428 at effbe2151).
+// (InteractionMessenger.ts:1415-1428 at 2fc8945be).
 func endWrite(ctx context.Context, m *messenger, chunk im.WriteRequest, how im.RequestEncoding, log *slog.Logger) {
 	chunk.Writes = nil
 	payload, err := encodeWrite(chunk, how)

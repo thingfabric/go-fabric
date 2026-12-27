@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -72,6 +73,12 @@ type GeneralCommissioning struct {
 
 	// Static config.
 	failSafeMaxSeconds uint16
+	// basicInfo holds the Location SetRegulatoryConfig sets, never nil; the
+	// two options say which country codes it takes
+	// ([GeneralCommissioningConfig]).
+	basicInfo               *BasicInformation
+	refuseCountryCodeChange bool
+	countryCodeWhitelist    []string
 
 	// inst is the definition bound to the served features: gencommInst, or
 	// gencommInstTC with the terms-and-conditions feature.
@@ -96,7 +103,7 @@ type GeneralCommissioning struct {
 	// (src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp:377-382
 	// at 043d5633); matter.js advances the version when a commit changed the
 	// state (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673
-	// at effbe2151). go-fabric does it with an explicit DataVersionTracker
+	// at 2fc8945be). go-fabric does it with an explicit DataVersionTracker
 	// (same pattern as OperationalCredentials).
 	dataVersion contract.DataVersionTracker
 
@@ -167,13 +174,13 @@ type GeneralCommissioningConfig struct {
 	// to a commissioner. It does not bound ArmFailSafe, which arms with
 	// the length it is sent. 0 is 60 s, as matter.js seeds the field only
 	// when it is undefined (GeneralCommissioningServer.ts:40-43 at
-	// effbe2151); every other value is served as set.
+	// 2fc8945be); every other value is served as set.
 	FailSafeExpiryLengthSeconds uint16
 	// MaxCumulativeFailsafeSeconds bounds the *total* time a
 	// commissioner may spend across multiple ArmFailSafe calls in
 	// one commissioning attempt, and is BasicCommissioningInfo's
 	// MaxCumulativeFailsafeSeconds. 0 is 900 s
-	// (GeneralCommissioningServer.ts:45-48 at effbe2151). Below
+	// (GeneralCommissioningServer.ts:45-48 at 2fc8945be). Below
 	// FailSafeExpiryLengthSeconds (after both defaults) [NewGeneralCommissioning]
 	// fails, as chip asserts the pair at compile time
 	// (GeneralCommissioningCluster.cpp:186 at 043d5633).
@@ -186,6 +193,22 @@ type GeneralCommissioningConfig struct {
 	// fail-safe's control ([FailSafeControl]) before the constructor
 	// returns.
 	FailSafeContext FailSafeContext
+	// BasicInformation is the node's BasicInformation server, whose
+	// Location SetRegulatoryConfig's CountryCode becomes. Required:
+	// [NewGeneralCommissioning] fails without it, so no node answers a
+	// country code Ok and drops it.
+	BasicInformation *BasicInformation
+	// RefuseCountryCodeChange answers ValueOutsideRange to a CountryCode
+	// other than the node's Location and "XX". The zero value lets a
+	// commissioner set the code, matter.js's allowCountryCodeChange = true
+	// (GeneralCommissioningServer.ts:279 at 2fc8945be, allowCountryCodeChange).
+	RefuseCountryCodeChange bool
+	// CountryCodeWhitelist, when not empty, holds every CountryCode a
+	// commissioner may send besides the node's Location: any other is
+	// answered ValueOutsideRange, "XX" too when the list does not name it
+	// (matter.js's countryCodeWhitelist, GeneralCommissioningServer.ts:159-167,
+	// and its State countryCodeWhitelist :284 at 2fc8945be).
+	CountryCodeWhitelist []string
 	// TermsAndConditions serves the TC feature: the terms a commissioner
 	// acknowledges before CommissioningComplete succeeds
 	// ([TermsAndConditionsConfig]); nil leaves the feature off.
@@ -202,7 +225,7 @@ type GeneralCommissioningConfig struct {
 }
 
 // The BasicCommissioningInfo defaults of [GeneralCommissioningConfig]
-// (GeneralCommissioningServer.ts:40-43, :45-48 at effbe2151).
+// (GeneralCommissioningServer.ts:40-43, :45-48 at 2fc8945be).
 const (
 	defaultFailSafeExpiryLengthSeconds  = 60
 	defaultMaxCumulativeFailsafeSeconds = 900
@@ -213,17 +236,24 @@ const (
 // defaults.
 var ErrFailSafeLimitsContradict = errors.New("core: GeneralCommissioning: the cumulative fail-safe limit is below the fail-safe expiry length")
 
+// errNoBasicInformation answers [NewGeneralCommissioning] without the server
+// that holds the node's Location.
+var errNoBasicInformation = errors.New("core: GeneralCommissioning: BasicInformation is required: SetRegulatoryConfig sets its Location")
+
 // NewGeneralCommissioning constructs the cluster.
 func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommissioning, error) {
 	if cfg.FailSafeContext == nil {
 		return nil, errNoFailSafeContext
+	}
+	if cfg.BasicInformation == nil {
+		return nil, errNoBasicInformation
 	}
 	if cfg.LocationCapability > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return nil, fmt.Errorf("core: GeneralCommissioning LocationCapability=%d", cfg.LocationCapability)
 	}
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
 	// GeneralCommissioningServer.ts:initialize (:40-43, :45-48 at
-	// effbe2151): failSafeExpiryLengthSeconds is 60 and
+	// 2fc8945be): failSafeExpiryLengthSeconds is 60 and
 	// maxCumulativeFailsafeSeconds 900 only where unset (here: 0); no
 	// other value is raised or refused.
 	if cfg.FailSafeExpiryLengthSeconds == 0 {
@@ -249,6 +279,9 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		tc:                           cfg.TermsAndConditions,
 		tcSettings:                   cfg.Settings,
 		log:                          cmp.Or(cfg.Logger, slog.Default()),
+		basicInfo:                    cfg.BasicInformation,
+		refuseCountryCodeChange:      cfg.RefuseCountryCodeChange,
+		countryCodeWhitelist:         slices.Clone(cfg.CountryCodeWhitelist),
 		regulatoryConfig:             cfg.LocationCapability,
 		locationCapability:           cfg.LocationCapability,
 		supportsConcurrentConnection: cfg.SupportsConcurrentConnection,
@@ -341,7 +374,7 @@ var (
 // NotifyAttributeChanged) and matter.js, where a committed change of
 // GeneralCommissioningServer's state advances the version
 // (packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151).
+// 2fc8945be).
 func (g *GeneralCommissioning) MatterDataVersion() datatype.DataVersion {
 	return g.dataVersion.Current()
 }
@@ -414,7 +447,7 @@ func (g *GeneralCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // UpdateBreadcrumb, NetworkCommissioningCluster.cpp:589-593 at 043d5633) —
 // and the bridge's invoke comparison sees only the invoked cluster; in
 // matter.js the commissioning state is one behavior's Datasource, which
-// reports every committed change (Datasource.ts:1494-1530 at effbe2151). Found by
+// reports every committed change (Datasource.ts:1494-1530 at 2fc8945be). Found by
 // TC-CNET-4.4 and 4.9, whose subscription cache missed the Breadcrumb a
 // ScanNetworks wrote.
 //
@@ -469,7 +502,7 @@ func (g *GeneralCommissioning) dispatchCmd(ctx context.Context, cmdID datatype.C
 	case gencommCmdArmFailSafe:
 		return g.handleArmFailSafe(ctx, fields)
 	case gencommCmdSetRegulatoryConfig:
-		return g.handleSetRegulatoryConfig(fields)
+		return g.handleSetRegulatoryConfig(ctx, fields)
 	case gencommdef.CmdSetTcAcknowledgements:
 		if g.tc != nil {
 			return g.handleSetTCAcknowledgements(ctx, fields)
@@ -513,7 +546,7 @@ func (g *GeneralCommissioning) MatterDescribe() contract.ClusterDescription {
 // fail-safe, 0 ends it with its rollback — the request's Breadcrumb is not
 // taken then, as the end resets it (matter.js
 // packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:90-100
-// at effbe2151). The length is not bounded by the one the node advertises:
+// at 2fc8945be). The length is not bounded by the one the node advertises:
 // the cumulative limit alone ends a long one.
 //
 // Only a PASE session or a fabric's CASE session holds a fail-safe
@@ -548,28 +581,49 @@ func (g *GeneralCommissioning) handleArmFailSafe(ctx context.Context, fields any
 	return gencommdef.ArmFailSafeResponse{ErrorCode: gencommdef.CommissioningErrorOk}, nil
 }
 
-func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error) {
-	in, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
+// countryCodeRefusal is why SetRegulatoryConfig refuses code, "" for one it
+// takes: the node's Location is taken whatever the options say.
+func (g *GeneralCommissioning) countryCodeRefusal(code string) string {
+	if len(code) != 2 {
+		return fmt.Sprintf("CountryCode length=%d (want 2)", len(code))
+	}
+	if code == g.basicInfo.currentLocation() {
+		return ""
+	}
+	if (g.refuseCountryCodeChange && code != locationUnset) ||
+		(len(g.countryCodeWhitelist) > 0 && !slices.Contains(g.countryCodeWhitelist, code)) {
+		return "Country code change not allowed: " + code
+	}
+	return ""
+}
+
+// handleSetRegulatoryConfig answers SetRegulatoryConfig: a CountryCode
+// other than "XX" becomes BasicInformation's Location, stored as a
+// controller's write of the attribute is, and the configuration and the
+// Breadcrumb are set. A refusal, or a store that does not take the
+// Location, sets none of them. Mirrors matter.js
+// GeneralCommissioningServer.setRegulatoryConfig
+// (GeneralCommissioningServer.ts:140-217 at 2fc8945be). The Location stays
+// when the fail-safe expires, whose rollback restores the networks, the
+// fabric and the Breadcrumb
+// (packages/protocol/src/common/FailsafeContext.ts:301-318 at 2fc8945be:
+// restoreNetworkState, restoreFabric, restoreBreadcrumb).
+func (g *GeneralCommissioning) handleSetRegulatoryConfig(ctx context.Context, fields any) (any, error) {
+	req, ok := specserver.RequestOf[gencommdef.SetRegulatoryConfigRequest](fields)
 	if !ok {
 		return nil, fmt.Errorf("%w: SetRegulatoryConfigRequest expected, got %T", errGencommInvalidArg, fields)
 	}
-	// The definition held CountryCode to its length before the server runs; the
-	// server checks it again and does not store it.
-	req := struct {
-		NewRegulatoryConfig gencommdef.RegulatoryLocationTypeEnum
-		CountryCode         string
-		Breadcrumb          uint64
-	}{in.NewRegulatoryConfig, in.CountryCode, in.Breadcrumb}
 	if req.NewRegulatoryConfig > gencommdef.RegulatoryLocationTypeIndoorOutdoor {
 		return gencommdef.SetRegulatoryConfigResponse{
 			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d", req.NewRegulatoryConfig),
 		}, nil
 	}
-	if req.CountryCode != "" && len(req.CountryCode) != 2 {
+	// The definition held CountryCode to its length already; a caller of the
+	// server itself is held to it here.
+	if why := g.countryCodeRefusal(req.CountryCode); why != "" {
 		return gencommdef.SetRegulatoryConfigResponse{
-			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange,
-			DebugText: fmt.Sprintf("CountryCode length=%d (want 0 or 2)", len(req.CountryCode)),
+			ErrorCode: gencommdef.CommissioningErrorValueOutsideRange, DebugText: why,
 		}, nil
 	}
 	// The new configuration must be one the LocationCapability allows:
@@ -586,6 +640,12 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 			DebugText: fmt.Sprintf("NewRegulatoryConfig=%d not allowed by LocationCapability=%d", req.NewRegulatoryConfig, capability),
 		}, nil
 	}
+	// Before g.mu: the store write and the change's observers run in it.
+	if req.CountryCode != locationUnset {
+		if _, err := g.basicInfo.MatterWrite(ctx, basicInfoAttrLocation, req.CountryCode); err != nil {
+			return nil, fmt.Errorf("core: SetRegulatoryConfig: %w", err)
+		}
+	}
 	g.mu.Lock()
 	configured := g.regulatoryConfig != req.NewRegulatoryConfig
 	g.regulatoryConfig = req.NewRegulatoryConfig
@@ -599,7 +659,7 @@ func (g *GeneralCommissioning) handleSetRegulatoryConfig(fields any) (any, error
 // setBreadcrumbLocked sets the Breadcrumb and reports whether it moved: only
 // then does the DataVersion advance (matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673,
-// :1692-1696 at effbe2151). Caller holds g.mu.
+// :1692-1696 at 2fc8945be). Caller holds g.mu.
 func (g *GeneralCommissioning) setBreadcrumbLocked(v uint64) (changed bool) {
 	changed = g.breadcrumb != v
 	g.breadcrumb = v
@@ -660,7 +720,7 @@ func (g *GeneralCommissioning) handleCommissioningComplete(ctx context.Context) 
 // after the commit's hold and this cluster's lock are released.
 func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit func(ctx context.Context) error) (resp any, hooks func(), err error) {
 	// Mirrors matter.js packages/node/src/behaviors/general-commissioning/
-	// GeneralCommissioningServer.ts:219-269 at effbe2151:
+	// GeneralCommissioningServer.ts:219-269 at 2fc8945be:
 	//   1. Reject PASE (and Group) sessions with InvalidAuthentication.
 	//   2. Reject when no fail-safe is armed → NoFailSafe.
 	//   3. Reject when the requesting CASE fabric does not match the
@@ -704,7 +764,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 	// references compare the two for equality (connectedhomeip
 	// src/app/FailSafeContext.h:95-99 at 043d5633; matter.js
 	// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:240-246
-	// at effbe2151). A first pairing passes too, since AddNOC re-stamps the
+	// at 2fc8945be). A first pairing passes too, since AddNOC re-stamps the
 	// window with the fabric it installed
 	// ([FailSafeControl.SetCurrentFabric]).
 	if armed := g.failSafe.window.fabric; sessFabric != armed {
@@ -764,7 +824,7 @@ func (g *GeneralCommissioning) completeCommissioning(ctx context.Context, commit
 		// (contract.GeneralCommissioningServer).
 		//
 		// Mirrors matter.js packages/protocol/src/common/FailsafeContext.ts:138-160
-		// at effbe2151 (completeCommission), which
+		// at 2fc8945be (completeCommission), which
 		// packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:255
 		// awaits before :268 builds the response. Its step 4 at :156-157 (the
 		// PASE sessions left are ended) calls closePaseSession
@@ -817,7 +877,7 @@ func (g *GeneralCommissioning) expireFailSafe(ctx context.Context) {
 // whether or not its AddNOC re-stamped it since; one an administrator
 // armed over CASE is left alone. RevokeCommissioning uses it (Matter
 // §11.19.8.3 step 1). This is the owner's rule, a deliberate divergence: matter.js closes
-// whatever fail-safe context is open (AdministratorCommissioningServer.ts:149-154 at effbe2151,
+// whatever fail-safe context is open (AdministratorCommissioningServer.ts:149-154 at 2fc8945be,
 // under a comment that speaks of the "PASE-held fail-safe"), and connectedhomeip's
 // ExpireFailSafeIfHeldByOpenPASESession
 // (src/app/clusters/administrator-commissioning-server/AdministratorCommissioningLogic.cpp:113)
@@ -840,7 +900,7 @@ func (g *GeneralCommissioning) expireFailSafeOfPASESession(ctx context.Context, 
 // once the peer closed that session with CloseSession, with the rollback
 // its timeout runs. matter.js ends the fail-safe context when the session
 // it was armed over is closed by the peer, unless the fail-safe completed
-// (packages/protocol/src/common/FailsafeContext.ts:77-86 at effbe2151) —
+// (packages/protocol/src/common/FailsafeContext.ts:77-86 at 2fc8945be) —
 // for an administrator's CASE session too (:54, :85). The exemption of a
 // fail-safe armed over CASE follows connectedhomeip, whose
 // CommissioningWindowManager::OnSessionReleased → ExpireFailSafeIfArmed is
@@ -958,7 +1018,7 @@ const PaseSessionAutoArmSeconds uint16 = 60
 // and one armed over PASE before is re-armed to 60 s from now, as
 // matter.js's GeneralCommissioningServer does on every new PASE session
 // (packages/node/src/behaviors/general-commissioning/GeneralCommissioningServer.ts:56-67,
-// #armFailSafe → failsafeContext.extend when armed, :90-95, at effbe2151).
+// #armFailSafe → failsafeContext.extend when armed, :90-95, at 2fc8945be).
 // A fail-safe another fabric armed is left as it is — matter.js's extend
 // refuses another fabric (FailsafeTimer.ts:53-57) — and nil is returned.
 // The check and the arm are one step (armFailSafe). Opening a

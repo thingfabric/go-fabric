@@ -121,7 +121,7 @@ func TestSignalStatusResponseRX_ClosesChannel(t *testing.T) {
 // sessions sharing the same exchange ID keep independent rendezvous
 // channels: signalling the wrong session's (session, exchange) pair must
 // not release a waiter armed for a different session on the same exchange
-// ID. Mirrors matter.js ExchangeManager.ts:397-400 at effbe2151 — exchange
+// ID. Mirrors matter.js ExchangeManager.ts:397-400 at 2fc8945be — exchange
 // identity is scoped to its owning session.
 func TestStatusResponseWait_SessionScopedExchangeCollision(t *testing.T) {
 	t.Parallel()
@@ -262,7 +262,7 @@ func newFakeAdvertiser() *fakeAdvertiser {
 	return &fakeAdvertiser{items: make(map[string]mdns.Service)}
 }
 
-func (f *fakeAdvertiser) Publish(_ context.Context, svc mdns.Service) error {
+func (f *fakeAdvertiser) Publish(_ context.Context, svc mdns.Service, event mdns.BroadcastEvent) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.items[svc.InstanceName+"|"+svc.ServiceType] = svc

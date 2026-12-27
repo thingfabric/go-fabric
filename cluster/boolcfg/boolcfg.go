@@ -338,7 +338,7 @@ func (s *Server) hasAlarms() bool {
 // (.cpp:321-337). The definition's bound "max supportedSensitivityLevels -
 // 1" (chip .cpp:324) is computed by the generated checks against the
 // served SupportedSensitivityLevels (cluster/specserver/bound_expr.go, matter.js
-// Constraint.ts:969-1096 at effbe2151) and answers CONSTRAINT_ERROR before
+// Constraint.ts:969-1096 at 2fc8945be) and answers CONSTRAINT_ERROR before
 // the sink runs, and a write of the held level, a success without a
 // delegate call (.cpp:325), does not reach it.
 type sensitivitySink struct{ s *Server }

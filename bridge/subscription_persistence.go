@@ -23,7 +23,7 @@ import (
 // SubscriptionStore, in which SubscriptionsServer keeps each peer's
 // subscriptions
 // (packages/node/src/behavior/system/subscriptions/SubscriptionStore.ts:16-46,
-// SubscriptionsServer.ts:206-213 at effbe2151).
+// SubscriptionsServer.ts:206-213 at 2fc8945be).
 //
 // The payload is the bridge's encoding of one subscription
 // ([subscription.MarshalPeerSubscription]) and is opaque to the store; the
@@ -242,7 +242,7 @@ func (r *resumptionState) setFormer(former []subscription.PeerSubscription) {
 // in emission order (Reactors.ts:173-175, :276-289, :359-371), appended
 // to the peer's list (SubscriptionsServer.ts:55, :134-166); the
 // newest-first re-establishment rests on that order (:190-191, :323-325),
-// all at effbe2151. Two Subscribe handlers of one session run on
+// all at 2fc8945be. Two Subscribe handlers of one session run on
 // goroutines of their own once the first left the session's order, so
 // the queue gives them what matter.js's single thread gives it.
 func (b *Bridge) activateSubscription(sub *subscription.Subscription, now time.Time) {
@@ -354,9 +354,9 @@ func (b *Bridge) persistOneLocked(ctx context.Context, m *subscription.Manager, 
 }
 
 // boundPersistedSubscriptionsLocked keeps the persisted rows of rec's
-// fabric bounded once rec was saved. A row outlives its subscription when the subscription closes with its
-// session, so without a bound each subscribe and session loss would add one, and the next start loads and dials
-// them all. Two rules, ahead of matter.js, whose SubscriptionsServer keeps such an entry as long:
+// fabric bounded once rec was saved. A row goes with its subscription; one whose deletion the store refused
+// stays, and the next start loads and dials it. Two rules, ahead of matter.js, whose SubscriptionsServer has
+// no bound:
 //
 //   - a peer that subscribes with KeepSubscriptions=false gives up its
 //     former subscriptions: its rows whose subscription is not live go;
@@ -447,7 +447,7 @@ func (b *Bridge) persistedRowsLocked(ctx context.Context, st SubscriptionStore) 
 // would reverse a peer's subscriptions and the next one's newest-first
 // walk would try the oldest first. Nothing is written when the order
 // already holds. Mirrors matter.js SubscriptionsServer.#restoreCreationOrder
-// (SubscriptionsServer.ts:193-204, called at :371, at effbe2151);
+// (SubscriptionsServer.ts:193-204, called at :371, at 2fc8945be);
 //
 // ctx is the caller's; the store calls outlive its cancellation, as
 // persistSubscription's do, bounded by subscriptionStoreTimeout. It runs

@@ -89,7 +89,7 @@ func (r *Registry) sourcesOf(xa string) []string {
 func makeXA(i int) string { return fmt.Sprintf("%016X", 0xAA00000000000000+uint64(i)) }
 
 // TestBorderRouterRegistryParityMatterJS ports matter.js
-// packages/thread-br-client/test/BorderRouterRegistryTest.ts at effbe2151 by
+// packages/thread-br-client/test/BorderRouterRegistryTest.ts at 2fc8945be by
 // meaning, for the fields this registry keeps: TXT parsing, the TREL
 // fallback, merging, the meshcop precedence, source loss, expiry,
 // eviction, the events, and stop as Close. The cases of the addresses, the

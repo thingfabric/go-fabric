@@ -16,7 +16,7 @@ import (
 // (`_matterd._udp`, Matter §4.3.3), so a device that offers
 // commissioner discovery (user-directed commissioning) finds it: matter.js's
 // ServiceDescription.Commissioner (packages/protocol/src/advertisement/
-// ServiceDescription.ts:93-109 at effbe2151), broadcast by its
+// ServiceDescription.ts:93-109 at 2fc8945be), broadcast by its
 // CommissionerMdnsAdvertisement (packages/protocol/src/advertisement/mdns/
 // CommissionerMdnsAdvertisement.ts:21-76). matter.js advertises it only
 // when the program asks; so does [Config].Advertise.
@@ -51,7 +51,7 @@ func (c *Controller) advertise(ctx context.Context, a Advertise, adv Advertiser,
 	}
 	_, _ = rand.Read(cfg.InstanceID[:])
 	svc := mdns.BuildCommissionerService(cfg)
-	if err := adv.Publish(ctx, svc); err != nil {
+	if err := adv.Publish(ctx, svc, mdns.EventStartup); err != nil {
 		return fmt.Errorf("controller: commissioner advertisement: %w", err)
 	}
 	c.unadvertise = func(ctx context.Context) error {

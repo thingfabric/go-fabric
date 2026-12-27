@@ -4,7 +4,7 @@
 package groups
 
 // A port of matter.js packages/protocol/test/groups/KeySetsTest.ts at
-// effbe2151: a fabric's operational group key sets — lookup and replacement,
+// 2fc8945be: a fabric's operational group key sets — lookup and replacement,
 // their keys, the current key and the operational-key match.
 //
 // The Go KeySets is the keySets map of the Manager's fabricGroups, loaded
@@ -261,7 +261,7 @@ func TestKeySetsContainsOperationalKey(t *testing.T) {
 	// contains decodes a message to group gid sealed under the operational
 	// key of epoch and reports whether gid's mapped key set carries it —
 	// Decode refuses the message when it does not (matter.js
-	// GroupSession.ts:432-434 at effbe2151).
+	// GroupSession.ts:439-441 at 2fc8945be).
 	contains := func(t *testing.T, m *Manager, gid uint16, epoch []byte) bool {
 		t.Helper()
 		op := keySetsOpKey(t, epoch)

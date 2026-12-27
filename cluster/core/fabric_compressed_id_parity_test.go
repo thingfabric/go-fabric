@@ -3,7 +3,7 @@
 
 // Parity tests for the wired CompressedFabricID HKDF derivation
 // (computeCompressedFabricID, called by the Operational Credentials
-// cluster's AddNOC) against matter.js at effbe2151.
+// cluster's AddNOC) against matter.js at 2fc8945be.
 //
 // matter.js reference:
 //   packages/types/src/datatype/GlobalFabricId.ts::GlobalFabricId.compute
@@ -48,7 +48,7 @@ func fabricParityRootPubKey(t *testing.T) []byte {
 func TestParityMatterJS_CompressedFabricID_HKDF(t *testing.T) {
 	t.Parallel()
 
-	// TEST_ROOT_PUBLIC_KEY_3 from matter.js FabricTest.ts line 28 at effbe2151.
+	// TEST_ROOT_PUBLIC_KEY_3 from matter.js FabricTest.ts line 28 at 2fc8945be.
 	// Uncompressed P-256 public key (65 bytes, starts with 0x04).
 	const rootPubKeyHex = "04d89eb7e3f3226d0918f4b85832457bb9981bca7aaef58c18fb5ec07525e472b" +
 		"2bd1617fb75ee41bd388f94ae6a6070efc896777516a5c54aff74ec0804cdde9d"

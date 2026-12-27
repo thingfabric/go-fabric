@@ -4,7 +4,7 @@
 package endpoint
 
 // Per-attribute timed writes, after matter.js
-// packages/protocol/src/action/server/AttributeWriteResponse.ts at effbe2151:
+// packages/protocol/src/action/server/AttributeWriteResponse.ts at 2fc8945be:
 // a concrete write to an attribute with the timed access quality outside a
 // timed interaction answers NeedsTimedInteraction after the writability
 // verdict and the access check (:238-254); a wildcard write skips the

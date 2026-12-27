@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/node/test/behavior/system/commissioning/RemoteDescriptorTest.ts
-// at effbe2151. The two cases of "legacyRecordToLongForm"
+// at 2fc8945be. The two cases of "legacyRecordToLongForm"
 // (RemoteDescriptorTest.ts:230-252) are not ported: the Record has no
 // legacy form.
 //

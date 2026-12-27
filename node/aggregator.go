@@ -97,7 +97,7 @@ var (
 // run has not added yet, or never will — keeps its number too: nothing is
 // collected because it is absent, as matter.js keeps every stored number
 // until its store is erased (packages/node/src/storage/server/
-// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at effbe2151).
+// ServerEndpointStores.ts:33-45 load, :109-130 assignNumber at 2fc8945be).
 // A host that knows a device is gone for good calls Forget.
 //
 // The set is partitioned for a host whose devices come from several
@@ -346,7 +346,7 @@ func (a *Aggregator) findLocked(key string) (part *partition, idx int) {
 // next assembly first erases every endpoint number stored for scope name
 // and their reservations — matter.js erasing each endpoint's store
 // (packages/node/src/node/server/ServerEndpointInitializer.ts:59-65
-// eraseDescendant at effbe2151) — and the name is then forgotten. A running node reassembles at once; before [Node.Start]
+// eraseDescendant at 2fc8945be) — and the name is then forgotten. A running node reassembles at once; before [Node.Start]
 // the retirement rides on Start's assembly. The default partition is
 // refused ([ErrRetireDefault]), and so is a partition that still holds
 // endpoints ([ErrPartitionNotEmpty]): Remove them first, or in a
@@ -410,7 +410,7 @@ func (a *Aggregator) RetirePartition(ctx context.Context, name string) error {
 }
 
 // Add adds ep under the Aggregator — matter.js `aggregator.add(endpoint)`
-// (endpoint/Endpoint.ts:755-770, the insertion :774, at effbe2151) — and
+// (endpoint/Endpoint.ts:755-770, the insertion :774, at 2fc8945be) — and
 // binds a device to the node; a running node reassembles. A device another node holds is refused
 // ([device.ErrAddedElsewhere]), and so is one whose key, or a part's, an
 // endpoint of any partition already serves ([ErrDuplicateKey]), or whose
@@ -431,7 +431,7 @@ func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 // attribute but the changes-omitted ones is reported to the running
 // subscriptions, as matter.js
 // announces a re-added endpoint (Datasource.ts:763, ProtocolService.ts:
-// 290-296 at effbe2151; issue #589). What a controller wrote under the key — the
+// 290-296 at 2fc8945be; issue #589). What a controller wrote under the key — the
 // NodeLabel, the scene table, the Binding, a running Identify — and the
 // ConfigurationVersion stay with the key, and ep serves them; raising the
 // ConfigurationVersion stays the host's call
@@ -440,7 +440,7 @@ func (a *Aggregator) Add(ctx context.Context, ep Endpoint) error {
 // the swap. It mirrors matter.js replacing a part: `close()` keeps the endpoint's
 // number reservation (endpoint/Endpoint.ts:998-1007,
 // ServerEndpointInitializer.ts:67-69, where `delete()` would erase it,
-// endpoint/Endpoint.ts:961-966, at effbe2151) and the new endpoint with the same id
+// endpoint/Endpoint.ts:961-966, at 2fc8945be) and the new endpoint with the same id
 // is assigned it (ServerEndpointInitializer.ts:34-42). A replacement that fails
 // validation ([ErrKeyMismatch], [ErrPolicyMismatch], a part key another endpoint
 // serves: [ErrDuplicateKey], …) changes nothing. A replacement the specification
@@ -459,7 +459,7 @@ func (a *Aggregator) Replace(ctx context.Context, key device.SourceKey, ep Endpo
 // no other device is given them. [Aggregator.Forget] frees them. It
 // mirrors matter.js closing an endpoint, which keeps its number
 // reservation (packages/node/src/node/server/ServerEndpointInitializer.ts:
-// 67-69 at effbe2151) and hands it back to the endpoint that returns
+// 67-69 at 2fc8945be) and hands it back to the endpoint that returns
 // (packages/node/src/storage/server/ServerEndpointStores.ts:117-123). It
 // acts on the default partition.
 func (a *Aggregator) Remove(ctx context.Context, key device.SourceKey) error {
@@ -1771,7 +1771,7 @@ func (a *Aggregator) reassembleLocked(ctx context.Context) error {
 // (AccessControl.EnsureEntry).
 //
 // Mirrors matter.js packages/node/src/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServer.ts:125-127 at effbe2151: initialize runs
+// WebRtcTransportRequestorServer.ts:125-127 at 2fc8945be: initialize runs
 // #nodeOnline (:142-180) at once for a requestor endpoint added to a node
 // that is online. Reassembly runs only after Start (a.started), so this is
 // the online case; before Start, camerasOnline installs the entry. The
@@ -1846,7 +1846,7 @@ func (a *Aggregator) snapshot(ctx context.Context) (*endpoint.Topology, error) {
 			// (at 1 until raised): it raises it on a change of the
 			// device's surface (announceSurface), as a matter.js host
 			// enables it by providing an initial value
-			// (BridgedDeviceBasicInformationServer.ts:22-23 at effbe2151).
+			// (BridgedDeviceBasicInformationServer.ts:22-23 at 2fc8945be).
 			spec.ConfigurationVersion = max(spec.ConfigurationVersion, version, 1)
 			specs = append(specs, spec)
 		}

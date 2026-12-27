@@ -8,7 +8,7 @@ package bridge
 // every case here runs a request on a session of the bridge and on one of
 // the other stack and compares what the peer gets and what the bridge keeps.
 // matter.js has one server for every session, whoever opened it
-// (packages/node/src/node/server/InteractionServer.ts:240-268 at effbe2151).
+// (packages/node/src/node/server/InteractionServer.ts:240-268 at 2fc8945be).
 
 import (
 	"bytes"
@@ -546,7 +546,7 @@ func onBothStacks(t *testing.T, cfg subscription.Config, body func(t *testing.T,
 // the order the bridge asks them, comes with the same status and the same
 // side effects on both stacks. The peer holds one subscription on each
 // session before: a KeepSubscriptions=false request ends both or neither,
-// whichever session it came on (InteractionServer.ts:657-675 at effbe2151
+// whichever session it came on (InteractionServer.ts:657-675 at 2fc8945be
 // walks every session of the peer).
 func TestSubscribeGatesOnEitherStack(t *testing.T) {
 	t.Parallel()
@@ -746,7 +746,7 @@ func (r *stackRig) change(at time.Duration) {
 // keeps the subscription, another status ends it, three reports without an
 // answer end it and leave the session
 // (packages/node/src/node/server/ServerSubscription.ts:563-610, :976-988 at
-// effbe2151).
+// 2fc8945be).
 func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Parallel()
 	t.Run("answered", func(t *testing.T) {
@@ -980,7 +980,7 @@ func TestForeignSessionRefused(t *testing.T) {
 // TestSupersessionAcrossStacks: a subscription follows its subscriber to a
 // newer session of either stack and reports there from then on, keeping its
 // id; the older session stays. Mirrors matter.js
-// packages/node/src/node/server/ServerSubscription.ts:819-834 at effbe2151
+// packages/node/src/node/server/ServerSubscription.ts:819-834 at 2fc8945be
 // (#follow, for a session of either role). A newer session that is gone
 // already takes nothing: the subscription closes, which is this module's own.
 func TestSupersessionAcrossStacks(t *testing.T) {
@@ -1094,31 +1094,39 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 // TestPersistOnTheOtherStacksSession: a subscription on the other stack's
 // session is recorded once, by id, fabric and peer node, as every other
 // (packages/node/src/behavior/system/subscriptions/SubscriptionsServer.ts:134-166
-// at effbe2151); the record outlives the session, and with persistence off
-// there is none.
+// at 2fc8945be); the record goes with the session while the node runs and
+// outlives it at the shutdown, and with persistence off there is none.
 func TestPersistOnTheOtherStacksSession(t *testing.T) {
 	t.Parallel()
-	for _, on := range []bool{true, false} {
-		t.Run(map[bool]string{true: "on", false: "off"}[on], func(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		on, shutdown   bool
+		wantAfterwards int
+	}{
+		{"on", true, false, 0},
+		{"on, at the shutdown", true, true, 1},
+		{"off", false, true, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				r := newStackRig(t, subscription.Config{})
 				st := newMemSubscriptionStore()
 				r.b.AttachSubscriptionStore(st)
-				r.b.SetSubscriptionPersistence(on)
+				r.b.SetSubscriptionPersistence(tc.on)
 				sub := r.subscribeOther(t)
-				r.remove()
 				st.mu.Lock()
-				defer st.mu.Unlock()
-				if !on {
-					if len(st.rows) != 0 {
-						t.Fatalf("%d records with persistence off", len(st.rows))
-					}
-					return
-				}
 				row, ok := st.rows[sub.ID]
-				if len(st.rows) != 1 || !ok || row.fabric != 1 || row.node != stackPeer {
-					t.Fatalf("records %+v, want one of subscription %d on fabric 1 for node %#x", st.rows, sub.ID, stackPeer)
+				if ok != tc.on || len(st.rows) > 1 || (ok && (row.fabric != 1 || row.node != stackPeer)) {
+					t.Errorf("records %+v with persistence %v, want subscription %d's on fabric 1 for node %#x alone or none", st.rows, tc.on, sub.ID, stackPeer)
+				}
+				st.mu.Unlock()
+				if tc.shutdown {
+					r.mgr.BeginShutdown()
+				}
+				r.remove()
+				if got := st.ids(); len(got) != tc.wantAfterwards {
+					t.Errorf("records %v after the session, want %d", got, tc.wantAfterwards)
 				}
 			})
 		})

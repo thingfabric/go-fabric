@@ -118,7 +118,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/client", min: 93},
 	{pkg: "thingfabric.dev/go-fabric/controller/client/sqlstore", min: 89},
 	{pkg: "thingfabric.dev/go-fabric/controller/commissioner", min: 91},
-	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 92},
+	{pkg: "thingfabric.dev/go-fabric/controller/dcl", min: 94},
 	{pkg: "thingfabric.dev/go-fabric/datatype", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/dcl", min: 90}, // 90.8 when the ledger client moved here from controller/dcl
 	{
@@ -293,6 +293,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/specbase", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclguard", min: 0, unmeasurable: true, why: "a constant, a sentinel error and a config type: no statement a test could execute (dcl and controller/dcl import them)"},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclcert", min: 94},
+	{pkg: "thingfabric.dev/go-fabric/internal/revocation", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclfetch", min: 73, why: "Fetch and FetchVendors against a fake ledger, read back through snapshot.LoadAt; the ledger-error and file-write failure paths are not driven"},
 	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetest", min: 100},
@@ -348,6 +349,7 @@ var floors = []packageFloor{
 	// covering it would mean a test that runs the gate over the module the
 	// gate is part of.
 	{pkg: "thingfabric.dev/go-fabric/script/coverfloor", min: 58},
+	{pkg: "thingfabric.dev/go-fabric/script/customsnapshot", min: 75, why: "the snapshot is generated from the definitions and compared with the committed one in the test; main (flags, the files, the exit) and the refusals are exercised by go generate ./parity"},
 	{pkg: "thingfabric.dev/go-fabric/script/docscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
@@ -457,6 +459,7 @@ var floors = []packageFloor{
 	// definition specserver.New refuses) and a value the definition
 	// refuses at a refresh.
 	{pkg: "thingfabric.dev/go-fabric/cluster/threadbr", min: 97},
+	{pkg: "thingfabric.dev/go-fabric/cluster/custom/unittesting", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec", min: 97},
 	// The server runtime of the cluster definitions (ADR 0033).
 	{pkg: "thingfabric.dev/go-fabric/cluster/specserver", min: 96},

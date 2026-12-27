@@ -10,14 +10,14 @@ import (
 
 // ErrInvalidVVSC is a Vendor ID Verification Signer Certificate that
 // fails its profile — matter.js's CertificateError of
-// packages/protocol/src/certificate/kinds/Vvsc.ts at effbe2151.
+// packages/protocol/src/certificate/kinds/Vvsc.ts at 2fc8945be.
 var ErrInvalidVVSC = errors.New("mattercert: VVSC profile violated")
 
 // DecodeVVSC decodes a VVSC from its Matter TLV form and checks its
 // profile ([ValidateVVSC]). Decoding refuses what [Decode] refuses, a
 // repeated Matter DN attribute among it. Mirrors matter.js Vvsc.fromTlv
 // with the profile check of Vvsc.verify (Vvsc.ts:19-22, :45-80 at
-// effbe2151).
+// 2fc8945be).
 func DecodeVVSC(raw []byte) (*Certificate, error) {
 	c, err := Decode(raw)
 	if err != nil {
@@ -41,7 +41,7 @@ func DecodeVVSC(raw []byte) (*Certificate, error) {
 // decoded certificate changed afterwards is checked as changed, as Vvsc.verify
 // reads its cert. The chain of a VVSC is not verified, as matter.js does not
 // ("TODO Verify the VVSC chain", Vvsc.ts:43). Mirrors matter.js Vvsc.ts at
-// effbe2151 (matter.js #4880).
+// 2fc8945be (matter.js #4880).
 func ValidateVVSC(c *Certificate) error {
 	if c == nil {
 		return fmt.Errorf("%w: nil certificate", ErrInvalidVVSC)
@@ -88,7 +88,7 @@ func ValidateVVSC(c *Certificate) error {
 // P-256) signed the VVSC c — the one step of the VVSC path the verifier of
 // a VID Verification Statement takes against a trust anchor of the vendor
 // (Matter Core §6.4.10.1, the text matter.js quotes at
-// VendorIdVerification.ts:233-240 at effbe2151, where the path check is
+// VendorIdVerification.ts:233-240 at 2fc8945be, where the path check is
 // still a TODO). The signature covers the X.509 DER TBSCertificate, as
 // for every operational certificate (matter.js Certificate.verify).
 func VerifyVVSCIssuedBy(c *Certificate, issuerPublicKey []byte) error {

@@ -45,7 +45,7 @@ type NetworkCommissioning struct {
 	// sentinel (prevents DataVersionFilter=0 false-positive cache hits).
 	// Satisfies [contract.ClusterDataVersion]. matter.js advances the
 	// version when a commit changed the state (Datasource.ts:1672-1673 at
-	// effbe2151), chip with NotifyAttributeChanged
+	// 2fc8945be), chip with NotifyAttributeChanged
 	// (src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:250-281
 	// at 043d5633).
 	dataVersion contract.DataVersionTracker
@@ -184,7 +184,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 	}
 	v, ok := value.(bool)
 	if !ok {
-		return false, fmt.Errorf("core: InterfaceEnabled write expected bool, got %T", value)
+		return false, wrongWrittenType("InterfaceEnabled", "bool", value)
 	}
 	n.mu.Lock()
 	changed := n.interfaceEnabled != v
@@ -204,7 +204,7 @@ func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype
 // the DataVersion — the server keeps its own, so the dispatcher does not —
 // and reports Networks; an unchanged one does neither. Mirrors matter.js
 // packages/node/src/behavior/state/managed/Datasource.ts:1672-1673 at
-// effbe2151 (a commit that changed a value calls advanceVersion).
+// 2fc8945be (a commit that changed a value calls advanceVersion).
 //
 // It names the written attribute when [NetworkCommissioning.writeChanged] reports a change.
 func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {

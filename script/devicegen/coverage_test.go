@@ -183,7 +183,7 @@ func TestMandatedUnderRefusesWhatItDoesNotEvaluate(t *testing.T) {
 // TestRequirementConstraintForms holds ingestElement's reading of a
 // requirement constraint to matter.js's ClusterRequirements.ingestElement
 // (support/codegen/src/endpoints/ClusterRequirements.ts:169-187 at
-// effbe2151): a number is taken, a non-numeric value states nothing and
+// 2fc8945be): a number is taken, a non-numeric value states nothing and
 // min / max are still tried; a form the generator does not render is
 // refused.
 func TestRequirementConstraintForms(t *testing.T) {

@@ -127,7 +127,7 @@ func (f Field) Typed() bool { return f.f != nil }
 // be there, except in a command's fields ([CommandField]), where a
 // mandatory member left out takes the specification's fallback as
 // matter.js's MandatoryDefaultValue computes it
-// (packages/model/src/logic/SelectDefaultValue.ts:78-137 at effbe2151): null
+// (packages/model/src/logic/SelectDefaultValue.ts:78-137 at 2fc8945be): null
 // when nullable, 0 for a number or bitmap, false, "", empty bytes, an empty
 // list, a struct of its members' fallbacks; an enum has none and stays
 // required — so {"level": 128, "transitionTime": 10} is a

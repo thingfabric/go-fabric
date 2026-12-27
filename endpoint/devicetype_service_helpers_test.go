@@ -15,7 +15,7 @@ import (
 
 // The shared support of the ports of matter.js's device-type validation
 // service tests (packages/node/test/endpoint/validation/
-// validation-helpers.ts at effbe2151): fake trees standing in for a node's
+// validation-helpers.ts at 2fc8945be): fake trees standing in for a node's
 // endpoints, and a service that judges each state of a tree as one
 // reassembly — the Go validator judges the whole tree once per Start or
 // Reassemble (ADR 0016), where matter.js judges what each construction
@@ -155,7 +155,7 @@ func (s *service) verdictOf() []DeviceTypeViolation {
 // pass judges the tree as one reassembly and returns what is logged — one
 // line per endpoint with new violations, as matter.js logs "Endpoint …
 // violates device type requirements" once per endpoint
-// (DeviceTypeConformanceService.ts:433-436) — and the refusal.
+// (DeviceTypeConformanceService.ts:440-443) — and the refusal.
 func (s *service) pass() (logged []string, err error) {
 	shape := treeShape{parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}}
 	for _, ep := range s.f.order() {

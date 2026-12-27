@@ -284,8 +284,8 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
 	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
-	state := subscription.EndFunc(func(sub *subscription.Subscription, forGood bool) {
-		if forGood {
+	state := subscription.EndFunc(func(sub *subscription.Subscription, end subscription.End) {
+		if end == subscription.EndForGood {
 			terminated = append(terminated, sub.ID)
 		}
 	})
@@ -814,7 +814,7 @@ func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 // TestTick_Heartbeat_CappedAtMaxIntervalCeiling verifies the heartbeat of a
 // very small MaxInterval: 80 % of max=2 is 1.6 s, raised to the 2 s minimum
 // (matter.js subscriptionMinInterval, ServerSubscription.ts:288-293 at
-// effbe2151), so the keep-alive goes out at the ceiling.
+// 2fc8945be), so the keep-alive goes out at the ceiling.
 func TestTick_Heartbeat_CappedAtMaxIntervalCeiling(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
@@ -1123,7 +1123,7 @@ func TestManager_ClosePeer_DecrementsFabricQuota(t *testing.T) {
 // a dirty attribute owed inside the MinIntervalFloor window leave together
 // when the floor ends: one reporter call, carrying both, and no second
 // report a tick or a floor later. matter.js ServerSubscription.ts:543-560
-// at effbe2151 (#sendUpdate takes the attribute filter and the events'
+// at 2fc8945be (#sendUpdate takes the attribute filter and the events'
 // minimum number in one pass).
 func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	t.Parallel()
@@ -1220,7 +1220,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 // the ceiling below the subscriber's floor: a min=10, max=30 request against
 // a cfg.MaxIntervalCeiling=5 manager is accepted with max=10, as matter.js
 // raises MaxInterval back to the floor after its publisher cap
-// (packages/node/src/node/server/ServerSubscription.ts:327-346 at effbe2151).
+// (packages/node/src/node/server/ServerSubscription.ts:327-346 at 2fc8945be).
 // The manager's own floor above the capped ceiling still inverts the
 // cadence and is refused with ErrCadenceInvertedAfterClamp.
 func TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp(t *testing.T) {
@@ -1525,7 +1525,7 @@ func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 // report — however long its priming report takes — until EndPriming;
 // changes marked meanwhile go out after it. matter.js sends updates only
 // from activation on (#sendUpdatesActivated, ServerSubscription.ts:433 at
-// effbe2151), once the initial report completed.
+// 2fc8945be), once the initial report completed.
 func TestPrimingSubscriptionStaysSilent(t *testing.T) {
 	t.Parallel()
 	var reports int
@@ -1672,7 +1672,7 @@ func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 // its previous report is reported on the next tick, not a second later.
 // matter.js holds a report until lastUpdateTime + the requested
 // minIntervalFloor, or until a running deferral ends if that is later
-// (`earliest`, ServerSubscription.ts:470 at effbe2151).
+// (`earliest`, ServerSubscription.ts:470 at 2fc8945be).
 func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex

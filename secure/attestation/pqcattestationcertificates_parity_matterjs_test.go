@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/PqcAttestationCertificatesTest.ts at
-// effbe2151: the describe "device certification" — DeviceCertification's
+// 2fc8945be: the describe "device certification" — DeviceCertification's
 // servability check is LoadChainFiles here. The parsing cases are in
 // controller/attestation/pqcattestationcertificates_parity_matterjs_test.go.
 
@@ -27,7 +27,7 @@ import (
 )
 
 // pqcChain follows buildChain({ paa: "ML-DSA-65", pai: "ML-DSA-44" })
-// (PqcAttestationCertificatesTest.ts:898-960): an ML-DSA-65 PAA, an
+// (PqcAttestationCertificatesTest.ts:880-942): an ML-DSA-65 PAA, an
 // ML-DSA-44 PAI it signs and a P-256 DAC the PAI signs, valid from a year
 // before a fixed date to ten years after it. The subjects here carry the
 // common names only, not the source's vendor and product ids.
@@ -81,7 +81,7 @@ func pqcChain(t *testing.T) (dac, pai []byte, dacKey *ecdsa.PrivateKey) {
 }
 
 // TestPqcAttestationCertificatesDeviceCertification is the describe "device
-// certification" (PqcAttestationCertificatesTest.ts:491). LoadChainFiles
+// certification" (PqcAttestationCertificatesTest.ts:490). LoadChainFiles
 // takes no product description, so it is the case without one.
 func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 	t.Run("refuses an unservable chain even without product information", func(t *testing.T) {
@@ -115,7 +115,7 @@ func TestPqcAttestationCertificatesDeviceCertification(t *testing.T) {
 
 // TestPqcAttestationCertificatesDeviceCertificationProduct ports "refuses
 // a chain it cannot serve without segmented responses"
-// (PqcAttestationCertificatesTest.ts:509-529 at effbe2151) with the product
+// (PqcAttestationCertificatesTest.ts:508-528 at 2fc8945be) with the product
 // description: matter.js's DeviceCertification checks the servable size
 // first (#assertServable, DeviceCertification.ts:75-78) and the product
 // after, so an oversized ML-DSA chain is refused for its size whatever

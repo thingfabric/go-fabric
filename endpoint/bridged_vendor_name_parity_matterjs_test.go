@@ -20,7 +20,7 @@ import (
 // endpoint's BridgedDeviceBasicInformation VendorName (0x0001) comes from:
 // the host's Spec.VendorName, and nothing else: without it the attribute is
 // not served. matter.js's bridged server backfills uniqueId alone
-// (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151), and
+// (BridgedDeviceBasicInformationServer.ts:39-45 at 2fc8945be), and
 // validateBasicInfoAttributes sets nothing
 // (basic-information-validators.ts:29-57).
 func TestParityMatterJS_BridgedVendorNameComesFromTheHost(t *testing.T) {

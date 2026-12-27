@@ -46,7 +46,7 @@ const (
 	// ViolationUnimplemented: a command the conformance of a server
 	// cluster requires is the server's unimplemented stub — matter.js's
 	// "Throws unimplemented exception" of #validateRequiredCommands
-	// (ValidatedElements.ts:357-372 at effbe2151), which matter.js logs, and
+	// (ValidatedElements.ts:357-372 at 2fc8945be), which matter.js logs, and
 	// under strict validation refuses, when it constructs the behavior,
 	// not as a device-type violation. Its DeviceType names the cluster,
 	// its Requirement "<cluster>.<command>".
@@ -99,7 +99,7 @@ type DeviceTypeViolation struct {
 	// it apart ([DeviceTypeVerdict].FreshAssertedAtRoot). Mirrors matter.js
 	// DeviceTypeViolation.assertedAtRoot
 	// (packages/model/src/logic/device-types/DeviceTypeViolation.ts:53-59 at
-	// effbe2151).
+	// 2fc8945be).
 	AssertedAtRoot bool
 }
 
@@ -310,7 +310,7 @@ func featureMapOf(srv contract.ClusterServer) uint32 {
 // assembledNodeConditions: CustomNetworkConfig is met without BLE
 // commissioning, when the host must have configured the network itself —
 // matter.js ServerEndpointFacts.nodeConditionsOf
-// (ServerEndpointFacts.ts:131-145 at effbe2151).
+// (ServerEndpointFacts.ts:131-145 at 2fc8945be).
 func assembledNodeConditions(overBLE bool) func(datatype.EndpointNumber) []string {
 	if overBLE {
 		return func(datatype.EndpointNumber) []string { return nil }
@@ -384,8 +384,8 @@ type DeviceTypeVerdict struct {
 	// FreshAssertedAtRoot are the fresh violations flagged AssertedAtRoot,
 	// apart from Fresh: what matter.js logs at debug level as "does not
 	// meet requirements that device types of its node assert at the Root"
-	// and never refuses (DeviceTypeConformanceService.ts:401, :433-442 at
-	// effbe2151).
+	// and never refuses (DeviceTypeConformanceService.ts:408, :440-449 at
+	// 2fc8945be).
 	FreshAssertedAtRoot []DeviceTypeViolation
 }
 
@@ -438,8 +438,8 @@ func (v *DeviceTypeValidator) Mode() DeviceTypeValidationMode { return v.mode }
 //
 // A violation flagged [DeviceTypeViolation].AssertedAtRoot is never
 // refused and is reported apart, in FreshAssertedAtRoot; once it binds it
-// is fresh again (DeviceTypeConformanceService.ts:401, :433-442, :480-494
-// at effbe2151).
+// is fresh again (DeviceTypeConformanceService.ts:408, :440-449, :487-501
+// at 2fc8945be).
 //
 // A refusal returns a *DeviceTypeConformanceError with the refused
 // endpoints' new violations and records nothing, so the next validation
@@ -449,10 +449,10 @@ func (v *DeviceTypeValidator) Mode() DeviceTypeValidationMode { return v.mode }
 // unimplemented is still reported, once.
 //
 // Mirrors packages/node/src/node/server/DeviceTypeConformanceService.ts at
-// effbe2151: #validate (:384-454, refusal only where refuse holds, atomic for
-// a construction pass), constructed (:159-173, an addition judged with
-// refusal over #affectedBy :525-619), the runtime triggers judged with
-// `{ refuse: false }` (:295, :335-338). matter.js logs a singleton a
+// 2fc8945be: #validate (:391-461, refusal only where refuse holds, atomic for
+// a construction pass), constructed (:166-180, an addition judged with
+// refusal over #affectedBy :532-626), the runtime triggers judged with
+// `{ refuse: false }` (:302, :342-345). matter.js logs a singleton a
 // runtime change misplaces; the module refuses it in every mode
 // (ADR 0016).
 func (v *DeviceTypeValidator) Validate(t *Topology) (DeviceTypeVerdict, error) {
@@ -502,7 +502,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 		// A mandatory command left unimplemented is reported whatever the
 		// mode: matter.js warns of it when it constructs the behavior,
 		// which the device-type validation mode does not switch off
-		// (ValidatedElements.ts:154-180 report, :357-372 at effbe2151).
+		// (ValidatedElements.ts:154-180 report, :357-372 at 2fc8945be).
 		var verdict DeviceTypeVerdict
 		reported := map[datatype.EndpointNumber]map[string]bool{}
 		for i := range all {
@@ -530,7 +530,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 		}
 		byEndpoint[viol.Endpoint][viol.Key()] = viol.AssertedAtRoot
 		// Known, but without consequences until now (#judge,
-		// DeviceTypeConformanceService.ts:480-494 at effbe2151).
+		// DeviceTypeConformanceService.ts:487-501 at 2fc8945be).
 		if flagged, ok := v.reported[viol.Endpoint][viol.Key()]; ok && (!flagged || viol.AssertedAtRoot) {
 			continue
 		}
@@ -568,7 +568,7 @@ func (v *DeviceTypeValidator) judge(all []DeviceTypeViolation, shape treeShape) 
 // endpoint in tree order that has one (of those within names, when within
 // is not nil): matter.js refuses that endpoint alone, before the behaviors
 // initialize and before the pass judges anything else
-// (DeviceTypeConformanceService.ts:371-382 #assertPlacement at effbe2151,
+// (DeviceTypeConformanceService.ts:378-389 #assertPlacement at 2fc8945be,
 // DeviceTypeConformance.misplacedSingletons' first entry).
 func firstMisplacing(vs []DeviceTypeViolation, within map[datatype.EndpointNumber]bool) []DeviceTypeViolation {
 	var out []DeviceTypeViolation

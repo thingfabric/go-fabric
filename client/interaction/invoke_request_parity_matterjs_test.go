@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/InvokeTest.ts at
-// effbe2151: the InvokeRequest a client formulates — paths, fields,
+// 2fc8945be: the InvokeRequest a client formulates — paths, fields,
 // commandRefs, suppress and timed flags, revision, processing time.
 //
 // matter.js tests the Invoke() request object; the Go controller

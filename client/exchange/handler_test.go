@@ -169,7 +169,7 @@ func countInbound(m *Manager) int {
 // TestSigma1ReachesHandlerOnInboundSession: a Sigma1 on an unsecured
 // session the peer opens reaches the Secure Channel handler
 // (ExchangeManager.ts:307-311, :324-327, SecureChannelProtocol.ts:132-134
-// at effbe2151): the session is keyed by the peer's source node id, our
+// at 2fc8945be): the session is keyed by the peer's source node id, our
 // messages name it as destination, a retransmitted Sigma1 is acknowledged on
 // the same exchange, the peer's next message reaches the handler's Next, and
 // the session is closed once the handler is done.
@@ -270,7 +270,7 @@ func TestPBKDFParamRequestIsRefused(t *testing.T) {
 }
 
 // TestPeerOpenedExchangeOnClosingSessionDeclined: a session that is lost
-// declines a new exchange (ExchangeManager.ts:435-438 at effbe2151) — no handler call,
+// declines a new exchange (ExchangeManager.ts:435-438 at 2fc8945be) — no handler call,
 // no ack.
 //
 // handlePeerLoss marks the session closing while an exchange of ours is
@@ -360,7 +360,7 @@ func TestCloseWaitsForTheHandlers(t *testing.T) {
 // bits are those of the Interaction Model or the Secure Channel reaches no
 // handler; it is acknowledged when it asks for it and dropped. On an exchange
 // of the Interaction Model it is dropped too. Mirrors matter.js
-// packages/protocol/src/codec/MessageCodec.ts:468-469 at effbe2151 (the
+// packages/protocol/src/codec/MessageCodec.ts:468-469 at 2fc8945be (the
 // vendor id is part of the protocol id the handlers are kept by).
 func TestVendorProtocolIsNoCommonOne(t *testing.T) {
 	t.Parallel()

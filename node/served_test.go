@@ -221,7 +221,7 @@ func (l *listedServer) MatterDescribe() contract.ClusterDescription {
 // server has no value for — while ReadAttribute keeps returning the failure as
 // its error. A controller's wildcard read of the same cluster reports the same
 // values and no status: a status answers a fully concrete path only (matter.js
-// AttributeReadResponse.ts:420-425 at effbe2151 skips an attribute without
+// AttributeReadResponse.ts:420-425 at 2fc8945be skips an attribute without
 // a value).
 func TestReadClusterReportsFailedAttributes(t *testing.T) {
 	t.Parallel()

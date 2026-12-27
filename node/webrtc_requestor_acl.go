@@ -25,7 +25,7 @@ type WebRTCRequestorConfig struct {
 	// a camera among them, may then invoke the requestor's commands. nil
 	// writes it into no fabric. matter.js writes it only into the first
 	// fabric its node's own controller administers, by root certificate
-	// (WebRtcTransportRequestorServer.ts:142-180 at effbe2151,
+	// (WebRtcTransportRequestorServer.ts:142-180 at 2fc8945be,
 	// fabricAuthority.fabrics[0] at :144; FabricAuthority.ts:112-114,
 	// :126-128), and a [Node] has no controller of its own, so no fabric
 	// gets it unasked: the fabric's administrator grants the access, or the
@@ -53,7 +53,7 @@ type WebRTCRequestorConfig struct {
 // fabric without GrantFabric. matter.js adds it to the first fabric its
 // own controller administers
 // (packages/node/src/behaviors/web-rtc-transport-requestor/
-// WebRtcTransportRequestorServer.ts at effbe2151: initialize :117-128,
+// WebRtcTransportRequestorServer.ts at 2fc8945be: initialize :117-128,
 // #nodeOnline :142-180, fabricAuthority.fabrics[0] at :144, the duplicate
 // check :153-166, the entry :167-176; FabricAuthority.ts:112-114, :126-128: the
 // fabrics whose root certificate is its CA's), which a [Node] does not

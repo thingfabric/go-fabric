@@ -32,7 +32,7 @@ import (
 
 // The BLE advertisement's schedule — matter.js BleAdvertisement.run
 // (packages/protocol/src/advertisement/ble/BleAdvertisement.ts:13-20,
-// :43-71 at effbe2151) with BleAdvertiser.Configuration's defaults
+// :43-71 at 2fc8945be) with BleAdvertiser.Configuration's defaults
 // (BleAdvertiser.ts:100-108): the same payload at the early interval for
 // 30 s, at the late interval until 15 minutes, then the extended
 // announcement at the extended interval, until the advertisement's
@@ -119,7 +119,7 @@ func (b *Bridge) setBLERunning(on bool) {
 // (BlenoBleServer.ts:144-145) — and serves each central's BTP session
 // through the receive path in delivery order, without MRP (the session is
 // reliable; matter.js Session.ts:368-370). A lost connection evicts the
-// sessions bound to it (matter.js Ble.ts:17-22, BleChannelClosedError).
+// sessions bound to it (matter.js Ble.ts:25-30, BleChannelClosedError).
 //
 // The advertisement carries adv's discriminator, vendor and product id
 // on matter.js's schedule (20 ms for 30 s, 150 ms until 15 minutes, then
@@ -311,7 +311,7 @@ func (b *Bridge) serveBLE(serveCtx context.Context, cancel context.CancelFunc, d
 
 // WithdrawBLE ends the BLE advertisement and leaves the GATT service and a
 // commissioning central alone — matter.js's end of a commissioning window,
-// which stops the BLE advertisement (BleAdvertisement.ts:69-71 at effbe2151)
+// which stops the BLE advertisement (BleAdvertisement.ts:69-71 at 2fc8945be)
 // while the BLE transport stays until the node is commissioned
 // (ServerNetworkRuntime.ts:294-308). A connected central with no secure
 // session bound to its connection — one that never completed PASE — is

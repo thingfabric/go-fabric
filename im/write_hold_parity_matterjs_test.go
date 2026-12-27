@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of the chunked-write hold cases of matter.js
-// packages/node/test/endpoint/server/InteractionProtocolTest.ts at effbe2151
+// packages/node/test/endpoint/server/InteractionProtocolTest.ts at 2fc8945be
 // (:1619-1973): an attribute a chunked write holds is answered BUSY
 // to another exchange's concrete write and skipped by its wildcard write;
 // the hold moves with the chunk and lasts until the chunk's writes are done;

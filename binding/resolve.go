@@ -44,7 +44,7 @@ func (m *Manager) info(msg, reason string, it *item, extra ...any) {
 // warning. The order of the checks decides which of them an entry with
 // several faults is warned of, and is matter.js's
 // (packages/node/src/behaviors/binding/BindingManager.ts:239-337 at
-// effbe2151).
+// 2fc8945be).
 func (m *Manager) resolveAndEmit(it *item) {
 	clients, isOurNode, ok := m.admit(it)
 	if !ok || m.parkUnlessListened(it) {
@@ -170,7 +170,7 @@ func (m *Manager) observed() bool {
 // established, so that a host without use for bindings pays for no peer and
 // no CASE session (as matter.js does,
 // packages/node/src/behaviors/binding/BindingManager.ts:369-408 at
-// effbe2151). It reports whether the entry is dormant now, and logs that
+// 2fc8945be). It reports whether the entry is dormant now, and logs that
 // once per entry.
 func (m *Manager) parkUnlessListened(it *item) bool {
 	if m.observed() {
@@ -190,7 +190,7 @@ func (m *Manager) parkUnlessListened(it *item) bool {
 // here, so all wake together, one entry after the other; matter.js has an
 // observer per endpoint and wakes that endpoint's
 // (packages/node/src/behaviors/binding/BindingManager.ts:410-422 at
-// effbe2151).
+// 2fc8945be).
 func (m *Manager) wakeAll() {
 	m.mu.Lock()
 	items := m.table.takeDormant()
@@ -252,7 +252,7 @@ func (m *Manager) recheckGroups(fabricIndex datatype.FabricIndex) {
 // establishes the entry once the peer has a session: at once when it has
 // one, else with the next one it gets. matter.js waits for the client node
 // to come online (packages/node/src/behaviors/binding/BindingManager.ts:593-606
-// at effbe2151), which it is while it has a session.
+// at 2fc8945be), which it is while it has a session.
 func (m *Manager) establishClientKind(it *item, res Resolution) {
 	p := res.Peer
 	m.info("binding.peer.connecting", reasonInitiatingCASE, it)
@@ -341,7 +341,7 @@ func (m *Manager) emitRemoved(res Resolution, failLevel slog.Level) {
 // the established ones, in the order they were established. A handler that
 // fails here is logged as an error, not a warning, as matter.js does
 // (packages/node/src/behaviors/binding/BindingManager.ts:218-227 at
-// effbe2151).
+// 2fc8945be).
 func (m *Manager) disposeServer(source datatype.EndpointNumber) {
 	m.mu.Lock()
 	entries := m.table.takeAll(source)
@@ -405,7 +405,7 @@ func dropCreated(created map[exchange.PeerAddress]*createdPeer, addr exchange.Pe
 // connecting it started. Ahead of matter.js, which keeps connecting to the
 // peer after the entry has gone
 // (packages/node/src/behaviors/binding/BindingManager.ts:584-585, :613-627
-// at effbe2151); the rule is this module's.
+// at 2fc8945be); the rule is this module's.
 func (m *Manager) releaseUnbound() {
 	m.mu.Lock()
 	if len(m.created) == 0 {

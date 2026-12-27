@@ -4,7 +4,7 @@
 package attestation
 
 // A port of matter.js packages/protocol/test/certificate/CertificationDeclarationTest.ts at
-// effbe2151: CertificationDeclaration.generate (secure/attestation's
+// 2fc8945be: CertificationDeclaration.generate (secure/attestation's
 // BuildTestCertificationDeclaration) parsed back by CertificationDeclaration.parse
 // (parseDeclaration here).
 
@@ -26,7 +26,7 @@ import (
 
 // The private key and the subject key identifier of connectedhomeip's test CD
 // signer, from credentials/test/certification-declaration at 043d5633
-// (CertificationDeclarationTest.ts:30-31 at effbe2151).
+// (CertificationDeclarationTest.ts:30-31 at 2fc8945be).
 const (
 	certificationDeclarationSignerPrivateKey = "AEF3484116E9481EC57BE0472DF41BF499064E5024AD869ECA5E889802D48075"
 	certificationDeclarationSignerSKID       = "62FA823359ACFAA9963E1CFA140ADDF504F37160"
@@ -115,7 +115,7 @@ func TestCertificationDeclarationParse(t *testing.T) {
 }
 
 // cdEnvelope is signedData (CertificationDeclarationTest.ts:158-196 at
-// effbe2151): the envelope of a CD the validator takes, for a case to put one
+// 2fc8945be): the envelope of a CD the validator takes, for a case to put one
 // other part in; nil leaves a part alone.
 type cdEnvelope struct {
 	digestAlgorithms      [][]byte
@@ -166,7 +166,7 @@ func cdFormatRefused(t *testing.T, cd []byte, want string) {
 }
 
 // TestCertificationDeclarationEnvelope: the CMS envelope rules of
-// CertificationDeclarationTest.ts:116-230 at effbe2151.
+// CertificationDeclarationTest.ts:116-230 at 2fc8945be.
 func TestCertificationDeclarationEnvelope(t *testing.T) {
 	t.Parallel()
 	generated, err := secattestation.BuildTestCertificationDeclaration(0xFFF1, 0x8000)

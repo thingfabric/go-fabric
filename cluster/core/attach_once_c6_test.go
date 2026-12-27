@@ -73,7 +73,7 @@ func (valueSessions) CloseCommissioningSessions()                               
 // the two interface values.
 func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	t.Parallel()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: core.NewTestFailSafe()})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: core.NewTestFailSafe()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 func TestExpiryClosesTheSessionsWhenTheRolePanics(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: role})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestExpiryClosesTheSessionsWhenTheRolePanics(t *testing.T) {
 func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: role})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +155,7 @@ func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 func TestCredentialsAreTheControls(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{FailSafeContext: role}); err != nil {
+	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role}); err != nil {
 		t.Fatal(err)
 	}
 	ctl := role.Control()

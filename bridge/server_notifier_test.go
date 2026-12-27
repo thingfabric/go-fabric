@@ -166,7 +166,7 @@ func (s *reachAttrReporterSpy) reported(clusterID datatype.ClusterID) []uint32 {
 // that notifies its own change reaches a subscriber although the
 // endpoint's source notifies nothing — matter.js reports each behavior's
 // change through its own Datasource (Datasource.ts:1527-1531,
-// ServerBehaviorBacking.ts:167-172, :212-216 at effbe2151).
+// ServerBehaviorBacking.ts:167-172, :212-216 at 2fc8945be).
 func TestServerChangeNotifierIsHeardWithoutASourceNotifier(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

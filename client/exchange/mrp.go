@@ -14,7 +14,7 @@ const (
 	// MaxTransmissions is the number of transmissions of one reliable
 	// message, the first included. Mirrors matter.js
 	// packages/protocol/src/protocol/MRP.ts:33 (MAX_TRANSMISSIONS = 5) at
-	// effbe2151.
+	// 2fc8945be.
 	MaxTransmissions = 5
 
 	// DefaultExpectedProcessingTime is the peer's processing time an
@@ -28,7 +28,7 @@ const (
 	// packages/protocol/src/protocol/MessageExchange.ts:189
 	// (MATTER_MESSAGE_OVERHEAD), :478-482 (maxPayloadSize) and
 	// packages/general/src/net/udp/UdpSocket.ts:12 (MAX_UDP_MESSAGE_SIZE) at
-	// effbe2151.
+	// 2fc8945be.
 	MaxPayloadSize = 1232 - (26 + 12 + 16)
 
 	// peerResponseTimeBuffer is the margin added to the peer's worst-case
@@ -55,7 +55,7 @@ type Intervals struct {
 // value in [0, 1); 1 gives the maximum), floored to whole milliseconds.
 //
 // Mirrors matter.js packages/protocol/src/protocol/MRP.ts:162-190
-// (retransmissionIntervalOf) at effbe2151 through
+// (retransmissionIntervalOf) at 2fc8945be through
 // transport/mrp.BackoffDuration, the same formula. pad is the sender's
 // addition, the zero Pad none; it applies to the maximum (rand01 = 1) too,
 // so a timer sized from it upper-bounds the real schedule.

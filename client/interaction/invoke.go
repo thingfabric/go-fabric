@@ -29,7 +29,7 @@ type InvokeOptions struct {
 	// ExtendedFailSafeTimeout is useExtendedFailSafeMessageResponseTimeout:
 	// without an ExpectedProcessingTime the command's processing time is
 	// [DefaultMinimumResponseTimeoutWithFailsafe]
-	// (ClientInteraction.ts:538-546 at effbe2151).
+	// (ClientInteraction.ts:538-546 at 2fc8945be).
 	ExtendedFailSafeTimeout bool
 	// Timed sends a TimedRequest first (ClientInteraction.ts:510-512) and marks the invoke as
 	// timed. A command [schema.IsTimedInvoke] names is timed without it
@@ -57,12 +57,12 @@ type InvokeOptions struct {
 	// on its own, never in a batch. Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
-	// effbe2151) on ClientInvoke (Invoke.ts:65) and its batch key
+	// 2fc8945be) on ClientInvoke (Invoke.ts:65) and its batch key
 	// (ClientInteraction.ts:223).
 	OmitFalseFlags bool
 	// BatchDuration is how long a single command waits for others to
 	// share its InvokeRequest — matter.js Invoke.batchDuration
-	// (packages/protocol/src/action/request/Invoke.ts:51 at effbe2151);
+	// (packages/protocol/src/action/request/Invoke.ts:51 at 2fc8945be);
 	// 0 is matter.js's default, Instant (ClientInteraction.ts:806): the
 	// commands invoked concurrently. A queued batch flushes at the
 	// earliest deadline of its commands. Only [Interaction.Invoke] batches.
@@ -73,7 +73,7 @@ type InvokeOptions struct {
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
 	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
-	// at effbe2151); 0 is this module's [im.MatterInteractionModelRevision].
+	// at 2fc8945be); 0 is this module's [im.MatterInteractionModelRevision].
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:215-217).
 	InteractionModelRevision uint8
@@ -128,12 +128,20 @@ type Result struct {
 	// the command's own compares it with the request's. connectedhomeip
 	// hands the response's path to its caller
 	// (src/app/CommandSender.cpp:526-530 at 043d5633), as matter.js copies
-	// it into its result (ClientInteraction.ts:596-600 at effbe2151).
+	// it into its result (ClientInteraction.ts:596-600 at 2fc8945be).
 	Path im.ConcreteCommandPath
+	// Received is set when the peer answered the command, with a status or
+	// with a response command. It is clear on the
+	// [contract.StatusNoCommandResponse] of a command the peer left
+	// unanswered, which this side makes. Mirrors matter.js
+	// packages/protocol/src/action/client/ClientInteraction.ts:623-634
+	// at 2fc8945be (received beside clusterStatus on the peer's status) and
+	// :656-666 (none beside its own NoCommandResponse); a response command,
+	// which carries no status there, is the peer's too.
+	Received bool
 	// Err is set on a Result of [Interaction.InvokeBatch] whose command
 	// went in a batch that failed: the batch's error, and no answer — its
-	// Status and fields mean nothing. A Result with Err nil is the peer's
-	// answer.
+	// Status and fields mean nothing.
 	Err error
 }
 
@@ -142,11 +150,12 @@ type Result struct {
 // request — a generated <Command>Request, or a [spec.CustomRequest] — and
 // names the cluster and the command; the path is derived from it and ep
 // ([CommandRequest.Path]), so path and payload cannot disagree. A nil req
-// is [ErrNoCommands].
+// is [ErrNoCommands], and one whose fields hold a character string with U+001F is
+// [im.ErrUnencodableValue] before anything is sent ([spec.CheckRequest]).
 // Mirrors matter.js ClientInteraction.#invokeSingle
 // (ClientInteraction.ts:506-672) with InteractionClientMessenger
 // .sendInvokeCommand (interaction/InteractionMessenger.ts:1275-1323) at
-// effbe2151:
+// 2fc8945be:
 //
 //   - a timed invoke first sends a TimedRequest and waits for its Success
 //     StatusResponse (ClientInteraction.ts:510-512,
@@ -181,6 +190,9 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	if req == nil {
 		return Result{}, ErrNoCommands
 	}
+	if err := spec.CheckRequest(req); err != nil {
+		return Result{}, err
+	}
 	cmd := CommandRequest{Endpoint: ep, Request: req}
 	path := cmd.Path()
 	opts = opts.inferLargeMessage(path)
@@ -201,7 +213,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 		case !answered:
 			return Result{}, ErrNoResponse
 		case res.Status != contract.StatusSuccess:
-			return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
+			return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus, Received: res.Received}
 		}
 		return res, nil
 	}
@@ -214,7 +226,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	res := resultOf(entries[0])
 	if res.Status != contract.StatusSuccess {
-		return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus}
+		return res, &StatusError{Status: res.Status, ClusterStatus: res.ClusterStatus, Received: res.Received}
 	}
 	return res, nil
 }
@@ -227,7 +239,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 // stay as they were.
 //
 // Mirrors matter.js ClientInteraction.invoke (ClientInteraction.ts:726-729
-// at effbe2151, which copies the request too) with inferLargeMessage
+// at 2fc8945be, which copies the request too) with inferLargeMessage
 // (ClientInteraction.ts:130-146), which probes each command's schema for
 // effectiveQuality.largeMessage. matter.js skips a legacy command request,
 // which carries no model; here every command is named by its path, and a
@@ -273,7 +285,7 @@ func (o InvokeOptions) timedFor(invokes ...im.CommandInvocation) bool {
 // for a suppressed response. It is the exchange of [Interaction.Invoke]
 // and of each batch of [Interaction.InvokeBatch]: matter.js
 // ClientInteraction.#invokeSingle (ClientInteraction.ts:506-672 at
-// effbe2151) up to the decoding of its entries.
+// 2fc8945be) up to the decoding of its entries.
 //
 // sp is the span of the request the exchange serves alone, which takes
 // the exchange's attributes and the timed flag; the zero Span for an
@@ -328,7 +340,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	}
 	enc := tlv.NewEncoder()
 	// The flags go as the sender's rule says, decided before the send
-	// (requestFlagsForSending, InteractionMessenger.ts:1279 at effbe2151).
+	// (requestFlagsForSending, InteractionMessenger.ts:1279 at 2fc8945be).
 	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{
 		SuppressResponse: opts.SuppressResponse, TimedRequest: timed, Invokes: invokes,
 		DelayReportData: opts.DelayReportData, InteractionModelRevision: opts.InteractionModelRevision,
@@ -396,26 +408,46 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 // command and its fields, or the status and cluster status.
 func resultOf(e im.InvokeResponseEntry) Result {
 	if e.IsStatus {
-		res := Result{Status: e.Status.Status, Path: e.Path}
+		res := Result{Status: e.Status.Status, Path: e.Path, Received: true}
 		if e.Status.HasClusterStatus {
 			cs := e.Status.ClusterStatus
 			res.ClusterStatus = &cs
 		}
 		return res
 	}
-	res := Result{Command: e.Path.Command, Status: contract.StatusSuccess, Path: e.Path}
+	res := Result{Command: e.Path.Command, Status: contract.StatusSuccess, Path: e.Path, Received: true}
 	if n, ok := e.Response.(spec.Node); ok {
 		res.HasFields, res.Fields = true, n
 	}
 	return res
 }
 
-// readFields keeps a response command's fields as a node tree.
-func readFields(_ im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if el.IsContainer {
-		return spec.ReadContainer(dec, el)
+// readFields keeps a response command's fields as a node tree, for the caller to
+// decode. A response without CommandFields, which reach a reader as an empty
+// structure without a tag ([im.CommandFieldsReader]), is refused when the
+// cluster's registered definition has the response command: it is no answer
+// ([im.UnmarshalInvokeResponseTLV]). Without a definition it stands as the peer
+// sent it. CommandFields that lack a mandatory field stand too: the typed decoder
+// refuses them. Mirrors matter.js
+// packages/protocol/src/action/client/ClientInteraction.ts:573-580 at 2fc8945be;
+// its decodeTlv leaves a missing field undefined
+// (packages/types/src/tlv/TlvObject.ts:205-251, decodeTlvInternalValue).
+func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+	if !el.IsContainer {
+		return spec.Node{El: el}, nil
 	}
-	return spec.Node{El: el}, nil
+	n, err := spec.ReadContainer(dec, el)
+	if err != nil {
+		return nil, err
+	}
+	if el.Tag.Kind == tlv.TagKindAnonymous {
+		if def := spec.Lookup(path.ClusterID()); def != nil {
+			if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
+				return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+			}
+		}
+	}
+	return n, nil
 }
 
 // timed sends a TimedRequest and waits for its Success — matter.js

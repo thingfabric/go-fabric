@@ -40,7 +40,7 @@ func readColorFields(t *testing.T, command datatype.CommandID, fields func(*tlv.
 // takes (one decoder), and that a payload missing a mandatory field is
 // INVALID_COMMAND, as matter.js answers it: the InvalidAction of its
 // ValidationMandatoryFieldMissingError becomes Status.InvalidCommand
-// (CommandInvokeResponse.ts:529-535 at effbe2151).
+// (CommandInvokeResponse.ts:535-541 at 2fc8945be).
 func TestCommandFieldsReader_ColorControl_MoveToHueAndSaturation(t *testing.T) {
 	t.Parallel()
 	got, err := readColorFields(t, ccdef.CmdMoveToHueAndSaturation, func(enc *tlv.Encoder) {

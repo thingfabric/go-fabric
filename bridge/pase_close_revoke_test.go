@@ -131,10 +131,10 @@ func assertPASEClosed(t *testing.T, mgr *operational.Manager, sid datatype.Sessi
 // TestSendCloseSessionReport_WireShapeMatchesMatterJS) on that session
 // before it closes, instead of learning by timeout. Mirrors matter.js
 // packages/node/src/behaviors/administrator-commissioning/AdministratorCommissioningServer.ts:143-147
-// at effbe2151 (initiateClose), whose gracefulClose
-// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at effbe2151
+// at 2fc8945be (initiateClose), whose gracefulClose
+// packages/protocol/src/protocol/ExchangeManager.ts:757-768 at 2fc8945be
 // observes and answers with
-// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at effbe2151
+// packages/protocol/src/protocol/ExchangeManager.ts:790-800 at 2fc8945be
 // (#sendCloseSession).
 func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 	t.Parallel()
@@ -153,8 +153,8 @@ func TestRevokeWindowSendsCloseSessionOnThePASESession(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			// The close, and with it the CloseSession, follows the
-			// command's response (matter.js NodeSession.ts:455-463 at
-			// effbe2151: the deferred close runs when the last exchange ends).
+			// command's response (matter.js NodeSession.ts:462-470 at
+			// 2fc8945be: the deferred close runs when the last exchange ends).
 			dev, w, sid, peerSID, peer := revokePASEDevice(t)
 			after := &im.AfterResponse{}
 			ctx := im.WithAfterResponse(contract.WithSubject(core.WithInvokeSessionID(context.Background(), sid), func() contract.Subject {

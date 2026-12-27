@@ -29,7 +29,7 @@ func TestResponder_ActiveIsInPublishOrder(t *testing.T) {
 	publish := func(name string, port uint16) {
 		t.Helper()
 		svc.InstanceName, svc.Port = name, port
-		if err := r.Publish(ctx, svc); err != nil {
+		if err := r.Publish(ctx, svc, EventStartup); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -60,7 +60,7 @@ func TestResponder_PublishWithdrawActive(t *testing.T) {
 	ctx := context.Background()
 	r, w, _ := newWiredResponder(serverAddrs(true))
 	svc := operationalFixture(port1)
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	active := r.Active()
@@ -83,7 +83,7 @@ func TestResponder_PublishWithdrawActive(t *testing.T) {
 	w.take()
 	deliver(t, r, queryMsg([]dns.Question{question("_matter._tcp.local", dns.TypePTR, false)}), 1, dummySource)
 	expectSent(t, w.take(), 0)
-	if err := r.Publish(ctx, Service{}); err == nil {
+	if err := r.Publish(ctx, Service{}, EventStartup); err == nil {
 		t.Error("Publish of an invalid service succeeded")
 	}
 }
@@ -92,7 +92,7 @@ func TestResponder_CloseIsIdempotentAndFinal(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	r, w, _ := newWiredResponder(serverAddrs(true))
-	if err := r.Publish(ctx, operationalFixture(port1)); err != nil {
+	if err := r.Publish(ctx, operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	if err := r.Close(); err != nil {
@@ -104,7 +104,7 @@ func TestResponder_CloseIsIdempotentAndFinal(t *testing.T) {
 	if len(r.Active()) != 0 {
 		t.Error("Close left services active")
 	}
-	if err := r.Publish(ctx, operationalFixture(port1)); err == nil {
+	if err := r.Publish(ctx, operationalFixture(port1), EventStartup); err == nil {
 		t.Error("Publish after Close succeeded")
 	}
 	w.take()
@@ -128,7 +128,7 @@ func TestResponder_BroadcastSchedule(t *testing.T) {
 	ctx := context.Background()
 	r, w, clk := newWiredResponder(serverAddrs(true))
 	svc := operationalFixture(port1)
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	expectSent(t, w.take(), 1)
@@ -141,7 +141,7 @@ func TestResponder_BroadcastSchedule(t *testing.T) {
 
 	// An unchanged re-Publish does not reset a running schedule
 	// (Advertisement.start) and says no goodbye.
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	expectSent(t, w.take(), 0)
@@ -168,6 +168,23 @@ func TestResponder_BroadcastSchedule(t *testing.T) {
 	expectSent(t, w.take(), 1)
 	clk.Advance(2 * time.Second)
 	expectSent(t, w.take(), 1)
+
+	// A publish that names a retransmission broadcasts once, of the same
+	// record set and of a changed one.
+	r.ServiceConnected(svc.InstanceName, svc.ServiceType)
+	if err := r.Publish(ctx, svc, EventRetransmit); err != nil {
+		t.Fatal(err)
+	}
+	expectSent(t, w.take(), 1)
+	clk.Advance(10 * time.Minute)
+	expectSent(t, w.take(), 0)
+	svc.Port++
+	if err := r.Publish(ctx, svc, EventRetransmit); err != nil {
+		t.Fatal(err)
+	}
+	expectSent(t, w.take(), 1)
+	clk.Advance(10 * time.Minute)
+	expectSent(t, w.take(), 0)
 
 	// An unknown service is ignored.
 	r.ServiceDisconnected("nope", ServiceTypeOperational)
@@ -214,19 +231,19 @@ func TestResponder_ScheduleEndsAtTheCommissioningTimeout(t *testing.T) {
 // is announced in one message that first says goodbye to the record that
 // left — the old TXT, without the cache-flush bit as its set still has a
 // record — and then carries the new set (InterfaceResponder.ts:445-490 at
-// effbe2151; MdnsServerTest.ts "announces a changed record on the broadcast
+// 2fc8945be; MdnsServerTest.ts "announces a changed record on the broadcast
 // after a refresh and says goodbye to its old value").
 func TestResponder_RepublishChangedSaysGoodbyeFirst(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	r, w, _ := newWiredResponder(serverAddrs(true))
 	svc := operationalFixture(port1)
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	w.take()
 	svc.TXT = append(svc.TXT, TXTRecord{Key: "ICD", Value: "1"})
-	if err := r.Publish(ctx, svc); err != nil {
+	if err := r.Publish(ctx, svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	got := w.take()
@@ -248,13 +265,13 @@ func TestResponder_RepublishChangedSaysGoodbyeFirst(t *testing.T) {
 
 // TestResponder_TriggerReannounce announces every service now, in one
 // message per interface (MdnsServer.broadcast, MdnsServer.ts:217-230 at
-// effbe2151).
+// 2fc8945be).
 func TestResponder_TriggerReannounce(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	r, w, clk := newWiredResponder(serverAddrs(true))
 	for _, svc := range []Service{operationalFixture(port1), commissionableFixture(port2)} {
-		if err := r.Publish(ctx, svc); err != nil {
+		if err := r.Publish(ctx, svc, EventStartup); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -285,7 +302,7 @@ func TestResponder_HostQuestions(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	r, w, clk := newWiredResponder(map[int][]string{1: {"2001:db8::7", "fd00::1", "fe80::1", "192.168.1.10"}})
-	if err := r.Publish(ctx, operationalFixture(port1)); err != nil {
+	if err := r.Publish(ctx, operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	w.take()
@@ -299,7 +316,7 @@ func TestResponder_HostQuestions(t *testing.T) {
 	// A mixed query carries the rest of the set (except the PTRs) as
 	// additionals — a second later, once the one-second rule no longer
 	// holds the address records back (InterfaceResponder.ts:59-75 at
-	// effbe2151).
+	// 2fc8945be).
 	clk.Advance(multicastInterval)
 	w.take() // the schedule's second announcement
 	deliver(t, r, queryMsg([]dns.Question{question(host, dns.TypeA, false), question("other.local", dns.TypeSRV, false)}), 1, dummySource)
@@ -320,7 +337,7 @@ func TestResponder_QUThenQMGetsOneMulticast(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	r, w, _ := newWiredResponder(serverAddrs(false))
-	if err := r.Publish(ctx, operationalFixture(port1)); err != nil {
+	if err := r.Publish(ctx, operationalFixture(port1), EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	w.take()
@@ -350,7 +367,7 @@ func TestResponder_ConcurrentUse(t *testing.T) {
 	for range 4 {
 		wg.Go(func() {
 			for range 50 {
-				_ = r.Publish(ctx, svc)
+				_ = r.Publish(ctx, svc, EventStartup)
 				r.receive(pkt, 1, dummySource)
 				r.ServiceDisconnected(svc.InstanceName, svc.ServiceType)
 				r.ServiceRetransmission(svc.InstanceName, svc.ServiceType)

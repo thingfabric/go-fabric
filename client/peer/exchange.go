@@ -73,7 +73,7 @@ func (p *Peer) OpenExchange(ctx context.Context, protocol uint16, opts ExchangeO
 		// The session ended after Connect returned, most likely while the
 		// exchange waited for its slot: connect again, as matter.js does
 		// (packages/protocol/src/peer/PeerExchangeProvider.ts:115-123 at
-		// effbe2151).
+		// 2fc8945be).
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -82,7 +82,7 @@ func (p *Peer) OpenExchange(ctx context.Context, protocol uint16, opts ExchangeO
 
 // openOnSession opens the exchange on the session the peer has once a slot
 // is free. The throttle is the named profile's, the margin always the one of
-// the peer's medium (PeerExchangeProvider.ts:85-138 at effbe2151).
+// the peer's medium (PeerExchangeProvider.ts:85-138 at 2fc8945be).
 func (p *Peer) openOnSession(ctx context.Context, protocol uint16, opts ExchangeOptions) (*exchange.Exchange, error) {
 	networks := p.Networks()
 	network, err := networks.Select(p, opts.Network)

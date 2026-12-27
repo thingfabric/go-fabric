@@ -81,7 +81,7 @@ var ErrFabricMismatch = errors.New("commissioner: stored fabric does not match")
 // Fabric is our side of a fabric the commissioner commissions into:
 // [handshake.Fabric] (our operational identity, the root public key, the
 // verifier) and what the flow needs of matter.js Fabric
-// (packages/protocol/src/fabric/Fabric.ts:61-74 at effbe2151): the fabric id,
+// (packages/protocol/src/fabric/Fabric.ts:61-74 at 2fc8945be): the fabric id,
 // the root node id, the root vendor id (Fabric.ts:259), the identity
 // protection key, the label (Fabric.ts:189) and the fabric index
 // (Fabric.ts:554). The flow hands them to the device
@@ -165,7 +165,7 @@ func (r *fabricRecords) save(ctx context.Context, rec ca.FabricRecord) error {
 // 043d5633) and this module's device side. matter.js's Fabric.setLabel
 // counts the label's UTF-8 bytes against the same 32 since #4995
 // (packages/protocol/src/fabric/Fabric.ts:194, Fabric.MAX_LABEL_BYTES
-// :727 at effbe2151): both count bytes. The module's choice.
+// :727 at 2fc8945be): both count bytes. The module's choice.
 const MaxLabelLength = 32
 
 // ErrLabel is a fabric label longer than [MaxLabelLength] bytes: refused
@@ -223,7 +223,7 @@ func (f *Fabric) CurrentLabel() string {
 
 // SetLabel sets the fabric's label and saves the fabric record when it
 // changed — after matter.js Fabric.setLabel
-// (packages/protocol/src/fabric/Fabric.ts:193-204 at effbe2151), which sets
+// (packages/protocol/src/fabric/Fabric.ts:193-204 at 2fc8945be), which sets
 // it (:202) before it persists (:203), and bounds the label at 32 UTF-8
 // bytes (:194-198, Fabric.MAX_LABEL_BYTES :727); here the bound is
 // [MaxLabelLength] bytes, the same, and a
@@ -436,7 +436,7 @@ func checkRecord(c *ca.CA, cfg FabricConfig, rec ca.FabricRecord) error {
 
 // restoreFabric rebuilds the fabric of the stored record rec, for the one
 // fabric a controller owns — the load half of matter.js FabricManager's
-// construction (FabricManager.ts:85-89 at effbe2151, Fabric.create over each
+// construction (FabricManager.ts:85-89 at 2fc8945be, Fabric.create over each
 // stored Fabric.Config). It writes nothing; renewed says that the record no
 // longer describes the fabric and is to be replaced.
 //
@@ -616,7 +616,7 @@ const (
 )
 
 // Operational node id range — matter.js packages/types/src/datatype/
-// NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at effbe2151.
+// NodeId.ts:27-28 (OPERATIONAL_NODE_MIN, OPERATIONAL_NODE_MAX) at 2fc8945be.
 const (
 	operationalNodeMin datatype.NodeID = 0x0000_0000_0000_0001
 	operationalNodeMax datatype.NodeID = 0xFFFF_FFEF_FFFF_FFFF

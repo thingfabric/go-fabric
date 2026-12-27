@@ -104,7 +104,7 @@ func TestEncodeWrittenOfAGeneratedList(t *testing.T) {
 // the rest of it is gone. An octet string goes out whole.
 //
 // Mirrors matter.js TlvString.validate, packages/types/test/tlv/TlvStringTest.ts:196-201
-// at effbe2151, and TlvByteString.validate, :203-205.
+// at 2fc8945be, and TlvByteString.validate, :203-205.
 func TestEncodeWrittenRefusesAStringWithAnIS1ParityMatterJS(t *testing.T) {
 	t.Parallel()
 	cut, err := spec.ReadElement(tlv.NewDecoder([]byte("\x0C\x05ab\x1Fcd")))

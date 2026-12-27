@@ -9,7 +9,7 @@ import (
 )
 
 // TestQRCode_RefusesWhatMatterJSRefuses: QrPairingCodeSchema.validate
-// (packages/types/src/schema/PairingCodeSchema.ts:279-286 at effbe2151)
+// (packages/types/src/schema/PairingCodeSchema.ts:279-286 at 2fc8945be)
 // refuses a version other than 0 and the INVALID_PASSCODES (:160-162).
 // The vendor/product identity is a decode-side rule (:288-293), so an
 // encoder accepts a vendor without a product.
@@ -39,7 +39,7 @@ func TestQRCode_RefusesWhatMatterJSRefuses(t *testing.T) {
 }
 
 // TestManualCode_RefusesTrivialPasscode: ManualPairingCodeSchema.validate
-// runs assertValidPasscode (PairingCodeSchema.ts:429-430 at effbe2151). The
+// runs assertValidPasscode (PairingCodeSchema.ts:429-430 at 2fc8945be). The
 // check leaves the layout alone: the unchecked encoder writes the digits
 // of such a passcode.
 func TestManualCode_RefusesTrivialPasscode(t *testing.T) {
@@ -53,7 +53,7 @@ func TestManualCode_RefusesTrivialPasscode(t *testing.T) {
 }
 
 // TestManualCodeLong: the 21-digit form of ManualPairingCodeSchema.encodeInternal
-// (PairingCodeSchema.ts:440-454 at effbe2151) — VID_PID_PRESENT in the first
+// (PairingCodeSchema.ts:440-454 at 2fc8945be) — VID_PID_PRESENT in the first
 // digit, five digits each of vendor and product, then the Verhoeff digit —
 // read back by DecodeManualCode.
 func TestManualCodeLong(t *testing.T) {

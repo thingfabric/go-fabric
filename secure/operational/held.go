@@ -47,7 +47,7 @@ type heldEntry struct {
 //
 // The module's own: matter.js keeps the sessions of both roles in one
 // SessionManager and needs no hold
-// (packages/protocol/src/session/SessionManager.ts:627-645 at effbe2151,
+// (packages/protocol/src/session/SessionManager.ts:635-653 at 2fc8945be,
 // one id allocator).
 func (m *Manager) HoldStake(s Stake) error {
 	m.mu.Lock()
@@ -74,8 +74,8 @@ func (m *Manager) HoldStake(s Stake) error {
 // The hook must not run into a lock the caller holds, as at every
 // establishment.
 //
-// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:750-769
-// and :1233-1250 at effbe2151: a session of either role supersedes and is
+// Mirrors matter.js packages/protocol/src/session/SessionManager.ts:758-777
+// and :1241-1258 at 2fc8945be: a session of either role supersedes and is
 // superseded.
 func (m *Manager) EstablishHeld(s Stake, session HeldSession) bool {
 	if !session.FabricIndex.IsValid() || session.PeerNodeID == 0 {

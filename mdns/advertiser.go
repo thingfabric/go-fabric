@@ -37,8 +37,10 @@ var (
 // An advertiser without a schedule implements them empty, as [Noop] does.
 type Advertiser interface {
 	// Publish announces (or re-announces) svc. Replaces an existing
-	// record with the same InstanceName + ServiceType.
-	Publish(ctx context.Context, svc Service) error
+	// record with the same InstanceName + ServiceType. event is why, and
+	// chooses the broadcast schedule: [EventStartup] announces over the
+	// full one, [EventRetransmit] once.
+	Publish(ctx context.Context, svc Service, event BroadcastEvent) error
 	// Withdraw retracts the record. Implementations send a
 	// "goodbye" packet (TTL=0) before deleting their local copy
 	// when the underlying transport supports it.
@@ -86,7 +88,7 @@ func NewNoop() *Noop {
 }
 
 // Publish implements [Advertiser].
-func (n *Noop) Publish(_ context.Context, svc Service) error {
+func (n *Noop) Publish(_ context.Context, svc Service, _ BroadcastEvent) error {
 	if err := svc.Validate(); err != nil {
 		return err
 	}

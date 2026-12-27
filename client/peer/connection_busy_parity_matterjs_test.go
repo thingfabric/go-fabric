@@ -4,10 +4,10 @@
 package peer
 
 // A port of matter.js packages/protocol/test/peer/PeerConnectionBusyTest.ts
-// at effbe2151: a BUSY answer holds every new Sigma1 until the minimum wait
+// at 2fc8945be: a BUSY answer holds every new Sigma1 until the minimum wait
 // the peer asked for has passed
 // (packages/protocol/src/peer/PeerConnection.ts:176, :523-545, :558, :580,
-// :683 at effbe2151).
+// :683 at 2fc8945be).
 //
 // matter.js's fixture starts two addresses one second apart with no
 // jitter (delayBeforeNextAddress 1 s, delayAfterNetworkError 0); the rig

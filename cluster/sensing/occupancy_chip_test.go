@@ -347,7 +347,7 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 // TestConstructorClampsInitialHoldTime
 // (TestOccupancySensingCluster.cpp:980-1005) as matter.js decides it: chip
 // clamps a configured HoldTime outside the limits, matter.js refuses to
-// initialize with it (DotQualifiedConstraintTest.ts:189 at db91886c), so
+// initialize with it (DotQualifiedConstraintTest.ts:189 at 2fc8945be), so
 // construction fails with CONSTRAINT_ERROR; no HoldTime starts at
 // HoldTimeDefault.
 func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
@@ -392,7 +392,7 @@ func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 
 // TestOccupancySensorTypeFromFeatures: matter.js's initialize sync of the
 // sensor type and its bitmap (OccupancySensingServer.ts:34-55 at
-// db91886c); Ultrasonic alone leaves the type at its SelectDefaultValue.
+// 2fc8945be); Ultrasonic alone leaves the type at its SelectDefaultValue.
 func TestOccupancySensorTypeFromFeatures(t *testing.T) {
 	for _, c := range []struct {
 		f      occdef.Feature

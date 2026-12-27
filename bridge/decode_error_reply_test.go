@@ -46,7 +46,7 @@ func TestUndecodableRequestIsAnsweredWithAStatusResponse(t *testing.T) {
 // StatusResponse, a response opcode or an unassigned opcode as the first
 // message of an exchange is answered StatusResponse(InvalidAction). matter.js
 // packages/protocol/src/interaction/InteractionMessenger.ts:429-433, :439-474
-// at effbe2151; chip src/app/InteractionModelEngine.cpp:1121-1125, :1141-1144
+// at 2fc8945be; chip src/app/InteractionModelEngine.cpp:1121-1125, :1141-1144
 // at 043d5633 (an empty ReportData at :1026).
 func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T) {
 	t.Parallel()
@@ -82,7 +82,7 @@ func TestUnsupportedOpcodeOpeningAnExchangeIsAnsweredInvalidAction(t *testing.T)
 // without its cluster or its command answers
 // StatusResponse(InvalidAction) — matter.js declares both mandatory
 // (TlvField, packages/types/src/protocol/types/TlvCommandPath.ts:17-18
-// at effbe2151) and connectedhomeip answers InvalidAction
+// at 2fc8945be) and connectedhomeip answers InvalidAction
 // (src/app/CommandHandlerImpl.cpp:282, :343-344 at 043d5633).
 func TestInvokePathWithoutClusterOrCommandIsInvalidAction(t *testing.T) {
 	t.Parallel()

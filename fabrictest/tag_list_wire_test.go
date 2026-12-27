@@ -21,20 +21,20 @@ import (
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
 // serves its Descriptor TagList as a list of semtag structs (matter.js
 // packages/model/src/standard/elements/descriptor.element.ts:48-51 at
-// effbe2151: list, entry semtag), and a controller's read stores the entries in
+// 2fc8945be: list, entry semtag), and a controller's read stores the entries in
 // its image. A value writer without the rule for slices of Encodables would
 // send a TLV null for []Semtag (issue #388). The
 // FixedLabel LabelList on the same endpoint takes the same path.
 func TestTagListOverTheWire(t *testing.T) {
 	t.Parallel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	label := spec.Nullable[string]{Value: "Left"}
+	label, own := spec.ValueOf("Left"), spec.ValueOf("Own")
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
 		StableKey: device.StringKey("plug"), Name: "Plug",
 		Tags: []device.SemanticTag{
 			{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},
-			{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 8, Tag: 3},
+			{MfgCode: spec.Nullable[datatype.VendorID]{Value: 0xFFF1}, NamespaceId: 8, Tag: 3, Label: &own},
 		},
 	}, fixedlabeldef.Declare{Initial: fixedlabeldef.Patch{LabelList: &fixed}})
 	if err != nil {
@@ -61,7 +61,7 @@ func TestTagListOverTheWire(t *testing.T) {
 		attr    datatype.AttributeID
 		want    string
 	}{
-		{descdef.ClusterID, descdef.AttrTagList, `[{"label":"Left","mfgCode":null,"namespaceId":7,"tag":1},{"mfgCode":65521,"namespaceId":8,"tag":3}]`},
+		{descdef.ClusterID, descdef.AttrTagList, `[{"label":"Left","mfgCode":null,"namespaceId":7,"tag":1},{"label":"Own","mfgCode":65521,"namespaceId":8,"tag":3}]`},
 		{fixedlabeldef.ClusterID, fixedlabeldef.AttrLabelList, `[{"label":"room","value":"hall"}]`},
 	} {
 		v, ok := n.Endpoint(ep).Cluster(c.cluster).Value(c.attr)

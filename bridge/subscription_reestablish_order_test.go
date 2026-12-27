@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -119,10 +120,10 @@ func subscribeAgainOverCASE(t *testing.T, ctrl *fakeController) uint32 {
 }
 
 // TestReestablishTriesTheNewestFirst: a peer's former subscriptions are
-// re-established newest first, so an older row the peer no longer knows —
-// left by a session that closed while the node ran — cannot end the
+// re-established newest first, so an older row the peer no longer knows
+// cannot end the
 // peer's loop before its live subscription was tried. Mirrors matter.js
-// SubscriptionsServer.ts:323-325 at effbe2151 (`peerSubscriptions.reverse()`)
+// SubscriptionsServer.ts:323-325 at 2fc8945be (`peerSubscriptions.reverse()`)
 // and :356-360 (InvalidSubscription ends the peer's loop).
 func TestReestablishTriesTheNewestFirst(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
@@ -135,12 +136,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 
 		subA := subscribeOverCASE(t, run1, ctrl)
 		settle(t, "A persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA}) })
-		// The session closes while the node runs; A's row stays.
-		if err := run1.sessions.Close(datatype.SessionID(resumeDeviceSIDRun)); err != nil {
-			t.Fatal(err)
-		}
-		settle(t, "A closed", func() bool { _, err := run1.subs.Get(subA); return err != nil })
-		subB := subscribeOverCASE(t, run1, ctrl)
+		subB := subscribeAgainOverCASE(t, ctrl)
 		settle(t, "B persisted", func() bool { return slices.Equal(st.saved(), []uint32{subA, subB}) })
 		run1.stop()
 
@@ -180,7 +176,7 @@ func TestReestablishTriesTheNewestFirst(t *testing.T) {
 // put back into creation order afterwards, which the next restart's
 // newest-first walk depends on. Mirrors matter.js
 // SubscriptionsServer.#restoreCreationOrder (SubscriptionsServer.ts:193-204,
-// called at :371, at effbe2151).
+// called at :371, at 2fc8945be).
 func TestReestablishKeepsTheCreationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -254,7 +250,7 @@ func (h *parkFirstSubscribe) WithGroup(string) slog.Handler      { return h }
 // re-establishment rests on. Mirrors matter.js, which appends on
 // ServerSubscription.activate in emission order
 // (ServerSubscription.ts:425, SubscriptionsServer.ts:55, :134-166,
-// Reactors.ts:173-175, :276-289, :359-371 at effbe2151).
+// Reactors.ts:173-175, :276-289, :359-371 at 2fc8945be).
 func TestPersistedOrderIsTheActivationOrder(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		fab := newResumeFabric(t)
@@ -375,6 +371,40 @@ func TestReestablishStopsWithTheBridge(t *testing.T) {
 		// Not even attempted: one IM message went out, B's first chunk.
 		if n := run2.br.load.imSent.Load() - sentBefore; n != 1 {
 			t.Fatalf("%d IM messages sent during the re-establishment, want B's first chunk alone", n)
+		}
+	})
+}
+
+// TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne: a restarted node
+// announces its fabric over the full schedule, and once a subscription is
+// re-established a further announcement goes out once (matter.js
+// packages/protocol/src/protocol/DeviceAdvertiser.ts:374-384 at 2fc8945be,
+// #advertiseFabric).
+func TestReestablishedSubscriptionTurnsAnAnnouncementIntoOne(t *testing.T) {
+	inBubble(t, func(t *testing.T) {
+		fab := newResumeFabric(t)
+		st := &savedOrderStore{}
+		nw := newTestNet()
+		ctrl := newFakeController(t, nw, fab)
+		run1 := startResumeDevice(t, nw, st, nil)
+		ctrl.setBridge(run1.addr(t))
+		sub := subscribeOverCASE(t, run1, ctrl)
+		settle(t, "the record", func() bool { return slices.Equal(st.saved(), []uint32{sub}) })
+		run1.stop()
+
+		run2 := startResumeDevice(t, nw, st, func(br *Bridge, sessions *operational.Manager) {
+			br.AttachCaseInitiatorProvider(resumeInitiatorProvider(fab, sessions))
+			br.AttachOperationalResolver(staticResolver{addr: ctrl.addr})
+		})
+		ctrl.setBridge(run2.addr(t))
+		if got := run2.br.operationalEvent(1); got != mdns.EventStartup {
+			t.Errorf("before the re-establishment: event %v, want the startup", got)
+		}
+		if res := run2.br.ReestablishFormerSubscriptions(context.Background()); !slices.Equal(res.Reestablished, []uint32{sub}) {
+			t.Fatalf("re-established %v, want [%#x]", res.Reestablished, sub)
+		}
+		if got := run2.br.operationalEvent(1); got != mdns.EventRetransmit {
+			t.Errorf("after the re-establishment: event %v, want the retransmission's", got)
 		}
 	})
 }

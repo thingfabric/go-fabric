@@ -108,7 +108,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 
 // TestSendWaitsForAckAndPiggybacksOwedAck: Send returns once the peer
 // acknowledged; the acknowledgement owed for a received message rides on
-// the next send (MessageExchange.ts:725-730 at effbe2151) and no standalone
+// the next send (MessageExchange.ts:725-730 at 2fc8945be) and no standalone
 // ack goes out.
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
@@ -708,7 +708,7 @@ func TestPeerLostHook(t *testing.T) {
 // TestCloseSessionSendsCloseSession: a secure session is closed with an
 // unacknowledged StatusReport (Success, CloseSession) on a fresh exchange
 // (ExchangeManager.ts:790-800, SecureChannelMessenger.ts:199-204 at
-// effbe2151), its exchanges end with ErrSessionClosed and it leaves the table.
+// 2fc8945be), its exchanges end with ErrSessionClosed and it leaves the table.
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -737,7 +737,7 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 
 // TestSessionIDAllocation: ids cycle from a cursor, skip ids in use, and
 // when all are taken the least recently used session is closed and its
-// id reused (SessionManager.ts:599-652).
+// id reused (SessionManager.ts:607-660).
 func TestSessionIDAllocation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

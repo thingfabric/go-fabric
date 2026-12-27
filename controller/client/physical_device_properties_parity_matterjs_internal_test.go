@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 // A port of matter.js packages/protocol/test/peer/PhysicalDevicePropertiesTest.ts
-// at effbe2151: the subscription interval bounds the controller derives from
+// at 2fc8945be: the subscription interval bounds the controller derives from
 // a peer's physical properties (PhysicalDeviceProperties.subscriptionIntervalBoundsFor;
 // the client's intervalBounds over a Properties value). The Go subject of
 // this protocol test lives in controller/client, so it is ported here. A
@@ -206,7 +206,7 @@ func TestPhysicalDevicePropertiesICDCeilingParity(t *testing.T) {
 			}
 		})
 	}
-	// PhysicalDevicePropertiesTest.ts:263-288 at effbe2151: an
+	// PhysicalDevicePropertiesTest.ts:263-288 at 2fc8945be: an
 	// IdleModeDuration shorter than the device ceiling leaves the device
 	// ceiling, with its jitter.
 	t.Run("uses the device ceiling for an ICD whose idleModeDuration is shorter", func(t *testing.T) {

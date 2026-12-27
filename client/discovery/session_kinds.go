@@ -21,7 +21,7 @@ import (
 
 // FindInstance finds one device and returns it — matter.js InstanceDiscovery
 // (packages/node/src/behavior/system/controller/discovery/InstanceDiscovery.ts:18-46
-// at effbe2151): the first device found is the result and stops the
+// at 2fc8945be): the first device found is the result and stops the
 // search (:25-32); once found, a later interruption is ignored (:37-39);
 // none found is [ErrDeviceNotDiscovered] (:41-45).
 func FindInstance(ctx context.Context, transports []Transport, opts SessionOptions) *Session[Candidate] {
@@ -103,10 +103,10 @@ func (k *continuousKind) onStop(*Session[[]Candidate]) {}
 
 // CrossDeviceStagger is the delay between the race's attempts on
 // different devices — matter.js CROSS_DEVICE_STAGGER_DELAY
-// (ParallelPaseDiscovery.ts:30 at effbe2151): the first starts at once,
+// (ParallelPaseDiscovery.ts:30 at 2fc8945be): the first starts at once,
 // each next one a slot after the one before while that one still runs.
 // matter.js counts the slot from every attempt found before, ended or not
-// (ParallelPaseDiscovery.ts:111-112 at effbe2151); here an attempt that has
+// (ParallelPaseDiscovery.ts:111-112 at 2fc8945be); here an attempt that has
 // ended holds no slot, and with none running the next starts at once. A
 // start waits at most raceStaggerCeiling, and at most maxRaceAttempts hold
 // a place at once.
@@ -126,7 +126,7 @@ const CrossDeviceStagger = time.Second
 // and the controller's inboundUnsecuredAckWaitLimit
 // (client/exchange/manager.go:1266). matter.js starts every candidate's
 // attempt after its stagger and bounds neither the attempts running nor
-// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at effbe2151).
+// the stagger (ParallelPaseDiscovery.ts:111-112, :119-125 at 2fc8945be).
 const maxRaceAttempts = 16
 
 // maxRaceWaiting is how many of a race's candidates wait, found and not
@@ -164,7 +164,7 @@ const raceStaggerCeiling = maxRaceAttempts * CrossDeviceStagger
 // The default timeouts of the two races: CommissioningDiscovery's 3
 // minutes, the spec's minimum commissioning window
 // (CommissioningDiscovery.ts:41-46), and PaseDiscovery's 60 seconds
-// (PaseDiscovery.ts:32-34).
+// (PaseDiscovery.ts:37-39).
 const (
 	DefaultCommissioningTimeout = 3 * time.Minute
 	DefaultPASETimeout          = 60 * time.Second
@@ -211,7 +211,7 @@ func AttemptAnswered(ctx context.Context) {
 // ends — beside the 16, at most 16 such ended attempts still run until
 // they return. matter.js has neither bound (docs/guides/limits.md). Otherwise it is
 // matter.js ParallelPaseDiscovery (ParallelPaseDiscovery.ts:46-240 at
-// effbe2151):
+// 2fc8945be):
 //
 //   - the race is decided on a win, an interruption before one, or the
 //     end of the search without one; from then no attempt starts and win
@@ -251,7 +251,7 @@ func CommissioningRace[W any](ctx context.Context, transports []Transport, opts 
 }
 
 // PASERace is the race of a PASE session alone — matter.js PaseDiscovery
-// (PaseDiscovery.ts:28-71): the timeout is [DefaultPASETimeout] unless
+// (PaseDiscovery.ts:33-76): the timeout is [DefaultPASETimeout] unless
 // opts sets one.
 func PASERace[W any](ctx context.Context, transports []Transport, opts SessionOptions, attempt Attempt[W]) *Session[W] {
 	if opts.Timeout == 0 {
@@ -551,7 +551,7 @@ func (k *raceKind[W]) ended(s *Session[W], a *raceAttempt) {
 }
 
 // run is one registered attempt (registerAttempt,
-// ParallelPaseDiscovery.ts:81-161 at effbe2151).
+// ParallelPaseDiscovery.ts:81-161 at 2fc8945be).
 func (k *raceKind[W]) run(s *Session[W], c Candidate, a *raceAttempt) {
 	select {
 	case <-a.release:
@@ -618,7 +618,7 @@ func (k *raceKind[W]) onStop(*Session[W]) {
 // got too far to stop. Without one it reports false, and the discovery is
 // interrupted.
 // Mirrors matter.js packages/node/src/behavior/system/controller/discovery/ParallelPaseDiscovery.ts:178-185
-// at effbe2151 (onCancel; the winner's AbortController kept at
+// at 2fc8945be (onCancel; the winner's AbortController kept at
 // ParallelPaseDiscovery.ts:102).
 //
 // Once the winner's attempt has returned, a cancel is taken without effect and

@@ -13,7 +13,7 @@ import (
 
 // Errors of the exchange layer. The classes follow matter.js
 // packages/protocol/src/peer/PeerCommunicationError.ts and
-// packages/protocol/src/protocol/errors.ts at effbe2151; a caller tests
+// packages/protocol/src/protocol/errors.ts at 2fc8945be; a caller tests
 // them with errors.Is.
 var (
 	// ErrTransient is the class of the failures a new attempt can get past:
@@ -28,14 +28,14 @@ var (
 
 	// ErrRetransmissionLimit is matter.js RetransmissionLimitReachedError
 	// (packages/protocol/src/protocol/errors.ts:17, deprecated there and thrown by no exchange at
-	// effbe2151). It is kept so the handshakes' "do not report an error to
+	// 2fc8945be). It is kept so the handshakes' "do not report an error to
 	// a peer we cannot reach" rule names the same three classes matter.js
 	// names (PaseClient.ts:101, CaseClient.ts:91).
 	ErrRetransmissionLimit = errors.New("exchange: retransmission limit reached")
 
 	// ErrFlow is a call the exchange's state forbids — a second send
 	// while the previous message is unacknowledged (MessageExchange.ts:715-719
-	// at effbe2151), a message that fails to acknowledge our pending one
+	// at 2fc8945be), a message that fails to acknowledge our pending one
 	// (:534-547) — matter.js MatterFlowError.
 	ErrFlow = errors.New("exchange: flow error")
 
@@ -57,7 +57,7 @@ var (
 	// ends every exchange on it. Not transient: the caller splits the
 	// message by [Session.MaxPayloadSize]. Mirrors matter.js
 	// MessageTooLargeError (packages/protocol/src/protocol/errors.ts:32-38
-	// at effbe2151), thrown by MessageChannel.ts:106-112.
+	// at 2fc8945be), thrown by MessageChannel.ts:106-112.
 	ErrMessageTooLarge = errors.New("exchange: message exceeds the TCP limit")
 
 	// ErrReceiveAborted ends an [Exchange.Next] whose
@@ -65,7 +65,7 @@ var (
 	ErrReceiveAborted = errors.New("exchange: receive aborted")
 
 	// ErrNoSessionID is returned when every session id is taken and no
-	// session can be closed to free one (SessionManager.ts:613-616).
+	// session can be closed to free one (SessionManager.ts:621-624).
 	ErrNoSessionID = errors.New("exchange: no session id available")
 )
 
@@ -88,7 +88,7 @@ func (e *UnexpectedMessageError) Is(target error) bool { return target == ErrUne
 // PeerUnresponsiveError is a reliable message the peer never acknowledged
 // within MaxTransmissions transmissions and the final wait — matter.js
 // PeerAckMissingError, a PeerUnresponsiveError
-// (PeerCommunicationError.ts:63-67 at effbe2151), raised by
+// (PeerCommunicationError.ts:63-67 at 2fc8945be), raised by
 // MessageExchange.ts:818.
 type PeerUnresponsiveError struct {
 	// Waited is how long the exchange waited for the acknowledgement.
@@ -127,7 +127,7 @@ func (e *PeerMessageMissingError) Is(target error) bool {
 // PeerInitiatedCloseError is the cause a session ends with when the peer
 // closed it with a CloseSession StatusReport — matter.js
 // PeerInitiatedCloseError (PeerCommunicationError.ts:81-85), raised by
-// NodeSession.handlePeerClose (NodeSession.ts:406-410). It is transient.
+// NodeSession.handlePeerClose (NodeSession.ts:413-417). It is transient.
 type PeerInitiatedCloseError struct{}
 
 func (*PeerInitiatedCloseError) Error() string { return "exchange: session ended by peer" }

@@ -166,7 +166,7 @@ func decodeRangeControl(b byte) rangeControl {
 // (src/protocols/bdx/BdxMessages.cpp:47-48, BdxMessages.cpp:53 at 043d5633), so nothing is
 // truncated (an Ahead-of-matter.js row: matter.js takes the wide form by type —
 // BdxInitMessagesSchema.ts:116 for the Init, BdxAcceptMessagesSchema.ts:112 for the
-// ReceiveAccept, at effbe2151 — and writes a number above 2³²−1 through
+// ReceiveAccept, at 2fc8945be — and writes a number above 2³²−1 through
 // DataView.setUint32, DataWriter.ts:33-35, which wraps it modulo 2³²). A MaxLength of 0
 // means an indefinite length, as in matter.js, and is not put on the wire.
 type Init struct {
@@ -278,7 +278,7 @@ func validateAccept(tc TransferControl, maxBlockSize uint16) error {
 	}
 	// Exactly one mode. Mirrors matter.js
 	// packages/protocol/src/bdx/schema/BdxAcceptMessagesSchema.ts:90-96 (at
-	// effbe2151).
+	// 2fc8945be).
 	modes := 0
 	for _, set := range []bool{tc.SenderDrive, tc.ReceiverDrive, tc.AsynchronousTransfer} {
 		if set {
@@ -506,7 +506,7 @@ func (r *reader) take(n int) []byte {
 	if n < 0 || r.off+n > len(r.b) {
 		// A truncated message is a BadMessageContent BDX error, so the
 		// transfer tells the peer why it ends. Mirrors matter.js
-		// packages/protocol/src/bdx/schema/BdxSchema.ts:17-25 (at effbe2151).
+		// packages/protocol/src/bdx/schema/BdxSchema.ts:17-25 (at 2fc8945be).
 		r.err = newError(StatusBadMessageContent, "Truncated BDX message: need %d bytes at offset %d of %d", n, r.off, len(r.b))
 		return nil
 	}

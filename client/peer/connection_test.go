@@ -116,10 +116,8 @@ func TestFallbackOnlyAndNotFirst(t *testing.T) {
 		connectAsync(q, ConnectOptions{ConnectionTimeout: -1})
 		h2.sigma1(t, addr1)
 		h2.expire(t, "fd00::1")
-		// The discovered address left: its attempt ends, the fallback waits for
-		// the stagger, then goes with the long backoff.
-		h2.clock.waitTimer(t, 45*time.Second)
-		h2.clock.Advance(45 * time.Second)
+		// The discovered address left, and its attempt with it: the fallback
+		// starts at once (BD-Matter-PeerAttemptFailAdvance), with the long backoff.
 		h2.sigma1(t, addr9)
 		h2.clock.waitTimer(t, 2*time.Minute)
 	})

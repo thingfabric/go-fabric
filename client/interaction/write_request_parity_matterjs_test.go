@@ -4,7 +4,7 @@
 package interaction_test
 
 // A port of matter.js packages/protocol/test/action/request/WriteTest.ts at
-// effbe2151: the WriteRequest a client formulates — paths, encoded values,
+// 2fc8945be: the WriteRequest a client formulates — paths, encoded values,
 // timed flag and timeout, data versions and their concrete-endpoint rule,
 // chunking defaults, the empty write, the revision.
 //
@@ -78,7 +78,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 	t.Parallel()
 	t.Run("carries omitFalseFlags to the request", func(t *testing.T) {
 		t.Parallel()
-		// WriteTest.ts:17-29 at effbe2151 (matter.js #5069): the option reaches the
+		// WriteTest.ts:17-29 at 2fc8945be (matter.js #5069): the option reaches the
 		// request; on the wire, its false TimedRequest is left out.
 		_, payload, _ := writeCaptured(t, writeOnOff, interaction.WriteOptions{OmitFalseFlags: true})
 		if tags := icmTopTags(t, payload); slices.Contains(tags, 1) {
@@ -120,7 +120,7 @@ func TestWriteRequestBuildBasic(t *testing.T) {
 
 // TestWriteRequestTimedFromModel: a write of an attribute with the timed
 // access quality is timed without the option — matter.js's
-// `result.timedRequest`, Write.ts:195. No attribute of the snapshot at the
+// `result.timedRequest`, Write.ts:202. No attribute of the snapshot at the
 // pin carries it, so the test names one; sequential, because it swaps the
 // package's lookup.
 func TestWriteRequestTimedFromModel(t *testing.T) {

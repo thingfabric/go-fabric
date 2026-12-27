@@ -37,7 +37,7 @@ const (
 
 	// MatterInteractionModelRevision is the IM revision the bridge
 	// advertises (Matter §10.2.2.2). Mirrors matter.js
-	// packages/model/src/common/Specification.ts:127 at effbe2151
+	// packages/model/src/common/Specification.ts:127 at 2fc8945be
 	// (INTERACTION_MODEL_REVISION; capped below 13 because revision 13's only delta,
 	// WildcardFilterConfigurationVersion, is provisional). The wire
 	// fixtures in im/testdata read the same constant from matter.js.
@@ -105,7 +105,7 @@ type SubscribeRequest struct {
 
 // MarshalTLV encodes r as a client sends it. Mirrors matter.js
 // packages/types/src/protocol/messages/TlvSubscribeRequest.ts:19-44 at
-// effbe2151: KeepSubscriptions (0), MinIntervalFloor (1) and
+// 2fc8945be: KeepSubscriptions (0), MinIntervalFloor (1) and
 // MaxIntervalCeiling (2) in seconds, the optional lists —
 // AttributeRequests (3), EventRequests (4), EventFilters (5) — only with
 // members, IsFabricFiltered (7), DataVersionFilters (8) only with members,
@@ -258,7 +258,7 @@ type SubscribeResponse struct {
 // SubscriptionId keeps the fixed 4-byte form Apple's MTRDevice needs
 // (by_design L5-Apple-Width). MaxInterval is encoded at the smallest
 // fitting width, as matter.js does (TlvSubscribeResponse.ts:18 at
-// effbe2151); chip reads it with TLVReader::Get(uint16_t&), which accepts
+// 2fc8945be); chip reads it with TLVReader::Get(uint16_t&), which accepts
 // any unsigned width that fits (src/app/MessageDef/SubscribeResponseMessage.cpp:87-90,
 // src/lib/core/TLVReader.cpp:219-229 at 043d5633), so an earlier note
 // here that a narrowed MaxInterval collapses chip-tool's liveness timer
@@ -268,7 +268,7 @@ func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder) {
 	enc.PutUint32(tlv.ContextTag(tagSubRespSubscriptionID), sr.SubscriptionID)
 	// MaxInterval at the smallest fitting width: matter.js
 	// packages/types/src/protocol/messages/TlvSubscribeResponse.ts:18 at
-	// effbe2151 (TlvUInt16, length from the value). Only SubscriptionId
+	// 2fc8945be (TlvUInt16, length from the value). Only SubscriptionId
 	// keeps the fixed 4-byte form (by_design L5-Apple-Width).
 	enc.PutUint(tlv.ContextTag(tagSubRespMaxInterval), uint64(sr.MaxInterval))
 	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))

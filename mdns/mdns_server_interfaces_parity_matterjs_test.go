@@ -4,7 +4,7 @@
 package mdns
 
 // The interface cases of the describe "Host name" of matter.js
-// packages/protocol/test/mdns/MdnsServerTest.ts at effbe2151
+// packages/protocol/test/mdns/MdnsServerTest.ts at 2fc8945be
 // (:3238-3942), ported by meaning on a three-interface fake wire: lo (1,
 // 127.0.0.1), eth0 (2, 10.0.0.2) and docker0 (3, 172.17.0.1), as the
 // describe's beforeEach has them (interfaces, MdnsServerTest.ts:3371-3375).
@@ -35,7 +35,7 @@ func newHostFixture(t *testing.T) (*Responder, *fakeWire, *fakeClock, Service) {
 	t.Helper()
 	r, w, clk := newWiredResponder(hostLinks)
 	svc := operationalFixture(port1)
-	if err := r.Publish(context.Background(), svc); err != nil {
+	if err := r.Publish(context.Background(), svc, EventStartup); err != nil {
 		t.Fatal(err)
 	}
 	r.ServiceConnected(svc.InstanceName, svc.ServiceType)

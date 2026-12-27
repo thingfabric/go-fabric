@@ -254,7 +254,7 @@ func TestBasicInformationRootReachableTrue(t *testing.T) {
 // which stands for no particular region (§11.1.5.7).
 //
 // Mirrors matter.js packages/model/src/standard/elements/
-// basic-information.element.ts:40-41 at effbe2151 (constraint "2",
+// basic-information.element.ts:40-41 at 2fc8945be (constraint "2",
 // default "XX").
 // The value "XX" is pinned by TestBasicInfo_DefaultLocation in
 // basic_information_test.go.
@@ -473,7 +473,7 @@ func TestParityMatterJS_BasicInfoServer_AsyncObserverMechanism_Unsupported(t *te
 // TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated: the root
 // serves SerialNumber only when the host stated it — matter.js's
 // BasicInformationServer defaults no serialNumber
-// (BasicInformationServer.ts:54-75, :89-91 at effbe2151), and an unset
+// (BasicInformationServer.ts:54-75, :89-91 at 2fc8945be), and an unset
 // optional attribute is not listed (ValidatedElements.ts:252, :270-278).
 // No value is derived from UniqueID.
 func TestParityMatterJS_BasicInfoServer_SerialNumberOnlyWhenStated(t *testing.T) {
@@ -549,7 +549,7 @@ func TestParityMatterJS_BasicInfoServer_UniqueIDStabilityAcrossReconstruction(t 
 // BasicInformationServer.ts:67 setDefault("productLabel",
 // state.productName), :68 setDefault("nodeLabel", state.productName) and
 // :70 setDefault("hardwareVersionString", state.hardwareVersion.toString())
-// at effbe2151.
+// at 2fc8945be.
 func TestParityMatterJS_BasicInfoServer_InitializeDefaults(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

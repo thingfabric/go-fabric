@@ -36,8 +36,8 @@ import (
 //   - A session that begins to close takes its subscriptions with it.
 //
 // matter.js needs none of it: one SessionManager keeps the sessions of both
-// roles (packages/protocol/src/session/SessionManager.ts:750-769 at
-// effbe2151).
+// roles (packages/protocol/src/session/SessionManager.ts:758-777 at
+// 2fc8945be).
 type clientSessions struct {
 	sessions *operational.Manager
 	subs     *subscription.Manager
@@ -174,7 +174,7 @@ func (c *clientSessions) flush(ctx context.Context, ids ...datatype.SessionID) {
 // flushAll is [clientSessions.flush] for every session of the stack: the
 // stack closes before the bridge does, whose own flush would find its
 // subscriptions gone. Mirrors matter.js
-// packages/protocol/src/session/SessionManager.ts:1189-1205 at effbe2151
+// packages/protocol/src/session/SessionManager.ts:1197-1213 at 2fc8945be
 // (closeAllSessions: closeSubscriptionsForShutdown on every session).
 func (c *clientSessions) flushAll(ctx context.Context) {
 	c.mu.Lock()
@@ -255,7 +255,7 @@ func (s foreignSession) MaxPayload() int { return s.s.MaxPayloadSize() }
 // Initiate implements [bridge.ForeignSession]. A report the peer leaves
 // unanswered does not lose the peer: matter.js
 // packages/node/src/node/server/InteractionServer.ts:96-97, :799-804 at
-// effbe2151 (SUBSCRIPTION_EXCHANGE_OPTIONS, suppressPeerLoss).
+// 2fc8945be (SUBSCRIPTION_EXCHANGE_OPTIONS, suppressPeerLoss).
 func (s foreignSession) Initiate() (bridge.ForeignExchange, error) {
 	x, err := s.mgr.Initiate(s.s, im.InteractionModelProtocolID, exchange.Options{SuppressPeerLoss: true})
 	if err != nil {
@@ -289,7 +289,7 @@ func (x foreignExchange) Send(ctx context.Context, opcode uint8, payload []byte,
 
 // Receive implements [bridge.ForeignExchange]. Without a timeout the wait
 // is the exchange's own, matter.js's for a message the peer owes
-// (packages/protocol/src/protocol/MessageExchange.ts:894-920 at effbe2151).
+// (packages/protocol/src/protocol/MessageExchange.ts:894-920 at 2fc8945be).
 func (x foreignExchange) Receive(ctx context.Context, timeout time.Duration, abort <-chan struct{}) (opcode uint8, payload []byte, err error) {
 	msg, err := x.x.Next(ctx, exchange.ReceiveOptions{Timeout: timeout, Abort: abort})
 	if err != nil {

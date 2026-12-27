@@ -14,7 +14,7 @@ import (
 // IA5String for domainComponent (16), a PrintableString for 129-143, in
 // arrival order among the Matter attributes — matter.js
 // packages/protocol/src/certificate/kinds/DistinguishedName.ts:489-583 and
-// packages/general/src/crypto/X520.ts:28-79 at effbe2151.
+// packages/general/src/crypto/X520.ts:28-79 at 2fc8945be.
 func TestBuildDNStandardAttributes(t *testing.T) {
 	dn := DistinguishedName{
 		{Tag: 132, Text: "US"}, {Tag: 7, Text: "Google"}, {Tag: 16, Text: "example"}, {Tag: DNRCACID, ID: 0xCACACACA00000001}, {Tag: 1, Text: "Matter Root"},

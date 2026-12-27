@@ -35,7 +35,7 @@ func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
 // server's scenes port end to end, through the dispatcher: mounting
 // ScenesManagement hands it the endpoint's server, so a MoveToLevel the
 // ExecuteIfOff gate refuses leaves the current scene valid (matter.js
-// LevelControlServer.ts:299-306 at effbe2151, the gate before
+// LevelControlServer.ts:299-306 at 2fc8945be, the gate before
 // #invalidateScenes), while a MoveToLevelWithOnOff ends it (:323); and a
 // scene's CurrentLevel outside MinLevel..MaxLevel is not recalled
 // (#applySceneValues, :873-881).

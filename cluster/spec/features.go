@@ -252,12 +252,12 @@ func (c *Cluster) responseOf(req *Command) *Command {
 //
 // Mirrors matter.js packages/node/src/behavior/state/validation/ValueValidator.ts:165-181
 // (createEnumValidator: a value is valid when it is a member's id or lies in
-// a range member's constraint) and conformance-compiler.ts:856-860 at effbe2151
+// a range member's constraint) and conformance-compiler.ts:856-860 at 2fc8945be
 // (addEnumMemberValidation: a member's id is looked up first, then the
 // range whose constraint holds the value, and that member's conformance
 // decides). A member whose conformance is "D" alone stays a value the
 // enum supports: matter.js compiles a bare Deprecated flag as optional
-// (conformance-compiler.ts:233-240 at effbe2151), so ACL privilege ProxyView
+// (conformance-compiler.ts:233-240 at 2fc8945be), so ACL privilege ProxyView
 // is written as connectedhomeip's TC_ACL_2_4.py step 16 expects.
 func EnumSupported(e *Enum, v uint64, ctx schema.FeatureContext) bool {
 	for vi := range e.Values {

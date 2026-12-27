@@ -83,7 +83,7 @@ import (
 // most one.
 
 // DeviceTypeClosurePanel is the ClosurePanel device type
-// (closure-panel-device.element.ts:13 at effbe2151, id 0x231), which
+// (closure-panel-device.element.ts:13 at 2fc8945be, id 0x231), which
 // mandates ClosureDimension.
 const DeviceTypeClosurePanel datatype.DeviceTypeID = 0x0231
 

@@ -32,7 +32,7 @@ const MaxConnectionsPerPeerIP = 3
 // at 043d5633, the pool of the server's and the controller's transport,
 // src/app/server/Server.h:100,
 // src/controller/CHIPDeviceControllerSystemState.h:74). matter.js caps per
-// peer address only (TcpTransport.ts:27-28, :81 at effbe2151). At the cap
+// peer address only (TcpTransport.ts:27-28, :81 at 2fc8945be). At the cap
 // a new connection takes the place of the one that has been idle longest
 // — no message received or sent for the longest time, measured from its
 // accept when it carried none — among those that carried no traffic
@@ -118,7 +118,7 @@ type Config struct {
 	PreferIPv4 bool
 	// MaxPayloadSize is the largest message a connection sends or
 	// receives, the length prefix not counted (MAX_TCP_MESSAGE_SIZE,
-	// TcpChannel.ts:37-41 at effbe2151). Zero means [DefaultMaxPayloadSize].
+	// TcpChannel.ts:37-41 at 2fc8945be). Zero means [DefaultMaxPayloadSize].
 	MaxPayloadSize int
 	// Logger receives the listener's log lines. nil means slog.Default.
 	Logger *slog.Logger

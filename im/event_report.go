@@ -82,7 +82,7 @@ type ConcreteEventPath struct {
 	// urgent path covers waits for the subscription's next report. The
 	// event's priority plays no part (matter.js
 	// packages/node/src/node/server/ServerSubscription.ts:404-412 at
-	// effbe2151).
+	// 2fc8945be).
 	IsUrgent bool
 }
 
@@ -135,7 +135,7 @@ func (p ConcreteEventPath) MarshalTLV(enc *tlv.Encoder, tag tlv.Tag) {
 // EventReports array of a ReportDataMessage.
 //
 // Mirrors matter.js packages/protocol/src/action/server/EventReadResponse.ts:397,
-// :412 at effbe2151 (#asStatus, #asValue) — the two
+// :412 at 2fc8945be (#asStatus, #asValue) — the two
 // constructors that produce the ReadResult.EventValue / EventStatus shapes
 // that the IM layer eventually encodes into EventDataIB / EventStatusIB.
 type EventReport struct {
@@ -147,7 +147,7 @@ type EventReport struct {
 	Status    StatusIB
 	IsStatus  bool
 
-	// Fabric is the fabric the event belongs to, while HasFabric
+	// Fabric is the fabric the event states, while HasFabric
 	// ([EventRecord].Fabric). It decides who is told and is not encoded; a
 	// received report leaves it unset, its payload names the fabric.
 	Fabric    datatype.FabricIndex
@@ -274,14 +274,14 @@ func (rep EventReport) marshal(enc *tlv.Encoder, valueWriter EventDataWriter) {
 		// IsUrgent is a SubscribeRequest path qualifier; it must not appear in
 		// an EventDataIB path. Mirrors matter.js
 		// packages/protocol/src/interaction/AttributeDataEncoder.ts:137 at
-		// effbe2151 (#3988, Matter §8.9.3.4), which deletes isUrgent before
+		// 2fc8945be (#3988, Matter §8.9.3.4), which deletes isUrgent before
 		// encoding the data path.
 		dataPath := rep.Path
 		dataPath.IsUrgent = false
 		dataPath.MarshalTLV(enc, tlv.ContextTag(tagEventDataPath))
 		// EventNumber and EpochTimestamp at the smallest fitting width.
 		// Mirrors matter.js packages/types/src/protocol/types/TlvEventData.ts:20,22
-		// at effbe2151 (TlvEventNumber / TlvPosixMs, both TlvUInt64, whose
+		// at 2fc8945be (TlvEventNumber / TlvPosixMs, both TlvUInt64, whose
 		// length follows the value — TlvNumber.ts:295-299); chip reads the
 		// two through TLVReader::Get(uint64_t&), which takes any unsigned
 		// width (src/app/MessageDef/EventDataIB.cpp:169-177,

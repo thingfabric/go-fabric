@@ -6,7 +6,7 @@
 //
 // matter.js does not ship a dedicated unit-test file for
 // BridgedDeviceBasicInformationServer in packages/node/test/behaviors/
-// at effbe2151. The parity invariants below are
+// at 2fc8945be. The parity invariants below are
 // derived directly from:
 //   - packages/model/src/standard/elements/bridged-device-basic-information.element.ts
 //   - packages/node/src/behaviors/bridged-device-basic-information/

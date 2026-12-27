@@ -91,7 +91,7 @@ func TestAuthorizedEventReports_NonAdministerDenied(t *testing.T) {
 // the ACL gate — an empty ACL grants it nothing — while the fabric-sensitive
 // record stays with its fabric: before AddNOC (fabricIndex==0) the record of
 // fabric 1 is not disclosed, once AddNOC adopted the session onto fabric 1
-// it is (matter.js EventReadResponse.ts:79, :344-352 at effbe2151).
+// it is (matter.js EventReadResponse.ts:79, :344-352 at 2fc8945be).
 func TestAuthorizedEventReports_PASEBypass(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {

@@ -24,7 +24,7 @@ import (
 
 // Peer-loss causes of the registry — matter.js PeerLeftError and
 // PeerShutdownError (protocol/src/peer/PeerCommunicationError.ts:90-94,
-// :72-76 at effbe2151), which client/peer and client/exchange do
+// :72-76 at 2fc8945be), which client/peer and client/exchange do
 // not declare. The cause an operational certificate update force-closes
 // the peer's sessions with, matter.js FabricChangedError, is
 // commissioner.ErrFabricChanged: the commissioner runs the update and
@@ -39,7 +39,7 @@ var (
 	ErrPeerShutdown error = peerShutdownError{}
 	// ErrFabricRemoved: this node is no longer a member of the session's
 	// fabric — matter.js FabricRemovedError
-	// (protocol/src/peer/PeerCommunicationError.ts:96-103 at effbe2151), the
+	// (protocol/src/peer/PeerCommunicationError.ts:96-103 at 2fc8945be), the
 	// cause Fabric.delete force-closes the fabric's sessions with
 	// (protocol/src/fabric/Fabric.ts:493-497). A host that drops its fabric
 	// closes the peers' sessions with it (peer.Peer.Disconnect); a
@@ -72,7 +72,7 @@ type AutoSubscribe uint8
 const (
 	// AutoSubscribeDefault leaves the choice to this package: the node
 	// subscribes — "unless disabled explicitly"
-	// (CommissioningClient.ts:358-359 at effbe2151).
+	// (CommissioningClient.ts:358-359 at 2fc8945be).
 	AutoSubscribeDefault AutoSubscribe = iota
 	// AutoSubscribeOn subscribes the node whatever the default is.
 	AutoSubscribeOn
@@ -91,7 +91,7 @@ type CommissionOptions struct {
 	// nil is the node's record; CASEConnectionTiming nil is the tighter
 	// timing matter.js applies after a commissioning
 	// (defaultCaseConnectionTiming, CommissioningClient.ts:891-904 at
-	// effbe2151).
+	// 2fc8945be).
 	commissioner.Options
 	// AutoSubscribe is whether the node keeps the default subscription
 	// from its start on.
@@ -123,9 +123,9 @@ type CommissionOptions struct {
 	// cut-off), and unlike a ctx deadline it does not cut the node's start
 	// that follows, which runs under ctx alone. matter.js calls
 	// node.start() without the abort signal (CommissioningClient.ts:375 at
-	// effbe2151). Zero (or less) sets none, as matter.js's commissionNode
+	// 2fc8945be). Zero (or less) sets none, as matter.js's commissionNode
 	// sets no overall deadline
-	// (CommissioningController.ts:465-511 at effbe2151). It is the bound of
+	// (CommissioningController.ts:465-511 at 2fc8945be). It is the bound of
 	// controller.PairOptions.CommissionTimeout, one implementation
 	// (go-fabric#675).
 	CommissionTimeout time.Duration
@@ -141,7 +141,7 @@ var defaultCASEConnectionTiming = Timing{
 }
 
 // Commission commissions the node — ClientNode.commission
-// (node/ClientNode.ts:186-190 at effbe2151) over CommissioningClient.commission
+// (node/ClientNode.ts:186-190 at 2fc8945be) over CommissioningClient.commission
 // (CommissioningClient.ts:218-378), as the node's fabric operation: a node
 // with a peer address is [ErrAlreadyCommissioned] (:221-223); the fabric
 // is the option's, else the first (:245-266), one of ours (:262-266); a
@@ -160,7 +160,7 @@ var defaultCASEConnectionTiming = Timing{
 // the start's error. It is never skipped: every commission that succeeds
 // starts the node, and one that fails earlier reports nothing after its
 // failed step, as matter.js reports nothing after a failure
-// (ControllerCommissioningFlow.ts:468-493 at effbe2151).
+// (ControllerCommissioningFlow.ts:468-493 at 2fc8945be).
 func (r *Registry) Commission(ctx context.Context, n *Node, o CommissionOptions) error {
 	return r.runFabricOperation(ctx, n, opCommission, func(ctx context.Context, h *held) error { return r.commission(ctx, h, o) })
 }
@@ -182,7 +182,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	}
 	// A node found over BLE is located by its commissioning channel. In
 	// matter.js its addresses hold the peripheral as a NetworkAddress of
-	// type "ble" (CommissioningClient.ts:1020-1053 at effbe2151), which passes
+	// type "ble" (CommissioningClient.ts:1020-1053 at 2fc8945be), which passes
 	// the check above (:268-271); a Record's NetworkAddress is IP only, so the
 	// channel stands for it.
 	if len(opts.Addresses) == 0 && opts.Channel == nil {
@@ -199,7 +199,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// commit cut-off the flow no longer hears it, and the node's start
 	// below runs under ctx, as matter.js starts the node without the
 	// commissioning's abort signal (CommissioningClient.ts:308, :375 at
-	// effbe2151).
+	// 2fc8945be).
 	bctx, cancel, ended := commissionbound.Context(ctx, r.clock, o.CommissionTimeout, "CommissionOptions.CommissionTimeout")
 	res, err := r.cfg.Commissioner.Commission(bctx, opts)
 	cancel()
@@ -214,7 +214,7 @@ func (r *Registry) commission(ctx context.Context, h *held, o CommissionOptions)
 	// that can still be reached and decommissioned. Mirrors matter.js
 	// CommissioningClient.commission, which sets peerAddress and
 	// commissionedAt (packages/node/src/behavior/system/commissioning/
-	// CommissioningClient.ts:338-340 at effbe2151) before PeerSet.for
+	// CommissioningClient.ts:338-340 at 2fc8945be) before PeerSet.for
 	// (:344). A save that fails does not stop the flow: the device is ours,
 	// the node is bound and started, and [ErrNotPersisted] is returned at
 	// the end so the caller knows a restart would lose the node.
@@ -277,9 +277,9 @@ func (r *Registry) commissionedGone(ctx context.Context, h *held, addr PeerAddre
 
 // Decommission removes the node from its fabric and deletes it — matter.js
 // ClientNode.decommission (packages/node/src/node/ClientNode.ts:200-210 at
-// effbe2151) as the node's fabric operation: a commissioned node is
+// 2fc8945be) as the node's fabric operation: a commissioned node is
 // decommissioned first (CommissioningClient.decommission,
-// CommissioningClient.ts:388-492 at effbe2151), then the node is deleted
+// CommissioningClient.ts:388-492 at 2fc8945be), then the node is deleted
 // (ClientNode.ts:208). A removal the peer refused, or one that was not
 // confirmed, returns its error and keeps the node. A node that failed to load
 // is refused with its load error and nothing is erased (ClientNode.ts:175-178,
@@ -382,7 +382,7 @@ func (e *NodeGoneError) Is(target error) bool { return target == ErrClosed }
 // CertificateUpdateOptions configure [Registry.UpdateOperationalCertificate]
 // — matter.js CommissioningClient.OperationalCertificateUpdateOptions
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:931-941
-// at effbe2151); the abort is the call's context.
+// at 2fc8945be); the abort is the call's context.
 type CertificateUpdateOptions struct {
 	// Failsafe arms the node's fail-safe for the update, which takes in the
 	// reconnect under the new certificate; 0 is
@@ -399,7 +399,7 @@ type CertificateUpdateOptions struct {
 // documents the steps, the failures and what ctx ends. Mirrors matter.js
 // CommissioningClient.updateOperationalCertificate
 // (packages/node/src/behavior/system/commissioning/CommissioningClient.ts:519-571
-// at effbe2151), reached through Peers.runOperationalCertificateUpdate
+// at 2fc8945be), reached through Peers.runOperationalCertificateUpdate
 // (packages/node/src/node/client/Peers.ts:630-632).
 //
 // A node without a peer address is [ErrNotCommissioned]. The fabric index the
@@ -439,7 +439,7 @@ func (r *Registry) UpdateOperationalCertificate(ctx context.Context, n *Node, o 
 // storeReportedFabricIndex makes fabricIndex the node's FabricIndexOnPeer,
 // with a warning when another one was stored; a save failure is returned
 // as [ErrNotPersisted]. Mirrors matter.js CommissioningClient
-// .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at effbe2151).
+// .#storeReportedFabricIndex (CommissioningClient.ts:557-571 at 2fc8945be).
 func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabricIndex datatype.FabricIndex) error {
 	var known datatype.FabricIndex
 	perr := n.updateRecord(ctx, func(rec *Record) {
@@ -454,7 +454,7 @@ func (r *Registry) storeReportedFabricIndex(ctx context.Context, n *Node, fabric
 }
 
 // decommission is CommissioningClient.decommission
-// (CommissioningClient.ts:388-492 at effbe2151): without an OperationalCredentials
+// (CommissioningClient.ts:388-492 at 2fc8945be): without an OperationalCredentials
 // cluster in the image, or without our fabric index on the peer, the
 // CurrentFabricIndex is read with the cache's fabric filter (:397-417); the
 // leave latch is armed before RemoveFabric goes out
@@ -476,7 +476,7 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 	current := currentFabricIndex(oc)
 	if oc == nil || (rec.FabricIndexOnPeer == 0 && current == 0) {
 		// The read has the cache's fabric filter (CommissioningClient.ts:406-409
-		// at effbe2151).
+		// at 2fc8945be).
 		n.mu.RLock()
 		noFilter := !n.s.cacheFabricFiltered()
 		n.mu.RUnlock()
@@ -570,7 +570,7 @@ func (r *Registry) decommission(ctx context.Context, h *held) (former *PeerAddre
 // removalConfirmedBy reports whether an error of RemoveFabric means the
 // command was delivered: matter.js causedBy(PeerMessageMissingError,
 // PeerLeftError, FabricRemovedError, PeerInitiatedCloseError)
-// (CommissioningClient.ts:452-455 at effbe2151). PeerMessageMissingError and
+// (CommissioningClient.ts:452-455 at 2fc8945be). PeerMessageMissingError and
 // PeerInitiatedCloseError are client/exchange's
 // [*exchange.PeerMessageMissingError] and [*exchange.PeerInitiatedCloseError];
 // PeerLeftError is [ErrPeerLeft]; FabricRemovedError is [ErrFabricRemoved].

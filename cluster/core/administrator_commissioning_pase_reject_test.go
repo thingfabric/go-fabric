@@ -20,7 +20,7 @@ import (
 // fabric, FabricIndex == 0) with PAKEParameterError: a PASE peer that
 // could open a window would be able to invite a further commissioner onto
 // a bridge it has not itself joined. Mirrors matter.js
-// AdministratorCommissioningServer.ts:167-180 at effbe2151 (#adminFabric:
+// AdministratorCommissioningServer.ts:167-180 at 2fc8945be (#adminFabric:
 // the specification names no status, chip answers PAKEParameterError) and
 // chip AdministratorCommissioningLogic.cpp:48, :52 (no fabric for the
 // accessing fabric index: PAKEParameterError).

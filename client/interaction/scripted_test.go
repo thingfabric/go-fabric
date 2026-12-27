@@ -363,7 +363,7 @@ func TestReadTwoChunks(t *testing.T) {
 		if !ok || len(list.Children) != 2 || list.Children[1].El.Uint != 2 {
 			t.Fatalf("PartsList %+v", list)
 		}
-		if v, ok := r.r.Value(0, 0x0028, 0x0002); !ok || v.El.Uint != 0xFFF1 || r.r.Attributes[0].DataVersion != 7 {
+		if v, ok := r.r.Value(0, 0x0028, 0x0002); !ok || v.El.Uint != 0xFFF1 || *r.r.Attributes[0].DataVersion != 7 {
 			t.Fatalf("VendorID %+v", v)
 		}
 		if _, ok := r.r.Value(1, 0x0028, 0x0002); ok {
@@ -518,7 +518,7 @@ func TestInvokeResponseArrived(t *testing.T) {
 // so the caller can tell; the entry is neither compared nor discarded.
 // connectedhomeip hands the response's path to the caller
 // (src/app/CommandSender.cpp:526-530 at 043d5633), and matter.js copies it
-// into its result (ClientInteraction.ts:596-600 at effbe2151).
+// into its result (ClientInteraction.ts:596-600 at 2fc8945be).
 func TestInvokeResultCarriesTheResponsePath(t *testing.T) {
 	t.Parallel()
 	for name, entry := range map[string]im.InvokeResponseEntry{

@@ -65,8 +65,8 @@ type Spec struct {
 	// Initial, device.New): an attribute it sets is served with that
 	// value, 0 and the empty string included. VendorName, VendorID, ProductName, ProductID, ProductLabel
 	// and SerialNumber are served only when stated — the module derives
-	// none of them — and NodeLabel only when stated here or as FriendlyName or a host name
-	// (F-db021da0-28). Reachable and ConfigurationVersion stay the assembler's.
+	// none of them — and NodeLabel only when stated here or as FriendlyName or a host name.
+	// Reachable and ConfigurationVersion stay the assembler's.
 	//
 	// UniqueId is the device's own identifier where it has one, such as a
 	// Matter device's behind the bridge: 1 to 32 bytes, and no other
@@ -115,7 +115,9 @@ type Spec struct {
 	// ([Endpoint.DeviceTypes]); nil lists none.
 	DeviceTypes []datatype.DeviceTypeID
 	// Tags are the semantic tags the endpoint's Descriptor serves in
-	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off.
+	// TagList ([Endpoint.Tags]); nil leaves the TagList feature off. A
+	// manufacturer's tag without a Label refuses the assembly (cluster/core
+	// CheckTagList).
 	Tags []descdef.Semtag
 	// ClientClusters are the client clusters the endpoint declares: the
 	// Descriptor's ClientList, as matter.js MutableEndpoint.ts:53-61
@@ -150,7 +152,7 @@ type Spec struct {
 	// closes an endpoint and adds another under the same id: every one of
 	// its clusters starts at a new random DataVersion (matter.js
 	// packages/node/src/behavior/state/managed/Datasource.ts:763 at
-	// effbe2151) and the bridge reports every readable attribute but the
+	// 2fc8945be) and the bridge reports every readable attribute but the
 	// changes-omitted ones to the running subscriptions
 	// (packages/node/src/node/integration/
 	// ProtocolService.ts:290-296). What a controller wrote under the key
@@ -165,7 +167,7 @@ type Spec struct {
 	// IdentifyType is the IdentifyType the endpoint's Identify server
 	// serves: how the device identifies itself when a controller asks it
 	// to (the typed declaration's Initial, device.New). The zero value is
-	// None, matter.js's default (IdentifyServer.ts:36-39 at effbe2151); a
+	// None, matter.js's default (IdentifyServer.ts:36-39 at 2fc8945be); a
 	// value outside IdentifyTypeEnum refuses the assembly. The type is the
 	// host's knowledge, never the module's. An assembly that states
 	// another type for the key is served, once committed, by a new

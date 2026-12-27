@@ -17,7 +17,7 @@ import (
 )
 
 // Cases of matter.js packages/general/test/net/dns-sd/DnssdNamesTest.ts at
-// effbe2151, ported by meaning against Names (the cache), its ingress
+// 2fc8945be, ported by meaning against Names (the cache), its ingress
 // filters and its Solicitor, on the fake connection and the fake clock of
 // helpers_test.go. Each test names the it case it ports.
 //

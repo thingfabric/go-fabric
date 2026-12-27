@@ -91,7 +91,7 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 		t.Parallel()
 		// by_design BD-Matter-DoorLock-RefusedModifyKeepsExpiryTimer:
 		// matter.js stops the timer before it refuses
-		// (DoorLockServer.ts:312-326 at effbe2151); here the refused
+		// (DoorLockServer.ts:312-326 at 2fc8945be); here the refused
 		// command changes nothing, so the user is disabled at the deadline.
 		f := setUpScheduledLock(t, expiringUserTimeout(1), scheduledUser(lockdef.UserTypeExpiringUser, nil))
 		if err := f.unlockScheduled(); err != nil {
@@ -140,7 +140,7 @@ func TestLocalStoreRefusesUndefinedEnumValues(t *testing.T) {
 // member whose conformance the lock's features do not meet:
 // CONSTRAINT_ERROR wrapping ErrEnumValueConformance, the counterpart of
 // matter.js's EnumValueConformanceError (disallowEnumValue,
-// conformance-compiler.ts:734-746 at effbe2151).
+// conformance-compiler.ts:734-746 at 2fc8945be).
 func wantDisallowedEnum(t *testing.T, err error, member string) {
 	t.Helper()
 	want := "rules out " + member + ":"
@@ -156,7 +156,7 @@ func wantDisallowedEnum(t *testing.T, err error, member string) {
 // A defined value whose member conformance the lock's features do not
 // meet is refused at the store as well, following matter.js's store
 // validation (addEnumMemberValidation, conformance-compiler.ts:762-862 at
-// effbe2151; derived, not run); the request gate does the same for a peer.
+// 2fc8945be; derived, not run); the request gate does the same for a peer.
 func TestLocalStoreRefusesFeatureDisallowedEnumValues(t *testing.T) {
 	t.Parallel()
 	noCOTA := func(c *lock.Config) { c.Features &^= lockdef.FeatureCredentialOverTheAirAccess }

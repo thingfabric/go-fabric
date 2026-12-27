@@ -53,11 +53,11 @@ const (
 	groupcastFeatureSender   uint32 = 1 << 1
 	groupcastFeaturePerGroup uint32 = 1 << 2
 
-	// MaxMembershipCount / MaxMcastAddrCount: matter.js GroupcastServer
-	// State (44 = 2 × GroupKeyManagement maxGroupsPerFabric, so the
-	// per-fabric quota floor(44/2) equals that cap).
-	groupcastMaxMembershipCount uint16 = 44
-	groupcastMaxMcastAddrCount  uint16 = 44
+	// groupcastMinMembershipCount and groupcastMostMembershipCount bound
+	// MaxMembershipCount: the model's "min 10" (groupcast.element.ts:38-41 at
+	// 2fc8945be) and the largest even value of its type.
+	groupcastMinMembershipCount  = 10
+	groupcastMostMembershipCount = 0xFFFE
 
 	// groupcastMaxGroupID is the highest group id JoinGroup accepts.
 	groupcastMaxGroupID datatype.GroupID = 0xFFF7
@@ -66,7 +66,7 @@ const (
 	// groupcastLeaveMaxEndpoints is LeaveGroup.Endpoints' "1 to 20".
 	groupcastLeaveMaxEndpoints = 20
 	// groupcastJoinMaxEndpoints is JoinGroup.Endpoints' "desc" constraint
-	// (groupcast.element.ts:66 at effbe2151), which matter.js does not model:
+	// (groupcast.element.ts:66 at 2fc8945be), which matter.js does not model:
 	// at most 20 for a Listener (Core §11.27.7.1), as TC-GC-2.2 step 12 expects
 	// of one with Sender too (BD-Spec-Groupcast-JoinEndpointLimit).
 	// chip holds the list to kMaxCommandEndpoints, 20, on a server with
@@ -80,7 +80,7 @@ const (
 	groupcastTestingEnableSender   uint8 = 2
 
 	// DurationSeconds: "10 to 1200", default 60 (matter.js
-	// DEFAULT_TESTING_DURATION_SECONDS, GroupcastServer.ts:83 at effbe2151).
+	// DEFAULT_TESTING_DURATION_SECONDS, GroupcastServer.ts:83 at 2fc8945be).
 	groupcastTestingDefaultSeconds uint16 = 60
 	groupcastTestingMinSeconds     uint16 = 10
 	groupcastTestingMaxSeconds     uint16 = 1200
@@ -154,7 +154,8 @@ type GroupcastConfig struct {
 	// is [clock.System].
 	Clock clock.Clock
 	// MaxMcastAddrCount is the MaxMcastAddrCount attribute, the most
-	// multicast addresses the memberships may use; 0 is 44. A node
+	// multicast addresses the memberships may use; 0 is
+	// MaxMembershipCount, 44 by default. A node
 	// overrides it as matter.js overrides GroupcastServer State
 	// maxMcastAddrCount (GroupcastServer.ts:960, "Implementation-defined
 	// … min 1 per spec"; GroupcastServerTest.ts:1628-1632 sets 4).
@@ -164,7 +165,7 @@ type GroupcastConfig struct {
 // Groupcast is the Groupcast cluster server of the root endpoint, the
 // counterpart of matter.js packages/node/src/behaviors/groupcast/
 // GroupcastServer.ts as ServerNode.RootEndpoint installs it — with the
-// Listener, Sender and PerGroup features (GroupcastServer.ts:123-125 at effbe2151): the
+// Listener, Sender and PerGroup features (GroupcastServer.ts:123-125 at 2fc8945be): the
 // node receives group messages for its member endpoints and keeps
 // sender-only memberships for the groups it sends to
 // ([groups.Manager.Sender]).
@@ -178,7 +179,9 @@ type Groupcast struct {
 	gkm    *GroupKeyManagement
 	acl    *AccessControl
 	timer  func(d time.Duration, fire func()) (stop func())
-	// maxMcastAddr is MaxMcastAddrCount.
+	// maxMembers is MaxMembershipCount ([groupcastMaxMembership]),
+	// maxMcastAddr MaxMcastAddrCount.
+	maxMembers   uint16
 	maxMcastAddr uint16
 
 	// cmdMu serialises the commands: each one reads Membership, checks it
@@ -230,10 +233,10 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 	}
 	g := &Groupcast{
 		groups: cfg.Groups, gkm: cfg.GroupKeyManagement, acl: cfg.AccessControl, timer: cfg.TestingTimer,
-		maxMcastAddr: cfg.MaxMcastAddrCount,
+		maxMembers: groupcastMaxMembership(cfg.Groups.MaxGroupsPerFabric()), maxMcastAddr: cfg.MaxMcastAddrCount,
 	}
 	if g.maxMcastAddr == 0 {
-		g.maxMcastAddr = groupcastMaxMcastAddrCount
+		g.maxMcastAddr = g.maxMembers
 	}
 	if g.timer == nil {
 		clk := clock.Or(cfg.Clock)
@@ -307,7 +310,7 @@ func (g *Groupcast) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // featureMap is Listener | Sender | PerGroup — matter.js
 // GroupcastBehavior.with("Listener", "Sender", "PerGroup")
-// (GroupcastServer.ts:123-125 at effbe2151).
+// (GroupcastServer.ts:123-125 at 2fc8945be).
 func (*Groupcast) featureMap() uint32 {
 	return groupcastFeatureListener | groupcastFeatureSender | groupcastFeaturePerGroup
 }
@@ -364,7 +367,7 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 		}
 		return out, true
 	case groupcastAttrMaxMembershipCount:
-		return groupcastMaxMembershipCount, true
+		return g.maxMembers, true
 	case groupcastAttrMaxMcastAddrCount:
 		return g.maxMcastAddr, true
 	case groupcastAttrUsedMcastAddrCount:
@@ -537,7 +540,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 		return fmt.Errorf("core: Groupcast.JoinGroup: %w", err)
 	}
 	existing, isMember := memberOf(ms, fabric, req.GroupID)
-	if err := checkJoinCapacity(ms, fabric, req.GroupID, isMember, policy, g.maxMcastAddr); err != nil {
+	if err := g.checkJoinCapacity(ms, fabric, req.GroupID, isMember, policy); err != nil {
 		return err
 	}
 
@@ -547,7 +550,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 
 	// The group table must take a new group — when the join leaves it an
 	// endpoint: an empty target writes nothing there (sender-only,
-	// GroupcastServer.ts:313-328 at effbe2151) — and GroupKeyMap the binding; both
+	// GroupcastServer.ts:313-328 at 2fc8945be) — and GroupKeyMap the binding; both
 	// refusals are known before anything changes.
 	table, err := g.groups.GroupTable(ctx, fabric)
 	if err != nil {
@@ -556,7 +559,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	// The entry's name carries over; a new group has none (nil), which
 	// leaves GroupName out of its GroupTable entry. Mirrors matter.js
 	// packages/node/src/behaviors/groupcast/GroupcastServer.ts:317, :326 at
-	// effbe2151 (existing?.groupName into addEndpointForGroup).
+	// 2fc8945be (existing?.groupName into addEndpointForGroup).
 	var name *string
 	inTable := false
 	for _, e := range table {
@@ -577,7 +580,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 	// sync of the fabric's groups installs the policies before the
 	// endpoints
 	// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:153-155,
-	// :173-183 at effbe2151); the auxiliary-ACL flag follows with the
+	// :173-183 at 2fc8945be); the auxiliary-ACL flag follows with the
 	// properties at the end (GroupcastServer.ts:332-335).
 	if err := g.groups.UpdateGroupProperties(ctx, fabric, req.GroupID, func(p *groups.GroupProperties) { p.McastAddrPolicy = policy }); err != nil {
 		return g.groupStateErr("JoinGroup", err)
@@ -606,7 +609,7 @@ func (g *Groupcast) joinGroup(ctx context.Context, fabric datatype.FabricIndex, 
 // which matter.js does not check (BD-Spec-Groupcast-JoinEndpointLimit), stands
 // before their ids. An empty endpoint
 // list is legal: with the Sender feature it joins the group sender-only
-// (GroupcastServer.ts:265-268 at effbe2151 refuses it only without Sender).
+// (GroupcastServer.ts:265-268 at 2fc8945be refuses it only without Sender).
 func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) error {
 	if req.GroupID < 1 || req.KeySetID < 1 || (req.Key != nil && len(req.Key) != groupcastKeyLength) {
 		return groupcastErr(contract.StatusConstraintError, "JoinGroup: GroupId and KeySetId must be at least 1, Key 16 bytes")
@@ -635,7 +638,7 @@ func (g *Groupcast) validateJoin(ctx context.Context, req joinGroupRequest) erro
 
 // joinTarget is the endpoint set a JoinGroup leaves the group with: the
 // request's endpoints with ReplaceEndpoints, else the current ones merged
-// with them. Mirrors GroupcastServer.ts:318 at effbe2151.
+// with them. Mirrors GroupcastServer.ts:318 at 2fc8945be.
 func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datatype.EndpointNumber {
 	if req.ReplaceEndpoints != nil && *req.ReplaceEndpoints {
 		return req.Endpoints
@@ -649,10 +652,19 @@ func joinTarget(req joinGroupRequest, current []datatype.EndpointNumber) []datat
 	return target
 }
 
+// groupcastMaxMembership is MaxMembershipCount for a node whose fabrics may hold
+// maxGroups groups each: twice that, so that half of it, the quota of one fabric,
+// is the group limit. 44 for the default 22, as the constant matter.js states
+// with that reason (packages/node/src/behaviors/groupcast/GroupcastServer.ts:953-958
+// at 2fc8945be, maxMembershipCount).
+func groupcastMaxMembership(maxGroups int) uint16 {
+	return uint16(min(max(2*maxGroups, groupcastMinMembershipCount), groupcastMostMembershipCount)) //nolint:gosec // bounded to an uint16
+}
+
 // checkJoinCapacity applies the membership limits — per fabric
 // floor(MaxMembershipCount/2), in total MaxMembershipCount, for a new group
 // only — and MaxMcastAddrCount for the address the join would use.
-func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum, maxMcastAddr uint16) error {
+func (g *Groupcast) checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIndex, groupID datatype.GroupID, isMember bool, policy groupcastdef.MulticastAddrPolicyEnum) error {
 	if !isMember {
 		perFabric := 0
 		for _, m := range ms {
@@ -660,10 +672,10 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 				perFabric++
 			}
 		}
-		if perFabric >= int(groupcastMaxMembershipCount/2) {
+		if perFabric >= int(g.maxMembers/2) {
 			return groupcastErr(contract.StatusResourceExhausted, "Per-fabric membership limit reached")
 		}
-		if len(ms) >= int(groupcastMaxMembershipCount) {
+		if len(ms) >= int(g.maxMembers) {
 			return groupcastErr(contract.StatusResourceExhausted, "Total membership limit reached")
 		}
 	}
@@ -671,7 +683,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 		return m.FabricIndex == fabric && m.GroupID == groupID
 	})
 	projected = append(projected, groups.GroupcastMembership{McastAddrPolicy: policy})
-	if n := usedMcastAddrCount(projected); n > maxMcastAddr && n > usedMcastAddrCount(ms) {
+	if n := usedMcastAddrCount(projected); n > g.maxMcastAddr && n > usedMcastAddrCount(ms) {
 		return groupcastErr(contract.StatusResourceExhausted, "MaxMcastAddrCount limit reached")
 	}
 	return nil
@@ -683,7 +695,7 @@ func checkJoinCapacity(ms []groups.GroupcastMembership, fabric datatype.FabricIn
 // empties the group on the way (which would prune its properties); the end
 // state is the one matter.js's remove-then-add produces. A replace with an
 // empty list does empty it, and keeps it sender-only: matter.js marks it
-// retainedSenderOnly (GroupcastServer.ts:339-342, :319 at effbe2151) so the
+// retainedSenderOnly (GroupcastServer.ts:339-342, :319 at 2fc8945be) so the
 // groupTable$Changed prune spares its properties (:708-712).
 func (g *Groupcast) mirrorEndpoints(ctx context.Context, fabric datatype.FabricIndex, req joinGroupRequest, current []datatype.EndpointNumber, name *string) error {
 	for _, ep := range req.Endpoints {
@@ -791,7 +803,7 @@ func (g *Groupcast) leaveGroup(ctx context.Context, fabric datatype.FabricIndex,
 // properties; a list that removes the last endpoint keeps the group as a
 // sender-only member (the Sender feature's kKeepGroupIfEmpty). Mirrors
 // matter.js GroupcastServer #leave (GroupcastServer.ts:378-419 at
-// effbe2151): :390-392 all endpoints and the entry; :394-401 the listed
+// 2fc8945be): :390-392 all endpoints and the entry; :394-401 the listed
 // ones, the group kept sender-only when none remains and one was removed;
 // :404-408 its properties written first, with the entry's policy, so a
 // group the Groups cluster created stays a member; :409-416 the removals.
@@ -880,7 +892,7 @@ func (g *Groupcast) configureAuxiliaryACL(ctx context.Context, fabric datatype.F
 }
 
 // groupcastTesting mirrors matter.js GroupcastServer.groupcastTesting
-// (GroupcastServer.ts:455-475, the expiry :478-481, at effbe2151): DisableTesting clears
+// (GroupcastServer.ts:455-475, the expiry :478-481, at 2fc8945be): DisableTesting clears
 // FabricUnderTest; EnableListenerTesting and EnableSenderTesting alike put
 // the accessing fabric under test for DurationSeconds (60 by default, :83)
 // and report every received group message as a GroupcastTesting event
@@ -1021,7 +1033,7 @@ func (g *Groupcast) setFabricUnderTest(ctx context.Context, fabric datatype.Fabr
 // otherwise — also for a fabric that is gone. Mirrors matter.js
 // GroupcastServer #onGroupMessage and #arrivalAddress
 // (packages/node/src/behaviors/groupcast/GroupcastServer.ts:508-539,
-// :565-571 at effbe2151).
+// :565-571 at 2fc8945be).
 func (g *Groupcast) onGroupMessage(ev groups.GroupMessageEvent) {
 	g.mu.RLock()
 	fut, emitter, endpoint := g.fabricUnderTest, g.emitter, g.endpoint

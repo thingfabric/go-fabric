@@ -94,14 +94,14 @@ func TestPublishRefusesUnpackableHost(t *testing.T) {
 	}
 	r := NewResponder()
 	defer r.Close()
-	if err := r.Publish(context.Background(), svc); !errors.Is(err, ErrInvalidService) {
+	if err := r.Publish(context.Background(), svc, EventStartup); !errors.Is(err, ErrInvalidService) {
 		t.Fatalf("Publish(host label 70) = %v, want ErrInvalidService", err)
 	}
 	r2 := NewResponder()
 	r2.HostName = strings.Repeat("h", 70)
 	defer r2.Close()
 	svc.HostName = "go-fabric"
-	if err := r2.Publish(context.Background(), svc); !errors.Is(err, ErrInvalidService) {
+	if err := r2.Publish(context.Background(), svc, EventStartup); !errors.Is(err, ErrInvalidService) {
 		t.Fatalf("Publish(Responder.HostName label 70) = %v, want ErrInvalidService", err)
 	}
 }

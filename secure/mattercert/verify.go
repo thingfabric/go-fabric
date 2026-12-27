@@ -37,7 +37,7 @@ import (
 // a notBefore in the future is only logged, the throw commented out, and
 // notAfter is not compared with anything
 // (packages/protocol/src/certificate/kinds/OperationalBase.ts:99-106 at
-// effbe2151). Its notBefore and notAfter need only name a representable time.
+// 2fc8945be). Its notBefore and notAfter need only name a representable time.
 //
 // This file ports parts of matter.js
 // packages/protocol/src/certificate/kinds/OperationalBase.ts, Noc.ts,
@@ -54,12 +54,12 @@ type Verifier struct {
 	// rootFabricID is the root certificate's matter-fabric-id when the
 	// certificate is known and carries one (optional on a root, §6.5.6.1):
 	// a NOC's fabric id must then equal it, as it must equal the ICAC's
-	// (matter.js Noc.ts:119-135 at effbe2151).
+	// (matter.js Noc.ts:119-135 at 2fc8945be).
 	rootFabricID    datatype.FabricID
 	hasRootFabricID bool
 	// rootRCACID is the root certificate's matter-rcac-id when the
 	// certificate is known: the issuer of an ICAC must name it (matter.js
-	// Icac.ts:110-117 at effbe2151).
+	// Icac.ts:110-117 at 2fc8945be).
 	rootRCACID    uint64
 	hasRootRCACID bool
 }
@@ -97,7 +97,7 @@ var (
 //   - ECDSA self-signature verification: the RCAC must be signed by its own key.
 //
 // Follows connectedhomeip/src/credentials/CHIPCert.cpp:1118-1146 at
-// 043d5633, ValidateChipRCAC; matter.js lines are at effbe2151. The
+// 043d5633, ValidateChipRCAC; matter.js lines are at 2fc8945be. The
 // certificate-type test is IsRoot (an rcac-id and no node-id) and refuses
 // a root subject with an icac-id, a fabric id of 0 or CATs — the refusals
 // chip (CHIPCert.cpp:1131, ChipDN::GetCertType CHIPCert.cpp:607-689) and matter.js (Rcac.ts:69-71,
@@ -124,7 +124,7 @@ func ValidateRCAC(c *Certificate) error {
 	// A root subject carries no icac-id, no fabric id of 0 and no CATs:
 	// the refusals chip's certificate-type test (ValidateCertificateType, CHIPCert.cpp:1131,
 	// ChipDN::GetCertType :607-689, at 043d5633) and matter.js's Rcac.ts
-	// (:69-71, :74-76, :84-86, at effbe2151) share. A firmware-signing-id stays admitted, as
+	// (:69-71, :74-76, :84-86, at 2fc8945be) share. A firmware-signing-id stays admitted, as
 	// matter.js admits it.
 	if c.Subject.Has(DNICACID) {
 		return fmt.Errorf("%w: root subject carries a matter-icac-id", ErrInvalidRCAC)
@@ -184,7 +184,7 @@ func ValidateRCAC(c *Certificate) error {
 			ErrInvalidRCAC, uint16(usage))
 	}
 	// No extendedKeyUsage on a root: matter.js
-	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at effbe2151
+	// packages/protocol/src/certificate/kinds/Rcac.ts:107-110 at 2fc8945be
 	// refuses it, as Core §6.5.12 does; chip's ValidateChipRCAC (CHIPCert.cpp:1118-1146) reads none, and
 	// matter.js decides.
 	if _, has := c.Extensions.ExtendedKeyUsage(); has {
@@ -254,7 +254,7 @@ func NewVerifier(rootPubKey []byte) (*Verifier, error) {
 // subjectKeyIdentifier, which the chain's authorityKeyIdentifiers must
 // name — the NOC's when the root signs it directly, the ICAC's otherwise.
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts:174-188
-// and Icac.ts:154-159 at effbe2151, which compare against
+// and Icac.ts:154-159 at 2fc8945be, which compare against
 // `root.cert.extensions.subjectKeyIdentifier`.
 func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 	if len(rcac) > MaxOperationalCertTLVBytes {
@@ -270,9 +270,9 @@ func NewVerifierFromRCAC(rcac []byte) (*Verifier, error) {
 // NewVerifierFromCertificate is [NewVerifierFromRCAC] on a decoded root
 // certificate: its public key, its subject key identifier, and its
 // matter-fabric-id when it carries one, which every NOC the verifier
-// accepts must then match (matter.js Noc.ts:119-128 at effbe2151,
+// accepts must then match (matter.js Noc.ts:119-128 at 2fc8945be,
 // rootFabricId), and its matter-rcac-id, which the issuer of an ICAC must
-// name (Icac.ts:110-117 at effbe2151).
+// name (Icac.ts:110-117 at 2fc8945be).
 func NewVerifierFromCertificate(root *Certificate) (*Verifier, error) {
 	if root == nil {
 		return nil, fmt.Errorf("%w: nil root certificate", ErrMalformed)
@@ -337,7 +337,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		return sigma.PeerIdentity{}, fmt.Errorf("noc: %w", err)
 	}
 	// A root that names a fabric binds the NOC to it, with or without an
-	// ICAC in between — matter.js Noc.ts:119-128 at effbe2151 (the ICAC's
+	// ICAC in between — matter.js Noc.ts:119-128 at 2fc8945be (the ICAC's
 	// fabric id is compared in checkICACShape).
 	if v.hasRootFabricID && v.rootFabricID != nocCert.Subject.FabricID() {
 		return sigma.PeerIdentity{}, fmt.Errorf("%w: the root is for fabric 0x%016X alone, the NOC for 0x%016X",
@@ -376,7 +376,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// root-signed NOC is presented together with an ICAC; an AKID that
 		// names neither is refused. Mirrors matter.js
 		// packages/protocol/src/certificate/kinds/Noc.ts:174-188 at
-		// effbe2151. The verifier holds the root's public key, not its
+		// 2fc8945be. The verifier holds the root's public key, not its
 		// certificate unless it was built by [NewVerifierFromRCAC]: without
 		// it, the root's subjectKeyIdentifier is the one the root-signed
 		// ICAC names as its authorityKeyIdentifier, which matter.js
@@ -402,7 +402,7 @@ func (v *Verifier) Verify(noc, icac []byte) (sigma.PeerIdentity, error) {
 		// NOC is signed directly by the root: its authorityKeyIdentifier
 		// names the root's subjectKeyIdentifier, checked when the root
 		// certificate is known. Mirrors matter.js Noc.ts:174-188 at
-		// effbe2151 (no ICA: the issuer is the root or the NOC is refused).
+		// 2fc8945be (no ICA: the issuer is the root or the NOC is refused).
 		if v.hasRootSKID && !bytesEqual(nocCert.Extensions.AuthorityKeyID(), v.rootSKID[:]) {
 			return sigma.PeerIdentity{}, fmt.Errorf("%w: NOC authorityKeyIdentifier does not name the root", ErrChainBroken)
 		}
@@ -442,12 +442,12 @@ const (
 
 // maxDNRDNs is the RDN count a Matter certificate's subject or issuer may
 // carry; one with more is refused (matter.js OperationalBase.ts:92-97 at
-// effbe2151; chip CHIP_CONFIG_CERT_MAX_RDN_ATTRIBUTES).
+// 2fc8945be; chip CHIP_CONFIG_CERT_MAX_RDN_ATTRIBUTES).
 const maxDNRDNs = 5
 
 // checkDNLimits applies the DN rules every operational certificate shares:
 // at most [maxDNRDNs] RDNs in the subject and the issuer, and no
-// matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at effbe2151), an
+// matter-vvs-id in the subject: for a NOC (Noc.ts:109-111 at 2fc8945be), an
 // ICAC (Icac.ts:93-95) and an RCAC (Rcac.ts:89-90).
 func checkDNLimits(c *Certificate, kind string) error {
 	if n := len(c.Subject); n > maxDNRDNs {
@@ -468,7 +468,7 @@ func checkDNLimits(c *Certificate, kind string) error {
 // verification of a NOC runs it too; a caller that judges a NOC before
 // its chain — AddNOC and UpdateNOC, before the public key — runs it
 // right after [Decode]. Mirrors matter.js
-// packages/protocol/src/fabric/Fabric.ts:619-621 at effbe2151
+// packages/protocol/src/fabric/Fabric.ts:619-621 at 2fc8945be
 // (#verifyOperationalCert: CaseAuthenticatedTag.validateNocTagList,
 // packages/types/src/datatype/CaseAuthenticatedTag.ts:96-105, after
 // Noc.fromTlv, whose decode already refuses a fourth tag and a tag of
@@ -501,10 +501,10 @@ func (c *Certificate) CheckCASEAuthTags() error {
 // clientAuth beside serverAuth is as good as serverAuth alone; clientAuth
 // alone is not.
 // Mirrors matter.js packages/protocol/src/certificate/kinds/Noc.ts at
-// effbe2151 (validateFields and verify). The purposes are
+// 2fc8945be (validateFields and verify). The purposes are
 // checked as chip checks them (Noc.ts:148-154).
 func checkNOCShape(c *Certificate) error {
-	// The issuer names an ICAC or a root (matter.js Noc.ts:46-48 at effbe2151).
+	// The issuer names an ICAC or a root (matter.js Noc.ts:46-48 at 2fc8945be).
 	// connectedhomeip looks the issuer up by its whole name, and takes only a CA
 	// that has an id in it (CHIPCert.cpp:276, CHIPCert.cpp:407, CHIPCert.cpp:439 at
 	// 043d5633).
@@ -525,7 +525,7 @@ func checkNOCShape(c *Certificate) error {
 	}
 	// The DN limits after the CAT rules: a NOC with four CATs is "too many
 	// CATs" (matter.js validateFields at decode, Noc.ts), not "too many
-	// RDNs" (generalVerify, OperationalBase.ts:91-97 at effbe2151).
+	// RDNs" (generalVerify, OperationalBase.ts:91-97 at 2fc8945be).
 	if err := checkDNLimits(c, "NOC"); err != nil {
 		return err
 	}
@@ -552,7 +552,7 @@ func checkNOCShape(c *Certificate) error {
 
 // checkICACNamesRoot checks the links from an ICAC to the root when the root
 // certificate is known: the issuer's matter-rcac-id (matter.js
-// Icac.ts:110-117 at effbe2151) and the authorityKeyIdentifier
+// Icac.ts:110-117 at 2fc8945be) and the authorityKeyIdentifier
 // (Icac.ts:154-158). matter.js compares the ids of an ICAC only, not those
 // of a NOC the root issued itself.
 func (v *Verifier) checkICACNamesRoot(icac *Certificate) error {
@@ -614,7 +614,7 @@ func checkICACShape(icac, noc *Certificate) error {
 
 // checkValidity confirms the certificate's NotBefore/NotAfter fields name
 // representable times. It does NOT reject on the wall clock: matter.js
-// OperationalBase.ts:99-106 at effbe2151 only warns when notBefore lies in the future
+// OperationalBase.ts:99-106 at 2fc8945be only warns when notBefore lies in the future
 // and never checks notAfter (a TODO there), and its own CA backdates every certificate
 // it issues by a year (CertificateAuthority.ts:233, :263, :304) — a
 // bridge whose clock is behind the
@@ -649,12 +649,12 @@ func (v *Verifier) checkValidity(c *Certificate) error {
 // stripped — i.e. the TBSCertificate. Hashing the raw Matter TLV
 // (our previous approach) only validates self-issued test certs and rejects a
 // commissioner's NOC, Apple's in matter.js's fixtures among them
-// (packages/protocol/test/certificate/TestCertificates.ts:57-64 at effbe2151).
+// (packages/protocol/test/certificate/TestCertificates.ts:57-64 at 2fc8945be).
 //
 // The TBS is [TBSToDER]'s, the TLV serial copied verbatim as
 // connectedhomeip does. Only when c carries no kept TBS and its serial is
 // not canonical ([SerialNumberIsCanonical]) is a second TBS tried, once:
-// the serial re-encoded as matter.js's DerCodec does (DerCodec.ts:385-398),
+// the serial re-encoded as matter.js's DerCodec does (DerCodec.ts:421-434),
 // so a certificate matter.js's CA or go-fabric's before v0.34.0 signed
 // keeps verifying. Both forms carry the same TLV serial octets — as the
 // INTEGER content itself, or as the unsigned magnitude re-encoded — and

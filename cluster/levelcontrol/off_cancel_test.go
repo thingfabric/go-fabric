@@ -19,7 +19,7 @@ import (
 
 // The reaction to an Off no level command made (matter.js
 // LevelControlServer.ts #reactToOnOffChange :279-282, handleOnOffChange
-// :770-773, :786-789 at effbe2151: every Off outside the command's own
+// :770-773, :786-789 at 2fc8945be: every Off outside the command's own
 // transaction stops the transition) — the order of that cancel against
 // the commands and the steps around it.
 

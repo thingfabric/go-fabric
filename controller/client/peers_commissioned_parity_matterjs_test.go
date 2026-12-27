@@ -12,7 +12,7 @@ import (
 // TestPeersCommissionedParity ports matter.js's PeersCommissionedTest
 // (packages/node/test/node/client/PeersCommissionedTest.ts at 862ad75f):
 // Commissioned holds the commissioned node and an operational node a peer
-// address created, never a group node (Peers.ts:416-419 at effbe2151).
+// address created, never a group node (Peers.ts:416-419 at 2fc8945be).
 // matter.js's case also excludes the node of a discovered device that is
 // not commissioned; the registry holds such a node once Registry.ForDevice
 // made it, and that exclusion is not checked here.

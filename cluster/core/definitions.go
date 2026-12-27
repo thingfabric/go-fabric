@@ -58,7 +58,7 @@ func readGlobal(inst *specserver.Elements, d contract.ClusterDescription, attrID
 // for a served read-only attribute, UNSUPPORTED_ATTRIBUTE otherwise, as
 // matter.js answers them,
 // packages/protocol/src/action/server/AttributeWriteResponse.ts:234-241 at
-// effbe2151) with the server's own sentinel wrapped. A refusal the definition
+// 2fc8945be) with the server's own sentinel wrapped. A refusal the definition
 // does not judge (no status) is the server's "read-only": UNSUPPORTED_WRITE,
 // never FAILURE.
 func refusedWrite(sentinel, status error) error {
@@ -70,4 +70,13 @@ func refusedWrite(sentinel, status error) error {
 		return spec.Errorf(code, "%w", sentinel)
 	}
 	return spec.Errorf(code, "%w: %w", sentinel, status)
+}
+
+// wrongWrittenType is the refusal of an attribute write whose value is of
+// another Go type than the attribute's: INVALID_DATA_TYPE for the path, the status
+// of the DatatypeError matter.js's state validation throws
+// (packages/protocol/src/action/errors.ts:55-72 at 2fc8945be). Only a host can
+// write one: a controller's value of another TLV type does not reach the server.
+func wrongWrittenType(attribute, want string, value any) error {
+	return spec.Errorf(contract.StatusInvalidDataType, "core: %s write expected %s, got %T", attribute, want, value)
 }

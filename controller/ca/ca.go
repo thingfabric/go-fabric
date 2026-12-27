@@ -29,7 +29,7 @@ import (
 
 // Certificate ids. Mirrors matter.js
 // packages/protocol/src/certificate/CertificateAuthority.ts:52
-// (#rootCertId = 0) and :56 (#nextCertificateId = 1) at effbe2151.
+// (#rootCertId = 0) and :56 (#nextCertificateId = 1) at 2fc8945be.
 const (
 	RootCertID         uint64 = 0
 	FirstCertificateID uint64 = 1
@@ -281,7 +281,7 @@ func (i *issuer) keyPair() KeyPair {
 }
 
 // CA is a fabric's certificate authority — matter.js CertificateAuthority
-// (CertificateAuthority.ts:50-437) at effbe2151. It is safe for concurrent
+// (CertificateAuthority.ts:50-437) at 2fc8945be. It is safe for concurrent
 // use.
 type CA struct {
 	cfg Config
@@ -381,7 +381,7 @@ func New(ctx context.Context, cfg Config) (*CA, error) {
 
 // initVerifier builds the verifier over the root certificate, so a NOC's
 // authorityKeyIdentifier is checked against the root's
-// subjectKeyIdentifier (matter.js Noc.ts:174-188 at effbe2151).
+// subjectKeyIdentifier (matter.js Noc.ts:174-188 at 2fc8945be).
 func (c *CA) initVerifier() error {
 	v, err := mattercert.NewVerifierFromRCAC(c.root.cert)
 	if err != nil {
@@ -597,7 +597,7 @@ func (c *CA) Verifier() *mattercert.Verifier { return c.verifier }
 // under the next certificate id. The ICAC signs it when there is one, else the
 // root. Its subject lists the fabric, the node, then the tags, the order
 // matter.js's CA gives it (packages/protocol/src/certificate/CertificateAuthority.ts:306
-// at effbe2151).
+// at 2fc8945be).
 //
 // The next id is saved before the NOC is handed out, so no serial repeats
 // after a restart; a save that fails fails the issue
@@ -652,7 +652,7 @@ func KeyIdentifier(pub []byte) []byte {
 // "CompressedFabric" as info, 8 bytes. Mirrors matter.js
 // packages/types/src/datatype/GlobalFabricId.ts:11, :36-47
 // (GlobalFabricId.compute; DataWriter is big-endian by default,
-// general/src/util/DataWriter.ts:12-19) at effbe2151.
+// general/src/util/DataWriter.ts:12-19) at 2fc8945be.
 func CompressedFabricID(rootPub []byte, fabricID datatype.FabricID) ([8]byte, error) {
 	var id [8]byte
 	if len(rootPub) != 65 || rootPub[0] != 0x04 {

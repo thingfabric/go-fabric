@@ -11,7 +11,7 @@ import (
 // AfterResponse collects work a command defers until its interaction's
 // response has been sent — matter.js NodeSession.initiateClose, which
 // defers a session close while exchanges are active (deferredClose,
-// packages/protocol/src/session/NodeSession.ts:438-463 at effbe2151), so a
+// packages/protocol/src/session/NodeSession.ts:445-470 at 2fc8945be), so a
 // RevokeCommissioning received over the PASE session it closes still
 // answers on it. The transport creates one per interaction, attaches it
 // with [WithAfterResponse] and calls [AfterResponse.Run] once the

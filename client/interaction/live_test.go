@@ -370,9 +370,9 @@ func TestLiveSustainedSurvivesRestart(t *testing.T) {
 	// establishes the resumed session — handing it to the peer — once it
 	// read the initiator's Success on the handshake's exchange
 	// (client/handshake/server.go resume: nextMessage, completeEstablishmentOf,
-	// handOver; CaseServer.ts:213-215, SessionManager.ts:1274-1280,
-	// PeerSet.ts:104-110 at effbe2151). The report travels on the new session,
-	// which is routed while it establishes (NodeSession.ts:223-225), and the
+	// handOver; CaseServer.ts:213-215, SessionManager.ts:1282-1288,
+	// PeerSet.ts:104-110 at 2fc8945be). The report travels on the new session,
+	// which is routed while it establishes (NodeSession.ts:230-232), and the
 	// controller serves the unsecured session and each secure session on
 	// their own ordered queues (transport/message SessionOrderKey,
 	// controller.New's ServeOrdered): nothing orders the report after the

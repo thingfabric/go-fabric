@@ -72,7 +72,7 @@ func newWiredServer(t *testing.T, src *eventTestSource, endpoint datatype.Endpoi
 // successful LockDoor invoke fires exactly one LockOperation event
 // (0x02) with LockOperationType=Lock(0), OperationSource=Remote(7),
 // and FabricIndex/SourceNode lifted from the invoking context. Mirrors
-// matter.js effbe2151 DoorLockServer.ts:1041 (#actuate ends in
+// matter.js 2fc8945be DoorLockServer.ts:1041 (#actuate ends in
 // #completeOperation → #emitLockOperation) and :1289-1301 (payload
 // assembly).
 func TestDoorLockServer_EmitLockOperation_LockDoor(t *testing.T) {
@@ -135,7 +135,7 @@ func fabricCtx() context.Context {
 
 // TestDoorLockServer_EmitLockOperation_OperationTypeMapping verifies the
 // LockOperationType wire value: 1, Unlock, for UnlockDoor and for UnboltDoor
-// (matter.js effbe2151 DoorLockServer.ts:208-216, :1024-1025).
+// (matter.js 2fc8945be DoorLockServer.ts:208-216, :1024-1025).
 func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 	t.Parallel()
 
@@ -174,7 +174,7 @@ func TestDoorLockServer_EmitLockOperation_OperationTypeMapping(t *testing.T) {
 // TestDoorLockServer_NoFabricIsUnsupportedAccess verifies that a lock
 // command without an accessing fabric (a PASE session before AddNOC) is
 // refused with UNSUPPORTED_ACCESS before the source is called, and emits
-// no event. Mirrors matter.js effbe2151 DoorLockServer.ts:1017-1022.
+// no event. Mirrors matter.js 2fc8945be DoorLockServer.ts:1017-1022.
 func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 	t.Parallel()
 	for _, cmdID := range []uint32{uint32(lockdef.CmdLockDoor), uint32(lockdef.CmdUnlockDoor), uint32(lockdef.CmdUnboltDoor)} {
@@ -192,7 +192,7 @@ func TestDoorLockServer_NoFabricIsUnsupportedAccess(t *testing.T) {
 
 // TestDoorLockServer_EmitLockOperation_NoSubjectNode verifies that a
 // requester with a fabric but no node subject yields a null SourceNode —
-// matter.js effbe2151 DoorLockServer.ts:943-949 (#sourceNode).
+// matter.js 2fc8945be DoorLockServer.ts:943-949 (#sourceNode).
 func TestDoorLockServer_EmitLockOperation_NoSubjectNode(t *testing.T) {
 	t.Parallel()
 	src := &eventTestSource{observed: true}
@@ -246,7 +246,7 @@ func statusOf(err error) contract.Status {
 // failing LockInvoke emits LockOperationError (OperationError Unspecified,
 // the requester's fabric and node) and answers FAILURE — or the error's
 // own IM status when it carries one — without a DataVersion bump. Mirrors
-// matter.js effbe2151 DoorLockServer.ts:1033-1038 (hardwareFailureReason
+// matter.js 2fc8945be DoorLockServer.ts:1033-1038 (hardwareFailureReason
 // :1610-1629 picks Unspecified for an error that is not a
 // LockOperationFailedError); matter.js answers FAILURE in both cases
 // (BD-Matter-DoorLock-HostFailureStatus).
@@ -288,7 +288,7 @@ func TestDoorLockServer_InvokeErrorEmitsLockOperationError(t *testing.T) {
 // TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations verifies
 // that with OperatingMode NoRemoteLockUnlock (3) every lock command emits
 // LockOperationError (Unspecified) and answers FAILURE without calling
-// the source. Mirrors matter.js effbe2151 DoorLockServer.ts:1050-1057
+// the source. Mirrors matter.js 2fc8945be DoorLockServer.ts:1050-1057
 // (#authorize: Privacy or NoRemoteLockUnlock); Privacy is not a supported
 // mode here (SupportedOperatingModes 0xFFF6), so it cannot be written.
 func TestDoorLockServer_NoRemoteLockUnlockRefusesRemoteOperations(t *testing.T) {

@@ -830,7 +830,7 @@ func (m *Messages) completeLocked(id []byte, outcome MessageOutcome) bool {
 // removed fabric's messages, as matter.js strips a
 // departed fabric's fabric-scoped attribute entries
 // (packages/node/src/behavior/cluster/FabricScopedDataHandler.ts:41-73,
-// the filter at :62-68, and :113-117, at effbe2151;
+// the filter at :62-68, and :113-117, at 2fc8945be;
 // [Binding.MatterDropFabric]). No event is emitted: the fabric that would
 // read it is gone.
 //

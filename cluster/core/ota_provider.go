@@ -39,7 +39,7 @@ import (
 //
 // This file ports parts of matter.js
 // packages/node/src/behaviors/ota-software-update-provider/
-// OtaSoftwareUpdateProviderServer.ts at effbe2151. What matter.js
+// OtaSoftwareUpdateProviderServer.ts at 2fc8945be. What matter.js
 // decides in its SoftwareUpdateManager — which query is admitted, whether
 // an apply proceeds, what a status moves — is the [OTAUpdateManager]'s
 // ([OTAProviderConfig].Manager, by default [NewOTAStandaloneManager]); the
@@ -83,7 +83,7 @@ type OTAPeer struct {
 }
 
 // OTAImage is the update an [OTAImageSource] offers: matter.js
-// OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:161-168 at effbe2151).
+// OtaUpdateAvailableDetails (SoftwareUpdateManager.ts:161-168 at 2fc8945be).
 type OTAImage struct {
 	// FileDesignator names the image in the provider's "ota" storage scope
 	// — matter.js names it `ota/${filename}` (SoftwareUpdateManager.ts:711)
@@ -143,7 +143,7 @@ type OTAConsent interface {
 }
 
 // OTAUpdateStatus is matter.js OtaUpdateStatus (OtaProgress.ts:16-25 at
-// effbe2151): where a requestor's update stands.
+// 2fc8945be): where a requestor's update stands.
 type OTAUpdateStatus uint8
 
 // The update states.
@@ -198,7 +198,7 @@ type OTAProviderConfig struct {
 	// with Applying. It is rounded up to a whole second and capped at 24
 	// hours. Zero applies at once.
 	//
-	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:433-442 at effbe2151
+	// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:433-442 at 2fc8945be
 	// (State.applyDelay, default 0; rounded at :353-358).
 	ApplyDelay time.Duration
 	// DelegateConsentToRequestor lets the default manager delegate the
@@ -209,7 +209,7 @@ type OTAProviderConfig struct {
 	// decides the delegation itself: [NewOTAProvider] refuses the two
 	// together.
 	//
-	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2174-2187 at effbe2151
+	// Mirrors matter.js packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts:2174-2187 at 2fc8945be
 	// (State.delegateConsentToRequestor, default false).
 	DelegateConsentToRequestor bool
 	// BDX is the node's BDX responder the images are served through
@@ -217,7 +217,7 @@ type OTAProviderConfig struct {
 	BDX *bdx.Responder
 	// BDXMaxBlockSize, when set, caps the block size of the image
 	// transfers the default manager offers (bdxTransferOptionsFor
-	// maxBlockSize, SoftwareUpdateManager.ts:1530-1536 at effbe2151).
+	// maxBlockSize, SoftwareUpdateManager.ts:1530-1536 at 2fc8945be).
 	BDXMaxBlockSize uint16
 	// NodeID returns this node's id on a fabric, which the BDX URI names
 	// (OtaSoftwareUpdateProviderServer.ts:307: the session's associatedFabric.rootNodeId); mandatory with
@@ -265,7 +265,7 @@ const (
 	// (OtaSoftwareUpdateProviderServer.ts:206: Seconds(120)).
 	otaConsentRetry = 120 * time.Second
 	// otaProgressTimeout makes an update attempt stale: matter.js
-	// OTA_PROGRESS_TIMEOUT (OtaProgress.ts:14 at effbe2151, Minutes(15),
+	// OTA_PROGRESS_TIMEOUT (OtaProgress.ts:14 at 2fc8945be, Minutes(15),
 	// read at OtaUpdateAttempts.ts:109).
 	otaProgressTimeout = 15 * time.Minute
 	// otaBdxMessageTimeout is the image transfer's idle timeout (OtaSoftwareUpdateProviderServer.ts:262:
@@ -398,7 +398,7 @@ func seconds(d time.Duration) *uint32 {
 // attempt for the query, which ends with it unless the provider answers
 // with an offer.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:144-160 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:144-160 at 2fc8945be
 // (queryImage).
 func (p *OTAProvider) QueryImage(ctx context.Context, req provdef.QueryImageRequest) (provdef.QueryImageResponse, error) {
 	peer, sessionID, err := remotePeer(ctx)
@@ -461,7 +461,7 @@ func (p *OTAProvider) signalQuery(peer OTAPeer, req provdef.QueryImageRequest, r
 // answerQuery is the answer to a QueryImage. The offer is recorded only when
 // no host port is left to wait for, and so still holds when the answer goes.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:162-322 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:162-322 at 2fc8945be
 // (#answerQuery).
 //
 // why receives the reason of the answer (the diagreport Reason… names)
@@ -562,7 +562,7 @@ func (p *OTAProvider) answerQuery(ctx context.Context, req provdef.QueryImageReq
 // obtained, NotAvailable when it is not granted — and nothing when it is
 // granted, which lets the offer go on.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:203-232 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:203-232 at 2fc8945be
 // (the consent of the query's answer).
 func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequest, peer OTAPeer, img OTAImage, token []byte, attempt *OTAUpdateAttempt, why *queryNote) (provdef.QueryImageResponse, bool, error) {
 	p.reportStatus(ctx, attempt, OTAUpdateWaitForConsent)
@@ -601,11 +601,11 @@ func (p *OTAProvider) askConsent(ctx context.Context, req provdef.QueryImageRequ
 // which releases the registration. It reports busy when the scope is held
 // with other details.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:252-307 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:252-307 at 2fc8945be
 // (the BDX offer of the query's answer).
 func (p *OTAProvider) offerBDX(ctx context.Context, peer OTAPeer, img OTAImage, attempt *OTAUpdateAttempt) (string, bool) {
 	responder := p.cfg.BDX
-	// The image is `ota/<file>` (SoftwareUpdateManager.ts:711 at effbe2151).
+	// The image is `ota/<file>` (SoftwareUpdateManager.ts:711 at 2fc8945be).
 	fd := bdx.FileDesignator(otaScope + "/" + string(img.FileDesignator))
 	opts := p.mgr.BDXTransferOptionsFor(ctx, peer)
 	opts.PreferredDriverModes = []bdx.DriverMode{bdx.ReceiverDrive}
@@ -733,7 +733,7 @@ func (p *OTAProvider) withdrawScopes(fabricIndex datatype.FabricIndex) {
 // waits for its apply — and the manager's apply table decides, Proceed
 // after the apply delay or Discontinue for two minutes.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:324-370 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:324-370 at 2fc8945be
 // (applyUpdateRequest).
 func (p *OTAProvider) ApplyUpdateRequest(ctx context.Context, req provdef.ApplyUpdateRequestRequest) (provdef.ApplyUpdateResponse, error) {
 	peer, _, err := remotePeer(ctx)
@@ -803,7 +803,7 @@ func (p *OTAProvider) signalApply(peer OTAPeer, req provdef.ApplyUpdateRequestRe
 // NotifyUpdateApplied hands the requestor's NotifyUpdateApplied to the
 // manager.
 //
-// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:372-387 at effbe2151
+// Mirrors matter.js packages/node/src/behaviors/ota-software-update-provider/OtaSoftwareUpdateProviderServer.ts:372-387 at 2fc8945be
 // (notifyUpdateApplied).
 func (p *OTAProvider) NotifyUpdateApplied(ctx context.Context, req provdef.NotifyUpdateAppliedRequest) error {
 	peer, _, err := remotePeer(ctx)

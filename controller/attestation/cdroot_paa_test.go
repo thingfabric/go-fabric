@@ -20,7 +20,7 @@ import (
 )
 
 // The CSA CD root's subject key identifier and public key (matter.js
-// CdSigners.ts:11-17 at effbe2151).
+// CdSigners.ts:11-17 at 2fc8945be).
 const (
 	cdRootSKID = "97e469d0c50414c26fc701f77e947739098df6a5"
 	cdRootKey  = "04384a3ac3aa5dbecb720fe6211d3cad48626ff711a0a4929fadd860f8e277ffc0de1f3eb6337a34847b5a3a056ea8710e9377eeedee251703fdd9350125cb8e48"

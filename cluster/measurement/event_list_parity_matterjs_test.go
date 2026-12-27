@@ -15,8 +15,8 @@ import (
 // matter.js gives a server's cluster type an event only when the selection
 // makes it mandatory or the behaviour implements it
 // (packages/node/src/node/integration/ProtocolService.ts:532-534,
-// packages/node/src/behavior/internal/ClusterDerivation.ts:236-240 at
-// effbe2151). PowerSource's three events are optional under every feature
+// packages/node/src/behavior/internal/ClusterDerivation.ts:244-248 at
+// 2fc8945be). PowerSource's three events are optional under every feature
 // ("[WIRED]", "[BAT]", "[RECHG]",
 // packages/model/src/standard/elements/power-source-cluster.element.ts:135,
 // :147, :159) and PowerSourceServer emits none

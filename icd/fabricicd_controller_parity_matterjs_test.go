@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2023 Project CHIP Authors, Apache-2.0.
 
 // The controller role of the port of matter.js
-// packages/protocol/test/icd/FabricIcdTest.ts at effbe2151 (:56-463):
+// packages/protocol/test/icd/FabricIcdTest.ts at 2fc8945be (:56-463):
 // icd.PeerTable's trial decryption and replay drop, the pending key and its
 // promotion, ConfirmKey, RefreshNeeded and the peers' wakefulness. matter.js's
 // thrown handler error is a handler panic; its "crypto broken" error is a

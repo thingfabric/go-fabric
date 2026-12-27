@@ -26,7 +26,7 @@ import (
 // names one ([NetworkProfiles.Select]); a profile may have a sub-profile for
 // CASE establishment and one for address probes. The profiles, their values
 // and the choice are matter.js's
-// (packages/protocol/src/peer/NetworkProfile.ts at effbe2151).
+// (packages/protocol/src/peer/NetworkProfile.ts at 2fc8945be).
 
 // ErrUnknownNetworkProfile is a profile id neither configured nor a
 // template.

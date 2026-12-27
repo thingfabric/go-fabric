@@ -82,7 +82,7 @@ func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
 // SessionID and MessageCounter. An unsecured header (SessionID 0) carries
 // the initiator's source node id — the decoder drops an unsecured message
 // with neither or both node ids (matter.js MessageCodec.ts:236-241 at
-// effbe2151); a secure one carries no node ids.
+// 2fc8945be); a secure one carries no node ids.
 func buildHeader(sessionID datatype.SessionID, msgCounter datatype.MessageCounter) []byte {
 	h := message.Header{
 		SessionID:      sessionID,
@@ -102,7 +102,7 @@ func buildProtocolHeader(protocolID uint16, opcode uint8) []byte {
 		Opcode:     opcode,
 		ExchangeID: 1,
 		// The peer opens the exchange: a request that is not an initiator
-		// message is not served (ExchangeManager.ts:456-461 at effbe2151).
+		// message is not served (ExchangeManager.ts:456-461 at 2fc8945be).
 		Initiator: true,
 	})
 }
@@ -345,7 +345,7 @@ func TestDispatch_UnknownProtocolID(t *testing.T) {
 // with ErrUnknownProtocol even when its low 16-bit ProtocolID collides
 // with SecureChannel (0x0000) — a vendor-specific protocol must never
 // route into the Common-vendor PASE/IM handlers just because the low bits
-// match. Mirrors matter.js MessageCodec.ts:468-469 at effbe2151, which
+// match. Mirrors matter.js MessageCodec.ts:468-469 at 2fc8945be, which
 // keys dispatch on the full 32-bit (vendorId*0x10000 + protocolId)
 // identifier. The pairing the forged frame names waits for its Pake1, so
 // without the check the PASE handler would get it.
@@ -453,7 +453,7 @@ func TestAttachSessionLookup_NilRevertsToNoop(t *testing.T) {
 // without error and the reply-send path runs. Mirrors matter.js
 // InteractionServer.ts:161 (`requiresSecureSession = true`) and
 // ExchangeManager.ts:442-454 (handlerSecurityMismatch: such a message opens
-// no exchange) at effbe2151.
+// no exchange) at 2fc8945be.
 func TestDispatch_IMReadRoutes(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
@@ -484,7 +484,7 @@ func TestDispatch_IMReadRoutes(t *testing.T) {
 // opcode (ReportData=0x05) opening an exchange is answered
 // StatusResponse(InvalidAction), and that one sent as the responder on an
 // exchange nothing waits for is dropped with ErrUnsupportedOpcode
-// (matter.js InteractionMessenger.ts:429-433 at effbe2151; chip
+// (matter.js InteractionMessenger.ts:429-433 at 2fc8945be; chip
 // InteractionModelEngine.cpp:1121-1125, and for a ReportData without a
 // SubscriptionId :1026, at 043d5633).
 func TestDispatch_IMResponseOpcodeIsUnsupported(t *testing.T) {
@@ -531,7 +531,7 @@ func assertUnsupportedOpcodeAnswered(t *testing.T, opcode uint8, sessionID datat
 // request (no AttributeRequests, no EventRequests), which the check for
 // an empty request in handleSubscribeRequest (subscribe.go) rejects
 // with a top-level StatusResponse(InvalidAction) rather than
-// establishing — matter.js InteractionServer.ts:677-682 at effbe2151 ("No
+// establishing — matter.js InteractionServer.ts:677-682 at 2fc8945be ("No
 // attributes or events requested"). A Subscribe naming a real matching
 // path establishes normally instead; see
 // TestHandleSubscribeRequest_MatchingPath_EstablishesAndReplies
@@ -649,7 +649,7 @@ func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 // TestCheckTimedGate_TimedFlagWithoutPriorRejects verifies that a
 // timed Write/Invoke without a preceding TimedRequest rejects with
 // TIMED_REQUEST_MISMATCH (0xC9) — the flag claims a timed interaction the
-// exchange never opened (matter.js InteractionServer.ts:436-441, :1004-1009 at effbe2151).
+// exchange never opened (matter.js InteractionServer.ts:436-441, :1004-1009 at 2fc8945be).
 func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 	t.Parallel()
 	b := &Bridge{}

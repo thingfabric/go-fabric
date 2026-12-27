@@ -6,13 +6,13 @@ package node
 // The CASE responder's resumption record is saved for a session that
 // became established, never for one that did not. Ports by meaning — the
 // record half — of matter.js
-// packages/node/test/node/ServerSubscriptionSessionTest.ts at effbe2151,
+// packages/node/test/node/ServerSubscriptionSessionTest.ts at 2fc8945be,
 // :340-383, :423-464, :466-495 and :497-532; the bridge's report of the
 // handshake's end is the caseEstablishment completion here. matter.js
 // saves after the initiator's Success on a resume and after the Success's
 // send on a full handshake, only for an established session
 // (packages/protocol/src/session/case/CaseServer.ts:213-226, :339-367 at
-// effbe2151).
+// 2fc8945be).
 
 import (
 	"bytes"

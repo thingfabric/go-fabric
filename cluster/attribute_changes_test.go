@@ -181,7 +181,7 @@ func TestQuieterMirrorsMatterJSQuietEvent(t *testing.T) {
 // sets minimumEmitInterval to Seconds(10) on PowerSource's
 // BatPercentRemaining, BatTimeRemaining and BatTimeToFullCharge
 // (packages/node/src/behaviors/power-source/PowerSourceServer.ts:25-34 at
-// effbe2151).
+// 2fc8945be).
 func TestQuieterTakesItsInterval(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1000, 0))

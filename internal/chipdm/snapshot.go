@@ -194,7 +194,7 @@ func snapshotCluster(sc *snapCluster) (*Cluster, error) {
 			e.Direction = cmd.Direction
 		}
 		if e.Direction == "" {
-			// matter.js CommandModel.ts:64-75 at effbe2151: a command
+			// matter.js CommandModel.ts:64-75 at 2fc8945be: a command
 			// without a direction is a response by its name.
 			e.Direction = "request"
 			if strings.HasSuffix(cmd.Name, "Response") {
@@ -433,7 +433,7 @@ func snapshotBaseDeviceType(sd *snapDeviceType) (*DeviceType, error) {
 // the element on that side, in order. A requirement the raw layer inherits
 // from a base device type without restating it has none — matter.js's
 // validation reads only a device type's own requirements
-// (DeviceTypeModel.ts:48-50 at effbe2151, requirements).
+// (DeviceTypeModel.ts:48-50 at 2fc8945be, requirements).
 func effectiveRequirements(sd *snapDeviceType, element string, id uint32) []*snapDTRequirement {
 	if sd.Effective == nil {
 		return nil

@@ -58,8 +58,8 @@ func (r *lossRecorder) count(s *Session) int {
 
 // TestSessionHandlePeerLoss: the session is marked lost, the hook runs
 // once, every exchange ends with the cause, and the session closes without
-// a CloseSession (handlePeerLoss, NodeSession.ts:412-415;
-// a lost peer gets no gracefulClose, NodeSession.ts:485-496).
+// a CloseSession (handlePeerLoss, NodeSession.ts:419-422;
+// a lost peer gets no gracefulClose, NodeSession.ts:492-503).
 func TestSessionHandlePeerLoss(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
@@ -95,7 +95,7 @@ func TestSessionHandlePeerLoss(t *testing.T) {
 // TestExchangePeerLossClosesThePeersSessions: a send that shows the peer
 // gone loses every session of the peer created before the exchange; the
 // session of the failing exchange closes once that exchange does
-// (ExchangeManager.ts:630-653, Session.ts:331-344, NodeSession.ts:438-453).
+// (ExchangeManager.ts:630-653, Session.ts:331-344, NodeSession.ts:445-460).
 func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
@@ -131,7 +131,7 @@ func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 // exchange runs on is lost when the exchange shows the peer gone, even
 // when the clock did not move between the session's creation and the
 // exchange's — the session precedes its exchange whatever the clock's
-// resolution, so the asOf cutoff (SessionManager.ts:832-834) cannot spare
+// resolution, so the asOf cutoff (SessionManager.ts:840-842) cannot spare
 // it. A session created later at that instant is still kept.
 func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 	t.Parallel()

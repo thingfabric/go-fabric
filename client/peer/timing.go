@@ -8,7 +8,7 @@ import "time"
 // Timing are the parameters that pace the connection process and the
 // address monitor of a peer — matter.js PeerTimingParameters
 // (packages/protocol/src/peer/PeerTimingParameters.ts:21-135 at
-// effbe2151). A zero field is unset: [DefaultTiming] or the base of [Merge]
+// 2fc8945be). A zero field is unset: [DefaultTiming] or the base of [Merge]
 // supplies it. So is a negative one, but for ProvenAddressRetention: no
 // other parameter gives a negative value a meaning, and a negative pause
 // would make the connection process retry at once — after a peer's
@@ -23,7 +23,9 @@ type Timing struct {
 	// (initialContactSchedule).
 	MaxDelayBetweenInitialContactRetries time.Duration
 	// DelayBeforeNextAddress is the time from the start of the attempt at one
-	// address to that at the next; the earlier attempt goes on.
+	// address to that at the next; the earlier attempt goes on. The next one
+	// starts sooner when the earlier attempt ended: it failed without reaching
+	// the node, or its address was withdrawn.
 	DelayBeforeNextAddress time.Duration
 	// DelayAfterNetworkError is the pause at an address after an error that
 	// may pass: the peer was not reached, or fell silent.
@@ -94,7 +96,7 @@ type ProbeCooldown struct {
 const maxInitialContactRetryInterval = 2 * time.Minute
 
 // DefaultTiming is the timing where the host sets none: matter.js's values
-// (packages/protocol/src/peer/PeerTimingParameters.ts:186-211 at effbe2151),
+// (packages/protocol/src/peer/PeerTimingParameters.ts:186-211 at 2fc8945be),
 // and 10 minutes for this module's ProvenAddressRetention.
 func DefaultTiming() Timing {
 	return Timing{

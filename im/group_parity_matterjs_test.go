@@ -246,7 +246,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 	}{
 		{"handleWriteRequest: MoreChunkedMessages with SuppressResponse", WriteRequest{SuppressResponse: true, MoreChunkedMessages: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusInvalidAction, nil},
 		{"handleWriteRequest: a TimedRequest flag mismatches", WriteRequest{SuppressResponse: true, TimedRequest: true, Writes: []AttributeWrite{attr}}, []datatype.EndpointNumber{2}, nil, contract.StatusTimedRequestMismatch, nil},
-		// InteractionProtocolTest.ts:2105-2143 at effbe2151: an absent
+		// InteractionProtocolTest.ts:2105-2143 at 2fc8945be: an absent
 		// SuppressResponse counts as true (InteractionServer.ts:410-413),
 		// so a chunked one is refused as SuppressResponse with
 		// MoreChunkedMessages; an explicit false is refused.
@@ -283,7 +283,7 @@ func TestGroupWriteParityMatterJS(t *testing.T) {
 // TestGroupWriteSuppressResponsePresenceFromTheDecoder: the presence
 // [HandleGroupWrite] reads comes from [UnmarshalWriteRequestTLV] — a group
 // write on the wire without SuppressResponse and TimedRequest is written
-// (InteractionProtocolTest.ts:2105-2117 at effbe2151), the same write with
+// (InteractionProtocolTest.ts:2105-2117 at 2fc8945be), the same write with
 // SuppressResponse false is refused (:2133-2144).
 func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 	t.Parallel()
@@ -336,7 +336,7 @@ func TestGroupWriteSuppressResponsePresenceFromTheDecoder(t *testing.T) {
 // gate does not know and lets the write through. matter.js leaves such an
 // attribute out on the wildcard path a group write takes
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:350-352 at
-// effbe2151, `attribute.limits.timed && !this.session.timed`).
+// 2fc8945be, `attribute.limits.timed && !this.session.timed`).
 func TestGroupWriteIsNeverTimed(t *testing.T) {
 	t.Parallel()
 	attr := AttributeWrite{Path: ConcreteAttributePath{Cluster: 6, Attribute: 0x4001, HasCluster: true, HasAttribute: true}}

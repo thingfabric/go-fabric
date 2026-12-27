@@ -14,6 +14,7 @@ import (
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 
+	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -152,7 +153,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// VendorName, VendorID, ProductName, ProductID, ProductLabel and
 	// SerialNumber are served only when the host stated them, so no host
 	// identifier reaches the wire. Mirrors matter.js, whose bridged server backfills
-	// uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45 at effbe2151),
+	// uniqueId alone (BridgedDeviceBasicInformationServer.ts:39-45 at 2fc8945be),
 	// ProductName and ProductLabel are optional ("O",
 	// bridged-device-basic-information.element.ts:28, :39), and
 	// validateBasicInfoAttributes sets nothing (basic-information-validators.ts:29-57).
@@ -168,7 +169,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// One server serves the device for as long as its key is part of the
 	// topology and holds its state: Reachable, the NodeLabel, the
 	// ConfigurationVersion. Mirrors matter.js, where reachable is the bridged server's
-	// state, default true (BridgedDeviceBasicInformationServer.ts:129-132 at effbe2151).
+	// state, default true (BridgedDeviceBasicInformationServer.ts:129-132 at 2fc8945be).
 	// Reachable follows the source's availability probe, read on every materialisation: a
 	// change is set on the server, which emits ReachableChanged itself
 	// (:37, :100-102), so a source that dies stops advertising
@@ -203,7 +204,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// (packages/node/src/behaviors/bridged-device-basic-information/
 	// BridgedDeviceBasicInformationServer.ts:124,
 	// packages/node/src/behaviors/descriptor/DescriptorServer.ts:91-109 at
-	// effbe2151). Observed with Apple Home
+	// 2fc8945be). Observed with Apple Home
 	// (docs/matter-ecosystem-observations.md): it looks its service up by the
 	// *first* entry, and a list starting with BridgedNode puts the endpoint
 	// into "Other" and the bridge shows as not supported.
@@ -271,7 +272,28 @@ func (ep *Endpoint) materializedServers() []contract.ClusterServer {
 	measured, battery := ep.materialize()
 	measured = ep.keepStateful(keptMeasurement, ep.Measurement, measured)
 	battery = ep.keepStateful(keptPowerSource, ep.PowerSource, battery)
-	return append(measured, battery...)
+	return ep.setClock(append(measured, battery...))
+}
+
+// clockSetter is a materialised server whose timers run on the node's
+// clock. [contract.MeasurementContext] cannot carry it: contract names no
+// package of this module but datatype.
+type clockSetter interface{ SetClock(c clock.Clock) }
+
+// setClock hands the node's clock ([Config].Clock) to the servers that take
+// one. matter.js's SwitchServer arms its timers, the debounceTimer among them
+// (packages/node/src/behaviors/switch/SwitchServer.ts:139 at 2fc8945be), with
+// Time.getTimer, which goes to the process-wide Time.default (getTimer,
+// packages/general/src/time/Time.ts:77-78 at 2fc8945be), replaced by a test for
+// the whole process; here the clock is the node's.
+func (ep *Endpoint) setClock(servers []contract.ClusterServer) []contract.ClusterServer {
+	clk := ep.endpointState().clock
+	for _, srv := range servers {
+		if s, ok := srv.(clockSetter); ok {
+			s.SetClock(clk)
+		}
+	}
+	return servers
 }
 
 // materialize runs the measurement's and the battery's materialisers and
@@ -538,10 +560,11 @@ const identifyClusterID datatype.ClusterID = 0x0003
 // enableTags opts the Descriptor into TagList with ep's [Endpoint.Tags]
 // — matter.js DescriptorServer.with("TagList") and its tagList state
 // (support/chip-testing/src/BridgeTestInstance.ts:310-317); without tags
-// TagList stays off (Descriptor.EnableTagList).
+// TagList stays off (Descriptor.EnableTagList), as it does for tags the
+// Descriptor refuses, which no assembled endpoint has ([checkTags]).
 func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 	if len(ep.Tags) > 0 {
-		descriptor.EnableTagList(ep.Tags...)
+		_ = descriptor.EnableTagList(ep.Tags...)
 	}
 }
 
