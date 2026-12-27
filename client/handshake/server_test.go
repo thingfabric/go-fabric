@@ -632,19 +632,37 @@ func TestCASEServerHandsTheSessionOverAsItIsEstablished(t *testing.T) {
 func TestCASEServerSlowerThanTheStandaloneAck(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
-	acked := make(chan struct{})
-	var once sync.Once
+	acked, sentAgain, handled := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var ackOnce, handledOnce sync.Once
+	var sigma2s atomic.Int32
 	r.serverRec.setHook(func(d []byte) {
-		if op, _, ok := unsecuredMessage(d); ok && op == mrp.StandaloneAckOpcode {
-			once.Do(func() { close(acked) })
+		switch op, _, ok := unsecuredMessage(d); {
+		case !ok:
+		case op == mrp.StandaloneAckOpcode:
+			ackOnce.Do(func() { close(acked) })
+		case op == mrp.SCOpcodeSigma2:
+			if sigma2s.Add(1) == 2 {
+				close(sentAgain)
+			}
 		}
 	})
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	r.resolveAfter(ctx, acked)
+	// The acknowledgement is held until the Sigma2 behind it was sent a second
+	// time: the first one arrived long ago and nobody has handled it.
 	r.nodeRec.setBeforeHandle(func(d []byte) {
-		if op, _, ok := unsecuredMessage(d); ok && op == mrp.StandaloneAckOpcode {
-			time.Sleep(50 * time.Millisecond) // longer than the Sigma2 takes to arrive
+		switch op, _, ok := unsecuredMessage(d); {
+		case !ok:
+		case op == mrp.StandaloneAckOpcode:
+			select {
+			case <-sentAgain:
+			case <-handled:
+				t.Error("the Sigma2 was handled before the acknowledgement that came first")
+			case <-ctx.Done():
+			}
+		case op == mrp.SCOpcodeSigma2:
+			handledOnce.Do(func() { close(handled) })
 		}
 	})
 	if _, _, err := r.open(ctx, r.nodeFabric); err != nil {
