@@ -286,7 +286,7 @@ func (p *Peer) goWork(fn func()) bool {
 func (p *Peer) onServiceChanged() {
 	hasTXT := p.service.HasTXTRecord()
 	parsed := p.service.TXTData()
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	p.mu.Lock()
 	merged := overlayTXT(cleared(p.desc.DiscoveryData, hasTXT), parsed)
 	if p.desc.DiscoveryData == nil || !sameTXT(*p.desc.DiscoveryData, merged) {
@@ -466,7 +466,7 @@ func (p *Peer) save() (again bool) {
 func (p *Peer) addSession(s *exchange.Session) {
 	// The discovered addresses are read before the lock: the read takes
 	// the discovery cache's lock, and no session read waits behind it.
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	at := p.lockAt(s)
 	if p.closed || slices.Contains(p.sessions, s) {
 		p.mu.Unlock()
@@ -634,7 +634,7 @@ func (p *Peer) learnHost(discovered []discovery.Address) {
 // followAddress makes the session's address, after a migration, the
 // operational address (Peer.ts:161-163, MessageChannel.networkAddressChanged).
 func (p *Peer) followAddress(s *exchange.Session) {
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	at := p.lockAt(s)
 	defer p.mu.Unlock()
 	p.followAddressLocked(s, at, discovered)

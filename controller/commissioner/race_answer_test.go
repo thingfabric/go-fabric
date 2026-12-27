@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -143,7 +144,7 @@ func commissionAsAnsweredAttempt(t *testing.T, overChannel bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	c := &Commissioner{cfg: Context{Exchanges: mgr, Clock: newFakeClock()}, log: discard()}
+	c := &Commissioner{cfg: Context{Exchanges: mgr, Peers: &peer.Set{}, Clock: newFakeClock()}, log: discard()}
 	opts := Options{Fabric: fabric, Passcode: 20202021, Timeout: time.Hour}
 	if overChannel {
 		opts.Channel = dev

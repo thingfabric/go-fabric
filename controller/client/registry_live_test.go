@@ -6,11 +6,13 @@ package client_test
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"log/slog"
 	"net"
 	"net/netip"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -131,7 +133,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 		t.Fatal(err)
 	}
 	resumption := &handshake.MemoryResumptionStore{}
-	lr.set, err = peer.NewSet(peer.Context{Exchanges: lr.mgr, Names: names, Fabrics: lr.fabric.Lookup, Resumption: resumption, Logger: discardLog()})
+	lr.set, err = peer.NewSet(peer.Context{Exchanges: lr.mgr, Names: names, Fabrics: lr.fabric.Lookup, Resumption: resumption, Logger: discardLog(), Interfaces: []string{"held0"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -314,6 +316,17 @@ func TestLiveRegistry(t *testing.T) {
 		t.Fatalf("stored %v", got)
 	}
 	t.Logf("record: fabric index on peer %d, addresses %v", rec.FabricIndexOnPeer, rec.Addresses)
+	// A record's link-local address on another interface than the controller is
+	// held to (peer.Context.Interfaces) is not pinged; the device's own is.
+	foreign := netip.MustParseAddrPort("[fe80::9%other0]:5540")
+	restore := client.WithRecordAddress(n, foreign)
+	if _, err := n.PingAddress(ctx, foreign); !errors.Is(err, client.ErrConfig) || !strings.Contains(err.Error(), "not held to") {
+		t.Errorf("ping of %s: %v, want ErrConfig for its interface", foreign, err)
+	}
+	restore()
+	if _, err := n.PingAddress(ctx, nodeAddr); err != nil {
+		t.Errorf("ping of the device's address: %v", err)
+	}
 
 	// 2. The fabric label: the commissioner set "live"; after the first
 	// SubscriptionAlive there is nothing to reconcile. Renamed, and the node

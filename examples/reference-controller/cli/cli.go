@@ -106,6 +106,7 @@ type globalOptions struct {
 	attestation string
 	logLevel    string
 	listen      string
+	interfaces  stringsFlag
 	nodeListen  string
 	timeout     durationFlag
 	caKey       string
@@ -130,6 +131,7 @@ func (o *globalOptions) register(fs *flag.FlagSet) {
 	fs.StringVar(&o.attestation, "attestation", o.attestation, "on an attestation finding: accept, reject or ask (default ask on a terminal, reject otherwise)")
 	fs.StringVar(&o.logLevel, "log-level", o.logLevel, "log level: debug, info, warn or error")
 	fs.StringVar(&o.listen, "listen", o.listen, "the controller's UDP address")
+	fs.Var(&o.interfaces, "interface", "hold the controller to this network interface, by name (repeatable; default every interface)")
 	// Read nowhere since the second node was retired (#416); kept until the
 	// flag's removal so a script that passes it still runs.
 	fs.StringVar(&o.nodeListen, "node-listen", o.nodeListen, "deprecated: no effect since v0.18.0, which retired the controller's second node (the group sender and the OTA provider use --listen); will be removed")

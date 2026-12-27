@@ -9,6 +9,8 @@ import (
 	"net"
 
 	"golang.org/x/net/ipv6"
+
+	"thingfabric.dev/go-fabric/internal/netiface"
 )
 
 // ErrNoMulticastInterface is returned by [Listener.JoinGroup] when not one
@@ -33,6 +35,15 @@ var multicastInterfaces = func() []net.Interface {
 	return out
 }
 
+// groupInterfaces are the interfaces group messages run over now: of
+// multicastInterfaces those the listener is held to ([Config].Interfaces).
+func (l *Listener) groupInterfaces() []net.Interface {
+	if l.interfaces == nil {
+		return multicastInterfaces()
+	}
+	return netiface.Select(*l.interfaces, multicastInterfaces())
+}
+
 // multicastMember is the optional multicast surface of a socket that is
 // no kernel socket — the in-memory socket of fabrictest's network, handed
 // in through [NewFromConn]. [Listener.JoinGroup],
@@ -51,7 +62,8 @@ type multicastMember interface {
 }
 
 // JoinGroup makes the listener's socket a member of the IPv6 multicast
-// group on every up, multicast-capable interface, so group messages sent
+// group on every up, multicast-capable interface — with [Config].Interfaces
+// on those of them — so group messages sent
 // to it on the listener's port arrive through [Listener.Serve]. A failure
 // on one interface does not stop the others; the call fails only when no
 // interface joined. Mirrors matter.js NodeJsUdpSocket.addMembership, which
@@ -89,7 +101,7 @@ func (l *Listener) membership(group net.IP, join bool) error {
 		done    int
 		lastErr error
 	)
-	for _, ifi := range multicastInterfaces() {
+	for _, ifi := range l.groupInterfaces() {
 		var err error
 		if join {
 			err = pc.JoinGroup(&ifi, addr)
@@ -144,7 +156,7 @@ func (l *Listener) SendMulticast(group net.IP, port int, payload []byte) error {
 	if !ok {
 		return fmt.Errorf("%w: %v: not a kernel socket", ErrNoMulticastInterface, group)
 	}
-	done, lastErr := l.mcast.sendAll(ipv6.NewPacketConn(uc), multicastInterfaces(), payload, &net.UDPAddr{IP: group, Port: port})
+	done, lastErr := l.mcast.sendAll(ipv6.NewPacketConn(uc), l.groupInterfaces(), payload, &net.UDPAddr{IP: group, Port: port})
 	if done == 0 {
 		if lastErr == nil {
 			return fmt.Errorf("%w: %v", ErrNoMulticastInterface, group)

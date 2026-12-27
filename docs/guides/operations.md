@@ -301,7 +301,11 @@ not have is accepted — interfaces come and go, and the interface check
 picks it up when it appears — and `Node.DiagnoseMDNS()` reports it
 (`interface_not_found`), as it does a named bridge (`interface_filtered`)
 and a named interface without an advertised address
-(`interface_no_addresses`). The list does not scope the UDP listen socket;
+(`interface_no_addresses`). The controller's list,
+`controller.Config.Interfaces`, takes the same names but refuses an unknown
+one at start: an advertiser may wait for its interface, while a controller
+told a wrong name would only report devices it cannot find
+([interfaces of a controller](../getting-started/controller.md#network-interfaces)). The list does not scope the UDP listen socket;
 `Network.Listen` takes a host address for that.
 
 A node may start with no multicast interface up at all — a node

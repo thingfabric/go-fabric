@@ -7,6 +7,7 @@ import (
 	"context"
 	"crypto/rand"
 	"fmt"
+	"slices"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/mdns"
@@ -61,14 +62,18 @@ func (c *Controller) advertise(ctx context.Context, a Advertise, adv Advertiser,
 }
 
 // openAdvertiser is the controller's advertiser: adv when given, else a
-// responder of its own that Close closes (mdns.NewResponder); opened once
-// for every record the controller publishes.
+// responder of its own that Close closes (mdns.NewResponder), on the interfaces
+// the controller is held to ([Config].Interfaces); opened once for every record the controller publishes.
 func (c *Controller) openAdvertiser(adv Advertiser) Advertiser {
 	if c.adv != nil {
 		return c.adv
 	}
 	if adv == nil {
-		adv = mdns.NewResponder()
+		r := mdns.NewResponder()
+		if len(c.interfaces) > 0 {
+			r.InterfaceFilter = func(name string) bool { return !slices.Contains(c.interfaces, name) }
+		}
+		adv = r
 		c.advOwn = true
 	}
 	c.adv = adv

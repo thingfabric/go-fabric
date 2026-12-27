@@ -243,6 +243,17 @@ func Open(logger *slog.Logger) (*Names, error) {
 	return NewNames(conn, logger), nil
 }
 
+// OpenOn is Open held to the host's interfaces of the given names
+// ([mdns.OpenQueryConnOn]): it asks on each of them and hears nothing of
+// another. An empty list is Open.
+func OpenOn(interfaces []string, logger *slog.Logger) (*Names, error) {
+	conn, err := mdns.OpenQueryConnOn(interfaces, logger)
+	if err != nil {
+		return nil, fmt.Errorf("discovery: open: %w", err)
+	}
+	return NewNames(conn, logger), nil
+}
+
 // NewNames returns a cache receiving on conn. The cache owns conn from
 // here on: [Names.Close] closes it.
 func NewNames(conn mdns.QueryConn, logger *slog.Logger) *Names {

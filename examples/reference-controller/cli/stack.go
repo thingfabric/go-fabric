@@ -160,20 +160,17 @@ func openStack(e *env) (_ *stack, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("--trust: %w", err)
 	}
-	// The socket is this tool's, for --listen's IPv4 preference;
+	// The socket is this tool's, for --listen's IPv4 preference, so it is
+	// held to --interface here;
 	// controller.New serves it and closes it.
-	l, err := udp.New(udp.Config{LocalAddr: e.opts.listen, PreferIPv4: isIPv4Listen(e.opts.listen)})
+	l, err := udp.New(udp.Config{LocalAddr: e.opts.listen, PreferIPv4: isIPv4Listen(e.opts.listen), Interfaces: e.opts.interfaces})
 	if err != nil {
 		return nil, err
-	}
-	openNames := discovery.Open
-	if hooks.names != nil {
-		openNames = hooks.names
 	}
 	cfg := controller.Config{
 		DB: s.db, Attestation: trust, Listener: l,
 		VendorID: fabricVendorID, Label: fabricLabel, CAKey: rootSigner, Sealer: sealer,
-		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: openNames,
+		Logger: e.log, Node: client.Config{Logger: e.log}, ManualStart: true, Names: hooks.names, Interfaces: e.opts.interfaces,
 	}
 	if e.ownNode {
 		if err := migrateSelfRecord(e.ctx, s.settings); err != nil {

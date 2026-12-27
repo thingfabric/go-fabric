@@ -411,6 +411,15 @@ func AddRecordAddress(n *Node, a netip.AddrPort) {
 	})
 }
 
+// WithRecordAddress is AddRecordAddress until the returned func is called.
+func WithRecordAddress(n *Node, a netip.AddrPort) (restore func()) {
+	before := n.Record().Addresses
+	AddRecordAddress(n, a)
+	return func() {
+		n.updateRecord(context.Background(), func(r *Record) { r.Addresses = before })
+	}
+}
+
 // StoredAsLeft reports node id's stored record noting that its device left.
 func StoredAsLeft(st Store, id string) (bool, error) {
 	values, err := st.LoadEntry(context.Background(), id, entryRecord)

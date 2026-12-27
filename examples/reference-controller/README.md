@@ -34,6 +34,7 @@ They go before or after the command.
 | `--attestation accept\|reject\|ask` | `ask` on a terminal, `reject` otherwise | What an attestation finding does to a pairing. |
 | `--log-level debug\|info\|warn\|error` | `warn` | The log, as `slog` text on stderr. |
 | `--listen <addr>` | `[::]:0` | The controller's UDP socket. |
+| `--interface <name>` | every interface | Holds the controller to a network interface of the host (`eth0`, `en0`); repeatable. It asks over DNS-SD and sends group messages on the named interfaces alone, and dials no link-local address of another. A name the host does not have is an error. |
 | `--node-listen <addr>` | `[::]:0` | Deprecated: accepted, without effect since v0.18.0, which retired the controller's second node — the group sender and the OTA provider use the controller's socket (`--listen`). The flag will be removed. |
 | `--timeout <duration>` | `60s` | How long a command waits for the network (a bare number is seconds). |
 | `--ca-key file:<path>` | unset | The CA root key in a passphrase-encrypted key file instead of the database; the passphrase comes from `GOFABRIC_KEY_PASSPHRASE`. A missing file is created: with the root key the database holds (which then leaves the database), or a new key for a new database. Every later run needs the flag. |

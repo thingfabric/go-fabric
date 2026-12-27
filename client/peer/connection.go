@@ -352,6 +352,9 @@ func (c *connection) run() {
 	c.mu.Unlock()
 
 	for change := range changes {
+		if !p.Dialable(change.Address.IP) {
+			continue
+		}
 		c.mu.Lock()
 		switch change.Kind {
 		case discovery.AddressAdded:

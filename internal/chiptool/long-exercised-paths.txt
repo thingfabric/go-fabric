@@ -93,6 +93,7 @@ clock/
 internal/clockvar/
 # NetworkInterfaces, among the global reads of every cluster in 2_5.py
 # (:166); 2.1 :123 does not read it in the harness (a UserPrompt step).
+internal/netiface/
 internal/netwatch/
 
 # --- Every endpoint's servers -------------------------------------------

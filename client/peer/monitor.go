@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -214,8 +215,8 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 		return true
 	}
 	current := s.Route().AddrPort()
-	current = netip.AddrPortFrom(named(current.Addr()), current.Port())
-	discovered := unicastDestinations(p.service.Addresses())
+	current = netip.AddrPortFrom(netiface.Named(current.Addr()), current.Port())
+	discovered := unicastDestinations(p.discovered())
 	log := p.log.With(slog.String("reason", reason.String()), slog.String("address", current.String()))
 	if p.icdAwaited() {
 		adoptICDAddress(p, s, current, discovered, log)

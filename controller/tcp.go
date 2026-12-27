@@ -173,7 +173,7 @@ func (c *Controller) bindTransports(listen string, given *UDPListener) (udpListe
 	for attempt := 1; ; attempt++ {
 		udpListener = given
 		if udpListener == nil {
-			if udpListener, err = udp.New(udp.Config{LocalAddr: addr, Logger: c.log}); err != nil {
+			if udpListener, err = udp.New(udp.Config{LocalAddr: addr, Interfaces: c.interfaces, Logger: c.log}); err != nil {
 				if refused == nil || !portbind.Taken(err) || attempt >= attempts {
 					return nil, nil, err
 				}

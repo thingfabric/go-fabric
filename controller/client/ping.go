@@ -49,8 +49,9 @@ const pingMaxRetransmissions = 2
 // cannot make the controller send session traffic to any host:port (the
 // references' callers probe only a peer's discovered addresses — a module
 // rule, not a mirrored one). An address that does not answer is
-// [ErrUnreachable], naming addr; a node not yet commissioned is
-// [ErrNotCommissioned], one without a session [ErrNoSession], a closed one
+// [ErrUnreachable], naming addr; a link-local address of an interface the
+// controller is not held to (peer.Context.Interfaces) is refused with
+// [ErrConfig] too; a node not yet commissioned is [ErrNotCommissioned], one without a session [ErrNoSession], a closed one
 // [ErrClosed]; the end of ctx is ctx's error. A ping waits for no ICD to
 // wake: it is matter.js's protocol-level probe, not a
 // ClientNodeInteraction call, and a sleeping LIT ICD fails it.
@@ -67,6 +68,9 @@ func (n *Node) PingAddress(ctx context.Context, addr netip.AddrPort) (time.Durat
 	}
 	if !n.hasAddress(addr) {
 		return 0, fmt.Errorf("%w: %s is not an address of node %s", ErrConfig, addr, n.ID())
+	}
+	if p := n.peer(); p != nil && !p.Dialable(addr.Addr()) {
+		return 0, fmt.Errorf("%w: %s is on an interface the controller is not held to", ErrConfig, addr)
 	}
 	opts := interaction.ProbeOptions{
 		AddressOverride: route.UDP(addr), SuppressPeerLoss: true, MaxRetransmissions: pingMaxRetransmissions,

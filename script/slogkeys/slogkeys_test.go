@@ -96,7 +96,8 @@ var areaKeys = []string{
 	"floor", "force", "former", "formerly", "fragment_size", "from",
 	"general_code", "github", "grace", "hint", "holds", "host",
 	"icac_bytes", "ideal", "ids", "iface", "ignored", "in",
-	"incoming", "initial_events", "initial_reports", "instance", "interval",
+	"incoming", "initial_events", "initial_reports", "instance", "interfaces",
+	"interval",
 	"invoke_fabric_index", "invokes", "ipk_len", "ipv4", "ipv6",
 	"key", "key_set", "keys", "kind", "label", "last_counter", "left",
 	"listen", "location", "lockout", "max", "max_attempts", "max_bytes",
@@ -158,7 +159,7 @@ var areaKeys = []string{
 	"max_block_size", "max_length", "metadata_bytes", "skip_bytes", "start_offset",
 	// bridge: whether the StatusResponse answering a flushed report could
 	// not be decoded (matter.tx.*.flush_answered).
-	"undecodable",
+	"undecodable", "up",
 	// controller/client: the redacting LogValue of ICDRegistration and
 	// CommissioningWindow, one key per field.
 	"client_type", "last_offset", "manual_code", "monitored_subject",
