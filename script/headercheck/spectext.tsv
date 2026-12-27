@@ -10,7 +10,7 @@
 .github/workflows/chip-image.yml	bb3165d2ccb4	0
 .github/workflows/chiptool-on-merge.yml	97db30d47d22	0
 .github/workflows/chiptool-release-wait.yml	b7b19e3f1bcd	0
-.github/workflows/chiptool.yml	85d5df42fe0c	0
+.github/workflows/chiptool.yml	f69c9352dcb6	0
 .github/workflows/ci.yml	922f76bcd664	0
 .github/workflows/codeql.yml	855440319d66	0
 .github/workflows/dependabot-auto-merge.yml	cc79c6376cf1	0
@@ -32,7 +32,7 @@ CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
 Makefile	655ccc5af21e	0
 NOTICE	077efdb07f4a	0
-README.md	f7efc4ed60d6	0
+README.md	f3c2956a6b8d	0
 THIRD-PARTY-NOTICES.md	1bd8ec881a9c	0
 bdx/bdx_parity_matterjs_test.go	3afd5fd38277	0
 bdx/body_sealed_internal_test.go	4b9ff06c01f0	0
@@ -4793,7 +4793,7 @@ internal/chiptool/gocert_opcreds_test.go	a3077b08453b	0
 internal/chiptool/gocert_payload_test.go	8ba97f314d5c	0
 internal/chiptool/gocert_prompt_test.go	8670371a4e1f	0
 internal/chiptool/gocert_sc_test.go	3f71cfad7d3b	0
-internal/chiptool/gocert_select_test.go	715aae529647	0
+internal/chiptool/gocert_select_test.go	c92947731592	0
 internal/chiptool/gocert_su_test.go	87a521134727	0
 internal/chiptool/gocert_tc_test.go	2d96f714e663	0
 internal/chiptool/gocert_tcp_test.go	40905f6f5e9c	0
@@ -4832,7 +4832,7 @@ internal/chiptool/testdata/webrtc_peer.py	f9e929303f01	0
 internal/chiptool/thermostat_test.go	f285707b3389	0
 internal/chiptool/workflow_longpaths_test.go	f3d410ac8bb7	0
 internal/chiptool/workflow_nightly_test.go	a8a7df4759f0	0
-internal/chiptool/workflow_verdict_test.go	95264ca96d1e	0
+internal/chiptool/workflow_verdict_test.go	a64e1051b16b	0
 internal/chiptool/workflow_wait_test.go	5a34c0f58062	0
 internal/clockvar/clockvar.go	7cd4b3bedfaf	0
 internal/clockvar/clockvar_test.go	51659512676c	0

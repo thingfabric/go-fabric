@@ -113,7 +113,8 @@
 # so: this module IS the Matter stack, so almost any change to it can move
 # commissioning. The rule is inverted for that reason: the run is skipped when
 # every changed path is documentation (docs/, notes/, a Markdown file,
-# mkdocs.yml, the .github files that are not workflows), and starts for
+# mkdocs.yml, the .github files that are not workflows, script/headercheck's
+# spectext.tsv and specread.tsv), and starts for
 # everything else — Go code, the Makefile (the harness image's digest, the
 # timeouts, the skip lists), and every file the daemon embeds (the SQL
 # migrations, parity/schema.json, the DCL trust roots). A list of what starts
@@ -236,10 +237,14 @@ jobs:
           echo "changed files:"; while IFS= read -r f; do echo "  $f"; done <<<"$changed"
           # Documentation only: the documentation trees, Markdown anywhere,
           # the site's configuration, the .github files that are not
-          # workflows. Any other changed path starts the suite -- the Go
+          # workflows, and the two lists that record the check of the texts
+          # against the specification: a changelog line moves spectext.tsv,
+          # so without them no release pull request was documentation only
+          # or in release shape. Only script/headercheck reads them, which
+          # ci.yml runs. Any other changed path starts the suite -- the Go
           # code, the Makefile, every embedded file, every workflow
           # (TestWorkflowCodeFilter holds this pattern).
-          docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$)|\.md$'
+          docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$|script/headercheck/(spectext|specread)\.tsv$)|\.md$'
           # long-on-base reads the same pattern (issue 651): one definition.
           echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
           if [ -n "$changed" ] && grep -Evq "$docs_only" <<<"$changed"; then
