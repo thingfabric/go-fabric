@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13195,
+  "entry_points": 13208,
   "initializers": 434,
   "entry_packages": [
     ".",
@@ -350,9 +350,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30359,
-    "reachable": 23023,
-    "whitelisted": 7320,
+    "total_exported": 30365,
+    "reachable": 23028,
+    "whitelisted": 7321,
     "unreachable": 16
   },
   "by_package": [
@@ -11010,6 +11010,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/dnssd_names_parity_matterjs_test.go",
       "line": 276
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestIdentifierCriteria",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/criteria_test.go",
+      "line": 16
     },
     {
       "package": "client/discovery",
@@ -24330,14 +24337,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1447
+      "line": 1461
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1443
+      "line": 1457
     },
     {
       "package": "controller",
