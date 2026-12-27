@@ -27,7 +27,7 @@ var projectNamed = [SourceCount]*regexp.Regexp{
 
 var (
 	// serverPath is a path of matterjs-server.
-	serverPath = regexp.MustCompile(`(?:packages/ws-(?:controller|client)|python_client)/`)
+	serverPath = regexp.MustCompile(`(?:packages/(?:ws-controller|ws-client|custom-clusters)|python_client)/`)
 	// chipCited is a file as connectedhomeip has them. Other projects have
 	// such files too, so a bare one names it only if [NoticesFile] has it.
 	chipCited = regexp.MustCompile(`[\w./-]*\w\.(?:cpp|cc|hpp|h|mm|py|kt|yaml)\b`)

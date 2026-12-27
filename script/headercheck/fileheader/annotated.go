@@ -60,7 +60,7 @@ func lineRef(text string) bool {
 func (t *Tree) citedSource(file string) Source {
 	switch path.Ext(file) {
 	case ".ts", ".tsx":
-		if t.serverTests[path.Base(file)] || strings.Contains(file, "packages/ws-") {
+		if t.serverTests[path.Base(file)] || serverPath.MatchString(file) {
 			return MatterJSServer
 		}
 		return MatterJS

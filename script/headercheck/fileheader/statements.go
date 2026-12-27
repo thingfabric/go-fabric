@@ -39,7 +39,7 @@ const (
 
 	matterJSName = `matter[. _]js\b|matter-?js(?:[^\w/-]|$)|@matter/[\w-]+|(?:packages|support)/|` + tsFile
 	chipName     = `connectedhomeip\b|chip's\b|(?:chip|CHIP|Matter) SDK\b|SDK\b|(?:src|examples)/` + chipFile + `|` + chipFile
-	serverName   = `matterjs-server\b|packages/ws-(?:controller|client)/`
+	serverName   = `matterjs-server\b|packages/(?:ws-controller|ws-client|custom-clusters)/`
 )
 
 func statement(source string) *regexp.Regexp {
@@ -101,7 +101,7 @@ var (
 	sourceHints = [SourceCount][]string{
 		MatterJS:         {"matter.js", "matterjs", "matter js", "matter_js", "matter-js", "@matter/", "packages/", "support/", ".ts"},
 		CHIP:             {"connectedhomeip", "chip", "sdk", ".cpp", ".hpp", ".h", ".mm"},
-		MatterJSServer:   {"matterjs-server", "packages/ws-"},
+		MatterJSServer:   {"matterjs-server", "packages/ws-", "packages/custom-clusters/"},
 		ZigbeeConverters: {"zigbee-herdsman-converters"},
 		CIERGBConverter:  {"cie-rgb-converter"},
 		AioESPHomeAPI:    {"aioesphomeapi"},
@@ -218,7 +218,7 @@ func (t *Tree) ofServer(statement, sentence string) bool {
 	if strings.Contains(strings.ToLower(statement), "matter.js") {
 		return false
 	}
-	return strings.Contains(sentence, "matterjs-server") || strings.Contains(sentence, "packages/ws-") ||
+	return strings.Contains(sentence, "matterjs-server") || serverPath.MatchString(sentence) ||
 		slices.ContainsFunc(sourcePath.FindAllString(sentence, 1), func(f string) bool { return t.serverTests[path.Base(f)] })
 }
 
@@ -250,7 +250,7 @@ func (t *Tree) namedTests(text string) origins {
 		}
 		name := text[m[0]:m[1]]
 		s := MatterJS
-		if strings.HasPrefix(name, "packages/ws-") || t.serverTests[path.Base(name)] {
+		if serverPath.MatchString(name) || t.serverTests[path.Base(name)] {
 			s = MatterJSServer
 		}
 		out[s] = append(out[s], name)
