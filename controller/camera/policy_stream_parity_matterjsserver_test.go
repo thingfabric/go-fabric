@@ -371,6 +371,51 @@ func TestRequestVideoLimitsParityMatterjsServer(t *testing.T) {
 	})
 }
 
+// TestCeilingBeforeOfferParityMatterjsServer is describe("the ceiling before
+// the offer's limits") (StreamPolicyTest.ts:257-322, matterjs-server at
+// 9df552b).
+func TestCeilingBeforeOfferParityMatterjsServer(t *testing.T) {
+	sensor4K, fast := spCapabilities(), spCapabilities()
+	sensor4K.sensor, sensor4K.maxFrameRate = resolution{3840, 2160}, 20
+	fast.maxFrameRate = 60
+	frames := func(perSecond float64) selectedVideoCodecLimits {
+		return selectedVideoCodecLimits{codec: spH264, videoCodecLimits: videoCodecLimits{maxFrameRate: stated(perSecond)}}
+	}
+	atMost := func(width, height int) *videoHints {
+		return rangeHints(videoRangeBounds{maxResolution: resolution{width, height}})
+	}
+	cases := []struct {
+		name   string
+		caps   videoCapabilities
+		limits selectedVideoCodecLimits
+		hints  *videoHints
+		// want is the zero ceiling for none.
+		want videoCeiling
+	}{
+		{"states the camera's ceiling when H.264 level 3.1 lowers the frame size", sensor4K, firefoxLimits, nil, videoCeiling{resolution{3840, 2160}, 20}},
+		{"is absent when only the default frame rate cap is below the offer's frame rate", fast, frames(40), nil, videoCeiling{}},
+		{"states the default frame rate cap when the offer's frame rate is below it", fast, frames(25), nil, videoCeiling{resolution{2560, 1440}, 30}},
+		{"states the caller's ceiling when only the offer's frame rate is lower", sensor4K, frames(10), atMost(1920, 1080), videoCeiling{resolution{1920, 1080}, 20}},
+		{"is absent when the caller's ceiling is already within the offer's limits", sensor4K, firefoxLimits, atMost(1280, 720), videoCeiling{}},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			var got videoCeiling
+			if before := selectVideo(c.caps, c.limits, c.hints).beforeOffer; before != nil {
+				got = *before
+			}
+			if got != c.want {
+				t.Errorf("before the offer %+v, want %+v", got, c.want)
+			}
+		})
+	}
+	t.Run("states the camera's ceiling when H.264 level 3.1 lowers the frame size/window", func(t *testing.T) {
+		if e := envelopeOf(t, sensor4K, firefoxLimits, nil); e.maxResolution != (resolution{1280, 720}) || e.maxFrameRate != 20 {
+			t.Errorf("envelope = %+v", e)
+		}
+	})
+}
+
 // TestCodedFrameParityMatterjsServer is describe("the coded frame against the
 // offer's limits") (StreamPolicyTest.ts:324-482, matterjs-server at 9df552b).
 // mb is the 256 pixels of a macroblock.

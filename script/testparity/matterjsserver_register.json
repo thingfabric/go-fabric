@@ -435,7 +435,6 @@
         "controller/camera:TestSliceDUntrackedSessionEndsParityMatterjsServer"
       ],
       "missing": [
-        "logs how the offer lowers the video window",
         "counts a referenced snapshot stream as holding its encoder",
         "counts an unreferenced snapshot stream when eviction is not allowed",
         "searches when an unreferenced snapshot stream could be freed",
@@ -737,11 +736,6 @@
         "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer"
       ],
       "missing": [
-        "states the camera's ceiling when H.264 level 3.1 lowers the frame size",
-        "is absent when only the default frame rate cap is below the offer's frame rate",
-        "states the default frame rate cap when the offer's frame rate is below it",
-        "states the caller's ceiling when only the offer's frame rate is lower",
-        "is absent when the caller's ceiling is already within the offer's limits",
         "is true when streams that cannot be freed fill every encoder",
         "is false while an encoder is left",
         "does not count a stream the request can free",

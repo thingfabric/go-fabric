@@ -262,6 +262,13 @@ func TestSliceAOfferDecodeLimitsParityMatterjsServer(t *testing.T) {
 	hd := videoCodecLimits{maxPixels: stated(1280 * 720)}
 	max1080p := sliceAHints(videoRangeBounds{maxResolution: resolution{1920, 1080}})
 
+	t.Run("logs how the offer lowers the video window", func(t *testing.T) {
+		_, _, logged := resolve(t, sliceAWithStreams(), hd, nil)
+		want := []string{"level=INFO msg=camera.video.offer_limits_window node_id=5 endpoint=1 codec=H265 used.max_pixels=921600 from=2560x1440 from_frame_rate=30 to=1280x720 to_frame_rate=30"}
+		if !slices.Equal(logged, want) {
+			t.Errorf("logged %q, want %q", logged, want)
+		}
+	})
 	t.Run("asks for the stated max_resolution past the offer's frame size at the offer's frame rate, and logs it", func(t *testing.T) {
 		limits := hd
 		limits.maxPixelsPerSecond = stated(1280 * 720 * 30)

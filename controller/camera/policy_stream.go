@@ -371,13 +371,24 @@ func planBitRateFloor(plan *videoPlan, r resolution) int {
 	return plan.envelope.minBitRate
 }
 
+// videoCeiling is how large and how fast a video window can be. Mirrors
+// matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:324-328 at
+// 9df552b.
+type videoCeiling struct {
+	maxResolution resolution
+	maxFrameRate  int
+}
+
 // videoSelection is computeVideoEnvelope's answer: a plan, or the caller's
 // bound that rules every window out, with the ceiling it met.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:238-246
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:330-341
+// at 9df552b.
 type videoSelection struct {
 	plan *videoPlan
+	// beforeOffer is what the camera and the caller would have allowed, nil
+	// unless the offer's limits took something of it.
+	beforeOffer *videoCeiling
 	// unsatisfiable is set when plan is nil.
 	unsatisfiable *IncompatibleBound
 }
@@ -389,8 +400,8 @@ type videoSelection struct {
 // binding, and make the call fail; those taken from the camera's minimum
 // viewport or a trade-off point give way.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:252-371
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:347-475
+// at 9df552b.
 func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	caps, limits := args.capabilities, args.limits
 	var hints videoHints
@@ -405,6 +416,7 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	if hints.maxResolution != (resolution{}) {
 		maxResolution = clampDown(maxResolution, hints.maxResolution)
 	}
+	beforeOffer := videoCeiling{maxResolution: maxResolution, maxFrameRate: frameRateCeiling}
 	// One frame per second has to fit the pixel rate, so it bounds the size
 	// as well.
 	if limit := limits.maxPixels.tighter(limits.maxPixelsPerSecond); limit.set {
@@ -464,7 +476,11 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 		plan.bitRatePoints = codecPoints
 	}
 	plan.certificationWindow = planCertificationWindow(envelope, allowedFrameRateAtSize, frameRateFloor, codecPoints, limits, &hints)
-	return videoSelection{plan: plan}
+	selection := videoSelection{plan: plan}
+	if !beforeOffer.maxResolution.fitsUnder(maxResolution) || beforeOffer.maxFrameRate > maxFrameRate {
+		selection.beforeOffer = &beforeOffer
+	}
+	return selection
 }
 
 // callerFrameRates are the highest rate the camera and the caller allow and

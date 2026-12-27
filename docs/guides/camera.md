@@ -653,7 +653,9 @@ browsers decode more than they offer; the frame rate stays what the offer
 allows at its own size. So a host that shows the picture at 1920x1080 states
 that, and one that hands the stream to a decoder that ends at the offered level
 states no `MaxResolution`, or one within it. The log has
-`camera.video.offer_limits_raised` when that happens. What a level allows is
+`camera.video.offer_limits_raised` when that happens, and
+`camera.video.offer_limits_window` when the offer makes the picture smaller or
+slower than the camera and the host allow. What a level allows is
 counted by the coded frame, whose sides are whole blocks of 16 (H.264) or 8
 (H.265).
 

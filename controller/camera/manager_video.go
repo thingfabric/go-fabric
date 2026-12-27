@@ -221,6 +221,12 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 		return nil, e
 	}
 	l.plan = selection.plan
+	if before := selection.beforeOffer; before != nil {
+		env := l.plan.envelope
+		l.log(ctx, "camera.video.offer_limits_window", limitsAttr("used", limits),
+			slog.String("from", before.maxResolution.String()), slog.Int("from_frame_rate", before.maxFrameRate),
+			slog.String("to", env.maxResolution.String()), slog.Int("to_frame_rate", env.maxFrameRate))
+	}
 	l.unlisted = unreported(&m.leases, req.t, st.video)
 	l.room = &streamRoom{
 		m: m, t: req.t, scope: scope, bounds: &l.bounds, priorities: st.streamUsagePriorities, maxPixelRate: st.maxEncodedPixelRate,
