@@ -47,6 +47,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller`: a pairing whose search ends just as a device is found, before its attempt has started, returns the search's error (`discovery.ErrDiscoveryIncomplete`, or the cancel's reason) and no longer `ErrNoDevice`: a device did answer, as in matter.js.
 - `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` takes the bridge down.
 - `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.
 - `cluster/core`, `node`: the CountryCode of SetRegulatoryConfig becomes the root's BasicInformation Location, as in matter.js; it was checked for its length and dropped. "XX" leaves the Location. It is stored, stays when the fail-safe expires, and returns to "XX" once the last fabric is gone and the node idle, or at the next start when the node stopped before that. With the code decoded, Apple Home sent RemoveFabric about 80 s after the initial subscribe (`docs/matter-ecosystem-observations.md`); the pairing has not been repeated since the code is stored.

@@ -76,7 +76,8 @@ var (
 	// ErrConfiguration: a required [Config] field is missing.
 	ErrConfiguration = errors.New("controller: configuration")
 	// ErrNoDevice: no commissionable device answered for the pairing's
-	// target before its deadline.
+	// target before its deadline. A device that answered and could not be
+	// commissioned, or was found as the search ended, is another error.
 	ErrNoDevice = errors.New("controller: no commissionable device answered")
 	// ErrClosed is the error of a method called on a controller after or
 	// during [Controller.Close]. It is not an [ErrConfiguration]: a closed
