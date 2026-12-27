@@ -739,11 +739,7 @@
         "is false when the camera states no encoder count",
         "counts a snapshot stream with encoded pixels and a hardware encoder",
         "does not count a snapshot stream without encoded pixels",
-        "does not count a snapshot stream without a hardware encoder",
-        "refuses a running stream smaller than the first window an allocate would ask",
-        "reuses a stream that reaches the first window's size",
-        "reuses the smaller stream when the caller states no size",
-        "reuses the smaller stream when no window fits the encoder budget"
+        "does not count a snapshot stream without a hardware encoder"
       ],
       "reason": "All 124 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"

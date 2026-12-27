@@ -627,11 +627,17 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 	planOf := func(env videoEnvelope, floor int) *videoPlan {
 		return &videoPlan{envelope: env, frameRateFloor: floor, frameRateCeiling: env.maxFrameRate, allowedFrameRate: env.maxFrameRate}
 	}
-	rate := func(r int) func(*allocatedVideoStream) (int, bool) {
-		return func(*allocatedVideoStream) (int, bool) { return r, true }
-	}
-	noWindow := func(*allocatedVideoStream) (int, bool) { return 0, false }
+	noWindow := func(*allocatedVideoStream) *videoEnvelope { return nil }
 	request := videoEnvelope{codec: spH265, minResolution: resolution{1920, 1080}, maxResolution: resolution{1920, 1080}, minFrameRate: 1, maxFrameRate: 30, minBitRate: 800000, maxBitRate: 4000000, keyFrameInterval: 2000}
+	first := func(w videoEnvelope) func(*allocatedVideoStream) *videoEnvelope {
+		return func(*allocatedVideoStream) *videoEnvelope { return &w }
+	}
+	// rate is a first window of the request's own size.
+	rate := func(r int) func(*allocatedVideoStream) *videoEnvelope {
+		w := request
+		w.maxFrameRate = r
+		return first(w)
+	}
 	with := func(env videoEnvelope, f func(*videoEnvelope)) videoEnvelope {
 		f(&env)
 		return env
@@ -639,7 +645,7 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 	// reusable returns the id of the stream findReusableVideoStream picks
 	// for a plan of the envelope, with the budget free.
 	reusable := func(streams []allocatedVideoStream, env videoEnvelope, bounds videoCallerBounds) int {
-		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, rate(env.maxFrameRate), preferredUsage{}))
+		return streamID(findReusableVideoStream(streams, planOf(env, env.minFrameRate), &bounds, first(env), preferredUsage{}))
 	}
 
 	pointPlan := func(points ...rateDistortionPoint) *videoPlan {
@@ -760,6 +766,29 @@ func TestFindReusableVideoStreamParityMatterjsServer(t *testing.T) {
 			t.Errorf("at 30: %d, want none", got)
 		}
 	})
+	wide := with(request, func(e *videoEnvelope) { e.minResolution = resolution{640, 360} })
+	small := single(func(s *allocatedVideoStream) {
+		s.minResolution, s.maxResolution = resolution{640, 360}, resolution{640, 360}
+	})
+	max1080p := newVideoCallerBounds(codecOnly(spH265), rangeHints(videoRangeBounds{maxResolution: resolution{1920, 1080}}))
+	for _, c := range []struct {
+		name    string
+		streams []allocatedVideoStream
+		bounds  videoCallerBounds
+		first   func(*allocatedVideoStream) *videoEnvelope
+		want    int
+	}{
+		{"refuses a running stream smaller than the first window an allocate would ask", small, max1080p, first(wide), -1},
+		{"reuses a stream that reaches the first window's size", single(nil), max1080p, first(wide), 1},
+		{"reuses the smaller stream when the caller states no size", small, liveViewH265, first(wide), 1},
+		{"reuses the smaller stream when no window fits the encoder budget", small, max1080p, noWindow, 1},
+	} {
+		t.Run("a stated max_resolution/"+c.name, func(t *testing.T) {
+			if got := streamID(findReusableVideoStream(c.streams, planOf(wide, 1), &c.bounds, c.first, preferredUsage{})); got != c.want {
+				t.Errorf("reused %d, want %d", got, c.want)
+			}
+		})
+	}
 	t.Run("reuses a slower stream when no window fits the encoder budget", func(t *testing.T) {
 		if got := streamID(findReusableVideoStream(slower, planOf(target, 1), &liveViewH265, noWindow, preferredUsage{})); got != 1 {
 			t.Errorf("reused %d, want 1", got)

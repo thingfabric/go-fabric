@@ -301,12 +301,14 @@ func (l *videoLadder) share(s allocatedVideoStream) *resolvedStream {
 	return &resolvedStream{streamID: s.videoStreamID, video: &env, provenance: existingStreamProvenance(l.m.leases.reused(l.req.t, s))}
 }
 
-// reuse is the first rung: a stream within the plan, with the frame rate a new
-// one would get in its place.
+// reuse is the first rung: a stream within the plan, no worse than a new one in
+// its place would be.
 func (l *videoLadder) reuse() *resolvedStream {
-	s := findReusableVideoStream(l.streams(), l.plan, &l.bounds, func(c *allocatedVideoStream) (int, bool) {
-		w, ok := firstVideoWindow(l.plan, l.fitsBudget(c))
-		return w.maxFrameRate, ok
+	s := findReusableVideoStream(l.streams(), l.plan, &l.bounds, func(c *allocatedVideoStream) *videoEnvelope {
+		if w, ok := firstVideoWindow(l.plan, l.fitsBudget(c)); ok {
+			return &w
+		}
+		return nil
 	}, l.preferred())
 	if s == nil {
 		return nil
@@ -379,7 +381,7 @@ func (l *videoLadder) matched(ctx context.Context, ref streamRef, window videoEn
 		l.answered = &ref.id
 		return nil, nil
 	}
-	within := findReusableVideoStream([]allocatedVideoStream{s}, l.plan, &l.bounds, func(*allocatedVideoStream) (int, bool) { return window.maxFrameRate, true }, preferredUsage{})
+	within := findReusableVideoStream([]allocatedVideoStream{s}, l.plan, &l.bounds, func(*allocatedVideoStream) *videoEnvelope { return &window }, preferredUsage{})
 	r := l.share(s)
 	r.degraded = within == nil
 	return r, nil

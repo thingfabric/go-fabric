@@ -720,17 +720,20 @@ func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) b
 	return true
 }
 
-// fitsPlan tells whether c lies within the plan and is not slower than a new
-// stream would be. hasRate false means that there would not be one, short of
-// an eviction or a camera more generous than its budget; then c's rate does
-// not matter.
+// fitsPlan tells whether c lies within the plan and is not slower than first,
+// the window a new stream would get; nor smaller, if the caller stated a maximum
+// size and so said how large it wants the picture. first is nil if there would
+// be no new stream, short of an eviction or a camera more generous than its
+// budget; then neither matters.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:464-485
-// at 0bd06f2.
-func fitsPlan(c *allocatedVideoStream, plan *videoPlan, frameRate int, hasRate bool) bool {
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:570-598
+// at 9df552b.
+func fitsPlan(c *allocatedVideoStream, plan *videoPlan, first *videoEnvelope, sizeStated bool) bool {
 	env := plan.envelope
-	return (!hasRate || c.maxFrameRate >= frameRate) &&
-		overlaysMatch(c.overlays, env.overlays) &&
+	if first != nil && (c.maxFrameRate < first.maxFrameRate || (sizeStated && !first.maxResolution.fitsUnder(c.maxResolution))) {
+		return false
+	}
+	return overlaysMatch(c.overlays, env.overlays) &&
 		resolutionContains(env.minResolution, env.maxResolution, c.minResolution, c.maxResolution) &&
 		contains(plan.frameRateFloor, plan.allowedFrameRate, c.minFrameRate, c.maxFrameRate) &&
 		fitsPlanBitRate(c, plan)
@@ -769,27 +772,25 @@ type preferredUsage struct {
 
 // findReusableVideoStream finds a stream that serves the request as well as a
 // new one would, by satisfiesVideoCallerBounds and fitsPlan. For the
-// comparison firstFrameRate gives the rate a new stream would get if the
-// candidate's part of the encoder budget were free: the candidate has it
-// already, so it must not lose by it. A stream in use is taken before an idle
-// one, whose encoder would have to start.
+// comparison firstWindow gives the window a new stream would get if the
+// candidate's part of the encoder budget were free, nil for none: the candidate
+// has it already, so it must not lose by it. A stream in use is taken before an
+// idle one, whose encoder would have to start.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:498-520
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:611-636
+// at 9df552b.
 func findReusableVideoStream(
 	streams []allocatedVideoStream,
 	plan *videoPlan,
 	bounds *videoCallerBounds,
-	firstFrameRate func(*allocatedVideoStream) (int, bool),
+	firstWindow func(*allocatedVideoStream) *videoEnvelope,
 	preferred preferredUsage,
 ) *allocatedVideoStream {
+	sizeStated := bounds.maxResolution != (resolution{})
 	var candidates []*allocatedVideoStream
 	for i := range streams {
 		c := &streams[i]
-		if !satisfiesVideoCallerBounds(c, bounds) {
-			continue
-		}
-		if rate, ok := firstFrameRate(c); fitsPlan(c, plan, rate, ok) {
+		if satisfiesVideoCallerBounds(c, bounds) && fitsPlan(c, plan, firstWindow(c), sizeStated) {
 			candidates = append(candidates, c)
 		}
 	}
