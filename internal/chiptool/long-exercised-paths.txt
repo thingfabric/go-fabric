@@ -166,6 +166,7 @@ internal/idvalue/
 internal/inflight/
 internal/interactionseam/
 internal/keysetrule/
+internal/logattrs/
 internal/metriclabel/
 internal/moved/
 internal/nodeseam/

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
+	"thingfabric.dev/go-fabric/internal/logattrs"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/internal/valueenc"
@@ -327,7 +328,14 @@ func (s *Server) serve(ctx context.Context, x *exchange.Exchange, msg *exchange.
 				slog.Bool(contract.TraceSuppressResponse, req.SuppressResponse),
 			)
 		}
-		return s.invoke(ctx, x, req, timed, tr)
+		counter := msg.Counter
+		ctx = logattrs.WithRequest(ctx, logattrs.Request{Exchange: loggedExchange(x), MessageID: &counter})
+		s.logInvokes(ctx, req)
+		status := s.invoke(ctx, x, req, timed, tr)
+		if status != contract.StatusSuccess {
+			s.logInvokeRefused(ctx, status)
+		}
+		return status
 	case im.OpcodeTimedRequest:
 		req, err := im.UnmarshalTimedRequestTLV(dec)
 		if err != nil {
@@ -515,11 +523,13 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 		wire.ResponseCommandOf(&resp.Responses[i])
 	}
 	if req.SuppressResponse {
+		s.logInvokeResponses(ictx, resp)
 		return contract.StatusSuccess
 	}
 	// Every response is resolved once, in isolation: one that cannot be
 	// encoded answers FAILURE for its command (#625).
 	resp = reportchunk.ResolveInvoke(req, resp, s.cfg.FieldsWriter, s.invokeEncodeFailed)
+	s.logInvokeResponses(ictx, resp)
 	write := reportchunk.CommandWriter(s.cfg.FieldsWriter)
 	budget := x.Session().MaxPayloadSize()
 	hardCap := budget

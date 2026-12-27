@@ -358,10 +358,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	if err != nil {
 		return nil, err
 	}
-	for _, inv := range invokes {
-		path, _ := inv.Path.(im.ConcreteCommandPath)
-		c.log.DebugContext(ctx, "matter.controller.interaction.invoke", slog.Uint64("endpoint", uint64(path.Endpoint)), slog.Uint64("cluster", uint64(inv.Path.ClusterID())), slog.Uint64("command", uint64(inv.Path.CommandID())))
-	}
+	c.logInvokes(ctx, m.x, invokes)
 	if opts.SuppressResponse {
 		// A suppressed invoke expects an acknowledgement only; a message in
 		// its place is tolerated unless it is a StatusResponse with an
@@ -372,7 +369,8 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 		err := m.x.Send(ctx, im.OpcodeInvokeRequest, req, exchange.SendOptions{ExpectAckOnly: true, ExpectedProcessingTime: ept})
 		var unexpected *exchange.UnexpectedMessageError
 		if errors.As(err, &unexpected) {
-			return nil, statusOf(unexpected.Message)
+			err = statusOf(unexpected.Message)
+			c.logInvokeRefused(ctx, m.x, err)
 		}
 		return nil, err
 	}
@@ -385,12 +383,14 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	for {
 		msg, err := m.next(ctx, im.OpcodeInvokeResponse, ept)
 		if err != nil {
+			c.logInvokeRefused(ctx, m.x, err)
 			return nil, err
 		}
 		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields)
 		if err != nil {
 			return nil, fmt.Errorf("%w: InvokeResponse: %w", ErrUnexpectedMessage, err)
 		}
+		c.logInvokeResponses(ctx, m.x, resp)
 		if err := m.holdChunk(ctx, &held, invokeCharge(msg.Payload, &resp)); err != nil {
 			return nil, err
 		}

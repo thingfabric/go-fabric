@@ -453,6 +453,13 @@ func (s *Session[T]) reportTransports(available, selected []Transport) {
 		bleUsed = bleUsed || t.Kind() == TransportBLE
 	}
 	attrs := []any{slog.String("discovery", s.description)}
+	switch id := s.opts.Identifier; id.kind {
+	case identifyLongDiscriminator:
+		attrs = append(attrs, slog.Int("discriminator", int(id.long)))
+	case identifyShortDiscriminator:
+		attrs = append(attrs, slog.Int("short_discriminator", int(id.short)))
+	case identifyAny, identifyInstance, identifyVendor, identifyDeviceType, identifyProduct:
+	}
 	if bleInstalled && !bleUsed {
 		attrs = append(attrs, slog.String("note", "BLE not requested"))
 	}

@@ -4,8 +4,12 @@
 package controller_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/controller"
@@ -22,6 +26,8 @@ func TestNewFabricIdentityOptions(t *testing.T) {
 	ctx := context.Background()
 	db := openDB(t)
 	cfg := config(db)
+	var log bytes.Buffer
+	cfg.Logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	cfg.FabricID, cfg.RootNodeID, cfg.CATs, cfg.IntermediateCA = 0x42, 0x77, []uint32{0x0001_0001}, true
 	c, err := controller.New(ctx, cfg)
 	if err != nil {
@@ -33,6 +39,10 @@ func TestNewFabricIdentityOptions(t *testing.T) {
 	}
 	if err := c.Close(ctx); err != nil {
 		t.Fatal(err)
+	}
+	// Our own fabric is in the log of a start without a commissioning.
+	if want := fmt.Sprintf("level=DEBUG msg=controller.fabric.ready fabric_index=%d fabric_id=66 node_id=119\n", f.FabricIndex); strings.Count(log.String(), want) != 1 {
+		t.Errorf("the log of the start has not %q once:\n%s", want, log.String())
 	}
 
 	again := config(db)

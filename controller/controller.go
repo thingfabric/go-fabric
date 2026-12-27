@@ -616,7 +616,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// registered: a row the former own node left is taken over with its
 	// resumption records gone, so no peer resumes with one of them in the
 	// start-up window.
-	if err := c.ensureFabricRow(ctx, c.st); err != nil {
+	if err := c.readyFabric(ctx, log); err != nil {
 		return nil, err
 	}
 	networks, err := c.openTransportsRecorded(ctx, cfg, listen, openNames, clk, log, rec)

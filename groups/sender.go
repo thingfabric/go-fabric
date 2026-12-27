@@ -122,6 +122,7 @@ type Sender struct {
 	fabricIndex datatype.FabricIndex
 	groupID     datatype.GroupID
 	sessionID   datatype.SessionID
+	fabricID    datatype.FabricID
 	keySetID    uint16
 	key         opKey
 	privacyKey  []byte
@@ -248,12 +249,13 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 	nowMs := m.sendClock().UnixMilli()
 	var (
 		keySetID uint16
+		fabricID datatype.FabricID
 		ek       epochKey
 		address  net.IP
 	)
 	if err := m.view(ctx, fabricIndex, func(f *fabricGroups) (err error) {
 		keySetID, ek, err = f.currentKey(groupID, nowMs)
-		address = f.multicastAddress(groupID)
+		address, fabricID = f.multicastAddress(groupID), f.fabricID
 		return err
 	}); err != nil {
 		return nil, err
@@ -285,7 +287,7 @@ func (m *Manager) sender(ctx context.Context, fabricIndex datatype.FabricIndex, 
 		return nil, nil //nolint:nilnil // nil, nil is "try again" ([Manager.Sender])
 	}
 	s := &Sender{
-		m: m, fabricIndex: fabricIndex, groupID: groupID, sessionID: ek.sessionID, keySetID: keySetID,
+		m: m, fabricIndex: fabricIndex, fabricID: fabricID, groupID: groupID, sessionID: ek.sessionID, keySetID: keySetID,
 		key: ek.key, privacyKey: slices.Clone(ek.privacy), address: address,
 	}
 	m.senders[key] = s
@@ -404,10 +406,16 @@ func (m *Manager) nextExchangeID() (datatype.ExchangeID, error) {
 // (GroupSession.ts:305-333) and MessageCodec.encodePacket
 // (MessageCodec.ts:451-456).
 func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opcode uint8) error {
+	return s.send(ctx, payload, protocol, opcode, nil)
+}
+
+// send is [Sender.Send]; leaving, when not nil, is called with the message's
+// exchange id right before the message goes to the transport.
+func (s *Sender) send(ctx context.Context, payload []byte, protocol uint16, opcode uint8, leaving func(datatype.ExchangeID)) error {
 	if err := s.end(); err != nil { // before a counter value is spent
 		return err
 	}
-	datagram, err := s.seal(ctx, payload, protocol, opcode)
+	datagram, exchangeID, err := s.seal(ctx, payload, protocol, opcode)
 	if err != nil {
 		return err
 	}
@@ -416,6 +424,9 @@ func (s *Sender) Send(ctx context.Context, payload []byte, protocol uint16, opco
 	s.m.senderMu.Unlock()
 	if t == nil {
 		return ErrNoInterface
+	}
+	if leaving != nil {
+		leaving(exchangeID)
 	}
 	s.sendMu.RLock()
 	defer s.sendMu.RUnlock()
@@ -435,21 +446,22 @@ func (s *Sender) end() error {
 	return s.ended
 }
 
-// seal builds the datagram of one group message.
-func (s *Sender) seal(ctx context.Context, payload []byte, protocol uint16, opcode uint8) ([]byte, error) {
+// seal builds the datagram of one group message, on an exchange of its own.
+func (s *Sender) seal(ctx context.Context, payload []byte, protocol uint16, opcode uint8) ([]byte, datatype.ExchangeID, error) {
 	counter, err := s.m.groupDataCounter(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	messageID, err := counter.next(ctx)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	exchangeID, err := s.m.nextExchangeID()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return s.encode(messageID, exchangeID, payload, protocol, opcode)
+	datagram, err := s.encode(messageID, exchangeID, payload, protocol, opcode)
+	return datagram, exchangeID, err
 }
 
 // encode frames, seals and obfuscates one group message with the given

@@ -53,6 +53,7 @@ var coreKeys = []key{
 	{"attribute", "slog.Uint64 (slog.Any for a path's optional attribute; slog.String for a name)", "an attribute id"},
 	{"session_id", "slog.Int", "a secure session's local id"},
 	{"exchange_id", "slog.Int", "an exchange id"},
+	{"message_id", "slog.Uint64", "the message counter of a request; the line of its answer states the same one"},
 	{"subscription_id", "slog.Uint64 (slog.Int where the id is held as an int)", "a subscription id"},
 	{"from_session_id", "slog.Int", "the local id of a superseded session whose subscriptions moved"},
 	{"to_session_id", "slog.Int", "the local id of the newer session the subscriptions moved to"},
@@ -100,7 +101,7 @@ var areaKeys = []string{
 	"key", "key_set", "keys", "kind", "label", "last_counter", "left",
 	"listen", "location", "lockout", "max", "max_attempts", "max_bytes",
 	"max_errors", "max_interval", "measurement_seen", "message",
-	"message_bytes", "message_id", "min", "min_interval", "missing", "more", "name", "new",
+	"message_bytes", "min", "min_interval", "missing", "more", "name", "new",
 	"next_check_in", "next_query", "noc_bytes", "noc_subject_fabric_id",
 	"noc_subject_node_id", "node", "notifier_ok", "offered", "offline",
 	"op", "opcode", "origin", "original_bytes", "ota", "outgoing", "panic", "parent",
@@ -114,7 +115,9 @@ var areaKeys = []string{
 	"role", "running", "schedule_handle", "scope", "send_failures", "send_interval", "serial", "served", "service",
 	"sessions", "since_last_restart", "skid", "source", "source_endpoint",
 	"source_node_id", "ssid", "stack", "stage", "state", "status_code",
-	// client/discovery sessions and the DCL vendor info.
+	// client/discovery sessions and the DCL vendor info; a discovery states
+	// a long discriminator as discriminator.
+	"short_discriminator",
 	"built_at", "discovery", "instead_of", "transport", "vendors",
 	// ble/esphome: the proxy, its advertisement and its link.
 	"encrypted", "feature_flags", "note", "proxy", "rssi", "silent",
@@ -139,6 +142,8 @@ var areaKeys = []string{
 	"connect_error", "connected", "network_name", "networking_status", "partition_id",
 	"valid_mapping", "value", "value_type", "vendor_id", "version",
 	"violation", "what", "with_paths",
+	// cluster/core: the id of a message of the Messages cluster.
+	"cluster_message_id",
 	// bridge: whether the StatusResponse answering a flushed report could
 	// not be decoded (matter.tx.*.flush_answered).
 	"undecodable",
