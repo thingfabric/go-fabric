@@ -882,6 +882,12 @@ import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
 spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
 ```
 
+The module ships definitions of 25 more, the clusters Aqara, Eve, Heiman, IKEA,
+Yeelight and others add to their devices, and the attributes Apple and WAGO add to
+Thermostat and WindowCovering: `spec.Register(custom.Definitions()...)` and
+`spec.RegisterExtension(custom.Extensions()...)`.
+[Custom clusters](../reference/custom-clusters.md) lists them and says where they come from.
+
 Importing the package registers nothing, since the registry is the
 process's: a server of that id in the same program is decoded by the
 definition too, and a second definition of one id panics. A program that

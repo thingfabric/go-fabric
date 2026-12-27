@@ -38,7 +38,8 @@ licenses/LICENSE-openthread.txt.
 Portions of go-fabric are derived from matterjs-server
 (https://github.com/matter-js/matterjs-server), Copyright 2025-2026 Open
 Home Foundation, licensed under the Apache License 2.0: the controller's
-camera and network topology packages, their ported tests, and test data.
+camera and network topology packages, the generated definitions of vendor
+clusters, their ported tests, and test data.
 
 The colour-temperature table of cluster/spec/colorcontrol is derived, through
 matter.js, from zigbee-herdsman-converters

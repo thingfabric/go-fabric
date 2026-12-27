@@ -146,6 +146,7 @@ nav:
           - "ADR 0038 — The node's operational key lives behind a keystore port": adr/0038-operational-keystore-port.md
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
+      - Custom clusters: reference/custom-clusters.md
       - Specification levels: reference/spec-levels.md
       - Software map: reference/software-map.md
       - Provenance: reference/provenance.md

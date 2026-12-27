@@ -1,0 +1,19 @@
+# UC-21: The `const enum` values of the custom clusters are not in the model
+
+**Target:** matterjs-server. **Read at:** matterjs-server `9df552b`. Back to the [register](README.md).
+
+Files: `packages/custom-clusters/src/clusters/ikea.ts`, `tcl.ts`, `yeelight.ts`.
+
+- **Verdict:** present at `9df552b`.
+- **Evidence:** eight enumerations are `const enum` declarations beside attributes and
+  fields of the plain type `enum8` or `uint8` (`ikea.ts:9-19`, `tcl.ts:17`, `yeelight.ts:44`, `:52`, `:60`, `:68`,
+  `:79`). TypeScript removes such a declaration, so the model holds the type
+  without its values. The Aqara, Heiman and Zimi files declare theirs with
+  `enumeration(…)`, whose values are in the model (`aqara.ts:59`).
+- **Effect:** what is generated from the model — here `parity/custom.json` and
+  the packages below `cluster/custom` — has the numbers without the names.
+- **Suggestion:** `enumeration(…)` in the three files as well. `tcl.ts:14` gives
+  the wire form as the reason for the `const enum`; an `enumeration` of `enum8` is encoded in one byte too.
+- **Evidence kind:** code reading and an extraction run of the model.
+- **Duplicates:** not searched.
+- **Source spots:** `BD-matterjs-server-CustomClusters` in `notes/parity/by_design.md`.

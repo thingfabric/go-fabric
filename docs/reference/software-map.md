@@ -107,7 +107,7 @@ flowchart TD
   L7["facade (3)"]
   L6["roles (26)"]
   L5["endpoints (6)"]
-  L4["servers (36)"]
+  L4["servers (64)"]
   L3["model-and-protocol (171)"]
   L2["security-and-storage (22)"]
   L1["transport (9)"]
@@ -137,9 +137,9 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|292| L3
+  L4 -->|320| L3
   L4 -->|14| L2
-  L4 -->|131| L0
+  L4 -->|197| L0
   L3 -->|25| L2
   L3 -->|13| L1
   L3 -->|478| L0
@@ -281,7 +281,7 @@ flowchart TD
 
 ### servers
 
-36 packages.
+64 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -294,7 +294,35 @@ flowchart TD
 | `cluster/closure` | Package closure contains the Matter ClosureControl cluster server (0x0104) for the Positioning + Ventilation feature profile. |
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
+| `cluster/custom` | Package custom lists the cluster definitions generated from matterjs-server's packages/custom-clusters, one package each below this one: clusters outside the Matter model, most of them a vendor's. |
+| `cluster/custom/aqaraambientsensingconfiguration` | Package aqaraambientsensingconfiguration is the generated definition of the custom cluster AqaraAmbientSensingConfigurationCluster (0x115FFC0A, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:376-691 at 9df552b). |
+| `cluster/custom/aqaraambientsensingunion` | Package aqaraambientsensingunion is the generated definition of the custom cluster AqaraAmbientSensingUnionCluster (0x115FFC0B, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:703-740 at 9df552b). |
+| `cluster/custom/aqaralighting` | Package aqaralighting is the generated definition of the custom cluster AqaraLightingCluster (0x115FFC0F, revision 10), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:1200-1419 at 9df552b). |
+| `cluster/custom/aqaraoccupantlocation` | Package aqaraoccupantlocation is the generated definition of the custom cluster AqaraOccupantLocationCluster (0x115FFC0C, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:752-806 at 9df552b). |
+| `cluster/custom/draftelectricalmeasurement` | Package draftelectricalmeasurement is the generated definition of the custom cluster DraftElectricalMeasurementCluster (0x00000B04, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/draft-electrical-measurement.ts:9-37 at 9df552b). |
+| `cluster/custom/eve` | Package eve is the generated definition of the custom cluster EveCluster (0x130AFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/eve.ts:10-73 at 9df552b). |
+| `cluster/custom/heiman` | Package heiman is the generated definition of the custom cluster HeimanCluster (0x120BFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:62-99 at 9df552b). |
+| `cluster/custom/heimansmokeco` | Package heimansmokeco is the generated definition of the custom cluster HeimanSmokeCoCluster (0x120BFE91, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:199-209 at 9df552b). |
+| `cluster/custom/heimansound` | Package heimansound is the generated definition of the custom cluster HeimanSoundCluster (0x120BFE93, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:269-294 at 9df552b). |
+| `cluster/custom/heimansystemsettings` | Package heimansystemsettings is the generated definition of the custom cluster HeimanSystemSettingsCluster (0x120BFEFF, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:321-337 at 9df552b). |
+| `cluster/custom/heimantemperaturehumidity` | Package heimantemperaturehumidity is the generated definition of the custom cluster HeimanTemperatureHumidityCluster (0x120BFE90, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:106-183 at 9df552b). |
+| `cluster/custom/heimanvisualindicator` | Package heimanvisualindicator is the generated definition of the custom cluster HeimanVisualIndicatorCluster (0x120BFE92, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:213-222 at 9df552b). |
+| `cluster/custom/ikeavalvecalibration` | Package ikeavalvecalibration is the generated definition of the custom cluster IkeaValveCalibrationCluster (0x117CFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/ikea.ts:24-36 at 9df552b). |
+| `cluster/custom/inovelli` | Package inovelli is the generated definition of the custom cluster InovelliCluster (0x122FFC31, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/inovelli.ts:9-19 at 9df552b). |
+| `cluster/custom/neo` | Package neo is the generated definition of the custom cluster NeoCluster (0x125DFC11, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/neo.ts:9-22 at 9df552b). |
+| `cluster/custom/tcldehumidifier` | Package tcldehumidifier is the generated definition of the custom cluster TclDehumidifierCluster (0x1334FC03, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/tcl.ts:35-84 at 9df552b). |
+| `cluster/custom/thermostatextension` | Package thermostatextension is the generated form of what matterjs-server adds to the standard Thermostat cluster (0x0201): elements with a vendor's ids (packages/custom-clusters/src/extensions/thermostat.ts:21-164 at 9df552b). |
+| `cluster/custom/thirdrealitymetering` | Package thirdrealitymetering is the generated definition of the custom cluster ThirdRealityMeteringCluster (0x130DFC02, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/thirdreality.ts:9-22 at 9df552b). |
 | `cluster/custom/unittesting` | Package unittesting is the UnitTesting cluster (0xFFF1FC05), connectedhomeip's cluster for tests, as far as matter.js states it: four writable attributes with data types absent from the standard clusters. |
+| `cluster/custom/wago` | Package wago is the generated definition of the custom cluster WagoCluster (0x1534FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/wago.ts:9-25 at 9df552b). |
+| `cluster/custom/windowcoveringextension` | Package windowcoveringextension is the generated form of what matterjs-server adds to the standard WindowCovering cluster (0x0102): elements with a vendor's ids (packages/custom-clusters/src/extensions/window-covering.ts:20-56 at 9df552b). |
+| `cluster/custom/yeelightbasic` | Package yeelightbasic is the generated definition of the custom cluster YeelightBasicCluster (0x1312FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:85-96 at 9df552b). |
+| `cluster/custom/yeelightbasicconfig` | Package yeelightbasicconfig is the generated definition of the custom cluster YeelightBasicConfigCluster (0x1312FC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:114-131 at 9df552b). |
+| `cluster/custom/yeelightcubecontrol` | Package yeelightcubecontrol is the generated definition of the custom cluster YeelightCubeControlCluster (0x1312FC02, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:142-157 at 9df552b). |
+| `cluster/custom/yeelightenhancedcoloreffectconfigv2` | Package yeelightenhancedcoloreffectconfigv2 is the generated definition of the custom cluster YeelightEnhancedColorEffectConfigV2Cluster (0x1312FC05, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:317-377 at 9df552b). |
+| `cluster/custom/yeelightovertheair` | Package yeelightovertheair is the generated definition of the custom cluster YeelightOverTheAirCluster (0x1312FC11, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/yeelight.ts:380-387 at 9df552b). |
+| `cluster/custom/zimisenoa` | Package zimisenoa is the generated definition of the custom cluster ZimiSenoaCluster (0x1522FC00, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/zimi.ts:24-59 at 9df552b). |
+| `cluster/custom/zimiswitch` | Package zimiswitch is the generated definition of the custom cluster ZimiSwitchCluster (0x1522FC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/zimi.ts:65-90 at 9df552b). |
 | `cluster/energy` | Package energy holds the servers of the Matter energy-management clusters a bridged appliance offers: WaterHeaterManagement (0x0094) for the WaterHeater device type, and EnergyPreference (0x009B), optional on the Thermostat device type. |
 | `cluster/fan` | Package fan contains the Matter FanControl cluster server (0x0202), the mandatory application cluster of the Fan (0x002B), AirPurifier (0x002D) and ExtractorHood (0x007A) device types. |
 | `cluster/filter` | Package filter contains one server for the Matter ResourceMonitoring cluster family, instantiated for the two derivations the AirPurifier and ExtractorHood device types offer: HepaFilterMonitoring (0x0071) and ActivatedCarbonFilterMonitoring (0x0072). |

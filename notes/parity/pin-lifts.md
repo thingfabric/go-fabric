@@ -66,6 +66,18 @@ steps besides the image, the fixtures and the cases:
    commit; an entry of `by_design.md` that rests on chip's former behaviour is updated or retired with it.
 4. A citation moves to the new commit only with its file read; then `make chip-drift` counts it as done.
 
+## Every matterjs-server lift
+
+1. `matterjsServerCommit` (`script/testparity/main.go`) names the new commit; `make testparity-server` refreshes
+   the snapshot of its tests, and `ci.yml` checks out the same commit.
+2. The followed files are read at both commits, with a verdict each, as for a chip lift.
+3. `make generate-custom-clusters` extracts the vendor clusters again. It refuses a matter.js checkout that
+   does not contain the release the package is written against (its `@matter/main` version). The diff of
+   `parity/custom.json` is read: a new entry gets a row in `docs/reference/custom-clusters.md` and in the CHANGELOG,
+   an entry that is gone takes its package with it, which is a break.
+4. A matter.js lift does step 3 as well, because the extract names the matter.js commit it was made with. If the
+   model has gained a cluster with the id of a `draft` entry, the snapshot's test fails and the draft goes.
+
 ## matterjs-server 0bd06f22 → 9df552b (2026-12-27)
 
 129 commits, 290 files. The module follows four parts of the tree: `packages/ws-controller` (the camera's streams and sessions, the topology service), `packages/ws-client` (the topology derivation), `packages/custom-clusters` and the documentation the camera port cites. The dashboard, the Python client and the BLE proxy are not followed.
@@ -80,7 +92,7 @@ The network topology: no change (`NetworkTopologyService.ts`, `packages/ws-clien
 - One ask instead of a search when every encoder is held by a stream out of the request's reach, and the refusal is then one of capacity — **gap**, closed in this lift (`controller/camera/manager_video.go`).
 - The requestor's hold of early signals around the whole request, for a new session and for a re-offer whose session the requestor lacks — **gap**, closed in this lift (F-9df552b-1, `matter_behaviour_findings_closed.md`); the registration at the response's arrival stays, `BD-Matter-Camera-RequestorRegistersAtArrival`.
 - `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, F-9df552b-2 in `matter_behaviour_findings.md`.
-- Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **open**; their six test files are `planned` in the register.
+- Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **gap**, closed in this lift: `cluster/custom`, generated from `parity/custom.json` (`BD-matterjs-server-CustomClusters`, `BD-matterjs-server-ClusterExtensions`); their test files are ported.
 - Awaited requestor writes, removal by key (`WebRtcProviderSessions.ts`) — **not applicable**: the Go calls return when the table is changed.
 - Peer changes routed by the peer's class, event times taken from matter.js (`PeerChangeBus.ts`) — **not applicable**: this controller reads the reports of its own client, which resolves delta times itself.
 - What a host decides (attestation findings accepted with the test-net ledger, the default of the GitHub certificates, local OTA images, the command layer of the WebSocket API) — **not applicable** to the module.

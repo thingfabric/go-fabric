@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -153,6 +154,34 @@ func TestStatedConstraints(t *testing.T) {
 	}
 	if named == 0 {
 		t.Error("no constraint names a sibling")
+	}
+}
+
+// TestPageListsEveryCluster: docs/reference/custom-clusters.md has a row for
+// every cluster and every extension of the snapshot.
+func TestPageListsEveryCluster(t *testing.T) {
+	t.Parallel()
+	page, err := os.ReadFile(filepath.Join("..", "..", "docs", "reference", "custom-clusters.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var own snapshot
+	if err := json.Unmarshal(parity.CustomJSON(), &own); err != nil {
+		t.Fatal(err)
+	}
+	rows := strings.Count(string(page), "\n| 0x")
+	if rows != len(own.Clusters) {
+		t.Errorf("the page has %d clusters, the snapshot %d", rows, len(own.Clusters))
+	}
+	for _, c := range own.Clusters {
+		if !strings.Contains(string(page), fmt.Sprintf("| 0x%08X |", c.ID)) || !strings.Contains(string(page), c.Source.Path+"#L"+strings.Replace(c.Source.Lines, "-", "-L", 1)) {
+			t.Errorf("the page has no row for %s (0x%08X) with its lines %s", c.Name, c.ID, c.Source.Lines)
+		}
+	}
+	for _, x := range own.Extensions {
+		if !strings.Contains(string(page), fmt.Sprintf("| %s (0x%04X) |", x.Name, x.ID)) {
+			t.Errorf("the page has no row for the extension of %s", x.Name)
+		}
 	}
 }
 
