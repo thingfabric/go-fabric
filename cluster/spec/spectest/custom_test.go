@@ -27,7 +27,7 @@ func TestCustomChecks(t *testing.T) {
 	def.Attributes[0].Name = "Changed"
 	r := &recorder{TB: t}
 	spectest.CheckCustomDefinition(r, &def)
-	wantReport(t, "a changed name", r.errs, "Changed")
+	wantReport(t, "a changed name", r.errs, "directlyConnected missing")
 
 	ext := *windowcoveringextension.Extension
 	ext.Attributes = ext.Attributes[1:]

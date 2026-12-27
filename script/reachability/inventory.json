@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13317,
+  "entry_points": 13320,
   "initializers": 462,
   "entry_packages": [
     ".",
@@ -378,9 +378,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31610,
+    "total_exported": 31611,
     "reachable": 24191,
-    "whitelisted": 7403,
+    "whitelisted": 7404,
     "unreachable": 16
   },
   "by_package": [
@@ -42586,7 +42586,7 @@
       "identifier": "TestClusterSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 45
+      "line": 57
     },
     {
       "package": "internal/paritytest",
@@ -42600,21 +42600,28 @@
       "identifier": "TestConformanceChoiceAndRevisionForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 108
+      "line": 120
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestConformanceFailsOnUnmodelledForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 93
+      "line": 105
+    },
+    {
+      "package": "internal/paritytest",
+      "identifier": "TestCustomSnapshots",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/paritytest/paritytest_test.go",
+      "line": 47
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestLookupsFailOnUnknownNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 74
+      "line": 86
     },
     {
       "package": "internal/paritytest",
@@ -42635,7 +42642,7 @@
       "identifier": "TestUint32s",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 130
+      "line": 142
     },
     {
       "package": "internal/portbind",
