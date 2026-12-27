@@ -407,6 +407,30 @@ func TestManagerSavePanics(t *testing.T) {
 	}
 }
 
+// TestManagerLastSavePanics: when the store panics in the last save of the consents,
+// which Close makes for a change that came as it began, the updates found still get
+// theirs.
+func TestManagerLastSavePanics(t *testing.T) {
+	t.Parallel()
+	st := &orderedStore{}
+	m := orderedManager(t, st)
+	m.goWork(func() {
+		<-m.life.Done() // Close has begun and saves nothing more on the way
+		m.mu.Lock()
+		defer m.mu.Unlock()
+		m.consentsKept.dirty, m.knownKept.dirty = true, true
+		st.mu.Lock()
+		defer st.mu.Unlock()
+		st.panics = "consents"
+	})
+	if !recovered(m.Close) {
+		t.Error("the panic did not reach the caller of Close")
+	}
+	if got, want := st.take(), []string{"available"}; !slices.Equal(got, want) {
+		t.Errorf("saved %v, want %v", got, want)
+	}
+}
+
 // TestManagerKnownUpdatesWaitForAnotherOperationsConsents: an operation that changes
 // the updates found saves them only after the consents another operation is about to
 // save: its set holds that operation's change too.
