@@ -87,8 +87,8 @@ type managerEvents interface {
 // manager is matterjs-server's CameraStreamManager over a deviceIO: the
 // leases, the per-endpoint lock, the allocation ladders, the session
 // registry. Mirrors matterjs-server
-// packages/ws-controller/src/camera/CameraStreamManager.ts:618-2737 at
-// 0bd06f2.
+// packages/ws-controller/src/camera/CameraStreamManager.ts:634-2780 at
+// 9df552b.
 type manager struct {
 	io deviceIO
 	// provider is the session layer: the manager's offers and EndSessions

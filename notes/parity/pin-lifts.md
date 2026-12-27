@@ -78,8 +78,8 @@ The network topology: no change (`NetworkTopologyService.ts`, `packages/ws-clien
 - The frame sizes of a search take in the camera's trade-off point sizes, and the frame rate of a window is held to what the offer decodes at its size — **gap**, closed in this lift (`controller/camera/policy_stream_search.go`).
 - A running stream is reused for a stated `max_resolution` only if it reaches the size a new one would have — **gap**, closed in this lift.
 - One ask instead of a search when streams the request cannot free hold every encoder, and the refusal is then one of capacity — **gap**, closed in this lift (`controller/camera/manager_video.go`).
-- The requestor holds the camera's early signals from before the request until the session is stored — **kept** for a new session, `BD-Matter-Camera-RequestorRegistersAtArrival`; for a re-offer of a session the requestor does not track — **gap**, open in `matter_behaviour_findings.md`.
-- `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, open in `matter_behaviour_findings.md`.
+- The requestor holds the camera's early signals from before the request until the session is stored — **kept** for a signal that follows the response, `BD-Matter-Camera-RequestorRegistersAtArrival`; for one ahead of the response and for a re-offer of a session the requestor does not track — **gap**, F-9df552b-1 in `matter_behaviour_findings.md`.
+- `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, F-9df552b-2 in `matter_behaviour_findings.md`.
 - Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **open**; their six test files are `planned` in the register.
 - Awaited requestor writes, removal by key (`WebRtcProviderSessions.ts`) — **not applicable**: the Go calls return when the table is changed.
 - Peer changes routed by the peer's class, event times taken from matter.js (`PeerChangeBus.ts`) — **not applicable**: this controller reads the reports of its own client, which resolves delta times itself.

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 
+	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock"
 	clustercamera "thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -196,6 +197,33 @@ func TestCameraAnswerAtEstablishing(t *testing.T) {
 			t.Fatalf("the early Answer answered %v, want NOT_FOUND", answerErr)
 		}
 		if got := port.refusals(); !slices.Equal(got, []uint16{9}) {
+			t.Errorf("refusals %v", got)
+		}
+	})
+}
+
+// TestCameraAnswerBeforeTheResponseParityMatterjsServer is the camera that
+// signals while it handles the offer, describe("camera signals before the
+// ProvideOffer response") (WebRtcProviderDeviceTest.ts:282-345, matterjs-server
+// at 9df552b). The case of the accepted offer waits for F-9df552b-1.
+func TestCameraAnswerBeforeTheResponseParityMatterjsServer(t *testing.T) {
+	t.Run("refuses the camera's answer with NOT_FOUND right away when the offer fails", func(t *testing.T) {
+		f, port, r, _ := raceFixture(t)
+		var answerErr error
+		f.respond = func(command string) (any, error) {
+			if command != callEndSession {
+				answerErr = cameraAnswers(r, 11)
+			}
+			return nil, &interaction.StatusError{Status: contract.StatusInvalidInState}
+		}
+		if _, err := f.svc.ps.establish(context.Background(), target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}, provideOffer(psOfferRequest(nil)), nil); err == nil {
+			t.Fatal("the refused offer succeeded")
+		}
+		var status *spec.StatusError
+		if !errors.As(answerErr, &status) || status.Status != contract.StatusNotFound {
+			t.Fatalf("the Answer during the offer answered %v, want NOT_FOUND", answerErr)
+		}
+		if got := port.refusals(); !slices.Equal(got, []uint16{11}) {
 			t.Errorf("refusals %v", got)
 		}
 	})

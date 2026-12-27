@@ -21,7 +21,7 @@ import (
 
 // The getCapabilities, resolveVideoStream, withEndpointLock and
 // resolveAudioStream cases of matterjs-server's CameraStreamManagerTest.ts
-// at 0bd06f2, ported by meaning over the managerWith fixture. A TS
+// at 9df552b, ported by meaning over the managerWith fixture. A TS
 // `undefined` result field is the Go zero value; codec 2 (the source's
 // "H264" constant) is kept as the number it is on the wire.
 
@@ -509,8 +509,8 @@ func TestSliceAGetCapabilitiesParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// The resolveVideoStream cases (CameraStreamManagerTest.ts:481-2148,
-// matterjs-server at 0bd06f2).
+// The resolveVideoStream cases (CameraStreamManagerTest.ts:483-2365,
+// matterjs-server at 9df552b).
 func TestSliceAResolveVideoStreamParityMatterjsServer(t *testing.T) {
 	t.Run("reuses a contained stream without invoking anything", func(t *testing.T) {
 		m, io, _ := managerWith(sliceAWithStreams(sliceAContained()), nil)

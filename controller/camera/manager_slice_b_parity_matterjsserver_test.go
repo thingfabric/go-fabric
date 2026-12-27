@@ -24,10 +24,10 @@ import (
 	"thingfabric.dev/go-fabric/tlv"
 )
 
-// The cases of the describe "sessions" (CameraStreamManagerTest.ts:2599-5600,
-// matterjs-server at 0bd06f2), ported by meaning, but the three of a listener
+// The cases of the describe "sessions" (CameraStreamManagerTest.ts:2816-5817,
+// matterjs-server at 9df552b), ported by meaning, but the three of a listener
 // that throws or rejects, from "reports the stop even when a listener of the
-// ending throws" on (CameraStreamManagerTest.ts:3543-3590): the end callback
+// ending throws" on (CameraStreamManagerTest.ts:3760-3807): the end callback
 // of the Go manager returns nothing.
 
 var sliceBCtx = context.Background()
@@ -1159,8 +1159,8 @@ func TestSliceBSessionsStopsParityMatterjsServer(t *testing.T) {
 	})
 }
 
-// Starts racing on one endpoint and on two (CameraStreamManagerTest.ts:3748-3878,
-// matterjs-server at 0bd06f2).
+// Starts racing on one endpoint and on two (CameraStreamManagerTest.ts:3965-4095,
+// matterjs-server at 9df552b).
 func TestSliceBSessionsEndpointLockParityMatterjsServer(t *testing.T) {
 	t.Run("does not let a concurrent startStream evict a session still being established", func(t *testing.T) {
 		var (

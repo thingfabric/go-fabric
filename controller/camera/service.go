@@ -193,7 +193,7 @@ type SessionEnd struct {
 // routes each camera signal to its [Session], and ends the sessions a
 // camera holds for this controller that nothing here does. It is safe for
 // concurrent use; [Service.Close] ends it. Mirrors matterjs-server's
-// camera stream management at 0bd06f2 (packages/ws-controller/src/camera,
+// camera stream management at 9df552b (packages/ws-controller/src/camera,
 // packages/ws-controller/src/controller/WebRtcProviderSessions.ts).
 type Service struct {
 	ctrl *controller.Controller

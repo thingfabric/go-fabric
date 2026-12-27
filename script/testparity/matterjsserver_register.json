@@ -432,7 +432,9 @@
         "controller/camera:TestSliceDEvictionOrderParityMatterjsServer",
         "controller/camera:TestSliceDStreamListReadAfterExistingStreamParityMatterjsServer",
         "controller/camera:TestSliceDDeallocateNotFoundWhileMakingRoomParityMatterjsServer",
-        "controller/camera:TestSliceDUntrackedSessionEndsParityMatterjsServer"
+        "controller/camera:TestSliceDUntrackedSessionEndsParityMatterjsServer",
+        "controller/camera:TestSliceAOfferDecodeLimitsParityMatterjsServer",
+        "controller/camera:TestSliceAEncodersPinnedParityMatterjsServer"
       ],
       "left": [
         {
@@ -471,7 +473,7 @@
           "reason": "BD-matterjs-server-CameraStreamManagement: the give-back chain runs within the cleanup budget and is cut, not abandoned, so its late answer drops no lease; the camera's report that no longer names the stream does — controller/camera:TestSliceDDeviceCleanupBudgetParityMatterjsServer \"keeps a lease a cut deallocate left until the camera's report no longer names the stream\""
         }
       ],
-      "reason": "All 421 cases against the manager over a fake camera (manager*.go): the ladders, the sessions with their registry, the snapshots, the leases and the cleanup budget on the fake clock; the left rows are JavaScript-only mechanisms (Observable listener isolation, assertions on matter.js's Logger) and one by-design divergence of the cleanup budget.",
+      "reason": "All 436 cases against the manager over a fake camera (manager*.go): the ladders, the sessions with their registry, the snapshots, the leases and the cleanup budget on the fake clock; the left rows are JavaScript-only mechanisms (Observable listener isolation, assertions on matter.js's Logger) and one by-design divergence of the cleanup budget.",
       "snapshotSha": "08472905c6d87a2a993dca89c7cc004ba147d53d"
     },
     {
@@ -481,7 +483,7 @@
         "controller/camera:TestVideoAllocateFakeCameraParityMatterjsServer",
         "controller/camera:TestVideoAllocateFixedProfilesParityMatterjsServer"
       ],
-      "reason": "All 24 cases: the video allocate ladder of the manager against the fake camera with the fixed profiles a tested camera showed, the probes of the fake included.",
+      "reason": "All 26 cases: the video allocate ladder of the manager against the fake camera with the fixed profiles a tested camera showed, the probes of the fake included.",
       "snapshotSha": "94709b79a8f1ee882a203a6642afe1f85ce00d8e"
     },
     {
@@ -718,9 +720,13 @@
         "controller/camera:TestFreeEncodedPixelRateParityMatterjsServer",
         "controller/camera:TestSatisfiesAudioCallerBoundsParityMatterjsServer",
         "controller/camera:TestChooseEvictionVictimParityMatterjsServer",
-        "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer"
+        "controller/camera:TestComputeAudioEnvelopeParityMatterjsServer",
+        "controller/camera:TestRequestVideoLimitsParityMatterjsServer",
+        "controller/camera:TestCeilingBeforeOfferParityMatterjsServer",
+        "controller/camera:TestCodedFrameParityMatterjsServer",
+        "controller/camera:TestEncodersPinnedParityMatterjsServer"
       ],
-      "reason": "All 124 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
+      "reason": "All 163 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"
     },
     {
@@ -733,9 +739,10 @@
         "controller/camera:TestVideoWindowSearchBudgetParityMatterjsServer",
         "controller/camera:TestVideoWindowSearchCertificationParityMatterjsServer",
         "controller/camera:TestVideoWindowSearchParityMatterjsServer",
-        "controller/camera:TestFirstVideoWindowParityMatterjsServer"
+        "controller/camera:TestFirstVideoWindowParityMatterjsServer",
+        "controller/camera:TestVideoWindowSearchFrameSizesParityMatterjsServer"
       ],
-      "reason": "All 35 cases with the test's walk driver over the Go window search.",
+      "reason": "All 45 cases with the test's walk driver over the Go window search.",
       "snapshotSha": "2a4e7b1f137a65a5c7cdf080bcc8754459a0ed65"
     },
     {
@@ -849,13 +856,13 @@
       "status": "partial",
       "go": [
         "controller/camera:TestProviderDeviceParityMatterjsServer",
-        "controller/camera:TestProviderSessionsClockParityMatterjsServer"
+        "controller/camera:TestProviderSessionsClockParityMatterjsServer",
+        "controller/camera:TestCameraAnswerBeforeTheResponseParityMatterjsServer"
       ],
       "missing": [
-        "relays the camera's answer once the session is registered",
-        "refuses the camera's answer with NOT_FOUND right away when the offer fails"
+        "relays the camera's answer once the session is registered"
       ],
-      "reason": "All 11 cases: seven against a camera device with cluster/camera's Provider on fabrictest (the restart is a device restart, the added endpoint an Aggregator.Add), the four clock cases against the session layer with fake nodes, since the module's device root serves no TimeSynchronization to refuse on.",
+      "reason": "Twelve of 13 cases: seven against a camera device with cluster/camera's Provider on fabrictest (the restart is a device restart, the added endpoint an Aggregator.Add), the four clock cases against the session layer with fake nodes, since the module's device root serves no TimeSynchronization to refuse on, and the early Answer to a refused offer against the served requestor; the early Answer to an accepted offer is F-9df552b-1.",
       "snapshotSha": "fede306093118b51042ecf598431c1f3427149a9"
     },
     {
@@ -869,17 +876,21 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderSessionsTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestProviderSessionsWatchParityMatterjsServer",
         "controller/camera:TestProviderSessionsEstablishParityMatterjsServer",
         "controller/camera:TestProviderSessionsClockParityMatterjsServer",
         "controller/camera:TestProviderSessionsAbandonParityMatterjsServer"
       ],
-      "missing": [
-        "holds the camera's signals for this server's fabric and the camera node while it sends the offer"
+      "left": [
+        {
+          "it": "holds the camera's signals for this server's fabric and the camera node while it sends the offer",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        }
       ],
-      "reason": "All 22 cases against the service's session layer, watch and signal routing with fake nodes and a fake requestor; attributeChanged is a changed CurrentSessions in the image at the batch end, the event filter is isStartUp.",
+      "reason": "22 of 23 cases against the service's session layer, watch and signal routing with fake nodes and a fake requestor; attributeChanged is a changed CurrentSessions in the image at the batch end, the event filter is isStartUp.",
       "snapshotSha": "918769ac973ef5da585bc77db02d28f2fd60c1d7"
     },
     {
@@ -894,14 +905,8 @@
         "controller/camera:TestSessionStreamsTrackedSessionOfParityMatterjsServer"
       ],
       "missing": [
-        "holds the camera's signals from before a new session's request until the requestor took the session",
-        "holds the camera's signals the same way for a SolicitOffer",
-        "releases the hold before ending a session it cannot track",
-        "releases the hold before ending a session the requestor did not take",
-        "releases the hold when the camera refuses the request",
         "holds the camera's signals for a re-offer of a session the requestor does not track",
-        "releases the hold when the camera refuses a re-offer of a session the requestor does not track",
-        "takes no hold for a re-offer of a session the requestor tracks"
+        "releases the hold when the camera refuses a re-offer of a session the requestor does not track"
       ],
       "left": [
         {
@@ -953,9 +958,39 @@
           "it": "rejects a session whose stream usage is non-integer or negative",
           "class": "js-runtime-only",
           "reason": "a JavaScript value the typed Go fields cannot hold: a non-numeric, fractional, negative, NaN or out-of-uint16 id or list"
+        },
+        {
+          "it": "holds the camera's signals from before a new session's request until the requestor took the session",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        },
+        {
+          "it": "holds the camera's signals the same way for a SolicitOffer",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        },
+        {
+          "it": "releases the hold before ending a session it cannot track",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        },
+        {
+          "it": "releases the hold before ending a session the requestor did not take",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        },
+        {
+          "it": "releases the hold when the camera refuses the request",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
+        },
+        {
+          "it": "takes no hold for a re-offer of a session the requestor tracks",
+          "class": "by-design",
+          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
         }
       ],
-      "reason": "The session layer's stream fields, trackability, establish with its recorded offers, and the requestor lookup, over typed requests.",
+      "reason": "The session layer's stream fields, trackability, establish with its recorded offers, and the requestor lookup, over typed requests; the two missing cases of an untracked re-offer are F-9df552b-1.",
       "snapshotSha": "6eee3794995d2a56c7c1fe8099c004a629e6a656"
     }
   ]

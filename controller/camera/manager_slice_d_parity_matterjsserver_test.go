@@ -1483,7 +1483,7 @@ func sliceDNarrowedTo(s allocatedVideoStream, f csdef.VideoStreamAllocateRequest
 }
 
 // The allocate-answered-outside-the-caller's-bounds cases
-// (CameraStreamManagerTest.ts:9557-9897, matterjs-server at 0bd06f2).
+// (CameraStreamManagerTest.ts:9774-10118, matterjs-server at 9df552b).
 func TestSliceDAllocateAnsweredOutsideBoundsParityMatterjsServer(t *testing.T) {
 	videoState := func(streams ...allocatedVideoStream) *cameraState {
 		return fixtureState().with(func(s *cameraState) { s.video = streams })

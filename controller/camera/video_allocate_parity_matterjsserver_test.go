@@ -16,8 +16,8 @@ import (
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/CameraVideoAllocateTest.ts:196-611 at
-// 0bd06f2, "VideoStreamAllocate against a camera with fixed stream profiles":
+// packages/ws-controller/test/CameraVideoAllocateTest.ts:196-659 at
+// 9df552b, "VideoStreamAllocate against a camera with fixed stream profiles":
 // the video allocate ladder against a fake camera with the fixed stream
 // profiles a tested camera showed.
 
@@ -236,7 +236,7 @@ func TestVideoAllocateFakeCameraParityMatterjsServer(t *testing.T) {
 
 // TestVideoAllocateFixedProfilesParityMatterjsServer is describe("VideoStreamAllocate
 // against a camera with fixed stream profiles")
-// (CameraVideoAllocateTest.ts:196-611, matterjs-server at 0bd06f2) without
+// (CameraVideoAllocateTest.ts:196-659, matterjs-server at 9df552b) without
 // "the fake camera", which stands above.
 func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 	h264 := &selectedVideoCodecLimits{codec: vaH264}

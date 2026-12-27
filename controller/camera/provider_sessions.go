@@ -426,13 +426,9 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:305-336
 // at 2fc8945be). The registration at the arrival is why the controller takes no
 // Requestor.HoldUnknownSignals hold (notes/parity/by_design.md,
-// BD-Matter-Camera-RequestorRegistersAtArrival). matterjs-server registers the
-// session after the invoke resolves, and its requestor takes signals from the
-// camera as of that moment
-// (packages/ws-controller/src/camera/sessionRegistry.ts:284-296 at 9df552b); on
-// Node the response's continuation runs to its end before the Answer's datagram
-// is decoded — a runtime property Go's scheduling does not have, so the
-// registration moves to the arrival (issue 464).
+// BD-Matter-Camera-RequestorRegistersAtArrival); an Answer that arrives ahead
+// of the response is refused. matterjs-server takes that hold from before the
+// request until the requestor has the session (holdSignals, :300-307).
 func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
 	a := &arrivedSession{p: p, t: t, offer: o, registered: registered}
 	// An arrival after newSession returned registers nothing: no one would
@@ -484,9 +480,9 @@ func (p *providerSessions) newSession(ctx context.Context, t target, o offer, re
 
 // arrivedSession registers the session a new offer's response names,
 // once: registered, the recorded offer and the requestor's upsert, back
-// to back, in matterjs-server's order
-// (packages/ws-controller/src/controller/webRtcSessionStreams.ts:284-308 at
-// 0bd06f2). learn runs at the response's arrival on the receive path and
+// to back, in the order of matterjs-server's registerNewSession
+// (packages/ws-controller/src/controller/webRtcSessionStreams.ts:313-360 at
+// 9df552b). learn runs at the response's arrival on the receive path and
 // again when send returned; the second call finds the session registered.
 // Once sealed — newSession returned, or forget ran — learn does nothing:
 // the queue notifier runs outside the exchange's lock and can still be
@@ -596,6 +592,10 @@ func (a *arrivedSession) forget() bool {
 // whoever started it, so a refusal only withdraws the offer, and the
 // requestor's entry is left as it is; a missing one is added if
 // trackableSession allows. Once the service's Close began it is [ErrClosed].
+//
+// The missing entry is added after the invoke, without a hold before it, so a
+// signal of such a session is refused until then
+// (notes/parity/matter_behaviour_findings.md, F-9df552b-1).
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:255-287
 // at 9df552b.
