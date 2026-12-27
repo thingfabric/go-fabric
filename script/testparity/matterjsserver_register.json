@@ -488,13 +488,10 @@
     },
     {
       "path": "packages/ws-controller/test/CameraVideoAllocateTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestVideoAllocateFakeCameraParityMatterjsServer",
         "controller/camera:TestVideoAllocateFixedProfilesParityMatterjsServer"
-      ],
-      "missing": [
-        "steps the frame size to a trade-off point size before halving it"
       ],
       "reason": "All 24 cases: the video allocate ladder of the manager against the fake camera with the fixed profiles a tested camera showed, the probes of the fake included.",
       "snapshotSha": "94709b79a8f1ee882a203a6642afe1f85ce00d8e"
@@ -753,7 +750,7 @@
     },
     {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestVideoWindowSearchUnservableParityMatterjsServer",
         "controller/camera:TestVideoWindowSearchCapacityParityMatterjsServer",
@@ -762,18 +759,6 @@
         "controller/camera:TestVideoWindowSearchCertificationParityMatterjsServer",
         "controller/camera:TestVideoWindowSearchParityMatterjsServer",
         "controller/camera:TestFirstVideoWindowParityMatterjsServer"
-      ],
-      "missing": [
-        "stops at a trade-off point size between the ceiling and the first halving",
-        "asks a point size equal to a halving once",
-        "skips a point size wider than the ceiling",
-        "skips a point size below the minimum resolution on one side",
-        "skips a point size taller than the ceiling",
-        "skips a point size narrower than the minimum resolution",
-        "lets the first window within the budget reach the last frame size step",
-        "caps the frame rate at what the offer decodes at a size step that codes larger",
-        "halves the frame rate before it caps it at what the offer decodes",
-        "skips a point size below the second halving"
       ],
       "reason": "All 35 cases with the test's walk driver over the Go window search.",
       "snapshotSha": "2a4e7b1f137a65a5c7cdf080bcc8754459a0ed65"

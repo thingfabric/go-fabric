@@ -260,8 +260,8 @@ func requestVideoLimits(limits selectedVideoCodecLimits, hints *videoHints) sele
 // videoPlan holds the window a search starts from and the limits below which
 // it does not go.
 //
-// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:145-174
-// at 0bd06f2.
+// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:229-260
+// at 9df552b.
 type videoPlan struct {
 	envelope videoEnvelope
 	// frameRateFloor is where lowering the frame rate ends: at the caller's
@@ -280,6 +280,11 @@ type videoPlan struct {
 	// bitRatePoints are for planBitRateFloor; the caller's min_bit_rate, being
 	// a floor for all sizes, leaves them empty.
 	bitRatePoints []rateDistortionPoint
+	// frameSizes are the sizes of the codec's trade-off points, which a search
+	// may step to (frameSizeSteps).
+	frameSizes []resolution
+	// sizeSteps is frameSizeSteps' answer once it was asked for.
+	sizeSteps []resolution
 	// certificationWindow is the last rung, nil without one
 	// (certificationWindowOf).
 	certificationWindow *videoEnvelope
@@ -474,6 +479,9 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	}
 	if hints.minBitRate == 0 {
 		plan.bitRatePoints = codecPoints
+	}
+	for _, p := range codecPoints {
+		plan.frameSizes = append(plan.frameSizes, p.resolution)
 	}
 	plan.certificationWindow = planCertificationWindow(envelope, allowedFrameRateAtSize, frameRateFloor, codecPoints, limits, &hints)
 	selection := videoSelection{plan: plan}

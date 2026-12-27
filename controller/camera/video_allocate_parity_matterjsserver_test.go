@@ -348,6 +348,32 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 			t.Errorf("last %+v", last)
 		}
 	})
+	t.Run("steps the frame size to a trade-off point size before halving it", func(t *testing.T) {
+		points := []rateDistortionPoint{{vaH264, resolution{640, 360}, 512000}, {vaH264, resolution{1920, 1080}, 1280000}, {vaH264, resolution{3840, 2160}, 5120000}}
+		st := vaFixedState().with(func(s *cameraState) {
+			s.sensor = &sensorParams{width: 3840, height: 2160, maxFPS: 20}
+			s.minViewport = &resolution{640, 360}
+			s.rateDistortionPoints = points
+		})
+		// The camera takes a window only if it ends at the size of a point.
+		rs, r, err := vaResolve(st, func(rec *recordedInvoke) (any, error) {
+			f, ok := rec.fields.(csdef.VideoStreamAllocateRequest)
+			if !ok {
+				return nil, nil
+			}
+			ends := resolution{int(f.MaxResolution.Width), int(f.MaxResolution.Height)}
+			if !slices.ContainsFunc(points, func(p rateDistortionPoint) bool { return p.resolution == ends }) {
+				return nil, statusErr(contract.StatusDynamicConstraintError)
+			}
+			return csdef.VideoStreamAllocateResponse{VideoStreamId: 2}, nil
+		}, vaHints(func(b *videoRangeBounds) { b.maxResolution = resolution{2560, 1440} }), h264)
+		if err != nil || r.streamID != 2 {
+			t.Fatalf("result %+v %v", r, err)
+		}
+		if last := vaAllocates(rs)[len(vaAllocates(rs))-1]; last.MaxResolution != (csdef.VideoResolutionStruct{Width: 1920, Height: 1080}) {
+			t.Errorf("last %+v", last)
+		}
+	})
 	t.Run("skips the certification window when the caller's bounds exclude it", func(t *testing.T) {
 		rs, _, _ := vaResolve(vaFixedState(), refuseAll(contract.StatusDynamicConstraintError), vaHints(func(b *videoRangeBounds) { b.maxFrameRate = 25 }), h264)
 		for _, f := range vaAllocates(rs) {
@@ -531,7 +557,9 @@ func TestVideoAllocateFixedProfilesParityMatterjsServer(t *testing.T) {
 		if !errors.As(err, &inc) {
 			t.Fatalf("err = %v", err)
 		}
-		if n := len(vaAllocates(rs)); n != 13 {
+		// Four of the bit rate, two of the frame rate, and three for each of
+		// the sizes below the sensor's: the 1920x1080 point and two halvings.
+		if n := len(vaAllocates(rs)); n != 16 {
 			t.Errorf("%d sent", n)
 		}
 	})

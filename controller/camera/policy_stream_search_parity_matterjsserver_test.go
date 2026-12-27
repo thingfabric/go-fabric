@@ -6,13 +6,14 @@ package camera
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"testing"
 )
 
 // The cases of matterjs-server's
-// packages/ws-controller/test/VideoWindowSearchTest.ts:81-645 at 0bd06f2,
+// packages/ws-controller/test/VideoWindowSearchTest.ts:82-740 at 9df552b,
 // ported by meaning with its fixtures WINDOW and PLAN and its functions
-// summary() and walk() (VideoWindowSearchTest.ts:15-73).
+// summary() and walk() (VideoWindowSearchTest.ts:15-74).
 
 var searchWindow = videoEnvelope{
 	codec:         spH265,
@@ -139,6 +140,86 @@ func TestVideoWindowSearchUnservableParityMatterjsServer(t *testing.T) {
 		asked, _, _ := walk(t, bounded(), capacity, walkOptions{})
 		expectAsked(t, asked[0:2], []string{"2560x1440@15-15 8000000", "1280x720@15-15 8000000"})
 	})
+}
+
+// TestVideoWindowSearchFrameSizesParityMatterjsServer is describe("the frame
+// size steps") (VideoWindowSearchTest.ts:145-237, matterjs-server at 9df552b).
+func TestVideoWindowSearchFrameSizesParityMatterjsServer(t *testing.T) {
+	// sizes are what a camera that refuses everything is asked for, in order.
+	sizes := func(t *testing.T, floor resolution, points ...resolution) []string {
+		t.Helper()
+		p := searchPlan()
+		p.envelope.minResolution, p.frameSizes = floor, points
+		asked, _, _ := walk(t, p, unservable, walkOptions{})
+		var out []string
+		for _, a := range asked {
+			if size, _, _ := strings.Cut(a, "@"); !slices.Contains(out, size) {
+				out = append(out, size)
+			}
+		}
+		return out
+	}
+	halvings := []string{"2560x1440", "1280x720", "640x360"}
+	low, high := searchWindow.minResolution, resolution{960, 540}
+	cases := []struct {
+		name  string
+		floor resolution
+		point resolution
+		want  []string
+	}{
+		{"stops at a trade-off point size between the ceiling and the first halving", low, resolution{1920, 1080}, []string{"2560x1440", "1920x1080", "1280x720", "640x360"}},
+		{"asks a point size equal to a halving once", low, resolution{1280, 720}, halvings},
+		{"skips a point size wider than the ceiling", low, resolution{2600, 1000}, halvings},
+		{"skips a point size below the minimum resolution on one side", high, resolution{1600, 500}, []string{"2560x1440", "1280x720", "960x540"}},
+		{"skips a point size taller than the ceiling", low, resolution{1000, 1500}, halvings},
+		{"skips a point size narrower than the minimum resolution", high, resolution{900, 800}, []string{"2560x1440", "1280x720", "960x540"}},
+		{"skips a point size below the second halving", resolution{320, 180}, resolution{480, 270}, halvings},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) { expectAsked(t, sizes(t, c.floor, c.point), c.want) })
+	}
+	t.Run("lets the first window within the budget reach the last frame size step", func(t *testing.T) {
+		p := searchPlan()
+		p.frameSizes = []resolution{{1920, 1080}}
+		w, ok := firstVideoWindow(&p, func(w videoEnvelope) bool { return w.maxResolution.pixels() <= 640*360 })
+		if !ok || w.maxResolution != (resolution{640, 360}) {
+			t.Errorf("first = %s, %v", summary(w), ok)
+		}
+	})
+	// 1250x678 has fewer pixels than 1264x672, but takes 1264x688 in blocks.
+	uneven := func(floor int) *videoPlan {
+		p := searchPlan()
+		p.envelope.codec, p.envelope.minFrameRate, p.envelope.maxFrameRate = spH264, 60, 60
+		p.frameRateFloor, p.frameRateCeiling = floor, 60
+		p.limits = videoCodecLimits{maxPixelsPerSecond: stated(1264 * 672 * 60)}
+		p.frameSizes = []resolution{{1264, 672}, {1250, 678}}
+		return &p
+	}
+	t.Run("caps the frame rate at what the offer decodes at a size step that codes larger", func(t *testing.T) {
+		w := videoRetryWindow(uneven(1), videoRetrySteps{resolution: 3, frameRateTarget: 60, hasTarget: true})
+		if w.maxResolution != (resolution{1250, 678}) || w.maxFrameRate != 1264*672*60/(1264*688) {
+			t.Errorf("window %s", summary(w))
+		}
+	})
+	t.Run("halves the frame rate before it caps it at what the offer decodes", func(t *testing.T) {
+		w := videoRetryWindow(uneven(15), videoRetrySteps{frameRate: 1, resolution: 3, frameRateTarget: 60, hasTarget: true})
+		if w.maxResolution != (resolution{1250, 678}) || w.maxFrameRate != 30 {
+			t.Errorf("window %s", summary(w))
+		}
+	})
+}
+
+// TestFrameSizeStepsAreBounded: a camera's list of trade-off points has no
+// bound in the model, the sizes a search steps through have one.
+func TestFrameSizeStepsAreBounded(t *testing.T) {
+	p := searchPlan()
+	for i := range 100 {
+		p.frameSizes = append(p.frameSizes, resolution{2560 - 2*i, 1438})
+	}
+	steps := frameSizeSteps(&p)
+	if len(steps) != 3+maxVideoAsks || steps[len(steps)-1] != (resolution{640, 360}) {
+		t.Errorf("%d steps, the last %v", len(steps), steps[len(steps)-1])
+	}
 }
 
 // TestVideoWindowSearchCapacityParityMatterjsServer is describe("a window
