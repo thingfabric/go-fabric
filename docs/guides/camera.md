@@ -677,8 +677,13 @@ the command, the session id and the node) and surfaces as
 `CameraSignal.Refused`; the service passes it to `Observer.Signal`. A new
 session is registered with the requestor when the ProvideOffer or
 SolicitOffer response arrives, on the receive path
-(`client.InvokeOptions.ResponseArrived`), so the camera's Answer, which it
-sends right after the response on the same session, finds it held.
+(`client.InvokeOptions.ResponseArrived`), so an Answer the camera sends
+right after the response finds it. A signal that comes ahead of the
+response, because the camera signals while it handles the offer or the
+response was lost and sent again, is held until the session is registered
+(at most `EarlySignalHoldTime`, 5 s, of `cluster/camera`) and refused as
+soon as the request fails; so is one during a re-offer
+whose session the requestor lacks.
 
 **The host's JSON.** A host that speaks matterjs-server's JSON to its own
 clients takes the names from the package rather than writing them out:

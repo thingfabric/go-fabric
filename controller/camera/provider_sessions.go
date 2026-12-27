@@ -136,8 +136,8 @@ type providerNodes interface {
 }
 
 // requestorTable is the controller's WebRtcTransportRequestor: its
-// endpoint, the OriginatingEndpointID of every offer, and its session
-// table.
+// endpoint, the OriginatingEndpointID of every offer, its session table and
+// the hold on signals of sessions not in it.
 //
 // upsert and remove are the requestor's host setters
 // (camera.Requestor.UpsertSession, RemoveSession): ctx is the caller's
@@ -147,6 +147,8 @@ type requestorTable interface {
 	sessions() []wrdef.WebRTCSessionStruct
 	upsert(ctx context.Context, s wrdef.WebRTCSessionStruct) error
 	remove(ctx context.Context, k wrdef.SessionKey)
+	// holdUnknown is camera.Requestor.HoldUnknownSignals.
+	holdUnknown(fabric datatype.FabricIndex, node datatype.NodeID) (release func())
 }
 
 // providerSessions is this side of the WebRTC sessions: the camera is the
@@ -415,43 +417,57 @@ func (p *providerSessions) endWithinBudget(ctx context.Context, k sessionKey) {
 // newSession sends an offer that opens a session. After it either the
 // requestor holds the session or it is ended on the camera.
 //
-// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:294-360
-// at 9df552b.
+// A signal can overtake the response that names its session: the camera sends
+// it while it still handles the offer, or the response's datagram was lost and
+// is sent again. The requestor's hold around the request keeps such a signal
+// until the session is registered or given up. The hold ends before any
+// EndSession, so no signal of a given-up session goes on waiting, unless
+// another request to the same camera has a hold of its own.
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:294-311
+// at 9df552b, newSession.
+func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
+	release := p.requestor.holdUnknown(p.fabricIndex, t.nodeID)
+	answer, givenUp, err := p.registerNewSession(ctx, t, o, registered)
+	release()
+	for _, id := range givenUp {
+		p.endWithinBudget(ctx, sessionKey{t, id})
+	}
+	return answer, err
+}
+
+// registerNewSession sends the offer and has the requestor take the session.
+// givenUp are the sessions the camera holds and the requestor does not: the
+// caller ends them.
 //
 // The session is registered at the response's arrival, on the receive path
-// (arrivedSession), before the handler of the camera's Answer can run: the
-// camera sends it on the same CASE session right after the response, and the
-// served requestor answers NOT_FOUND to an Answer whose session is unknown to
-// it (cluster/camera Requestor.findSessionStrict; matter.js
-// packages/node/src/behaviors/web-rtc-transport-requestor/WebRtcTransportRequestorServer.ts:305-336
-// at 2fc8945be). The registration at the arrival is why the controller takes no
-// Requestor.HoldUnknownSignals hold (notes/parity/by_design.md,
-// BD-Matter-Camera-RequestorRegistersAtArrival); an Answer that arrives ahead
-// of the response is refused. matterjs-server takes that hold from before the
-// request until the requestor has the session (holdSignals, :300-307).
-func (p *providerSessions) newSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (offerAnswer, error) {
+// (arrivedSession), so a signal that comes after the response finds it without
+// a wait (notes/parity/by_design.md, BD-Matter-Camera-RequestorRegistersAtArrival).
+//
+// Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:313-360
+// at 9df552b, registerNewSession.
+func (p *providerSessions) registerNewSession(ctx context.Context, t target, o offer, registered func(uint16) *lifecycle) (_ offerAnswer, givenUp []uint16, _ error) {
 	a := &arrivedSession{p: p, t: t, offer: o, registered: registered}
-	// An arrival after newSession returned registers nothing: no one would
-	// own the session.
+	// An arrival after registerNewSession returned registers nothing: no one
+	// would own the session.
 	defer a.seal()
 	answer, err := p.offerWithClockRetry(ctx, t, o, a.learn)
 	if err != nil {
 		// The camera holds a session only this scope knows the id of.
 		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-			p.endWithinBudget(ctx, sessionKey{t, a.id})
+			givenUp = append(givenUp, a.id)
 		}
-		return offerAnswer{}, err
+		return offerAnswer{}, givenUp, err
 	}
 	if answer == nil {
-		return offerAnswer{}, stackError("node 0x%016X answered the offer without a WebRTCSessionID", t.nodeID)
+		return offerAnswer{}, nil, stackError("node 0x%016X answered the offer without a WebRTCSessionID", t.nodeID)
 	}
 	id := answer.sessionID
 	// learn registers the session unless its arrival did.
 	a.learn(*answer) //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
 	if a.isRefused() {
 		// Answered once the service's Close began: no one would end it.
-		p.endWithinBudget(ctx, sessionKey{t, id})
-		return offerAnswer{}, ErrClosed
+		return offerAnswer{}, []uint16{id}, ErrClosed
 	}
 	if a.learnedID() != id {
 		// An internal invariant, not a camera's behaviour: the arrival and
@@ -459,23 +475,20 @@ func (p *providerSessions) newSession(ctx context.Context, t target, o offer, re
 		// only an INVALID_IN_STATE status, which carries no id. Should it
 		// break, neither session can be routed: both are ended.
 		if a.forget() { //nolint:contextcheck // the service's own work runs under its life and values, not this caller's ctx
-			p.endWithinBudget(ctx, sessionKey{t, a.id})
+			givenUp = append(givenUp, a.id)
 		}
-		p.endWithinBudget(ctx, sessionKey{t, id})
-		return offerAnswer{}, stackError("the offer's response for node 0x%016X named WebRTC session %d, its arrival session %d", t.nodeID, id, a.id)
+		return offerAnswer{}, append(givenUp, id), stackError("the offer's response for node 0x%016X named WebRTC session %d, its arrival session %d", t.nodeID, id, a.id)
 	}
 	if !a.trackable {
-		p.endWithinBudget(ctx, sessionKey{t, id})
-		return offerAnswer{}, stackError("the session node 0x%016X opened has no stream usage or neither video nor audio; an offer must name its streams", t.nodeID)
+		return offerAnswer{}, []uint16{id}, stackError("the session node 0x%016X opened has no stream usage or neither video nor audio; an offer must name its streams", t.nodeID)
 	}
 	if a.upsertErr != nil {
 		if a.withdraw != nil {
 			a.withdraw()
 		}
-		p.endWithinBudget(ctx, sessionKey{t, id})
-		return offerAnswer{}, a.upsertErr
+		return offerAnswer{}, []uint16{id}, a.upsertErr
 	}
-	return *answer, nil
+	return *answer, nil, nil
 }
 
 // arrivedSession registers the session a new offer's response names,
@@ -484,7 +497,7 @@ func (p *providerSessions) newSession(ctx context.Context, t target, o offer, re
 // (packages/ws-controller/src/controller/webRtcSessionStreams.ts:313-360 at
 // 9df552b). learn runs at the response's arrival on the receive path and
 // again when send returned; the second call finds the session registered.
-// Once sealed — newSession returned, or forget ran — learn does nothing:
+// Once sealed — registerNewSession returned, or forget ran — learn does nothing:
 // the queue notifier runs outside the exchange's lock and can still be
 // delivering a response after the invoke failed.
 type arrivedSession struct {
@@ -593,15 +606,17 @@ func (a *arrivedSession) forget() bool {
 // requestor's entry is left as it is; a missing one is added if
 // trackableSession allows. Once the service's Close began it is [ErrClosed].
 //
-// The missing entry is added after the invoke, without a hold before it, so a
-// signal of such a session is refused until then
-// (notes/parity/matter_behaviour_findings.md, F-9df552b-1).
+// The requestor holds the signals of a session it does not have until the
+// entry is there or the offer failed.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/webRtcSessionStreams.ts:255-287
-// at 9df552b.
+// at 9df552b, reOffer.
 func (p *providerSessions) reOffer(ctx context.Context, t target, o offer) (offerAnswer, error) {
 	k := sessionKey{t, *o.live}
 	withdraw := p.offerSent(k, *o.sdp)
+	if !p.tracks(k) {
+		defer p.requestor.holdUnknown(p.fabricIndex, t.nodeID)()
+	}
 	answer, err := p.offerWithClockRetry(ctx, t, o, nil)
 	if err == nil && answer == nil {
 		err = stackError("node 0x%016X answered ProvideOffer without a WebRTCSessionID", t.nodeID)

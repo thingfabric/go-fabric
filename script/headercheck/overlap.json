@@ -21,28 +21,6 @@
     "windows": "66ea0d6241e3f673588d5165"
    }
   ],
-  "notes/parity/matterjsserver_tests.md": [
-   {
-    "hash": "530c02d745f29c69",
-    "words": 10,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/webrtc-transport-requestor-server/tests/TestWebRTCTransportRequestorCluster.cpp",
-    "windows": "530c02d7",
-    "reason": "the name of a matterjs-server test case, as the register's key",
-    "at": "51-73",
-    "from": "347"
-   },
-   {
-    "hash": "530c02d745f29c69",
-    "words": 10,
-    "source": "connectedhomeip",
-    "file": "src/app/clusters/webrtc-transport-requestor-server/tests/TestWebRTCTransportRequestorCluster.cpp",
-    "windows": "530c02d7",
-    "reason": "the name of a matterjs-server test case, as the register's key",
-    "at": "51-73",
-    "from": "347"
-   }
-  ],
   "schema/clusters.go": [
    {
     "hash": "6940b074a4ff0baf",

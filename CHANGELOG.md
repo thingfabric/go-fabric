@@ -53,6 +53,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller/camera`: an Answer, ICE candidate, Offer or End the camera sends before its ProvideOffer or SolicitOffer response has arrived is held until the session is registered, as in matterjs-server; it was answered NOT_FOUND and the session stayed without its answer. A re-offer whose session the controller's requestor lacks holds them too. When the request fails, the held signals are refused at once.
 - `controller`: a pairing whose search ends just as a device is found, before its attempt has started, returns the search's error (`discovery.ErrDiscoveryIncomplete`, or the cancel's reason) and no longer `ErrNoDevice`: a device did answer, as in matter.js.
 - `bridge`: an operational announcement of a fabric whose client holds a subscription goes out once instead of over the full broadcast schedule, as in matter.js, and none goes out once `Bridge.Stop` takes the bridge down.
 - `endpoint`, `cluster/switch`: the Switch server a momentary press source materialises runs its debounce, long-press and multi-press timers on the node's clock (`node.Config.Clock`); it ran on the system clock. New: `switchserver.Server.SetClock`, which the assembler calls on every materialised server that has one.

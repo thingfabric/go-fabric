@@ -336,6 +336,9 @@ func (r requestor) upsert(ctx context.Context, s wrdef.WebRTCSessionStruct) erro
 	return r.r.UpsertSession(ctx, s)
 }
 func (r requestor) remove(ctx context.Context, k wrdef.SessionKey) { r.r.RemoveSession(ctx, k) }
+func (r requestor) holdUnknown(fabric datatype.FabricIndex, node datatype.NodeID) (release func()) {
+	return r.r.HoldUnknownSignals(fabric, node)
+}
 
 // The image reads of the watch.
 

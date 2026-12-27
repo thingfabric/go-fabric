@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	5bd38299a20f	0
+CHANGELOG.md	44dbba48b3a1	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -2937,7 +2937,7 @@ controller/ca/testdata/stored/root.json	3047ed8ae0b9	0
 controller/cakey_test.go	6272510e8477	0
 controller/camera/allocation.go	1bee852b49e2	0
 controller/camera/allocation_internal_test.go	8c0b266c6e09	0
-controller/camera/answer_race_internal_test.go	0e064ae1674d	0
+controller/camera/answer_race_internal_test.go	d57aef087144	0
 controller/camera/bits32_internal_test.go	6f7053f62362	0
 controller/camera/calls_after_close_internal_test.go	fd3d59704e39	0
 controller/camera/calls_whole_internal_test.go	f3daa3e0aa56	0
@@ -2999,8 +2999,8 @@ controller/camera/provider_arguments.go	577a9ff25f6e	0
 controller/camera/provider_arguments_parity_matterjsserver_test.go	897916f5c25a	0
 controller/camera/provider_route.go	251eca7b6721	0
 controller/camera/provider_route_internal_test.go	26b3a0aef934	0
-controller/camera/provider_sessions.go	c262b5650f4d	0
-controller/camera/provider_sessions_parity_matterjsserver_test.go	3fd53ecc2b21	0
+controller/camera/provider_sessions.go	93605e3adad7	0
+controller/camera/provider_sessions_parity_matterjsserver_test.go	1ea6c033f180	0
 controller/camera/raw_report_internal_test.go	af91f9277886	0
 controller/camera/registry.go	2250f425ecb8	0
 controller/camera/registry_after_close_internal_test.go	1f866f1c9725	0
@@ -3018,6 +3018,7 @@ controller/camera/session.go	b81b288bfebe	0
 controller/camera/session_streams_parity_matterjsserver_test.go	a9945c1ac237	0
 controller/camera/session_watch.go	6b494fba4c1b	0
 controller/camera/session_watch_parity_matterjsserver_test.go	b0f8c4faea58	0
+controller/camera/signal_hold_parity_matterjsserver_test.go	5c19852c478e	0
 controller/camera/signal_mailbox_bound_internal_test.go	984a88fd1447	0
 controller/camera/signalling_parity_matterjsserver_test.go	ee8f96e6f457	0
 controller/camera/start_after_stop_internal_test.go	89f792ea82de	0
@@ -3959,7 +3960,7 @@ docs/getting-started/controller.md	79ca7dfd8950	0
 docs/getting-started/device.md	ce026a09fc21	0
 docs/guides/advanced-seams.md	54248e88a1fd	0
 docs/guides/ble-proxies.md	239630e5d93a	0
-docs/guides/camera.md	3021dbb9ade2	0
+docs/guides/camera.md	bd6c61cfe5c7	0
 docs/guides/concurrency.md	f3018320daf3	0
 docs/guides/diagnostic-reports.md	521a50609550	0
 docs/guides/embed-in-a-daemon.md	b97eca70c80b	0
@@ -5386,7 +5387,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	5a485337cb92	0
+notes/parity/by_design.md	0bf91bfa923c	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5400,11 +5401,11 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	ead003a10712	0
-notes/parity/matter_behaviour_findings_closed.md	87e8f5cff9c7	0
+notes/parity/matter_behaviour_findings.md	fb7153fe6fe9	0
+notes/parity/matter_behaviour_findings_closed.md	bc74f920ac14	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
-notes/parity/matterjsserver_tests.md	1c4235e3aa16	0
-notes/parity/pin-lifts.md	e00803b250c8	0
+notes/parity/matterjsserver_tests.md	c4e2396dcacb	0
+notes/parity/pin-lifts.md	661e25e4455e	0
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	041ada25ffbf	0
 notes/reference/dcl-data-terms-2026-10-17.md	9e87cd289699	0
 notes/reference/matter-conformance.md	565612e2c1ad	0
@@ -5640,7 +5641,7 @@ script/headercheck/compared.go	0cb8811d6193	0
 script/headercheck/compared_sources_test.go	0f2f1836080f	0
 script/headercheck/compared_test.go	320171efe0ba	0
 script/headercheck/decided.tsv	85daadcc5775	0
-script/headercheck/exempt.tsv	3bebd4416bfa	0
+script/headercheck/exempt.tsv	3de0280fb1cc	0
 script/headercheck/fileheader/annotated.go	ac456038544b	0
 script/headercheck/fileheader/cites.go	eb03c2a84549	0
 script/headercheck/fileheader/cites_test.go	3849853540d9	0
@@ -5778,7 +5779,7 @@ script/surfacecheck/surface.json	f9ac1967d41f	0
 script/surfacecheck/surface_test.go	c2dead14b8c6	0
 script/testparity/main.go	87f07b0de811	0
 script/testparity/matterjs_tests.json	66b0c9c5420a	0
-script/testparity/matterjsserver_register.json	0fe495646a22	0
+script/testparity/matterjsserver_register.json	1c69af45babd	0
 script/testparity/matterjsserver_tests.json	0bc314ed7258	0
 script/testparity/register.go	a640dbb3bf57	0
 script/testparity/register.json	408786f48260	0

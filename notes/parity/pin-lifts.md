@@ -78,7 +78,7 @@ The network topology: no change (`NetworkTopologyService.ts`, `packages/ws-clien
 - The frame sizes of a search take in the camera's trade-off point sizes, and the frame rate of a window is held to what the offer decodes at its size — **gap**, closed in this lift (`controller/camera/policy_stream_search.go`).
 - A running stream is reused for a stated `max_resolution` only if it reaches the size a new one would have — **gap**, closed in this lift.
 - One ask instead of a search when every encoder is held by a stream out of the request's reach, and the refusal is then one of capacity — **gap**, closed in this lift (`controller/camera/manager_video.go`).
-- The requestor's hold of early signals around the whole request — **kept** for a signal that follows the response, `BD-Matter-Camera-RequestorRegistersAtArrival`; for one ahead of the response and for a re-offer whose session the requestor lacks — **gap**, F-9df552b-1 in `matter_behaviour_findings.md`.
+- The requestor's hold of early signals around the whole request, for a new session and for a re-offer whose session the requestor lacks — **gap**, closed in this lift (F-9df552b-1, `matter_behaviour_findings_closed.md`); the registration at the response's arrival stays, `BD-Matter-Camera-RequestorRegistersAtArrival`.
 - `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, F-9df552b-2 in `matter_behaviour_findings.md`.
 - Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **open**; their six test files are `planned` in the register.
 - Awaited requestor writes, removal by key (`WebRtcProviderSessions.ts`) — **not applicable**: the Go calls return when the table is changed.

@@ -201,6 +201,10 @@ func (h *hookRequestor) remove(_ context.Context, k wrdef.SessionKey) {
 	h.f.remove(context.Background(), k)
 }
 
+func (h *hookRequestor) holdUnknown(fabric datatype.FabricIndex, node datatype.NodeID) (release func()) {
+	return h.f.holdUnknown(fabric, node)
+}
+
 // closeBegins starts the service's Close and returns once it has begun;
 // the returned channel carries its result.
 func closeBegins(f *psFixture) <-chan error {

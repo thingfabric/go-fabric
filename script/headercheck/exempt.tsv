@@ -59,8 +59,6 @@ notes/parity/matterjs_tests.md	matter.js	packages/node/test/node/ClientNodeTest.
 notes/parity/matterjs_tests.md	matter.js	packages/protocol/src/session/pase/PaseServer.ts	5fd929bb181a8b29	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	c2cdb1b22249d613	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/types/src/tlv/TlvNumber.ts	13da0a8aacabbdba	the name of a matter.js test case, as the register's key
-notes/parity/matterjsserver_tests.md	connectedhomeip	src/app/clusters/webrtc-transport-requestor-server/tests/TestWebRTCTransportRequestorCluster.cpp	530c02d745f29c69	the name of a matterjs-server test case, as the register's key
-notes/parity/matterjsserver_tests.md	connectedhomeip	src/app/clusters/webrtc-transport-requestor-server/tests/TestWebRTCTransportRequestorCluster.cpp	95f7938d60c791c9	the name of a matterjs-server test case, as the register's key
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/AGENTS.md	6ffa952102f07d58	the name of a matterjs-server test case, as the register's key
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/test/WebSocketCredentialsApiTest.ts	cd2fd24c0025a0b7	the name of a matterjs-server test case, as the register's key
 notes/parity/sweeps/2026-10-f07365a8-85cf6647.md	matter.js	packages/model/src/logic/device-types/DeviceTypeConformance.ts	9565a539af7afe14	the title of a matter.js commit

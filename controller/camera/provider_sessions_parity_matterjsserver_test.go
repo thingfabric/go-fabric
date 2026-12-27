@@ -198,6 +198,11 @@ func (f *psFixture) remove(_ context.Context, k wrdef.SessionKey) {
 	f.requestor = slices.DeleteFunc(f.requestor, func(o wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(o) == k })
 }
 
+// holdUnknown holds nothing: the fixture's camera signals no session.
+func (*psFixture) holdUnknown(datatype.FabricIndex, datatype.NodeID) (release func()) {
+	return func() {}
+}
+
 func (f *psFixture) setCamera(ep datatype.EndpointNumber, s []sessionPeer) {
 	f.mu.Lock()
 	f.camera[uint16(ep)] = s

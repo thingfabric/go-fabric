@@ -853,16 +853,13 @@
     },
     {
       "path": "packages/ws-controller/test/WebRtcProviderDeviceTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestProviderDeviceParityMatterjsServer",
         "controller/camera:TestProviderSessionsClockParityMatterjsServer",
         "controller/camera:TestCameraAnswerBeforeTheResponseParityMatterjsServer"
       ],
-      "missing": [
-        "relays the camera's answer once the session is registered"
-      ],
-      "reason": "Twelve of 13 cases: seven against a camera device with cluster/camera's Provider on fabrictest (the restart is a device restart, the added endpoint an Aggregator.Add), the four clock cases against the session layer with fake nodes, since the module's device root serves no TimeSynchronization to refuse on, and the early Answer to a refused offer against the served requestor; the early Answer to an accepted offer is F-9df552b-1.",
+      "reason": "All 13 cases: seven against a camera device with cluster/camera's Provider on fabrictest (the restart is a device restart, the added endpoint an Aggregator.Add), the four clock cases against the session layer with fake nodes, since the module's device root serves no TimeSynchronization to refuse on, and the two early Answers against the served requestor.",
       "snapshotSha": "fede306093118b51042ecf598431c1f3427149a9"
     },
     {
@@ -881,32 +878,23 @@
         "controller/camera:TestProviderSessionsWatchParityMatterjsServer",
         "controller/camera:TestProviderSessionsEstablishParityMatterjsServer",
         "controller/camera:TestProviderSessionsClockParityMatterjsServer",
-        "controller/camera:TestProviderSessionsAbandonParityMatterjsServer"
+        "controller/camera:TestProviderSessionsAbandonParityMatterjsServer",
+        "controller/camera:TestSignalHoldParityMatterjsServer"
       ],
-      "left": [
-        {
-          "it": "holds the camera's signals for this server's fabric and the camera node while it sends the offer",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        }
-      ],
-      "reason": "22 of 23 cases against the service's session layer, watch and signal routing with fake nodes and a fake requestor; attributeChanged is a changed CurrentSessions in the image at the batch end, the event filter is isStartUp.",
+      "reason": "All 23 cases against the service's session layer, watch and signal routing with fake nodes and a fake requestor; attributeChanged is a changed CurrentSessions in the image at the batch end, the event filter is isStartUp.",
       "snapshotSha": "918769ac973ef5da585bc77db02d28f2fd60c1d7"
     },
     {
       "path": "packages/ws-controller/test/WebRtcSessionStreamsTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "controller/camera:TestSessionStreamsResolveParityMatterjsServer",
         "controller/camera:TestSessionStreamsSelectParityMatterjsServer",
         "controller/camera:TestSessionStreamsTrackableParityMatterjsServer",
         "controller/camera:TestSessionStreamsEstablishParityMatterjsServer",
         "controller/camera:TestSessionStreamsRecordedOffersParityMatterjsServer",
-        "controller/camera:TestSessionStreamsTrackedSessionOfParityMatterjsServer"
-      ],
-      "missing": [
-        "holds the camera's signals for a re-offer of a session the requestor does not track",
-        "releases the hold when the camera refuses a re-offer of a session the requestor does not track"
+        "controller/camera:TestSessionStreamsTrackedSessionOfParityMatterjsServer",
+        "controller/camera:TestSignalHoldParityMatterjsServer"
       ],
       "left": [
         {
@@ -958,39 +946,9 @@
           "it": "rejects a session whose stream usage is non-integer or negative",
           "class": "js-runtime-only",
           "reason": "a JavaScript value the typed Go fields cannot hold: a non-numeric, fractional, negative, NaN or out-of-uint16 id or list"
-        },
-        {
-          "it": "holds the camera's signals from before a new session's request until the requestor took the session",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        },
-        {
-          "it": "holds the camera's signals the same way for a SolicitOffer",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        },
-        {
-          "it": "releases the hold before ending a session it cannot track",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        },
-        {
-          "it": "releases the hold before ending a session the requestor did not take",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        },
-        {
-          "it": "releases the hold when the camera refuses the request",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
-        },
-        {
-          "it": "takes no hold for a re-offer of a session the requestor tracks",
-          "class": "by-design",
-          "reason": "the module registers the session at the response's arrival and takes no hold, so there is none to take or release (BD-Matter-Camera-RequestorRegistersAtArrival)"
         }
       ],
-      "reason": "The session layer's stream fields, trackability, establish with its recorded offers, and the requestor lookup, over typed requests; the two missing cases of an untracked re-offer are F-9df552b-1.",
+      "reason": "The session layer's stream fields, trackability, establish with its recorded offers, and the requestor lookup, over typed requests; the signal hold is noted by a recording requestor.",
       "snapshotSha": "6eee3794995d2a56c7c1fe8099c004a629e6a656"
     }
   ]

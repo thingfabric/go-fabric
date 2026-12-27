@@ -264,6 +264,10 @@ func (f *ssFixture) upsert(_ context.Context, s wrdef.WebRTCSessionStruct) error
 
 func (f *ssFixture) remove(context.Context, wrdef.SessionKey) {}
 
+func (*ssFixture) holdUnknown(datatype.FabricIndex, datatype.NodeID) (release func()) {
+	return func() {}
+}
+
 func newSSFixture() *ssFixture {
 	f := &ssFixture{revision: 2, known: true, clk: clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))}
 	f.ps = newProviderSessions(context.Background(), f, f, 1, nil, f.clk, slog.New(slog.DiscardHandler))
