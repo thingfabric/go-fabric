@@ -1427,6 +1427,9 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 		p.discard(&s.ids.claims)
 		return false
 	}
+	// Deferred, so that a logger or an OnSessionOpened of the host's that panics
+	// leaves the record saved and neither the turn nor the presented id taken.
+	defer s.save(p)
 	// Logged as the session is established — the state the pickers, the
 	// per-peer cap and OnSessionOpened see — not as it was installed:
 	// one meaning of "established" for state and log.
@@ -1443,7 +1446,6 @@ func (s *caseEstablishment) complete(sessionID datatype.SessionID, completed boo
 	if s.onOpened != nil {
 		s.onOpened(entry.SessionID())
 	}
-	s.save(p)
 	return true
 }
 

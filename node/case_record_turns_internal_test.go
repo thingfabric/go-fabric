@@ -167,6 +167,35 @@ func TestAFailedHandshakeLeavesNoTurn(t *testing.T) {
 	}
 }
 
+// TestAPanickingHostCallbackKeepsNoTurn: an OnSessionOpened that panics, and whose
+// panic is recovered above, leaves the established session's record saved, the turn
+// ended and the id the resume presented given back.
+func TestAPanickingHostCallbackKeepsNoTurn(t *testing.T) {
+	t.Parallel()
+	r := newRecordRig(t)
+	held := r.established(t)
+	_, id, est := r.resume(t, held)
+	want := pendingID(t, est, id)
+	est.onOpened = func(datatype.SessionID) { panic("the host panicked") }
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Error("the panic did not reach the caller")
+			}
+		}()
+		est.complete(datatype.SessionID(id), true)
+	}()
+	if got, ok := r.record(t); !ok || !bytes.Equal(got.ResumptionID, want) {
+		t.Errorf("the peer's record is %x, want %x", got.ResumptionID, want)
+	}
+	noTurnLeft(t, r)
+	r.fx.ids.claims.mu.Lock()
+	defer r.fx.ids.claims.mu.Unlock()
+	if n := len(r.fx.ids.claims.held); n != 0 {
+		t.Errorf("%d presented ids still claimed", n)
+	}
+}
+
 // TestRecordTurnsUnderConcurrency: whatever the scheduling, what the writes of one
 // peer's handshakes leave is the newest turn's, no write runs beside another of that
 // peer, and no peer waits for another's.
