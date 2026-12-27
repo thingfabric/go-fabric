@@ -68,7 +68,7 @@ const maxVideoAsks = 32
 
 // frameRateSteps is how often a search halves the frame rate at one size.
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:37-38
-// at 9df552b.
+// at 9df552b, FRAME_RATE_STEPS.
 const frameRateSteps = 2
 
 // boundedLimits are the step counts of frame rate and size; with bitRateSteps
@@ -100,7 +100,7 @@ func (l boundedLimits) of(d videoRetryDimension) int {
 // 1280x720.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/videoWindowSearch.ts:48-70
-// at 9df552b. It is worked out once for a plan, and from no more point sizes
+// at 9df552b, frameSizeSteps. It is worked out once for a plan, and from no more point sizes
 // than a search can ask for: a camera's list has no bound in the model.
 func frameSizeSteps(plan *videoPlan) []resolution {
 	if plan.sizeSteps != nil {

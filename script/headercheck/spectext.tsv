@@ -2977,7 +2977,7 @@ controller/camera/manager_slice_b_parity_matterjsserver_test.go	dc4e1d93cf50	0
 controller/camera/manager_slice_c_parity_matterjsserver_test.go	5486cb5a3cf0	0
 controller/camera/manager_slice_d_parity_matterjsserver_test.go	46f81626a2a5	0
 controller/camera/manager_snapshot.go	6ef951dfda75	0
-controller/camera/manager_video.go	e4749efbeb0e	0
+controller/camera/manager_video.go	dc0dc3e33e6e	0
 controller/camera/node_removed_leases_internal_test.go	310b8ae941e3	0
 controller/camera/node_reports.go	e32b77f27285	0
 controller/camera/node_reports_internal_test.go	d73756a3aa5e	0
@@ -2991,9 +2991,9 @@ controller/camera/policy_sdp_order_internal_test.go	fc1c595286ec	0
 controller/camera/policy_sdp_parity_matterjsserver_test.go	521476870f2d	0
 controller/camera/policy_snapshot.go	a1d9670be456	0
 controller/camera/policy_snapshot_parity_matterjsserver_test.go	c78b23523852	0
-controller/camera/policy_stream.go	584e7bb01ba7	0
+controller/camera/policy_stream.go	24c1e9926b1c	0
 controller/camera/policy_stream_parity_matterjsserver_test.go	8ef8757e86bc	0
-controller/camera/policy_stream_search.go	f9ce2cb0f6eb	0
+controller/camera/policy_stream_search.go	a9f0fdbb8141	0
 controller/camera/policy_stream_search_parity_matterjsserver_test.go	231a7e2cfb62	0
 controller/camera/provider_arguments.go	577a9ff25f6e	0
 controller/camera/provider_arguments_parity_matterjsserver_test.go	897916f5c25a	0
@@ -5400,7 +5400,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	aed40b46bc85	0
+notes/parity/matter_behaviour_findings.md	ead003a10712	0
 notes/parity/matter_behaviour_findings_closed.md	87e8f5cff9c7	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
 notes/parity/matterjsserver_tests.md	1c4235e3aa16	0

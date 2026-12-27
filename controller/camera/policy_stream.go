@@ -138,7 +138,7 @@ func scaleToPixels(r resolution, maxPixels float64) resolution {
 // units, which nothing states here. For another codec nothing is rounded.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:117-132
-// at 9df552b.
+// at 9df552b, codedBlockSize.
 func codedBlockSize(codec csdef.VideoCodecEnum) int {
 	switch codec {
 	case csdef.VideoCodecH264:
@@ -154,7 +154,7 @@ func codedBlockSize(codec csdef.VideoCodecEnum) int {
 // with both sides filled up to whole blocks.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:134-139
-// at 9df552b.
+// at 9df552b, codedPixels.
 func codedPixels(r resolution, codec csdef.VideoCodecEnum) int64 {
 	block := codedBlockSize(codec)
 	coded := func(v int) int { return (v + block - 1) / block * block }
@@ -168,7 +168,7 @@ func codedPixels(r resolution, codec csdef.VideoCodecEnum) int64 {
 // pixels. A frame of a single block stays, too large or not.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:141-172
-// at 9df552b.
+// at 9df552b, scaleToCodedPixels.
 func scaleToCodedPixels(r resolution, maxPixels float64, codec csdef.VideoCodecEnum, floor resolution) resolution {
 	block := codedBlockSize(codec)
 	blockLess := func(v int) int { return ((v+block-1)/block - 1) * block }
@@ -217,7 +217,7 @@ func clampUp(r, floor resolution) resolution {
 // max-fps.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:193-201
-// at 9df552b.
+// at 9df552b, offerFrameRateCeiling.
 func offerFrameRateCeiling(limits videoCodecLimits, codec csdef.VideoCodecEnum, r resolution) (int, bool) {
 	var ceilings []float64
 	if limits.maxPixelsPerSecond.set {
@@ -240,7 +240,7 @@ func offerFrameRateCeiling(limits videoCodecLimits, codec csdef.VideoCodecEnum, 
 // Without that the limits come back as they are.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:203-227
-// at 9df552b.
+// at 9df552b, requestVideoLimits.
 func requestVideoLimits(limits selectedVideoCodecLimits, hints *videoHints) selectedVideoCodecLimits {
 	if hints == nil || hints.maxResolution == (resolution{}) || !limits.maxPixels.set || limits.maxPixels.value <= 0 {
 		return limits
@@ -378,7 +378,7 @@ func planBitRateFloor(plan *videoPlan, r resolution) int {
 
 // videoCeiling is how large and how fast a video window can be. Mirrors
 // matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:324-328 at
-// 9df552b.
+// 9df552b, VideoCeiling.
 type videoCeiling struct {
 	maxResolution resolution
 	maxFrameRate  int
@@ -727,7 +727,7 @@ func satisfiesVideoCallerBounds(c *allocatedVideoStream, b *videoCallerBounds) b
 // budget; then neither matters.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:570-598
-// at 9df552b.
+// at 9df552b, fitsPlan.
 func fitsPlan(c *allocatedVideoStream, plan *videoPlan, first *videoEnvelope, sizeStated bool) bool {
 	env := plan.envelope
 	if first != nil && (c.maxFrameRate < first.maxFrameRate || (sizeStated && !first.maxResolution.fitsUnder(c.maxResolution))) {
@@ -950,7 +950,7 @@ func jsMax(values []int) int {
 
 // isDeallocatableVideoStream reports whether the camera would let a stream go:
 // no reference, not Internal (§11.2.8.7.2). Mirrors matterjs-server
-// packages/ws-controller/src/camera/streamPolicy.ts:746-749 at 9df552b.
+// packages/ws-controller/src/camera/streamPolicy.ts:746-749 at 9df552b, isDeallocatableVideoStream.
 func isDeallocatableVideoStream(s *allocatedVideoStream) bool {
 	return s.referenceCount == 0 && s.streamUsage != csdef.StreamUsageInternal
 }
@@ -964,7 +964,7 @@ func isDeallocatableVideoStream(s *allocatedVideoStream) bool {
 // HardwareEncoder. A camera that states no number has none pinned.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:751-772
-// at 9df552b.
+// at 9df552b, encodersPinned.
 func encodersPinned(
 	maxConcurrentEncoders ceiling,
 	videoStreams []allocatedVideoStream,

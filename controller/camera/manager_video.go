@@ -324,7 +324,7 @@ func (l *videoLadder) reuse() *resolvedStream {
 // search keeps for its last question, is not it.
 //
 // Mirrors matterjs-server packages/ws-controller/src/camera/CameraStreamManager.ts:1236-1252
-// at 9df552b.
+// at 9df552b, the const pinned and the search after it.
 func (l *videoLadder) startSearch(ctx context.Context) {
 	l.pinned = encodersPinned(l.st.maxConcurrentEncoders, l.streams(), l.room.snapshots,
 		func(s *allocatedVideoStream) bool {
