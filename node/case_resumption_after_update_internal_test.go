@@ -4,9 +4,12 @@
 package node
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"log/slog"
+	"slices"
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
@@ -141,7 +144,7 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 		id[0] = b
 		return store.ResumptionRecord{FabricIndex: 1, PeerNodeID: fx.peer.NodeID, ResumptionID: id, SharedSecret: make([]byte, 32)}
 	}
-	if err := fx.ids.persistAdmitted(ctx, gen, rec(1)); err != nil {
+	if err := fx.ids.persistAdmitted(ctx, gen, nil, rec(1)); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := st.GetResumptionByPeer(ctx, 1, fx.peer.NodeID); err != nil || got.ResumptionID[0] != 1 {
@@ -157,4 +160,90 @@ func TestAResumptionRecordWithinOneIdentityStays(t *testing.T) {
 	if got, err := st.GetResumptionByPeer(ctx, 1, fx.peer.NodeID); err != nil || got.ResumptionID[0] != 2 {
 		t.Fatalf("a later handshake's record was removed: %+v, %v", got, err)
 	}
+}
+
+// TestAnEarlierHandshakesRecordNeverReplacesALaterOnes: a peer's handshake that ended
+// while the record of its earlier one was still to be stored keeps its record: the peer
+// resumes from the later one, and the earlier one's would be unknown to it. Without a
+// later record in the store the earlier one is stored.
+func TestAnEarlierHandshakesRecordNeverReplacesALaterOnes(t *testing.T) {
+	t.Parallel()
+	for name, refused := range map[string]bool{"stored": false, "the store refused the later one": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			fx := newCaseFabricFixture(t)
+			st := &refusingResumptions{Resumption: fabricStore(t, fx)}
+			sessions := operational.NewManager()
+			fx.ids.resumptions = st
+			handshake := func() (id []byte) {
+				var est *caseEstablishment
+				fx.ids.testEstablishment = func(e *caseEstablishment) { est = e }
+				adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+				if err != nil {
+					t.Fatal(err)
+				}
+				initiator, err := sigma.NewPeerInitiator(sigma.InitiatorConfig{
+					Identity: fx.peer, Verifier: fx.verifier, SessionID: 0x1001,
+					PeerNodeID: fx.local.NodeID, RootPublicKey: fx.root,
+				})
+				if err != nil {
+					t.Fatal(err)
+				}
+				sigma1, err := initiator.GenerateSigma1()
+				if err != nil {
+					t.Fatal(err)
+				}
+				sigma2, err := adapter.ProcessSigma1(sigma1)
+				if err != nil {
+					t.Fatalf("ProcessSigma1: %v", err)
+				}
+				sigma3, err := initiator.ProcessSigma2Bytes(sigma2.Payload)
+				if err != nil {
+					t.Fatalf("ProcessSigma2: %v", err)
+				}
+				if _, err := adapter.ProcessSigma3(sigma3); err != nil {
+					t.Fatalf("ProcessSigma3: %v", err)
+				}
+				sessionID := bridgeseam.AdapterOf(adapter).StakedSessionID()
+				est.mu.Lock()
+				id = slices.Clone(est.entries[sessionID].rec.ResumptionID)
+				est.mu.Unlock()
+				if !est.complete(sessionID, true) {
+					t.Fatal("the handshake's session was not established")
+				}
+				return id
+			}
+			var later []byte
+			fx.ids.testBeforeRecord = func() {
+				fx.ids.testBeforeRecord = nil
+				st.refuse = refused
+				later = handshake()
+				st.refuse = false
+			}
+			want := handshake()
+			if !refused {
+				want = later
+			}
+			got, err := st.GetResumptionByPeer(context.Background(), 1, fx.peer.NodeID)
+			if err != nil || !bytes.Equal(got.ResumptionID, want) {
+				t.Errorf("the peer's record is %x (%v), want %x", got.ResumptionID, err, want)
+			}
+			if n := len(fx.ids.recordTurns.peers); n != 0 {
+				t.Errorf("%d peers remembered with no handshake left", n)
+			}
+		})
+	}
+}
+
+// refusingResumptions refuses writes while refuse is set.
+type refusingResumptions struct {
+	store.Resumption
+	refuse bool
+}
+
+func (s *refusingResumptions) UpsertResumption(ctx context.Context, rec store.ResumptionRecord) error {
+	if s.refuse {
+		return errors.New("test: the store refuses")
+	}
+	return s.Resumption.UpsertResumption(ctx, rec)
 }

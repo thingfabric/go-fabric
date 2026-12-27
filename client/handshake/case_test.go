@@ -88,7 +88,8 @@ func awaitNodeRecord(t *testing.T, n onSite, id []byte) {
 		_, err := n.n.Store().GetResumptionByID(ctx, id)
 		return err == nil
 	}); err != nil {
-		t.Fatal(err)
+		held, herr := n.n.Store().GetResumptionByPeer(context.Background(), 1, bridgetest.DefaultControllerNodeID)
+		t.Fatalf("%v: want the id %x, the node holds %x for the peer (%v)", err, id, held.ResumptionID, herr)
 	}
 }
 
