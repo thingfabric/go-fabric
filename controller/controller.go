@@ -8,7 +8,8 @@
 // client subscriptions, the commissioner and the registry of client
 // nodes — in the order the reference controller builds them, and
 // [Controller.Close] tears them down in reverse. [Controller.Pair]
-// commissions a node by its QR or manual pairing code; the nodes are
+// commissions a node by its QR or manual pairing code ([ByCode]), or by a
+// discovery identifier and its passcode ([ByPasscode]); the nodes are
 // controller/client's ([client.Node]: Read, Subscribe, Write, Invoke, the
 // typed reads of the generated <cluster>def.StateFrom).
 //
@@ -38,7 +39,6 @@ import (
 	"log/slog"
 	"math"
 	"net"
-	"net/netip"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -75,8 +75,8 @@ import (
 var (
 	// ErrConfiguration: a required [Config] field is missing.
 	ErrConfiguration = errors.New("controller: configuration")
-	// ErrNoDevice: no commissionable device answered for the code before
-	// the pairing's deadline.
+	// ErrNoDevice: no commissionable device answered for the pairing's
+	// target before its deadline.
 	ErrNoDevice = errors.New("controller: no commissionable device answered")
 	// ErrClosed is the error of a method called on a controller after or
 	// during [Controller.Close]. It is not an [ErrConfiguration]: a closed
@@ -89,7 +89,7 @@ var (
 const DefaultVendorID datatype.VendorID = 0xFFF1
 
 // DefaultPairTimeout bounds the search of [Controller.Pair] for the
-// device when its context has no deadline: a code no device answers
+// device when its context has no deadline: a target no device answers for
 // within it is [ErrNoDevice]. It does not bound the commissioning of a
 // device that was found — that has the commissioner's own budgets
 // (commissioner.DefaultPASETimeout, commissioner.DefaultCASEConnectionTimeout
@@ -168,7 +168,7 @@ type Config struct {
 	// nodes with the registry's Start.
 	ManualStart bool
 	// KeepOnboardingCodes keeps the QR or manual pairing code of every
-	// device [Controller.Pair] commissions with the node
+	// device [Controller.Pair] commissions by it ([ByCode]) with the node
 	// (client.Node.OnboardingCode), so that [Controller.Inventory] can
 	// show it again when the paper is lost. It is kept when the
 	// commissioning succeeded — also when the node's start then failed —
@@ -334,7 +334,7 @@ type Config struct {
 	// implements it.
 	Metrics contract.Metrics
 	// Tracer receives the controller's spans: matter.controller.pair around
-	// each Pair and PairDiscovered, matter.commissioning and its steps
+	// each Pair, matter.commissioning and its steps
 	// under it, and the client stack's — the handshakes, the Interaction
 	// Model requests sent and served, every reliable send — over the
 	// controller's socket and a BLE commissioning channel alike. nil traces
@@ -1294,8 +1294,9 @@ func (c *Controller) Commissioner() *Commissioner {
 	return st.com
 }
 
-// PairOptions configure [Controller.Pair] and [Controller.PairDiscovered];
-// the zero value pairs with the defaults.
+// PairOptions configure [Controller.Pair]; the zero value pairs with the
+// defaults. An option its [PairTarget] cannot use is [ErrConfiguration]
+// where the option's doc says so.
 type PairOptions struct {
 	// AutoSubscribe is whether the new node keeps the default subscription
 	// (client.CommissionOptions.AutoSubscribe); the zero value does, as a
@@ -1309,18 +1310,22 @@ type PairOptions struct {
 	// over BTP: PASE over BLE, then the network steps put the device on
 	// WiFi or Thread, where CASE finds it over DNS-SD (ADR 0024). A device
 	// on BLE has no network yet, so one of WiFi and Thread is required
-	// ([ErrConfiguration] otherwise). The BlueZ central is ble/bluez's.
+	// ([ErrConfiguration] otherwise). A [Discovered] target has its
+	// addresses, and BLE is [ErrConfiguration] with it. The BlueZ central is
+	// ble/bluez's.
 	BLE BLECentral
 	// Address, when set, is the device's UDP address: Pair dials it
 	// without DNS-SD — no advertisement is needed — as a client.Device
 	// holding that address alone (no instance id, no TXT record, so the
-	// registry never matches it to a node it knows). The code still
-	// supplies the passcode; its discriminator is not checked. Mirrors
+	// registry never matches it to a node it knows). The target still
+	// supplies the passcode; the discriminator of a [ByCode] and the
+	// identifier of a [ByPasscode] target are not checked. Mirrors
 	// matter.js MatterController.commission, which commissions a
 	// discovery's knownAddress through Peers.forDescriptor({addresses})
 	// without a scan (packages/matter.js/src/MatterController.ts:539-566 at
 	// 2fc8945be; the option is CommissioningController.ts:292). Address
-	// and BLE together are [ErrConfiguration].
+	// and BLE together are [ErrConfiguration], and so is Address with a
+	// [Discovered] target, which has its own.
 	Address *net.UDPAddr
 	// WiFi and Thread are the operational network the commissioning
 	// provisions on a device that advertises Wi-Fi or Thread
@@ -1381,8 +1386,8 @@ type PairOptions struct {
 	RegulatoryCountryCode string
 	// CommissionTimeout, when positive, bounds the commissioning of a
 	// device once it is reached — from PASE to the commit cut-off, for each
-	// device a search found and for one [PairOptions].Address or
-	// [Controller.PairDiscovered] names — on the controller's clock,
+	// device a search found and for one [PairOptions].Address or a
+	// [Discovered] target names — on the controller's clock,
 	// independently of the search's bound: a ctx without a deadline keeps
 	// [DefaultPairTimeout] on the search and this on what follows it. A
 	// commissioning that outlasts it is given up as a caller's
@@ -1402,8 +1407,8 @@ type PairOptions struct {
 	// SearchTimeout, when positive, bounds [Controller.Pair]'s search for
 	// the device — one bound for every transport of the discovery race,
 	// DNS-SD and the BLE scan of [PairOptions].BLE alike — on the
-	// controller's clock, whether or not ctx has a deadline: a code no
-	// device answers within it is [ErrNoDevice]. It does not bound the
+	// controller's clock, whether or not ctx has a deadline: a target no
+	// device answers for within it is [ErrNoDevice]. It does not bound the
 	// commissioning of a device that was found; [PairOptions].
 	// CommissionTimeout bounds that, so the two compose: the search's
 	// bound, then the commissioning's. Zero (or less) keeps the default:
@@ -1413,7 +1418,7 @@ type PairOptions struct {
 	// together (packages/node/src/behavior/system/controller/discovery/
 	// Discovery.ts:290-306 at 2fc8945be) and no longer stops the device
 	// that won PASE (ParallelPaseDiscovery.ts:167-171, :208-209). Address
-	// and [Controller.PairDiscovered] search nothing, so it has no effect
+	// and a [Discovered] target search nothing, so it has no effect
 	// there (go-fabric#666).
 	SearchTimeout time.Duration
 
@@ -1424,7 +1429,7 @@ type PairOptions struct {
 	// test's seam (WithoutIPSearch) for a device that is on the site's
 	// network and must be reached over BLE.
 	withoutIP bool
-	// onboardingCode is the code Pair was called with, set when
+	// onboardingCode is the code of a [ByCode] target, set when
 	// Config.KeepOnboardingCodes is on.
 	onboardingCode string
 	// editForTest adjusts the commissioner's options last; only a package
@@ -1454,19 +1459,29 @@ const (
 	PairingSkipped   PairingPhase = commissioner.StepSkipped
 )
 
-// Pair finds the commissionable device a QR code ("MT:…") or a manual
-// pairing code names, over DNS-SD by its discriminator, and commissions
-// it into our fabric with the code's passcode: PASE, attestation against
-// [Config].Attestation, the operational certificate,
-// CommissioningComplete. A code [ParsePairingCode] refuses is
-// [ErrPairingCode]; with a ctx without a deadline the search for the
-// device ends after [DefaultPairTimeout], and a code no device answers
-// before it is [ErrNoDevice]; the commissioning of a found device is
-// bounded by ctx and the commissioner's own budgets, not by that
-// timeout — [PairOptions].CommissionTimeout bounds that, and
-// [PairOptions].SearchTimeout replaces the search's bound. With [PairOptions].BLE the device is found over BLE and
-// commissioned over BTP; with [PairOptions].Address it is dialled at that
-// address without discovery. Mirrors CommissioningController.commissionNode
+// Pair finds the commissionable device target names, commissions it into
+// our fabric and returns its node: PASE with the target's passcode,
+// attestation against [Config].Attestation, the operational certificate,
+// CommissioningComplete. [ByCode] names the device by its QR or manual
+// pairing code, [ByPasscode] by a discovery identifier and its setup
+// passcode, [Discovered] is one a discovery already found; what follows is
+// the same for all three, the attestation policy of
+// [PairOptions].OnAttestationFailure included, whose zero value rejects. The
+// zero target is [ErrConfiguration], and so is an option the target cannot
+// use, before anything is sent.
+//
+// With a ctx without a deadline the search for the device ends after
+// [DefaultPairTimeout]; no device before that is [ErrNoDevice]. The search
+// runs to its end while no device accepted the passcode: a refusal is then
+// one of the errors Pair's error wraps, client/handshake's
+// ErrPasscodeMismatch.
+// The commissioning of a found device is bounded by ctx and the
+// commissioner's own budgets, not by that timeout —
+// [PairOptions].CommissionTimeout bounds that, and
+// [PairOptions].SearchTimeout replaces the search's bound. With
+// [PairOptions].BLE the device is found over BLE too and commissioned over
+// BTP; with [PairOptions].Address it is dialled at that address without
+// discovery. Mirrors CommissioningController.commissionNode
 // (CommissioningController.ts:465-511 at 2fc8945be), whose discovery takes
 // BLE when the options name a BLE capability (discoveryCapabilities,
 // :283-286).
@@ -1476,111 +1491,21 @@ const (
 // race may fail while another wins), recorded through the Progress hook
 // before opts.Progress runs, then the paired node, or — when
 // Pair returns an error — the failed pairing as an error, counted once as
-// pair.failures ([Config].Metrics). [Controller.PairDiscovered] runs the
-// same pipeline for a device a discovery found.
-func (c *Controller) Pair(ctx context.Context, code string, opts PairOptions) (*client.Node, error) {
-	return c.runPairing(ctx, opts, func() (pairRequest, error) {
-		pc, err := ParsePairingCode(code)
-		if err != nil {
-			return pairRequest{}, err
+// pair.failures ([Config].Metrics).
+func (c *Controller) Pair(ctx context.Context, target PairTarget, opts PairOptions) (*client.Node, error) {
+	prepare := target.request
+	if prepare == nil {
+		prepare = func() (pairRequest, error) {
+			return pairRequest{}, fmt.Errorf("%w: Pair needs a target: ByCode, ByPasscode or Discovered", ErrConfiguration)
 		}
-		return pairRequest{
-			start: codeStart(pc), input: codeInput(pc), passcode: pc.Passcode, code: code,
-			reach: func(opts PairOptions) (*client.Device, error) {
-				if opts.BLE != nil && opts.Address != nil {
-					return nil, fmt.Errorf("%w: PairOptions.BLE and Address name two ways to reach the device", ErrConfiguration)
-				}
-				var known *client.Device
-				if opts.Address != nil {
-					d, err := DeviceAt(opts.Address)
-					if err != nil {
-						return nil, err
-					}
-					known = &d
-				}
-				if opts.BLE != nil && opts.WiFi == nil && opts.Thread == nil {
-					return nil, fmt.Errorf("%w: pairing over BLE needs PairOptions.WiFi or Thread: a device on BLE has no network yet", ErrConfiguration)
-				}
-				return known, nil
-			},
-			search: func(ctx context.Context, st stack, opts PairOptions) (*client.Node, error) {
-				identity := discovery.Identity{VendorID: pc.VendorID, ProductID: pc.ProductID}
-				// Without a deadline of the caller's the search alone is
-				// bounded: a deadline around the whole pairing would cut the
-				// commissioning of a device that was found — over BLE onto
-				// Thread the step-18 reconnect alone may take minutes.
-				searchTimeout := opts.SearchTimeout
-				if _, ok := ctx.Deadline(); !ok && searchTimeout <= 0 {
-					searchTimeout = DefaultPairTimeout
-				}
-				return c.pairDiscovered(ctx, st, pc, identity, opts, searchTimeout)
-			},
-		}, nil
-	}, "pair")
+	}
+	return c.runPairing(ctx, opts, prepare, target.entry)
 }
 
-// PairDiscovered commissions dev, a commissionable device a discovery
-// found ([Controller.Discover], client.Registry.ForDevice's input), into
-// our fabric with passcode, the device's setup passcode: the pairing of
-// [Controller.Pair] with [PairOptions].Address, the device's own
-// addresses in place of that one. It is the same pipeline as Pair's:
-// "Discovery" 2.1 reported as skipped, the attestation policy of
-// [PairOptions].OnAttestationFailure (the zero value rejects), the
-// network, node id, regulatory and terms options, and the diagnostic trace — the
-// pairing's start ("Pairing started.", with dev's discriminator), each
-// failed step, then the paired node or the failed pairing, counted once
-// as pair.failures ([Config].Metrics). There is no onboarding code, so
-// [Config].KeepOnboardingCodes keeps none.
-//
-// dev names how the device is reached, so [PairOptions].BLE and
-// [PairOptions].Address are [ErrConfiguration], and so are a dev without
-// an address, an address without IP or port, and a passcode the setup
-// codes refuse ([ValidatePasscode]), as [Pair] refuses it in the code.
-func (c *Controller) PairDiscovered(ctx context.Context, dev client.Device, passcode uint32, opts PairOptions) (*client.Node, error) {
-	return c.runPairing(ctx, opts, func() (pairRequest, error) {
-		return pairRequest{
-			start: deviceStart(dev), input: deviceInput(dev), passcode: passcode,
-			reach: func(opts PairOptions) (*client.Device, error) {
-				switch {
-				case opts.BLE != nil:
-					return nil, fmt.Errorf("%w: PairDiscovered reaches the discovered device at its addresses, not over PairOptions.BLE", ErrConfiguration)
-				case opts.Address != nil:
-					return nil, fmt.Errorf("%w: PairDiscovered reaches the discovered device at its addresses, not at PairOptions.Address", ErrConfiguration)
-				case len(dev.Addresses) == 0:
-					return nil, fmt.Errorf("%w: the discovered device has no address", ErrConfiguration)
-				}
-				if err := ValidatePasscode(passcode); err != nil {
-					return nil, err
-				}
-				for _, a := range dev.Addresses {
-					if !a.IP.IsValid() || a.Port == 0 {
-						return nil, fmt.Errorf("%w: the discovered device's address %v has no IP or no port", ErrConfiguration, netip.AddrPortFrom(a.IP, a.Port))
-					}
-				}
-				return &dev, nil
-			},
-		}, nil
-	}, "pair-discovered")
-}
-
-// pairRequest is what one pairing entry hands [Controller.runPairing]:
-// the trace's start detail, the passcode, the onboarding code ("" for
-// none), the entry's own option checks returning the device to commission
-// when it is known (nil to search), and the search (nil for an entry that
-// always knows its device).
-type pairRequest struct {
-	start    map[string]string
-	input    func(*diagreport.Input)
-	passcode uint32
-	code     string
-	reach    func(PairOptions) (*client.Device, error)
-	search   func(context.Context, stack, PairOptions) (*client.Node, error)
-}
-
-// runPairing is the one pipeline of [Controller.Pair] and
-// [Controller.PairDiscovered]: prepare's request, the trace around the
-// progress hook, the commissioning — of the known device, or the
-// request's search — and the trace's final record with pair.failures.
+// runPairing is the one pipeline of every [PairTarget]: prepare's request,
+// the trace around the progress hook, the commissioning — of the known
+// device, or of the one the request's search finds — and the trace's final
+// record with pair.failures.
 //
 // The attempt is recorded into a diagnostic report of
 // [diagreport.KindPairing] (diagreport.go): kept once it reported a step
@@ -1658,7 +1583,15 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	rec.input(opts, req.input)
 	rec.begin(st, attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)
 	if known == nil {
-		return req.search(ctx, st, opts)
+		// Without a deadline of the caller's the search alone is bounded: a
+		// deadline around the whole pairing would cut the commissioning of a
+		// device that was found — over BLE onto Thread the step-18 reconnect
+		// alone may take minutes.
+		searchTimeout := opts.SearchTimeout
+		if _, ok := ctx.Deadline(); !ok && searchTimeout <= 0 {
+			searchTimeout = DefaultPairTimeout
+		}
+		return c.searchAndPair(ctx, st, req, opts, searchTimeout)
 	}
 	commissioner.DiscoveryStep.Report(ctx, opts.Progress, PairingSkipped, nil)
 	ci := rec.candidate(string(discovery.TransportIP), *known)

@@ -353,7 +353,7 @@ func (r *daRun) pair(th *goTH) (*client.Node, *attestationRecord, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, daCommission)
 	defer cancel()
 	rec := &attestationRecord{}
-	n, err := r.ctrl.Pair(ctx, code, gocontroller.PairOptions{AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: rec.policy()})
+	n, err := r.ctrl.Pair(ctx, gocontroller.ByCode(code), gocontroller.PairOptions{AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: rec.policy()})
 	return n, rec, err
 }
 

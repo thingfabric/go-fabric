@@ -51,7 +51,7 @@ func checkBounded(t *testing.T, err error) {
 // TestPairDiscoveredCommissionTimeout (go-fabric#554): PairOptions.
 // CommissionTimeout bounds the commissioning of a device that is reached,
 // though ctx has no deadline: a device that falls silent once PASE is
-// established ends PairDiscovered with context.DeadlineExceeded at the
+// established ends the pairing with context.DeadlineExceeded at the
 // bound on the controller's clock, and nothing is commissioned.
 func TestPairDiscoveredCommissionTimeout(t *testing.T) {
 	t.Parallel()
@@ -60,7 +60,7 @@ func TestPairDiscoveredCommissionTimeout(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{
+		_, err := c.Pair(ctx, controller.Discovered(found, dev.Passcode()), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err
@@ -83,7 +83,7 @@ func TestPairCommissionTimeoutBoundsEachAttempt(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, CommissionTimeout: commissionBound, Progress: hook,
 		})
 		return err

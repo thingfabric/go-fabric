@@ -257,8 +257,8 @@ func codeStart(pc PairingCode) map[string]string {
 	return map[string]string{"code_kind": kind, "discriminator": strconv.Itoa(int(pc.Discriminator))}
 }
 
-// deviceStart is the detail of "Pairing started." for
-// [Controller.PairDiscovered]: the device's long discriminator, and its
+// deviceStart is the detail of "Pairing started." for a [Discovered]
+// target: the device's long discriminator, and its
 // instance id when it has one.
 func deviceStart(d client.Device) map[string]string {
 	detail := map[string]string{"discriminator": strconv.Itoa(int(d.D))}

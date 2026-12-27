@@ -36,7 +36,7 @@ func TestControllerNamesAnUnfinishedDecommission(t *testing.T) {
 	var first, second *controller.Controller
 	run(func(ctx context.Context) (err error) { first, err = controller.New(ctx, cfg); return err })
 	run(func(ctx context.Context) error {
-		_, err := first.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		_, err := first.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	})
 	n := first.Nodes()[0]

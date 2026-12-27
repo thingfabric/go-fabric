@@ -144,12 +144,12 @@ func TestPairErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close(context.Background()) }()
-	if _, err := c.Pair(context.Background(), "not a code", controller.PairOptions{}); err == nil || errors.Is(err, controller.ErrNoDevice) {
+	if _, err := c.Pair(context.Background(), controller.ByCode("not a code"), controller.PairOptions{}); err == nil || errors.Is(err, controller.ErrNoDevice) {
 		t.Errorf("malformed code: %v", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
-	if _, err := c.Pair(ctx, "34970112332", controller.PairOptions{}); !errors.Is(err, controller.ErrNoDevice) {
+	if _, err := c.Pair(ctx, controller.ByCode("34970112332"), controller.PairOptions{}); !errors.Is(err, controller.ErrNoDevice) {
 		t.Errorf("silent network: %v, want ErrNoDevice", err)
 	}
 }

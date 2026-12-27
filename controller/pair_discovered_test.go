@@ -53,7 +53,7 @@ func discoveredSite(t *testing.T) (*fabrictest.Site, *fabrictest.Device, *contro
 	return site, dev, c, m, found[0]
 }
 
-// TestPairDiscoveredAttestationRejected: PairDiscovered with the zero
+// TestPairDiscoveredAttestationRejected: Pair of a Discovered target with the zero
 // attestation policy rejects the site device's test Certification
 // Declaration finding, as Pair does (TestPairAttestationRejected); it
 // reports "Discovery" 2.1 skipped first, records the start with the
@@ -66,11 +66,11 @@ func TestPairDiscoveredAttestationRejected(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{Progress: l.add})
+		_, err := c.Pair(ctx, controller.Discovered(found, dev.Passcode()), controller.PairOptions{Progress: l.add})
 		return err
 	})
 	if !errors.Is(err, commissioner.ErrAttestationRejected) || !errors.Is(err, commissioner.ErrCommissioning) {
-		t.Fatalf("PairDiscovered: %v, want ErrAttestationRejected and ErrCommissioning", err)
+		t.Fatalf("Pair of a discovered device: %v, want ErrAttestationRejected and ErrCommissioning", err)
 	}
 	if len(c.Nodes()) != 0 {
 		t.Fatalf("%d commissioned nodes after a rejection", len(c.Nodes()))
@@ -101,10 +101,10 @@ func TestPairDiscoveredPairs(t *testing.T) {
 	defer cancel()
 	var n *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		n, err = c.PairDiscovered(ctx, found, dev.Passcode(), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		n, err = c.Pair(ctx, controller.Discovered(found, dev.Passcode()), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
 		return err
 	}); err != nil {
-		t.Fatalf("PairDiscovered: %v", err)
+		t.Fatalf("Pair of a discovered device: %v", err)
 	}
 	if n == nil || len(c.Nodes()) != 1 {
 		t.Fatalf("node %v, %d nodes", n, len(c.Nodes()))
@@ -141,7 +141,7 @@ func TestPairDiscoveredConflictingOptions(t *testing.T) {
 	}
 	for _, tc := range cases {
 		err := site.Run(ctx, func(ctx context.Context) error {
-			_, err := c.PairDiscovered(ctx, tc.dev, tc.passcode, tc.opts)
+			_, err := c.Pair(ctx, controller.Discovered(tc.dev, tc.passcode), tc.opts)
 			return err
 		})
 		if !errors.Is(err, controller.ErrConfiguration) {

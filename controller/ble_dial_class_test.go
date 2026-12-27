@@ -64,7 +64,7 @@ func TestPairBLEDialFailureClass(t *testing.T) {
 			if edit != nil {
 				edit(&opts)
 			}
-			_, err = c.Pair(pctx, manualCode(t, dev), controller.WithoutIPSearch(opts))
+			_, err = c.Pair(pctx, controller.ByCode(manualCode(t, dev)), controller.WithoutIPSearch(opts))
 			return nil
 		})
 		id, ok := diagreport.ReportID(err)

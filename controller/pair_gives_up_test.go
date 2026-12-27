@@ -98,7 +98,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 			if err := site.Run(ctx, func(ctx context.Context) error {
 				pctx, stop := context.WithCancel(ctx)
 				defer stop()
-				_, first = c.Pair(pctx, manualCode(t, dev), r.first(stop))
+				_, first = c.Pair(pctx, controller.ByCode(manualCode(t, dev)), r.first(stop))
 				return nil
 			}); err != nil {
 				t.Fatal(err)
@@ -115,7 +115,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 				t.Fatalf("after the Pair that gave up (%v) the device holds %d PASE session(s), want 0", first, n)
 			}
 			if err := site.Run(ctx, func(ctx context.Context) error {
-				_, err := c.Pair(ctx, manualCode(t, dev), r.retry)
+				_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), r.retry)
 				return err
 			}); err != nil {
 				t.Fatalf("the next Pair: %v", err)

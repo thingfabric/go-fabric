@@ -74,7 +74,7 @@ func TestPairCommissionsWhenTheNodeRecordWasNotSaved(t *testing.T) {
 			var n *client.Node
 			st.armed.Store(2)
 			err := site.Run(ctx, func(ctx context.Context) (err error) {
-				n, err = c.Pair(ctx, manualCode(t, dev), tc.options(dev))
+				n, err = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), tc.options(dev))
 				return err
 			})
 			if st.failed.Load() != 2 {

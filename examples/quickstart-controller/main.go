@@ -58,7 +58,7 @@ func run(ctx context.Context, dbPath, code string, edit func(*controller.Config)
 	defer func() { _ = c.Close(context.WithoutCancel(ctx)) }()
 	if code != "" {
 		// This program exits; a resident host keeps the default subscription.
-		paired, err := c.Pair(ctx, code, controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
+		paired, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{AutoSubscribe: client.AutoSubscribeOff})
 		if err != nil {
 			return err
 		}

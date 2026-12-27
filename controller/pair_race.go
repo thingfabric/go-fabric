@@ -29,8 +29,8 @@ const (
 	PairingStepDiscoveryBLE = commissioner.StepDiscovery + ".BLE"
 )
 
-// pairDiscovered is the commissioning of a device Pair has to find: a
-// race over every transport the controller has and the code allows —
+// searchAndPair is the commissioning of a device Pair has to find: a
+// race over every transport the controller has and the target allows —
 // DNS-SD, and BLE with [PairOptions].BLE — in which every device found
 // is commissioned in parallel and the first to establish PASE wins
 // (discovery.CommissioningRace, matter.js CommissioningDiscovery over
@@ -38,9 +38,9 @@ const (
 // discovery/CommissioningDiscovery.ts:24-92 at 2fc8945be, which
 // CommissioningController.commissionNode runs, CommissioningController.ts:465-503).
 // The transports are matter.js's selection (Discovery.ts:277-278): the IP
-// network always, BLE where a QR code's capabilities name it or the code
-// names none (a manual code).
-func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCode, identity discovery.Identity, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
+// network always, BLE where a QR code's capabilities name it or the target
+// names none (a manual code, an identifier with a passcode).
+func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairRequest, opts PairOptions, searchTimeout time.Duration) (*client.Node, error) {
 	// The race reports from each transport's search and each attempt's
 	// goroutine: the host's hook runs one call at a time.
 	opts.Progress = serialProgress(opts.Progress)
@@ -59,17 +59,12 @@ func (c *Controller) pairDiscovered(ctx context.Context, st stack, pc PairingCod
 		defer func() { _ = bsc.Close(context.WithoutCancel(ctx)) }()
 		transports = append(transports, r.observe(ble.Transport(bsc)))
 	}
-	var caps *discovery.Capabilities
-	if !pc.Manual {
-		cc := discovery.CapabilitiesOf(pc.Capabilities)
-		caps = &cc
-	}
-	r.multi = len(discovery.SelectTransports(transports, caps)) > 1
+	r.multi = len(discovery.SelectTransports(transports, req.search.caps)) > 1
 	r.report(commissioner.DiscoveryStep, PairingStarted, nil)
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
-		Identifier: pc.Identifier(), Capabilities: caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
-	}, identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
-		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: pc.Passcode, opts: opts, race: r, cand: cand, win: win}
+		Identifier: req.search.id, Capabilities: req.search.caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
+	}, req.search.identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
+		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: req.passcode, opts: opts, race: r, cand: cand, win: win}
 		return a.run(actx, ctx)
 	})
 	n, err := s.Wait(context.WithoutCancel(ctx))

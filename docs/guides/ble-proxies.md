@@ -62,7 +62,7 @@ if err != nil {
 }
 defer central.Close()
 
-node, err := ctl.Pair(ctx, code, controller.PairOptions{
+node, err := ctl.Pair(ctx, controller.ByCode(code), controller.PairOptions{
 	BLE:  central,
 	WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 })

@@ -264,7 +264,7 @@ func cmdPair(e *env, args []string) error { //nolint:funlen // one flag per line
 			defer func() { _ = central.Close() }()
 			opts.BLE, over = central, " over BLE"
 		}
-		n, err := s.ctl.Pair(ctx, pr.code, opts)
+		n, err := s.ctl.Pair(ctx, controller.ByCode(pr.code), opts)
 		switch {
 		case errors.Is(err, controller.ErrNoDevice):
 			return fmt.Errorf("no commissionable device with %s answered%s: %w", pr.what, over, err)

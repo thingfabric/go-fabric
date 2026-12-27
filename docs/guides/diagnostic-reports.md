@@ -11,15 +11,14 @@ its pairings, and a node those of being commissioned.
 
 ## What the controller records
 
-Every `Controller.Pair` and `Controller.PairDiscovered` that gets as far
-as its first step leaves one report of kind `pairing`. An entry that
+Every `Controller.Pair` that gets as far as its first step leaves one report of kind `pairing`. An entry that
 refuses its arguments before any step (a malformed code,
 `ErrConfiguration`) leaves none.
 
 | Section | Content |
 | --- | --- |
 | Head | id, kind, role (`controller`), start, end, outcome, module version, Go version, OS/arch |
-| `pairing.input` | the entry, the code's kind, discriminator, VID/PID and discovery capabilities, the transport, the network (Wi-Fi SSID, Thread channel and active timestamp), the bounds — never the passcode or the code itself |
+| `pairing.input` | the entry (`pair` by code, `pair-passcode` by identifier and passcode, `pair-discovered`), the code's kind, discriminator, VID/PID and discovery capabilities or the identifier's kind and value (an instance id is hashed in the public variant), the transport, the network (Wi-Fi SSID, Thread channel and active timestamp), the bounds — never the passcode or the code itself |
 | `environment` | the interfaces with their address classes, whether one carries IPv6 with multicast, the DNS-SD stack, BLE, the clock, the host name |
 | `pairing.discovery` | every candidate tried (transport, instance, host, addresses, CM, TXT), its result and error, the winner |
 | `steps` | the commissioning steps under matter.js's names plus Discovery 2.1, PASE 2.2 and Subscribe 21.1: start, duration, result, typed error (error classes, Secure Channel status, IM and cluster status, GeneralCommissioning code, terms version, attestation check) and the step's data (NetworkingStatus and error value, scan result and its comparison with the Thread dataset by Extended PAN ID and channel, NOC status, fabric counts, attestation verdict with DAC/PAI, the reconnect probe as a sentence and as data) |
@@ -35,7 +34,7 @@ newest 20 reports per kind in its store, so they survive a restart; a
 successful attempt is kept compact, without messages and log.
 
 ```go
-n, err := c.Pair(ctx, code, controller.PairOptions{})
+n, err := c.Pair(ctx, controller.ByCode(code), controller.PairOptions{})
 if id, ok := diagreport.ReportID(err); ok {
 	r, _ := c.DiagnosticReport(id)
 	fmt.Println(r.Diagnosis.Code, r.Diagnosis.Summary)

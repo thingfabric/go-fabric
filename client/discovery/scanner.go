@@ -111,6 +111,44 @@ func ByProduct(product uint16) Identifier {
 // AnyCommissionable selects every node in commissioning mode 1 or 2.
 func AnyCommissionable() Identifier { return Identifier{} }
 
+// Criteria are what an [Identifier] selects by, in the shape of matter.js's
+// CommissionableDeviceIdentifiers
+// (packages/protocol/src/common/Scanner.ts:246-274 at 2fc8945be): one field
+// is set, or VendorID with ProductID; none is [AnyCommissionable].
+type Criteria struct {
+	InstanceID         *string
+	LongDiscriminator  *uint16
+	ShortDiscriminator *uint8
+	VendorID           *datatype.VendorID
+	ProductID          *uint16
+	DeviceType         *datatype.DeviceTypeID
+}
+
+// Criteria reads back what id selects by, for a host that shows or records
+// it.
+func (id Identifier) Criteria() Criteria {
+	var c Criteria
+	switch id.kind {
+	case identifyAny:
+	case identifyInstance:
+		c.InstanceID = &id.instanceID
+	case identifyLongDiscriminator:
+		c.LongDiscriminator = &id.long
+	case identifyShortDiscriminator:
+		c.ShortDiscriminator = &id.short
+	case identifyVendor:
+		c.VendorID = &id.vendor
+		if id.hasProduct {
+			c.ProductID = &id.product
+		}
+	case identifyProduct:
+		c.ProductID = &id.product
+	case identifyDeviceType:
+		c.DeviceType = &id.deviceType
+	}
+	return c
+}
+
 // queryQNames are the names a search queries: always
 // `_matterc._udp.local`, plus the instance name or the subtype the
 // identifier selects by — `_CM` for a product and for "any". Mirrors

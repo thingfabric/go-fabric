@@ -103,6 +103,7 @@ func (p *publicizer) report(r *Report) {
 	if pb == nil {
 		pb = &Pairing{}
 	}
+	pb.Input.Instance = p.token("instance", pb.Input.Instance)
 	pb.Input.WiFiSSID = p.token("ssid", pb.Input.WiFiSSID)
 	pb.Input.ThreadNetworkName = p.token("net", pb.Input.ThreadNetworkName)
 	if id := pb.Input.ThreadExtPANID; id != "" {

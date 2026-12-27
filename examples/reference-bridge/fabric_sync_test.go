@@ -223,7 +223,7 @@ func TestFabricSyncBridgesAPairedNode(t *testing.T) {
 	administrator := s.controller(0x61)
 	var other *client.Node
 	s.run("the other administrator", func(ctx context.Context) (err error) {
-		other, err = administrator.Pair(ctx, code, controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
+		other, err = administrator.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: fabricSyncAttestation})
 		return err
 	})
 	s.run("the other administrator's window", func(ctx context.Context) error {

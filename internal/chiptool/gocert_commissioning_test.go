@@ -310,7 +310,7 @@ func commissionThrough(th *goTH, r *cadminRole, label, who, code string, subscri
 	if !subscribe {
 		opts.AutoSubscribe = client.AutoSubscribeOff
 	}
-	n, err := r.ctrl.Pair(ctx, code, opts)
+	n, err := r.ctrl.Pair(ctx, gocontroller.ByCode(code), opts)
 	if err != nil {
 		return from, fmt.Errorf("%s: commission the daemon: %w", who, err)
 	}
@@ -531,7 +531,7 @@ func windowLifetime(th *goTH, w cadminWindow) error {
 // isCommissioningGiveUp, tc-dd-support.ts:1486-1495): in matter.js a
 // DiscoveryError or a DiscoveryAggregateError, here gocontroller.ErrNoDevice
 // when there was no candidate, or the PASE step reported failed when there was
-// one (controller/pair_race.go pairDiscovered). And the window is really shut:
+// one (controller/pair_race.go searchAndPair). And the window is really shut:
 // it is not advertised any more, or the TH took no PASE (noRecordOrNoPase,
 // tc-cadmin-support.ts:294-300).
 func requireRefused(th *goTH, r *cadminRole, label, who string, w cadminWindow) error {
@@ -589,7 +589,7 @@ func (th *goTH) pairWith(ctx context.Context, c *gocontroller.Controller, code s
 	if progress != nil {
 		opts.Progress = func(_ context.Context, step gocontroller.PairingStep) { progress(step) }
 	}
-	return c.Pair(ctx, code, opts)
+	return c.Pair(ctx, gocontroller.ByCode(code), opts)
 }
 
 // --- TC-CADMIN-1.1 / 1.2 ---------------------------------------------------------

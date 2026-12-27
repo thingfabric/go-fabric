@@ -36,8 +36,8 @@ func TestPairTermsRequired(t *testing.T) {
 	var refused error
 	var n *client.Node
 	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		_, refused = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
-		n, err = c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, refused = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		n, err = c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			TermsAndConditions:   &commissioner.TermsAndConditionsAcknowledgement{Version: 1, Acknowledgements: 1},
 		})

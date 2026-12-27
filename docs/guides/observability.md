@@ -450,7 +450,7 @@ records nothing.
 | --- | --- | --- | --- | --- |
 | `sessions.open` (`MetricSessionsOpen`) | gauge | fabric index, session type | a secure session of one of the controller's peers; the fabric index is the controller's own index of the fabric the session runs on | taken from the peers' sessions by fabric and type when one is established or leaves its peer and when a closed peer leaves the set (its sessions go without a deletion event); every set reads 0 at the end of `Controller.Close` (`controller/diagnostics.go`, `controller/metrics.go`) |
 | `mrp.retransmits` (`MetricMRPRetransmits`) | counter | session type | a reliable message the controller's exchanges sent again | `client/exchange.Config.Retransmitted` |
-| `pair.failures` (`MetricPairFailures`) | counter | — | a failed pairing: a `Pair` or `PairDiscovered` that returned an error; a step that failed inside a pairing that went on is not counted | `Controller.Pair`, `Controller.PairDiscovered` |
+| `pair.failures` (`MetricPairFailures`) | counter | — | a failed pairing: a `Pair` that returned an error; a step that failed inside a pairing that went on is not counted | `Controller.Pair` |
 | `case.unresponsive` (`MetricCASEUnresponsive`) | counter | — | a CASE establishment unanswered past its MRP budget | the peer observer's `EstablishmentUnresponsive` |
 | `reachability.probes` (`MetricReachabilityProbes`) | counter | — | a reachability probe run, whatever its verdict | the peer observer's `ReachabilityVerified` |
 | `icd.checkins_missed` (`MetricICDCheckInsMissed`) | counter | — | an ICD Check-In expected from a registered LIT peer and not received | `client.ICDClient.OnCheckInMissed` |

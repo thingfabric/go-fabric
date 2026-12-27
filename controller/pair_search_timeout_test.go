@@ -36,7 +36,7 @@ func TestPairSearchTimeoutEndsASilentSearch(t *testing.T) {
 	defer cancel()
 	start := site.Clock().Now()
 	err = site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, absent, controller.PairOptions{SearchTimeout: searchBound})
+		_, err := c.Pair(ctx, controller.ByCode(absent), controller.PairOptions{SearchTimeout: searchBound})
 		return err
 	})
 	if !errors.Is(err, controller.ErrNoDevice) {
@@ -60,7 +60,7 @@ func TestPairSearchTimeoutBoundsTheSearchOnly(t *testing.T) {
 	defer cancel()
 	var once sync.Once
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 			SearchTimeout:        searchBound,
 			CommissionTimeout:    3 * searchBound,

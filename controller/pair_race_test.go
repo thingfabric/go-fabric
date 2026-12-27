@@ -36,7 +36,7 @@ func TestPairRaceOverBLEAndIP(t *testing.T) {
 	defer cancel()
 	l := &progressLog{}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			BLE: bletest.NewCentral(dev.BLE()), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept}, Progress: l.add,
 		})

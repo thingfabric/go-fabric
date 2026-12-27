@@ -54,7 +54,7 @@ func TestPairHonoursAnInstalledRevocationSet(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 			defer cancel()
 			err = site.Run(ctx, func(ctx context.Context) error {
-				_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{})
+				_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{})
 				return err
 			})
 			var refused *attestation.Error

@@ -42,6 +42,19 @@ still held there. Each row names the facade route, or the section of
 | `cluster/core` | `SoftwareVersionFromString` (`daemon_matter.go:527`) | `node.SoftwareVersionFromString` |
 | `cluster/core` | `RegulatoryIndoorOutdoor` (`daemon_matter.go:506`) | `node.RegulatoryIndoorOutdoor` for `Commissioning.LocationCapability` |
 
+## Changed after v0.48.0: `Controller.Pair` takes a target
+
+`Controller.Pair` takes a `controller.PairTarget` in the place of the
+pairing code, and `Controller.PairDiscovered` is gone. The options and the
+errors are the same.
+
+| Before | Now |
+| --- | --- |
+| `c.Pair(ctx, code, opts)` | `c.Pair(ctx, controller.ByCode(code), opts)` |
+| `c.PairDiscovered(ctx, dev, passcode, opts)` | `c.Pair(ctx, controller.Discovered(dev, passcode), opts)` |
+| `c.Discover` for a discriminator, then `c.PairDiscovered` of the first device found | `c.Pair(ctx, controller.ByPasscode(id, passcode), opts)`: it tries every device `id` selects and commissions the one that takes the passcode |
+| an interface of the host's with `Pair(ctx, string, controller.PairOptions)` and `PairDiscovered` | one method `Pair(ctx, controller.PairTarget, controller.PairOptions)`. A target does not show its code or passcode, so a test double that checks them stands in front of the place that makes the target |
+
 ## Changed after v0.45.0: the group table's GroupName (schema v13)
 
 A group table entry records whether it carries a GroupName: nil is a group
@@ -507,7 +520,7 @@ stops importing `client/interaction`, `im` and `tlv` this way:
 | a hand-written `spec.Encodable` over `tlv.Encoder` for a scalar write | `spec.Uint8(20)`, `spec.Int16(2250)`, `spec.Uint(onoffdef.StartUpOnOffToggle)`, `spec.String("x")`, `spec.NullOf[uint16]()` |
 | `Cluster.Decoded(attr)` compared with a widened integer (`== uint64(20)`) | `<cluster>def.StateFrom(ep.Cluster(<cluster>def.ClusterID))`: the generated `State`, every field in its own type, and the attributes the image lacks; `StateFrom(report.Values(ep, cluster))` for one report |
 | `got.Value.El.Bool` on `fabrictest.Read` | `fabrictest.ReadCluster(ctx, pair, ep, cluster)` and the generated `StateFrom` |
-| the nine-package controller stack (`store`, `ca`, `commissioner`, `transport/udp`, `client/exchange`, `client/discovery`, `client/peer`, `client/interaction`, `controller/client`) | `controller.New(ctx, controller.Config{DB, Attestation, …})`, `Controller.Pair(ctx, code, …)`, `Controller.Nodes`, `Controller.Close` |
+| the nine-package controller stack (`store`, `ca`, `commissioner`, `transport/udp`, `client/exchange`, `client/discovery`, `client/peer`, `client/interaction`, `controller/client`) | `controller.New(ctx, controller.Config{DB, Attestation, …})`, `Controller.Pair(ctx, controller.ByCode(code), …)`, `Controller.Nodes`, `Controller.Close` |
 | `store.Privilege` for `Pair.Grant` | `datatype.Privilege` and `datatype.PrivilegeView` … `PrivilegeAdminister` |
 
 One value changed: `Cluster.Decoded` of a nullable struct attribute

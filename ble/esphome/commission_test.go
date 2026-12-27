@@ -146,11 +146,11 @@ func pairOverBLE(t *testing.T, key string, discover bool) {
 	}})
 	p := dev.BLE()
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
-	if _, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{BLE: newCentral(t, key, discover, p)}); !errors.Is(err, controller.ErrConfiguration) {
+	if _, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{BLE: newCentral(t, key, discover, p)}); !errors.Is(err, controller.ErrConfiguration) {
 		t.Fatalf("BLE without a network: %v, want ErrConfiguration", err)
 	}
 	if err := site.Run(ctx, func(ctx context.Context) error {
-		_, err := c.Pair(ctx, manualCode(t, dev), controller.PairOptions{
+		_, err := c.Pair(ctx, controller.ByCode(manualCode(t, dev)), controller.PairOptions{
 			BLE: newCentral(t, key, discover, p), WiFi: &commissioner.WiFiNetwork{SSID: "lab", Credentials: "secret12"},
 			OnAttestationFailure: attestation.Policy{On: attestation.Accept},
 		})

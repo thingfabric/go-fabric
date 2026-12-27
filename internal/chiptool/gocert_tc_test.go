@@ -48,7 +48,7 @@ type termsRun struct {
 func (r *termsRun) pair(th *goTH, tc *commissioner.TermsAndConditionsAcknowledgement) (*client.Node, error) {
 	ctx, cancel := context.WithTimeout(th.ctx, 2*time.Minute)
 	defer cancel()
-	return r.ctrl.Pair(ctx, th.dut.info.manualCode, gocontroller.PairOptions{
+	return r.ctrl.Pair(ctx, gocontroller.ByCode(th.dut.info.manualCode), gocontroller.PairOptions{
 		AutoSubscribe: client.AutoSubscribeOff, OnAttestationFailure: attestation.Policy{On: attestation.Accept}, TermsAndConditions: tc,
 	})
 }
