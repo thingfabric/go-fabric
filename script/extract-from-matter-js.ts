@@ -458,7 +458,13 @@ function valueOut(m: any, role: "element" | "member" = "element"): any {
     // the base chain SecretRedaction reads, and carried only when true, so
     // the snapshot grows only where matter.js marks a secret.
     if (m.effectiveIsSecret === true) o.isSecret = true;
-    const constraint = constraintOut(m.effectiveConstraint);
+    // The effective constraint puts a sibling's own bound in the place of a
+    // bound that names it (packages/model/src/logic/ModelTraversal.ts:394-441
+    // at 2fc8945be, findConstraint), where the name is the sibling's exactly.
+    // It is in the custom clusters, whose members have property names; the
+    // element files' ("MinMeasuredValue") never match, and keep the name. What
+    // the source states wins here too: "minBrightness to 100", not "1 to 100".
+    const constraint = constraintOut(custom ? m.effectiveConstraint.extend(m.constraint) : m.effectiveConstraint);
     if (constraint !== undefined) o.constraint = constraint;
     const def = effectiveDefault(m);
     if (def !== undefined) o.default = def;

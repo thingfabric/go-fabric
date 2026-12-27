@@ -9,6 +9,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -120,6 +121,38 @@ func TestSnapshotAgainstTheModel(t *testing.T) {
 		if !found {
 			t.Errorf("the extension 0x%04X %s is of no cluster of the model", x.ID, x.Name)
 		}
+	}
+}
+
+// TestStatedConstraints: an extracted attribute's resolved constraint is the
+// one its source states, a bound that names a sibling included.
+func TestStatedConstraints(t *testing.T) {
+	t.Parallel()
+	var own struct {
+		Clusters []struct {
+			Name       string
+			Attributes []struct {
+				Name, Constraint string
+				Effective        struct{ Constraint struct{ Text string } }
+			}
+		}
+	}
+	if err := json.Unmarshal(parity.CustomJSON(), &own); err != nil {
+		t.Fatal(err)
+	}
+	named := 0
+	for _, c := range own.Clusters {
+		for _, a := range c.Attributes {
+			if a.Constraint != "" && a.Effective.Constraint.Text != a.Constraint {
+				t.Errorf("%s.%s: %q, the source states %q", c.Name, a.Name, a.Effective.Constraint.Text, a.Constraint)
+			}
+			if strings.Contains(a.Constraint, "max") && strings.Contains(a.Constraint, "Brightness") {
+				named++
+			}
+		}
+	}
+	if named == 0 {
+		t.Error("no constraint names a sibling")
 	}
 }
 

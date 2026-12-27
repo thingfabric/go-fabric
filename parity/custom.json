@@ -2970,8 +2970,11 @@
             "metatype": "integer",
             "primitive": "uint8",
             "constraint": {
-              "text": "1 to 100",
-              "min": 1,
+              "text": "minBrightness to 100",
+              "min": {
+                "type": "reference",
+                "name": "minBrightness"
+              },
               "max": 100
             },
             "access": {
@@ -2992,9 +2995,12 @@
             "metatype": "integer",
             "primitive": "uint8",
             "constraint": {
-              "text": "1 to 100",
+              "text": "1 to maxBrightness",
               "min": 1,
-              "max": 100
+              "max": {
+                "type": "reference",
+                "name": "maxBrightness"
+              }
             },
             "access": {
               "rw": "RW",
@@ -3418,8 +3424,11 @@
               "scope": "cluster"
             },
             "constraint": {
-              "text": "max 32",
-              "max": 32
+              "text": "max maxMusicSyncColors",
+              "max": {
+                "type": "reference",
+                "name": "maxMusicSyncColors"
+              }
             },
             "access": {
               "rw": "RW",
@@ -3482,8 +3491,11 @@
               "primitive": "uint8"
             },
             "constraint": {
-              "text": "max 32",
-              "max": 32
+              "text": "max maxShortcutEffects",
+              "max": {
+                "type": "reference",
+                "name": "maxShortcutEffects"
+              }
             },
             "access": {
               "rw": "RW",

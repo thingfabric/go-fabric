@@ -1482,7 +1482,7 @@ func decodeAttrUserDefinedEffects(n spec.Node) (any, error) {
 }
 
 func decodeAttrMusicSyncColorList(n spec.Node) (any, error) {
-	v, err := spec.DecodeListIn(spec.DecodeStruct[AqaraCieXyStruct], 0, 32)(n)
+	v, err := spec.DecodeList(spec.DecodeStruct[AqaraCieXyStruct])(n)
 	return spec.List[AqaraCieXyStruct](v), err
 }
 
@@ -1526,14 +1526,14 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
 			Conformance: schema.Conformance{},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Constraint:  spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}},
+			Constraint:  spec.Constraint{Text: "minBrightness to 100", Min: &spec.Bound{Ref: "minBrightness"}, Max: &spec.Bound{Int: 100}},
 		},
 		{
 			ID: AttrMinBrightness, Name: "minBrightness",
 			Type:        spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
 			Conformance: schema.Conformance{},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Constraint:  spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}},
+			Constraint:  spec.Constraint{Text: "1 to maxBrightness", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBrightness"}},
 		},
 		{
 			ID: AttrInitialBrightness, Name: "initialBrightness",
@@ -1671,7 +1671,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AqaraCieXyStruct", Kind: spec.KindStruct, Struct: AqaraCieXyStructDef}}},
 			Conformance: schema.Conformance{},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
+			Constraint:  spec.Constraint{Text: "max maxMusicSyncColors", Max: &spec.Bound{Ref: "maxMusicSyncColors"}},
 			Decode:      decodeAttrMusicSyncColorList,
 		},
 		{
@@ -1693,7 +1693,7 @@ var Definition = &spec.Cluster{
 			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}}},
 			Conformance: schema.Conformance{},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
-			Constraint:  spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}},
+			Constraint:  spec.Constraint{Text: "max maxShortcutEffects", Max: &spec.Bound{Ref: "maxShortcutEffects"}},
 		},
 		{
 			ID: AttrMaxShortcutEffects, Name: "maxShortcutEffects",
