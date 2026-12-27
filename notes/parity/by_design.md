@@ -8066,8 +8066,9 @@ Retire when matter.js's server takes a list of interfaces.
 ### BD-Matter-ControllerInterfaces — a controller can be held to named host interfaces
 
 matter.js limits its mDNS service to one interface by name (`mdns.networkInterface`,
-`packages/protocol/src/mdns/MdnsService.ts:48`, `:71-81` at `2fc8945be`;
-`UdpMulticastServerOptions.netInterface`, `packages/general/src/net/udp/UdpMulticastServer.ts:25`,
+`limitedToNetInterface`, `packages/protocol/src/mdns/MdnsService.ts:48`, and the
+constructor's `MdnsSocket.create`, `:71-81` at `2fc8945be`; `UdpMulticastServerOptions.netInterface`,
+`packages/general/src/net/udp/UdpMulticastServer.ts:25`, and `UdpMulticastServer.send`,
 `:183-229` at `2fc8945be`). The limit ends there. The operational sockets are opened without it
 (`addTransports`, `packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:170-175`, `:185-190`), a
 group message leaves on an interface the socket chooses without regard to it
