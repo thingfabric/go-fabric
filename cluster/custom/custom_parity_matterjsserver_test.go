@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	effectsdef "thingfabric.dev/go-fabric/cluster/custom/yeelightenhancedcoloreffectconfigv2"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
@@ -687,6 +688,17 @@ func TestYeelightClustersParityMatterjsServer(t *testing.T) {
 		got, err := client.DecodeJSON(client.ResponseField(effects.ID, reply.ID), n, client.NameBased)
 		if want := `{"effect":{"effectId":42,"effectParams":[{"color":[1,2],"mode":42}]}}`; err != nil || string(got) != want {
 			t.Errorf("%s, %v; want %s", got, err, want)
+		}
+		typed, err := spec.DecodeStruct[effectsdef.GetCurrentEffectResponse](spec.Received(n, spec.InResponse))
+		if err != nil {
+			t.Fatal(err)
+		}
+		params := *typed.Effect.EffectParams
+		if typed.Effect.EffectId != 42 || len(params) != 1 || !slices.Equal(*params[0].Color, []uint32{1, 2}) {
+			t.Errorf("%+v; want effect 42 with the 2 colors", typed)
+		}
+		if got, err := spec.DecodeStruct[effectsdef.GetCurrentEffectResponse](n); err == nil {
+			t.Errorf("a value nobody sent decoded with 2 colors: %+v", got)
 		}
 	})
 	t.Run("encodes requests as the device decodes them", func(t *testing.T) {
