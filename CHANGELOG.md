@@ -26,6 +26,9 @@ pseudo-version of `main`.
 - The debug log follows the registration of the controller with an intermittently connected device. No line has a key, in no form (#879):
   - `controller/client`: `matter.controller.client.icd_registered` and `matter.controller.client.icd_key_refreshed` state the peer, the node id its Check-Ins go to, the monitored subject, the client type and the counter in force. The lines of a refresh that failed name the peer.
   - `icd`: `icd.peer.checkin_accepted` is the line of every Check-In that counts, with its counter, the active mode threshold and whether the pending key of a refresh decrypted it. `icd.peer.refreshed_key_checkin` has the counter and the new counter start. Every line of the table names the fabric of the controller.
+- The debug log of a controller follows its camera sessions. No line has an SDP or an ICE candidate (#880):
+  - `cluster/camera`: `camera.requestor.session_added` and `camera.requestor.session_removed` state a session the requestor's CurrentSessions took or dropped: its id, the fabric index, the camera's node and endpoint. They go to the new `RequestorConfig.Logger`; the controller's names the requestor's endpoint.
+  - `controller`: `camera.requestor.refused` has the fabric index and the requestor's endpoint, `controller.serve.endpoints` the endpoint numbers of the camera requestor and the OTA provider it serves.
 
 ### Changed
 

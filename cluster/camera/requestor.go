@@ -6,8 +6,10 @@
 package camera
 
 import (
+	"cmp"
 	"context"
 	"fmt"
+	"log/slog"
 	"maps"
 	"slices"
 	"sync"
@@ -40,6 +42,11 @@ type RequestorConfig struct {
 	// Clock times the wait of a held signal ([EarlySignalHoldTime]); nil is
 	// the system clock.
 	Clock clock.Clock
+	// Logger receives the Debug lines of the sessions CurrentSessions takes and
+	// drops, camera.requestor.session_added and .session_removed; slog.Default
+	// when nil. The server does not know the endpoint it is on, so a host that
+	// serves more than one hands in a logger that names it.
+	Logger *slog.Logger
 }
 
 // Requestor implements [contract.ClusterServer] for WebRtcTransportRequestor,
@@ -76,6 +83,7 @@ type Requestor struct {
 	port wrdef.RequestorPort
 
 	clock clock.Clock
+	log   *slog.Logger
 
 	// deliver orders a signal's delivery against End's removal: Offer,
 	// Answer and IceCandidates hold it shared from the session's lookup
@@ -145,7 +153,7 @@ var (
 
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
-	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
+	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
@@ -327,9 +335,15 @@ func firstStream(streams *[]uint16) *spec.Nullable[uint16] {
 // postCommit emits the change events (:1520), and a refused commit's
 // values never become canonical (rollback, :1539-1540). The table is
 // published under ctx.
+//
+// The sessions the change added and dropped are logged once it holds, after
+// the locks and before the listeners hear of it.
 func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit func([]wrdef.WebRTCSessionStruct) ([]wrdef.WebRTCSessionStruct, bool)) error {
+	var before, after []wrdef.WebRTCSessionStruct
+	logged := afterRelease(ctx, func() { r.logSessions(ctx, before, after) })
 	tx, tell := begin(ctx, r.srv)
 	defer tell() // after pub's release, or op's: see begin
+	defer logged()
 	r.pub.Lock()
 	defer r.pub.Unlock()
 	type sessions = []wrdef.WebRTCSessionStruct
@@ -337,21 +351,47 @@ func (r *Requestor) change(ctx context.Context, origin contract.Origin, edit fun
 		pub: &r.pub, mu: &r.mu, state: &r.sessions, clone: deepcopy.Each[wrdef.WebRTCSessionStruct],
 		then: r.sessionsChangedLocked,
 	}
+	var held, stored sessions
 	if err := table.store(tx, origin, func(next *sessions) map[datatype.AttributeID]any {
+		held = slices.Clone(*next) // edit may write to next
 		list, changed := edit(*next)
 		if !changed {
 			return nil
 		}
 		*next = nonNil(list)
 		value := deepcopy.Each(*next)
+		stored = value
 		return wrdef.Patch{CurrentSessions: &value}.AttributeValues()
 	}); err != nil {
 		return fmt.Errorf("camera: CurrentSessions: %w", err)
+	}
+	if stored != nil {
+		before, after = held, stored
 	}
 	if r.heldForTests != nil {
 		r.heldForTests()
 	}
 	return nil
+}
+
+// logSessions writes a line for each session after has and before does not, and
+// for each before had and after does not. A session stored again under its key
+// is neither.
+func (r *Requestor) logSessions(ctx context.Context, before, after []wrdef.WebRTCSessionStruct) {
+	if !r.log.Enabled(ctx, slog.LevelDebug) {
+		return
+	}
+	missing := func(event string, of, in []wrdef.WebRTCSessionStruct) {
+		for _, s := range of {
+			if slices.ContainsFunc(in, func(o wrdef.WebRTCSessionStruct) bool { return wrdef.KeyOf(o) == wrdef.KeyOf(s) }) {
+				continue
+			}
+			r.log.LogAttrs(ctx, slog.LevelDebug, event, slog.Int("webrtc_session_id", int(s.Id)), slog.Int("fabric_index", int(s.FabricIndex)),
+				slog.Uint64("node_id", uint64(s.PeerNodeId)), slog.Int("peer_endpoint", int(s.PeerEndpointId)))
+		}
+	}
+	missing("camera.requestor.session_removed", before, after)
+	missing("camera.requestor.session_added", after, before)
 }
 
 // sessionsChangedLocked marks the held signals whose session the table now

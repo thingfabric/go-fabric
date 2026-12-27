@@ -6,9 +6,11 @@ package controller_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,7 +60,9 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	// The host's values reach the requests the controller serves (issue
 	// 814): the requestor's refusal below is logged under them.
 	cfg.HandlerContext = stamped
-	logs := newSurfaceLog(cfg.Logger)
+	// The controller's whole log at debug, for the lines a session leaves.
+	var text lockedBuffer
+	logs := newSurfaceLog(slog.New(slog.NewTextHandler(&text, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	cfg.Logger = slog.New(logs)
 	run := func(fn func(ctx context.Context) error) {
 		t.Helper()
@@ -195,6 +199,23 @@ func TestControllerServesTheCameraRequestor(t *testing.T) {
 	run(func(ctx context.Context) error { return provider.End(ctx, session, 1) })
 	if sig := awaitSignal(t, signals, "the camera's End did not reach the controller's requestor"); sig.Kind != controller.CameraSignalEnd || sig.Reason != 1 {
 		t.Fatalf("signal %+v", sig)
+	}
+
+	at := fmt.Sprintf(" endpoint=%d webrtc_session_id=%d fabric_index=%d node_id=%d peer_endpoint=%d\n",
+		controller.CameraControllerEndpoint, session, c.Fabric().FabricIndex, uint64(cameraNodeID), ep)
+	log := text.String()
+	for _, want := range []string{
+		"msg=controller.serve.endpoints endpoints=2 camera=true ota=false camera_endpoint=" + fmt.Sprintln(controller.CameraControllerEndpoint),
+		"msg=camera.requestor.session_added" + at, "msg=camera.requestor.session_removed" + at,
+	} {
+		if strings.Count(log, want) != 1 {
+			t.Errorf("%d lines %q, want 1", strings.Count(log, want), want)
+		}
+	}
+	for _, sdp := range []string{"v=0 offer", "v=0 early", "v=0 answer"} {
+		if strings.Contains(log, sdp) {
+			t.Errorf("the SDP %q is in the log", sdp)
+		}
 	}
 }
 

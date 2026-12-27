@@ -5,11 +5,13 @@ package controller_test
 
 import (
 	"context"
+	"fmt"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 )
 
@@ -58,6 +60,9 @@ func TestOTAPushIsLogged(t *testing.T) {
 		if id, _ := lines(event, token+" "); len(id) != 1 {
 			t.Errorf("%s with %s: %d lines, want 1", event, token, len(id))
 		}
+	}
+	if want := fmt.Sprintf("msg=controller.serve.endpoints endpoints=2 camera=false ota=true ota_endpoint=%d\n", controller.OTAProviderEndpoint); !strings.Contains(log, want) {
+		t.Errorf("no %q", want)
 	}
 	transfer, messages := lines("bdx.message", "")
 	if len(messages) < 5 || !strings.Contains(messages[0], "type=ReceiveInit ") || !strings.Contains(messages[1], "type=ReceiveAccept ") ||

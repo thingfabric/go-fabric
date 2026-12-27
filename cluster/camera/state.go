@@ -107,10 +107,17 @@ func tellAfterOp(ctx context.Context) context.Context {
 // commits it, after pub is released.
 func begin(ctx context.Context, srv *specserver.Server) (tx *specserver.Tx, tell func()) {
 	tx = srv.Begin(ctx)
-	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok && a.add(tx.Commit) {
-		return tx, func() {}
+	return tx, afterRelease(ctx, tx.Commit)
+}
+
+// afterRelease is fn for the caller to defer before it takes pub. Inside a
+// holder of op fn joins what the holder tells, in order, and the function
+// returned does nothing.
+func afterRelease(ctx context.Context, fn func()) func() {
+	if a, ok := ctx.Value(afterOpKey{}).(*afterOp); ok && a.add(fn) {
+		return func() {}
 	}
-	return tx, tx.Commit
+	return fn
 }
 
 // kept is the state a server keeps beside the attributes that publish it,

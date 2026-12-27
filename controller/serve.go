@@ -133,7 +133,9 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	var endpoints []*endpoint.Endpoint
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
-		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock})
+		requestor, err := camera.NewRequestor(camera.RequestorConfig{
+			Port: cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock, Logger: log.With(slog.Int("endpoint", int(CameraControllerEndpoint))),
+		})
 		if err != nil {
 			return err
 		}
@@ -176,7 +178,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	}
 	srv.Register(c.mgr)
 	c.served = s
-	log.Info("controller.serve.endpoints", slog.Int("endpoints", len(s.topology.Endpoints)), slog.Bool("camera", cfg.Camera != nil), slog.Bool("ota", cfg.OTA != nil))
+	attrs := []slog.Attr{slog.Int("endpoints", len(s.topology.Endpoints)), slog.Bool("camera", cfg.Camera != nil), slog.Bool("ota", cfg.OTA != nil)}
+	if s.requestor != nil {
+		attrs = append(attrs, slog.Int("camera_endpoint", int(CameraControllerEndpoint)))
+	}
+	if c.otaProvider != nil {
+		attrs = append(attrs, slog.Int("ota_endpoint", int(OTAProviderEndpoint)))
+	}
+	log.LogAttrs(context.Background(), slog.LevelInfo, "controller.serve.endpoints", attrs...)
 	return nil
 }
 
@@ -291,7 +300,8 @@ func (p cameraPort) Refused(ctx context.Context, signal wrdef.Signal, id uint16,
 		if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {
 			level = slog.LevelWarn
 		}
-		p.s.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)), slog.Uint64("node_id", uint64(node)))
+		p.s.log.Log(ctx, level, "camera.requestor.refused", slog.String("kind", string(signal)), slog.Int("webrtc_session_id", int(id)),
+			slog.Int("fabric_index", int(fabricIndex)), slog.Uint64("node_id", uint64(node)), slog.Int("endpoint", int(CameraControllerEndpoint)))
 	}
 	severity := diagevent.SeverityInfo
 	if signal == wrdef.SignalOffer || signal == wrdef.SignalAnswer {

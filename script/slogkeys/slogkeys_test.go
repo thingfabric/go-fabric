@@ -148,6 +148,9 @@ var areaKeys = []string{
 	// fingerprint of an update token, never the token.
 	"can_consent", "hw_version", "image_uri", "protocols", "sw_version_string",
 	"token_id", "user_consent_needed",
+	// controller, cluster/camera: the endpoint numbers of the servers a
+	// controller serves, and the camera's own endpoint of a session.
+	"camera_endpoint", "ota_endpoint", "peer_endpoint",
 	// controller/client, icd: what an ICD registration and a Check-In state.
 	"active_mode_threshold", "check_in_node_id", "under_pending_key",
 	// bdx: the fields of a transfer's messages (bdx.message).
