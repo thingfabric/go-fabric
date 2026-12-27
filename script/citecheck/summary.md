@@ -6,15 +6,15 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15693 |
+| Citations | 15694 |
 | Go files citing | 2235 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3904 |
 | Resolved: unique suffix | 361 |
-| Resolved: unique basename | 11428 |
-| Checked at their own `at <sha>`, the pin | 7513 |
+| Resolved: unique basename | 11429 |
+| Checked at their own `at <sha>`, the pin | 7514 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 627 |
-| Drift-checked (the sentence names a name the file contains) | 7328 |
+| Drift-checked (the sentence names a name the file contains) | 7329 |
 | Hard-checked only | 8365 |
 | **Hard errors** | 0 |
 | **Drift** | 121 |
@@ -57,7 +57,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4781 |
+| Bare line parts in Go files that cite a source | 4782 |
 | … after a file of another language or tree (not checked) | 37 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |

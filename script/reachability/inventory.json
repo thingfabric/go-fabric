@@ -30361,13 +30361,6 @@
     },
     {
       "package": "controller/dcl",
-      "identifier": "TestDeletedIssuerIsNotKeptByARunningLookup",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "controller/dcl/crlstore_bounds_test.go",
-      "line": 301
-    },
-    {
-      "package": "controller/dcl",
       "identifier": "TestDirectoryCRLStoreKeepsRevocations",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlrecords_test.go",
@@ -30441,7 +30434,7 @@
       "identifier": "TestJoinedCheckEndsWithItsContext",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlstore_bounds_test.go",
-      "line": 341
+      "line": 339
     },
     {
       "package": "controller/dcl",
@@ -30456,6 +30449,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/crlstore_bounds_test.go",
       "line": 177
+    },
+    {
+      "package": "controller/dcl",
+      "identifier": "TestLookupOutlivesTheDeletionOfItsIssuer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/dcl/crlstore_bounds_test.go",
+      "line": 301
     },
     {
       "package": "controller/dcl",
