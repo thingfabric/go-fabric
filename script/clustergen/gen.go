@@ -2562,7 +2562,7 @@ func (g *generator) constantsTest(w *writer) {
 	w.p("// against the definition and the datatype descriptors.")
 	w.p("func TestConstantsMatchTheDefinition(t *testing.T) {")
 	w.p("\tt.Parallel()")
-	features := make([]string, 0, 2+len(g.c.Features))
+	features := make([]string, 0, len(g.c.Features))
 	features = append(features, "t", g.held())
 	for _, f := range g.c.Features {
 		features = append(features, "Feature"+exportName(featureTitle(f)))

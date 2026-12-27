@@ -101,7 +101,7 @@ func commandMethodLines(c *cluster, cm *commandMethods) []string {
 	if len(names) == 0 {
 		panic(renderError{fmt.Errorf("a per-command port of %s with no command", c.Name)})
 	}
-	out := make([]string, 0, 2*len(names))
+	out := make([]string, 0, len(names))
 	for _, n := range names {
 		out = append(out, fmt.Sprintf("// %s performs the %s command.", exportName(n), n), exportName(n)+cm.sig)
 	}

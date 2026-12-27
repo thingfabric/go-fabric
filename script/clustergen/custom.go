@@ -133,7 +133,7 @@ func (g *generator) hasNamedValues() bool {
 // generateCustom are the packages of the extracted clusters and, as the last,
 // the index package that lists them.
 func generateCustom(custom *snapshot) ([]*output, error) {
-	outs := make([]*output, 0, len(custom.Clusters)+1)
+	outs := make([]*output, 0, len(custom.Clusters))
 	for _, c := range custom.Clusters {
 		o, err := generate(custom, c.Name)
 		if err != nil {
