@@ -180,7 +180,10 @@ func TestWorkflowCodeFilter(t *testing.T) {
 	if err != nil {
 		t.Fatalf("docs_only is no pattern this test can read (%v); keep it to the ERE subset RE2 shares", err)
 	}
-	for _, p := range []string{"docs/index.md", "docs/requirements.txt", "notes/parity/by_design.md", "CHANGELOG.md", "README.md", "mkdocs.yml", ".github/dependabot.yml"} {
+	for _, p := range []string{
+		"docs/index.md", "docs/requirements.txt", "notes/parity/by_design.md", "CHANGELOG.md", "README.md", "mkdocs.yml", ".github/dependabot.yml",
+		"script/headercheck/spectext.tsv", "script/headercheck/specread.tsv",
+	} {
 		if !docsOnly.MatchString(p) {
 			t.Errorf("%s is documentation, but the filter would start the suites for it", p)
 		}
@@ -188,7 +191,8 @@ func TestWorkflowCodeFilter(t *testing.T) {
 	embedded := embeddedFiles(t)
 	code := make([]string, 0, 9+len(embedded))
 	code = append(code, "Makefile", "go.mod", "go.sum", "bridge/bridge.go", ".github/workflows/chiptool.yml", ".github/workflows/ci.yml",
-		"internal/chiptool/image/Dockerfile", "internal/chiptool/testdata/chip-cases.golden.json", "script/nested-release-check.sh")
+		"internal/chiptool/image/Dockerfile", "internal/chiptool/testdata/chip-cases.golden.json", "script/nested-release-check.sh",
+		"script/headercheck/carried.tsv", "script/headercheck/spectext.tsv.go", "bridge/script/headercheck/spectext.tsv")
 	code = append(code, embedded...)
 	for _, p := range code {
 		if docsOnly.MatchString(p) {

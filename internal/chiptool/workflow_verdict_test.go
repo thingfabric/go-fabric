@@ -750,7 +750,9 @@ func TestWorkflowLongOnBaseNamesEveryLeg(t *testing.T) {
 // boundaries are code: a go.sum, a replace, a require of another module,
 // any other go.mod line, the root go.mod, a go.mod that does not replace
 // the module it raises (a versioned replace applies to its version alone),
-// any other file — and a pull request that is not a release one.
+// any other file — and a pull request that is not a release one. The two
+// lists of the specification check move with every changelog line and count
+// as documentation in both classes.
 func TestWorkflowFilterVerdict(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Fatalf("git, which the filter step runs, is not on PATH: %v", err)
@@ -859,6 +861,14 @@ func TestWorkflowFilterVerdict(t *testing.T) {
 	docsOnly := branch("docs only", map[string]string{"docs/index.md": "# docs, edited\n"})
 	shape := branch("release shape", release)
 	requiresOnly := branch("require lines alone", map[string]string{"ble/bluez/go.mod": nested("v0.27.0", "v5.2.4", "../..")})
+	lists := map[string]string{"script/headercheck/spectext.tsv": "CHANGELOG.md\tabc\t0\n", "script/headercheck/specread.tsv": "CHANGELOG.md\tabc\n"}
+	docsAndLists := branch("docs and the check lists", map[string]string{
+		"CHANGELOG.md":                    "# Changelog\n\n- v0.27.0\n",
+		"script/headercheck/spectext.tsv": lists["script/headercheck/spectext.tsv"],
+		"script/headercheck/specread.tsv": lists["script/headercheck/specread.tsv"],
+	})
+	shapeAndLists := branch("release shape and the check lists", with(lists))
+	otherList := branch("and another list", with(map[string]string{"script/headercheck/carried.tsv": "x\n"}))
 	goSum := branch("and a go.sum", with(map[string]string{"ble/bluez/go.sum": "github.com/godbus/dbus/v5 v5.2.4 h1:y=\n"}))
 	replace := branch("and a replace", with(map[string]string{"ble/bluez/go.mod": nested("v0.27.0", "v5.2.4", "../../")}))
 	otherRequire := branch("and another module's require", with(map[string]string{"ble/bluez/go.mod": nested("v0.27.0", "v5.2.5", "../..")}))
@@ -885,6 +895,9 @@ func TestWorkflowFilterVerdict(t *testing.T) {
 		{"release shape", base, shape, "true", "code=true\nrelease_shape=true"},
 		{"release shape, require lines alone", base, requiresOnly, "true", "code=true\nrelease_shape=true"},
 		{"release shape, not a release pull request", base, shape, "false", "code=true\nrelease_shape=false"},
+		{"documentation and the check lists", base, docsAndLists, "true", "code=false\nrelease_shape=false"},
+		{"release shape and the check lists", base, shapeAndLists, "true", "code=true\nrelease_shape=true"},
+		{"another list of the header check", base, otherList, "true", "code=true\nrelease_shape=false"},
 		{"a go.sum changed", base, goSum, "true", "code=true\nrelease_shape=false"},
 		{"a replace changed", base, replace, "true", "code=true\nrelease_shape=false"},
 		{"a require of another module", base, otherRequire, "true", "code=true\nrelease_shape=false"},

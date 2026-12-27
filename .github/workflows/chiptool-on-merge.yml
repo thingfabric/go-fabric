@@ -55,7 +55,7 @@ jobs:
           AFTER: ${{ github.event.after }}
         run: |
           set -euo pipefail
-          docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$)|\.md$'
+          docs_only='^(docs/|notes/|mkdocs\.yml$|\.github/(dependabot\.yml|FUNDING\.yml|PULL_REQUEST_TEMPLATE\.md|SPONSORING\.md)$|script/headercheck/(spectext|specread)\.tsv$)|\.md$'
           if [ "$BEFORE" = "0000000000000000000000000000000000000000" ] || ! git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
             changed="<no previous commit to compare with>"
           else

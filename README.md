@@ -294,7 +294,8 @@ nightly run does — the `long` group, whose one case waits 3 h 10 min, by its
 result on the base commit when the pull request changes documentation only —
 checks that the nested modules build against the versions
 they require, and cannot merge with one of them red. A release pull request in
-release shape — documentation plus, in the nested modules' and the examples'
+release shape — documentation (the header check's `spectext.tsv` and
+`specread.tsv` count as such) plus, in the nested modules' and the examples'
 `go.mod`, only `require` lines of `thingfabric.dev/go-fabric…` modules that the
 same `go.mod` replaces with a local path — builds nothing its base commit did
 not, so it takes every chip-tool job's and family group's result from a
