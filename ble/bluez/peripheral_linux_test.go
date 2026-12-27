@@ -1262,6 +1262,8 @@ func TestPeripheralServesBluetoothdOnly(t *testing.T) {
 	if _, err := fc.indication(); err != nil {
 		t.Fatal(err)
 	}
+	// fc is not used below: a collection here must not end its subscription.
+	runtime.GC()
 	confirm, ok := b.method(p.charPath(2), ifaceGattChar, "Confirm").(func(dbus.Sender) *dbus.Error)
 	if !ok {
 		t.Fatal("Confirm not exported with a sender")
