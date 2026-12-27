@@ -171,7 +171,7 @@ func TestNames_StagedAddressGoesWhenACachedRecordWould(t *testing.T) {
 // TestNames_CachedAddressesPerHostAreBounded: a host in the cache holds at
 // most maxCachedAddressesPerHost A/AAAA records, whatever a sender
 // announces for it; of addresses of one kind the one installed longest ago
-// goes, as in the staging.
+// goes, as in the staging, and never one of the same packet.
 func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -204,8 +204,8 @@ func TestNames_CachedAddressesPerHostAreBounded(t *testing.T) {
 				newest = newest || r.IP.String() == last
 				first = first || r.IP.String() == "fd00::1"
 			}
-			if !newest || first {
-				t.Fatalf("records %v: want the newest %s kept and the first fd00::1 gone", recs, last)
+			if first || newest != (tc.perPacket == 1) { // of one packet the first stay
+				t.Fatalf("records %v: want the first fd00::1 gone and the newest %s kept if it came later than the others", recs, last)
 			}
 		})
 	}
@@ -272,22 +272,79 @@ func TestNames_AHostsAddressKindsShareItsBound(t *testing.T) {
 // replaces a stale one.
 func TestCrowdedOut(t *testing.T) {
 	t.Parallel()
-	at := func(s int) time.Time { return time.Unix(int64(s), 0) }
-	held := []heldAddress{
-		{netip.MustParseAddr("fe80::1"), at(1)},
-		{netip.MustParseAddr("fe80::2"), at(4)},
-		{netip.MustParseAddr("192.0.2.1"), at(3)},
-		{netip.MustParseAddr("192.0.2.2"), at(2)},
+	address := func(ip string, s int64) heldAddress {
+		return heldAddress{ip: netip.MustParseAddr(ip), at: time.Unix(s, 0)}
 	}
-	for incoming, want := range map[string]int{
-		"fe80::3":     0, // three link-local with it: the older one
-		"192.0.2.3":   3,
-		"fd00::1":     3, // two and two: IPv4 is the less preferred
-		"2001:db8::1": 3,
+	held := []heldAddress{address("fe80::1", 1), address("fe80::2", 4), address("192.0.2.1", 3), address("192.0.2.2", 2)}
+	for _, tc := range []struct {
+		incoming heldAddress
+		want     int
+	}{
+		{address("fe80::3", 5), 0}, // three link-local with it: the older one
+		{address("192.0.2.3", 5), 3},
+		{address("fd00::1", 5), 3}, // two and two: IPv4 is the less preferred
+		{address("2001:db8::1", 5), 3},
+		{address("fe80::3", 1), -1}, // it came with the oldest of its kind
+		{address("fd00::1", 1), 3},  // a kind without a place gets one all the same
 	} {
-		if got := crowdedOut(held, netip.MustParseAddr(incoming)); got != want {
-			t.Errorf("crowdedOut for %s = %d, want %d", incoming, got, want)
+		if got := crowdedOut(held, tc.incoming); got != tc.want {
+			t.Errorf("crowdedOut for %s at %v = %d, want %d", tc.incoming.ip, tc.incoming.at.Unix(), got, tc.want)
 		}
+	}
+	held[1].retiring = true
+	if got := crowdedOut(held, address("192.0.2.3", 5)); got != 1 {
+		t.Errorf("crowdedOut = %d, want the retiring address 1", got)
+	}
+}
+
+// TestNames_ARepeatedAnnouncementKeepsTheSameAddresses: a host that announces
+// more addresses than its places keeps the same ones each time, cached and
+// staged, so a peer's connection targets do not change with every announcement.
+func TestNames_ARepeatedAnnouncementKeepsTheSameAddresses(t *testing.T) {
+	t.Parallel()
+	for _, staged := range []bool{false, true} {
+		t.Run(fmt.Sprintf("staged %t", staged), func(t *testing.T) {
+			t.Parallel()
+			n, _, clk := testNames(t)
+			if !staged {
+				deliver(t, n, 0, []dns.RR{srvRR(instQ, "many.local", 5540, 4500, true)})
+			}
+			kept := func() []string {
+				var out []string
+				inTurn(t, n, func() {
+					if nm := n.maybeGet("many.local"); nm != nil {
+						for _, r := range nm.records.values() {
+							out = append(out, r.IP.String())
+						}
+						return
+					}
+					list, _ := n.stagedIPs.get("many.local")
+					for _, s := range list {
+						out = append(out, s.record.IP.String())
+					}
+				})
+				slices.Sort(out)
+				return out
+			}
+			var first []string
+			for range 3 {
+				clk.Advance(10 * time.Second)
+				answers := append(make([]dns.RR, 0, 25), txtRR(instQ, 4500, true, "D=1"))
+				for i := range 12 {
+					answers = append(answers, aaaaRR("many.local", fmt.Sprintf("fe80::%x", i+1), 120, true), aRR("many.local", fmt.Sprintf("192.0.2.%d", i+1), 120, true))
+				}
+				deliver(t, n, 1, answers)
+				got := kept()
+				if len(got) != maxCachedAddressesPerHost {
+					t.Fatalf("%d addresses kept, want %d: %v", len(got), maxCachedAddressesPerHost, got)
+				}
+				if first == nil {
+					first = got
+				} else if !slices.Equal(got, first) {
+					t.Fatalf("kept %v, before %v", got, first)
+				}
+			}
+		})
 	}
 }
 

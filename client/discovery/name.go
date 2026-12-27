@@ -425,8 +425,8 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 
 	if old, ok := n.records.get(key); ok {
 		n.names.ages.remove(old)
-	} else if rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA {
-		n.boundAddresses(rec.IP)
+	} else if (rec.Type == mdns.DNSTypeA || rec.Type == mdns.DNSTypeAAAA) && !n.boundAddresses(rec, at) {
+		return false
 	}
 
 	// Now, and not sooner: a record that was not installed must not take the
@@ -464,28 +464,38 @@ func (n *Name) installRecord(rec *Record, sourceIntf string, at time.Time) bool 
 	return true
 }
 
-// boundAddresses makes room for incoming, one more address of the name's A/AAAA
-// records: while the name holds [maxCachedAddressesPerHost] of them, the one
-// [crowdedOut] names is deleted, as the staging drops one
-// ([Names.stageAddresses]). Called only for an address not yet installed,
-// so the record being refreshed is never the one that goes.
-func (n *Name) boundAddresses(incoming netip.Addr) {
+// boundAddresses makes room for rec, one more address of the name's A/AAAA
+// records, received at at: while the name holds [maxCachedAddressesPerHost] of
+// them, the one [crowdedOut] names is deleted, as the staging drops one
+// ([Names.stageAddresses]); false when rec has to stay out. An address that is
+// expiring, or that rec supersedes, goes before any other. Called only for an
+// address not yet installed, so the record being refreshed is never the one
+// that goes.
+func (n *Name) boundAddresses(rec *Record, at time.Time) bool {
+	superseded, gone := at.Add(-n.names.evictionDelay), n.names.clock.Now().Add(n.names.evictionDelay)
 	for {
 		var records []*Record
 		var held []heldAddress
 		for _, r := range n.records.values() {
 			if r.Type == mdns.DNSTypeA || r.Type == mdns.DNSTypeAAAA {
 				records = append(records, r)
-				held = append(held, heldAddress{ip: r.IP, at: r.InstalledAt})
+				held = append(held, heldAddress{
+					ip: r.IP, at: r.InstalledAt,
+					retiring: !r.ExpiresAt.After(gone) || rec.CacheFlush && r.Type == rec.Type && r.InstalledAt.Before(superseded),
+				})
 			}
 		}
 		if len(records) < maxCachedAddressesPerHost {
-			return
+			return true
+		}
+		i := crowdedOut(held, heldAddress{ip: rec.IP, at: at})
+		if i < 0 {
+			return false
 		}
 		before := n.records.len()
-		n.deleteRecord(records[crowdedOut(held, incoming)])
+		n.deleteRecord(records[i])
 		if n.records.len() == before {
-			return
+			return true
 		}
 	}
 }

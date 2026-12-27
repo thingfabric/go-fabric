@@ -8,11 +8,16 @@ package peer
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/transport/route"
 )
+
+// ErrNotDialable is an exchange that was to run to a link-local address of an
+// interface the peer's set is not held to ([Context].Interfaces).
+var ErrNotDialable = errors.New("peer: the address is on another interface")
 
 // ErrNoSession is an exchange that was to run on an existing session of a
 // peer without one ([ExchangeOptions].RequireExistingSession).
@@ -24,7 +29,8 @@ type ExchangeOptions struct {
 	// the call with [ErrNoSession].
 	RequireExistingSession bool
 	// AddressOverride sends the exchange to this route instead of the
-	// session's; the zero route is the session's.
+	// session's; the zero route is the session's. A route the peer's set does
+	// not dial ([Set.Dialable]) fails the call with [ErrNotDialable].
 	AddressOverride route.Route
 	// ConnectionTimeout bounds the wait for a session, as
 	// [ConnectOptions].ConnectionTimeout.
@@ -84,6 +90,9 @@ func (p *Peer) OpenExchange(ctx context.Context, protocol uint16, opts ExchangeO
 // is free. The throttle is the named profile's, the margin always the one of
 // the peer's medium (PeerExchangeProvider.ts:85-138 at 2fc8945be).
 func (p *Peer) openOnSession(ctx context.Context, protocol uint16, opts ExchangeOptions) (*exchange.Exchange, error) {
+	if to := opts.AddressOverride.AddrPort().Addr(); !p.Dialable(to) {
+		return nil, fmt.Errorf("%w: %s", ErrNotDialable, to)
+	}
 	networks := p.Networks()
 	network, err := networks.Select(p, opts.Network)
 	if err != nil {

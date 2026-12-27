@@ -480,6 +480,7 @@ func (n *Names) processMessage(msg mdns.DNSMessage, sourceIntf string) {
 	for i, r := range wire {
 		records[i] = recordOf(r)
 	}
+	records = n.heldFirst(records)
 	consumed := make([]bool, len(records))
 	packetAt := n.clock.Now()
 	packetRelevant := false
@@ -636,7 +637,10 @@ func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time
 				for i, s := range staged {
 					held[i] = heldAddress{ip: s.record.IP, at: s.receivedAt}
 				}
-				i := crowdedOut(held, rec.IP)
+				i := crowdedOut(held, heldAddress{ip: rec.IP, at: packetAt})
+				if i < 0 {
+					continue
+				}
 				staged = slices.Delete(slices.Clone(staged), i, i+1)
 			}
 			staged = append(staged, entry)
@@ -651,36 +655,79 @@ func (n *Names) stageAddresses(records []*Record, consumed []bool, packetAt time
 	}
 }
 
-// heldAddress is one address of a host that is at its bound, and when it was
-// received or last refreshed.
+// heldAddress is one address of a host that is at its bound: when it was
+// received or last refreshed, and whether it goes shortly anyway.
 type heldAddress struct {
-	ip netip.Addr
-	at time.Time
+	ip       netip.Addr
+	at       time.Time
+	retiring bool
 }
 
-// crowdedOut is the index of the address in held that makes room for incoming:
-// of the kind ([SelectionPreference]) with the most addresses, incoming
-// counted, the one received longest ago; of two kinds with as many, the less
-// preferred gives way. So the kinds share a host's places whatever order its
-// addresses arrive in, none of them is lost to the others, and within a kind a
-// fresh address replaces a stale one. held is not empty.
-func crowdedOut(held []heldAddress, incoming netip.Addr) int {
+// crowdedOut is the index of the address in held that makes room for incoming,
+// -1 when incoming has to stay out. One that goes anyway makes room first.
+// Else it is, of the kind ([SelectionPreference]) with the most addresses,
+// incoming counted, the one received longest ago; of two kinds with as many,
+// the less preferred gives way. So the kinds share a host's places whatever
+// order its addresses arrive in, none of them is lost to the others, and
+// within a kind a fresh address replaces a stale one but none that came with
+// it: a host that announces more than its places keeps the same ones at every
+// announcement ([Names.heldFirst]). held is not empty.
+func crowdedOut(held []heldAddress, incoming heldAddress) int {
 	oldest := map[int]int{} // by kind, the index in held
-	count := map[int]int{SelectionPreference(incoming): 1}
+	own := SelectionPreference(incoming.ip)
+	count := map[int]int{own: 1}
 	for i, h := range held {
+		if h.retiring {
+			return i
+		}
 		kind := SelectionPreference(h.ip)
 		count[kind]++
 		if o, ok := oldest[kind]; !ok || h.at.Before(held[o].at) {
 			oldest[kind] = i
 		}
 	}
-	victim := -1
+	victim := own
 	for kind := range oldest {
-		if victim == -1 || count[kind] > count[victim] || count[kind] == count[victim] && kind > victim {
+		if count[kind] > count[victim] || count[kind] == count[victim] && kind > victim {
 			victim = kind
 		}
 	}
-	return oldest[victim]
+	i, ok := oldest[victim]
+	if !ok || victim == own && !held[i].at.Before(incoming.at) {
+		return -1
+	}
+	return i
+}
+
+// heldFirst is records with the addresses the cache or the staging has already
+// before the others, when they are more than one host's places: what is held is
+// refreshed before a new address asks for a place.
+func (n *Names) heldFirst(records []*Record) []*Record {
+	if len(records) <= maxCachedAddressesPerHost {
+		return records
+	}
+	held := func(r *Record) bool {
+		if r.Type != mdns.DNSTypeA && r.Type != mdns.DNSTypeAAAA {
+			return false
+		}
+		if nm := n.maybeGet(r.Name); nm != nil {
+			_, ok := nm.records.get(recordKey(r))
+			return ok
+		}
+		staged, _ := n.stagedIPs.get(strings.ToLower(r.Name))
+		return slices.ContainsFunc(staged, func(s stagedIP) bool {
+			return s.record.Type == r.Type && s.record.ipString() == r.ipString()
+		})
+	}
+	out := make([]*Record, 0, len(records))
+	for _, first := range []bool{true, false} {
+		for _, r := range records {
+			if held(r) == first {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
 }
 
 // oldestStaged is the index of the address in staged received longest ago.

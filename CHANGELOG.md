@@ -42,7 +42,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `client/discovery`: a device on a host with many addresses keeps some of every kind in the DNS-SD cache. The cache held five per host and dropped the one received longest ago, so IPv4 addresses that came last could push out every IPv6 address, and commissioning or a reconnect had none left that works. It holds 16 now, before and after an SRV names the host, and link-local, unique local, other IPv6 and IPv4 addresses share them whatever order they arrive in (#883).
+- `client/discovery`: a device on a host with many addresses keeps some of every kind in the DNS-SD cache. The cache held five per host and dropped the one received longest ago, so IPv4 addresses that came last could push out every IPv6 address, and commissioning or a reconnect had none left that works. It holds 16 now, before and after an SRV names the host, and link-local, unique local, other IPv6 and IPv4 addresses share them whatever order they arrive in; a host with more keeps the same ones at every announcement (#883).
 - `examples/reference-controller`: `group create` states the group's address to a member that serves Groupcast. Without it the member listened on the shared address while the controller sent to the group's own, so `group send` reached nobody. `--address` is `auto` by default: the group's own address, or the shared one when a member has Groupcast without the PerGroupAddr feature; an address a member cannot listen on is an error before any node is written to (#873).
 
 ## [0.49.0] — 2026-12-27

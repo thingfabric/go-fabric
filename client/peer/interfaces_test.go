@@ -4,10 +4,13 @@
 package peer
 
 import (
+	"errors"
 	"net/netip"
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"thingfabric.dev/go-fabric/transport/route"
 )
 
 // heldTo holds the harness's set to the interface of index 1, whose name it
@@ -116,6 +119,25 @@ func TestMonitorSkipsAlternatesOfAnotherInterface(t *testing.T) {
 		}
 		if len(seen) != 2 || !seen["[fd00::1]:5540"] || !seen["[fd00::2]:5540"] {
 			t.Errorf("probed %v, want fd00::1 and fd00::2", to)
+		}
+	})
+}
+
+// TestExchangeOverrideOfAnotherInterfaceIsRefused: an exchange named for a
+// link-local address of another interface is not opened.
+func TestExchangeOverrideOfAnotherInterfaceIsRefused(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		_, h := heldTo(t)
+		p := h.set.Adopt(h.secureSession(t, 0x50, udpAddr("[fd00::1]:5540")))
+		for to, want := range map[string]error{"[fe80::9%other0]:5540": ErrNotDialable, "[fd00::9]:5540": nil} {
+			x, err := p.OpenExchange(t.Context(), 1, ExchangeOptions{RequireExistingSession: true, AddressOverride: route.UDP(netip.MustParseAddrPort(to))})
+			if !errors.Is(err, want) {
+				t.Errorf("an exchange to %s: %v, want %v", to, err, want)
+			}
+			if x != nil {
+				x.Close()
+			}
 		}
 	})
 }
