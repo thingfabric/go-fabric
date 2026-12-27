@@ -349,7 +349,7 @@ var floors = []packageFloor{
 	// covering it would mean a test that runs the gate over the module the
 	// gate is part of.
 	{pkg: "thingfabric.dev/go-fabric/script/coverfloor", min: 58},
-	{pkg: "thingfabric.dev/go-fabric/script/customsnapshot", min: 75, why: "the snapshot is generated from the definitions and compared with the committed one in the test; main (flags, the files, the exit) and the refusals are exercised by go generate ./parity"},
+	{pkg: "thingfabric.dev/go-fabric/script/customsnapshot", min: 83, why: "the snapshot is generated from the definitions and compared with the committed one in the test, and run writes both files below a root of the test's; main (flags, the exit) and the errors of the file system are exercised by go generate ./parity. The test that reads a matterjs-server clone runs no statement of its own here: 83.7 with the clone and without it"},
 	{pkg: "thingfabric.dev/go-fabric/script/docscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
