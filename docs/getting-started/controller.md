@@ -632,6 +632,12 @@ keeps its files: removing a file removes the trust at the next start. In
 would be checked against them. Certification Declaration signers cannot be
 added here.
 
+To test that a root of yours lets a device in, take the material of
+`fabrictest`: `Site.NewAttestationAuthority` makes a root (`PAA`), a device's
+chain and declaration under it (`Material`), and a store that also takes the
+declaration's signer (`TrustSigner`). The CSA's test material cannot show it in
+`Production`, where the test signer is a finding of its own.
+
 The snapshot also names the vendors offline: `snapshot.Vendors()` and
 `snapshot.Vendor(id)` are the ledger's vendor records it was built with, as
 `dcl.VendorInfo` (the one normalised vendor type, the one
@@ -1454,7 +1460,8 @@ err = g.Invoke(ctx, 0x0101, onoff.ToggleRequest{}, controller.GroupRequestOption
 - `Remove` forgets a group, and its key set unless another group names it;
   `List` is what the controller holds, keys included.
 - `Invoke` and `Write` send once. No member answers a group message, so a nil
-  error means that it left. `ErrGroupNoKey`, `ErrGroupKeyNotStarted`,
+  error means that it left. `Groups().Set` refuses a key set its members would
+  refuse, with `ErrGroupKeySet`. `ErrGroupNoKey`, `ErrGroupKeyNotStarted`,
   `ErrGroupInvalidOperation` and `ErrGroupNoInterface` say why it did not.
 - A request, and `List`, made while `Set` or `Remove` runs waits for it, and a
   change waits for the requests in flight; each wait ends with the caller's

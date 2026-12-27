@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/keysetrule"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -1054,11 +1055,6 @@ func (g *GroupKeyManagement) validateGroupKeyMap(list []gkmdef.GroupKeyMapStruct
 	return g.checkMapSize(len(list))
 }
 
-// epochKeyLen is the length of an epoch key, connectedhomeip's kLengthBytes
-// (src/app/clusters/group-key-mgmt-server/GroupKeyManagementCluster.cpp:297-305
-// at 043d5633).
-const epochKeyLen = 16
-
 // epochSlot is one of the three epochs of a key set as a request brings it.
 // An empty key counts as none; started tells a start time of 0 from null.
 type epochSlot struct {
@@ -1081,9 +1077,9 @@ func epochSlotOf(key spec.Nullable[[]byte], start spec.Nullable[uint64]) epochSl
 // keySetToStore judges the key set of a KeySetWrite and answers what the
 // fabric stores of it. The length of each key comes first, on the request as
 // it is (CONSTRAINT_ERROR). Then a slot whose start time is
-// [max64BitTime] is disabled, and the rest, INVALID_COMMAND each, is read
+// [keysetrule.StartDisabled] is disabled, and the rest, INVALID_COMMAND each, is read
 // without it: the first slot has a key and a start time above
-// [ipkDefaultEpochStartTime]; a further one has both, with a start time after
+// that of the IPK, 0; a further one has both, with a start time after
 // the slot's before it, which must be in use, or neither; the policy is
 // TrustFirst. GroupKeyMulticastPolicy is taken whatever it is and not stored.
 //
@@ -1098,38 +1094,30 @@ func keySetToStore(fabric datatype.FabricIndex, in gkmdef.GroupKeySetStruct) (st
 	invalid := func(format string, args ...any) (store.GroupKeySet, error) {
 		return store.GroupKeySet{}, spec.Errorf(contract.StatusInvalidCommand, "core: KeySetWrite: invalid command argument: "+format, args...)
 	}
-	for i, s := range slots {
-		if s.key != nil && len(s.key) != epochKeyLen {
-			return store.GroupKeySet{}, spec.Errorf(contract.StatusConstraintError, "core: KeySetWrite: constraint error: EpochKey%d must be exactly %d bytes, got %d", i, epochKeyLen, len(s.key))
-		}
-	}
-	for i := range slots {
-		if slots[i].start == max64BitTime {
-			slots[i] = epochSlot{}
-		}
-	}
-	if slots[0].key == nil || slots[0].start <= ipkDefaultEpochStartTime {
-		return invalid("EpochKey0 or EpochStartTime0 is missing")
-	}
-	for i := 1; i < len(slots); i++ {
-		switch s, before := slots[i], slots[i-1]; {
-		case s.key == nil && s.started:
-			return invalid("EpochKey%d must be set if EpochStartTime%d is set", i, i)
-		case s.key != nil && before.key == nil:
-			return invalid("EpochKey%d must be set if EpochKey%d is set", i-1, i)
-		case s.key != nil && s.start <= before.start:
-			return invalid("EpochStartTime%d is missing or not after EpochStartTime%d", i, i-1)
-		}
-	}
-	if in.GroupKeySecurityPolicy != gkmdef.GroupKeySecurityPolicyTrustFirst {
-		return invalid("GroupKeySecurityPolicy must be TrustFirst")
-	}
-	return store.GroupKeySet{
+	rec := store.GroupKeySet{
 		FabricIndex: fabric, GroupKeySetID: in.GroupKeySetId, SecurityPolicy: store.SecurityPolicyTrustFirst,
 		EpochKey0: slots[0].key, EpochStart0: slots[0].start,
 		EpochKey1: slots[1].key, EpochStart1: slots[1].start,
 		EpochKey2: slots[2].key, EpochStart2: slots[2].start,
-	}, nil
+	}
+	if err := keysetrule.CheckKeySizes(rec); err != nil {
+		return store.GroupKeySet{}, spec.Errorf(contract.StatusConstraintError, "core: KeySetWrite: constraint error: %w", err)
+	}
+	// A start time of 0 without a key, which a stored key set cannot tell
+	// from none.
+	for i := 1; i < len(slots); i++ {
+		if slots[i].key == nil && slots[i].started && slots[i].start == 0 {
+			return invalid("EpochKey%d must be set if EpochStartTime%d is set", i, i)
+		}
+	}
+	rec, err := keysetrule.Judge(rec)
+	if err != nil {
+		return invalid("%w", err)
+	}
+	if in.GroupKeySecurityPolicy != gkmdef.GroupKeySecurityPolicyTrustFirst {
+		return invalid("GroupKeySecurityPolicy must be TrustFirst")
+	}
+	return rec, nil
 }
 
 // keySetRead is a stored key set as KeySetRead answers it: the start times,
@@ -1234,23 +1222,6 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
 	return groupKeyMgmtDescription
 }
-
-// max64BitTime mirrors matter.js MAX_64BIT_TIME
-// (packages/node/src/behaviors/group-key-management/GroupKeyManagementServer.ts:33
-// at 2fc8945be). An EpochStartTime that carries it on the wire disables
-// its slot before the checks: start time and key are null — the rule of
-// matter.js's handler (:437-448), not its wire behaviour (see
-// notes/parity/by_design.md BD-Matter-GKM-MaxEpochStartDisablesSlot). On
-// EpochStartTime0 that leaves the key set without EpochKey0, which the
-// checks refuse with INVALID_COMMAND (:461-463;
-// [GroupKeyManagement.handleKeySetWrite]).
-const max64BitTime uint64 = 0xFFFFFFFFFFFFFFFF
-
-// ipkDefaultEpochStartTime mirrors matter.js
-// `IPK_DEFAULT_EPOCH_START_TIME` (the sentinel reserved for the IPK).
-// EpochStartTime0 must be strictly greater than this value
-// (GroupKeyManagementServer.ts:464-467 at 2fc8945be).
-const ipkDefaultEpochStartTime uint64 = 0
 
 // handleKeySetWrite stores a key set the fabric may have ([keySetToStore]) and
 // brings the operational keys along, also for a set that was held as it is: an

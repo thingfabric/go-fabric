@@ -108,8 +108,8 @@ flowchart TD
   L6["roles (26)"]
   L5["endpoints (6)"]
   L4["servers (64)"]
-  L3["model-and-protocol (171)"]
-  L2["security-and-storage (22)"]
+  L3["model-and-protocol (172)"]
+  L2["security-and-storage (23)"]
   L1["transport (9)"]
   L0["foundation (32)"]
   L8 -->|7| L7
@@ -117,7 +117,7 @@ flowchart TD
   L8 -->|10| L5
   L8 -->|12| L4
   L8 -->|187| L3
-  L8 -->|15| L2
+  L8 -->|17| L2
   L8 -->|17| L1
   L8 -->|38| L0
   L7 -->|4| L6
@@ -129,7 +129,7 @@ flowchart TD
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|274| L3
+  L6 -->|275| L3
   L6 -->|40| L2
   L6 -->|22| L1
   L6 -->|86| L0
@@ -137,14 +137,14 @@ flowchart TD
   L5 -->|155| L3
   L5 -->|1| L1
   L5 -->|17| L0
-  L4 -->|320| L3
+  L4 -->|321| L3
   L4 -->|14| L2
   L4 -->|197| L0
-  L3 -->|25| L2
+  L3 -->|26| L2
   L3 -->|13| L1
   L3 -->|478| L0
   L2 -->|5| L1
-  L2 -->|38| L0
+  L2 -->|39| L0
   L1 -->|13| L0
 ```
 
@@ -352,7 +352,7 @@ flowchart TD
 
 ### model-and-protocol
 
-171 packages.
+172 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -515,6 +515,7 @@ flowchart TD
 | `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/interactionseam` | Package interactionseam carries the one-way seams into client/interaction that are not public API. |
+| `internal/keysetrule` | Package keysetrule is the one rule of which epochs a group key set has: what a member takes of a KeySetWrite (cluster/core) is what a controller keeps to send with (controller.Groups). |
 | `internal/metriclabel` | Package metriclabel holds the module's side of the metric attributes (contract.MetricAttributeKeys): the precomputed attribute sets the record sites pass to a contract.Metrics, the bookkeeping of a gauge kept per attribute set, the canonical key of a set and the check that a call carries exactly its name's keys. |
 | `internal/moved` | Package moved tells which attributes of a cluster server a change moved: the server takes its \[State\] before and after, and reports and counts in its DataVersion what \[State.Since\] answers — nothing for a value that was set to what it was. |
 | `internal/reportchunk` | Package reportchunk splits a ReportData interaction into messages, generated one report at a time: the chunker the device side (bridge) and the client stack's served reads (client/interaction) share ("generated chunk by chunk, as matter.js"). |
@@ -530,7 +531,7 @@ flowchart TD
 
 ### security-and-storage
 
-22 packages.
+23 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -540,6 +541,7 @@ flowchart TD
 | `diagevent` | Package diagevent keeps a bounded, in-memory trace of the Matter events that explain a failed pairing. |
 | `icd` | Package icd holds the parts of the Intermittently Connected Device protocol both roles share and each role's runtime state: the Check-In counter, the device's active/idle mode machine, the Check-In back-off, the suppression of a Check-In a subscription covers, the device's registration table and its Check-In sender; and, for a client, the peer table that trial-decrypts a received Check-In, the schedule of a peer's active mode and the peer's wakefulness a held interaction or a parked subscription waits on. |
 | `icd/checkin` | Package checkin is the Check-In Protocol message codec and its counter validation (Matter Core §4.22.3), the payload an intermittently connected device sends unsecured as Secure Channel opcode 0x50 and a registered client decrypts with the key it registered. |
+| `internal/attestseam` | Package attestseam carries the one-way seam through which fabrictest makes attestation material under an authority of a test's own: secure/attestation makes it public for the CSA's test authority and test signer alone. |
 | `internal/sealseam` | Package sealseam carries the one-way seams through which the controller reaches the seal of the two stores it keeps on one database — store's and its node registry's (controller/client/sqlstore) — where one operation must span both: the factory reset drops the registry's seal mark once the registry is empty, and controller.Reseal moves both stores to a new sealer in one transaction. |
 | `internal/sessionseam` | Package sessionseam carries the one-way seam into the session table of secure/operational that is not public API: the install of a session under a chosen id, which only a test fixture may ask for. |
 | `internal/storeseam` | Package storeseam opens a SQLite store that tells of its calls under way. |

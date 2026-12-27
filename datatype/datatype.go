@@ -72,6 +72,94 @@ func (n NodeID) IsOperational() bool {
 	return n >= MinOperationalNodeID && n <= MaxOperationalNodeID
 }
 
+// NodeIDClass is what a [NodeID] names, by the range it lies in.
+type NodeIDClass uint8
+
+// The classes of node ids. A request goes to a node ([NodeIDOperational]) or to
+// a group ([NodeIDGroup]); the others name neither. Mirrors matter.js
+// packages/types/src/datatype/NodeId.ts:27-28 (OPERATIONAL_NODE_MIN,
+// OPERATIONAL_NODE_MAX), :34 (UNSPECIFIED_NODE_ID), :62-64 (fromGroupId),
+// :71-76 (fromTemporaryLocalNodeId), :82-92 (fromCaseAuthenticatedTag,
+// isCaseAuthenticatedTag) and :117-122 (getFromPakeKeyIdentifier) at 2fc8945be.
+const (
+	// NodeIDReserved is an id of no assigned range.
+	NodeIDReserved NodeIDClass = iota
+	// NodeIDUnspecified is [UnspecifiedNodeID].
+	NodeIDUnspecified
+	// NodeIDOperational is the id of one node ([NodeID.IsOperational]).
+	NodeIDOperational
+	// NodeIDGroup is the id of a group, 0xFFFF_FFFF_FFFF_xxxx
+	// ([NodeID.GroupID]).
+	NodeIDGroup
+	// NodeIDNullGroup is 0xFFFF_FFFF_FFFF_0000, whose group is [NoGroupID].
+	NodeIDNullGroup
+	// NodeIDTemporaryLocal is an id a node uses within itself,
+	// 0xFFFF_FFFE_xxxx_xxxx.
+	NodeIDTemporaryLocal
+	// NodeIDCASEAuthenticatedTag is an access control subject,
+	// 0xFFFF_FFFD_xxxx_xxxx.
+	NodeIDCASEAuthenticatedTag
+	// NodeIDPAKEKey is an access control subject, 0xFFFF_FFFB_xxxx_xxxx.
+	NodeIDPAKEKey
+)
+
+// String names the class.
+func (c NodeIDClass) String() string {
+	switch c {
+	case NodeIDReserved:
+		return "reserved"
+	case NodeIDUnspecified:
+		return "unspecified"
+	case NodeIDOperational:
+		return "operational"
+	case NodeIDGroup:
+		return "group"
+	case NodeIDNullGroup:
+		return "null group"
+	case NodeIDTemporaryLocal:
+		return "temporary local"
+	case NodeIDCASEAuthenticatedTag:
+		return "CASE Authenticated Tag"
+	case NodeIDPAKEKey:
+		return "PAKE key identifier"
+	}
+	return "unknown"
+}
+
+// Class reports what n names.
+func (n NodeID) Class() NodeIDClass {
+	switch {
+	case n == UnspecifiedNodeID:
+		return NodeIDUnspecified
+	case n.IsOperational():
+		return NodeIDOperational
+	case n>>16 == 0xFFFF_FFFF_FFFF:
+		if GroupID(n&0xFFFF) == NoGroupID {
+			return NodeIDNullGroup
+		}
+		return NodeIDGroup
+	}
+	switch uint64(n >> 32) {
+	case 0xFFFF_FFFE:
+		return NodeIDTemporaryLocal
+	case 0xFFFF_FFFD:
+		return NodeIDCASEAuthenticatedTag
+	case 0xFFFF_FFFB:
+		return NodeIDPAKEKey
+	}
+	return NodeIDReserved
+}
+
+// GroupID is the group n names, and whether it names one ([NodeIDGroup]): the
+// null group is none. Mirrors matter.js packages/types/src/datatype/GroupId.ts:60-68
+// at 2fc8945be (fromNodeId), which answers 0 for it.
+func (n NodeID) GroupID() (GroupID, bool) {
+	if n.Class() != NodeIDGroup {
+		return NoGroupID, false
+	}
+	return GroupID(n & 0xFFFF), true
+}
+
 // DeviceTypeID identifies a device type. Mirrors matter.js
 // packages/types/src/datatype/DeviceTypeId.ts:18 (DeviceTypeId), encoded as
 // TlvUInt32 (:37).

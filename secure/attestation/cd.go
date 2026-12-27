@@ -51,17 +51,26 @@ var (
 // A product replaces the CD with its own (attestation.LoadChainFiles,
 // node.Config.Attestation); the embedded test material is then unused.
 func BuildTestCertificationDeclaration(vid datatype.VendorID, pid uint16) ([]byte, error) {
-	inner, err := encodeCDInnerTLV(vid, pid)
+	return buildDeclaration(vid, pid, certificationTypeTest, TestCMSSignerPrivateKey, TestCMSSignerSKID)
+}
+
+// certificationTypeTest is the certification_type of a declaration for tests.
+const certificationTypeTest uint8 = 0
+
+// buildDeclaration is the Certification Declaration of the product, signed by
+// key, which skid names.
+func buildDeclaration(vid datatype.VendorID, pid uint16, certificationType uint8, key *ecdsa.PrivateKey, skid []byte) ([]byte, error) {
+	inner, err := encodeCDInnerTLV(vid, pid, certificationType)
 	if err != nil {
 		return nil, fmt.Errorf("encode CD inner: %w", err)
 	}
-	return cmsSign(inner, TestCMSSignerPrivateKey, TestCMSSignerSKID)
+	return cmsSign(inner, key, skid)
 }
 
 // encodeCDInnerTLV builds the Matter-TLV encoded CD struct that the
 // CMS SignedData wraps. Tag numbers are stable per Matter §6.3.1; do
 // not reorder.
-func encodeCDInnerTLV(vid datatype.VendorID, pid uint16) ([]byte, error) {
+func encodeCDInnerTLV(vid datatype.VendorID, pid uint16, certificationType uint8) ([]byte, error) {
 	enc := tlv.NewEncoder()
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(0), 1)            // FormatVersion
@@ -71,13 +80,13 @@ func encodeCDInnerTLV(vid datatype.VendorID, pid uint16) ([]byte, error) {
 	if err := enc.EndContainer(); err != nil {   // end array
 		return nil, err
 	}
-	enc.PutUint(tlv.ContextTag(3), 22)                    // DeviceTypeID (Root Node)
-	enc.PutUTF8(tlv.ContextTag(4), "CSA00000SWC00000-00") // CertificateID
-	enc.PutUint(tlv.ContextTag(5), 0)                     // SecurityLevel
-	enc.PutUint(tlv.ContextTag(6), 0)                     // SecurityInformation
-	enc.PutUint(tlv.ContextTag(7), 1)                     // VersionNumber
-	enc.PutUint(tlv.ContextTag(8), 0)                     // CertificationType (TEST)
-	if err := enc.EndContainer(); err != nil {            // end struct
+	enc.PutUint(tlv.ContextTag(3), 22)                        // DeviceTypeID (Root Node)
+	enc.PutUTF8(tlv.ContextTag(4), "CSA00000SWC00000-00")     // CertificateID
+	enc.PutUint(tlv.ContextTag(5), 0)                         // SecurityLevel
+	enc.PutUint(tlv.ContextTag(6), 0)                         // SecurityInformation
+	enc.PutUint(tlv.ContextTag(7), 1)                         // VersionNumber
+	enc.PutUint(tlv.ContextTag(8), uint64(certificationType)) // CertificationType
+	if err := enc.EndContainer(); err != nil {                // end struct
 		return nil, err
 	}
 	return enc.Bytes()

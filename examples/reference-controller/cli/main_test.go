@@ -245,9 +245,10 @@ type unicastRedirect struct {
 	tl *tool
 }
 
-func (r *unicastRedirect) SendMulticast(_ net.IP, _ int, payload []byte) error {
+func (r *unicastRedirect) SendMulticast(group net.IP, _ int, payload []byte) error {
 	r.tl.mu.Lock()
 	dst := r.tl.groupDst
+	r.tl.groupAddr = group
 	r.tl.mu.Unlock()
 	return r.l.Send(dst, payload)
 }
@@ -260,6 +261,43 @@ type tool struct {
 
 	mu       sync.Mutex
 	groupDst *net.UDPAddr // where the own node's group datagrams go
+	// groupAddr is the address the last of them was sent to, which the
+	// redirect does not hold against what the member listens on:
+	// memberAddress does.
+	groupAddr net.IP
+}
+
+// memberAddress fails the test unless the last group datagram went to the
+// address the node joined group on, by its own Groupcast Membership.
+func (tl *tool) memberAddress(nid string, fabric datatype.FabricID, group datatype.GroupID, want groupcastdef.MulticastAddrPolicyEnum) {
+	tl.t.Helper()
+	out := tl.run("read", nid, "0/Groupcast/Membership")
+	var line struct {
+		Value []struct {
+			GroupID         datatype.GroupID
+			McastAddrPolicy groupcastdef.MulticastAddrPolicyEnum
+		} `json:"value"`
+	}
+	if err := json.Unmarshal([]byte(strings.SplitN(out, "\n", 2)[0]), &line); err != nil {
+		tl.t.Fatalf("Membership: %v\n%s", err, out)
+	}
+	for _, m := range line.Value {
+		if m.GroupID != group {
+			continue
+		}
+		listens := groups.MulticastAddress(fabric, group)
+		if m.McastAddrPolicy == groupcastdef.MulticastAddrPolicyIanaAddr {
+			listens = groups.IANAGroupcastAddress
+		}
+		tl.mu.Lock()
+		sent := tl.groupAddr
+		tl.mu.Unlock()
+		if m.McastAddrPolicy != want || !sent.Equal(listens) {
+			tl.t.Fatalf("the member of group %d has address policy %d (want %d) and listens on %v; the controller sent to %v", group, m.McastAddrPolicy, want, listens, sent)
+		}
+		return
+	}
+	tl.t.Fatalf("no group %d in the Membership:\n%s", group, out)
 }
 
 // target points the responder's commissionable record and the group
@@ -410,6 +448,12 @@ func TestReferenceController(t *testing.T) {
 		t.Fatalf("group send:\n%s", out)
 	}
 	waitFor(t, "the group Toggle", func() bool { return onOff(h.plug) != before })
+	tl.memberAddress(nid, fabrics[0].FabricID, 257, groupcastdef.MulticastAddrPolicyPerGroup)
+	tl.run("group", "create", "259", "--key", "random", "--nodes", nid, "--endpoints", strconv.Itoa(int(h.plugEP)), "--address", "iana")
+	before = onOff(h.plug)
+	tl.run("group", "send", "259", "OnOff/Toggle")
+	waitFor(t, "the group Toggle on the shared address", func() bool { return onOff(h.plug) != before })
+	tl.memberAddress(nid, fabrics[0].FabricID, 259, groupcastdef.MulticastAddrPolicyIanaAddr)
 
 	// Bind the switch to the plug on the same node — through
 	// Controller.Links(): a same-node link writes the Binding and no grant,

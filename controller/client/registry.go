@@ -827,8 +827,11 @@ func (r *Registry) Commissioned() []*Node {
 }
 
 // isGroupNodeID reports a Group Node ID, 0xFFFF_FFFF_FFFF_xxxx — matter.js
-// NodeId.fromGroupId (packages/types/src/datatype/NodeId.ts:62-64).
-func isGroupNodeID(id datatype.NodeID) bool { return id&0xFFFF_FFFF_FFFF_0000 == 0xFFFF_FFFF_FFFF_0000 }
+// NodeId.fromGroupId (packages/types/src/datatype/NodeId.ts:62-64) — the null group's included.
+func isGroupNodeID(id datatype.NodeID) bool {
+	c := id.Class()
+	return c == datatype.NodeIDGroup || c == datatype.NodeIDNullGroup
+}
 
 // Get is the node of local id, nil when there is none.
 //

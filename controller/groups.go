@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/keysetrule"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -153,6 +154,9 @@ var (
 	ErrGroupInvalidOperation = groups.ErrInvalidGroupOperation
 	// ErrGroupInvalidID: 0 is no group id.
 	ErrGroupInvalidID = groups.ErrInvalidGroupID
+	// ErrGroupKeySet: the group's key set has a key that is not 16 bytes, or
+	// epochs that do not go together. Its members refuse it too.
+	ErrGroupKeySet = errors.New("controller: invalid group key set")
 	// ErrGroupNoInterface: the controller has no socket for the group's
 	// multicast address.
 	ErrGroupNoInterface = groups.ErrNoInterface
@@ -196,11 +200,17 @@ func (c *Controller) Groups() *Groups { return c.groups }
 // being sent leaves with the key and the address before, and Set waits for it;
 // one made while Set runs waits for Set, and leaves with those set here, as
 // does every later one. A group id 0, a key set id 0, an unknown
-// address policy and a key set the store refuses — EpochKey0 not 16 bytes, or
-// EpochKey1 or EpochKey2 present and not 16 bytes — are errors, and nothing is
+// address policy and a key set a member refuses are errors, and nothing is
 // written. After another error, a database that did not answer in its time
 // among them, requests go on with what the database holds, or with the former
 // keys when it cannot be read, and Set may be called again.
+//
+// A key set is judged as KeySetWrite judges it, with [ErrGroupKeySet]: each key
+// is 16 bytes, epoch 0 has a key and a start time above 0, and a further epoch
+// has a key and a start time after that of the epoch before it, or neither. An
+// epoch whose start time is the highest value is not in use and is not kept. A
+// set that is in the database already is not judged: requests go on with it.
+// BD-Matter-Controller-GroupKeySetJudged.
 //
 // The policy is kept as the Groupcast properties of the group on the
 // controller's own fabric (notes/parity/by_design.md
@@ -214,6 +224,11 @@ func (g *Groups) Set(ctx context.Context, group Group) error {
 	case group.AddressPolicy > GroupAddressIANA:
 		return fmt.Errorf("%w: unknown address policy %d of group %d", ErrConfiguration, group.AddressPolicy, group.ID)
 	}
+	keySet, err := keysetrule.Judge(group.KeySet)
+	if err != nil {
+		return fmt.Errorf("%w: key set %d of group %d: %w", ErrGroupKeySet, group.KeySet.GroupKeySetID, group.ID, err)
+	}
+	group.KeySet = keySet
 	return g.change(ctx, func(ctx context.Context, st *store.Store, fabricIndex datatype.FabricIndex) error {
 		return g.store(ctx, st, fabricIndex, group)
 	})

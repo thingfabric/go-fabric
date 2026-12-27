@@ -152,6 +152,7 @@ thread/*
 # (datamodel_test.go: parity.SchemaJSON).
 parity/
 internal/attestids/
+internal/attestseam/
 internal/bridgeseam/
 internal/caseauth/
 internal/changetx/
@@ -164,6 +165,7 @@ internal/hostcall/
 internal/idvalue/
 internal/inflight/
 internal/interactionseam/
+internal/keysetrule/
 internal/metriclabel/
 internal/moved/
 internal/nodeseam/

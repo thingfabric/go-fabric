@@ -10,9 +10,20 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `datatype`: `NodeID.Class` sorts a node id into its `NodeIDClass`, so a host can tell a node from a group and from the ids that name neither (the null group, the unspecified id, tags, PAKE keys, reserved ranges); a temporary local id is a class of its own. `NodeID.GroupID` is the group of a Group Node ID, with an ok (#872).
+- `fabrictest`: `Site.NewAttestationAuthority` makes an `AttestationAuthority`, a Product Attestation Authority and a signer of Certification Declarations that are none of the CSA's. A test hands its root (`PAA`) to `TrustStore.AddPAA`, gives a device its `Material` and lets the controller under test take the signer with `TrustSigner`; a `TrustStore` itself still takes no signer (#874).
+- `controller`: `ErrGroupKeySet`.
+
 ### Changed
 
+- **Break:** `controller`: `Groups.Set` refuses with `ErrGroupKeySet` a key set every member's KeySetWrite refuses: a start time 0 of epoch 0, a start time that is not after the one of the epoch before, epoch 2 without epoch 1, a start time without a key. It stored such a set, and a group message has no answer that says so. **Migration:** give the epochs ascending start times above 0. A set a database holds already is loaded and sent with as before (#875).
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.49.0` (was `v0.48.0`) and are tagged `ble/bluez/v0.49.0`, `ble/esphome/v0.49.0` and `wifi/wpasupplicant/v0.49.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.49.0`. Their own code is the one of `v0.48.0`, but for comments and tests; `ble/esphome` also requires `golang.org/x/crypto` `v0.62.0`.
+
+### Fixed
+
+- `examples/reference-controller`: `group create` states the group's address to a member that serves Groupcast. Without it the member listened on the shared address while the controller sent to the group's own, so `group send` reached nobody. `--address` is `auto` by default: the group's own address, or the shared one when a member has Groupcast without the PerGroupAddr feature; an address a member cannot listen on is an error before any node is written to (#873).
 
 ## [0.49.0] — 2026-12-27
 

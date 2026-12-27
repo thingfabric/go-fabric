@@ -11,6 +11,7 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -113,9 +114,9 @@ func keySetWrite(keySet uint16, key []byte) gkmdef.KeySetWriteRequest {
 
 // joinGroup is Groupcast JoinGroup: the group on endpoints under the key
 // set, with the auxiliary ACL entry for a member — none for a sender-only
-// node — and on the shared address when policy says so; otherwise the node
-// chooses. node/groupsend_live_test.go's joinGroup, in the generated request
-// type.
+// node — and on the address policy names, which the request always states: a
+// node that is not told takes the shared one. node/groupsend_live_test.go's
+// joinGroup, in the generated request type.
 func joinGroup(group datatype.GroupID, keySet uint16, endpoints []datatype.EndpointNumber, aux bool, policy controller.GroupAddressPolicy) groupcastdef.JoinGroupRequest {
 	req := groupcastdef.JoinGroupRequest{GroupId: group, Endpoints: endpoints, KeySetId: keySet}
 	if req.Endpoints == nil {
@@ -124,11 +125,65 @@ func joinGroup(group datatype.GroupID, keySet uint16, endpoints []datatype.Endpo
 	if aux {
 		req.UseAuxiliaryAcl = new(true)
 	}
+	req.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyPerGroup)
 	if policy == controller.GroupAddressIANA {
 		req.McastAddrPolicy = new(groupcastdef.MulticastAddrPolicyIanaAddr)
 	}
 	return req
 }
+
+// member is a node "group create" makes a member of the group.
+type member struct {
+	id   uint64
+	node *client.Node
+	// groupcast is whether the node serves Groupcast, perGroup whether that
+	// has the PerGroupAddr feature. A node without Groupcast listens on the
+	// group's own address and on no other.
+	groupcast, perGroup bool
+}
+
+// canListenOn reports whether m can listen on the address policy names.
+func (m member) canListenOn(policy controller.GroupAddressPolicy) bool {
+	if policy == controller.GroupAddressIANA {
+		return m.groupcast
+	}
+	return !m.groupcast || m.perGroup
+}
+
+// groupAddress is the address policy for --address arg: the one asked for, or,
+// for auto, the group's own unless a member cannot listen on that. An address a
+// member cannot listen on is an error: the group would not reach it, and no
+// answer would say so.
+func groupAddress(arg string, members []member) (controller.GroupAddressPolicy, error) {
+	policy := controller.GroupAddressPerGroup
+	switch arg {
+	case addressIANA:
+		policy = controller.GroupAddressIANA
+	case addressAuto:
+		if slices.ContainsFunc(members, func(m member) bool { return !m.canListenOn(policy) }) {
+			policy = controller.GroupAddressIANA
+		}
+	}
+	for _, m := range members {
+		switch {
+		case m.canListenOn(policy):
+		case !m.groupcast && arg == addressAuto:
+			return 0, fmt.Errorf("node %d serves no Groupcast and listens on the group's own address only, which another member cannot: they share no address", m.id)
+		case !m.groupcast:
+			return 0, fmt.Errorf("node %d serves no Groupcast: its groups are on their own address, not on --address %s", m.id, arg)
+		default:
+			return 0, fmt.Errorf("node %d has Groupcast without the PerGroupAddr feature: it listens on the shared address only (--address iana)", m.id)
+		}
+	}
+	return policy, nil
+}
+
+// The values of --address.
+const (
+	addressAuto  = "auto"
+	addressGroup = "group"
+	addressIANA  = "iana"
+)
 
 // invoker is what a command is invoked through: a node.
 type invoker interface {
@@ -192,7 +247,7 @@ func cmdGroupCreate(e *env, args []string) error {
 		fs.StringVar(&nodesArg, "nodes", "", "the member nodes, comma-separated")
 		fs.StringVar(&epsArg, "endpoints", "", "the endpoints of each member, comma-separated")
 		fs.StringVar(&keySetArg, "keyset", "", "the key set id (default the group id)")
-		fs.StringVar(&addressArg, "address", "group", "the multicast address the members listen on: group (the group's own) or iana (FF05::FA, Groupcast members only)")
+		fs.StringVar(&addressArg, "address", addressAuto, "the multicast address the members listen on: group (the group's own), iana (FF05::FA, Groupcast members only) or auto (the group's own, or iana when a member has no other)")
 	})
 	if err != nil {
 		return err
@@ -212,9 +267,8 @@ func cmdGroupCreate(e *env, args []string) error {
 		}
 		g.KeySetID = ks
 	}
-	policy, ok := map[string]controller.GroupAddressPolicy{"group": controller.GroupAddressPerGroup, "iana": controller.GroupAddressIANA}[addressArg]
-	if !ok {
-		return fmt.Errorf("--address %q: want group or iana", addressArg)
+	if !slices.Contains([]string{addressAuto, addressGroup, addressIANA}, addressArg) {
+		return fmt.Errorf("--address %q: want auto, group or iana", addressArg)
 	}
 	key := make([]byte, 16)
 	if keyArg == "random" {
@@ -231,27 +285,33 @@ func cmdGroupCreate(e *env, args []string) error {
 	return withStack(e, func(s *stack) error {
 		ctx, cancel := e.timeoutCtx()
 		defer cancel()
+		members := make([]member, 0, len(g.Nodes))
 		for _, id := range g.Nodes {
-			n, _, err := s.node(strconv.FormatUint(id, 10))
-			if err != nil {
+			m := member{id: id}
+			var err error
+			if m.node, _, err = s.node(strconv.FormatUint(id, 10)); err != nil {
 				return err
 			}
+			if m.groupcast, m.perGroup, err = groupcastOf(ctx, m.node); err != nil {
+				return fmt.Errorf("node %d: %w", id, err)
+			}
+			members = append(members, m)
+		}
+		policy, err := groupAddress(addressArg, members)
+		if err != nil {
+			return err
+		}
+		for _, m := range members {
+			id, n := m.id, m.node
 			if err := invokeOK(ctx, n, keySetWrite(g.KeySetID, key)); err != nil {
 				return fmt.Errorf("node %d KeySetWrite: %w", id, err)
 			}
-			hasGroupcast, err := servesGroupcast(ctx, n)
-			if err != nil {
-				return fmt.Errorf("node %d ServerList: %w", id, err)
-			}
 			how := "Groupcast"
-			if hasGroupcast {
+			if m.groupcast {
 				if err := invokeOK(ctx, n, joinGroup(g.GroupID, g.KeySetID, g.Endpoints, true, policy)); err != nil {
 					return fmt.Errorf("node %d JoinGroup: %w", id, err)
 				}
 			} else {
-				if policy != controller.GroupAddressPerGroup {
-					return fmt.Errorf("node %d serves no Groupcast: its groups are on their own address, not on --address %s", id, addressArg)
-				}
 				how = "Groups"
 				if err := legacyJoin(ctx, n, g); err != nil {
 					return fmt.Errorf("node %d: %w", id, err)
@@ -270,7 +330,7 @@ func cmdGroupCreate(e *env, args []string) error {
 		if err := saveGroup(ctx, s, g); err != nil {
 			return err
 		}
-		e.printf("group %d created with key set %d\n", g.GroupID, g.KeySetID)
+		e.printf("group %d created with key set %d, address %s\n", g.GroupID, g.KeySetID, policy)
 		return nil
 	})
 }
@@ -318,6 +378,27 @@ func cmdGroupSend(e *env, args []string) error {
 		e.printf("sent to group %d from node %d\n", gid, s.ctl.Fabric().RootNodeID)
 		return nil
 	})
+}
+
+// groupcastOf reports whether n serves Groupcast, and with the PerGroupAddr
+// feature.
+func groupcastOf(ctx context.Context, n *client.Node) (served, perGroup bool, err error) {
+	if served, err = servesGroupcast(ctx, n); err != nil {
+		return false, false, fmt.Errorf("ServerList: %w", err)
+	}
+	if !served {
+		return false, false, nil
+	}
+	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: groupcastdef.ClusterID, Attribute: spec.AttrFeatureMap, HasEndpoint: true, HasCluster: true, HasAttribute: true}
+	rep, err := n.Read(ctx, client.ReadRequest{Attributes: []im.ConcreteAttributePath{path}, IncludeKnownVersions: true})
+	if err != nil {
+		return false, false, fmt.Errorf("the FeatureMap of Groupcast: %w", err)
+	}
+	v, ok := rep.Value(0, groupcastdef.ClusterID, spec.AttrFeatureMap)
+	if !ok {
+		return false, false, errors.New("the FeatureMap of Groupcast is not answered")
+	}
+	return true, v.El.Uint&uint64(groupcastdef.FeaturePerGroup) != 0, nil
 }
 
 // servesGroupcast reports whether the root's Descriptor ServerList names

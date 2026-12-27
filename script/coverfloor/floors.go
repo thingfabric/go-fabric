@@ -153,8 +153,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/contract", min: 97, why: "the host-facing vocabulary; see the note above this entry"},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/exchange",
-		min: 91,
-		why: "measures 91.9-92.1 from run to run, a timing-dependent tenth either side of 92, so the floor sits one point under the measurement",
+		min: 93,
+		why: "measures 94.0-94.1 from run to run, a timing-dependent tenth above 94, so the floor sits one point under the measurement",
 	},
 	{
 		pkg: "thingfabric.dev/go-fabric/client/interaction",
@@ -323,6 +323,8 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/valueenc", min: 96, why: "the two decoder-error returns of the one-element check are not reached by the tests"},
 	{pkg: "thingfabric.dev/go-fabric/internal/caseauth", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/keysetrule", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/attestseam", min: 0, unmeasurable: true, why: "function variables only: secure/attestation installs them, fabrictest calls them"},
 	{pkg: "thingfabric.dev/go-fabric/internal/aclsubject", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/logring", min: 99},
 	{pkg: "thingfabric.dev/go-fabric/mdns", min: 95},
