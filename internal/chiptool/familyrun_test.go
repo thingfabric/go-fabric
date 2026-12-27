@@ -1055,18 +1055,24 @@ func manualClass(id string) gapClass {
 	if g, ok := matterJSCasesNotRun[id]; ok {
 		return g.class
 	}
+	if g, ok := chipCasesNotRun[id]; ok {
+		return g.class
+	}
 	return classHarness
 }
 
 // manualReason is the status page's reason for a manual case: a
 // controller-role case's own (controllerRoleCases), that of a case matter.js
-// automates and the Go-TH leg does not run yet (matterJSCasesNotRun), the
-// generic one otherwise.
+// automates and the Go-TH leg does not run yet (matterJSCasesNotRun), that
+// of a case only chip has (chipCasesNotRun), the generic one otherwise.
 func manualReason(id string) string {
 	if g, ok := controllerRoleCases[id]; ok {
 		return g.reason
 	}
 	if g, ok := matterJSCasesNotRun[id]; ok {
+		return g.reason
+	}
+	if g, ok := chipCasesNotRun[id]; ok {
 		return g.reason
 	}
 	return "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"

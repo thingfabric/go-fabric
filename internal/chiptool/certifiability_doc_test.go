@@ -92,6 +92,7 @@ func TestCertifiabilityDocument(t *testing.T) {
 	ts := loadMatterJSCertCases(t)
 	ports := registeredGoCertPorts()
 	checkMatterJSCertCases(t, g, ts, ports)
+	checkChipCasesNotRun(t, g)
 	checkNotPortedYet(t, g, ts, ports, currentStatusTables(), filepath.Join("..", ".."))
 
 	var unclassified []string
@@ -325,6 +326,8 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 						why = "; " + gp.reason
 					} else if gp, ok := matterJSCasesNotRun[id]; ok {
 						class, why = gp.class, "; "+gp.reason
+					} else if gp, ok := chipCasesNotRun[id]; ok {
+						class, why = gp.class, "; "+gp.reason
 					}
 					counts[class]++
 					r.gaps = append(r.gaps, fmt.Sprintf("| %s | %s | not applicable: the case's PICS %s%s%s is false for the reference DUT%s |", id, class, "`", mdCell(expr), "`", mdCell(why)))
@@ -338,6 +341,8 @@ func renderCertifiability(g docGolden, ts matterJSCertCases) string {
 					// image calls it.
 					class := classHarness
 					if gp, ok := matterJSCasesNotRun[id]; ok {
+						class, why = gp.class, gp.reason
+					} else if gp, ok := chipCasesNotRun[id]; ok {
 						class, why = gp.class, gp.reason
 					}
 					counts[class]++

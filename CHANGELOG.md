@@ -33,6 +33,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- Reference daemon: `--th-observe` also writes the commands of ThreadBorderRouterManagement and ThreadNetworkDiagnostics (#882). A Thread dataset holds the network key, so treat the file as a secret, as before.
 - **Break:** `transport/udp`: `Config` has a slice, `Interfaces`, so two values no longer compare with `==` (#881). Compare the fields.
 - `groups`: the info lines `matter.groups.invoke` and `matter.groups.write` also state the port, the fabric id, the group session and the exchange (#877). They are written when the message is sealed and about to be sent, so a send that is refused before has none; it had one.
 - `cluster/core`: the attribute `message_id` of `matter.messages.take_down_refused`, the id of a message of the Messages cluster, is `cluster_message_id`; `message_id` is the message counter of a request in every line (#877).

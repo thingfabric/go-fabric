@@ -264,8 +264,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | CGENTC | 10 | 10 | 0 | 0 | 0 | 0 | 0 | 0 |
 | CNET | 27 | 4 | 0 | 0 | 0 | 20 | 3 | 0 |
 | CNETWIFI | 27 | 6 | 0 | 0 | 0 | 13 | 8 | 0 |
-| DA | 13 | 8 | 0 | 0 | 0 | 4 | 1 | 0 |
-| DD | 36 | 16 | 0 | 0 | 0 | 2 | 18 | 0 |
+| DA | 13 | 9 | 0 | 0 | 0 | 4 | 0 | 0 |
+| DD | 36 | 17 | 0 | 0 | 0 | 2 | 17 | 0 |
 | DESC | 3 | 2 | 0 | 0 | 0 | 0 | 1 | 0 |
 | DGGEN | 7 | 6 | 0 | 0 | 0 | 0 | 1 | 0 |
 | DT | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -275,7 +275,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | IDM | 34 | 28 | 0 | 0 | 0 | 0 | 6 | 0 |
 | OPCREDS | 9 | 7 | 0 | 0 | 0 | 1 | 1 | 0 |
 | RR | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| SC | 34 | 21 | 0 | 0 | 0 | 2 | 11 | 0 |
+| SC | 34 | 22 | 0 | 0 | 1 | 2 | 9 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
 | TIMESYNCFULL | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -402,7 +402,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **924** | **686** | **0** | **0** | **0** | **133** | **105** | **0** |
+| **all** | **924** | **689** | **0** | **0** | **1** | **133** | **101** | **0** |
 
 ### Cases not run
 
@@ -504,10 +504,9 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | CONTENTLAUNCHER/10.8 | (b) not supported | not applicable: the case's PICS `CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F05` is false for the reference DUT |
 | CONTENTLAUNCHER/10.9 | (b) not supported | not applicable: the case's PICS `CONTENTLAUNCHER.S & CONTENTLAUNCHER.S.F06 & CONTENTLAUNCHER.S.C01.Rsp` is false for the reference DUT |
 | DA/1.10 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
-| DA/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
+| DA/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; controller role: the commissioner has no ML-DSA attestation profile — it asks for a certificate with its type alone (`controller/commissioner/flow.go`) and ML-DSA chains are switched off (`internal/forward/forward.go`) |
 | DA/1.12 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & OPCREDS.S & OPCREDS.S.F00 & OPCREDS.S.C00.Rsp & OPCREDS.S.C01.Tx & OPCREDS.S.C02.Rsp & OPCREDS.S.C03.Tx` is false for the reference DUT |
-| DA/1.13 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT |
-| DA/1.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| DA/1.13 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER` is false for the reference DUT; controller role: the commissioner has no ML-DSA attestation profile — it asks for a certificate with its type alone (`controller/commissioner/flow.go`) and ML-DSA chains are switched off (`internal/forward/forward.go`) |
 | DD/1.10 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DD/1.11 | (b) not supported | not applicable: the case's PICS `MCORE.DD.CTRL_CONCATENATED_QR_CODE_1` is false for the reference DUT |
 | DD/1.5 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.NFC` is false for the reference DUT |
@@ -524,9 +523,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | DD/3.27 | (c) harness | TC_DD_3_27.py asks an operator to hold the DUT's NFC interface to an NFC reader (:111) and reads the tag through that reader (:118); the daemon has no NFC interface (MCORE.DD.NFC=0) and a harness runner no reader |
 | DD/3.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DD/3.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DD/3.6 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DD/3.7 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| DD/3.8 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| DD/3.6 | (c) harness | controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, and the Go controller of this leg has no BLE central: the case needs a leg of its own |
+| DD/3.8 | (c) harness | controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, and the Go controller of this leg has no BLE central: the case needs a leg of its own |
 | DD/3.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | DEM/2.11 | (b) not supported | not applicable: the case's PICS `DEM.S.F07` is false for the reference DUT |
 | DEM/2.9 | (b) not supported | not applicable: the case's PICS `DEM.S.F01 & DEM.S.F02` is false for the reference DUT |
@@ -605,9 +603,8 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | SC/2.1 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| SC/2.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/3.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| SC/4.4 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
+| SC/4.4 | (a) defect | controller role: after the TH changed its address, the DUT's first read goes to the old one and fails after 13 to 15 s; the second reaches the new one (F-2fc8945be-9 in `notes/parity/matter_behaviour_findings.md`). Step 4 asks for one read |
 | SC/4.6 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -785,6 +782,7 @@ case counts as passed in its family; one no family of the harness image lists is
 | CGENTC-GO/1.1 | 3 | 0 | Go controller as DUT, the terms-and-conditions acceptance of issue 449: the commissioner reads the daemon's --tc-required requirement and fails early without the acknowledgement (gocert_tc_test.go); in no family of the harness image |
 | DA/1.3 | 12 | 0 | Go controller as DUT, after matter.js `TC-DA-1.3.test.ts` |
 | DA/1.4 | 6 | 0 | Go controller as DUT, after matter.js `TC-DA-1.4.test.ts` |
+| DA/1.6 | 6 | 1 | Go controller as DUT, connectedhomeip `Test_TC_DA_1_6.yaml` |
 | DA/1.8 | 1 | 0 | Go controller as DUT, after matter.js `TC-DA-1.8.test.ts` |
 | DA/1.9 | 7 | 0 | Go controller as DUT, after matter.js `TC-DA-1.9.test.ts` |
 | DD/1.8 | 7 | 0 | Go controller as DUT, after matter.js `TC-DD-1.8.test.ts` |
@@ -798,10 +796,14 @@ case counts as passed in its family; one no family of the harness image lists is
 | DD/3.16 | 11 | 0 | Go controller as DUT, after matter.js `TC-DD-3.16.test.ts` |
 | DD/3.17 | 15 | 0 | Go controller as DUT, after matter.js `TC-DD-3.17.test.ts` |
 | DD/3.5 | 10 | 4 | Go controller as DUT, after matter.js `TC-DD-3.5.test.ts` |
+| DD/3.7 | 5 | 2 | Go controller as DUT, connectedhomeip `Test_TC_DD_3_7.yaml` |
+| DGTHREAD/3.4 | 3 | 0 | Go controller as DUT, after matter.js `TC-DGTHREAD-3.4.test.ts`; in no family of the harness image |
 | ICDB/1.3 | 5 | 0 | Go controller as DUT, after matter.js `TC-ICDB-1.3.test.ts`; in no family of the harness image |
 | ICDM/6.1 | 4 | 0 | Go controller as DUT, after matter.js `TC-ICDM-6.1.test.ts`; in no family of the harness image |
 | OPCREDS/3.3 | 19 | 0 | Go controller as DUT, after matter.js `TC-OPCREDS-3.3.test.ts` |
+| SC/2.4 | 5 | 0 | Go controller as DUT, connectedhomeip `Test_TC_SC_2_4.yaml` |
 | SC/3.5 | 17 | 0 | Go controller as DUT, after matter.js `TC-SC-3.5.test.ts` |
+| TBRM/3.1 | 5 | 0 | Go controller as DUT, after matter.js `TC-TBRM-3.1.test.ts`; in no family of the harness image |
 | WEBRTCR/2.1 | 5 | 0 | Go controller as DUT, after matter.js `TC-WEBRTCR-2.1.test.ts`; in no family of the harness image |
 | WEBRTCR/2.2 | 5 | 0 | Go controller as DUT, after matter.js `TC-WEBRTCR-2.2.test.ts`; in no family of the harness image |
 | WEBRTCR/2.3 | 2 | 0 | Go controller as DUT, after matter.js `TC-WEBRTCR-2.3.test.ts`; in no family of the harness image |
@@ -817,14 +819,13 @@ the harness image lists; those a family lists carry the same reason on their row
 
 | Case | Class | Reason |
 | --- | --- | --- |
-| TBRM/3.1 | (b) not supported | controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-141) |
 
 ### matter.js certification cases not run
 
 matter.js automates 121 certification cases at `2fc8945be5066dea9957abb4d86a361b947fb400` (`support/chip-testing/test/cert/TC-*.test.ts`,
 the snapshot's pin, listed in `internal/chiptool/testdata/matterjs-cert-cases.json`). The Go controller
-runs 117 of them, as TH or as DUT (above); 1 controller-role cases carry their reason under "Controller role",
-and 3 are not run yet: the module is unmeasured against them, and each names what a port needs. 1 of them
+runs 119 of them, as TH or as DUT (above); 0 controller-role cases carry their reason under "Controller role",
+and 2 are not run yet: the module is unmeasured against them, and each names what a port needs. 0 of them
 are not ported yet: the module could run them now, or has a port whose first run is pending. The others wait for what their row names. Those a family
 lists carry the same row under "Cases not run"; this table lists the others.
 
@@ -832,7 +833,6 @@ lists carry the same row under "Cases not run"; this table lists the others.
 | --- | --- | --- |
 | CHANNEL/5.8 | (b) not supported | matter.js automates it at the snapshot's pin (TC-CHANNEL-5.8.test.ts:24); the Go-TH leg does not run it, so the module is unmeasured here — needs Channel's ElectronicGuide and RecordProgram features (GetProgramGuide, RecordProgram, CancelRecordProgram): the module serves them to a host port that implements ChannelGuide and ChannelRecorder (`cluster/media/channel.go`: `ChannelGuide`, `ChannelRecorder`), the daemon's video player implements neither (its Channel declares ChannelList and LineupInfo only, `examples/reference-bridge/media.go` newPlayer; CHANNEL.S.F02=0, CHANNEL.S.F03=0) |
 | DGETH/3.2 | (b) not supported | matter.js automates it at the snapshot's pin (TC-DGETH-3.2.test.ts:19); the Go-TH leg does not run it, so the module is unmeasured here — needs ResetCounts, which the module's EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts (`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped |
-| DGTHREAD/3.4 | not ported yet | matter.js automates it at the snapshot's pin (TC-DGTHREAD-3.4.test.ts:27); the Go-TH leg does not run it, so the module is unmeasured here — portable now: needs ResetCounts and OverrunCount (the ErrorCounts feature, lines 22 and 38-89), which the daemon with `--otbr` serves; the leg starts it on a simulated border router for TC-CNET-4.21 |
 
 ### Cases the family run never reaches
 
