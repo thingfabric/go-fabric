@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13343,
+  "entry_points": 13349,
   "initializers": 462,
   "entry_packages": [
     ".",
@@ -378,9 +378,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31633,
-    "reachable": 24196,
-    "whitelisted": 7421,
+    "total_exported": 31639,
+    "reachable": 24198,
+    "whitelisted": 7425,
     "unreachable": 16
   },
   "by_package": [
@@ -12959,6 +12959,13 @@
     },
     {
       "package": "client/interaction",
+      "identifier": "TestDecodedReportIsOneTree",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/interaction/report_charge_internal_test.go",
+      "line": 163
+    },
+    {
+      "package": "client/interaction",
       "identifier": "TestEncodeFitting",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_internal_test.go",
@@ -13060,7 +13067,7 @@
       "identifier": "TestInvokeChargeCountsTheFields",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_charge_internal_test.go",
-      "line": 161
+      "line": 225
     },
     {
       "package": "client/interaction",
@@ -13102,14 +13109,14 @@
       "identifier": "TestReportChargeBoundsTheHeap",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_charge_internal_test.go",
-      "line": 98
+      "line": 99
     },
     {
       "package": "client/interaction",
       "identifier": "TestReportChargeOfScalarAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/interaction/report_charge_internal_test.go",
-      "line": 195
+      "line": 259
     },
     {
       "package": "client/interaction",
@@ -31750,7 +31757,7 @@
       "identifier": "TestManagerApplyUnderATokenOfAnEndedAttemptProceeds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 186
+      "line": 187
     },
     {
       "package": "controller/internal/updates",
@@ -31792,7 +31799,7 @@
       "identifier": "TestManagerChangeSavedByAnotherOperation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 296
+      "line": 321
     },
     {
       "package": "controller/internal/updates",
@@ -31820,7 +31827,7 @@
       "identifier": "TestManagerCloseEndsAttemptsEntryKeepsFollowing",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 93
+      "line": 94
     },
     {
       "package": "controller/internal/updates",
@@ -31855,7 +31862,7 @@
       "identifier": "TestManagerConsentReplacedKeepsTheOldOffersApplyRight",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 154
+      "line": 155
     },
     {
       "package": "controller/internal/updates",
@@ -31883,7 +31890,7 @@
       "identifier": "TestManagerDropFabricForgetsItsPeers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 368
+      "line": 468
     },
     {
       "package": "controller/internal/updates",
@@ -31897,7 +31904,7 @@
       "identifier": "TestManagerFailUpdateCancelsOnlyAnApplyingAttempt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 129
+      "line": 130
     },
     {
       "package": "controller/internal/updates",
@@ -31967,7 +31974,14 @@
       "identifier": "TestManagerKnownUpdatesWaitForAnotherOperationsConsents",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 337
+      "line": 437
+    },
+    {
+      "package": "controller/internal/updates",
+      "identifier": "TestManagerLastSavePanics",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attempt_rules_test.go",
+      "line": 413
     },
     {
       "package": "controller/internal/updates",
@@ -32016,7 +32030,7 @@
       "identifier": "TestManagerNodeDeletedEndsAttemptsWithoutReset",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 108
+      "line": 109
     },
     {
       "package": "controller/internal/updates",
@@ -32118,10 +32132,17 @@
     },
     {
       "package": "controller/internal/updates",
+      "identifier": "TestManagerSavePanics",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/updates/attempt_rules_test.go",
+      "line": 362
+    },
+    {
+      "package": "controller/internal/updates",
       "identifier": "TestManagerSavesConsentsBeforeKnownUpdates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 274
+      "line": 299
     },
     {
       "package": "controller/internal/updates",
@@ -32198,7 +32219,7 @@
       "identifier": "TestOTAAdmissionStandaloneAndManagerAgree",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/updates/attempt_rules_test.go",
-      "line": 40
+      "line": 41
     },
     {
       "package": "controller/internal/updates",
@@ -44662,6 +44683,13 @@
     },
     {
       "package": "node",
+      "identifier": "TestAPanickingHostCallbackKeepsNoTurn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/case_record_turns_internal_test.go",
+      "line": 173
+    },
+    {
+      "package": "node",
       "identifier": "TestAResumptionRecordWithinOneIdentityStays",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_resumption_after_update_internal_test.go",
@@ -45372,7 +45400,7 @@
       "identifier": "TestRecordTurnsUnderConcurrency",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/case_record_turns_internal_test.go",
-      "line": 173
+      "line": 202
     },
     {
       "package": "node",
