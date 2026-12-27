@@ -37,6 +37,7 @@ func TestZerosACameraReports(t *testing.T) {
 		"H.264":       {codec: csdef.VideoCodecH264, videoCodecLimits: videoCodecLimits{maxPixels: stated(921600), maxPixelsPerSecond: stated(27648000)}},
 	} {
 		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				m, _, _ := managerWith(toCameraState(reported, nil, features), nil)
 				_, videoErr := m.resolveVideoStream(t.Context(), videoRequest{t: tTarget, usage: liveView, limits: limits, allowEviction: true})

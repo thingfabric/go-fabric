@@ -123,7 +123,7 @@ flowchart TD
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
-  L7 -->|59| L3
+  L7 -->|60| L3
   L7 -->|13| L2
   L7 -->|6| L1
   L7 -->|14| L0
@@ -295,18 +295,18 @@ flowchart TD
 | `cluster/core` | Package core hosts the Matter cluster servers of the system and utility clusters: the ones a root node, a bridged endpoint or any device type mandates or offers whatever the device does, per Matter 1.6.1. |
 | `cluster/cover` | Package cover contains the Matter WindowCovering cluster server (0x0102) for the position-aware lift and tilt feature profiles. |
 | `cluster/custom` | Package custom lists the cluster definitions generated from matterjs-server's packages/custom-clusters, one package each below this one: clusters outside the Matter model, most of them a vendor's. |
-| `cluster/custom/aqaraambientsensingconfiguration` | Package aqaraambientsensingconfiguration is the generated definition of the custom cluster AqaraAmbientSensingConfigurationCluster (0x115FFC0A, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:376-691 at 9df552b). |
-| `cluster/custom/aqaraambientsensingunion` | Package aqaraambientsensingunion is the generated definition of the custom cluster AqaraAmbientSensingUnionCluster (0x115FFC0B, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:703-740 at 9df552b). |
-| `cluster/custom/aqaralighting` | Package aqaralighting is the generated definition of the custom cluster AqaraLightingCluster (0x115FFC0F, revision 10), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:1200-1419 at 9df552b). |
-| `cluster/custom/aqaraoccupantlocation` | Package aqaraoccupantlocation is the generated definition of the custom cluster AqaraOccupantLocationCluster (0x115FFC0C, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:752-806 at 9df552b). |
+| `cluster/custom/aqaraambientsensingconfiguration` | Package aqaraambientsensingconfiguration is the generated definition of the custom cluster AqaraAmbientSensingConfigurationCluster (0x115FFC0A, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:369-691 at 9df552b). |
+| `cluster/custom/aqaraambientsensingunion` | Package aqaraambientsensingunion is the generated definition of the custom cluster AqaraAmbientSensingUnionCluster (0x115FFC0B, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:698-740 at 9df552b). |
+| `cluster/custom/aqaralighting` | Package aqaralighting is the generated definition of the custom cluster AqaraLightingCluster (0x115FFC0F, revision 10), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:1186-1419 at 9df552b). |
+| `cluster/custom/aqaraoccupantlocation` | Package aqaraoccupantlocation is the generated definition of the custom cluster AqaraOccupantLocationCluster (0x115FFC0C, revision 2), from matterjs-server (packages/custom-clusters/src/clusters/aqara.ts:747-806 at 9df552b). |
 | `cluster/custom/draftelectricalmeasurement` | Package draftelectricalmeasurement is the generated definition of the custom cluster DraftElectricalMeasurementCluster (0x00000B04, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/draft-electrical-measurement.ts:9-37 at 9df552b). |
 | `cluster/custom/eve` | Package eve is the generated definition of the custom cluster EveCluster (0x130AFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/eve.ts:10-73 at 9df552b). |
 | `cluster/custom/heiman` | Package heiman is the generated definition of the custom cluster HeimanCluster (0x120BFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:62-99 at 9df552b). |
-| `cluster/custom/heimansmokeco` | Package heimansmokeco is the generated definition of the custom cluster HeimanSmokeCoCluster (0x120BFE91, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:199-209 at 9df552b). |
-| `cluster/custom/heimansound` | Package heimansound is the generated definition of the custom cluster HeimanSoundCluster (0x120BFE93, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:269-294 at 9df552b). |
-| `cluster/custom/heimansystemsettings` | Package heimansystemsettings is the generated definition of the custom cluster HeimanSystemSettingsCluster (0x120BFEFF, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:321-337 at 9df552b). |
-| `cluster/custom/heimantemperaturehumidity` | Package heimantemperaturehumidity is the generated definition of the custom cluster HeimanTemperatureHumidityCluster (0x120BFE90, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:106-183 at 9df552b). |
-| `cluster/custom/heimanvisualindicator` | Package heimanvisualindicator is the generated definition of the custom cluster HeimanVisualIndicatorCluster (0x120BFE92, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:213-222 at 9df552b). |
+| `cluster/custom/heimansmokeco` | Package heimansmokeco is the generated definition of the custom cluster HeimanSmokeCoCluster (0x120BFE91, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:194-209 at 9df552b). |
+| `cluster/custom/heimansound` | Package heimansound is the generated definition of the custom cluster HeimanSoundCluster (0x120BFE93, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:268-294 at 9df552b). |
+| `cluster/custom/heimansystemsettings` | Package heimansystemsettings is the generated definition of the custom cluster HeimanSystemSettingsCluster (0x120BFEFF, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:320-337 at 9df552b). |
+| `cluster/custom/heimantemperaturehumidity` | Package heimantemperaturehumidity is the generated definition of the custom cluster HeimanTemperatureHumidityCluster (0x120BFE90, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:105-183 at 9df552b). |
+| `cluster/custom/heimanvisualindicator` | Package heimanvisualindicator is the generated definition of the custom cluster HeimanVisualIndicatorCluster (0x120BFE92, revision 1), from matterjs-server (packages/custom-clusters/src/clusters/heiman.ts:212-222 at 9df552b). |
 | `cluster/custom/ikeavalvecalibration` | Package ikeavalvecalibration is the generated definition of the custom cluster IkeaValveCalibrationCluster (0x117CFC01, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/ikea.ts:24-36 at 9df552b). |
 | `cluster/custom/inovelli` | Package inovelli is the generated definition of the custom cluster InovelliCluster (0x122FFC31, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/inovelli.ts:9-19 at 9df552b). |
 | `cluster/custom/neo` | Package neo is the generated definition of the custom cluster NeoCluster (0x125DFC11, without a stated revision), from matterjs-server (packages/custom-clusters/src/clusters/neo.ts:9-22 at 9df552b). |
