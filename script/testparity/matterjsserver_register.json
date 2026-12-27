@@ -2,26 +2,169 @@
   "entries": [
     {
       "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
-      "status": "planned",
-      "reason": "The Aqara clusters (0x115FFC0A, 0x115FFC0B, 0x115FFC0C, 0x115FFC0F): no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestAqaraClustersParityMatterjsServer",
+        "cluster/custom:TestAqaraLightingParityMatterjsServer"
+      ],
+      "reason": "All cases against the generated definitions of the four Aqara clusters.",
       "snapshotSha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d"
     },
     {
       "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
-      "status": "planned",
-      "reason": "Vendor attributes added to the Window Covering and Thermostat clusters: no subject exists in the module yet; the port comes with the cluster extensions (issue 863), whose refusals are to be classified then.",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestClusterExtensionParityMatterjsServer",
+        "cluster/spec/specjson:TestExtensionElementsAreTyped",
+        "cluster/spec/specjson:TestRegisterExtensionRefuses",
+        "cluster/spec/specjson:TestExtensionAccepts"
+      ],
+      "left": [
+        {
+          "it": "rejects an unknown cluster",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: an extension stands beside the cluster's definition, which need not be linked in when it is registered"
+        },
+        {
+          "it": "offers the requests, and not the response, as invokable commands",
+          "class": "js-runtime-only",
+          "reason": "ClusterType.commands builds the invokable methods of a TypeScript client type"
+        },
+        {
+          "it": "rejects a cluster that is already in use",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: the definition is never changed, so it does not matter whether it is in use"
+        },
+        {
+          "it": "rejects an attribute name that only differs in case",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing"
+        },
+        {
+          "it": "rejects a command name that only differs in case",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing"
+        },
+        {
+          "it": "rejects commands with the same name within one extension",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing"
+        },
+        {
+          "it": "rejects a request whose response does not exist",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: the lookup of the command reports the missing response (specjson.KindResponse), the registration does not"
+        },
+        {
+          "it": "rejects a request whose response names a request",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: the lookup of the command reports the missing response (specjson.KindResponse), the registration does not"
+        },
+        {
+          "it": "adds nothing when the response of a request does not exist",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: the lookup of the command reports the missing response (specjson.KindResponse), the registration does not"
+        },
+        {
+          "it": "adds the datatypes of an extension",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "accepts the highest command field ID",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a command field ID in the global range",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a datatype name that the cluster already has",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects datatypes with the same name within one extension",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "adds no attribute or datatype at all when a datatype is invalid",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects an attribute that defines a struct inline",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects an attribute that is an inline struct without fields",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a command field that defines a struct inline",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects an attribute type that is not a known datatype, and adds nothing",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a datatype field type that is not a known datatype",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a struct field without ID or with an ID in the global range",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a global field ID in a datatype derived from another struct",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a datatype without type",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects a datatype name of the global model",
+          "class": "js-runtime-only",
+          "reason": "a check of the source's registration function on a model a host builds by hand; here an extension is generated from the resolved model, and what the function refuses cannot come out of the generator"
+        },
+        {
+          "it": "rejects attributes that conflict within one extension",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing; two of one id are refused (specjson:TestRegisterExtensionRefuses)"
+        }
+      ],
+      "reason": "The two extensions as generated, the lookup of an added attribute, request and response, and the refused ids; the source's checks of a hand-built model are left.",
       "snapshotSha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e"
     },
     {
       "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
-      "status": "planned",
-      "reason": "The six Heiman clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestHeimanClustersParityMatterjsServer"
+      ],
+      "reason": "All cases against the generated definitions of the six Heiman clusters. Where the source refuses to encode an attribute value, the test reads the constraint, and a request is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
       "snapshotSha": "d7b993b539b0664b915d7473cc08d15ab45e38fe"
     },
     {
       "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
-      "status": "planned",
-      "reason": "The IKEA valve calibration cluster (0x117CFC01): no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestIkeaValveCalibrationParityMatterjsServer"
+      ],
+      "reason": "The one case against the generated definition.",
       "snapshotSha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0"
     },
     {
@@ -35,14 +178,20 @@
     },
     {
       "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
-      "status": "planned",
-      "reason": "The five Yeelight clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestYeelightClustersParityMatterjsServer"
+      ],
+      "reason": "All cases against the generated definitions of the five Yeelight clusters; a request out of its constraints is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
       "snapshotSha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b"
     },
     {
       "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
-      "status": "planned",
-      "reason": "The two Zimi clusters: no subject exists in the module yet; the port comes with the vendor cluster definitions (issue 863).",
+      "status": "ported",
+      "go": [
+        "cluster/custom:TestZimiClustersParityMatterjsServer"
+      ],
+      "reason": "All cases against the generated definitions; the ranges are read as the attributes' constraints.",
       "snapshotSha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a"
     },
     {

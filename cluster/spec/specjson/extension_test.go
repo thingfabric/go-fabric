@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/datatype"
@@ -80,6 +81,30 @@ func TestExtensionElementsAreTyped(t *testing.T) {
 	}
 	if _, err := specjson.AttributeField(onoffdef.ClusterID, addedAttr+1); !errors.Is(err, specjson.ErrUnknown) {
 		t.Errorf("an attribute no extension has: %v", err)
+	}
+}
+
+// TestExtensionAccepts: the bounds of the manufacturer-specific range, and a
+// request answered with a response the cluster has already.
+func TestExtensionAccepts(t *testing.T) {
+	spec.RegisterExtension(&spec.Extension{
+		Cluster: groupsdef.ClusterID, Name: groupsdef.Name,
+		Attributes: []spec.Attribute{{ID: 0x0001_0000, Name: "Lowest"}, {ID: 0xFFF4_4FFF, Name: "Highest"}},
+		Commands: []spec.Command{
+			{ID: 0x0001_0000, Name: "Lowest", Direction: spec.Request, Response: "AddGroupResponse"},
+			{ID: 0xFFF4_00FF, Name: "Highest", Direction: spec.Request, Response: "status"},
+		},
+	})
+	want, err := specjson.ResponseField(groupsdef.ClusterID, groupsdef.CmdAddGroupResponse)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, resp, err := specjson.CommandFields(groupsdef.ClusterID, 0x0001_0000)
+	if err != nil || resp == nil || resp.Name != want.Name || len(resp.Type.Struct.Fields) != len(want.Type.Struct.Fields) {
+		t.Errorf("the cluster's response: %+v, %v", resp, err)
+	}
+	if req, resp, err := specjson.CommandFields(groupsdef.ClusterID, 0xFFF4_00FF); err != nil || req == nil || resp != nil {
+		t.Errorf("a request answered with a status: %+v, %+v, %v", req, resp, err)
 	}
 }
 
