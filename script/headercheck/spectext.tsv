@@ -5475,7 +5475,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	870ae0e2ab8d	0
+notes/parity/matter_behaviour_findings.md	af26d601a79c	0
 notes/parity/matter_behaviour_findings_closed.md	caf3997a3c47	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
 notes/parity/matterjsserver_tests.md	931c6f091b33	0
@@ -5761,7 +5761,7 @@ script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
 script/headercheck/sources.go	df73e3f040d7	0
-script/headercheck/specread.tsv	7edb7f566caf	0
+script/headercheck/specread.tsv	e044a2774c9b	0
 script/headercheck/specsense.go	9a92a199c3be	0
 script/headercheck/specsense_test.go	2fcb08818ee1	0
 script/headercheck/spectext.go	0b65f333d145	0
