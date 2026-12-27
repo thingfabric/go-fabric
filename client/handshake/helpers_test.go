@@ -60,6 +60,21 @@ type recorder struct {
 	sent   [][]byte
 	onSend func(datagram []byte)
 	refuse func(datagram []byte) error
+	// beforeHandle, when set, runs before a received datagram is handled.
+	beforeHandle func(datagram []byte)
+}
+
+// handleHook is the hook set with [recorder.setBeforeHandle].
+func (r *recorder) handleHook() func([]byte) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.beforeHandle
+}
+
+func (r *recorder) setBeforeHandle(f func([]byte)) {
+	r.mu.Lock()
+	r.beforeHandle = f
+	r.mu.Unlock()
 }
 
 func (r *recorder) Send(dst *net.UDPAddr, payload []byte) error {
@@ -150,7 +165,8 @@ func newManager(t *testing.T) (*exchange.Manager, *recorder) {
 	return newManagerWith(t, exchange.Config{})
 }
 
-// newManagerWith is newManager with the manager's configuration cfg.
+// newManagerWith is newManager with the manager's configuration cfg. The socket
+// is served in order per session, as a controller serves its own.
 func newManagerWith(t *testing.T, cfg exchange.Config) (*exchange.Manager, *recorder) {
 	t.Helper()
 	l, err := udp.New(udp.Config{LocalAddr: "127.0.0.1:0", PreferIPv4: true})
@@ -166,7 +182,12 @@ func newManagerWith(t *testing.T, cfg exchange.Config) (*exchange.Manager, *reco
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) {
+			if hook := rec.handleHook(); hook != nil {
+				hook(buf)
+			}
+			m.HandleMessage(buf, route.FromUDPAddr(src))
+		})
 	}()
 	t.Cleanup(func() {
 		_ = m.Close(context.Background())

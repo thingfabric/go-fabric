@@ -817,7 +817,7 @@ client/exchange/helpers_test.go	dc0570c24df9	0
 client/exchange/hooks_test.go	e7aa1e5a5b97	0
 client/exchange/inbound_release_test.go	748ec5a72cb2	0
 client/exchange/intervals_parity_matterjs_test.go	241bf40c481f	0
-client/exchange/manager.go	c8387ed9fb34	0
+client/exchange/manager.go	b993215049e0	0
 client/exchange/margins.go	e525130820ce	0
 client/exchange/margins_parity_matterjs_test.go	12389d1d6caa	0
 client/exchange/messagechannel_parity_matterjs_test.go	6e7792280b2b	0
@@ -857,7 +857,7 @@ client/handshake/destination_bench_test.go	4c1eb52539c6	0
 client/handshake/doc.go	c0cc336ff98c	0
 client/handshake/export_test.go	8590c982a916	0
 client/handshake/header_bytes_ext_test.go	4e8b40e3aa12	0
-client/handshake/helpers_test.go	b33588ffd76d	0
+client/handshake/helpers_test.go	60aff9fc0cdd	0
 client/handshake/messenger.go	1e7c530f0666	0
 client/handshake/parity_matterjs_test.go	933b0d1a612d	0
 client/handshake/pase.go	d337462b8bdd	0
@@ -875,10 +875,10 @@ client/handshake/seam.go	0b8d0d8c995e	0
 client/handshake/server.go	3cef7364aa4e	0
 client/handshake/server_establishing_test.go	d8ceec2ad90e	0
 client/handshake/server_peer_timing_test.go	fda6c5d00039	0
-client/handshake/server_replay_test.go	1c4f8d2d41cb	0
+client/handshake/server_replay_test.go	fc37412a0091	0
 client/handshake/server_resume_claim_test.go	8d83e7c4885d	0
 client/handshake/server_sigma1_memory_test.go	c235e8dc8670	0
-client/handshake/server_test.go	285d8d88599c	0
+client/handshake/server_test.go	531246630600	0
 client/handshake/store_resumption.go	3ec0fa24281f	0
 client/handshake/store_resumption_test.go	521b22193ed7	0
 client/handshake/tracing_test.go	79c1ed2f6985	0

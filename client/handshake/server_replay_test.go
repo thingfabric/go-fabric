@@ -5,9 +5,7 @@ package handshake_test
 
 import (
 	"context"
-	"errors"
 	"net"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -184,23 +182,27 @@ func TestCASEServerCompletesAHandshakeWhileASigma1IsRepeated(t *testing.T) {
 // the socket refused left nothing on the wire, so the node's retransmission
 // of that Sigma1 — which arrives on a new unsecured session once the
 // responder closed the one the handshake ran on — starts the handshake
-// again, and the node's CASE completes.
+// again, and the node's CASE completes. The socket refuses the standalone
+// acknowledgements too: one of them ends the node's retransmission, and a
+// responder that takes long over its Sigma2 sends one first.
 func TestCASEServerAnswersASigma1WhoseAnswerNeverLeft(t *testing.T) {
 	t.Parallel()
-	r := newResponderRig(t)
-	var refused atomic.Bool
-	r.serverRec.setRefuse(func(d []byte) error {
-		if op, _, ok := unsecuredMessage(d); ok && op == mrp.SCOpcodeSigma2 && refused.CompareAndSwap(false, true) {
-			return errors.New("send refused by the socket")
-		}
-		return nil
-	})
-	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
-	defer cancel()
-	if _, _, err := r.open(ctx, r.nodeFabric); err != nil {
-		t.Fatalf("the node's CASE after the controller's first Sigma2 was refused by its socket: %v", err)
-	}
-	if !refused.Load() {
-		t.Fatal("no Sigma2 was refused: the test did not run the path it names")
+	for name, slow := range map[string]bool{"Sigma2 at once": false, "Sigma2 after the acknowledgement was due": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newResponderRig(t)
+			refused, ackDue := refuseFirst(r.serverRec, mrp.SCOpcodeSigma2)
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			if slow {
+				r.resolveAfter(ctx, ackDue)
+			}
+			if _, _, err := r.open(ctx, r.nodeFabric); err != nil {
+				t.Fatalf("the node's CASE after the controller's first Sigma2 was refused by its socket: %v; the controller sent %v, the node %v", err, r.serverRec.opcodesSent(), r.nodeRec.opcodesSent())
+			}
+			if !refused.Load() {
+				t.Fatal("no Sigma2 was refused: the test did not run the path it names")
+			}
+		})
 	}
 }

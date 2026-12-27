@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -64,7 +65,7 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	served := make(chan struct{})
 	go func() {
 		defer close(served)
-		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { mgr.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	names := discovery.NewNames(&silentMDNS{out: make(chan mdns.QueryResponse)}, log)
 	authority, err := ca.New(context.Background(), ca.Config{Store: &ca.MemoryStore{}})

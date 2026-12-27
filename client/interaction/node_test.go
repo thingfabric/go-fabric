@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -63,7 +64,7 @@ func paseTo(t *testing.T, addr *net.UDPAddr) (*exchange.Manager, *exchange.Sessi
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = l.Serve(ctx, func(buf []byte, src *net.UDPAddr) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
+		_ = l.ServeOrdered(ctx, message.SessionOrderKey, func(buf []byte, src *net.UDPAddr, _ func()) { m.HandleMessage(buf, route.FromUDPAddr(src)) })
 	}()
 	t.Cleanup(func() {
 		_ = m.Close(context.Background())
