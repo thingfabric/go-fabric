@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13361,
-  "initializers": 462,
+  "entry_points": 13367,
+  "initializers": 463,
   "entry_packages": [
     ".",
     "bdx",
@@ -282,6 +282,7 @@
     "internal/idvalue",
     "internal/inflight",
     "internal/interactionseam",
+    "internal/keysetrule",
     "internal/memnet",
     "internal/metriclabel",
     "internal/moved",
@@ -378,9 +379,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31651,
-    "reachable": 24198,
-    "whitelisted": 7437,
+    "total_exported": 31682,
+    "reachable": 24225,
+    "whitelisted": 7441,
     "unreachable": 16
   },
   "by_package": [
@@ -24736,7 +24737,7 @@
       "identifier": "GroupRequestOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/groups.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "controller",
@@ -33049,6 +33050,27 @@
     },
     {
       "package": "datatype",
+      "identifier": "TestNodeIDClass",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 154
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestNodeIDClassNames",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 140
+    },
+    {
+      "package": "datatype",
+      "identifier": "TestNodeIDGroupID",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "datatype/datatype_parity_matterjs_test.go",
+      "line": 119
+    },
+    {
+      "package": "datatype",
       "identifier": "TestOnePrivilegeAndAuthModeType",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "datatype/access_test.go",
@@ -38036,7 +38058,7 @@
       "identifier": "TestAddGroupOKJudgesByTag",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/group_test.go",
-      "line": 42
+      "line": 43
     },
     {
       "package": "examples/reference-controller/cli",
@@ -38051,6 +38073,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/globals_test.go",
       "line": 15
+    },
+    {
+      "package": "examples/reference-controller/cli",
+      "identifier": "TestGroupAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "examples/reference-controller/cli/group_test.go",
+      "line": 67
     },
     {
       "package": "examples/reference-controller/cli",
@@ -38113,7 +38142,7 @@
       "identifier": "TestReferenceController",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/main_test.go",
-      "line": 338
+      "line": 376
     },
     {
       "package": "examples/reference-controller/cli",
@@ -38127,7 +38156,7 @@
       "identifier": "TestReferenceControllerOTA",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "examples/reference-controller/cli/main_test.go",
-      "line": 546
+      "line": 590
     },
     {
       "package": "examples/reference-controller/cli",
