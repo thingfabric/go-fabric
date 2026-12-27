@@ -26,6 +26,10 @@ import (
 // the dispatcher's, not the definition's.
 const globalAttributeFloor = 0xFFF0
 
+// isGlobalAttribute reports whether id is one of the globals. An id above
+// 0xFFFF has a vendor's prefix and is the vendor's attribute.
+func isGlobalAttribute(id uint32) bool { return id >= globalAttributeFloor && id <= 0xFFFF }
+
 // header opens every generated file. Its first lines are the module's
 // file header (license_header_test.go checks every .go file); the
 // "Code generated … DO NOT EDIT." line is the form Go tooling recognises.
@@ -54,6 +58,11 @@ type output struct {
 	// DefinitionOnly is set for a cluster of the definitionOnly list:
 	// Server then holds state_gen.go — the typed state, no server.
 	DefinitionOnly bool
+	// Custom is set for a cluster of parity/custom.json: Server is empty.
+	Custom bool
+	// Index is custom_gen.go of the index package of the custom clusters, the
+	// one file of that output (customIndex).
+	Index []byte
 }
 
 // serverFile is the name of the file o.Server is written to: server_gen.go,
@@ -68,6 +77,12 @@ func (o *output) serverFile() string {
 
 // files are o's files by name, as they are written below its package.
 func (o *output) files() map[string][]byte {
+	if o.Index != nil {
+		return map[string][]byte{"custom_gen.go": o.Index}
+	}
+	if o.Custom {
+		return map[string][]byte{"definition_gen.go": o.Source, "definition_gen_test.go": o.Test}
+	}
 	return map[string][]byte{"definition_gen.go": o.Source, o.serverFile(): o.Server, "definition_gen_test.go": o.Test}
 }
 
@@ -197,6 +212,10 @@ type generator struct {
 	base *cluster
 }
 
+// custom reports whether the cluster is one of parity/custom.json: a
+// definition a host registers, with no server and no typed state.
+func (g *generator) custom() bool { return g.c.Source != nil }
+
 // generate produces the package of cluster name.
 func generate(snap *snapshot, name string) (out *output, err error) {
 	defer func() {
@@ -217,6 +236,9 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
 		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
 	}
+	if g.custom() {
+		g.pkg = customPackageName(c.Name)
+	}
 	if c.Base != "" && slices.Contains(committed, c.Base) {
 		g.base = snap.cluster(c.Base)
 	}
@@ -236,15 +258,17 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c.Name, err)
 	}
-	srv, err := g.server()
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", c.Name, err)
+	var srv []byte
+	if !g.custom() {
+		if srv, err = g.server(); err != nil {
+			return nil, fmt.Errorf("%s: %w", c.Name, err)
+		}
 	}
 	test, err := g.test()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", c.Name, err)
 	}
-	return &output{Package: g.pkg, Source: src, Server: srv, Test: test, DefinitionOnly: g.definitionOnly}, nil
+	return &output{Package: g.pkg, Source: src, Server: srv, Test: test, DefinitionOnly: g.definitionOnly, Custom: g.custom()}, nil
 }
 
 func (g *generator) claim(id, what string) error {
@@ -528,7 +552,7 @@ func (g *generator) collect() error {
 func (g *generator) attributes() []*element {
 	var out []*element
 	for _, a := range g.c.Attributes {
-		if a.ID < globalAttributeFloor {
+		if !isGlobalAttribute(a.ID) {
 			out = append(out, a)
 		}
 	}
@@ -789,45 +813,24 @@ func (w *writer) p(line string, args ...any) {
 func (g *generator) source() ([]byte, error) {
 	w := &writer{}
 	c := g.c
-	w.WriteString(header)
-	derived := ""
-	if c.Base != "" {
-		derived = ", derived from " + c.Base
+	if g.custom() {
+		g.customHead(w)
+	} else {
+		g.head(w)
 	}
-	w.p("// Package %s is the generated definition of the Matter %s cluster", g.pkg, c.Name)
-	w.p("// (0x%04X, revision %d%s), from the matter.js model at %s (Matter %s).", c.ID, c.Revision, derived, short(g.snap.Matter.SourceCommit), g.snap.Matter.Revision)
-	w.p("//")
-	w.p("// It declares the cluster's ids, typed enums, bitmaps and structs with their")
-	w.p("// TLV codecs, the command and event payloads, and [Definition], the metadata")
-	w.p("// the cluster/spec runtime derives lists, privileges and write checks from.")
-	w.p("// Importing the package registers the definition with spec.Register, so the")
-	w.p("// bridge decodes the cluster's request payloads.")
 	w.p("package %s", g.pkg)
 	w.p("")
-	switch {
-	case g.quieter():
-		w.p("import (")
-		w.p("\t\"time\"")
-		w.p("")
-		w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
-		if g.encodes() {
-			w.p("\t\"thingfabric.dev/go-fabric/tlv\"")
-		}
-		w.p(")")
-	case g.encodes():
-		w.p("import (")
-		w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
-		w.p("\t\"thingfabric.dev/go-fabric/tlv\"")
-		w.p(")")
-	default:
-		w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
-	}
+	g.sourceImports(w)
 	w.p("")
 	w.p("// Cluster identity.")
 	w.p("const (")
 	w.p("\tClusterID datatype.ClusterID = 0x%04X", c.ID)
 	w.p("\tName = %q", c.Name)
-	w.p("\tRevision uint16 = %d", c.Revision)
+	if c.Revision == 0 && g.custom() {
+		w.p("\tRevision uint16 = 0 // the source states none")
+	} else {
+		w.p("\tRevision uint16 = %d", c.Revision)
+	}
 	w.p(")")
 	w.p("")
 
@@ -840,7 +843,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "attribute "+a.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s datatype.AttributeID = 0x%04X // %s", id, a.ID, describe(&a.Effective.value))
+			w.p("\t%s datatype.AttributeID = 0x%04X // %s", id, a.ID, describe(&a.Effective.value, g.confNote(a.Effective.Conformance)))
 		}
 		w.p(")")
 		w.p("")
@@ -863,7 +866,7 @@ func (g *generator) source() ([]byte, error) {
 				// schema.IsTimedInvoke says the same.
 				note += ", timed"
 			}
-			w.p("\t%s datatype.CommandID = 0x%02X // %s, %s", id, cmd.ID, note, confText(e.Conformance))
+			w.p("\t%s datatype.CommandID = 0x%02X%s", id, cmd.ID, comment(note, g.confNote(e.Conformance)))
 		}
 		w.p(")")
 		w.p("")
@@ -876,7 +879,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "event "+ev.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s datatype.EventID = 0x%02X // %s, %s", id, ev.ID, ev.Effective.Priority, confText(ev.Effective.Conformance))
+			w.p("\t%s datatype.EventID = 0x%02X%s", id, ev.ID, comment(ev.Effective.Priority, g.confNote(ev.Effective.Conformance)))
 		}
 		w.p(")")
 		w.p("")
@@ -937,13 +940,56 @@ func (g *generator) source() ([]byte, error) {
 	}
 
 	g.writeDefinition(w)
-	w.p("func init() { spec.Register(Definition) }")
+	if !g.custom() {
+		w.p("func init() { spec.Register(Definition) }")
+	}
 
 	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
 		return nil, fmt.Errorf("gofmt: %w\n%s", err, w.String())
 	}
 	return out, nil
+}
+
+// head is the file header and the package comment of a cluster of the matter.js
+// model.
+func (g *generator) head(w *writer) {
+	c := g.c
+	w.WriteString(header)
+	derived := ""
+	if c.Base != "" {
+		derived = ", derived from " + c.Base
+	}
+	w.p("// Package %s is the generated definition of the Matter %s cluster", g.pkg, c.Name)
+	w.p("// (0x%04X, revision %d%s), from the matter.js model at %s (Matter %s).", c.ID, c.Revision, derived, short(g.snap.Matter.SourceCommit), g.snap.Matter.Revision)
+	w.p("//")
+	w.p("// It declares the cluster's ids, typed enums, bitmaps and structs with their")
+	w.p("// TLV codecs, the command and event payloads, and [Definition], the metadata")
+	w.p("// the cluster/spec runtime derives lists, privileges and write checks from.")
+	w.p("// Importing the package registers the definition with spec.Register, so the")
+	w.p("// bridge decodes the cluster's request payloads.")
+}
+
+// sourceImports are the imports definition_gen.go needs beside [autoImports].
+func (g *generator) sourceImports(w *writer) {
+	switch {
+	case g.quieter():
+		w.p("import (")
+		w.p("\t\"time\"")
+		w.p("")
+		w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
+		if g.encodes() {
+			w.p("\t\"thingfabric.dev/go-fabric/tlv\"")
+		}
+		w.p(")")
+	case g.encodes():
+		w.p("import (")
+		w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
+		w.p("\t\"thingfabric.dev/go-fabric/tlv\"")
+		w.p(")")
+	default:
+		w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
+	}
 }
 
 // encodes reports whether the package declares any struct or payload,
@@ -1000,16 +1046,29 @@ func confText(c *conformance) string {
 }
 
 // describe is the comment of an attribute id: its type, conformance,
-// access and quality.
-func describe(v *value) string {
-	parts := []string{typeText(v), confText(v.Conformance)}
+// access and quality; conf is the text of its conformance.
+func describe(v *value, conf string) string {
+	parts := []string{typeText(v), conf}
 	if a := accessText(v.Access); a != "" {
 		parts = append(parts, a)
 	}
 	if q := qualityText(v.Quality); q != "" {
 		parts = append(parts, q)
 	}
-	return strings.Join(parts, ", ")
+	return joined(parts...)
+}
+
+// joined are the parts that say something, separated by commas.
+func joined(parts ...string) string {
+	return strings.Join(slices.DeleteFunc(parts, func(p string) bool { return p == "" }), ", ")
+}
+
+// comment is the trailing comment of the parts, "" when none says anything.
+func comment(parts ...string) string {
+	if text := joined(parts...); text != "" {
+		return " // " + text
+	}
+	return ""
 }
 
 func typeText(v *value) string {
@@ -1242,7 +1301,7 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 			if !f.mandatory {
 				t = "*" + t
 			}
-			w.p("\t%s %s // %d: %s", f.goName, t, f.id, fieldNote(f))
+			w.p("\t%s %s // %d: %s", f.goName, t, f.id, fieldNote(f, g.confNote(f.v.Conformance)))
 		}
 		w.p("}")
 	}
@@ -1344,15 +1403,17 @@ func (p *payload) setByServer(f *fieldInfo) bool {
 	return p.event == nil && p.command == nil && f.id == fabricIndexField && f.mandatory
 }
 
-func fieldNote(f *fieldInfo) string {
-	parts := []string{typeText(f.v), confText(f.v.Conformance)}
+// fieldNote is the comment of a struct's field; conf is the text of its
+// conformance.
+func fieldNote(f *fieldInfo, conf string) string {
+	parts := []string{typeText(f.v), conf}
 	if f.v.Constraint != nil && f.v.Constraint.Text != "" {
 		parts = append(parts, f.v.Constraint.Text)
 	}
 	if q := qualityText(f.v.Quality); q != "" {
 		parts = append(parts, q)
 	}
-	return strings.Join(parts, ", ")
+	return joined(parts...)
 }
 
 // putExpr is the spec.Put expression of a field's value (nullable wrapping
@@ -1595,7 +1656,7 @@ func (g *generator) writeDefinition(w *writer) {
 			e := ev.Effective
 			p := g.payloads[len(c.Commands)+i]
 			w.p("\t\t{")
-			w.p("\t\t\tID: Event%s, Name: %q, Priority: %s,", exportName(ev.Name), ev.Name, priorityLiteral(e.Priority))
+			w.p("\t\t\tID: Event%s, Name: %q, Priority: %s,", exportName(ev.Name), ev.Name, g.eventPriority(e.Priority))
 			w.p("\t\t\tConformance: %s,", confLiteral(e.Conformance))
 			if lit := accessLiteral(e.Access); lit != "" {
 				w.p("\t\t\tAccess: %s,", lit)
@@ -2379,11 +2440,18 @@ func checkLogicOperand(op string, raw json.RawMessage) error {
 
 func (g *generator) test() ([]byte, error) {
 	w := &writer{}
-	w.WriteString(header)
+	served := !g.definitionOnly && !g.custom()
+	check, from := "CheckDefinition", "the matter.js snapshot"
+	if g.custom() {
+		check, from = "CheckCustomDefinition", "the entry of parity/custom.json"
+		w.WriteString(customHeader)
+	} else {
+		w.WriteString(header)
+	}
 	w.p("package %s", g.pkg)
 	w.p("")
 	w.p("import (")
-	if !g.definitionOnly {
+	if served {
 		w.p("\t\"context\"")
 		w.p("\t\"errors\"")
 	}
@@ -2391,7 +2459,7 @@ func (g *generator) test() ([]byte, error) {
 	w.p("")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec\"")
 	w.p("\t\"thingfabric.dev/go-fabric/cluster/spec/spectest\"")
-	if !g.definitionOnly {
+	if served {
 		w.p("\t\"thingfabric.dev/go-fabric/cluster/specserver\"")
 		w.p("\t\"thingfabric.dev/go-fabric/contract\"")
 		w.p("\t\"thingfabric.dev/go-fabric/internal/wrapseam\"")
@@ -2401,10 +2469,10 @@ func (g *generator) test() ([]byte, error) {
 	w.p("var _ = spec.Register")
 	w.p("")
 	w.p("// TestDefinitionMatchesSnapshot holds the generated definition against")
-	w.p("// the matter.js snapshot it was generated from.")
+	w.p("// %s it was generated from.", from)
 	w.p("func TestDefinitionMatchesSnapshot(t *testing.T) {")
 	w.p("\tt.Parallel()")
-	w.p("\tspectest.CheckDefinition(t, Definition)")
+	w.p("\tspectest.%s(t, Definition)", check)
 	w.p("}")
 	g.constantsTest(w)
 	trips := g.roundTrips()
@@ -2435,10 +2503,11 @@ func (g *generator) test() ([]byte, error) {
 		w.p("\t}")
 		w.p("}")
 	}
-	if g.definitionOnly {
-		g.stateTest(w)
-	} else {
+	switch {
+	case served:
 		g.serverTest(w)
+	case g.definitionOnly:
+		g.stateTest(w)
 	}
 	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
@@ -2548,7 +2617,10 @@ func (g *generator) roundTrips() []string {
 // the order source() writes them, and the State every cluster's
 // stateClone gives one: the body of the generated TestCloneIsDeep.
 func (g *generator) clones() []string {
-	names := []string{"State"}
+	var names []string
+	if !g.custom() {
+		names = append(names, "State")
+	}
 	for _, di := range g.dataList {
 		if di.kind == kindStruct && payloadNeedsClone(di.fields) {
 			names = append(names, di.goName)

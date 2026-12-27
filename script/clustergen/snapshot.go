@@ -38,6 +38,9 @@ type cluster struct {
 	Events     []*element  `json:"events"`
 	Features   []*feature  `json:"features"`
 	Datatypes  []*datatype `json:"datatypes"`
+	// Source is where a cluster of parity/custom.json was read; nil for one
+	// of parity/schema.json.
+	Source *place `json:"source"`
 }
 
 type element struct {

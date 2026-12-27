@@ -119,6 +119,10 @@ func TestGeneratorsLine(t *testing.T) {
 	if FromMatterJS != want {
 		t.Errorf("FromMatterJS is %q, the notices give %q", FromMatterJS, want)
 	}
+	want = "// " + SPDX + "\n// " + Line([SourceCount][]Notice{MatterJSServer: n.of(MatterJSServer, nil)}) + "\n"
+	if FromMatterJSServer != want {
+		t.Errorf("FromMatterJSServer is %q, the notices give %q", FromMatterJSServer, want)
+	}
 }
 
 // TestNotices: the notices of a header, and the collected table, read back.

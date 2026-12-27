@@ -351,7 +351,7 @@ func TestLiterals(t *testing.T) {
 	if got, err := astLiteral(raw(`{"type":"value","param":7}`)); err != nil || !strings.Contains(got, `Value: "7"`) {
 		t.Errorf("value node %q %v", got, err)
 	}
-	if typeText(&value{}) != "untyped" || describe(&value{Type: "bool", Access: &access{RW: "R"}}) != "bool, O, R" {
+	if typeText(&value{}) != "untyped" || describe(&value{Type: "bool", Access: &access{RW: "R"}}, "O") != "bool, O, R" {
 		t.Error("typeText / describe")
 	}
 	if priorityLiteral("debug") != "spec.PriorityDebug" || priorityLiteral("critical") != "spec.PriorityCritical" || priorityLiteral("info") != "spec.PriorityInfo" {
