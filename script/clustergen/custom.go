@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
@@ -60,7 +61,8 @@ func parseCustom(raw []byte, model *snapshot) (*snapshot, error) {
 			Name   string `json:"name"`
 			Commit string `json:"commit"`
 		} `json:"sources"`
-		Clusters []json.RawMessage `json:"clusters"`
+		Clusters   []json.RawMessage `json:"clusters"`
+		Extensions []json.RawMessage `json:"extensions"`
 	}
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return nil, fmt.Errorf("parse custom snapshot: %w", err)
@@ -77,7 +79,8 @@ func parseCustom(raw []byte, model *snapshot) (*snapshot, error) {
 			extracted = append(extracted, c)
 		}
 	}
-	list, err := json.Marshal(map[string]any{"clusters": extracted})
+	clusters := len(extracted)
+	list, err := json.Marshal(map[string]any{"clusters": append(extracted, in.Extensions...)})
 	if err != nil {
 		return nil, err
 	}
@@ -86,7 +89,8 @@ func parseCustom(raw []byte, model *snapshot) (*snapshot, error) {
 		return nil, err
 	}
 	s.Matter, s.GlobalDatatypes = model.Matter, model.GlobalDatatypes
-	for _, c := range s.Clusters {
+	for i, c := range s.Clusters {
+		c.Extension = i >= clusters
 		if c.Source == nil {
 			return nil, fmt.Errorf("%s: extracted, and names no source", c.Name)
 		}
@@ -103,9 +107,27 @@ func parseCustom(raw []byte, model *snapshot) (*snapshot, error) {
 }
 
 // customPackageName is the package of a custom cluster: the class name of its
-// source without the "Cluster" suffix, in lower case.
-func customPackageName(name string) string {
-	return packageName(strings.TrimSuffix(name, "Cluster"))
+// source without the "Cluster" suffix, in lower case; of an extension, the
+// name of the extended cluster with "extension".
+func customPackageName(c *cluster) string {
+	if c.Extension {
+		return packageName(c.Name) + "extension"
+	}
+	return packageName(strings.TrimSuffix(c.Name, "Cluster"))
+}
+
+// held is the *spec.Cluster a generated test hands to spectest: the package's
+// definition, or the test's own over an extension's elements.
+func (g *generator) held() string {
+	if g.c.Extension {
+		return "added"
+	}
+	return "Definition"
+}
+
+// hasNamedValues reports whether the package declares an enum or a bitmap.
+func (g *generator) hasNamedValues() bool {
+	return slices.ContainsFunc(g.dataList, func(di *dataInfo) bool { return di.kind != kindStruct })
 }
 
 // generateCustom are the packages of the extracted clusters and, as the last,
@@ -119,7 +141,7 @@ func generateCustom(custom *snapshot) ([]*output, error) {
 		}
 		outs = append(outs, o)
 	}
-	index, err := customIndex(outs)
+	index, err := customIndex(outs, custom)
 	if err != nil {
 		return nil, err
 	}
@@ -140,8 +162,9 @@ func emitCustom(stdout io.Writer, root string, model *snapshot) error {
 }
 
 // customIndex is the source of package custom, which lists the definitions of
-// outs in their order, by cluster id.
-func customIndex(outs []*output) ([]byte, error) {
+// outs in their order, by cluster id, and the extensions; outs are the packages
+// of the custom snapshot's entries.
+func customIndex(outs []*output, custom *snapshot) ([]byte, error) {
 	w := &writer{}
 	w.WriteString(customHeader)
 	w.p("// Package custom lists the cluster definitions generated from")
@@ -157,6 +180,11 @@ func customIndex(outs []*output) ([]byte, error) {
 	w.p("// no others. The vendor of a cluster is the upper 16 bits of its id. The")
 	w.p("// hand-written cluster/custom/unittesting is not listed: its cluster is one")
 	w.p("// for tests.")
+	w.p("//")
+	w.p("// The extension packages hold what a vendor adds to a standard cluster; a")
+	w.p("// controller that reads those elements by their types calls")
+	w.p("//")
+	w.p("//	spec.RegisterExtension(custom.Extensions()...)")
 	w.p("package custom")
 	w.p("")
 	w.p("import (")
@@ -169,8 +197,22 @@ func customIndex(outs []*output) ([]byte, error) {
 	w.p("// Definitions are the definitions, by cluster id; the slice is the caller's.")
 	w.p("func Definitions() []*spec.Cluster {")
 	w.p("\treturn []*spec.Cluster{")
-	for _, o := range outs {
-		w.p("\t\t%s.Definition,", o.Package)
+	for i, o := range outs {
+		if !custom.Clusters[i].Extension {
+			w.p("\t\t%s.Definition,", o.Package)
+		}
+	}
+	w.p("\t}")
+	w.p("}")
+	w.p("")
+	w.p("// Extensions are the extensions of standard clusters, by cluster id; the slice")
+	w.p("// is the caller's.")
+	w.p("func Extensions() []*spec.Extension {")
+	w.p("\treturn []*spec.Extension{")
+	for i, o := range outs {
+		if custom.Clusters[i].Extension {
+			w.p("\t\t%s.Extension,", o.Package)
+		}
 	}
 	w.p("\t}")
 	w.p("}")
@@ -181,6 +223,20 @@ func customIndex(outs []*output) ([]byte, error) {
 func (g *generator) customHead(w *writer) {
 	c := g.c
 	w.WriteString(customHeader)
+	if c.Extension {
+		w.p("// Package %s is the generated form of what %s", g.pkg, c.Source.Name)
+		w.p("// adds to the standard %s cluster (0x%04X): elements with a vendor's", c.Name, c.ID)
+		w.p("// ids (%s:%s at %s).", c.Source.Path, c.Source.Lines, short(c.Source.commit))
+		w.p("//")
+		w.p("// The elements are that project's description, not one a maker of a")
+		w.p("// device has published, and a device may differ from it.")
+		w.p("//")
+		w.p("// Importing the package registers nothing and never changes the standard")
+		w.p("// cluster's definition: a controller that reads the elements by their")
+		w.p("// types calls spec.RegisterExtension(%s.Extension) before it", g.pkg)
+		w.p("// starts.")
+		return
+	}
 	rev := "without a stated revision"
 	if c.Revision != 0 {
 		rev = fmt.Sprintf("revision %d", c.Revision)

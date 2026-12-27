@@ -237,22 +237,25 @@ func generate(snap *snapshot, name string) (out *output, err error) {
 		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
 	}
 	if g.custom() {
-		g.pkg = customPackageName(c.Name)
+		g.pkg = customPackageName(c)
 	}
 	if c.Base != "" && slices.Contains(committed, c.Base) {
 		g.base = snap.cluster(c.Base)
 	}
-	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
+	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Extension", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
 		g.used[id] = "package identifier"
 	}
 	if err := g.collect(); err != nil {
 		return nil, fmt.Errorf("%s: %w", c.Name, err)
 	}
-	if err := g.relax(); err != nil {
-		return nil, fmt.Errorf("%s: %w", c.Name, err)
-	}
-	if err := g.checkQuiet(); err != nil {
-		return nil, fmt.Errorf("%s: %w", c.Name, err)
+	if !g.custom() {
+		// Both read tables of the model's clusters by name.
+		if err := g.relax(); err != nil {
+			return nil, fmt.Errorf("%s: %w", c.Name, err)
+		}
+		if err := g.checkQuiet(); err != nil {
+			return nil, fmt.Errorf("%s: %w", c.Name, err)
+		}
 	}
 	src, err := g.source()
 	if err != nil {
@@ -826,9 +829,12 @@ func (g *generator) source() ([]byte, error) {
 	w.p("const (")
 	w.p("\tClusterID datatype.ClusterID = 0x%04X", c.ID)
 	w.p("\tName = %q", c.Name)
-	if c.Revision == 0 && g.custom() {
+	switch {
+	case c.Extension:
+		// The revision is the standard cluster's.
+	case c.Revision == 0 && g.custom():
 		w.p("\tRevision uint16 = 0 // the source states none")
-	} else {
+	default:
 		w.p("\tRevision uint16 = %d", c.Revision)
 	}
 	w.p(")")
@@ -1600,9 +1606,15 @@ func (g *generator) attrDecoder(a *element) string {
 
 func (g *generator) writeDefinition(w *writer) {
 	c := g.c
-	w.p("// Definition is the %s cluster definition.", c.Name)
-	w.p("var Definition = &spec.Cluster{")
-	w.p("\tID: ClusterID, Name: Name, Revision: Revision,")
+	if c.Extension {
+		w.p("// Extension are the elements added to the %s cluster.", c.Name)
+		w.p("var Extension = &spec.Extension{")
+		w.p("\tCluster: ClusterID, Name: Name,")
+	} else {
+		w.p("// Definition is the %s cluster definition.", c.Name)
+		w.p("var Definition = &spec.Cluster{")
+		w.p("\tID: ClusterID, Name: Name, Revision: Revision,")
+	}
 	if c.Base != "" {
 		w.p("\tBase: %q,", c.Base)
 	}
@@ -2468,13 +2480,27 @@ func (g *generator) test() ([]byte, error) {
 	w.p("")
 	w.p("var _ = spec.Register")
 	w.p("")
-	w.p("// TestDefinitionMatchesSnapshot holds the generated definition against")
-	w.p("// %s it was generated from.", from)
-	w.p("func TestDefinitionMatchesSnapshot(t *testing.T) {")
-	w.p("\tt.Parallel()")
-	w.p("\tspectest.%s(t, Definition)", check)
-	w.p("}")
-	g.constantsTest(w)
+	if g.c.Extension {
+		w.p("// added are the extension's elements in the form the checks take.")
+		w.p("var added = &spec.Cluster{ID: ClusterID, Name: Name, Attributes: Extension.Attributes, Commands: Extension.Commands}")
+		w.p("")
+		w.p("// TestExtensionMatchesSnapshot holds the generated extension against")
+		w.p("// %s it was generated from.", from)
+		w.p("func TestExtensionMatchesSnapshot(t *testing.T) {")
+		w.p("\tt.Parallel()")
+		w.p("\tspectest.CheckCustomExtension(t, Extension)")
+		w.p("}")
+	} else {
+		w.p("// TestDefinitionMatchesSnapshot holds the generated definition against")
+		w.p("// %s it was generated from.", from)
+		w.p("func TestDefinitionMatchesSnapshot(t *testing.T) {")
+		w.p("\tt.Parallel()")
+		w.p("\tspectest.%s(t, Definition)", check)
+		w.p("}")
+	}
+	if !g.c.Extension || g.hasNamedValues() {
+		g.constantsTest(w)
+	}
 	trips := g.roundTrips()
 	if len(trips) > 0 {
 		w.p("")
@@ -2530,7 +2556,7 @@ func (g *generator) constantsTest(w *writer) {
 	w.p("func TestConstantsMatchTheDefinition(t *testing.T) {")
 	w.p("\tt.Parallel()")
 	features := make([]string, 0, 2+len(g.c.Features))
-	features = append(features, "t", "Definition")
+	features = append(features, "t", g.held())
 	for _, f := range g.c.Features {
 		features = append(features, "Feature"+exportName(featureTitle(f)))
 	}
@@ -2592,11 +2618,11 @@ func (g *generator) roundTrips() []string {
 	for _, p := range g.payloads {
 		switch {
 		case p.response != nil:
-			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripCommand(t, Definition, Cmd%s, spec.Response, %s)", exportName(p.command.Name), g.sample(p, 0)))
+			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripCommand(t, %s, Cmd%s, spec.Response, %s)", g.held(), exportName(p.command.Name), g.sample(p, 0)))
 		case p.command != nil:
-			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripCommand(t, Definition, Cmd%s, spec.Request, %s)", exportName(p.command.Name), g.sample(p, 0)))
+			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripCommand(t, %s, Cmd%s, spec.Request, %s)", g.held(), exportName(p.command.Name), g.sample(p, 0)))
 		default:
-			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripEvent(t, Definition, Event%s, %s)", exportName(p.event.Name), g.sample(p, 0)))
+			trips = append(trips, fmt.Sprintf("\tspectest.RoundTripEvent(t, %s, Event%s, %s)", g.held(), exportName(p.event.Name), g.sample(p, 0)))
 		}
 	}
 	for _, a := range g.attributes() {
@@ -2608,7 +2634,7 @@ func (g *generator) roundTrips() []string {
 		if t.kind == kindList {
 			sample = "spec.List[" + t.elem.t.goType + "](" + sample + ")"
 		}
-		trips = append(trips, fmt.Sprintf("\tspectest.RoundTripAttribute(t, Definition, Attr%s, %s)", exportName(a.Name), sample))
+		trips = append(trips, fmt.Sprintf("\tspectest.RoundTripAttribute(t, %s, Attr%s, %s)", g.held(), exportName(a.Name), sample))
 	}
 	return trips
 }

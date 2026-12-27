@@ -77,6 +77,21 @@ func CheckCustomDefinition(tb testing.TB, def *spec.Cluster) {
 	checkDefinition(tb, def, paritytest.CustomClusterSnapshot(tb, def.ID))
 }
 
+// CheckCustomExtension is [CheckCustomDefinition] for what a vendor adds to a
+// standard cluster: the elements of ext against the entry of
+// parity/custom.json's "extensions", and none of them one of the standard
+// cluster's in the matter.js snapshot.
+func CheckCustomExtension(tb testing.TB, ext *spec.Extension) {
+	tb.Helper()
+	def := &spec.Cluster{ID: ext.Cluster, Name: ext.Name, Attributes: ext.Attributes, Commands: ext.Commands}
+	checkDefinition(tb, def, paritytest.CustomExtensionSnapshot(tb, ext.Cluster))
+	for _, a := range paritytest.ClusterSnapshot(tb, ext.Cluster).Attributes {
+		if ext.Attribute(datatype.AttributeID(a.ID)) != nil {
+			tb.Errorf("%s: the standard cluster has the attribute 0x%04X", ext.Name, a.ID)
+		}
+	}
+}
+
 func checkDefinition(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	tb.Helper()
 	if def.Name != js.Name || def.Revision != js.Revision || def.Base != js.Base {

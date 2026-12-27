@@ -22,10 +22,13 @@ import (
 	"thingfabric.dev/go-fabric/cluster/custom/heimansound"
 	"thingfabric.dev/go-fabric/cluster/custom/heimantemperaturehumidity"
 	"thingfabric.dev/go-fabric/cluster/custom/ikeavalvecalibration"
+	"thingfabric.dev/go-fabric/cluster/custom/thermostatextension"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightbasic"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightbasicconfig"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightcubecontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	_ "thingfabric.dev/go-fabric/cluster/spec/thermostat"
+	_ "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -34,13 +37,24 @@ import (
 // into the process's registry, read before a test registers any.
 var registeredByImport []string
 
+// untypedBefore is whether an added element was untyped before the test
+// registered its extension.
+var untypedBefore bool
+
 func TestMain(m *testing.M) {
 	for _, def := range custom.Definitions() {
 		if spec.Lookup(def.ID) != nil {
 			registeredByImport = append(registeredByImport, def.Name)
 		}
 	}
+	for _, x := range custom.Extensions() {
+		if len(spec.ExtensionsOf(x.Cluster)) > 0 {
+			registeredByImport = append(registeredByImport, "the extension of "+x.Name)
+		}
+	}
+	untypedBefore = !client.AttributeField(thermostatextension.ClusterID, thermostatextension.AttrAppleAdaptiveTemperatureEnabled).Typed()
 	spec.Register(custom.Definitions()...)
+	spec.RegisterExtension(custom.Extensions()...)
 	os.Exit(m.Run())
 }
 
@@ -62,6 +76,42 @@ func TestRegisteredByTheHost(t *testing.T) {
 	}
 	defs[0] = nil
 	if custom.Definitions()[0] == nil {
+		t.Error("the slice is shared")
+	}
+}
+
+// TestExtensions: the elements added to a standard cluster are typed once the
+// host registers the extension, and the cluster's own definition, which a
+// server is held to, does not have them.
+func TestExtensions(t *testing.T) {
+	t.Parallel()
+	if !untypedBefore {
+		t.Error("an added attribute was typed before its extension was registered")
+	}
+	exts := custom.Extensions()
+	if len(exts) != 2 {
+		t.Fatalf("%d extensions, want 2", len(exts))
+	}
+	for _, x := range exts {
+		if !slices.Contains(spec.ExtensionsOf(x.Cluster), x) {
+			t.Errorf("the extension of %s is not registered", x.Name)
+		}
+		def := spec.Lookup(x.Cluster)
+		if def == nil {
+			t.Fatalf("%s: the standard definition is not linked", x.Name)
+		}
+		for i := range x.Attributes {
+			a := &x.Attributes[i]
+			if !client.AttributeField(x.Cluster, a.ID).Typed() {
+				t.Errorf("%s is untyped", a.Name)
+			}
+			if def.Attribute(a.ID) != nil {
+				t.Errorf("the definition of %s has %s", def.Name, a.Name)
+			}
+		}
+	}
+	exts[0] = nil
+	if custom.Extensions()[0] == nil {
 		t.Error("the slice is shared")
 	}
 }

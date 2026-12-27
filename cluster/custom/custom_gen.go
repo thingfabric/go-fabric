@@ -16,6 +16,11 @@
 // no others. The vendor of a cluster is the upper 16 bits of its id. The
 // hand-written cluster/custom/unittesting is not listed: its cluster is one
 // for tests.
+//
+// The extension packages hold what a vendor adds to a standard cluster; a
+// controller that reads those elements by their types calls
+//
+//	spec.RegisterExtension(custom.Extensions()...)
 package custom
 
 import (
@@ -35,8 +40,10 @@ import (
 	"thingfabric.dev/go-fabric/cluster/custom/inovelli"
 	"thingfabric.dev/go-fabric/cluster/custom/neo"
 	"thingfabric.dev/go-fabric/cluster/custom/tcldehumidifier"
+	"thingfabric.dev/go-fabric/cluster/custom/thermostatextension"
 	"thingfabric.dev/go-fabric/cluster/custom/thirdrealitymetering"
 	"thingfabric.dev/go-fabric/cluster/custom/wago"
+	"thingfabric.dev/go-fabric/cluster/custom/windowcoveringextension"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightbasic"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightbasicconfig"
 	"thingfabric.dev/go-fabric/cluster/custom/yeelightcubecontrol"
@@ -75,5 +82,14 @@ func Definitions() []*spec.Cluster {
 		zimisenoa.Definition,
 		zimiswitch.Definition,
 		wago.Definition,
+	}
+}
+
+// Extensions are the extensions of standard clusters, by cluster id; the slice
+// is the caller's.
+func Extensions() []*spec.Extension {
+	return []*spec.Extension{
+		windowcoveringextension.Extension,
+		thermostatextension.Extension,
 	}
 }

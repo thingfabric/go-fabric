@@ -137,6 +137,14 @@ func CustomClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	return clusterOf(tb, customIndex(), "the custom snapshot", id)
 }
 
+// CustomExtensionSnapshot returns the entry of what is added to the standard
+// cluster id in the same snapshot, or fails tb. It has no revision and no
+// features.
+func CustomExtensionSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	return clusterOf(tb, extensionIndex(), "the custom snapshot's extensions", id)
+}
+
 func clusterOf(tb testing.TB, index map[datatype.ClusterID]json.RawMessage, what string, id datatype.ClusterID) *Cluster {
 	tb.Helper()
 	// Each call decodes its own copy, so a test that changes what it was
@@ -155,17 +163,20 @@ func clusterOf(tb testing.TB, index map[datatype.ClusterID]json.RawMessage, what
 // empty index, and every lookup fails (package parity's own test names
 // the parse error).
 var (
-	clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.SchemaJSON()) })
-	customIndex  = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON()) })
+	clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.SchemaJSON(), "clusters") })
+	customIndex  = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "clusters") })
+	// extensionIndex is the index of the entries of "extensions".
+	extensionIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "extensions") })
 )
 
-func indexOf(snapshot []byte) map[datatype.ClusterID]json.RawMessage {
-	var s struct {
-		Clusters []json.RawMessage `json:"clusters"`
-	}
+// indexOf are the entries of a snapshot's list, by id.
+func indexOf(snapshot []byte, list string) map[datatype.ClusterID]json.RawMessage {
+	var s map[string]json.RawMessage
+	var entries []json.RawMessage
 	_ = json.Unmarshal(snapshot, &s)
-	index := make(map[datatype.ClusterID]json.RawMessage, len(s.Clusters))
-	for _, raw := range s.Clusters {
+	_ = json.Unmarshal(s[list], &entries)
+	index := make(map[datatype.ClusterID]json.RawMessage, len(entries))
+	for _, raw := range entries {
 		var head struct {
 			ID datatype.ClusterID `json:"id"`
 		}

@@ -41,6 +41,9 @@ type cluster struct {
 	// Source is where a cluster of parity/custom.json was read; nil for one
 	// of parity/schema.json.
 	Source *place `json:"source"`
+	// Extension is set for an entry of parity/custom.json's "extensions": the
+	// elements a source adds to the standard cluster of this id and name.
+	Extension bool `json:"-"`
 }
 
 type element struct {
