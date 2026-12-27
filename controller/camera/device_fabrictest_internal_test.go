@@ -41,6 +41,9 @@ import (
 type devPort struct {
 	mu  sync.Mutex
 	log []string
+	// duringOffer, set before the camera is paired, runs in every
+	// ProvideOffer, ahead of the camera's response.
+	duringOffer func(ctx context.Context, session wpdef.WebRTCSessionStruct)
 }
 
 func (p *devPort) logged() []string {
@@ -57,7 +60,10 @@ func (p *devPort) SolicitOffer(_ context.Context, a wpdef.OfferArgs) (wpdef.WebR
 	return p.session(a), false, nil
 }
 
-func (p *devPort) ProvideOffer(_ context.Context, a wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
+func (p *devPort) ProvideOffer(ctx context.Context, a wpdef.OfferArgs) (wpdef.WebRTCSessionStruct, error) {
+	if p.duringOffer != nil {
+		p.duringOffer(ctx, p.session(a))
+	}
 	return p.session(a), nil
 }
 func (p *devPort) ProvideAnswer(context.Context, uint16, string) error { return nil }
@@ -208,8 +214,9 @@ func newDevSite(t *testing.T) *devSite {
 }
 
 // newDevSiteWith is newDevSite with the controller's ManualStart set to
-// manual and beforePair run between controller.New and the pairing.
-func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite)) *devSite {
+// manual and beforePair run between controller.New and the pairing; configure
+// changes the controller's configuration ahead of both.
+func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite), configure ...func(cfg *controller.Config)) *devSite {
 	t.Helper()
 	d := &devSite{t: t, site: fabrictest.NewSite(t, fabrictest.Options{Loopback: true}), port: &devPort{}}
 	d.cam = devCamera(t, d.port, "camera")
@@ -220,6 +227,9 @@ func newDevSiteWith(t *testing.T, manual bool, beforePair func(d *devSite)) *dev
 	d.cfg.Camera = &controller.CameraConfig{}
 	d.cfg.TCP = controller.TCPConfig{Outgoing: true}
 	d.cfg.ManualStart = manual
+	for _, edit := range configure {
+		edit(&d.cfg)
+	}
 	d.run(func(ctx context.Context) (err error) { d.c, err = controller.New(ctx, d.cfg); return err })
 	t.Cleanup(func() { d.run(d.c.Close) })
 	if beforePair != nil {

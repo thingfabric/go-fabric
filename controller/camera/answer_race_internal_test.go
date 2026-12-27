@@ -528,3 +528,67 @@ func TestCameraArrivalOnTheFabric(t *testing.T) {
 		t.Fatalf("the response was heard at its arrival %d times; the requestor held session %d before the result: %v", arrivals, id, held)
 	}
 }
+
+// heldClock tells when the requestor starts the wait of a held signal, the
+// controller's only timer of that length.
+type heldClock struct {
+	clock.Clock
+	held chan struct{}
+}
+
+func (c heldClock) NewTimer(d time.Duration) clock.Timer {
+	t := c.Clock.NewTimer(d)
+	if d == clustercamera.EarlySignalHoldTime {
+		select {
+		case c.held <- struct{}{}:
+		default:
+		}
+	}
+	return t
+}
+
+// TestCameraAnswerAheadOfTheResponseOnTheFabric: over one CASE session the
+// camera's Answer is at the controller's requestor before the camera has
+// answered the ProvideOffer. The held Answer keeps neither that response nor
+// its registration back, and is delivered once the session is there.
+// Without the hold nothing reports a wait, and the request runs out of time.
+func TestCameraAnswerAheadOfTheResponseOnTheFabric(t *testing.T) {
+	t.Parallel()
+	held, answers := make(chan struct{}, 1), make(chan error, 1)
+	d := newDevSiteWith(t, false, func(d *devSite) {
+		d.port.duringOffer = func(ctx context.Context, session wpdef.WebRTCSessionStruct) {
+			// The provider signals sessions in its table only; the command
+			// stores this one again when the port returns.
+			if err := d.provider().UpsertSession(context.WithoutCancel(ctx), session); err != nil {
+				answers <- err
+				return
+			}
+			out := make(chan error, 1)
+			go func() { out <- d.provider().Answer(context.Background(), session.Id, psAnswer) }()
+			select {
+			case <-held:
+				go func() { answers <- <-out }()
+			case err := <-out:
+				answers <- fmt.Errorf("answered before the response: %w", err)
+			case <-ctx.Done():
+				answers <- ctx.Err()
+			}
+		}
+	}, func(cfg *controller.Config) { cfg.Clock = heldClock{Clock: cfg.Clock, held: held} })
+	d.startService()
+	p, err := d.svc.Provider(d.n, d.ep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.run(func(ctx context.Context) error {
+		if _, _, err := p.ProvideOffer(ctx, rawOffer(spec.NullOf[uint16](), psOffer, 1)); err != nil {
+			return err
+		}
+		return <-answers
+	})
+	d.eventually("the Answer at the service", func() bool {
+		return slices.ContainsFunc(d.signals(), func(s controller.CameraSignal) bool {
+			return s.Kind == controller.CameraSignalAnswer && s.SDP == psNarrowed
+		})
+	})
+}

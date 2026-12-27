@@ -133,7 +133,7 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	var endpoints []*endpoint.Endpoint
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
-		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, ring: c.diagRing}})
+		requestor, err := camera.NewRequestor(camera.RequestorConfig{Port: cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock})
 		if err != nil {
 			return err
 		}
