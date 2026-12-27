@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	8325c2942005	0
+CHANGELOG.md	28b13e2d121d	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -5754,7 +5754,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	6c1b72023ce2	0
+script/headercheck/lists.tsv	33bf374bb347	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0

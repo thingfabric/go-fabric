@@ -12,7 +12,7 @@ pseudo-version of `main`.
 
 ### Added
 
-- `datatype`: `NodeID.Class` tells what a node id names, a `NodeIDClass`: a node, a group, the null group, a temporary local id, a CASE Authenticated Tag, a PAKE key identifier, the unspecified id or a reserved one. `NodeID.GroupID` is the group of a Group Node ID, with an ok (#872).
+- `datatype`: `NodeID.Class` sorts a node id into its `NodeIDClass`, so a host can tell a node from a group and from the ids that name neither (the null group, the unspecified id, tags, PAKE keys, reserved ranges); a temporary local id is a class of its own. `NodeID.GroupID` is the group of a Group Node ID, with an ok (#872).
 - `fabrictest`: `Site.NewAttestationAuthority` makes an `AttestationAuthority`, a Product Attestation Authority and a signer of Certification Declarations that are none of the CSA's. A test hands its root (`PAA`) to `TrustStore.AddPAA`, gives a device its `Material` and lets the controller under test take the signer with `TrustSigner`; a `TrustStore` itself still takes no signer (#874).
 - `controller`: `ErrGroupKeySet`.
 
