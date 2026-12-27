@@ -633,7 +633,7 @@ func TestCASEServerSlowerThanTheStandaloneAck(t *testing.T) {
 	t.Parallel()
 	r := newResponderRig(t)
 	acked, sentAgain, handled := make(chan struct{}), make(chan struct{}), make(chan struct{})
-	var ackOnce, handledOnce sync.Once
+	var ackOnce, holdOnce, handledOnce sync.Once
 	var sigma2s atomic.Int32
 	r.serverRec.setHook(func(d []byte) {
 		switch op, _, ok := unsecuredMessage(d); {
@@ -655,12 +655,14 @@ func TestCASEServerSlowerThanTheStandaloneAck(t *testing.T) {
 		switch op, _, ok := unsecuredMessage(d); {
 		case !ok:
 		case op == mrp.StandaloneAckOpcode:
-			select {
-			case <-sentAgain:
-			case <-handled:
-				t.Error("the Sigma2 was handled before the acknowledgement that came first")
-			case <-ctx.Done():
-			}
+			holdOnce.Do(func() { // a later one acknowledges the Sigma3
+				select {
+				case <-sentAgain:
+				case <-handled:
+					t.Error("the Sigma2 was handled before the acknowledgement that came first")
+				case <-ctx.Done():
+				}
+			})
 		case op == mrp.SCOpcodeSigma2:
 			handledOnce.Do(func() { close(handled) })
 		}
