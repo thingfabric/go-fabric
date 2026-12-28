@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
 
 ## [0.50.0] — 2026-12-28

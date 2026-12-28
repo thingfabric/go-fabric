@@ -576,10 +576,10 @@ CHIPTOOL_CONTAINER_RUN     ?= .
 CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[4689]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
 GO_MOD_VERSION := $(shell sed -n 's/^go //p' go.mod)
 # The Go image of chiptool-container, by tag and digest (the index digest of
-# golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE whose version
+# golang:1.27.5 on 2026-12-28). The target refuses a GO_IMAGE whose version
 # is not go.mod's: a digest that outlived a go.mod bump would build with the
 # old Go under the new tag's name.
-GO_IMAGE ?= golang:1.27.4@sha256:205c7636d74e0ffbe3d007162df7d74f859f5a8c8322dfb9f907977686c126cf
+GO_IMAGE ?= golang:1.27.5@sha256:3e9fdd830830e9c6005d172aefd8a14aa1fd193c9975c6cb244b7810173f6d1a
 
 .PHONY: chiptool-container
 chiptool-container: ## the chip-tool suite's host fallback in one linux/arm64 container on a bridge network — the local loop where the harness image cannot use the host network (arm64 + Docker)

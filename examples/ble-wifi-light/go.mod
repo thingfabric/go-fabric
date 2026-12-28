@@ -1,6 +1,6 @@
 module thingfabric.dev/go-fabric/examples/ble-wifi-light
 
-go 1.27.4
+go 1.27.5
 
 require (
 	thingfabric.dev/go-fabric v0.50.0
