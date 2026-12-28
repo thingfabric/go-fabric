@@ -3,13 +3,16 @@
 
 package thread
 
+import "net/netip"
+
 // The diagnostics of a Thread node, after matter.js
 // packages/thread-br-client/src/diagnostic/DiagnosticResponse.ts and the
-// record types of packages/thread-br-client/src/tlv/diag/ at 2fc8945be.
-// Only the records a border router's REST surface carries and the
-// ThreadNetworkDiagnostics server reads are here; their MeshCoP TLV codecs
-// (the decode/encode functions of tlv/diag/) are not, since MeshCoP stays
-// out of the module (ADR 0027 decision 5).
+// record types of packages/thread-br-client/src/tlv/diag/ at 2fc8945be. The
+// record is whole. A border router's REST surface (thread/otbr) fills all of
+// it but ChildIPv6Addresses, RouterNeighbors and Unknown, which only a MeshCoP
+// query would; MeshCoP stays out of the module (ADR 0027 decision 5), and with
+// it the TLV codecs of tlv/diag/. The one decoder here, [DecodeNetworkData],
+// reads what the REST surface hands on as TLV bytes.
 
 // DeviceRole is a Thread node's role: the string the border router's REST
 // surface answers on /node/state and in /node (OtbrRestClient.ts:275-282,
@@ -118,20 +121,95 @@ type MleCounters struct {
 	LeaderTime                    uint64
 }
 
+// Connectivity is the Connectivity record (tlv/diag/Connectivity.ts).
+type Connectivity struct {
+	// ParentPriority is 1 for high, 0 for medium and -1 for low.
+	ParentPriority int8
+	// LinkQuality3, LinkQuality2 and LinkQuality1 count the neighbouring
+	// routers by link quality.
+	LinkQuality3, LinkQuality2, LinkQuality1 uint8
+	LeaderCost                               uint8
+	IDSequence                               uint8
+	ActiveRouters                            uint8
+	// SEDBufferSize and SEDDatagramCount are what the node buffers for one
+	// sleepy child, in bytes and in datagrams.
+	SEDBufferSize    uint16
+	SEDDatagramCount uint8
+}
+
+// ChildIPv6Addresses is the Child IPv6 Address List record
+// (tlv/diag/ChildIpv6AddressList.ts:18-21): the addresses a parent keeps for
+// one child.
+type ChildIPv6Addresses struct {
+	Rloc16    uint16
+	Addresses []netip.Addr
+}
+
+// RSSIUnknown is an RSSI the node has no value for
+// (tlv/diag/RouterNeighbor.ts:36-39).
+const RSSIUnknown int8 = 127
+
+// RouterNeighbor is one neighbouring router of a Router Neighbor record
+// (tlv/diag/RouterNeighbor.ts:26-45).
+type RouterNeighbor struct {
+	Rloc16     uint16
+	ExtAddress []byte
+	Version    uint16
+	// ConnectionTime is how long the link stands, in seconds.
+	ConnectionTime uint32
+	// LinkMargin is in dB; AverageRSSI and LastRSSI in dBm, [RSSIUnknown]
+	// without a value.
+	LinkMargin            uint8
+	AverageRSSI, LastRSSI int8
+	// SupportsErrorRate reports whether the node measures the error rates.
+	// FrameErrorRate and MessageErrorRate mean something only then, 0xFFFF
+	// being every frame or message.
+	SupportsErrorRate                bool
+	FrameErrorRate, MessageErrorRate uint16
+}
+
+// UnknownTLV is a network-diagnostic TLV of a type the record has no field
+// for (diagnostic/DiagnosticResponse.ts:45).
+type UnknownTLV struct {
+	Type  uint8
+	Value []byte
+}
+
 // DiagnosticResponse is one node's diagnostics record
-// (diagnostic/DiagnosticResponse.ts:19-46), the subset this module reads:
-// a nil field is a record the response did not carry.
+// (diagnostic/DiagnosticResponse.ts:19-46): a nil field is a record the
+// response did not carry.
 type DiagnosticResponse struct {
 	ExtMACAddress []byte
 	Rloc16        *uint16
 	Mode          *Mode
+	// Timeout is a sleepy end device's poll timeout in seconds.
+	Timeout       *uint32
+	Connectivity  *Connectivity
 	Route64       *Route64
 	LeaderData    *LeaderData
+	NetworkData   *NetworkData
+	IPv6Addresses []netip.Addr
 	MacCounters   *MacCounters
-	MleCounters   *MleCounters
-	ChildTable    []ChildTableEntry
+	// BatteryLevel is in percent, SupplyVoltage in millivolts.
+	BatteryLevel       *uint8
+	SupplyVoltage      *uint16
+	ChildTable         []ChildTableEntry
+	ChildIPv6Addresses *ChildIPv6Addresses
+	RouterNeighbors    []RouterNeighbor
+	ChannelPages       []uint8
+	// MaxChildTimeout is the longest timeout among the node's children, in
+	// seconds.
+	MaxChildTimeout *uint32
+	EUI64           []byte
 	// Version is the Thread Version TLV (DiagnosticResponse.ts:38).
-	Version *uint16
+	Version            *uint16
+	VendorName         *string
+	VendorModel        *string
+	VendorSwVersion    *string
+	ThreadStackVersion *string
+	VendorAppURL       *string
+	MleCounters        *MleCounters
+	Unknown            []UnknownTLV
 }
 
 // NodeDiagnostics is what a Thread Border Router reports about itself: its
