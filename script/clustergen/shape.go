@@ -62,7 +62,7 @@ func stated(raw json.RawMessage) probe {
 // "effective", is known and its value left alone.
 var (
 	conformanceForm = object(map[string]check{"text": text, "ast": anything}, "text")
-	accessForm      = object(map[string]check{"rw": text, "readPriv": text, "writePriv": text, "fabric": text, "timed": flagged})
+	accessForm      = object(map[string]check{"fabric": text, "readPriv": text, "rw": text, "timed": flagged, "writePriv": text})
 	qualityForm     = object(qualityKeys())
 	placeForm       = object(map[string]check{"name": word, "path": text, "lines": text}, "name")
 	featureForm     = object(map[string]check{

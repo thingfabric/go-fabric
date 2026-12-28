@@ -5652,7 +5652,7 @@ script/clustergen/ports_tls.go	368feaedacfe	0
 script/clustergen/quiet.go	4f6e55ee77f4	0
 script/clustergen/relaxed.go	41f5bf19ef40	0
 script/clustergen/relaxed_test.go	be9b946f14c8	0
-script/clustergen/shape.go	eaf56ad26ed4	0
+script/clustergen/shape.go	168d7214bbb9	0
 script/clustergen/shape_test.go	c8737367c5da	0
 script/clustergen/snapshot.go	505e10746171	0
 script/clustergen/testdata/carbonmonoxideconcentrationmeasurement.go.golden	37c34774edce	0
@@ -5751,7 +5751,7 @@ script/headercheck/ledger.go	097f72cac0f9	0
 script/headercheck/ledger_test.go	6a74c1b958e7	0
 script/headercheck/licences.tsv	17e5099abc3e	0
 script/headercheck/lists.go	17de0f5eea9e	0
-script/headercheck/lists.tsv	4a5d6ee666b7	0
+script/headercheck/lists.tsv	3522780c1042	0
 script/headercheck/lists_test.go	5a4ec745daa3	0
 script/headercheck/main.go	8fdff53798bf	0
 script/headercheck/overlap.go	9586efa124ff	0
