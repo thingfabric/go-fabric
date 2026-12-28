@@ -23,7 +23,7 @@
 .github/workflows/release.yml	9a68f13f490c	0
 .gitignore	07371a371b51	0
 .golangci.yaml	95c46a656eb2	0
-AGENTS.md	6b4301ef4791	0
+AGENTS.md	cbb80ccee8cc	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
 CHANGELOG.md	e25d7e2d2c4c	0
@@ -4028,7 +4028,7 @@ docs/adr/0022-media-and-content-clusters.md	16d5a2031685	0
 docs/adr/0023-apache-2-and-the-cla.md	145912cc597c	0
 docs/adr/0024-ble-commissioning-in-the-controller.md	9149acc23ac7	0
 docs/adr/0025-facade-design-principles.md	087432901093	0
-docs/adr/0026-architecture-principles.md	9863f1092759	0
+docs/adr/0026-architecture-principles.md	e1e8099fb167	0
 docs/adr/0027-thread-border-router-over-otbr-rest.md	5907c275e338	0
 docs/adr/0028-site-paces-by-counted-work.md	f4d46bb805d5	0
 docs/adr/0029-icd-split-by-role.md	6bc5973752ad	0
@@ -4042,7 +4042,7 @@ docs/adr/0036-the-server-contract.md	7f123f2b6b19	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224a84	0
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
 docs/adr/README.md	afccee27e88a	0
-docs/architecture.md	58d060eb775f	0
+docs/architecture.md	50f9595e2872	0
 docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0

@@ -206,6 +206,7 @@ The layers and their allowed direction are held by `script/archcheck`
 | Thread radio | needs hardware and a border router; a commissioner can still hand a device a Thread dataset; an existing OpenThread Border Router is managed over its REST API instead (`thread/otbr`, `cluster/threadbr`) | [ADR 0027](adr/0027-thread-border-router-over-otbr-rest.md) |
 | Bluetooth on a commissioned node | the device side serves BLE only while the node has no fabric: an uncommissioned node is commissioned over BLE through a `contract.GATTPeripheral` (`node.Config.Network.GATT`), and a node with a fabric never touches the radio; the commissioner's BLE is decided | [ADR 0031](adr/0031-ble-and-wifi-provisioning-on-the-device-side.md), [ADR 0024](adr/0024-ble-commissioning-in-the-controller.md) |
 | The camera's media path | the module serves the camera and WebRTC clusters; capturing, encoding and streaming the media are the host's, behind `camera.*Port` ([camera guide](guides/camera.md)) | [matter.js comparison](matterjs-comparison.md) |
+| Special treatment of one vendor's products | which product needs what is device knowledge: the module gives the mechanism (a definition a host registers, a rule it writes, a setting), the host brings the vendor's part | [ADR 0026](adr/0026-architecture-principles.md), principle 13 |
 | CSA certification | not pursued; certifiability is the goal | [ADR 0011](adr/0011-certifiability-is-a-goal.md) |
 
 The facade is the host's boundary too: a host configures and observes a
