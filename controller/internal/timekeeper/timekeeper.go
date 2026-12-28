@@ -39,17 +39,17 @@ const (
 	recentPush = time.Minute
 )
 
-// Config configures a [Keeper] over nodes named by a K. Every field is
+// Config configures a [Keeper] over nodes named by their ids. Every field is
 // required.
-type Config[K comparable] struct {
+type Config struct {
 	Clock  clock.Clock
 	Logger *slog.Logger
 	// Sync pushes the time to a node, once it is awake.
-	Sync func(ctx context.Context, k K) (timesync.Result, error)
+	Sync func(ctx context.Context, k string) (timesync.Result, error)
 	// Connected is whether the node can be reached now.
-	Connected func(K) bool
+	Connected func(id string) bool
 	// Deferred is whether the node is a long-idle-time one.
-	Deferred func(K) bool
+	Deferred func(id string) bool
 	// Nodes is how many nodes the controller has.
 	Nodes func() int
 	// NextChange is the time until the zone's offset changes, false when it
@@ -58,9 +58,9 @@ type Config[K comparable] struct {
 }
 
 // Keeper is the running service. Its methods are safe for concurrent use.
-type Keeper[K comparable] struct {
-	cfg   Config[K]
-	cycle *nodecycle.Cycle[K]
+type Keeper struct {
+	cfg   Config
+	cycle *nodecycle.Cycle
 	life  context.Context
 	end   context.CancelFunc
 	work  sync.WaitGroup
@@ -70,8 +70,8 @@ type Keeper[K comparable] struct {
 	closed bool
 	// pushing are the nodes a push runs on. An entry outlives the node's
 	// registration: it is its push's.
-	pushing map[K]struct{}
-	last    map[K]map[trigger]time.Duration
+	pushing map[string]struct{}
+	last    map[string]map[trigger]time.Duration
 }
 
 // trigger is why a push starts.
@@ -85,16 +85,16 @@ const (
 )
 
 // New returns a Keeper without nodes.
-func New[K comparable](cfg Config[K]) *Keeper[K] {
-	k := &Keeper[K]{cfg: cfg, pushing: map[K]struct{}{}, last: map[K]map[trigger]time.Duration{}}
+func New(cfg Config) *Keeper {
+	k := &Keeper{cfg: cfg, pushing: map[string]struct{}{}, last: map[string]map[trigger]time.Duration{}}
 	k.life, k.end = context.WithCancel(context.Background()) //nolint:gosec // G118: Close calls k.end
-	k.cycle = nodecycle.New(nodecycle.Config[K]{
+	k.cycle = nodecycle.New(nodecycle.Config{
 		Clock: cfg.Clock, Logger: cfg.Logger, Interval: resyncInterval,
 		First:     func() time.Duration { return startupDelay(cfg.Nodes()) },
 		NextDelay: func() time.Duration { return resyncDelay(cfg.NextChange()) },
-		Eligible:  func(n K) bool { return cfg.Connected(n) && k.mayPush(n, resync) },
+		Eligible:  func(n string) bool { return cfg.Connected(n) && k.mayPush(n, resync) },
 		Deferred:  cfg.Deferred,
-		Process: func(ctx context.Context, n K) {
+		Process: func(ctx context.Context, n string) {
 			if k.begin(n, resync) {
 				k.push(ctx, n)
 			}
@@ -127,13 +127,13 @@ func resyncDelay(untilChange time.Duration, ok bool) time.Duration {
 
 // Register takes a connected node into the service, and pushes to it once
 // the first cycle has started; until then that cycle serves it.
-func (k *Keeper[K]) Register(n K) {
+func (k *Keeper) Register(n string) {
 	k.cycle.Register(n)
 	k.trigger(n, reconnect)
 }
 
 // Unregister takes a node out, with what was remembered of its pushes.
-func (k *Keeper[K]) Unregister(n K) {
+func (k *Keeper) Unregister(n string) {
 	k.cycle.Unregister(n)
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -141,10 +141,10 @@ func (k *Keeper[K]) Unregister(n K) {
 }
 
 // TimeFailure answers a node's report that it has no time.
-func (k *Keeper[K]) TimeFailure(n K) { k.trigger(n, failure) }
+func (k *Keeper) TimeFailure(n string) { k.trigger(n, failure) }
 
 // Close ends the service and every push, and waits for them.
-func (k *Keeper[K]) Close() {
+func (k *Keeper) Close() {
 	k.mu.Lock()
 	k.closed = true
 	k.mu.Unlock()
@@ -156,7 +156,7 @@ func (k *Keeper[K]) Close() {
 // trigger pushes to a node outside the cycle. Mirrors matterjs-server
 // packages/ws-controller/src/controller/TimeSyncManager.ts:237-274 at 9df552b
 // (syncNode).
-func (k *Keeper[K]) trigger(n K, why trigger) {
+func (k *Keeper) trigger(n string, why trigger) {
 	if !k.cycle.Has(n) || !k.cfg.Connected(n) || !k.begin(n, why) {
 		return
 	}
@@ -167,13 +167,13 @@ func (k *Keeper[K]) trigger(n K, why trigger) {
 }
 
 // mayPush is whether a push for why may start now.
-func (k *Keeper[K]) mayPush(n K, why trigger) bool {
+func (k *Keeper) mayPush(n string, why trigger) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	return k.mayPushLocked(n, why)
 }
 
-func (k *Keeper[K]) mayPushLocked(n K, why trigger) bool {
+func (k *Keeper) mayPushLocked(n string, why trigger) bool {
 	if _, busy := k.pushing[n]; busy || k.closed || !k.open {
 		return false
 	}
@@ -195,7 +195,7 @@ func (k *Keeper[K]) mayPushLocked(n K, why trigger) bool {
 // begin takes the node for a push for why, false when none may start. The
 // attempt is what counts, so a push that fails is not repeated at once. A
 // trigger's push is counted in work.
-func (k *Keeper[K]) begin(n K, why trigger) bool {
+func (k *Keeper) begin(n string, why trigger) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
 	if !k.mayPushLocked(n, why) {
@@ -214,12 +214,12 @@ func (k *Keeper[K]) begin(n K, why trigger) bool {
 }
 
 // push sends the time to a node begin took.
-func (k *Keeper[K]) push(ctx context.Context, n K) {
+func (k *Keeper) push(ctx context.Context, n string) {
 	res, err := k.cfg.Sync(ctx, n)
 	k.mu.Lock()
 	delete(k.pushing, n)
 	k.mu.Unlock()
-	log := k.cfg.Logger.With(slog.Any("node", n))
+	log := k.cfg.Logger.With(slog.String("node", n))
 	switch {
 	case ctx.Err() != nil:
 	case err != nil:

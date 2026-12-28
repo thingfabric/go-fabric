@@ -298,6 +298,10 @@ type Config struct {
 	// OTA provider on the controller's endpoint tree ([OTAConfig],
 	// [OTAProviderEndpoint]); nil runs neither.
 	OTA *OTAConfig
+	// Time, when set, gives the nodes the host's time: at commissioning, on
+	// request ([Controller.Time]) and, with its Service, for as long as they
+	// are connected ([TimeConfig]); nil gives them none.
+	Time *TimeConfig
 	// GroupTransport is the transport group messages leave on; nil is the
 	// controller's own UDP socket, as matter.js's node sends from its own
 	// interface. A test hands a redirecting transport here.
@@ -476,7 +480,10 @@ type Controller struct {
 	otaHandoffs otaHandoffs
 	registry    atomic.Pointer[client.Registry]
 	armer       *peer.RebootResubscribeArmer
-	armerObs    atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
+	// time gives the nodes the host's time (time.go), nil without
+	// Config.Time; New sets it.
+	time     *Time
+	armerObs atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
 	// groups is the groups the controller sends to (groups.go).
 	groups *Groups
 	// links is the controller's link operation (links.go), built on the
@@ -740,6 +747,7 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	if cfg.OTA != nil {
 		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
+	c.openTime(cfg.Time, c.reg, log) //nolint:contextcheck // the service's pushes run on its own lifetime, until Close
 	c.registry.Store(c.reg)
 	c.startTrace() //nolint:contextcheck // a missed ICD Check-In cuts the offline report on the recorder's own bounded context (cutOnce), as the observers carry none
 	c.reach.observe(c.mgr, c.peers)
@@ -1013,6 +1021,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		// is the one subs.Close below returns.
 		_ = c.subs.BlockNewActivity(ctx)
 	}
+	c.time.close()
 	c.unwatchAllICD()
 	c.reach.stop()
 	c.clearLive()
@@ -1694,6 +1703,9 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
 		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
 		Logger: opts.rec.logger(c.log),
+	}
+	if c.time != nil {
+		o.Time = &c.time.src
 	}
 	if opts.editForTest != nil {
 		opts.editForTest(&o)

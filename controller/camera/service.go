@@ -9,16 +9,12 @@ import (
 	"log/slog"
 	"slices"
 	"sync"
-	"time"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 )
-
-// matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (Matter §7.19.2.3).
-var matterEpoch = time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
 
 // The refusals of [New].
 var (
@@ -76,8 +72,9 @@ type Config struct {
 	// Observer receives what no call's own result reports.
 	Observer Observer
 	// SyncTime pushes the controller's time to a camera that refused an
-	// offer for its missing clock; nil sends SetUTCTime on the camera's
-	// root endpoint.
+	// offer for its missing clock; nil is the controller's Time
+	// (controller.Config.Time) and, without one, SetUTCTime by the
+	// controller's clock.
 	SyncTime func(ctx context.Context, node *client.Node) error
 	// Logger is the service's logger, nil discards.
 	Logger *slog.Logger

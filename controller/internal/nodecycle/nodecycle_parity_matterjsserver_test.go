@@ -7,6 +7,7 @@ import (
 	"context"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -25,8 +26,8 @@ const (
 // long-idle-time ones; gate holds them in Process until release or the
 // cycle's end.
 type processor struct {
-	*Cycle[int]
-	cfg Config[int]
+	*Cycle
+	cfg Config
 
 	mu       sync.Mutex
 	started  []int
@@ -36,15 +37,15 @@ type processor struct {
 	serial   map[int]bool
 }
 
-func newProcessor(t *testing.T, edit func(*Config[int])) *processor {
+func newProcessor(t *testing.T, edit func(*Config)) *processor {
 	t.Helper()
 	p := &processor{serial: map[int]bool{}}
 	locked := func(f func() bool) bool { p.mu.Lock(); defer p.mu.Unlock(); return f() }
-	p.cfg = Config[int]{
+	p.cfg = Config{
 		Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler), Interval: cycleDelay,
 		First:    func() time.Duration { return cycleDelay },
-		Eligible: func(int) bool { return locked(func() bool { return !p.offline }) },
-		Deferred: func(k int) bool { return locked(func() bool { return k > 10 && !p.serial[k] }) },
+		Eligible: func(string) bool { return locked(func() bool { return !p.offline }) },
+		Deferred: func(id string) bool { return locked(func() bool { return len(id) > 1 && !p.serial[number(id)] }) },
 		Process:  p.process,
 	}
 	if edit != nil {
@@ -55,7 +56,14 @@ func newProcessor(t *testing.T, edit func(*Config[int])) *processor {
 	return p
 }
 
-func (p *processor) process(ctx context.Context, k int) {
+// The nodes are numbers here, for a list that reads and sorts well.
+func (p *processor) Register(k int) bool   { return p.Cycle.Register(strconv.Itoa(k)) }
+func (p *processor) Unregister(k int) bool { return p.Cycle.Unregister(strconv.Itoa(k)) }
+
+func number(id string) int { k, _ := strconv.Atoi(id); return k }
+
+func (p *processor) process(ctx context.Context, id string) {
+	k := number(id)
 	p.mu.Lock()
 	p.started = append(p.started, k)
 	gate := p.gate
@@ -191,7 +199,7 @@ func TestCycleStartsOver(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		firsts := 0
-		p := newProcessor(t, func(c *Config[int]) {
+		p := newProcessor(t, func(c *Config) {
 			c.First = func() time.Duration { firsts++; return 10 * time.Second }
 			c.Interval = time.Hour
 		})
@@ -216,7 +224,7 @@ func TestCycleNextDelay(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		delays := []time.Duration{5 * time.Second, 0, -time.Second}
-		p := newProcessor(t, func(c *Config[int]) {
+		p := newProcessor(t, func(c *Config) {
 			c.NextDelay = func() time.Duration { d := delays[0]; delays = delays[1:]; return d }
 		})
 		p.Register(1)

@@ -8,7 +8,9 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strconv"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -22,7 +24,7 @@ const pastStartup = startupBase + startupPerNode + time.Second
 
 // nodes is the controller a Keeper serves. Node 11 is a long-idle-time one.
 type nodes struct {
-	*Keeper[int]
+	*Keeper
 
 	mu        sync.Mutex
 	connected map[int]bool
@@ -31,7 +33,7 @@ type nodes struct {
 	gate      chan struct{} // while set, a push waits for it or its end
 	pushing   int
 	change    func() (time.Duration, bool)
-	counted   int
+	counted   atomic.Int32
 }
 
 func newNodes(connected ...int) *nodes {
@@ -39,19 +41,26 @@ func newNodes(connected ...int) *nodes {
 	for _, k := range connected {
 		n.connected[k] = true
 	}
-	n.Keeper = New(Config[int]{
+	n.Keeper = New(Config{
 		Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler), Sync: n.sync,
-		Connected:  func(k int) bool { n.mu.Lock(); defer n.mu.Unlock(); return n.connected[k] },
-		Deferred:   func(k int) bool { return k > 10 },
-		Nodes:      func() int { n.mu.Lock(); defer n.mu.Unlock(); n.counted++; return 1 },
+		Connected:  func(id string) bool { n.mu.Lock(); defer n.mu.Unlock(); return n.connected[number(id)] },
+		Deferred:   func(id string) bool { return len(id) > 1 },
+		Nodes:      func() int { n.counted.Add(1); return 1 },
 		NextChange: func() (time.Duration, bool) { return n.change() },
 	})
 	return n
 }
 
-func (n *nodes) sync(ctx context.Context, k int) (timesync.Result, error) {
+// The nodes are numbers here, for lists that read well.
+func (n *nodes) Register(k int)    { n.Keeper.Register(strconv.Itoa(k)) }
+func (n *nodes) Unregister(k int)  { n.Keeper.Unregister(strconv.Itoa(k)) }
+func (n *nodes) TimeFailure(k int) { n.Keeper.TimeFailure(strconv.Itoa(k)) }
+
+func number(id string) int { k, _ := strconv.Atoi(id); return k }
+
+func (n *nodes) sync(ctx context.Context, id string) (timesync.Result, error) {
 	n.mu.Lock()
-	n.calls = append(n.calls, k)
+	n.calls = append(n.calls, number(id))
 	gate, err := n.gate, n.err
 	n.pushing++
 	n.mu.Unlock()
@@ -67,6 +76,10 @@ func (n *nodes) sync(ctx context.Context, k int) (timesync.Result, error) {
 	n.mu.Unlock()
 	return timesync.Result{}, err
 }
+
+// hold makes every push from now on wait for the gate; fail makes them fail.
+func (n *nodes) hold()          { n.mu.Lock(); defer n.mu.Unlock(); n.gate = make(chan struct{}) }
+func (n *nodes) fail(err error) { n.mu.Lock(); defer n.mu.Unlock(); n.err = err }
 
 func (n *nodes) connect(k int) { n.mu.Lock(); defer n.mu.Unlock(); n.connected[k] = true }
 
@@ -165,7 +178,7 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, 0)
 	})
 	started("deduplicates when a sync is already in flight", func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		reconnect(n)
 		reconnect(n)
 		n.TimeFailure(1)
@@ -174,7 +187,7 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, 0, 1)
 	})
 	started("clears the in-flight marker after completion so periodic resync is not blocked", func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		reconnect(n)
 		close(n.gate)
 		n.after(t, 2*time.Minute, 1)
@@ -215,8 +228,8 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.Register(1)
 		n.Register(2)
 		n.Register(1)
-		if n.counted != 1 {
-			t.Errorf("the nodes were counted %d times", n.counted)
+		if n.counted.Load() != 1 {
+			t.Errorf("the nodes were counted %d times", n.counted.Load())
 		}
 	})
 	run("defers a trigger sync until the first periodic cycle", one, func(t *testing.T, n *nodes) {
@@ -241,10 +254,10 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, 0, 1, 1, 1)
 	})
 	started("does not let a failed reconnect attempt spend the timeFailure leash", func(t *testing.T, n *nodes) {
-		n.err = errors.New("no")
+		n.fail(errors.New("no"))
 		reconnect(n)
 		n.after(t, 0, 1)
-		n.err = nil
+		n.fail(nil)
 		n.TimeFailure(1)
 		n.after(t, 0, 1, 1)
 	})
@@ -285,15 +298,15 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, 0)
 	})
 	run("consults the lookup when scheduling the cycle that follows a sync", one, func(t *testing.T, n *nodes) {
-		asked := 0
-		n.change = func() (time.Duration, bool) { asked++; return 0, false }
+		var asked atomic.Int32
+		n.change = func() (time.Duration, bool) { asked.Add(1); return 0, false }
 		n.Register(1)
-		if asked != 0 {
+		if asked.Load() != 0 {
 			t.Error("asked before the first cycle")
 		}
 		n.after(t, pastStartup, 1)
-		if asked != 1 {
-			t.Errorf("asked %d times", asked)
+		if asked.Load() != 1 {
+			t.Errorf("asked %d times", asked.Load())
 		}
 	})
 
@@ -303,12 +316,12 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, pastStartup+time.Minute, 1)
 	})
 	started("skips peers that already have an in-flight sync", func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		reconnect(n)
 		n.after(t, pastStartup, 1)
 	})
 	run("skips a trigger sync while a periodic sync for the same peer is in flight", one, func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		n.Register(1)
 		n.after(t, pastStartup, 1)
 		n.TimeFailure(1)
@@ -329,7 +342,7 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 	// The stop cases: the reference waits for a push under way, but not for
 	// one to a long-idle-time node. Here Close ends each push and waits for all.
 	run("interrupts a periodic cycle mid-batch and skips remaining nodes", []int{1, 2}, func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		n.Register(1)
 		n.Register(2)
 		n.after(t, pastStartup, 1)
@@ -337,13 +350,13 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 		n.after(t, time.Hour, 1)
 	})
 	started("ends in-flight syncs before completing", func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		reconnect(n)
 		n.after(t, 0, 1)
 		n.closes(t)
 	})
 	run("ends an in-flight sync of a long idle time node, unregistered or not", []int{11, 12}, func(t *testing.T, n *nodes) {
-		n.gate = make(chan struct{})
+		n.hold()
 		n.completeStartup()
 		n.Register(11)
 		synctest.Wait()
@@ -373,7 +386,7 @@ func TestKeeperSlotIsThePushs(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := newNodes(1)
 		defer n.Close()
-		n.gate = make(chan struct{})
+		n.hold()
 		n.completeStartup()
 		n.Register(1)
 		n.after(t, 0, 1)

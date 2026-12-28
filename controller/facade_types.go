@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -174,6 +175,15 @@ type (
 	// DiagnosticSectionSource supplies a host's sections of a report
 	// ([diagreport.SectionSource]).
 	DiagnosticSectionSource = diagreport.SectionSource
+)
+
+// The time the nodes get ([TimeConfig], [Time]).
+type (
+	// TimeSource is the clock and the time zone a host vouches for
+	// ([timesync.Source]).
+	TimeSource = timesync.Source
+	// TimeResult is what a node made of the time ([timesync.Result]).
+	TimeResult = timesync.Result
 )
 
 // The software updates ([SoftwareUpdates], [OTAConfig]).
