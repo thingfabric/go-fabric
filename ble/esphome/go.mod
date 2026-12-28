@@ -6,7 +6,7 @@ require (
 	github.com/flynn/noise v1.1.0
 	github.com/miekg/dns v1.1.74
 	golang.org/x/crypto v0.62.0
-	thingfabric.dev/go-fabric v0.49.0
+	thingfabric.dev/go-fabric v0.50.0
 )
 
 require (
