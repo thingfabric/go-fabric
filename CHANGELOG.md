@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.50.0] — 2026-12-28
+
+After v0.49.0, a minor release for a controller host, with two breaks. The first request after a device changed its addresses is answered in about a second instead of failing, and a device on a host with many addresses keeps one that works. `Config.Interfaces` holds a controller to host interfaces by name. The debug log follows interactions, software updates, intermittently connected devices and camera sessions by session and exchange, without keys or tokens. `NodeID.Class` sorts node ids, and `fabrictest` has an attestation authority for a host's own tests. The breaks: `Groups.Set` refuses a key set no member takes, and `transport/udp.Config` no longer compares with `==`; both are under *Changed*. The store schema stays 13.
+
 ### Added
 
 - `client/exchange`: `Session.OnRetransmission`, `Session.Unanswered` and `Session.RetransmitPending`; `client/peer`: `ReasonUnacknowledged`, the reason of a `Reachability` whose check a missing acknowledgement started; `diagreport`: `ProbeUnacknowledged` (#885).
@@ -43,7 +47,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
-- `controller`: the first request after a device changed its addresses is answered (#885). It went to the old address and failed after 13 to 15 s when the device had been heard within the last ten minutes. Now, while a message waits for its acknowledgement and DNS-SD names other addresses, those are probed at once; the session moves to the one that answers and the message follows it. A device whose DNS-SD records have expired is asked for at once, not when the request has failed. The debug line `matter.controller.peer.address_check_skipped` says why an address change led to no probe.
+- `controller`: the first request after a device changed its addresses is answered (#885). It went to the old address and failed after 13 to 15 s when the device had been heard within the last ten minutes. Now, when a message was sent again twice without an acknowledgement and DNS-SD names other addresses, those are probed at once; the session moves to the one that answers and the message follows it. A device whose DNS-SD records have expired is asked for at once, not when the request has failed. The debug line `matter.controller.peer.address_check_skipped` says why an address change led to no probe.
 - `client/discovery`: a device on a host with many addresses keeps some of every kind in the DNS-SD cache. The cache held five per host and dropped the one received longest ago, so IPv4 addresses that came last could push out every IPv6 address, and commissioning or a reconnect had none left that works. It holds 16 now, before and after an SRV names the host, and link-local, unique local, other IPv6 and IPv4 addresses share them whatever order they arrive in; a host with more keeps the same ones at every announcement (#883).
 - `examples/reference-controller`: `group create` states the group's address to a member that serves Groupcast. Without it the member listened on the shared address while the controller sent to the group's own, so `group send` reached nobody. `--address` is `auto` by default: the group's own address, or the shared one when a member has Groupcast without the PerGroupAddr feature; an address a member cannot listen on is an error before any node is written to (#873).
 
@@ -3549,7 +3553,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...HEAD
+[0.50.0]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/thingfabric/go-fabric/compare/v0.47.0...v0.48.0
 [0.47.0]: https://github.com/thingfabric/go-fabric/compare/v0.46.0...v0.47.0
