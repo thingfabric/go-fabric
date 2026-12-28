@@ -644,6 +644,12 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
 
+A camera without a time cannot check the certificate of a `stuns:` or
+`turns:` server and refuses the offer. The service then gives it the time and
+sends the offer once more: the time and the zone of `controller.Config.Time`,
+or, without one, the time of the controller's clock. `camera.Config.SyncTime`
+replaces that push.
+
 How large a frame the camera is asked for follows from three things: its
 sensor, the level the offer states for the codec, and
 `VideoBounds.MaxResolution`. Without a `MaxResolution` the offer's level is a

@@ -424,3 +424,60 @@ svc.Changed() // a debounced rebuild
 ```
 
 *Source: `controller/topology/build.go`, `controller/topology/thread.go`, `controller/topology/service.go`, `thread/brdiscovery/registry.go`, `client/discovery/watch.go`, `controller/controller.go` (`BorderRouters`).*
+
+## `controller/refresh`
+
+**Gives.** Attributes that a subscription does not keep current, read
+again on a schedule. What the model gives the changes-omitted quality, a
+node leaves out of its reports by design, and some products leave out
+more. A `refresh.Rule` has a `Select`, which names the
+attributes to read of a node by its image, an `Interval` (60 s at least)
+and the time to the `First` round (30 s at least). `refresh.New` runs the
+rules over a controller: one node after the other, two seconds apart, a
+long-idle-time node when it wakes. The values land in the node's image
+and reach its observers as reported ones do. Two rules rest on the
+standard data model:
+
+- `refresh.ThreadTables()` — the neighbour table, the route table and the
+  network interfaces of every Thread node, once a day, so that a
+  `topology.Service` over the same controller does not age.
+- `refresh.ChangesOmitted(every, clusters...)` — the attributes with
+  that quality, of the clusters named. There is no default set: every read
+  costs a mesh airtime and a battery charge.
+
+**When.** You draw a Thread graph over days, you show a diagnostics
+counter, or a product keeps a value in a cluster of its vendor's and does
+not report it. What a product needs is the host's knowledge, so go-fabric
+has no rule for one; the host writes it over the definition of the
+cluster it brings:
+
+```go
+svc := refresh.New(ctrl, refresh.Config{Rules: []refresh.Rule{
+	refresh.ThreadTables(),
+	{
+		Name: "example plug", Interval: time.Minute, First: 45 * time.Second,
+		Select: func(n *client.Node) (paths []client.AttributePath) {
+			root := n.Endpoint(0)
+			info, _ := basicinformation.StateFrom(root.Cluster(basicinformation.ClusterID))
+			if info.VendorId != vendorID {
+				return nil
+			}
+			for _, ep := range n.Endpoints() {
+				if ep.Cluster(electricalpowermeasurement.ClusterID) != nil {
+					return nil // its firmware has the standard cluster, which it reports
+				}
+				if _, ok := ep.Cluster(plug.ClusterID).Value(plug.AttrWatt); ok {
+					paths = append(paths, client.AttributeAt(ep.Number(), plug.ClusterID, plug.AttrWatt))
+				}
+			}
+			return paths
+		},
+	},
+}})
+defer svc.Close() // before the controller's
+```
+
+`Select` runs as a node connects, as its structure changes and before
+each read, on any goroutine; it reads the image and nothing else.
+
+*Source: `controller/refresh/refresh.go`, `controller/refresh/rules.go`, `controller/refresh/vendor_rule_test.go`.*

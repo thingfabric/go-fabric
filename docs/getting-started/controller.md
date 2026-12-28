@@ -387,7 +387,7 @@ The steps carry matter.js's numbers and names
 (`ControllerCommissioningFlow.ts`): `GetInitialData` 0.1,
 `GeneralCommissioning.ArmFailsafe` 7.1,
 `GeneralCommissioning.ConfigureRegulatoryInformation` 8.1,
-`TimeSynchronization.SynchronizeTime` 8.2,
+`TimeSynchronization.SynchronizeTime` 8.2 (skipped without `Config.Time`),
 `OperationalCredentials.DeviceAttestation` 10.1,
 `OperationalCredentials.Certificates` 11.1, `AccessControl` 15.1,
 `NetworkCommissioning.Validate`, `.Wifi` and `.Thread` 16.1 to 16.3 (BLE
@@ -1311,6 +1311,47 @@ admits these images and logs each admission
 record — may come over `http:` from any address and needs no checksum.
 
 *Source: `dcl/ota.go` (`OTAVersions.Download`, `OTAVersions.DownloadHostURL`), `dcl/client.go` (`Client.AllowPrivateDestinations`, `newGuardedClient`), `controller/softwareupdate/images.go` (`Images.DownloadUpdate`, `Images.UpdateInfoFromURL`, `ImagesConfig.AllowUnverifiedLedgerImages`).*
+
+### Time
+
+`Config.Time` lets the controller give its nodes the host's time:
+
+```go
+berlin, err := time.LoadLocation("Europe/Berlin")
+// …
+cfg.Time = &controller.TimeConfig{
+	Source:  controller.TimeSource{Location: berlin, Floor: buildTime},
+	Service: true,
+}
+```
+
+- **At commissioning**, step 8.2: a device with the TimeSynchronization
+  cluster gets SetUTCTime and, when it takes a time zone, SetTimeZone and
+  SetDSTOffset, before it has to check a certificate. Whatever it makes
+  of them, the commissioning goes on; the step takes ten seconds at the
+  most.
+- **On request**: `Controller.Time().Sync(ctx, node)`. A node that keeps a
+  time of its own answers with `Declined`, which is no error.
+- **As a service**, with `Service`: a first round a few minutes after the
+  start, then daily and a minute after the zone changes its offset; a node
+  that connects, at most once a day; a node that reports a time failure,
+  at most once a minute. It serves the nodes with an automatic
+  subscription. A long-idle-time node gets the time when it wakes.
+
+**The host vouches for its clock.** A node takes the time as given and
+judges certificates, schedules and time-bound access by it. The controller
+sends nothing while the clock reads a time before `Floor` or before the
+start of the fabric's root certificate, but it cannot notice a clock that
+runs ahead. Set `Config.Time` where a time service sets the clock.
+
+**`Location` replaces the zone the node has**, another administrator's
+too, and an unattested device learns its name at commissioning. Without one
+no zone is sent.
+
+Without `Config.Time` the controller sends no time, but for the one a
+camera needs before a session ([Camera](../guides/camera.md)).
+
+*Source: `controller/time.go`, `controller/timesync`, `controller/commissioner/synctime.go`.*
 
 ### TCP
 

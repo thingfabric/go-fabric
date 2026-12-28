@@ -77,6 +77,9 @@ a declaration line at the matter.js commit `parity/schema.json` records as
 | Links: a Binding and its grant (controller) | `controller/link` | `PlanLinks`, `Evaluate`, `Operator.Apply` | none at pin (a search of `packages/*/src`, `packages/nodejs-shell` and `packages/examples` for code writing Binding and ACL together found none) |
 | Commissioner | `controller/commissioner` | `Commissioner` | `ControllerCommissioner` (`packages/protocol/src/peer/ControllerCommissioner.ts:242`), `ControllerCommissioningFlow` (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:334`) |
 | Peers of a controller | `client/peer` | `Set` | `PeerSet` (`packages/protocol/src/peer/PeerSet.ts:56`), `Peer` (`packages/protocol/src/peer/Peer.ts:64`) |
+| Time given to nodes (controller) | `controller/timesync` | `Push`, `PlanOf` | none at pin: commissioning step 8.2 is a stub (`packages/protocol/src/peer/ControllerCommissioningFlow.ts:1306`) |
+| Time given to nodes: the controller's service | `controller` | `TimeConfig`, `Time.Sync`, `controller/time.go` | none at pin (searched `packages/protocol/src` and `packages/node/src` for a caller of `setUtcTime`) |
+| Attributes read again on a schedule (controller) | `controller/refresh` | `New`, `Rule`, `ThreadTables`, `ChangesOmitted` | none at pin (searched `packages/node/src/node/client`, `packages/node/src/behavior/system` and `packages/protocol/src/peer` for a periodic timer that reads attributes) |
 | Bridge composition | `bridge` | `New`, `Bridge.Start`, `bridge/bridge.go` | `ServerNetworkRuntime` (`packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:68`) |
 | Endpoint assembly | `endpoint` | `Assembler` | `AggregatorEndpointDefinition` (`packages/node/src/endpoints/aggregator.ts:122`), `BridgedNodeEndpointDefinition` (`packages/node/src/endpoints/bridged-node.ts:134`), `Endpoint` (`packages/node/src/endpoint/Endpoint.ts:65`) |
 | Device layer | `device` | `New`, `Device` | `MutableEndpoint` (`packages/node/src/endpoint/type/MutableEndpoint.ts:50`), `OnOffLightDeviceDefinition` (`packages/node/src/devices/on-off-light.ts:120`) |
@@ -105,7 +108,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 flowchart TD
   L8["support (68)"]
   L7["facade (3)"]
-  L6["roles (26)"]
+  L6["roles (30)"]
   L5["endpoints (6)"]
   L4["servers (64)"]
   L3["model-and-protocol (172)"]
@@ -129,10 +132,10 @@ flowchart TD
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|275| L3
+  L6 -->|281| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|88| L0
+  L6 -->|95| L0
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -235,7 +238,7 @@ flowchart TD
 
 ### roles
 
-26 packages.
+30 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -253,10 +256,14 @@ flowchart TD
 | `controller/dcl` | Package dcl is the controller's use of the CSA Distributed Compliance Ledger, with the behaviour of matter.js packages/protocol/src/dcl/ at 0ceb202d (ADR 0020 stage 6) — \[CertificateStore\] the parts of DclCertificateService.ts the attestation check consults (the PAA and CD signer trust store, refreshed daily, and the CRL revocation check of Matter Core §6.2.4.1). |
 | `controller/dcl/snapshot` | Package snapshot is the controller's offline DCL trust set: the production PAAs and Certification Declaration signers of the CSA Distributed Compliance Ledger as DER files with a SOURCE manifest, embedded from data/ and refreshed by \`make update-dcl-snapshot\` — a review step like the schema refresh, never automatic. |
 | `controller/internal/clientseam` | Package clientseam carries the one-way seam through which the tests of the controller's other packages load a client node as a store holds it, without the registry a node otherwise exists only in (go-fabric#169). |
+| `controller/internal/nodecycle` | Package nodecycle runs a piece of work on every registered node over and over: node after node with a pause between two, so that a cycle does not reach a mesh as a burst, and long-idle-time nodes beside it, because one of them can hold an interaction for hours. |
+| `controller/internal/timekeeper` | Package timekeeper decides when a controller gives its nodes the time: once after the start, then daily and after a change of the zone's offset, when a node connects and when it reports that it has none. |
 | `controller/internal/updates` | Package updates is the controller's software-update manager: the consents, the update queue, the announcements and the OTA provider's update attempts. |
 | `controller/internal/updateseam` | Package updateseam carries the one-way seam through which the update manager, controller/internal/updates, reaches the unexported helpers of the value package it serves, controller/softwareupdate: the period of a check policy, the check of a policy, and the stored images applicable to a node. |
 | `controller/link` | Package link is the controller's link operation: a unicast Binding on a source endpoint together with the Operate grant on the target node that lets the bound client reach it, planned, checked and removed as one operation (go-fabric#834). |
+| `controller/refresh` | Package refresh reads attributes again that a subscription does not keep current. |
 | `controller/softwareupdate` | Package softwareupdate is the controller's OTA push: matter.js's SoftwareUpdateManager and OtaAnnouncements (packages/node/src/behavior/system/software-update/ at 2fc8945be) and the storage half of its DclOtaUpdateService (packages/protocol/src/dcl/DclOtaUpdateService.ts). |
+| `controller/timesync` | Package timesync gives a node the time: the commands SetUTCTime, SetTimeZone and SetDSTOffset of its TimeSynchronization cluster, in the order and under the conditions matterjs-server sends them (\[Push\]), and the split of a time zone into what the last two carry (\[PlanOf\]). |
 | `controller/topology` | Package topology is the network graph of the controller's commissioned nodes, with the behaviour of matterjs-server's NetworkTopologyService at 9df552b (github.com/matter-js/matterjs-server, packages/ws-controller/src/controller/NetworkTopologyService.ts) and the derivation it shares with its dashboard (packages/ws-client/src/topology/topology-utils.ts), whose wire types (packages/ws-client/src/models/model.ts) name this package's. |
 | `internal/bridgeseam` | Package bridgeseam carries the one-way seams through which packages of this module reach bridge internals that are not public API: the bridge/bridgetest support package (test support) and node's internal tests. |
 | `internal/controllerseam` | Package controllerseam carries the controller's test seams: the scripted OTA provider a certification harness drives (UseOTAScript), and the stack below the role's API and the edit of the node registry's composition that fabrictest's controller is built with (StackOf, EditRegistry), and the keeper a camera report is kept in (KeepReport). |
