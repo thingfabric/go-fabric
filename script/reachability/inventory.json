@@ -11537,14 +11537,14 @@
       "identifier": "TestScanner_AddressChangesOfACachedDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_late_address_test.go",
-      "line": 17
+      "line": 16
     },
     {
       "package": "client/discovery",
       "identifier": "TestScanner_AddressChangesOfAnUnknownDevice",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_late_address_test.go",
-      "line": 56
+      "line": 51
     },
     {
       "package": "client/discovery",
