@@ -417,7 +417,10 @@ func TestPlanOfTwoChangesInOneDay(t *testing.T) {
 // version 1 zone file (RFC 9636) of two transitions and two types.
 func changing(t *testing.T, from, until time.Time) *time.Location {
 	t.Helper()
-	be := func(v int64) []byte { u := uint32(v); return []byte{byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)} } //nolint:gosec // a test instant in range
+	be := func(v int64) []byte {
+		u := uint32(v)
+		return []byte{byte(u >> 24), byte(u >> 16), byte(u >> 8), byte(u)}
+	} //nolint:gosec // a test instant in range
 	b := append([]byte("TZif"), make([]byte, 16)...)
 	for _, n := range []int64{0, 0, 0, 2, 2, 4} {
 		b = append(b, be(n)...)
