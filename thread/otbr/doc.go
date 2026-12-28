@@ -14,8 +14,9 @@
 // detection of caseNormalizer.ts (pascal on older builds, camel after
 // 2024), the parse helpers of parseHexBytes.ts and the error classification
 // of OtbrRestError.ts; [Probe] is OtbrRestProbe.ts, and
-// [Client.Diagnostics] reads the subset of translation.ts the diagnostics
-// server needs. A key reads alike in both casings, so no answer is
+// [Client.CollectDiagnostics] is OtbrRestDiagnosticSource.ts: the
+// diagnostics of the network's devices over both flavours of the API, each
+// record read as translation.ts reads it. A key reads alike in both casings, so no answer is
 // rewritten first. Standard library only (net/http).
 //
 // The REST link is plaintext HTTP — ot-br-posix serves no TLS, and
@@ -29,11 +30,14 @@
 // The client's mutating operations — the Thread interface's state, the
 // active and pending datasets — are unexported: the one way to them is
 // [BorderRouter], whose activation the Thread Border Router Management
-// server runs under the node's fail-safe. matter.js's factoryReset,
-// setCommissionerState, the joiner operations and the collection API's
-// actions are not wrapped at all: they can break up the user's Thread network
-// (thread-br-client's README has a warning), and nothing the servers serve
-// needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
+// server runs under the node's fail-safe. A collection of diagnostics changes
+// something at the border router with three requests and no other: it drops
+// the results of the last one, has the border router look for the network's
+// devices, and has it query each. matter.js's factoryReset,
+// setCommissionerState, the joiner operations, the counter reset and the
+// energy scan are not wrapped at all: they can break up the user's Thread
+// network (thread-br-client's README has a warning) or act on its nodes, and
+// nothing here needs them. MeshCoP (CoAP over DTLS with EC-JPAKE) stays out (ADR
 // 0027 decision 5).
 //
 // The package sits in the support layer (script/archcheck): it imports the

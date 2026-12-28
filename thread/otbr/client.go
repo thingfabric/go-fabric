@@ -35,7 +35,8 @@ const DefaultTimeout = 5 * time.Second
 // (OtbrRestClient.ts:53-57).
 type Config struct {
 	// Host is the border router's host name or address; an IPv6 literal
-	// is bracketed (OtbrRestClient.ts:166). Required.
+	// is bracketed (OtbrRestClient.ts:166), a zone written as in
+	// "fe80::1%eth0". Required.
 	Host string
 	// Port is the REST port; 0 is [DefaultPort].
 	Port int
@@ -71,6 +72,7 @@ type Client struct {
 	http    *http.Client
 	clock   clock.Clock
 	logger  *slog.Logger
+	sweeps  sweeps
 }
 
 // NewClient returns a client of the border router cfg names.
@@ -82,7 +84,8 @@ func NewClient(cfg Config) (*Client, error) {
 	if port == 0 {
 		port = DefaultPort
 	}
-	host := cfg.Host
+	// A zone's "%" is escaped in a URL (RFC 6874).
+	host := strings.ReplaceAll(cfg.Host, "%", "%25")
 	if strings.Contains(host, ":") && !strings.HasPrefix(host, "[") {
 		host = "[" + host + "]"
 	}
@@ -359,13 +362,17 @@ func (c *Client) diagnostics(ctx context.Context, log *slog.Logger) ([]thread.Di
 	if err != nil {
 		return nil, err
 	}
+	return translateEntries(entries, log), nil
+}
+
+func translateEntries(entries []json.RawMessage, log *slog.Logger) []thread.DiagnosticResponse {
 	var out []thread.DiagnosticResponse
 	for _, e := range entries {
 		if r, ok := translateEntry(e, log); ok {
 			out = append(out, r)
 		}
 	}
-	return out, nil
+	return out
 }
 
 // DatasetHex is the active and pending dataset as the border router
@@ -534,8 +541,8 @@ func collection(body json.RawMessage) ([]json.RawMessage, bool) {
 // DiagnosticsCollection fetches the post-2024 diagnostics collection
 // /api/diagnostics, each entry as the border router sent it
 // (getDiagnosticsCollection, OtbrRestClient.ts:627-634). It holds what the
-// border router's actions last collected; the actions themselves
-// (postAction, getAction, clearDiagnostics) are not wrapped.
+// border router's actions last collected; [Client.CollectDiagnostics] has it
+// collect them anew.
 func (c *Client) DiagnosticsCollection(ctx context.Context) ([]json.RawMessage, error) {
 	return fetch(ctx, c, "/api/diagnostics", "an array", collection)
 }
@@ -580,7 +587,94 @@ func (c *Client) DetectDiagnosticsAPI(ctx context.Context) (DiagnosticsAPI, erro
 	return DiagnosticsAPINone, nil
 }
 
-// The mutating operations, reached only through [BorderRouter].
+// The mutating requests of a collection, reached only through
+// [Client.CollectDiagnostics].
+
+// clearDiagnostics drops the results the border router keeps: DELETE
+// /api/diagnostics (clearDiagnostics, OtbrRestClient.ts:642-645).
+func (c *Client) clearDiagnostics(ctx context.Context) error {
+	return c.mutate(ctx, http.MethodDelete, "/api/diagnostics", "", nil)
+}
+
+// actionKind is a task the client may have a border router run. The two
+// below are all there are; startAction posts no other.
+type actionKind string
+
+const (
+	// actionUpdateDeviceCollection has the border router look for the
+	// network's devices.
+	actionUpdateDeviceCollection actionKind = "updateDeviceCollectionTask"
+	// actionGetNetworkDiagnostic has it query one device.
+	actionGetNetworkDiagnostic actionKind = "getNetworkDiagnosticTask"
+)
+
+// jsonAPI is the media type of the action endpoints.
+const jsonAPI = "application/vnd.api+json"
+
+// startAction starts a task and returns its id: POST /api/actions (postAction,
+// OtbrRestClient.ts:570-590).
+func (c *Client) startAction(ctx context.Context, kind actionKind, attributes any) (id string, err error) {
+	if kind != actionUpdateDeviceCollection && kind != actionGetNetworkDiagnostic {
+		return "", fmt.Errorf("otbr: the task %q is not a diagnostic one", kind)
+	}
+	const path = "/api/actions"
+	type task struct {
+		Type       actionKind `json:"type"`
+		Attributes any        `json:"attributes"`
+	}
+	body, err := json.Marshal(map[string][]task{"data": {{Type: kind, Attributes: attributes}}})
+	if err != nil {
+		return "", err
+	}
+	r, err := c.do(ctx, http.MethodPost, path, jsonAPI, jsonAPI, body)
+	if err != nil {
+		return "", err
+	}
+	if !r.ok() {
+		return "", statusError(http.MethodPost, path, r.status)
+	}
+	started, _ := collection(r.body)
+	if len(started) > 0 {
+		w, _ := asRecord[struct {
+			ID text `json:"id"`
+		}](started[0])
+		id = w.ID.value
+	}
+	// The id becomes a part of a path, so it must be one part of it.
+	if id == "" || strings.ContainsAny(id, "/?#%") {
+		return "", protocolError("POST %s returned no usable action id", path)
+	}
+	return id, nil
+}
+
+// actionStatus is the status of a started task (getAction,
+// OtbrRestClient.ts:598-625).
+func (c *Client) actionStatus(ctx context.Context, id string) (string, error) {
+	path := "/api/actions/" + id
+	r, err := c.do(ctx, http.MethodGet, path, jsonAPI, "", nil)
+	if err != nil {
+		return "", err
+	}
+	if !r.ok() {
+		return "", statusError(http.MethodGet, path, r.status)
+	}
+	type attributes struct {
+		Status text `json:"status"`
+	}
+	type action struct {
+		Attributes record[attributes] `json:"attributes"`
+	}
+	w, _ := asRecord[struct {
+		Data record[action] `json:"data"`
+	}](r.body)
+	if err := checkFields(path, w); err != nil {
+		return "", err
+	}
+	return w.Data.value.Attributes.value.Status.value, nil
+}
+
+// The mutating operations on the border router itself, reached only through
+// [BorderRouter].
 
 // setState enables or disables the Thread interface: PUT /node/state with
 // "enable" or "disable" as JSON (setState, OtbrRestClient.ts:405-415).

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -263,6 +264,11 @@ func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	}
 	if c.BaseURL() != "http://[fd00::1]:8081" {
 		t.Errorf("BaseURL %s", c.BaseURL())
+	}
+	// A zone (own): escaped in the URL, whole again in its host name.
+	c, _ = NewClient(Config{Host: "fe80::1%eth0", Port: 80})
+	if u, err := url.Parse(c.BaseURL()); err != nil || c.BaseURL() != "http://[fe80::1%25eth0]:80" || u.Hostname() != "fe80::1%eth0" {
+		t.Errorf("BaseURL %s with a zone, %v", c.BaseURL(), err)
 	}
 }
 

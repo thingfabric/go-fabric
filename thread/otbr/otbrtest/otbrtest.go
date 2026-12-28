@@ -37,7 +37,8 @@ type Options struct {
 	// at main does (the route is not registered).
 	NoDelete bool
 	// Diagnostics is the flavour served: "legacy" (default, GET
-	// /diagnostics), "collection" (/api/diagnostics as well), "none".
+	// /diagnostics), "collection" (/api/diagnostics with its actions as
+	// well), "none".
 	Diagnostics string
 	// Active is the active dataset's TLVs the border router starts with,
 	// nil for none; with one it starts as the leader.
@@ -49,6 +50,36 @@ type Options struct {
 	// [Diagnostics], whose record 0011223344556601 / 0x7400 is the border
 	// router's own.
 	DiagnosticsBody string
+	// Devices are the devices the collection flavour's actions find and
+	// query; nil is one per record of DiagnosticsBody.
+	Devices []Device
+	// ActionPolls is how many reads of an action answer "active" before it
+	// ends; 0 ends it on the first.
+	ActionPolls int
+}
+
+// Device is a device of the network, for the collection flavour.
+type Device struct {
+	// ExtAddress is its name in the directory /api/devices.
+	ExtAddress string
+	// Record is the JSON object a query of it adds to the results; ""
+	// for a device whose query always ends stopped.
+	Record string
+	// Stops is how many queries of it end stopped before one completes.
+	Stops int
+}
+
+// action is a task started with POST /api/actions.
+type action struct {
+	Type       string `json:"type"`
+	Attributes struct {
+		Destination string `json:"destination"`
+		// The discovery's attributes, each of them required
+		// (OtbrRestDiagnosticSource.ts:57-61).
+		MaxAge, MaxRetries, DeviceCount, Timeout *int
+	} `json:"attributes"`
+	polls int
+	ended string
 }
 
 // Request is one request the server answered.
@@ -68,6 +99,9 @@ type Server struct {
 	pollsLeft int
 	requests  []Request
 	faults    map[string]int
+	actions   []*action
+	queries   map[string]int
+	results   []json.RawMessage
 	down      bool
 }
 
@@ -80,7 +114,7 @@ var (
 
 // New starts a fake border router; Close stops it.
 func New(opts Options) *Server {
-	s := &Server{opts: opts, active: clone(opts.Active), state: "disabled", faults: map[string]int{}}
+	s := &Server{opts: opts, active: clone(opts.Active), state: "disabled", faults: map[string]int{}, queries: map[string]int{}}
 	if s.active != nil {
 		s.state = "leader"
 	}
@@ -93,8 +127,26 @@ func New(opts Options) *Server {
 	if s.opts.DiagnosticsBody == "" {
 		s.opts.DiagnosticsBody = Diagnostics
 	}
+	if s.opts.Devices == nil {
+		s.opts.Devices = devicesOf(s.opts.DiagnosticsBody)
+	}
 	s.Server = httptest.NewServer(http.HandlerFunc(s.serve))
 	return s
+}
+
+// devicesOf is a device per record of a /diagnostics body.
+func devicesOf(body string) []Device {
+	var records []json.RawMessage
+	_ = json.Unmarshal([]byte(body), &records) // a malformed body has no devices
+	out := make([]Device, 0, len(records))
+	for _, r := range records {
+		var node struct {
+			ExtAddress string `json:"extAddress"`
+		}
+		_ = json.Unmarshal(r, &node) // a record without an address is a device without one
+		out = append(out, Device{ExtAddress: node.ExtAddress, Record: string(r)})
+	}
+	return out
 }
 
 func clone(b []byte) []byte {
@@ -250,15 +302,96 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) { //nolint:funlen
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, s.opts.DiagnosticsBody)
-	case "GET /api/diagnostics":
-		if s.opts.Diagnostics != "collection" {
+	default:
+		if s.opts.Diagnostics != "collection" || !s.serveCollection(w, r, body) {
 			w.WriteHeader(http.StatusNotFound)
+		}
+	}
+}
+
+// serveCollection is the collection flavour, after the mock of matter.js
+// packages/thread-br-client/test/OtbrRestCollectionDiagnosticsTest.ts:21-128;
+// false for another route.
+func (s *Server) serveCollection(w http.ResponseWriter, r *http.Request, body []byte) bool {
+	id, isAction := strings.CutPrefix(r.URL.Path, "/api/actions/")
+	switch {
+	case r.Method+" "+r.URL.Path == "DELETE /api/diagnostics":
+		s.results = nil
+	case r.Method+" "+r.URL.Path == "GET /api/diagnostics":
+		writeJSON(w, append([]json.RawMessage{}, s.results...))
+	case r.Method+" "+r.URL.Path == "GET /api/devices":
+		directory := make([]map[string]string, 0, len(s.opts.Devices))
+		for _, d := range s.opts.Devices {
+			directory = append(directory, map[string]string{"extAddress": d.ExtAddress})
+		}
+		writeJSON(w, directory)
+	case r.Method+" "+r.URL.Path == "POST /api/actions":
+		s.startAction(w, body)
+	case r.Method == http.MethodGet && isAction:
+		n, err := strconv.Atoi(strings.TrimPrefix(id, "act-"))
+		if err != nil || n < 0 || n >= len(s.actions) {
+			return false
+		}
+		writeJSON(w, map[string]any{"data": map[string]any{"id": id, "attributes": map[string]any{"status": s.poll(s.actions[n])}}})
+	default:
+		return false
+	}
+	return true
+}
+
+func (s *Server) startAction(w http.ResponseWriter, body []byte) {
+	var request struct {
+		Data []*action `json:"data"`
+	}
+	if json.Unmarshal(body, &request) != nil || len(request.Data) != 1 {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+	a := request.Data[0]
+	switch at := a.Attributes; a.Type {
+	case "updateDeviceCollectionTask":
+		if at.MaxAge == nil || at.MaxRetries == nil || at.DeviceCount == nil || at.Timeout == nil {
+			w.WriteHeader(http.StatusUnprocessableEntity)
 			return
 		}
-		writeJSON(w, []any{})
+	case "getNetworkDiagnosticTask":
 	default:
-		w.WriteHeader(http.StatusNotFound)
+		w.WriteHeader(http.StatusBadRequest)
+		return
 	}
+	s.actions = append(s.actions, a)
+	writeJSON(w, map[string]any{"data": []any{map[string]any{
+		"id": fmt.Sprintf("act-%d", len(s.actions)-1), "type": a.Type, "attributes": map[string]any{"status": "pending"},
+	}}})
+}
+
+// poll is an action's status as one read of it finds it; the read that finds
+// a query completed adds the device's record to the results.
+func (s *Server) poll(a *action) string {
+	a.polls++
+	if a.ended != "" || a.polls <= s.opts.ActionPolls {
+		if a.ended != "" {
+			return a.ended
+		}
+		return "active"
+	}
+	a.ended = "completed"
+	if a.Type != "getNetworkDiagnosticTask" {
+		return a.ended
+	}
+	a.ended = "stopped"
+	for _, d := range s.opts.Devices {
+		if d.ExtAddress != a.Attributes.Destination || d.Record == "" {
+			continue
+		}
+		s.queries[d.ExtAddress]++
+		if s.queries[d.ExtAddress] > d.Stops {
+			s.results = append(s.results, json.RawMessage(d.Record))
+			a.ended = "completed"
+		}
+		break
+	}
+	return a.ended
 }
 
 // putState is PUT /node/state: "disable" disables the interface;
