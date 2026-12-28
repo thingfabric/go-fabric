@@ -42303,7 +42303,7 @@
       "identifier": "TestLongExercisedPaths",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 90
+      "line": 91
     },
     {
       "package": "internal/chiptool",
@@ -42485,14 +42485,14 @@
       "identifier": "TestWorkflowLongOnBasePathScoped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 214
+      "line": 215
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseReleaseShapePathScoped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_longpaths_test.go",
-      "line": 437
+      "line": 438
     },
     {
       "package": "internal/chiptool",
