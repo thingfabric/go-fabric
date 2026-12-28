@@ -14,6 +14,7 @@ pseudo-version of `main`.
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
 - `script/clustergen`: a host generates the definitions of its devices' own clusters with the module's generator as a Go tool, from a snapshot of its own: `go tool clustergen -custom custom.json -out clusters -import example.org/host/clusters -header header.txt`, and with `-check` it only compares. [Custom clusters](docs/reference/custom-clusters.md) has the form of the snapshot (#896).
+- `controller/camera`: `Config.KeyFrameInterval` and `Config.DefaultMaxFrameRate` set the key frame interval a new video stream is asked for and the frame rate it is held to when a start states none. Without them the requests stay as they were, 4 seconds and 30 frames per second. `New` refuses an interval the command cannot carry with `ErrInvalidArgument` (#896).
 
 ### Fixed
 

@@ -4,6 +4,7 @@
 package camera
 
 import (
+	"cmp"
 	"strconv"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
@@ -12,9 +13,9 @@ import (
 // The quirks of tested cameras that this package works around, each a named
 // constant so the workaround is found by its name.
 const (
-	// keyFrameIntervalMS is fixed because a tested camera took no other value;
-	// five others from 2000 to 8000 were a DynamicConstraintError. The
-	// reference camera app has it too.
+	// keyFrameIntervalMS is the default of [Config].KeyFrameInterval: a
+	// tested camera took no other value; five others from 2000 to 8000 were a
+	// DynamicConstraintError. The reference camera app has it too.
 	//
 	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:23-27
 	// at 9df552b.
@@ -23,9 +24,10 @@ const (
 	// frame intervals other than 4000 ms").
 	keyFrameIntervalMS = 4000
 
-	// defaultMaxFrameRate applies when a request has no max_frame_rate.
-	// Without it a camera could choose a rate it accepts and cannot encode:
-	// 640x480 at 90 fps was black in a test.
+	// defaultMaxFrameRate is the default of [Config].DefaultMaxFrameRate, which
+	// applies when a request has no max_frame_rate. Without it a camera could
+	// choose a rate it accepts and cannot encode: 640x480 at 90 fps was black
+	// in a test.
 	//
 	// Mirrors matterjs-server packages/ws-controller/src/camera/streamPolicy.ts:29-33
 	// at 9df552b.
@@ -48,6 +50,20 @@ const (
 	// 9df552b.
 	answerDirectionsNarrowed = true
 )
+
+// videoDefaults are the host's values for what no request states; 0 is this
+// package's.
+type videoDefaults struct {
+	keyFrameInterval, maxFrameRate int
+}
+
+// orOwn fills in the package's values.
+func (d videoDefaults) orOwn() videoDefaults {
+	return videoDefaults{
+		keyFrameInterval: cmp.Or(d.keyFrameInterval, keyFrameIntervalMS),
+		maxFrameRate:     cmp.Or(d.maxFrameRate, defaultMaxFrameRate),
+	}
+}
 
 // resolution is a frame size in pixels. Mirrors matterjs-server
 // packages/ws-controller/src/camera/cameraTypes.ts:14-17 at 9df552b.

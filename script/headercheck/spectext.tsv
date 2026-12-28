@@ -26,7 +26,7 @@
 AGENTS.md	cbb80ccee8cc	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	c55e2618d73e	0
+CHANGELOG.md	8479ed26584b	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -2980,7 +2980,7 @@ controller/camera/device_fabrictest_internal_test.go	f7b57479e977	0
 controller/camera/device_io.go	6b2c1a0e9c40	0
 controller/camera/device_io_parity_matterjsserver_test.go	97a3d2649e0c	0
 controller/camera/diagreport.go	7850a6a94650	0
-controller/camera/diagreport_fabrictest_test.go	472dd83e219b	0
+controller/camera/diagreport_fabrictest_test.go	c3557fd719b6	0
 controller/camera/diagreport_internal_test.go	2b5c1cfab5e7	0
 controller/camera/doc.go	7aab69336080	0
 controller/camera/ended_mailbox_internal_test.go	00b1a1fe7120	0
@@ -2991,7 +2991,7 @@ controller/camera/floor_nan_internal_test.go	c3452ef898b5	0
 controller/camera/forget_node_internal_test.go	ffa6f0f5761d	0
 controller/camera/late_end_identity_internal_test.go	535c1b4de9fc	0
 controller/camera/leases.go	4b407eca17fe	0
-controller/camera/manager.go	019d50755950	0
+controller/camera/manager.go	d5d1cdbe7dc1	0
 controller/camera/manager_audio.go	a02467c0c04a	0
 controller/camera/manager_fixtures_internal_test.go	c3c890d25288	0
 controller/camera/manager_room.go	9aec466fa1db	0
@@ -3001,7 +3001,7 @@ controller/camera/manager_slice_b_parity_matterjsserver_test.go	dc4e1d93cf50	0
 controller/camera/manager_slice_c_parity_matterjsserver_test.go	5486cb5a3cf0	0
 controller/camera/manager_slice_d_parity_matterjsserver_test.go	46f81626a2a5	0
 controller/camera/manager_snapshot.go	6ef951dfda75	0
-controller/camera/manager_video.go	dc0dc3e33e6e	0
+controller/camera/manager_video.go	573b80c5f600	0
 controller/camera/node_removed_leases_internal_test.go	310b8ae941e3	0
 controller/camera/node_reports.go	e32b77f27285	0
 controller/camera/node_reports_internal_test.go	d73756a3aa5e	0
@@ -3015,7 +3015,7 @@ controller/camera/policy_sdp_order_internal_test.go	fc1c595286ec	0
 controller/camera/policy_sdp_parity_matterjsserver_test.go	521476870f2d	0
 controller/camera/policy_snapshot.go	a1d9670be456	0
 controller/camera/policy_snapshot_parity_matterjsserver_test.go	c78b23523852	0
-controller/camera/policy_stream.go	24c1e9926b1c	0
+controller/camera/policy_stream.go	627b4e1c25b5	0
 controller/camera/policy_stream_parity_matterjsserver_test.go	8ef8757e86bc	0
 controller/camera/policy_stream_search.go	d18c3dcfe516	0
 controller/camera/policy_stream_search_parity_matterjsserver_test.go	4512c32d39a9	0
@@ -3035,7 +3035,7 @@ controller/camera/registry_parity_matterjsserver_test.go	48690e2f002d	0
 controller/camera/release_error_internal_test.go	39082f80fad8	0
 controller/camera/sdp_reader.go	d011ab1fad37	0
 controller/camera/sdp_reader_internal_test.go	5b9e0f8b8f1c	0
-controller/camera/service.go	e13b3216e5e8	0
+controller/camera/service.go	5687051b1017	0
 controller/camera/service_fabrictest_test.go	ce2ddad6e450	0
 controller/camera/service_parity_matterjsserver_test.go	ebd5bc04b114	0
 controller/camera/service_per_controller_internal_test.go	2616d970c5aa	0
@@ -3051,8 +3051,10 @@ controller/camera/start_failure_mailbox_internal_test.go	57ea24075656	0
 controller/camera/start_request_internal_test.go	bf1a4f45fc70	0
 controller/camera/state.go	96db9bfb772b	0
 controller/camera/string_bytes_internal_test.go	22387339013f	0
-controller/camera/types.go	e1166495cbd5	0
+controller/camera/types.go	4276211623eb	0
 controller/camera/video_allocate_parity_matterjsserver_test.go	cdbc0e8c6a9c	0
+controller/camera/video_defaults_fabrictest_test.go	76cedf2c19c7	0
+controller/camera/video_defaults_internal_test.go	220045fa89c4	0
 controller/camera/watch_stop_internal_test.go	4ac18f663a1c	0
 controller/camera/wire_names.go	5e11ff0c6b6e	0
 controller/camera/wire_names_parity_matterjsserver_test.go	fb6e91f22e0d	0
@@ -3993,7 +3995,7 @@ docs/getting-started/controller.md	5beb8d9096aa	0
 docs/getting-started/device.md	ce026a09fc21	0
 docs/guides/advanced-seams.md	54248e88a1fd	0
 docs/guides/ble-proxies.md	239630e5d93a	0
-docs/guides/camera.md	0551436e748a	0
+docs/guides/camera.md	c2e41bc87268	0
 docs/guides/concurrency.md	f3018320daf3	0
 docs/guides/diagnostic-reports.md	521a50609550	0
 docs/guides/embed-in-a-daemon.md	b97eca70c80b	0
@@ -5731,7 +5733,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	a9b0525e086c	0
-script/headercheck/reads.tsv	43c8473d9e0b	0
+script/headercheck/reads.tsv	e60b95823645	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
