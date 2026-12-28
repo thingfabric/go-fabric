@@ -1,0 +1,278 @@
+{
+  "sources": [
+    {
+      "name": "Acme device sources",
+      "repository": "https://example.org/acme",
+      "commit": "0123456789abcdef0123456789abcdef01234567",
+      "licence": "Apache-2.0"
+    }
+  ],
+  "clusters": [
+    {
+      "id": 4294048773,
+      "name": "UnitTesting",
+      "origin": "definition",
+      "source": {
+        "name": "Acme device sources",
+        "path": "firmware/lamp.idl",
+        "lines": "1-2"
+      }
+    },
+    {
+      "id": 4294048800,
+      "name": "AcmeLampCluster",
+      "revision": 2,
+      "attributes": [
+        {
+          "id": 0,
+          "name": "mode",
+          "type": "AcmeModeEnum",
+          "access": "RW VO",
+          "effective": {
+            "type": "AcmeModeEnum",
+            "metatype": "enum",
+            "primitive": "uint8",
+            "scope": "cluster",
+            "access": {
+              "rw": "RW",
+              "readPriv": "V",
+              "writePriv": "O"
+            }
+          }
+        },
+        {
+          "id": 1,
+          "name": "steps",
+          "type": "list",
+          "access": "RW VO",
+          "effective": {
+            "type": "list",
+            "metatype": "array",
+            "primitive": "list",
+            "entry": {
+              "type": "AcmeStepStruct",
+              "metatype": "object",
+              "primitive": "struct",
+              "scope": "cluster"
+            },
+            "access": {
+              "rw": "RW",
+              "readPriv": "V",
+              "writePriv": "O"
+            }
+          }
+        },
+        {
+          "id": 4293984258,
+          "name": "wear",
+          "type": "uint8",
+          "access": "R V",
+          "effective": {
+            "type": "uint8",
+            "metatype": "integer",
+            "primitive": "uint8",
+            "quality": {
+              "nullable": true
+            },
+            "constraint": {
+              "text": "max 100",
+              "max": 100
+            },
+            "access": {
+              "rw": "R",
+              "readPriv": "V"
+            }
+          }
+        }
+      ],
+      "commands": [
+        {
+          "id": 0,
+          "name": "play",
+          "direction": "request",
+          "effective": {
+            "direction": "request",
+            "response": "playResponse",
+            "fields": [
+              {
+                "id": 0,
+                "name": "step",
+                "type": "AcmeStepStruct",
+                "metatype": "object",
+                "primitive": "struct",
+                "scope": "cluster",
+                "conformance": {
+                  "text": "M",
+                  "ast": {
+                    "type": "M"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 1,
+          "name": "playResponse",
+          "direction": "response",
+          "effective": {
+            "direction": "response",
+            "fields": [
+              {
+                "id": 0,
+                "name": "mode",
+                "type": "AcmeModeEnum",
+                "metatype": "enum",
+                "primitive": "uint8",
+                "scope": "cluster",
+                "conformance": {
+                  "text": "M",
+                  "ast": {
+                    "type": "M"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "events": [
+        {
+          "id": 0,
+          "name": "played",
+          "effective": {
+            "fields": [
+              {
+                "id": 0,
+                "name": "step",
+                "type": "uint8",
+                "metatype": "integer",
+                "primitive": "uint8",
+                "conformance": {
+                  "text": "M",
+                  "ast": {
+                    "type": "M"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      ],
+      "features": [
+        {
+          "name": "SEQ",
+          "bit": 3,
+          "effective": {
+            "title": "Sequences",
+            "conformance": {
+              "text": "O",
+              "ast": {
+                "type": "O"
+              }
+            }
+          }
+        }
+      ],
+      "datatypes": [
+        {
+          "name": "AcmeModeEnum",
+          "type": "enum8",
+          "metatype": "enum",
+          "primitive": "uint8",
+          "fields": [
+            {
+              "id": 0,
+              "name": "Still"
+            },
+            {
+              "id": 1,
+              "name": "Running"
+            }
+          ]
+        },
+        {
+          "name": "AcmeStepStruct",
+          "type": "struct",
+          "metatype": "object",
+          "primitive": "struct",
+          "fields": [
+            {
+              "id": 0,
+              "name": "level",
+              "type": "uint8",
+              "metatype": "integer",
+              "primitive": "uint8",
+              "conformance": {
+                "text": "M",
+                "ast": {
+                  "type": "M"
+                }
+              },
+              "constraint": {
+                "text": "1 to 254",
+                "min": 1,
+                "max": 254
+              }
+            },
+            {
+              "id": 1,
+              "name": "label",
+              "type": "string",
+              "metatype": "string",
+              "primitive": "string",
+              "conformance": {
+                "text": "O",
+                "ast": {
+                  "type": "O"
+                }
+              }
+            }
+          ]
+        }
+      ],
+      "source": {
+        "name": "Acme device sources",
+        "path": "firmware/lamp.idl",
+        "lines": "10-42"
+      }
+    }
+  ],
+  "extensions": [
+    {
+      "id": 6,
+      "name": "OnOff",
+      "attributes": [
+        {
+          "id": 4294049793,
+          "name": "AcmeDimmedLevel",
+          "type": "uint8",
+          "access": "RW VO",
+          "effective": {
+            "type": "uint8",
+            "metatype": "integer",
+            "primitive": "uint8",
+            "conformance": {
+              "text": "O",
+              "ast": {
+                "type": "O"
+              }
+            },
+            "access": {
+              "rw": "RW",
+              "readPriv": "V",
+              "writePriv": "O"
+            }
+          }
+        }
+      ],
+      "commands": [],
+      "datatypes": [],
+      "source": {
+        "name": "Acme device sources",
+        "path": "firmware/lamp.idl",
+        "lines": "50-58"
+      }
+    }
+  ]
+}

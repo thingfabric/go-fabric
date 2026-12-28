@@ -38,10 +38,10 @@ type cluster struct {
 	Events     []*element  `json:"events"`
 	Features   []*feature  `json:"features"`
 	Datatypes  []*datatype `json:"datatypes"`
-	// Source is where a cluster of parity/custom.json was read; nil for one
+	// Source is where a cluster of a host's snapshot was read; nil for one
 	// of parity/schema.json.
 	Source *place `json:"source"`
-	// Extension is set for an entry of parity/custom.json's "extensions": the
+	// Extension is set for an entry of a host's "extensions": the
 	// elements a source adds to the standard cluster of this id and name.
 	Extension bool `json:"-"`
 }
@@ -148,7 +148,7 @@ func (d *datatype) UnmarshalJSON(b []byte) error {
 }
 
 func loadSnapshot(path string) (*snapshot, error) {
-	raw, err := os.ReadFile(path) //nolint:gosec // the module's own snapshot, or a test's
+	raw, err := os.ReadFile(path) //nolint:gosec // the module's own snapshot
 	if err != nil {
 		return nil, err
 	}

@@ -9,17 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
-	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // globalAttributeFloor is the lowest global attribute id; the globals are
@@ -58,9 +56,9 @@ type output struct {
 	// DefinitionOnly is set for a cluster of the definitionOnly list:
 	// Server then holds state_gen.go — the typed state, no server.
 	DefinitionOnly bool
-	// Custom is set for a cluster of parity/custom.json: Server is empty.
+	// Custom is set for a cluster of a host's snapshot: Server is empty.
 	Custom bool
-	// Index is custom_gen.go of the index package of the custom clusters, the
+	// Index is custom_gen.go of the index package of a host's clusters, the
 	// one file of that output (customIndex).
 	Index []byte
 }
@@ -75,15 +73,18 @@ func (o *output) serverFile() string {
 	return "server_gen.go"
 }
 
+// definitionFile is the file of a package that holds its definition.
+const definitionFile = "definition_gen.go"
+
 // files are o's files by name, as they are written below its package.
 func (o *output) files() map[string][]byte {
 	if o.Index != nil {
 		return map[string][]byte{"custom_gen.go": o.Index}
 	}
 	if o.Custom {
-		return map[string][]byte{"definition_gen.go": o.Source, "definition_gen_test.go": o.Test}
+		return map[string][]byte{definitionFile: o.Source, "definition_gen_test.go": o.Test}
 	}
-	return map[string][]byte{"definition_gen.go": o.Source, o.serverFile(): o.Server, "definition_gen_test.go": o.Test}
+	return map[string][]byte{definitionFile: o.Source, o.serverFile(): o.Server, "definition_gen_test.go": o.Test}
 }
 
 // kind is the encoded shape of a value.
@@ -135,6 +136,8 @@ type dataInfo struct {
 	kind   kind
 	bits   int
 	fields []*fieldInfo // struct fields
+	// open is set while the fields of a struct are resolved.
+	open bool
 	// alias is the package of the base cluster whose same-named type
 	// this one is ([generator.sameAsBase]); empty for a type of its own.
 	alias string
@@ -210,31 +213,39 @@ type generator struct {
 	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
 	// snapshot).
 	base *cluster
+	// style is set for a cluster of a host's snapshot.
+	style *style
 }
 
-// custom reports whether the cluster is one of parity/custom.json: a
-// definition a host registers, with no server and no typed state.
-func (g *generator) custom() bool { return g.c.Source != nil }
+// custom reports whether the cluster is one of a host's snapshot: a
+// definition the host registers, with no server and no typed state.
+func (g *generator) custom() bool { return g.style != nil }
 
-// generate produces the package of cluster name.
-func generate(snap *snapshot, name string) (out *output, err error) {
+// generate produces the package of cluster name of the matter.js snapshot.
+func generate(snap *snapshot, name string) (*output, error) {
+	c := snap.cluster(name)
+	if c == nil {
+		return nil, fmt.Errorf("no cluster %s in the snapshot", name)
+	}
+	return generateAs(snap, c, nil)
+}
+
+// generateAs produces the package of c, one of snap's clusters; st is set for
+// one of a host's.
+func generateAs(snap *snapshot, c *cluster, st *style) (out *output, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			ce, ok := r.(renderError)
 			if !ok {
 				panic(r)
 			}
-			out, err = nil, fmt.Errorf("%s: %w", name, ce.err)
+			out, err = nil, fmt.Errorf("%s: %w", c.Name, ce.err)
 		}
 	}()
-	c := snap.cluster(name)
-	if c == nil {
-		return nil, fmt.Errorf("no cluster %s in the snapshot", name)
-	}
 	g := &generator{
 		snap: snap, c: c, pkg: packageName(c.Name),
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
-		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
+		attrRelaxed: map[uint32]string{}, definitionOnly: st == nil && slices.Contains(definitionOnly, c.Name), style: st,
 	}
 	if g.custom() {
 		g.pkg = customPackageName(c)
@@ -371,6 +382,9 @@ func (g *generator) definitionDatatype(name string) *datatype {
 // declare registers a datatype for declaration, once.
 func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	if di, ok := g.data[d.Name]; ok {
+		if di.open {
+			return nil, fmt.Errorf("struct %s holds itself, which no definition can state", d.Name)
+		}
 		return di, nil
 	}
 	if m, ok := moduleDatatypes[d.Name]; ok && g.isGlobal(d) {
@@ -405,11 +419,12 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	g.data[d.Name] = di
 	g.dataList = append(g.dataList, di)
 	if k == kindStruct {
+		di.open = true
 		fields, err := g.fields(d.Fields, di.goName)
 		if err != nil {
 			return nil, err
 		}
-		di.fields = fields
+		di.fields, di.open = fields, false
 	}
 	return di, nil
 }
@@ -2304,17 +2319,38 @@ func within(where string) {
 	panic(r)
 }
 
-// conformanceOps are schema.ConformanceOp's constants keyed by the
-// snapshot's node type, read from the constants themselves
-// (schema/conformance.go) so no second table restates them; a node type
-// without a constant fails the generation.
-var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
-	root, err := moduleRoot()
-	if err != nil {
-		return nil, err
-	}
-	return schemaconst.Of(filepath.Join(root, "schema", "conformance.go"), "ConformanceOp")
-})
+// conformanceOps are the names of schema.ConformanceOp's constants by the
+// snapshot's node type. A host runs the program where this module's source may
+// not be (a vendor directory, a build with -trimpath), so the table is
+// compiled in; TestConformanceOpsAreTheSchemas holds it to the constants. A
+// node type without a constant fails the generation.
+var conformanceOps = map[schema.ConformanceOp]string{
+	schema.ConfMandatory:   "ConfMandatory",
+	schema.ConfOptional:    "ConfOptional",
+	schema.ConfProvisional: "ConfProvisional",
+	schema.ConfDeprecated:  "ConfDeprecated",
+	schema.ConfDisallowed:  "ConfDisallowed",
+	schema.ConfObsolete:    "ConfObsolete",
+	schema.ConfEmpty:       "ConfEmpty",
+	schema.ConfDesc:        "ConfDesc",
+	schema.ConfName:        "ConfName",
+	schema.ConfValue:       "ConfValue",
+	schema.ConfChoice:      "ConfChoice",
+	schema.ConfOtherwise:   "ConfOtherwise",
+	schema.ConfOptionalIf:  "ConfOptionalIf",
+	schema.ConfRevision:    "ConfRevision",
+	schema.ConfNot:         "ConfNot",
+	schema.ConfEq:          "ConfEq",
+	schema.ConfNe:          "ConfNe",
+	schema.ConfOr:          "ConfOr",
+	schema.ConfXor:         "ConfXor",
+	schema.ConfAnd:         "ConfAnd",
+	schema.ConfDot:         "ConfDot",
+	schema.ConfGt:          "ConfGt",
+	schema.ConfLt:          "ConfLt",
+	schema.ConfGte:         "ConfGte",
+	schema.ConfLte:         "ConfLte",
+}
 
 // astLiteral renders the fields of one AST node (without the braces).
 //
@@ -2327,11 +2363,7 @@ func astLiteral(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	ops, err := conformanceOps()
-	if err != nil {
-		return "", err
-	}
-	op, ok := ops[node.Type]
+	op, ok := conformanceOps[schema.ConformanceOp(node.Type)]
 	if !ok {
 		return "", fmt.Errorf("unknown conformance node %q", node.Type)
 	}
@@ -2504,8 +2536,8 @@ func (g *generator) test() ([]byte, error) {
 func (g *generator) snapshotTest(w *writer, served bool) {
 	check, from := "CheckDefinition", "the matter.js snapshot"
 	if g.custom() {
-		check, from = "CheckCustomDefinition", "the entry of parity/custom.json"
-		w.WriteString(customHeader)
+		check, from = "CheckCustomDefinition", "the entry of "+g.style.snapshot
+		w.WriteString(g.style.head())
 	} else {
 		w.WriteString(header)
 	}
@@ -2537,14 +2569,18 @@ func (g *generator) snapshotTest(w *writer, served bool) {
 		w.p("// %s it was generated from.", from)
 		w.p("func TestExtensionMatchesSnapshot(t *testing.T) {")
 		w.p("\tt.Parallel()")
-		w.p("\tspectest.CheckCustomExtension(t, Extension)")
+		w.p("\tspectest.CheckCustomExtension(t, %q, Extension)", g.style.fromPackage)
 		w.p("}")
 	} else {
 		w.p("// TestDefinitionMatchesSnapshot holds the generated definition against")
 		w.p("// %s it was generated from.", from)
 		w.p("func TestDefinitionMatchesSnapshot(t *testing.T) {")
 		w.p("\tt.Parallel()")
-		w.p("\tspectest.%s(t, Definition)", check)
+		if g.custom() {
+			w.p("\tspectest.%s(t, %q, Definition)", check, g.style.fromPackage)
+		} else {
+			w.p("\tspectest.%s(t, Definition)", check)
+		}
 		w.p("}")
 	}
 }

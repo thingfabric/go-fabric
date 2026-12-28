@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13521,
-  "initializers": 472,
+  "entry_points": 13446,
+  "initializers": 443,
   "entry_packages": [
     ".",
     "bdx",
@@ -26,35 +26,7 @@
     "cluster/closure",
     "cluster/core",
     "cluster/cover",
-    "cluster/custom",
-    "cluster/custom/aqaraambientsensingconfiguration",
-    "cluster/custom/aqaraambientsensingunion",
-    "cluster/custom/aqaralighting",
-    "cluster/custom/aqaraoccupantlocation",
-    "cluster/custom/draftelectricalmeasurement",
-    "cluster/custom/eve",
-    "cluster/custom/heiman",
-    "cluster/custom/heimansmokeco",
-    "cluster/custom/heimansound",
-    "cluster/custom/heimansystemsettings",
-    "cluster/custom/heimantemperaturehumidity",
-    "cluster/custom/heimanvisualindicator",
-    "cluster/custom/ikeavalvecalibration",
-    "cluster/custom/inovelli",
-    "cluster/custom/neo",
-    "cluster/custom/tcldehumidifier",
-    "cluster/custom/thermostatextension",
-    "cluster/custom/thirdrealitymetering",
     "cluster/custom/unittesting",
-    "cluster/custom/wago",
-    "cluster/custom/windowcoveringextension",
-    "cluster/custom/yeelightbasic",
-    "cluster/custom/yeelightbasicconfig",
-    "cluster/custom/yeelightcubecontrol",
-    "cluster/custom/yeelightenhancedcoloreffectconfigv2",
-    "cluster/custom/yeelightovertheair",
-    "cluster/custom/zimisenoa",
-    "cluster/custom/zimiswitch",
     "cluster/energy",
     "cluster/fan",
     "cluster/filter",
@@ -331,7 +303,6 @@
     "script/closecheck",
     "script/clustergen",
     "script/coverfloor",
-    "script/customsnapshot",
     "script/devicegen",
     "script/docscheck",
     "script/errprefix",
@@ -386,9 +357,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31928,
-    "reachable": 24358,
-    "whitelisted": 7554,
+    "total_exported": 30707,
+    "reachable": 23204,
+    "whitelisted": 7487,
     "unreachable": 16
   },
   "by_package": [
@@ -17369,503 +17340,6 @@
       "line": 31
     },
     {
-      "package": "cluster/custom/aqaraambientsensingconfiguration",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingconfiguration/definition_gen_test.go",
-      "line": 75
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingconfiguration",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingconfiguration/definition_gen_test.go",
-      "line": 48
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingconfiguration",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingconfiguration/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingconfiguration",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingconfiguration/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingunion",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingunion/definition_gen_test.go",
-      "line": 39
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingunion",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingunion/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/aqaraambientsensingunion",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraambientsensingunion/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/aqaralighting",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaralighting/definition_gen_test.go",
-      "line": 87
-    },
-    {
-      "package": "cluster/custom/aqaralighting",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaralighting/definition_gen_test.go",
-      "line": 49
-    },
-    {
-      "package": "cluster/custom/aqaralighting",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaralighting/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/aqaralighting",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaralighting/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/aqaraoccupantlocation",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraoccupantlocation/definition_gen_test.go",
-      "line": 58
-    },
-    {
-      "package": "cluster/custom/aqaraoccupantlocation",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraoccupantlocation/definition_gen_test.go",
-      "line": 47
-    },
-    {
-      "package": "cluster/custom/aqaraoccupantlocation",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraoccupantlocation/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/aqaraoccupantlocation",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/aqaraoccupantlocation/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/draftelectricalmeasurement",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/draftelectricalmeasurement/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/draftelectricalmeasurement",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/draftelectricalmeasurement/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/eve",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/eve/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/eve",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/eve/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heiman",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heiman/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/heiman",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heiman/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heiman",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heiman/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heimansmokeco",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansmokeco/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heimansmokeco",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansmokeco/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heimansound",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansound/definition_gen_test.go",
-      "line": 35
-    },
-    {
-      "package": "cluster/custom/heimansound",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansound/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heimansound",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansound/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heimansystemsettings",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansystemsettings/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/heimansystemsettings",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansystemsettings/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heimansystemsettings",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimansystemsettings/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heimantemperaturehumidity",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimantemperaturehumidity/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heimantemperaturehumidity",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimantemperaturehumidity/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/heimanvisualindicator",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimanvisualindicator/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/heimanvisualindicator",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/heimanvisualindicator/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/ikeavalvecalibration",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/ikeavalvecalibration/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/ikeavalvecalibration",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/ikeavalvecalibration/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/ikeavalvecalibration",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/ikeavalvecalibration/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/inovelli",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/inovelli/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/inovelli",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/inovelli/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/neo",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/neo/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/neo",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/neo/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/tcldehumidifier",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/tcldehumidifier/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/tcldehumidifier",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/tcldehumidifier/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/thermostatextension",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/thermostatextension/definition_gen_test.go",
-      "line": 40
-    },
-    {
-      "package": "cluster/custom/thermostatextension",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/thermostatextension/definition_gen_test.go",
-      "line": 29
-    },
-    {
-      "package": "cluster/custom/thermostatextension",
-      "identifier": "TestExtensionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/thermostatextension/definition_gen_test.go",
-      "line": 22
-    },
-    {
-      "package": "cluster/custom/thirdrealitymetering",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/thirdrealitymetering/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/thirdrealitymetering",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/thirdrealitymetering/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/wago",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/wago/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/wago",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/wago/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/windowcoveringextension",
-      "identifier": "TestExtensionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/windowcoveringextension/definition_gen_test.go",
-      "line": 22
-    },
-    {
-      "package": "cluster/custom/yeelightbasic",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasic/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/yeelightbasic",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasic/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/yeelightbasicconfig",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasicconfig/definition_gen_test.go",
-      "line": 41
-    },
-    {
-      "package": "cluster/custom/yeelightbasicconfig",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasicconfig/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/yeelightbasicconfig",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasicconfig/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/yeelightbasicconfig",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightbasicconfig/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/yeelightcubecontrol",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightcubecontrol/definition_gen_test.go",
-      "line": 41
-    },
-    {
-      "package": "cluster/custom/yeelightcubecontrol",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightcubecontrol/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/yeelightcubecontrol",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightcubecontrol/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/yeelightcubecontrol",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightcubecontrol/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/yeelightenhancedcoloreffectconfigv2",
-      "identifier": "TestCloneIsDeep",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightenhancedcoloreffectconfigv2/definition_gen_test.go",
-      "line": 57
-    },
-    {
-      "package": "cluster/custom/yeelightenhancedcoloreffectconfigv2",
-      "identifier": "TestCodecsRoundTrip",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightenhancedcoloreffectconfigv2/definition_gen_test.go",
-      "line": 33
-    },
-    {
-      "package": "cluster/custom/yeelightenhancedcoloreffectconfigv2",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightenhancedcoloreffectconfigv2/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/yeelightenhancedcoloreffectconfigv2",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightenhancedcoloreffectconfigv2/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/yeelightovertheair",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightovertheair/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/yeelightovertheair",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/yeelightovertheair/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/zimisenoa",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/zimisenoa/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/zimisenoa",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/zimisenoa/definition_gen_test.go",
-      "line": 19
-    },
-    {
-      "package": "cluster/custom/zimiswitch",
-      "identifier": "TestConstantsMatchTheDefinition",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/zimiswitch/definition_gen_test.go",
-      "line": 26
-    },
-    {
-      "package": "cluster/custom/zimiswitch",
-      "identifier": "TestDefinitionMatchesSnapshot",
-      "reason": "auto-whitelist:pattern=test-file",
-      "file": "cluster/custom/zimiswitch/definition_gen_test.go",
-      "line": 19
-    },
-    {
       "package": "cluster/energy",
       "identifier": "HeldTimerContexts",
       "reason": "auto-whitelist:pattern=test-file",
@@ -25052,14 +24526,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1519
+      "line": 1527
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1515
+      "line": 1523
     },
     {
       "package": "controller",
@@ -26435,6 +25909,13 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestConfigRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/video_defaults_internal_test.go",
+      "line": 118
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestDecodableVideoCodecsParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/policy_sdp_parity_matterjsserver_test.go",
@@ -26558,6 +26039,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/policy_stream_parity_matterjsserver_test.go",
       "line": 931
+    },
+    {
+      "package": "controller/camera",
+      "identifier": "TestHostsFrameRateHoldsForEveryAsk",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/video_defaults_internal_test.go",
+      "line": 68
     },
     {
       "package": "controller/camera",
@@ -27478,6 +26966,13 @@
     },
     {
       "package": "controller/camera",
+      "identifier": "TestVideoDefaults",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/camera/video_defaults_internal_test.go",
+      "line": 20
+    },
+    {
+      "package": "controller/camera",
       "identifier": "TestVideoWindowSearchBitRateFloorParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/policy_stream_search_parity_matterjsserver_test.go",
@@ -28056,6 +27551,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/held_internal_test.go",
       "line": 288
+    },
+    {
+      "package": "controller/client",
+      "identifier": "TestAnswerAfterEraseIsDropped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/report_stamps_internal_test.go",
+      "line": 374
     },
     {
       "package": "controller/client",
@@ -28909,7 +28411,7 @@
       "identifier": "TestReadDoesNotUndoTheReportThatOvertookIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/report_stamps_internal_test.go",
-      "line": 120
+      "line": 124
     },
     {
       "package": "controller/client",
@@ -28923,7 +28425,7 @@
       "identifier": "TestReadsAndReportsTogether",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/report_stamps_internal_test.go",
-      "line": 314
+      "line": 423
     },
     {
       "package": "controller/client",
@@ -29063,7 +28565,7 @@
       "identifier": "TestReportStampsEndWithTheReads",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/report_stamps_internal_test.go",
-      "line": 285
+      "line": 394
     },
     {
       "package": "controller/client",
@@ -43259,7 +42761,7 @@
       "identifier": "TestClusterSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 57
+      "line": 58
     },
     {
       "package": "internal/paritytest",
@@ -43273,14 +42775,14 @@
       "identifier": "TestConformanceChoiceAndRevisionForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 120
+      "line": 121
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestConformanceFailsOnUnmodelledForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 105
+      "line": 106
     },
     {
       "package": "internal/paritytest",
@@ -43294,7 +42796,7 @@
       "identifier": "TestLookupsFailOnUnknownNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 86
+      "line": 87
     },
     {
       "package": "internal/paritytest",
@@ -43315,7 +42817,7 @@
       "identifier": "TestUint32s",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 142
+      "line": 143
     },
     {
       "package": "internal/portbind",

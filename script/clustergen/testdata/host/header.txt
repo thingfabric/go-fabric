@@ -1,0 +1,2 @@
+// SPDX-License-Identifier: MIT
+// Copyright (C) 2026 The example host's authors.
