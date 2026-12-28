@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package refresh
 
@@ -16,8 +16,8 @@ import (
 
 // settle is the time until the first round of a rule that is in no hurry: a
 // controller has connected its nodes by then (matterjs-server
-// packages/ws-controller/src/controller/ThreadDetailsPoller.ts:32-34 of
-// matterjs-server at 9df552b).
+// packages/ws-controller/src/controller/ThreadDetailsPoller.ts:32-34 at
+// 9df552b).
 const settle = 6 * time.Minute
 
 // ThreadTables reads the neighbour table, the route table and the network
