@@ -9,17 +9,15 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"path/filepath"
 	"reflect"
 	"slices"
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
-	"thingfabric.dev/go-fabric/script/schemaconst"
 )
 
 // globalAttributeFloor is the lowest global attribute id; the globals are
@@ -138,6 +136,8 @@ type dataInfo struct {
 	kind   kind
 	bits   int
 	fields []*fieldInfo // struct fields
+	// open is set while the fields of a struct are resolved.
+	open bool
 	// alias is the package of the base cluster whose same-named type
 	// this one is ([generator.sameAsBase]); empty for a type of its own.
 	alias string
@@ -382,6 +382,9 @@ func (g *generator) definitionDatatype(name string) *datatype {
 // declare registers a datatype for declaration, once.
 func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	if di, ok := g.data[d.Name]; ok {
+		if di.open {
+			return nil, fmt.Errorf("struct %s holds itself, which no definition can state", d.Name)
+		}
 		return di, nil
 	}
 	if m, ok := moduleDatatypes[d.Name]; ok && g.isGlobal(d) {
@@ -416,11 +419,12 @@ func (g *generator) declare(d *datatype) (*dataInfo, error) {
 	g.data[d.Name] = di
 	g.dataList = append(g.dataList, di)
 	if k == kindStruct {
+		di.open = true
 		fields, err := g.fields(d.Fields, di.goName)
 		if err != nil {
 			return nil, err
 		}
-		di.fields = fields
+		di.fields, di.open = fields, false
 	}
 	return di, nil
 }
@@ -2315,17 +2319,38 @@ func within(where string) {
 	panic(r)
 }
 
-// conformanceOps are schema.ConformanceOp's constants keyed by the
-// snapshot's node type, read from the constants themselves
-// (schema/conformance.go) so no second table restates them; a node type
-// without a constant fails the generation.
-var conformanceOps = sync.OnceValues(func() (map[string]string, error) {
-	root, err := moduleRoot()
-	if err != nil {
-		return nil, err
-	}
-	return schemaconst.Of(filepath.Join(root, "schema", "conformance.go"), "ConformanceOp")
-})
+// conformanceOps are the names of schema.ConformanceOp's constants by the
+// snapshot's node type. A host runs the program where this module's source may
+// not be (a vendor directory, a build with -trimpath), so the table is
+// compiled in; TestConformanceOpsAreTheSchemas holds it to the constants. A
+// node type without a constant fails the generation.
+var conformanceOps = map[schema.ConformanceOp]string{
+	schema.ConfMandatory:   "ConfMandatory",
+	schema.ConfOptional:    "ConfOptional",
+	schema.ConfProvisional: "ConfProvisional",
+	schema.ConfDeprecated:  "ConfDeprecated",
+	schema.ConfDisallowed:  "ConfDisallowed",
+	schema.ConfObsolete:    "ConfObsolete",
+	schema.ConfEmpty:       "ConfEmpty",
+	schema.ConfDesc:        "ConfDesc",
+	schema.ConfName:        "ConfName",
+	schema.ConfValue:       "ConfValue",
+	schema.ConfChoice:      "ConfChoice",
+	schema.ConfOtherwise:   "ConfOtherwise",
+	schema.ConfOptionalIf:  "ConfOptionalIf",
+	schema.ConfRevision:    "ConfRevision",
+	schema.ConfNot:         "ConfNot",
+	schema.ConfEq:          "ConfEq",
+	schema.ConfNe:          "ConfNe",
+	schema.ConfOr:          "ConfOr",
+	schema.ConfXor:         "ConfXor",
+	schema.ConfAnd:         "ConfAnd",
+	schema.ConfDot:         "ConfDot",
+	schema.ConfGt:          "ConfGt",
+	schema.ConfLt:          "ConfLt",
+	schema.ConfGte:         "ConfGte",
+	schema.ConfLte:         "ConfLte",
+}
 
 // astLiteral renders the fields of one AST node (without the braces).
 //
@@ -2338,11 +2363,7 @@ func astLiteral(raw json.RawMessage) (string, error) {
 	if err := json.Unmarshal(raw, &node); err != nil {
 		return "", err
 	}
-	ops, err := conformanceOps()
-	if err != nil {
-		return "", err
-	}
-	op, ok := ops[node.Type]
+	op, ok := conformanceOps[schema.ConformanceOp(node.Type)]
 	if !ok {
 		return "", fmt.Errorf("unknown conformance node %q", node.Type)
 	}

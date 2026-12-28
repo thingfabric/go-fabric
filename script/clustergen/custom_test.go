@@ -70,10 +70,11 @@ func TestHostGeneratesItsDefinitions(t *testing.T) {
 	write("go.mod", []byte(mod.String()))
 	write("go.sum", read(root, "go.sum"))
 
+	flags := "-mod=mod"
 	command := func(args ...string) (string, error) {
 		cmd := exec.CommandContext(t.Context(), gotool, args...) //nolint:gosec // the go tool of this toolchain, fixed arguments
 		cmd.Dir = host
-		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=-mod=mod", "GOPROXY=off")
+		cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS="+flags, "GOPROXY=off")
 		out, err := cmd.CombinedOutput()
 		return string(out), err
 	}
@@ -81,6 +82,26 @@ func TestHostGeneratesItsDefinitions(t *testing.T) {
 	for _, args := range [][]string{generate, append(generate, "-check"), {"vet", "./..."}, {"test", "./..."}} {
 		if out, err := command(args...); err != nil {
 			t.Fatalf("go %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	// A host's build may have no source tree of this module: the paths of the
+	// sources are left out of the program, or they are in a vendor directory.
+	program := filepath.Join(t.TempDir(), "clustergen")
+	if out, err := command("build", "-trimpath", "-o", program, toolPath); err != nil {
+		t.Fatalf("a build with -trimpath: %v\n%s", err, out)
+	}
+	trimmed := exec.CommandContext(t.Context(), program, append(generate[2:], "-check")...) //nolint:gosec // the program just built
+	trimmed.Dir = host
+	if out, err := trimmed.CombinedOutput(); err != nil {
+		t.Errorf("the program built with -trimpath: %v\n%s", err, out)
+	}
+	if out, err := command("mod", "vendor"); err != nil {
+		t.Fatalf("go mod vendor: %v\n%s", err, out)
+	}
+	flags = "-mod=vendor"
+	for _, args := range [][]string{append(generate, "-check"), {"test", "./..."}} {
+		if out, err := command(args...); err != nil {
+			t.Errorf("vendored, go %s: %v\n%s", strings.Join(args, " "), err, out)
 		}
 	}
 	list := string(read(host, "clusters", "custom_gen.go"))
@@ -147,6 +168,7 @@ func TestHostArguments(t *testing.T) {
 		"needs -out and -import":     {"-custom", "c.json", "-out", dir},
 		"no package name":            {"-custom", "c.json", "-out", dir, "-import", "example.org/my-clusters"},
 		"no Go line comment":         append(hostArgs(dir), "-header", bad),
+		"package main cannot be":     {"-custom", "c.json", "-out", dir, "-import", "example.org/main"},
 		"none.txt":                   append(hostArgs(dir), "-header", filepath.Join(dir, "none.txt")),
 		"none.json":                  append(hostArgs(dir), "-custom", filepath.Join(dir, "none.json")),
 		"belong to -custom":          {"-check"},

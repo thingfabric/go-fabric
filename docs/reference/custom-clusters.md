@@ -15,7 +15,10 @@ a cluster for tests under a vendor id for tests (0xFFF1FC05).
 
 Definitions of the clusters Aqara, Eve, Heiman, IKEA, Yeelight and others add to their
 devices, which this module had until v0.50.0, are in
-[go-fabric-server](https://github.com/thingfabric/go-fabric-server).
+[go-fabric-server](https://github.com/thingfabric/go-fabric-server) from the
+release after its v0.25.0 on, as
+`thingfabric.dev/go-fabric-server/cluster/custom/<package>` under the same package
+names. A host with definitions of its own generates them as below.
 
 ## Register
 
@@ -68,11 +71,30 @@ go tool clustergen -custom custom.json -out clusters \
 A package holds the ids, the typed enums, bitmaps and structs with their codecs,
 the command and event payloads, the `Definition` (an extension's is `Extension`)
 and a test that holds it to the snapshot. It has no server. The run fails, and
-names the package, when the output directory has one whose entry is gone.
+names the package, when the output directory has one whose entry is gone. It also
+fails, before it writes anything, when a file it would replace has no
+"Code generated" line of this generator: that file is somebody's work.
 
-The snapshot is refused when an entry has the id of a cluster of the Matter
-model, when an extension names a cluster the model does not have or adds an id it
-has already, and when two entries share an id or a package.
+The program needs no source tree of this module, so it also runs from a `vendor`
+directory and from a binary built with `-trimpath`.
+
+A snapshot with a mistake is refused, with the entry and the element named, and
+nothing is written:
+
+- a key the form below does not have, a `null` in place of a list, an object or
+  an id;
+- an element without an id, two attributes, events, fields or values of one id,
+  two commands of one id and direction, two features of one bit, two datatypes
+  of one name;
+- a struct that holds itself, directly, in a list or through another one;
+- an entry with the id of a cluster of the Matter model, and two entries that
+  share an id or a package;
+- an extension of a cluster the model does not have, one with events or
+  features, and one with an attribute or a command whose id has no vendor's
+  prefix, is no legal id or is the model's already;
+- an entry whose name gives a package no program can import (`main`, `init`,
+  `internal`, `vendor`, `testdata`, `documentation`) or gives `spec`, the name
+  the generated files import `cluster/spec` by.
 
 ## The snapshot
 
