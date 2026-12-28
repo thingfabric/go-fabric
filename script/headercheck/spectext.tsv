@@ -3971,7 +3971,7 @@ docs/adr/0022-media-and-content-clusters.md	16d5a2031685	0
 docs/adr/0023-apache-2-and-the-cla.md	145912cc597c	0
 docs/adr/0024-ble-commissioning-in-the-controller.md	9149acc23ac7	0
 docs/adr/0025-facade-design-principles.md	087432901093	0
-docs/adr/0026-architecture-principles.md	e1e8099fb167	0
+docs/adr/0026-architecture-principles.md	7a9ca56599a0	0
 docs/adr/0027-thread-border-router-over-otbr-rest.md	5907c275e338	0
 docs/adr/0028-site-paces-by-counted-work.md	f4d46bb805d5	0
 docs/adr/0029-icd-split-by-role.md	6bc5973752ad	0
@@ -4016,7 +4016,7 @@ docs/guides/thread-border-router.md	4d03095f238d	0
 docs/guides/troubleshooting.md	3d5ba89eee09	0
 docs/index.md	5343090a38d4	0
 docs/matter-ecosystem-observations.md	e3d47666df8a	0
-docs/matter-parity-contract.md	b0581cb5ae7c	0
+docs/matter-parity-contract.md	eb2c11af30e6	0
 docs/matterjs-comparison.md	da2ee1383a15	0
 docs/reference/custom-clusters.md	3df57027c907	0
 docs/reference/device-types.md	b29e7e436156	0
@@ -5547,13 +5547,14 @@ script/apidiff/package_move_test.go	faac71c512e9	0
 script/apidiff/typing.go	347ad724dc0b	0
 script/apidiff/typing_test.go	dd91192888aa	0
 script/archcheck/aliases_test.go	ce69df0a5059	0
-script/archcheck/archcheck_test.go	ab31e105f1b0	0
-script/archcheck/doc.go	297ca0834e91	0
-script/archcheck/layers.json	f9023b251a47	0
+script/archcheck/archcheck_test.go	c48e5312dfcd	0
+script/archcheck/doc.go	575b4998f054	0
+script/archcheck/layers.json	2a0cf74390c1	0
 script/archcheck/race_off_test.go	cd9a7c37d73d	0
 script/archcheck/race_on_test.go	cd9a7c37d73d	0
 script/archcheck/reexports_test.go	73ab01a78647	0
 script/archcheck/softwaremap_test.go	164deea80dcc	0
+script/archcheck/vendors_test.go	ed9cdfe15b70	0
 script/assertcheck/assertcheck_test.go	bfdc109c16e8	0
 script/assertcheck/testdata/fixture/fixture.go	bac78a12fccc	0
 script/ble-virtual-test.sh	4f03d62867d9	0

@@ -370,5 +370,9 @@ names and never changes the protocol: `eligibility`, the `surface` profiles, the
 ecosystem names in `diagreport`. `client.TrustedEcosystemVendors` mirrors
 matter.js and is a default the host can replace.
 
+**The guard.** `script/archcheck` `TestNoVendorsProducts`: outside the tests no
+package states a cluster, attribute, command or event id under a vendor's
+prefix, and only the packages `layers.json` lists state a vendor's id.
+
 **The cost.** An embedder with a controller of its own brings the vendor
 definitions it needs, or takes them from go-fabric-server.

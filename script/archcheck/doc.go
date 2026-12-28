@@ -109,6 +109,18 @@
 // value, not a second name, and is not judged; the "except" list names
 // the re-exports that stay, each with its reason, and reports a stale one.
 //
+// # Vendors' ids
+//
+// The "vendor_ids" entry is ADR 0026 principle 13: knowledge about a vendor's
+// products is the host's. [TestNoVendorsProducts] reads the non-test files of
+// every package, nested modules included, under every load configuration, and
+// fails on a constant of a datatype identifier type whose vendor prefix is a
+// vendor's (a cluster, attribute, command or event id), and on a constant
+// datatype.VendorID, or one a vendor id is compared with, outside the packages
+// "except" lists. The standard's ids and the vendor ids for tests (0xFFF1 to
+// 0xFFF4) name no vendor. It reads types, so an id kept as a plain number, or
+// a product known by its name, is not found; the review is for those.
+//
 // # Changing the rules
 //
 // An exception needs a reason and is added only in the commit that explains

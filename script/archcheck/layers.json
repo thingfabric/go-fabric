@@ -45,5 +45,16 @@
       {"name": "ble/esphome.ErrPlaintextDevice", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"}
     ],
     "reason": "ADR 0025 principles 3 and 7, #722: a constant or variable whose value is another repository package's exported name is a second name for one value, and a second name belongs only where a role's facade lets a host compare a sentinel with errors.Is without importing a lower package — node, controller and controller/client; everywhere else a value has one name, the declaring package's. A value of the standard library is not judged"
+  },
+  "vendor_ids": {
+    "except": [
+      {"package": "controller/client", "reason": "TrustedEcosystemVendors: the controllers' fabrics the single-admin guard ignores by default, as matter.js; a host can replace the list"},
+      {"package": "eligibility", "reason": "the names of the controllers' vendors and which ecosystem each is, shared by several hosts; it warns or names and never changes the protocol"},
+      {"package": "dcl", "reason": "the names of the vendors the ledger has no record of: the vendor ids for tests, and Nabu Casa, whose id Home Assistant's fabric has"},
+      {"package": "endpoint/endpointtest", "reason": "test support: a made-up device's identity"},
+      {"package": "store/storetest", "reason": "test support: made-up rows a store keeps and returns"},
+      {"package": "examples/reference-bridge", "reason": "the made-up identity of the demo's content app"}
+    ],
+    "reason": "ADR 0026 principle 13: a cluster, attribute, command or event under a vendor's prefix, and a rule for a vendor's id, are knowledge about that vendor's products, which the host brings; the module's own ids are the standard's and those of the vendor ids for tests. The packages listed state the ids of controllers as data several hosts share, or ids that stand for no product"
   }
 }
