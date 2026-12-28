@@ -311,7 +311,7 @@ func (s *Service) Close() {
 // set changes while changes are being delivered, the set is read again.
 // Ahead of it, an address counts as known once it was delivered, not once
 // it was read: what an interrupted round had not delivered is in the next
-// one, where matter.js loses it (:151-162, :189-191). See
+// one, where matter.js loses it (:159-162, :189-191). See
 // notes/parity/by_design.md BD-Matter-Discovery-InterruptedRound.
 func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 	out := make(chan AddressChange)
@@ -413,7 +413,7 @@ func (s *Service) streamed() ([]Address, bool) {
 }
 
 // diffAddresses computes one round of addressChanges: the deletions (in the
-// order the previous round knew them), then the additions (in addrs's
+// order they were delivered as additions), then the additions (in addrs's
 // order).
 func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressChange) {
 	old := make(map[netip.AddrPort]bool, len(known))

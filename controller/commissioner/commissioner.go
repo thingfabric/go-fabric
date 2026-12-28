@@ -153,7 +153,10 @@ type Options struct {
 	// attempted ([discovery.Scanner.AddressChanges]): one that is added joins
 	// Addresses, behind them and once, so a device found with an address that
 	// does not work is commissioned at one learned later. ctx ends with the
-	// attempts. It is used only with DiscoveryData that names the device.
+	// attempts. While the channel is open and no address has answered, PASE
+	// waits for a further one until Timeout; a source with nothing to offer
+	// returns a closed channel. It is used only with DiscoveryData that names
+	// the device.
 	AddressChanges func(ctx context.Context) <-chan discovery.AddressChange
 	// Channel, when set, is the commissioning channel PASE runs over
 	// instead of Addresses: a BLE peripheral's (matter.js's BLE address,
