@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.51.0] — 2026-12-28
+
+After v0.50.0, a minor release for a controller host, without a break. A pairing uses an address the device gets while the attempt runs, so a device whose first address does not work is commissioned over a later one. No code has to change: `Controller.Pair` does it by itself.
+
 ### Added
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
@@ -3567,7 +3571,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.51.0...HEAD
+[0.51.0]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/thingfabric/go-fabric/compare/v0.47.0...v0.48.0
