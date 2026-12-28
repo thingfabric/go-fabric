@@ -4,11 +4,14 @@
 package camera
 
 import (
+	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
+	"thingfabric.dev/go-fabric/contract"
 )
 
 // TestVideoDefaults: a configured key frame interval and frame rate stand in
@@ -54,6 +57,59 @@ func TestVideoDefaults(t *testing.T) {
 		want.KeyFrameInterval, want.MinFrameRate, want.MaxFrameRate = tc.interval, tc.rate, tc.rate
 		if got := request(tc.cfg, tc.hints); got != want {
 			t.Errorf("%s: %+v, want %+v", tc.name, got, want)
+		}
+	}
+}
+
+// TestHostsFrameRateHoldsForEveryAsk: a start that states no frame rate asks no
+// camera for more than the host's value, in the last window it tries neither, so
+// a camera whose lowest rate is above it refuses the start; without a value the
+// last window is open to the camera's own maximum, 120 frames per second.
+func TestHostsFrameRateHoldsForEveryAsk(t *testing.T) {
+	t.Parallel()
+	atLeast := func(lowest uint16) func(*recordedInvoke) (any, error) {
+		return func(r *recordedInvoke) (any, error) {
+			f, ok := r.fields.(csdef.VideoStreamAllocateRequest)
+			if ok && f.MaxFrameRate < lowest {
+				return nil, statusErr(contract.StatusDynamicConstraintError)
+			}
+			return csdef.VideoStreamAllocateResponse{VideoStreamId: 7}, nil
+		}
+	}
+	for _, tc := range []struct {
+		name    string
+		rate    uint16
+		lowest  uint16
+		hints   *videoHints
+		highest uint16
+		granted bool
+	}{
+		{"no value", 0, 100, nil, 120, true},
+		{"a value below the camera's lowest rate", 15, 30, nil, 15, false},
+		{"the module's value stated", 30, 100, nil, 30, false},
+		{"a value the last window fits under", 60, 100, nil, 60, false},
+		{"a value the camera takes", 60, 60, nil, 60, true},
+		{"the request's own maximum", 15, 100, rangeHints(videoRangeBounds{maxFrameRate: 110}), 110, true},
+		{"the request's own minimum", 15, 100, rangeHints(videoRangeBounds{minFrameRate: 40}), 40, false},
+	} {
+		m, io, _ := managerWith(vaFixedState(), atLeast(tc.lowest))
+		defaults, err := (Config{DefaultMaxFrameRate: tc.rate}).videoDefaults()
+		if err != nil {
+			t.Fatal(err)
+		}
+		m.defaults = defaults
+		_, err = m.resolveVideoStream(context.Background(), videoRequest{t: tTarget, usage: liveView, limits: codecOnly(vaH264), hints: tc.hints, allowEviction: true})
+		var refused *IncompatibleError
+		if tc.granted != (err == nil) || (err != nil && !errors.As(err, &refused)) {
+			t.Errorf("%s: %v, want a stream: %t", tc.name, err, tc.granted)
+		}
+		var highest uint16
+		asks := vaAllocates(io.recorded())
+		for _, f := range asks {
+			highest = max(highest, f.MaxFrameRate)
+		}
+		if highest != tc.highest {
+			t.Errorf("%s: %d asks up to %d frames per second, want %d:\n%s", tc.name, len(asks), highest, tc.highest, strings.Join(vaSummaries(io.recorded()), "\n"))
 		}
 	}
 }

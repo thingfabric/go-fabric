@@ -616,11 +616,17 @@ _ = svc.Release(ctx, owner) // when the owner goes: ends what it still holds
 Two values of a new video stream are the module's where the request states
 none, and a host can set them on `camera.Config`: `KeyFrameInterval`, 4
 seconds, and `DefaultMaxFrameRate`, 30 frames per second, which applies when a
-start has no `VideoBounds.MaxFrameRate`. Both have their value because tested
-cameras need it, so change them for cameras you know: one that takes a single
-interval refuses every stream asked for with another. `camera.New` refuses an
-interval that is not a whole number of milliseconds up to 65500 with
-`ErrInvalidArgument`.
+start has no `VideoBounds.MaxFrameRate`. A `DefaultMaxFrameRate` the host sets
+holds for every window such a start asks for: a camera whose lowest frame rate
+is above it refuses all of them, and the start ends with an
+`IncompatibleError`, not with a faster stream. A start's own `MaxFrameRate`
+replaces it and a `MinFrameRate` raises it. Left at zero, the last window a
+start may try reaches from 30 frames per second to the most the camera and the
+offer allow. Neither value keeps a start from sharing a stream that is already
+running faster. Both have their value because tested cameras need it, so change
+them for cameras you know: one that takes a single interval refuses every
+stream asked for with another. `camera.New` refuses an interval that is not a
+whole number of milliseconds up to 65500 with `ErrInvalidArgument`.
 
 A track is one value — the zero value, `DemandVideo`/`DemandAudio` with
 bounds, or `DeclineVideo`/`DeclineAudio` — so a declined and bounded track

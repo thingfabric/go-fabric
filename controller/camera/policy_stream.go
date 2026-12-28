@@ -417,6 +417,11 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	}
 	defaults := args.defaults.orOwn()
 	allowedFrameRate, frameRateCeiling := callerFrameRates(caps.maxFrameRate, defaults.maxFrameRate, &hints)
+	certificationFrameRate := allowedFrameRate
+	if args.defaults.maxFrameRate != 0 {
+		// The host chose the ceiling, so the last ask stays under it as well.
+		certificationFrameRate = frameRateCeiling
+	}
 
 	// The caller's maximum before the offer's pixels: the other way round a
 	// frame could be cut twice.
@@ -486,7 +491,7 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	for _, p := range codecPoints {
 		plan.frameSizes = append(plan.frameSizes, p.resolution)
 	}
-	plan.certificationWindow = planCertificationWindow(envelope, allowedFrameRateAtSize, frameRateFloor, codecPoints, limits, &hints)
+	plan.certificationWindow = planCertificationWindow(envelope, underOffer(certificationFrameRate), frameRateFloor, codecPoints, limits, &hints)
 	selection := videoSelection{plan: plan}
 	if !beforeOffer.maxResolution.fitsUnder(maxResolution) || beforeOffer.maxFrameRate > maxFrameRate {
 		selection.beforeOffer = &beforeOffer
@@ -560,7 +565,8 @@ func bitRatesOf(caps videoCapabilities, limits selectedVideoCodecLimits, hints *
 }
 
 // planCertificationWindow computes the plan's last rung. It offers the camera
-// the whole allowed range of rates, without the default cap. matterjs-server
+// the whole allowed range of rates, without the package's default cap; a cap
+// the host set is in allowedFrameRate. matterjs-server
 // has it inside the envelope computation
 // (packages/ws-controller/src/camera/streamPolicy.ts:460-472 at 9df552b).
 func planCertificationWindow(envelope videoEnvelope, allowedFrameRate, frameRateFloor int, codecPoints []rateDistortionPoint, limits selectedVideoCodecLimits, hints *videoHints) *videoEnvelope {

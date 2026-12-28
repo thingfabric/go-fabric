@@ -86,8 +86,12 @@ type Config struct {
 	KeyFrameInterval time.Duration
 	// DefaultMaxFrameRate is the highest frame rate, in frames per second, a
 	// new video stream is asked for when the request states no
-	// [VideoBounds].MaxFrameRate; 0 is 30. What the camera and the offer
-	// allow, and a stated MinFrameRate, go before it.
+	// [VideoBounds].MaxFrameRate, lowered to what the camera and the offer
+	// allow and raised to a stated MinFrameRate. 0 is 30, but for the last
+	// window a start tries, which ends at what the camera allows. A value set
+	// here holds for that one too, so a start on a camera whose lowest rate is
+	// above it is refused with an [IncompatibleError]. A running stream that serves
+	// a request is used whatever its rate is.
 	DefaultMaxFrameRate uint16
 }
 
