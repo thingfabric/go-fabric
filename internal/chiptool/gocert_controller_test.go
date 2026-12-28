@@ -378,13 +378,13 @@ func (a *movingApp) move(ctx context.Context) (before, after []string, err error
 		next := slices.Clone(ip)
 		next[len(next)-1] ^= 0x40 // another host of the subnet
 		bits, _ := subnet.Mask.Size()
-		add := []string{"exec", a.name, "ip", "addr", "add", fmt.Sprintf("%s/%d", next, bits), "dev", "eth0"}
+		to := fmt.Sprintf("%s/%d", next, bits)
 		del := []string{"exec", a.name, "ip", "addr", "del", old, "dev", "eth0"}
-		change := [][]string{append(add, "nodad"), del}
+		change := [][]string{{"exec", a.name, "ip", "addr", "add", to, "dev", "eth0", "nodad"}, del}
 		if ip.To4() != nil {
 			// A second IPv4 address of a subnet goes with the first one where
 			// promote_secondaries is 0.
-			change = [][]string{del, add}
+			change = [][]string{del, {"exec", a.name, "ip", "addr", "add", to, "dev", "eth0"}}
 		}
 		for _, args := range change {
 			if _, err := a.docker(ctx, args...); err != nil {
