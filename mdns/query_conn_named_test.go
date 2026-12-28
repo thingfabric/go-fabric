@@ -5,6 +5,7 @@ package mdns
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"net"
 	"slices"
@@ -93,9 +94,28 @@ func everywhere(t *testing.T, got chan<- QueryResponse) *sockets {
 	return s
 }
 
+// hear passes what comes in from ch to each until done answers true. It gives up
+// after two seconds: a host need not loop a multicast back.
+func hear(t *testing.T, ch <-chan QueryResponse, each func(QueryResponse), done func() bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Second)
+	defer cancel()
+	for !done() {
+		select {
+		case r := <-ch:
+			each(r)
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
 // TestNamedQueryConnHoldsToItsInterface: of two interfaces a query leaves on
 // the named one only, and a message sent on the other is not heard, on real
 // sockets, while a second pair of sockets is a member of the groups on both.
+// A last message, sent after the one that must not come, ends the listening: a
+// socket hands out its messages in the order they came, so once the last one
+// came by each family, the one before it would have come too.
 func TestNamedQueryConnHoldsToItsInterface(t *testing.T) {
 	a, b := twoInterfaces(t)
 	got := make(chan QueryResponse, 64)
@@ -105,23 +125,33 @@ func TestNamedQueryConnHoldsToItsInterface(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close() }()
+	send := func(msg []byte, ifi net.Interface) (copies int) {
+		l := all.link(ifi.Index)
+		if reach, err := all.multicast(msg, l); reach != ReachAll {
+			t.Skipf("the host sends no multicast on %s: %v", ifi.Name, err)
+		}
+		for _, sent := range []bool{l.has4 && all.pc4 != nil, l.has6 && all.pc6 != nil} {
+			if sent {
+				copies++
+			}
+		}
+		return copies
+	}
 
-	query := []byte("gofabric-881-query-0123456789abcdef")
+	query, last := []byte("gofabric-881-query-0123456789abcdef"), []byte("gofabric-881-last-0123456789abcdef")
 	if err := c.Send(query); err != nil {
 		t.Skipf("the host sends no multicast on %s: %v", a.Name, err)
 	}
 	left := map[int]bool{}
-	for wait := time.After(500 * time.Millisecond); ; {
-		select {
-		case r := <-got:
-			if bytes.Equal(r.Msg, query) {
-				left[r.IfIndex] = true
-			}
-			continue
-		case <-wait:
+	missing := send(last, a) + send(last, b)
+	hear(t, got, func(r QueryResponse) {
+		switch {
+		case bytes.Equal(r.Msg, query):
+			left[r.IfIndex] = true
+		case bytes.Equal(r.Msg, last):
+			missing--
 		}
-		break
-	}
+	}, func() bool { return missing <= 0 })
 	if len(left) == 0 {
 		t.Skip("the host loops no multicast back")
 	}
@@ -130,25 +160,17 @@ func TestNamedQueryConnHoldsToItsInterface(t *testing.T) {
 	}
 
 	other, own := []byte("gofabric-881-other-0123456789abcdef"), []byte("gofabric-881-own-0123456789abcdef")
-	for msg, ifi := range map[*[]byte]net.Interface{&other: b, &own: a} {
-		if reach, err := all.multicast(*msg, all.link(ifi.Index)); reach != ReachAll {
-			t.Skipf("the host sends no multicast on %s: %v", ifi.Name, err)
+	send(other, b)
+	want, heard := send(own, a), 0
+	hear(t, c.Responses(), func(r QueryResponse) {
+		if r.IfIndex != a.Index || bytes.Equal(r.Msg, other) {
+			t.Errorf("heard %q on interface %d, want %d alone", r.Msg, r.IfIndex, a.Index)
 		}
-	}
-	heard := false
-	for wait := time.After(500 * time.Millisecond); ; {
-		select {
-		case r := <-c.Responses():
-			if r.IfIndex != a.Index || bytes.Equal(r.Msg, other) {
-				t.Errorf("heard %q on interface %d, want %d alone", r.Msg, r.IfIndex, a.Index)
-			}
-			heard = heard || bytes.Equal(r.Msg, own)
-			continue
-		case <-wait:
+		if bytes.Equal(r.Msg, own) {
+			heard++
 		}
-		break
-	}
-	if !heard {
+	}, func() bool { return heard >= want })
+	if heard == 0 {
 		t.Error("a message on the named interface is not heard")
 	}
 }

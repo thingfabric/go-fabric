@@ -4801,7 +4801,7 @@ internal/chiptool/gocert_br_test.go	78a5b304ba6d	0
 internal/chiptool/gocert_camera_test.go	18dbb2038ca2	0
 internal/chiptool/gocert_cnet_test.go	985dbee4e7e7	0
 internal/chiptool/gocert_commissioning_test.go	2cf879138242	0
-internal/chiptool/gocert_controller_test.go	242c4c9f55cb	0
+internal/chiptool/gocert_controller_test.go	e09210f5547c	0
 internal/chiptool/gocert_da_test.go	328329332cf9	0
 internal/chiptool/gocert_dd_test.go	47c1a7783df8	0
 internal/chiptool/gocert_dddut_test.go	04c4a1dd8e57	0
@@ -5071,7 +5071,7 @@ mdns/publication_parity_matterjs_test.go	e8793a572a8f	0
 mdns/query_conn.go	6aa88a1f8a83	0
 mdns/query_conn_multicast.go	77be431a8266	0
 mdns/query_conn_named.go	fdf6f5eac4ac	0
-mdns/query_conn_named_test.go	1bb4694b1a01	0
+mdns/query_conn_named_test.go	3d57b806a939	0
 mdns/query_conn_test.go	f05723bcccf5	0
 mdns/record_ttl_parity_matterjs_test.go	053c3b4b0139	0
 mdns/records.go	8c16047e2ea5	0
@@ -5791,7 +5791,7 @@ script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
 script/headercheck/sources.go	df73e3f040d7	0
-script/headercheck/specread.tsv	15d86970c95c	0
+script/headercheck/specread.tsv	83d8153df504	0
 script/headercheck/specsense.go	9a92a199c3be	0
 script/headercheck/specsense_test.go	2fcb08818ee1	0
 script/headercheck/spectext.go	0b65f333d145	0

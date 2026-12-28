@@ -66,6 +66,8 @@ type paseTH struct {
 	seen   map[datatype.MessageCounter]bool
 	report []mrp.StatusReport
 	failed error
+	// late is closed by the first message after a status report.
+	late chan struct{}
 }
 
 func startPaseTH() (*paseTH, error) {
@@ -73,7 +75,7 @@ func startPaseTH() (*paseTH, error) {
 	if err != nil {
 		return nil, err
 	}
-	p := &paseTH{conn: conn, salt: make([]byte, 32), seen: map[datatype.MessageCounter]bool{}, counter: 1}
+	p := &paseTH{conn: conn, salt: make([]byte, 32), seen: map[datatype.MessageCounter]bool{}, counter: 1, late: make(chan struct{})}
 	_, _ = rand.Read(p.salt)
 	go p.serve()
 	return p, nil
@@ -112,6 +114,9 @@ func (p *paseTH) receive(b []byte, from *net.UDPAddr) error {
 	answer, payload := mrp.StandaloneAckOpcode, []byte(nil)
 	if !p.seen[hdr.MessageCounter] {
 		p.seen[hdr.MessageCounter] = true
+		if i := slices.Index(p.got, mrp.SCOpcodeStatusReport); i >= 0 && i == len(p.got)-1 {
+			close(p.late)
+		}
 		p.got = append(p.got, op)
 		if answer, payload, err = p.answerLocked(op, body); err != nil {
 			return err
@@ -251,10 +256,14 @@ func caseSC24() goCertCase {
 				if !errors.Is(pairErr, handshake.ErrPasscodeMismatch) {
 					return fmt.Errorf("the DUT's commissioning failed for another reason: %w", pairErr)
 				}
+				silence, cancel := context.WithTimeout(th.ctx, paseSilence)
+				defer cancel()
 				select {
-				case <-th.ctx.Done():
-					return th.ctx.Err()
-				case <-time.After(paseSilence):
+				case <-peer.late: // what came is judged below
+				case <-silence.Done():
+					if err := th.ctx.Err(); err != nil {
+						return err
+					}
 				}
 				got, reports, err := peer.received()
 				if err != nil {
