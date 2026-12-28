@@ -9,11 +9,14 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 	_ "time/tzdata" // the zone of the test, whatever the machine holds
 
 	"thingfabric.dev/go-fabric/clock"
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
+	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -170,5 +173,61 @@ func TestTimeServiceNeedsTheCluster(t *testing.T) {
 				t.Errorf("the service pushed the time: %v, want %v", got, want)
 			}
 		})
+	}
+}
+
+// TestTimeServiceTakesALateCluster: a node connects with an image that does
+// not have its TimeSynchronization, which a later read brings. The service
+// serves it from then on.
+func TestTimeServiceTakesALateCluster(t *testing.T) {
+	t.Parallel()
+	var has atomic.Bool
+	topo := fabrictest.Topology{Configure: func(cfg *node.Config) {
+		if !has.Load() {
+			cfg.TimeSynchronization = node.TimeSynchronizationOff{}
+		}
+	}}
+	log := &records{Handler: slog.DiscardHandler}
+	site, dev, c, n := sitePair(t, topo, func(cfg *controller.Config) {
+		cfg.Time, cfg.Logger = &controller.TimeConfig{Service: true}, slog.New(log)
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	run := func(f func(context.Context) error) {
+		t.Helper()
+		if err := site.Run(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+	}
+	pushed := func() bool { return log.has("matter.controller.time.") }
+	pass := func() {
+		t.Helper()
+		run(func(ctx context.Context) error { clock.Sleep(c.Clock(), 5*time.Minute, ctx.Done()); return ctx.Err() })
+	}
+	run(func(ctx context.Context) error {
+		return n.SetDefaultSubscription(ctx, &client.SubscribeOptions{Attributes: []client.AttributePath{client.AttributeAt(0, basicinfo.ClusterID, basicinfo.AttrNodeLabel)}})
+	})
+	has.Store(true)
+	run(dev.Restart)
+	connected := func() bool { return n.ConnectionState() == client.Connected }
+	if err := site.Eventually(ctx, "the node left", func() bool { return !connected() }); err != nil {
+		t.Fatal(err)
+	}
+	if err := site.Eventually(ctx, "the node is back", connected); err != nil {
+		t.Fatal(err)
+	}
+	pass()
+	if pushed() || n.Endpoint(0).Cluster(tsdef.ClusterID) != nil {
+		t.Fatal("the image has the cluster already: nothing is shown")
+	}
+	run(func(ctx context.Context) error {
+		_, err := n.Read(ctx, client.ReadRequest{Attributes: []client.AttributePath{
+			{HasEndpoint: true, Cluster: descriptor.ClusterID, HasCluster: true}, {HasEndpoint: true, Cluster: tsdef.ClusterID, HasCluster: true},
+		}, IncludeKnownVersions: true})
+		return err
+	})
+	pass()
+	if !pushed() {
+		t.Error("the service left the node out")
 	}
 }

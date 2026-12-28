@@ -61,8 +61,12 @@ func (d *timeDevice) record(id datatype.CommandID) (reply, bool) {
 
 func (d *timeDevice) handle(req imRequest) (opcode uint8, payload []byte, ok bool) {
 	if req.opcode == im.OpcodeReadRequest {
-		if r, scripted := d.record(readRequest); scripted && r.silent {
+		r, scripted := d.record(readRequest)
+		switch {
+		case scripted && r.silent:
 			return 0, nil, false
+		case scripted:
+			return im.OpcodeStatusResponse, encodeTLV(func(e *tlv.Encoder) { im.StatusResponse{Status: r.status.Status}.MarshalTLV(e) }), true
 		}
 		return im.OpcodeReportData, reportOf(tsdef.ClusterID, tsdef.AttrTimeZone, uintValue(0)), true
 	}
@@ -142,11 +146,12 @@ func TestSynchronizeTime(t *testing.T) {
 			sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd, dst}, want: stepSuccess,
 		},
 		{name: "an error", src: hostTime(), answer: on(utcCmd, reply{status: im.StatusIB{Status: contract.StatusFailure}}), sent: []datatype.CommandID{readRequest, utcCmd}, want: stepSkipped},
-		{name: "the zone refused", src: hostTime(), answer: on(zoneCmd, reply{status: im.StatusIB{Status: contract.StatusConstraintError}}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSkipped},
-		{name: "a broken response", src: hostTime(), answer: on(zoneCmd, reply{fields: uintValue(3)}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSkipped},
+		{name: "the zone refused", src: hostTime(), answer: on(zoneCmd, reply{status: im.StatusIB{Status: contract.StatusConstraintError}}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSuccess},
+		{name: "a broken response", src: hostTime(), answer: on(zoneCmd, reply{fields: uintValue(3)}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSuccess},
+		{name: "the read refused", src: hostTime(), answer: on(readRequest, reply{status: im.StatusIB{Status: contract.StatusBusy}}), sent: []datatype.CommandID{readRequest, utcCmd}, want: stepSuccess},
 		{name: "no answer to the read", src: hostTime(), answer: on(readRequest, reply{silent: true}), sent: []datatype.CommandID{readRequest}, want: stepSkipped, took: synchronizeTimeLimit},
 		{name: "no answer to the time", src: hostTime(), answer: on(utcCmd, reply{silent: true}), sent: []datatype.CommandID{readRequest, utcCmd}, want: stepSkipped, took: synchronizeTimeLimit},
-		{name: "no answer to the zone", src: hostTime(), answer: on(zoneCmd, reply{silent: true}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSkipped, took: synchronizeTimeLimit},
+		{name: "no answer to the zone", src: hostTime(), answer: on(zoneCmd, reply{silent: true}), sent: []datatype.CommandID{readRequest, utcCmd, zoneCmd}, want: stepSuccess, took: synchronizeTimeLimit},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()

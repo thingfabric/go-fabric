@@ -80,17 +80,18 @@ const pathsPerRead = 9
 type Rule struct {
 	// Name names the rule in the log.
 	Name string
-	// Interval is the time between two rounds over the nodes; less than
-	// [MinInterval] is MinInterval.
+	// Interval is the time between two rounds over the nodes; 0 is
+	// [MinInterval], and so is any time below it, with a warning in the log.
 	Interval time.Duration
-	// First is the time from the first node to the first round; less than
-	// [MinFirst] is MinFirst. Rules of several controllers that start
+	// First is the time from the first node to the first round; 0 is
+	// [MinFirst], and so is any time below it, with a warning. Rules of several controllers that start
 	// together spread out by different values.
 	First time.Duration
 	// Select returns the attributes to read of a node, by its image; none
 	// leaves the node out. It is called as the node connects and as its
 	// structure changes, and again before each read, so it must be quick
-	// and free of side effects, and it may run on several goroutines.
+	// and free of side effects, and it may run on several goroutines. A
+	// rule without one does not run, which the log says.
 	Select func(n *client.Node) []client.AttributePath
 }
 
@@ -106,7 +107,8 @@ type Config struct {
 }
 
 // Service runs the rules. [Service.Close] ends it; close it before the
-// controller.
+// controller. A controller that closes first takes its nodes offline, and
+// with the last of them the rules' timers stop.
 type Service struct {
 	rules []*runner
 	stops []func()
@@ -144,9 +146,11 @@ func newService(cfg Config, get func(id string) member) *Service {
 	}
 	s := &Service{}
 	for _, rule := range cfg.Rules {
-		if rule.Select != nil {
-			s.rules = append(s.rules, newRunner(rule, cfg, get))
+		if rule.Select == nil {
+			cfg.Logger.Warn("matter.controller.refresh.rule_without_select", slog.String("rule", rule.Name))
+			continue
 		}
+		s.rules = append(s.rules, newRunner(rule, cfg, get))
 	}
 	return s
 }
@@ -181,9 +185,13 @@ func (s *Service) Close(ctx context.Context) error {
 }
 
 // update takes a connected node into the rules that select something of it,
-// and out of the others. A node that is away keeps its place: the rounds
-// pass over it.
+// and out of the others. A node that is away keeps its place, and the rounds
+// pass over it; one that was stopped or disabled leaves them.
 func (s *Service) update(m member) {
+	if m.offline() {
+		s.remove(m.id())
+		return
+	}
 	if !m.connected() {
 		return
 	}
@@ -212,9 +220,12 @@ type runner struct {
 
 func newRunner(rule Rule, cfg Config, get func(id string) member) *runner {
 	r := &runner{rule: rule, get: get, log: cfg.Logger.With(slog.String("rule", rule.Name))}
-	first := max(rule.First, MinFirst)
+	first, interval := max(rule.First, MinFirst), max(rule.Interval, MinInterval)
+	if rule.First != 0 && rule.First < first || rule.Interval != 0 && rule.Interval < interval {
+		r.log.Warn("matter.controller.refresh.rule_slowed", slog.Duration("delay", first), slog.Duration("interval", interval))
+	}
 	r.cycle = nodecycle.New(nodecycle.Config{
-		Clock: cfg.Clock, Logger: r.log, Interval: max(rule.Interval, MinInterval),
+		Clock: cfg.Clock, Logger: r.log, Interval: interval,
 		First:    func() time.Duration { return first },
 		Eligible: func(id string) bool { m := get(id); return m != nil && m.connected() },
 		Deferred: func(id string) bool { m := get(id); return m != nil && m.deferred() },
@@ -244,6 +255,8 @@ func (r *runner) process(ctx context.Context, id string) {
 type member interface {
 	id() string
 	connected() bool
+	// offline is stopped or disabled, not only out of reach.
+	offline() bool
 	deferred() bool
 	selects(r Rule) []client.AttributePath
 	read(ctx context.Context, paths []client.AttributePath) error
@@ -256,6 +269,8 @@ func (m clientMember) id() string { return m.n.ID() }
 func (m clientMember) connected() bool {
 	return m.n.ConnectionState() == client.Connected && m.n.AutoSubscribe()
 }
+
+func (m clientMember) offline() bool { return m.n.ConnectionState() == client.Disconnected }
 
 func (m clientMember) deferred() bool { return m.n.Properties().LongIdleTimeOperating }
 

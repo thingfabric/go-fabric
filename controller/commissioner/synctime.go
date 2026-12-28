@@ -35,9 +35,10 @@ const synchronizeTimeLimit = 10 * time.Second
 // connection are the reason it comes before them.
 //
 // Whatever the device makes of it, the commissioning goes on: a refusal, a
-// broken answer or none within [synchronizeTimeLimit] is logged and the step
-// is Skipped (BD-chip-Commissioner-SynchronizeTime). Only the caller's
-// cancel and the loss of the session end it with an error.
+// broken answer or none within [synchronizeTimeLimit] is logged
+// (BD-chip-Commissioner-SynchronizeTime). The step is Skipped when the device
+// did not get the time, and a success when it got the time without the zone.
+// Only the caller's cancel and the loss of the session end it with an error.
 func (f *flow) synchronizeTime(ctx context.Context) (stepResult, error) {
 	if !slices.Contains(f.data.rootServerList, tsdef.ClusterID) {
 		return stepSkipped, nil
@@ -57,29 +58,38 @@ func (f *flow) synchronizeTime(ctx context.Context) (stepResult, error) {
 	if src.Location != nil {
 		var err error
 		if target, err = f.timeTarget(bounded); err != nil {
-			return f.timeNotSynchronized(ctx, err)
+			if stepEnded(ctx, err) {
+				return 0, err
+			}
+			// The time needs nothing of the read, so it goes out without the zone.
+			f.log.Warn("matter.controller.commissioning.time_zone_not_read", slog.Any("err", err))
+			target = timesync.Target{}
 		}
 	}
 	res, err := timesync.Push(bounded, rootInvoker{f}, target, *src)
 	if err != nil {
-		return f.timeNotSynchronized(ctx, err)
+		if stepEnded(ctx, err) {
+			return 0, err
+		}
+		f.log.Warn("matter.controller.commissioning.time_not_synchronized", slog.Any("err", err))
+		return stepSkipped, nil
 	}
 	if res.Declined {
 		f.log.Info("matter.controller.commissioning.time_declined")
 	}
 	if res.Zone != nil {
-		return f.timeNotSynchronized(ctx, res.Zone)
+		if stepEnded(ctx, res.Zone) {
+			return 0, res.Zone
+		}
+		f.log.Warn("matter.controller.commissioning.time_zone_not_set", slog.Any("err", res.Zone))
 	}
 	return stepSuccess, nil
 }
 
-// timeNotSynchronized is the end of a step 8.2 that err stopped.
-func (f *flow) timeNotSynchronized(ctx context.Context, err error) (stepResult, error) {
-	if ctx.Err() != nil || errors.Is(err, exchange.ErrSessionClosed) {
-		return 0, err
-	}
-	f.log.Warn("matter.controller.commissioning.time_not_synchronized", slog.Any("err", err))
-	return stepSkipped, nil
+// stepEnded is whether err is the caller's cancel or the loss of the
+// session, and not an answer of the device.
+func stepEnded(ctx context.Context, err error) bool {
+	return ctx.Err() != nil || errors.Is(err, exchange.ErrSessionClosed)
 }
 
 // timeTarget reads what the device takes of a time zone.

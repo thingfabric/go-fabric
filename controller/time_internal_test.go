@@ -128,3 +128,14 @@ func TestTimeSourceFloor(t *testing.T) {
 		}
 	}
 }
+
+// TestTimeCloseStopsObserving: a closed service takes no more of the nodes'
+// changes.
+func TestTimeCloseStopsObserving(t *testing.T) {
+	t.Parallel()
+	stopped := 0
+	tm := &Time{keeper: timekeeper.New(timekeeper.Config{Clock: clock.System{}}), stops: []func(){func() { stopped++ }, func() { stopped++ }}}
+	if err := tm.close(t.Context()); err != nil || stopped != 2 {
+		t.Errorf("close: %v, %d observers stopped, want 2", err, stopped)
+	}
+}

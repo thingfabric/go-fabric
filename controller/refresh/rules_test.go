@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -242,6 +243,47 @@ func TestServiceFollowsTheNodes(t *testing.T) {
 	s.run(svc.Close)
 	s.run(s.c.Close)
 	s.run(refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}}).Close)
+}
+
+// timers counts the timers of a clock that are armed.
+type timers struct {
+	clock.Clock
+
+	armed atomic.Int32
+}
+
+type countedTimer struct {
+	clock.Timer
+
+	done func()
+}
+
+func (t countedTimer) Stop() bool { t.done(); return t.Timer.Stop() }
+
+func (c *timers) AfterFunc(d time.Duration, f func()) clock.Timer {
+	c.armed.Add(1)
+	done := sync.OnceFunc(func() { c.armed.Add(-1) })
+	return countedTimer{c.Clock.AfterFunc(d, func() { done(); f() }), done}
+}
+
+// TestServiceOutlivesItsController: a controller that closes before the
+// service leaves no timer of it armed.
+func TestServiceOutlivesItsController(t *testing.T) {
+	t.Parallel()
+	s := newOnSite(t, fabrictest.Topology{})
+	clk := &timers{Clock: s.c.Clock()}
+	svc := refresh.New(s.c, refresh.Config{Clock: clk, Rules: []refresh.Rule{refresh.ChangesOmitted(time.Hour, generaldiagdef.ClusterID)}})
+	defer func() { _ = svc.Close(s.ctx) }()
+	s.pair()
+	if err := s.site.Eventually(s.ctx, "a round is armed", func() bool { return clk.armed.Load() == 1 }); err != nil {
+		t.Fatal(err)
+	}
+	s.run(s.c.Close)
+	// Not at once: a round that fires is no longer armed either, for a moment.
+	s.pass(150 * time.Minute)
+	if got := clk.armed.Load(); got != 0 {
+		t.Errorf("%d timers armed after the controller closed", got)
+	}
 }
 
 // TestServiceOnASite: two values a device never reports, its UpTime and the

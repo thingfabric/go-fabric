@@ -1331,12 +1331,16 @@ cfg.Time = &controller.TimeConfig{
   of them, the commissioning goes on; the step takes ten seconds at the
   most.
 - **On request**: `Controller.Time().Sync(ctx, node)`. A node that keeps a
-  time of its own answers with `Declined`, which is no error.
+  time of its own answers with `Declined`, which is no error. Call it for
+  every node after the host's clock was set anew: the service does not
+  notice the step.
 - **As a service**, with `Service`: a first round a few minutes after the
   start, then daily and a minute after the zone changes its offset; a node
   that connects, at most once a day; a node that reports a time failure,
   at most once a minute. It serves the nodes with an automatic
-  subscription. A long-idle-time node gets the time when it wakes.
+  subscription. A long-idle-time node gets the time when it wakes. Nodes
+  that connect at the same time are served at the same time; only a round
+  spaces them.
 
 **The host vouches for its clock.** A node takes the time as given and
 judges certificates, schedules and time-bound access by it. The controller

@@ -401,6 +401,29 @@ func TestKeeperSlotIsThePushs(t *testing.T) {
 	})
 }
 
+// TestKeeperForgetsANodeThatLeft: a node that leaves as a push for it is about
+// to start leaves no stamp behind, and gets the time when it comes back.
+func TestKeeperForgetsANodeThatLeft(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		n := newNodes(t, 1)
+		defer n.closes()
+		n.completeStartup()
+		ask, left := n.cfg.Connected, false
+		n.cfg.Connected = func(id string) bool {
+			if !left {
+				left = true
+				n.Unregister(1)
+			}
+			return ask(id)
+		}
+		n.Register(1)
+		n.after(0)
+		n.Register(1)
+		n.after(0, 1)
+	})
+}
+
 // TestKeeperLogsTheOutcome: a node that keeps its own time is no failure, a
 // zone that did not arrive is one.
 func TestKeeperLogsTheOutcome(t *testing.T) {

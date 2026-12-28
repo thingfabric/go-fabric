@@ -147,7 +147,7 @@ func (k *Keeper) Close(ctx context.Context) error { return k.cycle.Close(ctx) }
 // packages/ws-controller/src/controller/TimeSyncManager.ts:237-274 at 9df552b
 // (syncNode).
 func (k *Keeper) trigger(n string, why trigger) {
-	if k.cycle.Has(n) && k.cfg.Connected(n) && k.begin(n, why) {
+	if k.cfg.Connected(n) && k.begin(n, why) {
 		k.cycle.Go(func(ctx context.Context) { k.push(ctx, n) })
 	}
 }
@@ -179,11 +179,13 @@ func (k *Keeper) mayPushLocked(n string, why trigger) bool {
 }
 
 // begin takes the node for a push for why, false when none may start. The
-// attempt is what counts, so a push that fails is not repeated at once.
+// attempt is what counts, so a push that fails is not repeated at once. It
+// looks for the node under the lock [Keeper.Unregister] forgets it with: a
+// stamp set behind that would hold the node's next registration back for a day.
 func (k *Keeper) begin(n string, why trigger) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
-	if !k.mayPushLocked(n, why) {
+	if !k.cycle.Has(n) || !k.mayPushLocked(n, why) {
 		return false
 	}
 	k.pushing[n] = struct{}{}

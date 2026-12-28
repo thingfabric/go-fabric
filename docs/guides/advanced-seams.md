@@ -480,4 +480,9 @@ defer svc.Close(context.Background()) // before the controller's
 `Select` runs as a node connects, as its structure changes and before
 each read, on any goroutine; it reads the image and nothing else.
 
+A rule without a `Select` does not run, and an `Interval` or `First`
+that is set below its minimum is raised to it; the log has a warning for
+either. When the controller closes before the service, its nodes go
+offline and the rounds stop with them.
+
 *Source: `controller/refresh/refresh.go`, `controller/refresh/rules.go`, `controller/refresh/vendor_rule_test.go`.*

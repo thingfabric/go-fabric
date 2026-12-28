@@ -6,7 +6,9 @@ package refresh
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -23,7 +25,7 @@ type fakeNode struct {
 	name string
 
 	mu       sync.Mutex
-	offline  bool
+	away     bool
 	selected int // how many attributes the rules select of it
 	reads    [][]client.AttributePath
 	err      error
@@ -33,7 +35,9 @@ type fakeNode struct {
 
 func (n *fakeNode) id() string { return n.name }
 
-func (n *fakeNode) connected() bool { n.mu.Lock(); defer n.mu.Unlock(); return !n.offline }
+func (n *fakeNode) connected() bool { n.mu.Lock(); defer n.mu.Unlock(); return !n.away }
+
+func (n *fakeNode) offline() bool { return false }
 
 func (n *fakeNode) deferred() bool { return false }
 
@@ -123,9 +127,9 @@ func TestServiceParityMatterjsServer(t *testing.T) {
 	})
 	run("skips a node that is not connected", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.set(func() { a.offline = true })
+		a.set(func() { a.away = true })
 		a.after(pastFirst, 0)
-		a.set(func() { a.offline = false })
+		a.set(func() { a.away = false })
 		a.after(MinInterval, 1)
 	})
 	run("ignores a node the rule selects nothing of", minute, func(s *Service, a, _ *fakeNode) {
@@ -218,4 +222,30 @@ func TestServiceWithoutRules(t *testing.T) {
 		closes(t, s)
 		closes(t, s)
 	})
+}
+
+// TestServiceWarnsOfARule: a rule the service changes or leaves out is in the
+// log once, one that states no times is not.
+func TestServiceWarnsOfARule(t *testing.T) {
+	t.Parallel()
+	sel := minute.Select
+	for _, c := range []struct {
+		rule Rule
+		want string
+	}{
+		{Rule{Name: "none"}, "matter.controller.refresh.rule_without_select rule=none"},
+		{Rule{Name: "often", Interval: time.Second, First: time.Minute, Select: sel}, "matter.controller.refresh.rule_slowed rule=often delay=1m0s interval=1m0s"},
+		{Rule{Name: "early", Interval: time.Hour, First: time.Second, Select: sel}, "matter.controller.refresh.rule_slowed rule=early delay=30s interval=1h0m0s"},
+		{Rule{Name: "both", Interval: -1, First: 1, Select: sel}, "matter.controller.refresh.rule_slowed rule=both delay=30s interval=1m0s"},
+		{Rule{Name: "shortest", Select: sel}, ""},
+		{Rule{Name: "at them", Interval: MinInterval, First: MinFirst, Select: sel}, ""},
+	} {
+		var log strings.Builder
+		s := newService(Config{Rules: []Rule{c.rule}, Clock: clock.System{}, Logger: slog.New(slog.NewTextHandler(&log, nil))}, func(string) member { return nil })
+		closes(t, s)
+		_, got, _ := strings.Cut(log.String(), "msg=")
+		if strings.TrimSpace(got) != c.want {
+			t.Errorf("%s: logged %q, want %q", c.rule.Name, got, c.want)
+		}
+	}
 }

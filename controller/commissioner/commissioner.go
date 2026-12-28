@@ -197,7 +197,8 @@ type Options struct {
 	// at 2fc8945be).
 	// Here it is connectedhomeip's (BD-chip-Commissioner-SynchronizeTime). A
 	// device that refuses the time or does not answer is commissioned all
-	// the same.
+	// the same. Its Floor is the only lower bound of the clock here: that
+	// of the root certificate is the controller's, which sets it.
 	Time *timesync.Source
 	// TermsAndConditions, when set, is the acknowledgement the flow sends
 	// with SetTCAcknowledgements after the regulatory configuration — a

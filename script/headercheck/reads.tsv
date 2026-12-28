@@ -1277,7 +1277,7 @@ controller/groups.go	629192dd01cf	own	-	-	whole	-
 controller/handler_context_test.go	0dddca624e4d	own	-	-	whole	-
 controller/internal/clientseam/clientseam.go	c935e1347cd9	own	-	-	whole	-
 controller/internal/nodecycle/nodecycle.go	f958b96c9295	parallel structure	matterjs-server	packages/ws-controller/src/controller/NodeProcessor.ts	whole	-
-controller/internal/timekeeper/timekeeper.go	0427ebee7fbb	parallel structure	matterjs-server	packages/ws-controller/src/controller/TimeSyncManager.ts	whole	-
+controller/internal/timekeeper/timekeeper.go	936b5456c681	parallel structure	matterjs-server	packages/ws-controller/src/controller/TimeSyncManager.ts	whole	-
 controller/internal/updates/announcements.go	d419ef6b6be5	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	whole	-
 controller/internal/updates/available.go	3cb313aaf095	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/check_error.go	e6e45d21c050	own	-	-	whole	-

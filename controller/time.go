@@ -41,6 +41,7 @@ type TimeConfig struct {
 type Time struct {
 	src    timesync.Source
 	keeper *timekeeper.Keeper // nil without TimeConfig.Service
+	stops  []func()           // the service's observers
 }
 
 // Time is how a host gives a node the time out of turn; nil without
@@ -58,7 +59,9 @@ func (c *Controller) Time() *Time {
 // the node hears it.
 //
 // A node that keeps a time of its own answers with Declined, which is no
-// error; a time zone that did not reach it is the result's Zone. The error
+// error; a time zone that did not reach it is the result's Zone. A host whose
+// clock was set anew calls it for its nodes: the service does not see the
+// step, and its next push may be a day away. The error
 // is timesync.ErrClock for a clock that cannot be right, else why the node
 // did not take the time.
 func (t *Time) Sync(ctx context.Context, n *client.Node) (TimeResult, error) {
@@ -130,20 +133,32 @@ func (t *Time) serve(r *client.Registry, clk clock.Clock, log *slog.Logger) {
 		},
 		NextChange: t.nextChange,
 	})
-	r.OnNodeConnectionStateChanged(func(_ context.Context, n *client.Node, _ client.ConnectionState) {
+	// A node's image may get the cluster while the node is connected, so its
+	// structure counts beside its connection.
+	changed := func(_ context.Context, n *client.Node) {
 		if upkept(n) {
 			_, ok := timeTarget(n)
 			t.follow(n.ID(), ok)
 		}
-	})
-	r.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) {
-		if e.Path.Endpoint == 0 && e.Path.Cluster == tsdef.ClusterID && e.Path.Event == tsdef.EventTimeFailure {
-			t.keeper.TimeFailure(n.ID())
+	}
+	structure := func(ctx context.Context, n *client.Node, ep *client.Endpoint, c *client.Cluster) {
+		if ep.Number() == 0 && c.ID() == tsdef.ClusterID {
+			changed(ctx, n)
 		}
-	})
+	}
 	left := func(_ context.Context, n *client.Node) { t.keeper.Unregister(n.ID()) }
-	r.OnNodeDecommissioned(left)
-	r.OnNodeDeleted(left)
+	t.stops = []func(){
+		r.OnNodeConnectionStateChanged(func(ctx context.Context, n *client.Node, _ client.ConnectionState) { changed(ctx, n) }),
+		r.OnNodeClusterInstalled(structure),
+		r.OnNodeClusterDeleted(structure),
+		r.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) {
+			if e.Path.Endpoint == 0 && e.Path.Cluster == tsdef.ClusterID && e.Path.Event == tsdef.EventTimeFailure {
+				t.keeper.TimeFailure(n.ID())
+			}
+		}),
+		r.OnNodeDecommissioned(left),
+		r.OnNodeDeleted(left),
+	}
 }
 
 // follow takes a connected node into the service, or out of it when it has
@@ -172,11 +187,14 @@ func (t *Time) nextChange() (time.Duration, bool) {
 	return next.Sub(now), ok
 }
 
-// close ends the service and the pushes under way, and waits for them until
-// ctx ends.
+// close stops observing the nodes, ends the service and the pushes under way,
+// and waits for them until ctx ends.
 func (t *Time) close(ctx context.Context) error {
 	if t == nil || t.keeper == nil {
 		return nil
+	}
+	for _, stop := range t.stops {
+		stop()
 	}
 	return t.keeper.Close(ctx)
 }
