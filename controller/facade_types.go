@@ -66,12 +66,17 @@ type (
 	// BorderRouterRegistry is the passive border-router registry,
 	// [Controller.BorderRouters] ([brdiscovery.Registry]).
 	BorderRouterRegistry = brdiscovery.Registry
+	// BorderRouter is an entry of the [BorderRouterRegistry] ([brdiscovery.Entry]).
+	BorderRouter = brdiscovery.Entry
 	// ThreadDiagnostics collects the diagnostics of Thread networks,
 	// [Controller.ThreadDiagnostics] ([netdiag.Service]).
 	ThreadDiagnostics = netdiag.Service
 	// ThreadDiagnosticsTransport is a way to ask a border router for them,
 	// [ThreadDiagnosticsConfig] ([netdiag.Transport]).
 	ThreadDiagnosticsTransport = netdiag.Transport
+	// ThreadDiagnosticsBatch is what [ThreadDiagnostics] has of a network
+	// ([netdiag.Batch]).
+	ThreadDiagnosticsBatch = netdiag.Batch
 )
 
 // The collaborators [Config] takes.

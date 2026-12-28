@@ -357,9 +357,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30707,
+    "total_exported": 30709,
     "reachable": 23204,
-    "whitelisted": 7487,
+    "whitelisted": 7489,
     "unreachable": 16
   },
   "by_package": [
@@ -24176,14 +24176,14 @@
       "identifier": "AESGCMSealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 105
+      "line": 110
     },
     {
       "package": "controller",
       "identifier": "Advertiser",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 90
+      "line": 95
     },
     {
       "package": "controller",
@@ -24211,7 +24211,7 @@
       "identifier": "AttestationPolicy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 140
+      "line": 145
     },
     {
       "package": "controller",
@@ -24225,7 +24225,14 @@
       "identifier": "BLECentral",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 143
+      "line": 148
+    },
+    {
+      "package": "controller",
+      "identifier": "BorderRouter",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/facade_types.go",
+      "line": 70
     },
     {
       "package": "controller",
@@ -24246,7 +24253,7 @@
       "identifier": "Clock",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 81
+      "line": 86
     },
     {
       "package": "controller",
@@ -24260,7 +24267,7 @@
       "identifier": "CommissionedScanner",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 123
+      "line": 128
     },
     {
       "package": "controller",
@@ -24274,14 +24281,14 @@
       "identifier": "CommissioningOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 133
+      "line": 138
     },
     {
       "package": "controller",
       "identifier": "DCLStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 120
+      "line": 125
     },
     {
       "package": "controller",
@@ -24295,56 +24302,56 @@
       "identifier": "DiagnosticEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 166
+      "line": 171
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 175
+      "line": 180
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReportKind",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 181
+      "line": 186
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReportSummary",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 178
+      "line": 183
     },
     {
       "package": "controller",
       "identifier": "DiagnosticSectionSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 184
+      "line": 189
     },
     {
       "package": "controller",
       "identifier": "Diagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 126
+      "line": 131
     },
     {
       "package": "controller",
       "identifier": "DiscoveryIdentifier",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 159
+      "line": 164
     },
     {
       "package": "controller",
       "identifier": "DiscoveryNames",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 93
+      "line": 98
     },
     {
       "package": "controller",
@@ -24372,7 +24379,7 @@
       "identifier": "GroupTransport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 99
+      "line": 104
     },
     {
       "package": "controller",
@@ -24393,7 +24400,7 @@
       "identifier": "JointFabricOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 156
+      "line": 161
     },
     {
       "package": "controller",
@@ -24414,63 +24421,63 @@
       "identifier": "MDNSFinding",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 172
+      "line": 177
     },
     {
       "package": "controller",
       "identifier": "NetworkProfiles",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 96
+      "line": 101
     },
     {
       "package": "controller",
       "identifier": "OTAAvailableDetails",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 206
+      "line": 211
     },
     {
       "package": "controller",
       "identifier": "OTAAvailableUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 221
+      "line": 226
     },
     {
       "package": "controller",
       "identifier": "OTACheckPolicy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 203
+      "line": 208
     },
     {
       "package": "controller",
       "identifier": "OTAConsentState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 209
+      "line": 214
     },
     {
       "package": "controller",
       "identifier": "OTAImages",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 200
+      "line": 205
     },
     {
       "package": "controller",
       "identifier": "OTAPeerUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 215
+      "line": 220
     },
     {
       "package": "controller",
       "identifier": "OTAPendingUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 218
+      "line": 223
     },
     {
       "package": "controller",
@@ -24484,14 +24491,14 @@
       "identifier": "OTATarget",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 212
+      "line": 217
     },
     {
       "package": "controller",
       "identifier": "OTAUpdateEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 224
+      "line": 229
     },
     {
       "package": "controller",
@@ -24519,7 +24526,7 @@
       "identifier": "PAAStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 108
+      "line": 113
     },
     {
       "package": "controller",
@@ -24575,14 +24582,14 @@
       "identifier": "RegulatoryLocation",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 137
+      "line": 142
     },
     {
       "package": "controller",
       "identifier": "Sealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 102
+      "line": 107
     },
     {
       "package": "controller",
@@ -24603,7 +24610,7 @@
       "identifier": "SessionDiagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 169
+      "line": 174
     },
     {
       "package": "controller",
@@ -24638,7 +24645,7 @@
       "identifier": "TermsAndConditionsAcknowledgement",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 153
+      "line": 158
     },
     {
       "package": "controller",
@@ -25016,70 +25023,77 @@
       "identifier": "ThreadDiagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 71
+      "line": 73
+    },
+    {
+      "package": "controller",
+      "identifier": "ThreadDiagnosticsBatch",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/facade_types.go",
+      "line": 79
     },
     {
       "package": "controller",
       "identifier": "ThreadDiagnosticsTransport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 74
+      "line": 76
     },
     {
       "package": "controller",
       "identifier": "ThreadNetwork",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 149
+      "line": 154
     },
     {
       "package": "controller",
       "identifier": "TimeResult",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 193
+      "line": 198
     },
     {
       "package": "controller",
       "identifier": "TimeSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 191
+      "line": 196
     },
     {
       "package": "controller",
       "identifier": "Transport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 87
+      "line": 92
     },
     {
       "package": "controller",
       "identifier": "TrustMode",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 111
+      "line": 116
     },
     {
       "package": "controller",
       "identifier": "TrustOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 117
+      "line": 122
     },
     {
       "package": "controller",
       "identifier": "TrustStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 114
+      "line": 119
     },
     {
       "package": "controller",
       "identifier": "UDPListener",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 84
+      "line": 89
     },
     {
       "package": "controller",
@@ -25107,7 +25121,7 @@
       "identifier": "WiFiNetwork",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 146
+      "line": 151
     },
     {
       "package": "controller",

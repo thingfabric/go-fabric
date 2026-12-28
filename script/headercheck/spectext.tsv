@@ -26,7 +26,7 @@
 AGENTS.md	cbb80ccee8cc	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	b07398b8ba5b	0
+CHANGELOG.md	82860f9da8b2	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3438,7 +3438,7 @@ controller/export_test.go	972498bacbe8	0
 controller/fabric_config_test.go	8764e9bc99f1	0
 controller/facade_sealer_test.go	0409467027d7	0
 controller/facade_test.go	5a7892d17493	0
-controller/facade_types.go	913446cb98d6	0
+controller/facade_types.go	59015a690754	0
 controller/forget_store_failure_test.go	47c25be987c6	0
 controller/groupgate.go	ff0bb283cb37	0
 controller/groups.go	0a816b21fcb9	0

@@ -45,7 +45,7 @@ func (n *fakeNode) selects(Rule) (paths []client.AttributePath) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	for i := range n.selected {
-		paths = append(paths, client.AttributeAt(1, 0xFFF1FC21, datatype.AttributeID(0xFFF10000+i)))
+		paths = append(paths, client.AttributeAt(1, 0xFFF1FC21, 0xFFF10000+datatype.AttributeID(i)))
 	}
 	return paths
 }
