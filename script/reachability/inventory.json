@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13404,
+  "entry_points": 13407,
   "initializers": 465,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31724,
+    "total_exported": 31727,
     "reachable": 24241,
-    "whitelisted": 7467,
+    "whitelisted": 7470,
     "unreachable": 16
   },
   "by_package": [
@@ -42806,11 +42806,25 @@
       "identifier": "TestCheck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/netiface/netiface_test.go",
-      "line": 13
+      "line": 14
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestCheckWithoutTheHostsList",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 41
     },
     {
       "package": "internal/netiface",
       "identifier": "TestDialable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 82
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestNamed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/netiface/netiface_test.go",
       "line": 51
@@ -42820,7 +42834,7 @@
       "identifier": "TestSelect",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/netiface/netiface_test.go",
-      "line": 40
+      "line": 71
     },
     {
       "package": "internal/pairsignal",
@@ -52708,6 +52722,13 @@
     },
     {
       "package": "transport/udp",
+      "identifier": "TestNewRefusesAnAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/multicast_test.go",
+      "line": 291
+    },
+    {
+      "package": "transport/udp",
       "identifier": "TestOrderedBacklogBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/ordered_test.go",
@@ -52746,7 +52767,7 @@
       "identifier": "TestSendMulticastOnNamedInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 277
+      "line": 308
     },
     {
       "package": "transport/udp",
