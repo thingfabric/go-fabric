@@ -33,7 +33,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2721 |
+| A .ts file named without a line part | 2720 |
 | … whose sentence names another matter.js commit | 57 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 617 |
 | … checked at another matter.js commit | 3 |
