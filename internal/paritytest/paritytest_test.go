@@ -43,14 +43,15 @@ func TestConformance(t *testing.T) {
 }
 
 // TestCustomSnapshots: the clusters outside the Matter model and what is added
-// to the standard ones are read from the snapshot of their own.
+// to the standard ones are read from the snapshot a host names.
 func TestCustomSnapshots(t *testing.T) {
 	t.Parallel()
-	if c := CustomClusterSnapshot(t, 0xFFF1_FC05); c.Name != "UnitTesting" || len(c.Attributes) == 0 {
-		t.Errorf("0xFFF1FC05 = %+v", c)
+	const path = "../../script/clustergen/testdata/host/custom.json"
+	if c := CustomClusterSnapshot(t, path, 0xFFF1_FC20); c.Name != "AcmeLampCluster" || len(c.Attributes) != 3 {
+		t.Errorf("0xFFF1FC20 = %+v", c)
 	}
-	if c := CustomExtensionSnapshot(t, 0x0102); c.Name != "WindowCovering" || c.Revision != 0 || len(c.Attributes) != 5 {
-		t.Errorf("the extension of 0x0102 = %+v", c)
+	if c := CustomExtensionSnapshot(t, path, 0x0006); c.Name != "OnOff" || c.Revision != 0 || len(c.Attributes) != 1 {
+		t.Errorf("the extension of 0x0006 = %+v", c)
 	}
 }
 

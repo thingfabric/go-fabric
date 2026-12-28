@@ -122,6 +122,7 @@ var environmentSkips = map[string]int{
 	"script/archcheck/aliases_test.go:skipTypeCheckUnderRace":                1,
 	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
+	"script/clustergen/custom_test.go:TestHostGeneratesItsDefinitions":       2,
 	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
 	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":      1,
 
@@ -165,7 +166,6 @@ var environmentSkips = map[string]int{
 	// A checkout or tool that is not there: matter.js, connectedhomeip,
 	// chip-tool, git, node, and MATTERJS_DIR for the ahead-of register.
 	"controller/attestation/pqcannexhcertificates_parity_matterjs_test.go:TestPqcAnnexHCertificatesParityMatterJS": 1, // the three fail in make pinned-examples-check
-	"script/customsnapshot/source_test.go:TestExtractCoversTheSource":                                              1, // fails in make custom-clusters-check
 	"secure/mattercert/certificates_pinned_parity_matterjs_test.go:TestCertificatesPinnedSetParityMatterJS":        1,
 	"secure/setup/qr_tlv_pinned_parity_matterjs_test.go:TestQrCodeTlvDataPinnedParityMatterJS":                     1,
 	"internal/chipdm/crosscheck_test.go:chipModel":                                                                 1,

@@ -890,9 +890,8 @@ that does not fit is `client.ErrJSONValue`. Every cluster of the Matter
 GroupKeyManagement included (their servers are hand-written; their
 packages carry the definition and the typed state only), so an ACL entry
 or a fabric list reads and writes typed. A cluster outside the model is
-untyped until the program registers a definition: its own, a
-`*spec.Cluster` under a vendor-prefixed id, or one the module ships under
-`cluster/custom`. That is one call before `controller.New`:
+untyped until the program registers a definition, a `*spec.Cluster`. That is
+one call before `controller.New`:
 
 ```go
 import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
@@ -900,17 +899,14 @@ import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
 spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
 ```
 
-The module ships definitions of 25 more, the clusters Aqara, Eve, Heiman, IKEA,
-Yeelight and others add to their devices, and the attributes Apple and WAGO add to
-Thermostat and WindowCovering: `spec.Register(custom.Definitions()...)` and
-`spec.RegisterExtension(custom.Extensions()...)`.
-[Custom clusters](../reference/custom-clusters.md) lists them and says where they come from.
+The module has no definition of a vendor's cluster. A program brings those its
+devices need, and `spec.RegisterExtension` takes what a vendor adds to a
+standard cluster. [Custom clusters](../reference/custom-clusters.md) says how
+to generate them from a snapshot, and where to find some that exist.
 
 Importing the package registers nothing, since the registry is the
 process's: a server of that id in the same program is decoded by the
-definition too, and a second definition of one id panics. A program that
-generates types for its own clients reads the shipped definitions from
-`parity.CustomJSON()`, in the form of `parity.SchemaJSON()`'s clusters.
+definition too, and a second definition of one id panics.
 
 The JSON is written as
 JavaScript's `JSON.stringify` writes it: `<`, `>` and `&` are not escaped,

@@ -14,15 +14,20 @@
 // behaviors by hand; so does this module. See
 // docs/adr/0013-generated-cluster-definitions.md.
 //
-// It also generates the packages of the extracted clusters of
-// parity/custom.json under cluster/custom/ and the index package there
-// (custom.go).
-//
 // Usage, from the module root (make generate-matter-schema runs it):
 //
 //	go run ./script/clustergen            # regenerate the committed clusters
 //	go run ./script/clustergen -all -out DIR
 //	                                      # every cluster into DIR
+//
+// A host that brings the definitions of clusters outside the Matter model
+// generates them with the same program, from a snapshot of its own
+// (docs/reference/custom-clusters.md), as a tool of its go.mod:
+//
+//	go get -tool thingfabric.dev/go-fabric/script/clustergen
+//	go tool clustergen -custom custom.json -out clusters -import example.org/host/clusters -header header.txt
+//	                                      # one package per entry below clusters, and package clusters, their list
+//	go tool clustergen -check …           # the same arguments: fail when a file differs, write nothing
 //
 // The committed set is every cluster of the snapshot (committed and
 // definitionOnly in clusters.go): a definition and a generated server for
@@ -60,8 +65,23 @@ func run(args []string, stdout io.Writer) error {
 	fs.SetOutput(stdout)
 	all := fs.Bool("all", false, "generate every cluster in the snapshot")
 	out := fs.String("out", "", "output directory (default: cluster/spec of this module)")
+	var host hostRun
+	host.flags(fs)
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if fs.NArg() > 0 {
+		return fmt.Errorf("unexpected argument %q", fs.Arg(0))
+	}
+	if host.snapshot != "" {
+		if *all {
+			return errors.New("-all is for the clusters of the matter.js model, not with -custom")
+		}
+		host.out = *out
+		return host.run(stdout)
+	}
+	if host.importPath != "" || host.header != "" || host.check {
+		return errors.New("-import, -header and -check belong to -custom")
 	}
 	root, err := moduleRoot()
 	if err != nil {
@@ -79,10 +99,7 @@ func run(args []string, stdout io.Writer) error {
 	if *all {
 		names = sortedClusterNames(snap)
 	}
-	if err := emit(stdout, dir, snap, names); err != nil || *out != "" {
-		return err
-	}
-	return emitCustom(stdout, root, snap)
+	return emit(stdout, dir, snap, names)
 }
 
 // emit generates the named clusters and writes their packages into dir.
@@ -179,7 +196,7 @@ func moduleRoot() (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("no go.mod above %s", file)
+			return "", fmt.Errorf("no go.mod above %s: the program reads files of its own module, so it runs where that is and is not built with -trimpath", file)
 		}
 		dir = parent
 	}

@@ -1152,11 +1152,6 @@ cluster/cover/windowcovering_server.go	9592aab8f5b30fc1
 cluster/cover/windowcovering_server.go	ed8625a3d93425f1
 cluster/cover/windowcovering_server.go	f3a666c22ba10a3a
 cluster/cover/windowcovering_typed.go	751e4f694d53b5d8
-cluster/custom/custom_gen.go	b5ba3800afd5bada
-cluster/custom/custom_parity_matterjsserver_test.go	0a1a507489149afc
-cluster/custom/custom_parity_matterjsserver_test.go	3d8e6f7eeffa4e70
-cluster/custom/custom_parity_matterjsserver_test.go	6c1debf1c4974f23
-cluster/custom/heimansound/definition_gen.go	3b270a63a44880c5
 cluster/custom/unittesting/unittesting.go	7fd0a7f772640739
 cluster/custom/unittesting/unittesting.go	940a393af8236b07
 cluster/custom/unittesting/unittesting.go	c6413157a5be166f

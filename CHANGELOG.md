@@ -13,6 +13,7 @@ pseudo-version of `main`.
 ### Added
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
+- `script/clustergen`: a host generates the definitions of its devices' own clusters with the module's generator as a Go tool, from a snapshot of its own: `go tool clustergen -custom custom.json -out clusters -import example.org/host/clusters -header header.txt`, and with `-check` it only compares. [Custom clusters](docs/reference/custom-clusters.md) has the form of the snapshot (#896).
 
 ### Fixed
 
@@ -21,6 +22,9 @@ pseudo-version of `main`.
 
 ### Changed
 
+- **Breaking:** the module has no definition of a single vendor's clusters any more; they are in go-fabric-server (#896). Which product needs a definition is the host's knowledge (ADR 0026, principle 13), and a new device no longer needs a release of this module. The packages below `cluster/custom` with their index (`custom.Definitions`, `custom.Extensions`) are gone, but for `cluster/custom/unittesting`, the cluster for tests. Migration: take the packages from go-fabric-server, or generate your own from a snapshot ([custom clusters](docs/reference/custom-clusters.md)), and register them as before with `spec.Register` and `spec.RegisterExtension`; the same definitions give the same values. A controller that registers none reads such a cluster untyped.
+- **Breaking:** `parity.CustomJSON` and `schema.CustomSnapshotSHA256` are gone with the snapshot `parity/custom.json`. Migration: a program that generates types from it reads the snapshot of the host that has the definitions.
+- **Breaking:** `cluster/spec/spectest`: `CheckCustomDefinition` and `CheckCustomExtension` take the path of the snapshot they hold a definition to, since the module embeds none. Generated tests pass it; run the generator again.
 - The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
 

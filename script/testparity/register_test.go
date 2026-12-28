@@ -61,12 +61,14 @@ const (
 const testparityLeftRatchet = 875
 
 // The matterjs-server register's four ratchets, exact in both directions as
-// the matter.js register's are (the comments above give the rules).
+// the matter.js register's are (the comments above give the rules). The tests
+// of the vendors' cluster definitions are go-fabric-server's with the
+// definitions: five files, and five cases of the extension test (#896).
 const (
 	serverPlannedRatchet = 0
-	serverPortedRatchet  = 26
+	serverPortedRatchet  = 21
 	serverMissingRatchet = 1
-	serverLeftRatchet    = 140
+	serverLeftRatchet    = 145
 )
 
 // moduleRoot is where the committed artefacts live, seen from this package.

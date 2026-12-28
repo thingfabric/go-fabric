@@ -7,7 +7,7 @@
 // connectedhomeip's cluster for tests, as far as matter.js states it: four
 // writable attributes with data types absent from the standard clusters. It is in no
 // Matter specification and not in the module's snapshot of the Matter model
-// (parity/schema.json); parity/custom.json holds it.
+// (parity/schema.json).
 //
 // Importing the package registers nothing. A controller that reads or writes
 // the cluster by its types, and a node that serves it, call

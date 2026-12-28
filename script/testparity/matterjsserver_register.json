@@ -1,25 +1,39 @@
 {
   "entries": [
     {
-      "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestAqaraClustersParityMatterjsServer",
-        "cluster/custom:TestAqaraLightingParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the four Aqara clusters.",
-      "snapshotSha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d"
-    },
-    {
       "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
       "status": "ported",
       "go": [
-        "cluster/custom:TestClusterExtensionParityMatterjsServer",
         "cluster/spec/specjson:TestExtensionElementsAreTyped",
         "cluster/spec:TestRegisterExtensionRefuses",
         "cluster/spec/specjson:TestExtensionAccepts"
       ],
       "left": [
+        {
+          "it": "adds the WAGO attributes to the Window Covering cluster as optional writable attributes",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "adds the Apple Adaptive Temperature attributes to the Thermostat cluster as optional attributes",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "marks the Apple Thermostat attributes that devices report as null as nullable",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "refers to the Apple Thermostat structs by name",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "decodes the fields of the Apple Thermostat structs",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
         {
           "it": "rejects an unknown cluster",
           "class": "by-design",
@@ -146,26 +160,8 @@
           "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing; two of one id are refused (cluster/spec:TestRegisterExtensionRefuses)"
         }
       ],
-      "reason": "The two extensions as generated, the lookup of an added attribute, request and response, and the refused ids; the source's checks of a hand-built model are left.",
+      "reason": "The lookup of an added attribute, request and response, and the refused ids; the two vendors' extensions are the host's, and the source's checks of a hand-built model are left.",
       "snapshotSha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e"
-    },
-    {
-      "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestHeimanClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the six Heiman clusters. Where the source refuses to encode an attribute value, the test reads the constraint, and a request is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
-      "snapshotSha": "d7b993b539b0664b915d7473cc08d15ab45e38fe"
-    },
-    {
-      "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestIkeaValveCalibrationParityMatterjsServer"
-      ],
-      "reason": "The one case against the generated definition.",
-      "snapshotSha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0"
     },
     {
       "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
@@ -175,24 +171,6 @@
       ],
       "reason": "The UnitTesting definition's four writable attributes. The definition is matter.js's (unit-testing-cluster.ts); what matterjs-server's states otherwise is not in the test.",
       "snapshotSha": "aa3849200ff7cbf1157e0dabec57c054e293e540"
-    },
-    {
-      "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestYeelightClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the five Yeelight clusters; a request out of its constraints is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
-      "snapshotSha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b"
-    },
-    {
-      "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestZimiClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions; the ranges are read as the attributes' constraints.",
-      "snapshotSha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a"
     },
     {
       "path": "packages/ws-client/test/TopologyUtilsTest.ts",

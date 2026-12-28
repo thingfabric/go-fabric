@@ -159,17 +159,13 @@ var snapshotRoots = []string{
 
 // serverSnapshotRoots are the matterjs-server test files the module ports
 // or classifies: its network topology's (issue 380), its camera stream
-// management's (issue 410) and those of its custom cluster definitions
-// (issues 859 and 863).
+// management's (issue 410) and two of its custom clusters', the test
+// cluster's and the extension registry's (issues 859 and 863). Those of the
+// vendors' definitions belong to the host that has the definitions.
 // A root is a file here, not a tree.
 var serverSnapshotRoots = []string{
-	"packages/custom-clusters/test/AqaraClusterTest.ts",
 	"packages/custom-clusters/test/ClusterExtensionTest.ts",
-	"packages/custom-clusters/test/HeimanClusterTest.ts",
-	"packages/custom-clusters/test/IkeaClusterTest.ts",
 	"packages/custom-clusters/test/UnitTestingClusterTest.ts",
-	"packages/custom-clusters/test/YeelightClusterTest.ts",
-	"packages/custom-clusters/test/ZimiClusterTest.ts",
 	"packages/ws-client/test/TopologyUtilsTest.ts",
 	"packages/ws-controller/test/CameraCommandsTest.ts",
 	"packages/ws-controller/test/CameraErrorsTest.ts",
