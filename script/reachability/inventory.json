@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13457,
+  "entry_points": 13458,
   "initializers": 470,
   "entry_packages": [
     ".",
@@ -385,9 +385,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31820,
-    "reachable": 24292,
-    "whitelisted": 7512,
+    "total_exported": 31822,
+    "reachable": 24293,
+    "whitelisted": 7513,
     "unreachable": 16
   },
   "by_package": [
@@ -31617,28 +31617,35 @@
       "identifier": "TestCycleClose",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 240
+      "line": 267
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleCloseWithinItsContext",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 249
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleNextDelay",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 224
+      "line": 232
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 104
+      "line": 112
     },
     {
       "package": "controller/internal/nodecycle",
       "identifier": "TestCycleStartsOver",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
-      "line": 199
+      "line": 207
     },
     {
       "package": "controller/internal/timekeeper",
@@ -31659,7 +31666,7 @@
       "identifier": "TestKeeperSlotIsThePushs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
-      "line": 386
+      "line": 388
     },
     {
       "package": "controller/internal/updates",
@@ -32793,21 +32800,21 @@
       "identifier": "TestServiceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 99
+      "line": 106
     },
     {
       "package": "controller/refresh",
       "identifier": "TestServiceReads",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 186
+      "line": 193
     },
     {
       "package": "controller/refresh",
       "identifier": "TestServiceWithoutRules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 204
+      "line": 211
     },
     {
       "package": "controller/softwareupdate",
