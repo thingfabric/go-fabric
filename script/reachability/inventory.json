@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13458,
+  "entry_points": 13459,
   "initializers": 470,
   "entry_packages": [
     ".",
@@ -385,9 +385,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31822,
+    "total_exported": 31823,
     "reachable": 24293,
-    "whitelisted": 7513,
+    "whitelisted": 7514,
     "unreachable": 16
   },
   "by_package": [
@@ -31652,21 +31652,28 @@
       "identifier": "TestDelaysParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
-      "line": 106
+      "line": 107
+    },
+    {
+      "package": "controller/internal/timekeeper",
+      "identifier": "TestKeeperLogsTheOutcome",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
+      "line": 406
     },
     {
       "package": "controller/internal/timekeeper",
       "identifier": "TestKeeperParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
-      "line": 138
+      "line": 139
     },
     {
       "package": "controller/internal/timekeeper",
       "identifier": "TestKeeperSlotIsThePushs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
-      "line": 388
+      "line": 389
     },
     {
       "package": "controller/internal/updates",
