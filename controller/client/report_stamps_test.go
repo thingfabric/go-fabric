@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/im"
@@ -41,5 +42,38 @@ func TestReadReturnsWhatTheImageLeavesOut(t *testing.T) {
 	}
 	if v, _ := n.Endpoint(2).Cluster(onoff.ClusterID).Value(0); v.El.Uint != 2 {
 		t.Errorf("the image holds %d, want the report's 2", v.El.Uint)
+	}
+}
+
+// TestReadHeldForASleepingNodeCountsFromItsRequest: a report that comes while
+// a read waits for the node to wake is older than the read's answer, which
+// therefore reaches the image.
+func TestReadHeldForASleepingNodeCountsFromItsRequest(t *testing.T) {
+	p := registeredLITPair(t)
+	path := client.AttributeAt(0, basicinfo.ClusterID, 0)
+	read := p.readAsync(parityCtx(t), client.ReadRequest{Attributes: []client.AttributePath{path}})
+	p.settle(t)
+	select {
+	case err := <-read:
+		t.Fatalf("the read was not held: %v", err)
+	default:
+	}
+	const reported = 9999
+	client.ApplyReported(p.node, 0, basicinfo.ClusterID, tlvNode(uintNode(reported)), 1)
+	p.wakeDevice(t)
+	var err error
+	p.eventually(t, "the held read", func() bool {
+		select {
+		case err = <-read:
+			return true
+		default:
+			return false
+		}
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if v, _ := p.node.Endpoint(0).Cluster(basicinfo.ClusterID).Value(0); v.El.Uint == reported {
+		t.Error("the image kept the report from before the request")
 	}
 }

@@ -1063,20 +1063,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.peers.Close(ctx)
 		c.peers = nil
 	}
-	if c.served != nil && c.served.withdraw != nil {
-		errs = append(errs, c.served.withdraw(ctx))
-		c.served.withdraw = nil
-	}
-	if c.unadvertise != nil {
-		errs = append(errs, c.unadvertise(ctx))
-		c.unadvertise = nil
-	}
-	if c.adv != nil {
-		if c.advOwn {
-			errs = append(errs, c.adv.Close())
-		}
-		c.adv = nil
-	}
+	errs = append(errs, c.closeAdvertisements(ctx))
 	if c.stopTCP != nil {
 		c.stopTCP()
 		c.stopTCP = nil
@@ -1098,6 +1085,27 @@ func (c *Controller) Close(ctx context.Context) error {
 	// A closed peer's sessions leave without SessionDeleted (its context
 	// ends first): the gauge reads none once the stack is down.
 	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
+	return errors.Join(errs...)
+}
+
+// closeAdvertisements takes back what the controller announces over DNS-SD, and
+// closes the advertiser when it is the controller's own.
+func (c *Controller) closeAdvertisements(ctx context.Context) error {
+	var errs []error
+	if c.served != nil && c.served.withdraw != nil {
+		errs = append(errs, c.served.withdraw(ctx))
+		c.served.withdraw = nil
+	}
+	if c.unadvertise != nil {
+		errs = append(errs, c.unadvertise(ctx))
+		c.unadvertise = nil
+	}
+	if c.adv != nil {
+		if c.advOwn {
+			errs = append(errs, c.adv.Close())
+		}
+		c.adv = nil
+	}
 	return errors.Join(errs...)
 }
 

@@ -73,14 +73,11 @@ func (o *overtaking) report(r *report) {
 // begin starts a read; the function it returns applies the read's answer and
 // ends it.
 func (o *overtaking) begin(sc scope) func(r *report) {
-	o.n.mu.Lock()
-	s := o.n.s
-	in := s.beginRead()
-	o.n.mu.Unlock()
+	in := o.n.beginRead(o.n.s, o.n.s.epoch)
 	return func(r *report) {
 		o.n.applyIn(context.Background(), sc, &r.r, false, in)
 		o.n.jobs.wait()
-		o.n.endRead(s, in)
+		o.n.endRead(in)
 	}
 }
 
@@ -107,6 +104,13 @@ func (o *overtaking) holds(version uint32, want map[datatype.AttributeID]uint64)
 			o.Errorf("%s: version %d (%t), want %d", name, got, known, version)
 		}
 	}
+}
+
+// hasOnOff: the image has the light's OnOff, exposed or not.
+func (o *overtaking) hasOnOff() bool {
+	o.n.mu.RLock()
+	defer o.n.mu.RUnlock()
+	return o.n.s.holds(1, onoff.ClusterID)
 }
 
 // oneAttribute is the scope of a read of the light's attribute A alone.
@@ -214,7 +218,7 @@ func TestReadDoesNotUndoTheReportThatOvertookIt(t *testing.T) {
 		answer := o.begin(wildcard)
 		o.report((&report{}).attr(1, descriptor.ClusterID, descriptor.AttrServerList, listNode(uint64(descriptor.ClusterID)), 20))
 		answer(light(10, 1, 1, 1))
-		if c := o.n.Endpoint(1).Cluster(onoff.ClusterID); c != nil {
+		if o.hasOnOff() {
 			t.Error("the older answer brought the cluster back")
 		}
 	})
@@ -229,6 +233,91 @@ func TestReadDoesNotUndoTheReportThatOvertookIt(t *testing.T) {
 		defer o.n.mu.RUnlock()
 		if o.n.s.endpoints[1] != nil {
 			t.Error("the older answer brought the endpoint back")
+		}
+	})
+
+	// serverList and partsList are reports of a Descriptor list alone.
+	serverList := func(version uint32, clusters ...uint64) *report {
+		return (&report{}).attr(1, descriptor.ClusterID, descriptor.AttrServerList, listNode(clusters...), version)
+	}
+	partsList := func(version uint32, parts ...uint64) *report {
+		return (&report{}).attr(0, descriptor.ClusterID, descriptor.AttrPartsList, listNode(parts...), version)
+	}
+	const attrNew datatype.AttributeID = 0x4003 // the image never held it
+
+	t.Run("a removed cluster does not come back by a value the image did not hold", func(t *testing.T) {
+		t.Parallel()
+		o := newOvertaking(t)
+		answer := o.begin(wildcard)
+		o.report(serverList(20, uint64(descriptor.ClusterID)))
+		answer((&report{}).attr(1, onoff.ClusterID, attrNew, uintNode(1), 10))
+		if o.hasOnOff() {
+			t.Error("the older answer brought the cluster back")
+		}
+	})
+
+	t.Run("a removed endpoint does not come back by a cluster the image did not hold", func(t *testing.T) {
+		t.Parallel()
+		o := newOvertaking(t)
+		answer := o.begin(newScope([]im.ConcreteAttributePath{{Endpoint: 1, HasEndpoint: true}}, false))
+		o.report(partsList(20))
+		answer((&report{}).attr(1, 0x0003, 0, uintNode(1), 10))
+		o.n.mu.RLock()
+		defer o.n.mu.RUnlock()
+		if o.n.s.endpoints[1] != nil {
+			t.Error("the older answer brought the endpoint back")
+		}
+	})
+
+	t.Run("a cluster a later report brings back takes nothing of the time before", func(t *testing.T) {
+		t.Parallel()
+		o := newOvertaking(t)
+		answer := o.begin(wildcard)
+		o.report(serverList(20, uint64(descriptor.ClusterID)))
+		back := serverList(21, uint64(descriptor.ClusterID), uint64(onoff.ClusterID))
+		back.r.Attributes = append(back.r.Attributes, onOffWhole(21, 2, 3, 4).r.Attributes...)
+		o.report(back)
+		old := onOffWhole(10, 1, 1, 1)
+		old.attr(1, onoff.ClusterID, attrNew, uintNode(1), 10)
+		answer(old)
+		o.holds(21, map[datatype.AttributeID]uint64{attrA: 2, attrB: 3, attrC: 4})
+		if _, ok := o.n.Endpoint(1).Cluster(onoff.ClusterID).Value(attrNew); ok {
+			t.Error("a value of before the removal is in the cluster that came back")
+		}
+		o.begin(wildcard)(onOffWhole(22, 7, 8, 9))
+		o.holds(22, map[datatype.AttributeID]uint64{attrA: 7, attrB: 8, attrC: 9})
+	})
+
+	t.Run("an answer left with nothing makes no empty cluster", func(t *testing.T) {
+		t.Parallel()
+		o := newOvertaking(t)
+		first := o.begin(oneAttribute())
+		o.report(a(2, 20))
+		o.begin(wildcard)(serverList(21, uint64(descriptor.ClusterID))) // a read removes the cluster
+		first(a(1, 19))
+		if o.hasOnOff() {
+			t.Error("the overtaken answer made the cluster again")
+		}
+	})
+
+	t.Run("an older AttributeList leaves an attribute a report brought", func(t *testing.T) {
+		t.Parallel()
+		o := newOvertaking(t)
+		o.report(listing(11)) // the light starts without C
+		answer := o.begin(wildcard)
+		o.report((&report{}).attr(1, onoff.ClusterID, attrC, uintNode(4), 20)) // and gains it, its list still to come
+		old := listing(19)
+		old.attr(1, onoff.ClusterID, attrB, uintNode(5), 19)
+		answer(old)
+		c := o.n.Endpoint(1).Cluster(onoff.ClusterID)
+		if v, ok := c.Value(attrC); !ok || v.El.Uint != 4 {
+			t.Errorf("attribute C is %d (%t), want the report's 4", v.El.Uint, ok)
+		}
+		if v, _ := c.Value(attrB); v.El.Uint != 5 {
+			t.Errorf("attribute B is %d, want the answer's 5", v.El.Uint)
+		}
+		if v, _ := c.Version(); v != 20 {
+			t.Errorf("version %d, want the report's 20", v)
 		}
 	})
 
@@ -280,6 +369,26 @@ func TestReadDoesNotUndoTheReportThatOvertookIt(t *testing.T) {
 	})
 }
 
+// TestAnswerAfterEraseIsDropped: an answer that comes when its node was erased
+// changes neither the new image nor the store.
+func TestAnswerAfterEraseIsDropped(t *testing.T) {
+	t.Parallel()
+	o := newOvertaking(t)
+	answer := o.begin(wildcard)
+	if err := o.n.Erase(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	answer(light(10, 1, 1, 1))
+	o.n.mu.RLock()
+	defer o.n.mu.RUnlock()
+	if n := len(o.n.s.endpoints); n != 1 || len(o.n.s.endpoints[0].clusters) != 0 {
+		t.Errorf("the erased node has %d endpoints, its root %d clusters, want the empty root", n, len(o.n.s.endpoints[0].clusters))
+	}
+	if eps, _ := o.st.Load(context.Background(), "n"); len(eps) != 0 {
+		t.Errorf("the store holds %d endpoints of the erased node", len(eps))
+	}
+}
+
 // TestReportStampsEndWithTheReads: stamps exist only while a read that
 // may need them is under way.
 func TestReportStampsEndWithTheReads(t *testing.T) {
@@ -325,13 +434,15 @@ func TestReadsAndReportsTogether(t *testing.T) {
 	for range 3 {
 		wg.Go(func() {
 			for range rounds {
-				o.n.mu.Lock()
-				s, in := o.n.s, o.n.s.beginRead()
-				before := s.endpoints[1].clusters[onoff.ClusterID].cache.values[attrA].El.Uint
-				o.n.mu.Unlock()
+				o.n.mu.RLock()
+				s, e := o.n.s, o.n.s.epoch
+				o.n.mu.RUnlock()
+				in := o.n.beginRead(s, e)
+				v, _ := o.n.Endpoint(1).Cluster(onoff.ClusterID).Value(attrA)
+				before := v.El.Uint
 				r := (&report{}).attr(1, onoff.ClusterID, attrA, uintNode(before), 1)
 				o.n.applyIn(context.Background(), oneAttribute(), &r.r, false, in)
-				o.n.endRead(s, in)
+				o.n.endRead(in)
 			}
 		})
 	}

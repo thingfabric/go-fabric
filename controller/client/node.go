@@ -221,7 +221,9 @@ func (n *Node) load(ctx context.Context) error {
 // goroutine — when the node's job queue is idle. With a subscription report's
 // job pending, its writes and hooks take their place behind it, so every apply
 // of the node writes and delivers in the order it changed the image; it does
-// not wait for them, since a hook that runs on the queue may read.
+// not wait for them, since a hook that runs on the queue may read. An answer
+// that comes after [Node.Erase] is dropped, its events too: the image it
+// belongs to is gone.
 func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool, in *origin) {
 	n.applyWith(ctx, sc, r, emitEvents, false, in)
 }
@@ -244,6 +246,10 @@ func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, d
 	// (RecordedEvent.live).
 	live := n.SubscriptionActive()
 	n.mu.Lock()
+	if in != nil && in.image != nil && in.image != n.s {
+		n.mu.Unlock()
+		return
+	}
 	before := n.configurationVersionsLocked()
 	icdBefore := n.icdModeLocked()
 	n.s.mutate(sc, r, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off

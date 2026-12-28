@@ -451,17 +451,24 @@ func (s *structure) preserveAbsentCluster(ep *Endpoint, c *Cluster) {
 // the batch's version would then stand for values the image does not hold,
 // and the cluster keeps its own ([reportStamps]).
 func (s *structure) updateCluster(b *batch, q *mutateContext) {
-	overtaken := s.stamps.leaveOutOvertaken(b.ep, b.cluster, b.values, &q.in)
+	if s.stamps.removedSince(&q.in, b.ep, b.cluster) {
+		return
+	}
+	overtaken := s.stamps.leaveOutOvertaken(&q.in, b.ep, b.cluster, b.values)
 	if len(b.values) == 0 && !s.holds(b.ep, b.cluster) {
-		return // a report removed the cluster while the read was under way
+		return // another read removed the cluster since: nothing to make it from
 	}
 	ep := s.endpointFor(b.ep)
 	c := s.clusterFor(ep, b.cluster)
 	q.clustersWithData[c] = true
 	s.preserveAbsentCluster(ep, c)
-	s.pruneUnlistedAttributes(c, b.values)
+	if s.pruneUnlistedAttributes(c, b.values, func(id datatype.AttributeID) bool {
+		return s.stamps.overtook(&q.in, place{ep: b.ep, cluster: b.cluster, attribute: id})
+	}) {
+		overtaken = true
+	}
 	for id := range b.values {
-		s.stamps.stamp(b.ep, b.cluster, id)
+		s.stamps.stamp(place{ep: b.ep, cluster: b.cluster, attribute: id})
 	}
 	s.invalidateOnDefinitionChange(c, b.values)
 	switch {
@@ -527,20 +534,27 @@ func (s *structure) invalidateOnDefinitionChange(c *Cluster, values map[datatype
 
 // pruneUnlistedAttributes deletes the stored values a reported AttributeList
 // has no place for; global attributes and what the batch itself brings stay
-// (ClientStructure.ts:804-843 at 2fc8945be).
-func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.AttributeID]*spec.Node) {
+// (ClientStructure.ts:804-843 at 2fc8945be). A value newer says is newer than
+// the list stays too; kept tells that there was one.
+func (s *structure) pruneUnlistedAttributes(c *Cluster, values map[datatype.AttributeID]*spec.Node, newer func(datatype.AttributeID) bool) (kept bool) {
 	list := authoritativeAttributeList(values[spec.AttrAttributeList])
 	if list == nil {
-		return
+		return false
 	}
 	for id := range c.cache.values {
 		if _, ok := values[id]; ok {
 			continue
 		}
-		if !slices.Contains(list, id) && !isGlobal(id) {
-			values[id] = nil
+		if slices.Contains(list, id) || isGlobal(id) {
+			continue
 		}
+		if newer(id) {
+			kept = true
+			continue
+		}
+		values[id] = nil
 	}
+	return kept
 }
 
 // checkUnlistedSeedValues forgets the version of a cached cluster with values
@@ -867,8 +881,8 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 	if s.endpoints[ep.number] == ep {
 		delete(s.endpoints, ep.number)
 		s.bytes -= imageEndpointBytes + len(ep.clusters)*imageClusterBytes
+		s.stamps.stamp(place{ep: ep.number, extent: extentEndpoint})
 		for _, c := range ep.clusters {
-			s.stamps.stampRemoved(ep.number, c)
 			s.detachCache(c)
 		}
 	}
@@ -899,7 +913,7 @@ func (s *structure) rebuild(ep *Endpoint) {
 		if c.pendingDelete {
 			delete(ep.clusters, id)
 			if s.endpoints[ep.number] == ep {
-				s.stamps.stampRemoved(ep.number, c)
+				s.stamps.stamp(place{ep: ep.number, cluster: id, extent: extentCluster})
 				s.bytes -= imageClusterBytes
 				s.detachCache(c)
 			}
