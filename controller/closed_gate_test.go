@@ -77,6 +77,9 @@ func TestMethodsAfterClose(t *testing.T) {
 	if got := c.BorderRouters(); got != nil {
 		t.Error("BorderRouters after Close is not nil")
 	}
+	if got := c.ThreadDiagnostics(); got != nil {
+		t.Error("ThreadDiagnostics after Close is not nil")
+	}
 	if got := c.CameraRequestor(); got != nil {
 		t.Error("CameraRequestor after Close is not nil")
 	}

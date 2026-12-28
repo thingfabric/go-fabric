@@ -307,6 +307,10 @@ type Config struct {
 	// thread/brdiscovery); the zero value keeps one, as matterjs-server's
 	// controller always does.
 	BorderRouters BorderRouterConfig
+	// ThreadDiagnostics turns on the diagnostics of the Thread networks
+	// around ([Controller.ThreadDiagnostics], thread/netdiag); the zero value
+	// has none.
+	ThreadDiagnostics ThreadDiagnosticsConfig
 	// Camera, when set, turns on the controller side of Matter cameras
 	// ([CameraConfig]): the controller serves a Camera Controller endpoint
 	// with a WebRtcTransportRequestor under its own identity and
@@ -429,6 +433,7 @@ type Controller struct {
 	// interfaces is [Config].Interfaces.
 	interfaces []string
 	brs        *BorderRouterRegistry
+	threadDiag *ThreadDiagnostics
 	peers      *PeerSet
 	subs       *interaction.Subscriptions
 	com        *Commissioner
@@ -914,6 +919,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if !cfg.BorderRouters.Disabled {
 		c.brs = brdiscovery.New(c.names, brdiscovery.Config{Clock: clk, Logger: log})
 	}
+	c.openThreadDiagnostics(cfg, clk)
 	if tl != nil {
 		c.serveTCP(ctx, tl)
 	}
@@ -1072,6 +1078,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	}
 	c.stop()
 	c.stop = func() {}
+	c.threadDiag.Close()
 	if c.brs != nil {
 		c.brs.Close()
 	}

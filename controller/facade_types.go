@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
+	"thingfabric.dev/go-fabric/thread/netdiag"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -64,6 +65,12 @@ type (
 	// BorderRouterRegistry is the passive border-router registry,
 	// [Controller.BorderRouters] ([brdiscovery.Registry]).
 	BorderRouterRegistry = brdiscovery.Registry
+	// ThreadDiagnostics collects the diagnostics of Thread networks,
+	// [Controller.ThreadDiagnostics] ([netdiag.Service]).
+	ThreadDiagnostics = netdiag.Service
+	// ThreadDiagnosticsTransport is a way to ask a border router for them,
+	// [ThreadDiagnosticsConfig] ([netdiag.Transport]).
+	ThreadDiagnosticsTransport = netdiag.Transport
 )
 
 // The collaborators [Config] takes.
