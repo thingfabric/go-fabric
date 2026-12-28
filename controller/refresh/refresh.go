@@ -12,7 +12,7 @@
 // observers of the node.
 //
 //	svc := refresh.New(ctrl, refresh.Config{Rules: []refresh.Rule{refresh.ThreadTables()}})
-//	defer svc.Close()
+//	defer svc.Close(context.Background())
 //
 // # A rule for a product
 //
@@ -49,6 +49,7 @@ package refresh
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -60,8 +61,9 @@ import (
 )
 
 // The shortest times of a rule, matterjs-server's at 9df552b
-// (packages/ws-controller/src/controller/CustomClusterPoller.ts:41-63): every
-// read costs a mesh its airtime and a battery its charge.
+// (packages/ws-controller/src/controller/CustomClusterPoller.ts:41-63,
+// MIN_POLL_INTERVAL and INITIAL_DELAY): every read costs a mesh its airtime
+// and a battery its charge.
 const (
 	// MinInterval is the shortest [Rule].Interval.
 	MinInterval = 60 * time.Second
@@ -164,15 +166,18 @@ func (s *Service) observe(r *client.Registry) {
 	}
 }
 
-// Close stops the rules, ends the reads under way and returns once none runs.
-// It is idempotent and must not be called from a Select.
-func (s *Service) Close() {
+// Close stops the rules, ends the reads under way and returns once none runs,
+// or with ctx's error when ctx ends first; a later Close waits again. It must
+// not be called from a Select.
+func (s *Service) Close(ctx context.Context) error {
 	for _, stop := range s.stops {
 		stop()
 	}
+	var errs []error
 	for _, r := range s.rules {
-		r.cycle.Close()
+		errs = append(errs, r.cycle.Close(ctx))
 	}
+	return errors.Join(errs...)
 }
 
 // update takes a connected node into the rules that select something of it,

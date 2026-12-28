@@ -142,7 +142,7 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				n := newNodes(t, connected...)
-				defer n.Close()
+				defer n.closes()
 				f(n)
 			})
 		})
@@ -373,7 +373,9 @@ func TestKeeperParityMatterjsServer(t *testing.T) {
 func (n *nodes) closes() {
 	n.t.Helper()
 	start := time.Now()
-	n.Close()
+	if err := n.Close(n.t.Context()); err != nil {
+		n.t.Error(err)
+	}
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if d := time.Since(start); d != 0 || n.pushing != 0 {
@@ -387,7 +389,7 @@ func TestKeeperSlotIsThePushs(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		n := newNodes(t, 1)
-		defer n.Close()
+		defer n.closes()
 		n.hold()
 		n.completeStartup()
 		n.Register(1)

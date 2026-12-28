@@ -51,7 +51,7 @@ func TestTimeServiceNodesParityMatterjsServer(t *testing.T) {
 					Connected: func(string) bool { return true }, Deferred: func(string) bool { return false },
 					Nodes: func() int { return 1 }, NextChange: func() (time.Duration, bool) { return 0, false },
 				})}
-				defer tm.close()
+				defer func() { _ = tm.close(context.Background()) }()
 				for _, has := range c.reports {
 					tm.follow("n", has)
 				}

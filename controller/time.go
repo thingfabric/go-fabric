@@ -172,9 +172,11 @@ func (t *Time) nextChange() (time.Duration, bool) {
 	return next.Sub(now), ok
 }
 
-// close ends the service; the pushes under way end with it.
-func (t *Time) close() {
-	if t != nil && t.keeper != nil {
-		t.keeper.Close()
+// close ends the service and the pushes under way, and waits for them until
+// ctx ends.
+func (t *Time) close(ctx context.Context) error {
+	if t == nil || t.keeper == nil {
+		return nil
 	}
+	return t.keeper.Close(ctx)
 }

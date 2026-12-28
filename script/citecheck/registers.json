@@ -49,22 +49,6 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "tree": "matterjs-server",
-    "line": 270,
-    "citation": "ControllerCommissioningFlow.ts:1301-1303",
-    "at": "9df552b",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "tree": "matterjs-server",
-    "line": 271,
-    "citation": "ClientNodeInteraction.ts:92-94",
-    "at": "9df552b",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
     "line": 1359,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
@@ -99,48 +83,6 @@
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11047,
-    "citation": "timeSyncCommands.ts:63",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11048,
-    "citation": "ControllerCommandHandler.ts:1006",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11049,
-    "citation": "hostTimeZone.ts:47-50",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11050,
-    "citation": "hostTimeZone.ts:106-138",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11051,
-    "citation": "NodeProcessor.ts:142-151",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11062,
-    "citation": "CustomClusterPoller.ts:76-128",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 11064,
-    "citation": "CustomClusterPoller.ts:62-63",
-    "error": "file not found"
   },
   {
     "file": "notes/parity/matter_behaviour_findings.md",

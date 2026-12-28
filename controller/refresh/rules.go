@@ -17,7 +17,7 @@ import (
 // settle is the time until the first round of a rule that is in no hurry: a
 // controller has connected its nodes by then (matterjs-server
 // packages/ws-controller/src/controller/ThreadDetailsPoller.ts:32-34 at
-// 9df552b).
+// 9df552b, INITIAL_DELAY).
 const settle = 6 * time.Minute
 
 // ThreadTables reads the neighbour table, the route table and the network

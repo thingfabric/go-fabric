@@ -12,10 +12,11 @@ import (
 )
 
 // The range a plan looks at around its instant, matterjs-server's at 9df552b
-// (packages/ws-controller/src/util/hostTimeZone.ts:19-25): back far enough to
-// find the start of a DST period that is running, ahead past the next one, and
-// a probe behind the last change that outlasts any yearly cycle, so that an
-// offset without a change within it is a permanent one.
+// (packages/ws-controller/src/util/hostTimeZone.ts:19-25, SCAN_BACK_DAYS to
+// PROBE_DAYS): back far enough to find the start of a DST period that is
+// running, ahead past the next one, and a probe behind the last change that
+// outlasts any yearly cycle, so that an offset without a change within it is
+// a permanent one.
 const (
 	scanBack    = 400 * 24 * time.Hour
 	scanForward = 550 * 24 * time.Hour

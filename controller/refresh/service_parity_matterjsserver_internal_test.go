@@ -92,6 +92,13 @@ func newFakeService(rules []Rule, nodes ...*fakeNode) *Service {
 	})
 }
 
+func closes(t *testing.T, s *Service) {
+	t.Helper()
+	if err := s.Close(context.Background()); err != nil {
+		t.Error(err)
+	}
+}
+
 // TestServiceParityMatterjsServer are the polling cases of matterjs-server's
 // packages/ws-controller/test/CustomClusterPollerTest.ts and
 // ThreadDetailsPollerTest.ts at 9df552b, by name. Both pollers are rules of
@@ -104,7 +111,7 @@ func TestServiceParityMatterjsServer(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				a, b := &fakeNode{t: t, name: "a", selected: 1}, &fakeNode{t: t, name: "b", selected: 1}
 				s := newFakeService([]Rule{rule}, a, b)
-				defer s.Close()
+				defer closes(t, s)
 				f(s, a, b)
 			})
 		})
@@ -135,7 +142,7 @@ func TestServiceParityMatterjsServer(t *testing.T) {
 		if a.reading != 1 {
 			a.t.Fatal("no read in flight")
 		}
-		s.Close()
+		closes(a.t, s)
 		if a.reading != 0 {
 			a.t.Error("a read outlived Close")
 		}
@@ -188,7 +195,7 @@ func TestServiceReads(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		n := &fakeNode{t: t, name: "a", selected: 1}
 		s := newFakeService([]Rule{minute}, n)
-		defer s.Close()
+		defer closes(t, s)
 		s.update(n)
 		n.set(func() { n.selected = 20 })
 		n.after(pastFirst, 3)
@@ -208,7 +215,7 @@ func TestServiceWithoutRules(t *testing.T) {
 		s := newFakeService([]Rule{{Name: "empty"}}, n)
 		s.update(n)
 		n.after(time.Hour, 0)
-		s.Close()
-		s.Close()
+		closes(t, s)
+		closes(t, s)
 	})
 }

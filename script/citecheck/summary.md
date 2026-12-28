@@ -14,8 +14,8 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Checked at their own `at <sha>`, the pin | 7538 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
 | Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 697 |
-| Drift-checked (the sentence names a name the file contains) | 7413 |
-| Hard-checked only | 8386 |
+| Drift-checked (the sentence names a name the file contains) | 7416 |
+| Hard-checked only | 8383 |
 | **Hard errors** | 0 |
 | **Drift** | 121 |
 
@@ -81,7 +81,7 @@ Resolved in `CHIP_ROOT` at `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT); hard er
 | … resolved: a name the Go file or its package defines | 0 |
 | … resolved: named in full elsewhere in the Go file | 181 |
 | … naming no line (resolution only) | 602 |
-| … drift-checked (the sentence names a name the file contains) | 1988 |
+| … drift-checked (the sentence names a name the file contains) | 1989 |
 | … file not found | 11 |
 | … ambiguous | 7 |
 | … line beyond end of file | 0 |

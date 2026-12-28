@@ -474,7 +474,7 @@ svc := refresh.New(ctrl, refresh.Config{Rules: []refresh.Rule{
 		},
 	},
 }})
-defer svc.Close() // before the controller's
+defer svc.Close(context.Background()) // before the controller's
 ```
 
 `Select` runs as a node connects, as its structure changes and before

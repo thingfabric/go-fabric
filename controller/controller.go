@@ -1021,7 +1021,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		// is the one subs.Close below returns.
 		_ = c.subs.BlockNewActivity(ctx)
 	}
-	c.time.close()
+	errs = append(errs, c.time.close(ctx))
 	c.unwatchAllICD()
 	c.reach.stop()
 	c.clearLive()

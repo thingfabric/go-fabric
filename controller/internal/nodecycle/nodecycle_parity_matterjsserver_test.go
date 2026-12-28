@@ -5,6 +5,7 @@ package nodecycle
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"strconv"
@@ -53,8 +54,15 @@ func newProcessor(t *testing.T, edit func(*Config)) *processor {
 		edit(&p.cfg)
 	}
 	p.Cycle = New(p.cfg)
-	t.Cleanup(p.Close)
+	t.Cleanup(p.closes)
 	return p
+}
+
+func (p *processor) closes() {
+	p.t.Helper()
+	if err := p.Close(context.Background()); err != nil {
+		p.t.Error(err)
+	}
 }
 
 // The nodes are numbers here, for a list that reads and sorts well.
@@ -154,7 +162,7 @@ func TestCycleParityMatterjsServer(t *testing.T) {
 		if p.running() != 1 {
 			t.Fatal("no batch in flight")
 		}
-		p.Close()
+		p.closes()
 		if p.running() != 0 {
 			t.Error("the batch outlived Close")
 		}
@@ -236,6 +244,25 @@ func TestCycleNextDelay(t *testing.T) {
 	})
 }
 
+// TestCycleCloseWithinItsContext: work that does not end holds Close as long
+// as its context, a later Close waits for it, and nothing starts any more.
+func TestCycleCloseWithinItsContext(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		p := newProcessor(t, nil)
+		release := make(chan struct{})
+		p.Go(func(context.Context) { <-release })
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		if err := p.Close(ctx); !errors.Is(err, context.DeadlineExceeded) {
+			t.Errorf("Close = %v, want its context's error", err)
+		}
+		p.Go(func(context.Context) { t.Error("a closed cycle ran work") })
+		close(release)
+		p.closes()
+	})
+}
+
 // TestCycleClose: Close ends the pause between two nodes and arms nothing.
 func TestCycleClose(t *testing.T) {
 	t.Parallel()
@@ -245,7 +272,7 @@ func TestCycleClose(t *testing.T) {
 		p.Register(2)
 		p.after(pastCycleDelay, 1)
 		start := time.Now()
-		p.Close()
+		p.closes()
 		if d := time.Since(start); d != 0 {
 			t.Errorf("Close took %v", d)
 		}

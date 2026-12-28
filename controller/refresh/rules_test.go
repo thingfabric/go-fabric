@@ -226,7 +226,7 @@ func TestServiceFollowsTheNodes(t *testing.T) {
 		return []client.AttributePath{client.AttributeAt(0, generaldiagdef.ClusterID, generaldiagdef.AttrUpTime)}
 	}}
 	svc := refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}})
-	defer svc.Close()
+	defer func() { _ = svc.Close(s.ctx) }()
 	n := s.pair()
 	before := asked.Load()
 	s.pass(2 * time.Minute)
@@ -239,9 +239,9 @@ func TestServiceFollowsTheNodes(t *testing.T) {
 	if got := asked.Load(); got != before {
 		t.Errorf("a decommissioned node was asked about %d times", got-before)
 	}
-	svc.Close()
+	s.run(svc.Close)
 	s.run(s.c.Close)
-	refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}}).Close()
+	s.run(refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}}).Close)
 }
 
 // TestServiceOnASite: two values a device never reports, its UpTime and the
@@ -271,7 +271,7 @@ func TestServiceOnASite(t *testing.T) {
 	plug.watt.Store(2)
 	none := refresh.New(c, refresh.Config{})
 	pass(10 * time.Minute)
-	none.Close()
+	s.run(none.Close)
 	if got := upTime(); got != before || watt() != 1 {
 		t.Fatalf("without a rule: UpTime %d after %d, watt %d after 1", got, before, watt())
 	}
@@ -288,7 +288,7 @@ func TestServiceOnASite(t *testing.T) {
 	if got := upTime(); got <= first {
 		t.Errorf("UpTime %d after the second round, %d after the first", got, first)
 	}
-	svc.Close()
+	s.run(svc.Close)
 
 	plug.watt.Store(3)
 	everywhere := client.AttributePath{Cluster: plugCluster, HasCluster: true, Attribute: plugWatt, HasAttribute: true}
@@ -296,7 +296,7 @@ func TestServiceOnASite(t *testing.T) {
 		return []client.AttributePath{everywhere}
 	}}}})
 	pass(time.Minute)
-	svc.Close()
+	s.run(svc.Close)
 	if got := watt(); got != 3 {
 		t.Errorf("watt %d after a read of every endpoint, want 3", got)
 	}

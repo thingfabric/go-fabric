@@ -117,18 +117,36 @@ func (c *Cycle) Has(id string) bool {
 	return slices.Contains(c.nodes, id)
 }
 
-// Close ends the cycle and waits until no Process runs. Their context ends
-// first, a deferred node's too: the reference leaves those running
-// (matterjs-server
+// Go runs f beside the cycle, as work [Cycle.Close] ends and waits for. A
+// closed Cycle does not run it.
+func (c *Cycle) Go(f func(ctx context.Context)) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if !c.closed {
+		c.work.Go(func() { f(c.life) })
+	}
+}
+
+// Close ends the cycle and waits until no Process and no Go runs, or until
+// ctx ends, whose error it returns then; a later Close waits again. The
+// context of the work ends first, a deferred node's too: the reference
+// leaves those running (#processingPromise, matterjs-server
 // packages/ws-controller/src/controller/NodeProcessor.ts:142-151 at 9df552b)
 // because its waits cannot be ended. It must not be called from a callback.
-func (c *Cycle) Close() {
+func (c *Cycle) Close(ctx context.Context) error {
 	c.mu.Lock()
 	c.closed = true
 	c.disarmLocked()
 	c.mu.Unlock()
 	c.end()
-	c.work.Wait()
+	done := make(chan struct{})
+	go func() { c.work.Wait(); close(done) }()
+	select {
+	case <-done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 func (c *Cycle) disarmLocked() {

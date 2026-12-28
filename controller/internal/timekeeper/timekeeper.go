@@ -21,7 +21,8 @@ import (
 )
 
 // The times of the service, matterjs-server's at 9df552b
-// (packages/ws-controller/src/controller/TimeSyncManager.ts:41-68).
+// (packages/ws-controller/src/controller/TimeSyncManager.ts:41-68,
+// RESYNC_INTERVAL to RECENT_SYNC_GUARD).
 const (
 	resyncInterval = 24 * time.Hour
 	// The first cycle waits until the controller has connected its nodes.
@@ -61,13 +62,9 @@ type Config struct {
 type Keeper struct {
 	cfg   Config
 	cycle *nodecycle.Cycle
-	life  context.Context
-	end   context.CancelFunc
-	work  sync.WaitGroup
 
-	mu     sync.Mutex
-	open   bool // the first cycle has started
-	closed bool
+	mu   sync.Mutex
+	open bool // the first cycle has started
 	// pushing are the nodes a push runs on. An entry outlives the node's
 	// registration: it is its push's.
 	pushing map[string]struct{}
@@ -87,7 +84,6 @@ const (
 // New returns a Keeper without nodes.
 func New(cfg Config) *Keeper {
 	k := &Keeper{cfg: cfg, pushing: map[string]struct{}{}, last: map[string]map[trigger]time.Duration{}}
-	k.life, k.end = context.WithCancel(context.Background()) //nolint:gosec // G118: Close calls k.end
 	k.cycle = nodecycle.New(nodecycle.Config{
 		Clock: cfg.Clock, Logger: cfg.Logger, Interval: resyncInterval,
 		First:     func() time.Duration { return startupDelay(cfg.Nodes()) },
@@ -144,27 +140,16 @@ func (k *Keeper) Unregister(n string) {
 // TimeFailure answers a node's report that it has no time.
 func (k *Keeper) TimeFailure(n string) { k.trigger(n, failure) }
 
-// Close ends the service and every push, and waits for them.
-func (k *Keeper) Close() {
-	k.mu.Lock()
-	k.closed = true
-	k.mu.Unlock()
-	k.end()
-	k.cycle.Close()
-	k.work.Wait()
-}
+// Close ends the service and every push, and waits for them until ctx ends.
+func (k *Keeper) Close(ctx context.Context) error { return k.cycle.Close(ctx) }
 
 // trigger pushes to a node outside the cycle. Mirrors matterjs-server
 // packages/ws-controller/src/controller/TimeSyncManager.ts:237-274 at 9df552b
 // (syncNode).
 func (k *Keeper) trigger(n string, why trigger) {
-	if !k.cycle.Has(n) || !k.cfg.Connected(n) || !k.begin(n, why) {
-		return
+	if k.cycle.Has(n) && k.cfg.Connected(n) && k.begin(n, why) {
+		k.cycle.Go(func(ctx context.Context) { k.push(ctx, n) })
 	}
-	go func() {
-		defer k.work.Done()
-		k.push(k.life, n)
-	}()
 }
 
 // mayPush is whether a push for why may start now.
@@ -175,7 +160,7 @@ func (k *Keeper) mayPush(n string, why trigger) bool {
 }
 
 func (k *Keeper) mayPushLocked(n string, why trigger) bool {
-	if _, busy := k.pushing[n]; busy || k.closed || !k.open {
+	if _, busy := k.pushing[n]; busy || !k.open {
 		return false
 	}
 	within := func(t trigger, d time.Duration) bool {
@@ -194,8 +179,7 @@ func (k *Keeper) mayPushLocked(n string, why trigger) bool {
 }
 
 // begin takes the node for a push for why, false when none may start. The
-// attempt is what counts, so a push that fails is not repeated at once. A
-// trigger's push is counted in work.
+// attempt is what counts, so a push that fails is not repeated at once.
 func (k *Keeper) begin(n string, why trigger) bool {
 	k.mu.Lock()
 	defer k.mu.Unlock()
@@ -208,9 +192,6 @@ func (k *Keeper) begin(n string, why trigger) bool {
 	}
 	now := k.cfg.Clock.Monotonic()
 	k.last[n][anyPush], k.last[n][why] = now, now
-	if why != resync {
-		k.work.Add(1)
-	}
 	return true
 }
 

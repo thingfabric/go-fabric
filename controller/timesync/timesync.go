@@ -123,7 +123,7 @@ type Result struct {
 // one than it has, so seconds would be refused by every node that ever got
 // milliseconds (connectedhomeip
 // src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:1130-1137
-// at 043d5633).
+// at 043d5633, currentGranularity).
 //
 // The error is [ErrClock], or why SetUTCTime failed; after that nothing
 // else is sent. A node that declined the time still gets the zone, which it
@@ -206,7 +206,7 @@ func dstOffsetRequest(windows []Window) tsdef.SetDstOffsetRequest {
 	if len(windows) == 0 {
 		// An empty list leaves a node without a local time: a zone without
 		// DST is one entry of offset 0 that does not end
-		// (matterjs-server packages/ws-controller/src/controller/timeSyncCommands.ts:98-102 at 9df552b).
+		// (matterjs-server packages/ws-controller/src/controller/timeSyncCommands.ts:98-102 at 9df552b, dstOffset).
 		windows = []Window{{}}
 	}
 	var req tsdef.SetDstOffsetRequest
