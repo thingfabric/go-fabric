@@ -260,6 +260,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/restticker", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/writetx", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/memnet", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/internal/netiface", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/internal/netwatch", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/internal/portbind", min: 100, why: "measured on a non-Windows host, where taken_unix.go is the one file; the Windows file is measured by ci.yml test (windows), not by this floor"},
 	{pkg: "thingfabric.dev/go-fabric/internal/reportchunk", min: 91},

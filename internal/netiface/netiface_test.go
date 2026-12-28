@@ -4,6 +4,7 @@
 package netiface
 
 import (
+	"errors"
 	"net"
 	"net/netip"
 	"strings"
@@ -34,6 +35,36 @@ func TestCheck(t *testing.T) {
 	}
 	if err := check(nil, func() ([]net.Interface, error) { t.Error("the host is asked for no name"); return nil, nil }); err != nil {
 		t.Error(err)
+	}
+}
+
+func TestCheckWithoutTheHostsList(t *testing.T) {
+	t.Parallel()
+	failed := errors.New("no list")
+	if err := check([]string{"eth0"}, func() ([]net.Interface, error) { return nil, failed }); !errors.Is(err, failed) {
+		t.Errorf("%v, want %v", err, failed)
+	}
+}
+
+// TestNamed: a zone that is an index becomes the interface's name; every other
+// address stays as it is.
+func TestNamed(t *testing.T) {
+	t.Parallel()
+	first, err := net.InterfaceByIndex(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{
+		"fe80::1%1":              "fe80::1%" + first.Name,
+		"fe80::1%" + first.Name:  "fe80::1%" + first.Name,
+		"fe80::1%2147483647":     "fe80::1%2147483647", // the index of none
+		"fe80::1%gofabric-none0": "fe80::1%gofabric-none0",
+		"fe80::1":                "fe80::1",
+		"192.0.2.1":              "192.0.2.1",
+	} {
+		if got := Named(netip.MustParseAddr(in)); got != netip.MustParseAddr(want) {
+			t.Errorf("%s: %s, want %s", in, got, want)
+		}
 	}
 }
 

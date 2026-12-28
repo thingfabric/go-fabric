@@ -270,6 +270,37 @@ func TestGroupInterfaces(t *testing.T) {
 	if _, err := New(Config{LocalAddr: "[::1]:0", Interfaces: []string{"gofabric-none0"}}); err == nil || !strings.Contains(err.Error(), "gofabric-none0") {
 		t.Errorf("an unknown interface: %v", err)
 	}
+	host, err := net.Interfaces()
+	if err != nil || len(host) == 0 {
+		t.Fatalf("the host's interfaces: %v, %v", host, err)
+	}
+	given := []string{host[0].Name}
+	l, err := New(Config{LocalAddr: "[::1]:0", Interfaces: given})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	given[0] = "changed"
+	if l.interfaces == nil || !slices.Equal(*l.interfaces, []string{host[0].Name}) {
+		t.Errorf("held to %v, want a copy of the names New was given", l.interfaces)
+	}
+}
+
+// TestNewRefusesAnAddress: an address that does not parse, and one that is
+// taken, fail New.
+func TestNewRefusesAnAddress(t *testing.T) {
+	t.Parallel()
+	if _, err := New(Config{LocalAddr: "[::1]:none"}); err == nil {
+		t.Error("a port that is no number is taken")
+	}
+	l, err := New(Config{LocalAddr: "[::1]:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	if _, err := New(Config{LocalAddr: l.LocalAddr().String()}); err == nil {
+		t.Errorf("%v is bound twice", l.LocalAddr())
+	}
 }
 
 // TestSendMulticastOnNamedInterfaces: of the host's interfaces a group

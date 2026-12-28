@@ -4921,7 +4921,7 @@ internal/metriclabel/metriclabel_test.go	18b309e163ad	0
 internal/moved/moved.go	60c991a740bf	0
 internal/moved/moved_test.go	acf565e3d71e	0
 internal/netiface/netiface.go	97077ccd096d	0
-internal/netiface/netiface_test.go	38c2cee46679	0
+internal/netiface/netiface_test.go	6e8ad6befbb8	0
 internal/netwatch/netwatch.go	4c6430d9b3f5	0
 internal/netwatch/netwatch_parity_matterjs_test.go	9e8a8de72110	0
 internal/nodeseam/nodeseam.go	39868bdc6311	0
@@ -6406,7 +6406,7 @@ transport/udp/multicast.go	85441181c735	0
 transport/udp/multicast_send_unix.go	beb397b8c7a9	0
 transport/udp/multicast_send_windows.go	abcb91449c24	0
 transport/udp/multicast_send_windows_test.go	41c348f39cab	0
-transport/udp/multicast_test.go	fb77dea0cb4d	0
+transport/udp/multicast_test.go	691a9e3c6eeb	0
 transport/udp/ordered.go	735933a6272a	0
 transport/udp/ordered_test.go	9f8f17b45a84	0
 transport/udp/serve_read_error_parity_test.go	bdf37c7318c1	0
