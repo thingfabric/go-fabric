@@ -406,7 +406,8 @@ func addressOfPeer(c *gocontroller.Controller) string {
 }
 
 // caseSC44 is chip's TC-SC-4.4 (Test_TC_SC_4_4.yaml:16-121): the DUT finds
-// a TH again whose IP address changed.
+// a TH again whose IP address changed. Step 1 has the TH commission the DUT
+// there; here the DUT commissions the TH, which puts both on one fabric too.
 func caseSC44() goCertCase {
 	app := &movingApp{}
 	var (
@@ -423,7 +424,7 @@ func caseSC44() goCertCase {
 		if err != nil {
 			return err
 		}
-		const testVendor = 0xFFF1 // the app's (Test_TC_SC_4_4.yaml:67)
+		const testVendor = 0xFFF1 // the app's (Test_TC_SC_4_4.yaml:66)
 		if v.El.Uint != testVendor {
 			return fmt.Errorf("VendorID=%#x, want %#x", v.El.Uint, testVendor)
 		}
@@ -466,6 +467,9 @@ func caseSC44() goCertCase {
 			{n: "3", title: "Change the IP address of the TH within the same network", run: func(th *goTH) (err error) {
 				if before, after, err = app.move(th.ctx); err != nil {
 					return err
+				}
+				if len(after) != len(before) {
+					return fmt.Errorf("the TH had %v and has %v, want as many", before, after)
 				}
 				for _, a := range after {
 					if slices.Contains(before, a) {

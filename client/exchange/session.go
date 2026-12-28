@@ -7,6 +7,7 @@ package exchange
 
 import (
 	"log/slog"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -49,9 +50,6 @@ type Session struct {
 	// retransmission are the observers of a message sent again
 	// (OnRetransmission).
 	retransmission observe.Listeners[struct{}]
-	// retransmittedMono is when a message was last sent again, on the clock's
-	// monotonic reading; nil when none was ([Session.Unanswered]).
-	retransmittedMono atomic.Pointer[time.Duration]
 	// establishing marks a secure session registered before its
 	// handshake finished (Manager.newSecureSession): the initiator's is
 	// not listed by SessionsFor until activate clears it, the responder's
@@ -191,19 +189,21 @@ func (s *Session) OnRetransmission(fn func()) (stop func()) {
 	return s.retransmission.Add(func(struct{}) { fn() })
 }
 
-// Unanswered reports whether a message was sent again for want of its
-// acknowledgement and nothing was heard from the peer since.
+// unansweredRetransmissions is how often a message is sent again before
+// [Session.Unanswered] counts it: one lost datagram is nothing unusual.
+const unansweredRetransmissions = 2
+
+// Unanswered reports whether a message of the session waits for its
+// acknowledgement now and was sent again twice for want of it. A message to an
+// address of its exchange's own ([Options].AddressOverride) does not count: it
+// says nothing about the session's.
 func (s *Session) Unanswered() bool {
-	at := s.retransmittedMono.Load()
-	heard, ok := s.ActiveMonotonic()
-	return at != nil && (!ok || *at > heard)
+	return slices.ContainsFunc(s.liveExchanges(), (*Exchange).unanswered)
 }
 
 // retransmitted tells the observers that a message of the session goes out
 // again.
 func (s *Session) retransmitted() {
-	now := clock.MonotonicOf(s.m.clock)
-	s.retransmittedMono.Store(&now)
 	s.retransmission.Emit(s.m.log, "matter.controller.exchange.observer_panic", "retransmission", struct{}{})
 }
 

@@ -90,7 +90,7 @@ func count(seen []opcodeTo, opcode uint8, to string) (n int) {
 // request, between its transmissions, or once they are spent.
 func TestUnacknowledgedRequestFollowsTheAddress(t *testing.T) {
 	t.Parallel()
-	for name, quarters := range map[string]int{"before": 0, "between": 3, "spent": 24} {
+	for name, quarters := range map[string]int{"before": 0, "between": 5, "spent": 24} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
@@ -179,8 +179,8 @@ func TestUnacknowledgedRequestAsksForTheAddress(t *testing.T) {
 		if got := asked(); got != 0 {
 			t.Fatalf("%d questions before a retransmission", got)
 		}
-		if _, ended, _ := playAt(t, h, n, "", sent, 4); ended || asked() == 0 {
-			t.Fatalf("ended %t with %d questions, want one at the first retransmission", ended, asked())
+		if _, ended, _ := playAt(t, h, n, "", sent, 8); ended || asked() == 0 {
+			t.Fatalf("ended %t with %d questions, want one at the second retransmission", ended, asked())
 		}
 		m := p.addressMonitor()
 		m.mu.Lock()
@@ -198,6 +198,64 @@ func TestUnacknowledgedRequestAsksForTheAddress(t *testing.T) {
 		h.announceAddrs(t, "fd00::2")
 		if seen, ended, err := playAt(t, h, n, addr2, sent, 4); !ended || err != nil {
 			t.Fatalf("the request ended %t with %v: %v", ended, err, seen)
+		}
+	})
+}
+
+// TestUnacknowledgedRequestAnsweredAfterAll: the session's address answers
+// while the probe of another one is under way. The session stays, and later
+// changes of the service start no run: no message waits any more.
+func TestUnacknowledgedRequestAnsweredAfterAll(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h, _, n := monitored(t)
+		h.announceAddrs(t, "fd00::2")
+		synctest.Wait()
+		sent := unacknowledged(t, h, n)
+		var request, probe *datagram
+		for range 40 {
+			synctest.Wait()
+			for drained := false; !drained && probe == nil; {
+				select {
+				case d := <-h.udp.ch:
+					if d.to.String() == addr2 {
+						probe = &d
+					} else {
+						request = &d
+					}
+				default:
+					drained = true
+				}
+			}
+			if probe != nil {
+				break
+			}
+			h.clock.Advance(100 * time.Millisecond)
+		}
+		if probe == nil || request == nil {
+			t.Fatal("no probe while the request waits")
+		}
+		hdr, proto, _ := n.read(t, *request)
+		n.send(t, message.ProtocolHeader{HasAck: true, AckCounter: hdr.MessageCounter, Opcode: 0x10, ExchangeID: proto.ExchangeID}, nil)
+		synctest.Wait()
+		if err := <-sent; err != nil {
+			t.Fatal(err)
+		}
+		n.answer(t, *probe)
+		synctest.Wait()
+		if got := n.s.Route().String(); got != addr1 {
+			t.Errorf("the session moved to %s", got)
+		}
+		h.udp.drain()
+		for range 3 {
+			h.clock.Advance(11 * time.Second)
+			h.announceAddrs(t, "fd00::2")
+			synctest.Wait()
+		}
+		select {
+		case d := <-h.udp.ch:
+			t.Errorf("a datagram to %v with no message waiting", d.to)
+		default:
 		}
 	})
 }

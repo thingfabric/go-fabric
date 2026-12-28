@@ -129,7 +129,8 @@ func (p *Peer) VerifyReachability(ctx context.Context, reason ReachabilityReason
 }
 
 // checkUnanswered starts a [ReasonUnacknowledged] run when a message of the
-// newest session waits for its acknowledgement and discovery names other
+// newest session waits for its acknowledgement ([exchange.Session.Unanswered])
+// and discovery names other
 // addresses than the session's. A retransmission and a change of the service
 // each ask for it: whichever comes second finds both. DNS-SD is not
 // authenticated, so a peer gets one such run per stabilisation delay, and none
@@ -310,9 +311,8 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 			return true
 		}
 		log.InfoContext(ctx, "matter.controller.peer.address_gone_probing")
-		migrated, _ := m.walkAlternates(s, current, discovered, log, probeNetwork, &margin)
+		migrated, _ := m.walkAlternates(s, reason, current, discovered, log, probeNetwork, &margin)
 		if migrated {
-			s.RetransmitPending()
 			p.reachabilityVerified(reason, true, s.Route().String())
 		}
 		return migrated
@@ -324,7 +324,7 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 		p.reachabilityVerified(reason, true, current.String())
 		return true
 	}
-	if migrated, ended := m.walkAlternates(s, current, discovered, log, probeNetwork, &margin); ended || migrated {
+	if migrated, ended := m.walkAlternates(s, reason, current, discovered, log, probeNetwork, &margin); ended || migrated {
 		if migrated {
 			p.reachabilityVerified(reason, true, s.Route().String())
 		}
@@ -394,9 +394,10 @@ func (m *monitor) addressGone(s *exchange.Session, current netip.AddrPort, disco
 // an address change only
 // (packages/protocol/src/peer/PeerAddressMonitor.ts:219-221 at 2fc8945be). Here a suspect
 // session is migrated to an alternate that answers before it is given
-// up: the reconnect that follows HandlePeerLoss costs a Thread node a
+// up, and what waits for its acknowledgement goes there at once
+// (BD-Matter-UnacknowledgedRequestFollowsTheAddress): the reconnect that follows HandlePeerLoss costs a Thread node a
 // minute or more (issue 478), a probe one small exchange per address.
-func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, discovered []discovery.Address, log *slog.Logger, probeNetwork *NetworkProfile, margin *time.Duration) (migrated, ended bool) {
+func (m *monitor) walkAlternates(s *exchange.Session, reason ReachabilityReason, current netip.AddrPort, discovered []discovery.Address, log *slog.Logger, probeNetwork *NetworkProfile, margin *time.Duration) (migrated, ended bool) {
 	p := m.p
 	ctx := p.ctx
 	mgr := p.set.ctx.Exchanges
@@ -408,9 +409,13 @@ func (m *monitor) walkAlternates(s *exchange.Session, current netip.AddrPort, di
 			continue
 		}
 		if probe(ctx, mgr, s, route.UDP(a.AddrPort()), log, probeNetwork, margin) {
+			if reason == ReasonUnacknowledged && !s.Unanswered() {
+				return false, false // the session's address answered after all
+			}
 			log.InfoContext(ctx, "matter.controller.peer.session_migrated", slog.String("to", a.String()))
 			s.SetRoute(route.UDP(a.AddrPort()))
 			p.followAddress(s)
+			s.RetransmitPending()
 			p.set.events.sessionMigrated.Emit(p.set.log, observerPanic, "session_migrated", p.address)
 			m.resetBackoff()
 			return true, false

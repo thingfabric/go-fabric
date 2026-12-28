@@ -369,9 +369,13 @@ func TestRetransmitPending(t *testing.T) {
 					t.Error("unanswered before a retransmission")
 				}
 				if tc.spent {
-					for _, b := range []time.Duration{618, 618, 990, 1584} {
+					for i, b := range []time.Duration{618, 618, 990, 1584} {
 						clk.Advance(b * time.Millisecond)
 						conn.next(t)
+						synctest.Wait()
+						if got := s.Unanswered(); got != (i > 0) {
+							t.Errorf("unanswered %t after %d retransmissions", got, i+1)
+						}
 					}
 					clk.Advance(2534 * time.Millisecond)
 				}
@@ -387,7 +391,7 @@ func TestRetransmitPending(t *testing.T) {
 					}
 				}
 				conn.none(t)
-				if told-before != tc.want || s.Unanswered() != (tc.want > 0) {
+				if told-before != tc.want || s.Unanswered() != tc.spent {
 					t.Errorf("told of %d retransmissions, unanswered %t; want %d", told-before, s.Unanswered(), tc.want)
 				}
 				if !tc.spent {
