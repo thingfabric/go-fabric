@@ -117,9 +117,12 @@
 // fails on a constant of a datatype identifier type whose vendor prefix is a
 // vendor's (a cluster, attribute, command or event id), and on a constant
 // datatype.VendorID, or one a vendor id is compared with, outside the packages
-// "except" lists. The standard's ids and the vendor ids for tests (0xFFF1 to
-// 0xFFF4) name no vendor. It reads types, so an id kept as a plain number, or
-// a product known by its name, is not found; the review is for those.
+// "except" lists. The prefix of an element's id counts as a vendor's id where
+// it is compared: after a shift by 16, under a mask or from spec.VendorPrefix.
+// The standard's ids and the vendor ids for tests (0xFFF1 to 0xFFF4) name no
+// vendor. It reads types, so an id that was put into a variable or a table of
+// a plain type, or a product known by its name, is not found; the review is
+// for those.
 //
 // # Changing the rules
 //

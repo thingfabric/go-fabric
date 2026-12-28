@@ -50,6 +50,7 @@
     "except": [
       {"package": "controller/client", "reason": "TrustedEcosystemVendors: the controllers' fabrics the single-admin guard ignores by default, as matter.js; a host can replace the list"},
       {"package": "eligibility", "reason": "the names of the controllers' vendors and which ecosystem each is, shared by several hosts; it warns or names and never changes the protocol"},
+      {"package": "diagreport", "reason": "EcosystemOf: the word a report has for the ecosystem of a controller's fabric; it names in a report and never changes the protocol. A list of its own beside eligibility's: that one lies a layer above, has other words and other vendors, and a report's words are part of its format"},
       {"package": "dcl", "reason": "the names of the vendors the ledger has no record of: the vendor ids for tests, and Nabu Casa, whose id Home Assistant's fabric has"},
       {"package": "endpoint/endpointtest", "reason": "test support: a made-up device's identity"},
       {"package": "store/storetest", "reason": "test support: made-up rows a store keeps and returns"},

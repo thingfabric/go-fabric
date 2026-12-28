@@ -8,6 +8,8 @@ import (
 	"encoding/json"
 	"strings"
 	"time"
+
+	"thingfabric.dev/go-fabric/datatype"
 )
 
 // SchemaID names the report's format and its version. A reader that finds
@@ -802,7 +804,7 @@ type Fabric struct {
 // FabricDescriptor VendorID on a live bridge, 2026-12-13. 0x1217 is
 // connectedhomeip's manufacturers.xml:464 (Amazon Lab126), observed as an
 // Alexa fabric's FabricDescriptor VendorID on a live bridge, 2026-12-13.
-var ecosystems = map[uint16]string{
+var ecosystems = map[datatype.VendorID]string{
 	0xFFF1: "test", 0xFFF2: "test", 0xFFF3: "test", 0xFFF4: "test",
 	0x1349: "apple-home", 0x1384: "apple-home", 0x6006: "google-home",
 	0x1217: "amazon-alexa", 0x110A: "samsung-smartthings", 0x134B: "home-assistant",
@@ -810,7 +812,7 @@ var ecosystems = map[uint16]string{
 
 // EcosystemOf is the ecosystem of vendor id v, "" for one the module
 // does not know.
-func EcosystemOf(v uint16) string { return ecosystems[v] }
+func EcosystemOf(v uint16) string { return ecosystems[datatype.VendorID(v)] }
 
 // Section is a part of a report a host supplied: a title, its source
 // (the host's name for itself) and its content as key/value pairs and

@@ -73,12 +73,34 @@ func identifier(t types.Type) string {
 	return named.Obj().Name()
 }
 
+// callee is the function e calls, nil when it is none that has a name.
+func callee(info *types.Info, e *ast.CallExpr) *types.Func {
+	var name *ast.Ident
+	switch f := ast.Unparen(e.Fun).(type) {
+	case *ast.Ident:
+		name = f
+	case *ast.SelectorExpr:
+		name = f.Sel
+	default:
+		return nil
+	}
+	fn, _ := info.Uses[name].(*types.Func)
+	return fn
+}
+
+// isVendorPrefix reports whether fn is cluster/spec's VendorPrefix.
+func isVendorPrefix(fn *types.Func) bool {
+	return fn != nil && fn.Name() == "VendorPrefix" && fn.Pkg() != nil && fn.Pkg().Path() == modulePath+"/cluster/spec"
+}
+
 // vendorUses returns the constants of files that name a vendor, each position
 // once. It reads the types: a constant of an identifier type is found however
 // it is spelled, declared, listed or compared, an untyped one through the type
-// it takes. A vendor id compared after a conversion (uint16(id) == 0x1234) is
-// found through the operand; one that no longer has to do with
-// datatype.VendorID, such as the key of a map of numbers, is not.
+// it takes. An id compared after a conversion (uint16(id) == 0x1234), and the
+// prefix of an element's id however it is taken (a shift by 16, a mask,
+// spec.VendorPrefix), is found through the operand; one that no longer has to
+// do with an identifier type in the comparison, such as the key of a map of
+// numbers or a variable of a plain type, is not.
 func vendorUses(rel string, fset *token.FileSet, files []*ast.File, info *types.Info) []vendorUse {
 	var out []vendorUse
 	add := func(e ast.Expr, what string, value uint64) {
@@ -94,23 +116,40 @@ func vendorUses(rel string, fset *token.FileSet, files []*ast.File, info *types.
 		}
 		return 0, false
 	}
-	var fromVendor func(ast.Expr) bool
-	fromVendor = func(e ast.Expr) bool {
-		if identifier(info.TypeOf(e)) == "VendorID" {
-			return true
-		}
+	// origin is what the number e is made of: an identifier type's name, with
+	// "VendorID" for the prefix of an element's id too, or "".
+	var origin func(ast.Expr) string
+	origin = func(e ast.Expr) string {
 		switch e := e.(type) {
 		case *ast.ParenExpr:
-			return fromVendor(e.X)
+			return origin(e.X)
 		case *ast.CallExpr:
-			return len(e.Args) == 1 && info.Types[e.Fun].IsType() && fromVendor(e.Args[0])
+			if len(e.Args) == 1 && info.Types[e.Fun].IsType() {
+				return origin(e.Args[0])
+			}
+			if isVendorPrefix(callee(info, e)) {
+				return "VendorID"
+			}
+		case *ast.BinaryExpr:
+			by, _ := number(e.Y)
+			switch what := origin(e.X); {
+			case e.Op == token.AND && what == "":
+				return origin(e.Y)
+			case e.Op == token.SHR && by == 16 && slices.Contains(elementIDs, what):
+				return "VendorID"
+			case e.Op == token.AND, e.Op == token.AND_NOT:
+				return what
+			}
+			return ""
 		}
-		return false
+		return identifier(info.TypeOf(e))
 	}
 	compared := func(with ast.Expr, consts ...ast.Expr) {
+		what := origin(with)
 		for _, c := range consts {
-			if v, ok := number(c); ok && namesVendor(v) && fromVendor(with) {
-				add(c, "VendorID", v)
+			v, ok := number(c)
+			if ok && (what == "VendorID" && namesVendor(v) || slices.Contains(elementIDs, what) && namesVendor(v>>16)) {
+				add(c, what, v)
 			}
 		}
 	}
@@ -219,8 +258,12 @@ type (
 	VendorID uint16
 )
 `
+	const prefix = `package spec
+func VendorPrefix(mei uint32) uint16 { return uint16(mei >> 16) }
+`
 	const src = `package plug
 import "` + modulePath + `/datatype"
+import "` + modulePath + `/cluster/spec"
 const Cluster datatype.ClusterID = 0x1234_FC01
 type attribute struct{ ID datatype.AttributeID }
 var list = []attribute{{ID: 0x1234_0002}, {ID: 0xFFF1_0002}, {ID: 5}, {ID: 0xFFFD}}
@@ -241,6 +284,23 @@ func converted(id datatype.VendorID) bool {
 	return false
 }
 var numbers = map[uint16]string{0x1234: "x"}
+func shifted(id datatype.ClusterID) bool { return uint32(id)>>16 == 0x1234 }
+func whole(id datatype.ClusterID) bool { return uint32(id) == 0x1234_FC09 }
+func typed(id datatype.AttributeID) bool { return (id>>16) == 0x1235 }
+func narrowed(id datatype.EventID) bool { return 0x1236 != uint16(uint32(id)>>16) }
+func masked(id datatype.CommandID) bool { return uint32(id)&0xFFFF_0000 == 0x1234_0000 }
+func called(id datatype.ClusterID) bool { return spec.VendorPrefix(uint32(id)) == 0x130A }
+func calledOfANumber(id uint32) bool {
+	switch spec.VendorPrefix(id) {
+	case 0x130B, 0, 0xFFF1:
+		return true
+	}
+	return false
+}
+func standard(id datatype.ClusterID) bool {
+	return uint32(id)>>16 == 0 || uint32(id) == 0x001D || uint32(id) == 0xFFF1_FC01 || id>>16 == 0xFFF4 || uint32(id)&0xFFFF == 0xFC01 || id>>8 == 0x1234
+}
+func other(n uint32) bool { return n>>16 == 0x1234 }
 `
 	fset := token.NewFileSet()
 	check := func(path, text string, imp types.Importer) (*types.Package, []*ast.File, *types.Info) {
@@ -257,16 +317,19 @@ var numbers = map[uint16]string{0x1234: "x"}
 		return p, []*ast.File{f}, info
 	}
 	dt, _, _ := check(modulePath+"/datatype", ids, importer.Default())
-	_, files, info := check(modulePath+"/plug", src, importerOf{dt})
+	sp, _, _ := check(modulePath+"/cluster/spec", prefix, importer.Default())
+	_, files, info := check(modulePath+"/plug", src, importerOf{dt, sp})
 	uses := vendorUses("plug", fset, files, info)
 	got := make([]string, 0, len(uses))
 	for _, u := range uses {
 		got = append(got, fmt.Sprintf("%s %s 0x%X", u.Pos, u.What, u.Value))
 	}
 	want := []string{
-		"plug.go:3 ClusterID 0x1234FC01", "plug.go:5 AttributeID 0x12340002", "plug.go:6 EventID 0x12340000",
-		"plug.go:7 CommandID 0x12340003", "plug.go:10 VendorID 0x1234", "plug.go:13 VendorID 0x1235",
-		"plug.go:13 VendorID 0x1236", "plug.go:17 VendorID 0x1237",
+		"plug.go:4 ClusterID 0x1234FC01", "plug.go:6 AttributeID 0x12340002", "plug.go:7 EventID 0x12340000",
+		"plug.go:8 CommandID 0x12340003", "plug.go:11 VendorID 0x1234", "plug.go:14 VendorID 0x1235",
+		"plug.go:14 VendorID 0x1236", "plug.go:18 VendorID 0x1237",
+		"plug.go:24 VendorID 0x1234", "plug.go:25 ClusterID 0x1234FC09", "plug.go:26 VendorID 0x1235", "plug.go:27 VendorID 0x1236",
+		"plug.go:28 CommandID 0x12340000", "plug.go:29 VendorID 0x130A", "plug.go:32 VendorID 0x130B",
 	}
 	slices.Sort(got)
 	slices.Sort(want)
@@ -275,14 +338,16 @@ var numbers = map[uint16]string{0x1234: "x"}
 	}
 }
 
-// importerOf imports the one package it is.
-type importerOf struct{ p *types.Package }
+// importerOf imports the packages it is.
+type importerOf []*types.Package
 
 func (i importerOf) Import(path string) (*types.Package, error) {
-	if path != i.p.Path() {
-		return nil, fmt.Errorf("no package %s", path)
+	for _, p := range i {
+		if p.Path() == path {
+			return p, nil
+		}
 	}
-	return i.p, nil
+	return nil, fmt.Errorf("no package %s", path)
 }
 
 // TestCheckVendorsReports: an element is reported in a listed package too, a
