@@ -191,22 +191,26 @@ func TestService_AddressChangesEndWithTheService(t *testing.T) {
 	}
 }
 
-func TestDiffAddresses_RestartKeepsInterruptedRoundKnown(t *testing.T) {
+func TestDiffAddresses_RestartHasTheUndelivered(t *testing.T) {
 	t.Parallel()
 	a := Address{IP: mustAddr("fd00::1"), Port: 1}
 	b := Address{IP: mustAddr("192.0.2.1"), Port: 1}
-	changes, known := diffAddresses(nil, []Address{a, b})
-	if len(changes) != 2 || len(known) != 2 {
+	changes := diffAddresses(nil, []Address{a, b})
+	if len(changes) != 2 {
 		t.Fatalf("changes = %+v", changes)
 	}
-	// matter.js counts the whole round as known before delivering it, so
-	// a restart after delivering only a does not deliver b again.
-	changes, _ = diffAddresses(known, []Address{a, b})
-	if len(changes) != 0 {
+	// Only a was delivered when the round was interrupted: b is in the next.
+	known := applyChange(nil, changes[0])
+	changes = diffAddresses(known, []Address{a, b})
+	if len(changes) != 1 || changes[0] != (AddressChange{Kind: AddressAdded, Address: b}) {
 		t.Fatalf("changes after restart = %+v", changes)
 	}
-	changes, _ = diffAddresses(known, []Address{b})
+	known = applyChange(known, changes[0])
+	changes = diffAddresses(known, []Address{b})
 	if len(changes) != 1 || changes[0].Kind != AddressDeleted || changes[0].Address.AddrPort() != a.AddrPort() {
 		t.Fatalf("delete = %+v", changes)
+	}
+	if known = applyChange(known, changes[0]); len(diffAddresses(known, []Address{b})) != 0 {
+		t.Fatalf("known after the delete = %v", known)
 	}
 }

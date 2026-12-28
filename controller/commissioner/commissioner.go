@@ -149,6 +149,15 @@ type Options struct {
 	NodeID datatype.NodeID
 	// Addresses are the device's addresses. Required unless Channel is set.
 	Addresses []*net.UDPAddr
+	// AddressChanges, when set, streams the device's addresses while PASE is
+	// attempted ([discovery.Scanner.AddressChanges]): one that is added joins
+	// Addresses, behind them and once, so a device found with an address that
+	// does not work is commissioned at one learned later. ctx ends with the
+	// attempts. While the channel is open and no address has answered, PASE
+	// waits for a further one until Timeout; a source with nothing to offer
+	// returns a closed channel. It is used only with DiscoveryData that names
+	// the device.
+	AddressChanges func(ctx context.Context) <-chan discovery.AddressChange
 	// Channel, when set, is the commissioning channel PASE runs over
 	// instead of Addresses: a BLE peripheral's (matter.js's BLE address,
 	// ControllerCommissioner.ts:465-472). The flow then configures the
@@ -260,10 +269,12 @@ type Result struct {
 // PASEOptions configures [Commissioner.EstablishPASE] — matter.js
 // EstablishPaseOptions (ControllerCommissioner.ts:190-219).
 type PASEOptions struct {
-	Addresses     []*net.UDPAddr
-	DiscoveryData *discovery.Device
-	Passcode      uint32
-	Timeout       time.Duration
+	Addresses []*net.UDPAddr
+	// AddressChanges is [Options].AddressChanges.
+	AddressChanges func(ctx context.Context) <-chan discovery.AddressChange
+	DiscoveryData  *discovery.Device
+	Passcode       uint32
+	Timeout        time.Duration
 	// ContinueAfterPASE, when set, decides whether the session is kept
 	// (ControllerCommissioner.ts:209-218). A session not kept has the fail-safe its device armed
 	// with it expired before it is closed, so the device accepts the next
@@ -463,7 +474,7 @@ func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Se
 		}
 	} else {
 		var res connectionResult
-		res, err = c.establishAt(ctx, opts.Addresses, opts.DiscoveryData, opts.Timeout, opts.Passcode, true, c.logFor(*opts))
+		res, err = c.establishAt(ctx, opts.Addresses, opts.AddressChanges, opts.DiscoveryData, opts.Timeout, opts.Passcode, true, c.logFor(*opts))
 		session = res.session
 	}
 	phase := StepSucceeded
@@ -662,7 +673,7 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	res, err := c.establishAt(ctx, opts.Addresses, opts.DiscoveryData, opts.Timeout, opts.Passcode, false, c.log)
+	res, err := c.establishAt(ctx, opts.Addresses, opts.AddressChanges, opts.DiscoveryData, opts.Timeout, opts.Passcode, false, c.log)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -677,14 +688,17 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 // establishAt is establishFromCandidates at the addresses of addrs the peer
 // set dials (peer.Set.Dialable). A device all of whose addresses lie on other
 // interfaces fails at once, naming them.
-func (c *Commissioner) establishAt(ctx context.Context, addrs []*net.UDPAddr, dd *discovery.Device, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
+func (c *Commissioner) establishAt(ctx context.Context, addrs []*net.UDPAddr, changes func(context.Context) <-chan discovery.AddressChange, dd *discovery.Device, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
 	dialable := slices.DeleteFunc(slices.Clone(addrs), func(a *net.UDPAddr) bool {
 		return a != nil && !c.cfg.Peers.Dialable(a.AddrPort().Addr())
 	})
 	if len(addrs) > 0 && len(dialable) == 0 {
 		return connectionResult{}, &PeerCommunicationError{Message: "Could not connect to device", Cause: fmt.Errorf("commissioner: not on an interface the controller is held to: %v", addrs)}
 	}
-	return c.establishFromCandidates(ctx, addressesToCandidates(dialable, dd), timeout, passcode, suppressPeerLoss, log)
+	if dd == nil || dd.InstanceID == "" {
+		changes = nil
+	}
+	return c.establishFromCandidates(ctx, addressesToCandidates(dialable, dd), changes, timeout, passcode, suppressPeerLoss, log)
 }
 
 // establishFromCandidates is #establishPaseFromCandidates
@@ -697,13 +711,15 @@ func (c *Commissioner) establishAt(ctx context.Context, addrs []*net.UDPAddr, dd
 // up is. A device that follows matter.js's PaseServer accepts no second PASE
 // while one is being established or exists (PaseServer.ts:82-92 at
 // 2fc8945be), so a losing session is not one to the winner's device.
-func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
+func (c *Commissioner) establishFromCandidates(ctx context.Context, devices []*candidate, changes func(context.Context) <-chan discovery.AddressChange, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
 	res, err := connectPASE(ctx, connectionConfig{
-		devices: devices,
-		timeout: timeout,
-		clock:   c.cfg.Clock,
-		log:     log,
-		giveUp:  c.giveUpPASE(ctx),
+		devices:        devices,
+		addressChanges: changes,
+		dialable:       c.cfg.Peers.Dialable,
+		timeout:        timeout,
+		clock:          c.cfg.Clock,
+		log:            log,
+		giveUp:         c.giveUpPASE(ctx),
 		establish: func(actx context.Context, addr *net.UDPAddr, cand *candidate, onPBKDF func()) (*exchange.Session, error) {
 			return c.establishEphemeralNodeSession(actx, addr, passcode, cand, suppressPeerLoss, log, func() {
 				onPBKDF()

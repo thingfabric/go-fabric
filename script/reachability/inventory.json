@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13412,
+  "entry_points": 13421,
   "initializers": 465,
   "entry_packages": [
     ".",
@@ -381,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31737,
-    "reachable": 24246,
-    "whitelisted": 7475,
+    "total_exported": 31746,
+    "reachable": 24247,
+    "whitelisted": 7483,
     "unreachable": 16
   },
   "by_package": [
@@ -10953,7 +10953,7 @@
     },
     {
       "package": "client/discovery",
-      "identifier": "TestDiffAddresses_RestartKeepsInterruptedRoundKnown",
+      "identifier": "TestDiffAddresses_RestartHasTheUndelivered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/service_test.go",
       "line": 194
@@ -11531,6 +11531,20 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_ptr_bound_test.go",
       "line": 19
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestScanner_AddressChangesOfACachedDevice",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/scanner_late_address_test.go",
+      "line": 16
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestScanner_AddressChangesOfAnUnknownDevice",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/scanner_late_address_test.go",
+      "line": 51
     },
     {
       "package": "client/discovery",
@@ -29457,7 +29471,7 @@
       "identifier": "TestAddressesToCandidates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 404
+      "line": 413
     },
     {
       "package": "controller/commissioner",
@@ -29664,45 +29678,87 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestConnectionAnsweredRunDoesNotWait",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 174
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestConnectionBudget",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 326
+      "line": 335
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConnectionErrorClasses",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 368
+      "line": 377
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConnectionHoldingResponder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 206
+      "line": 215
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConnectionLateAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 28
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConnectionLateAddressAfterTheWinner",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 88
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConnectionLateAddressBound",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 107
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConnectionLateAddressOnce",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 58
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConnectionLosingGiveUpHoldsTheRun",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 287
+      "line": 296
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConnectionPasscodeMismatchEndsTheAddress",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 236
+      "line": 245
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestConnectionStaggerAndWinner",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/connection_test.go",
-      "line": 174
+      "line": 183
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestConnectionWaitsForALateAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/connection_late_test.go",
+      "line": 142
     },
     {
       "package": "controller/commissioner",

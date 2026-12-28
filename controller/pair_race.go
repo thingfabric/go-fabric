@@ -59,8 +59,9 @@ func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairReques
 	log := opts.rec.logger(c.log)
 	opts.rec.searchStarted()
 	var transports []discovery.Transport
+	var sc *discovery.Scanner
 	if st.names != nil && !opts.withoutIP {
-		sc := discovery.NewScanner(st.names)
+		sc = discovery.NewScanner(st.names)
 		defer sc.Close()
 		transports = append(transports, r.observe(discovery.IPTransport(sc)))
 	}
@@ -75,7 +76,7 @@ func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairReques
 	s := discovery.CommissioningRace(ctx, transports, discovery.SessionOptions{
 		Identifier: req.search.id, Capabilities: req.search.caps, Timeout: searchTimeout, Clock: c.clock, Logger: log,
 	}, req.search.identity, func(actx context.Context, cand discovery.Candidate, win func() bool) (*client.Node, error) {
-		a := pairAttempt{c: c, reg: st.reg, scanner: bsc, passcode: req.passcode, opts: opts, race: r, cand: cand, win: win}
+		a := pairAttempt{c: c, reg: st.reg, ip: sc, scanner: bsc, passcode: req.passcode, opts: opts, race: r, cand: cand, win: win}
 		return a.run(actx, ctx)
 	})
 	n, err := s.Wait(context.WithoutCancel(ctx))
@@ -103,7 +104,8 @@ func (c *Controller) searchAndPair(ctx context.Context, st stack, req pairReques
 type pairAttempt struct {
 	c        *Controller
 	reg      *client.Registry
-	scanner  *ble.Scanner // nil without a BLE transport
+	ip       *discovery.Scanner // nil without the IP transport
+	scanner  *ble.Scanner       // nil without a BLE transport
 	passcode uint32
 	opts     PairOptions
 	race     *pairRace
@@ -162,6 +164,11 @@ func (a pairAttempt) commission(bounded, unbounded context.Context, remaining fu
 	}
 	rec.setNode(n)
 	o := a.c.pairOptions(a.passcode, channel, a.opts, a.race.attemptProgress)
+	if a.cand.Transport == discovery.TransportIP {
+		o.AddressChanges = func(ctx context.Context) <-chan discovery.AddressChange {
+			return a.ip.AddressChanges(ctx, a.cand.Device.InstanceID)
+		}
+	}
 	claim, nodeID := o.ClaimNodeIDAfterPASE, o.NodeID
 	o.ClaimNodeIDAfterPASE = func(ctx context.Context) (datatype.NodeID, bool) {
 		if !a.win() {

@@ -940,6 +940,48 @@ func sameTXT(a, b *Device) bool {
 	return a.D == b.D && a.CM == b.CM && reflect.DeepEqual(a.TXTData, b.TXTData)
 }
 
+// AddressChanges streams the addresses of the cached device with instanceID,
+// as [Service.AddressChanges] does, and asks for the A and AAAA records of its
+// hosts on [DefaultRetries] until ctx ends: a device is handed out with its
+// first address, and the others may still be missing. The channel is closed at
+// once for a device the scanner does not have.
+//
+// Ahead of matter.js, which hands a device out once, with the addresses it
+// has then (`#deliverDeviceIfResolved`, CommissionableMdnsScanner.ts:442-451
+// at 2fc8945be); see
+// notes/parity/by_design.md BD-Matter-Commissioner-LateAddresses.
+func (s *Scanner) AddressChanges(ctx context.Context, instanceID string) <-chan AddressChange {
+	var service *Service
+	var asking []*discovery
+	s.names.turn(func() {
+		for _, in := range s.devices() {
+			if !strings.EqualFold(in.device.InstanceID, instanceID) {
+				continue
+			}
+			service = in.service
+			hosts := service.targetNames()
+			for _, host := range hosts[:min(len(hosts), maxHostDiscoveries)] {
+				asking = append(asking, s.names.solicitor.discover(
+					&solicitation{name: host, types: []mdns.DNSType{mdns.DNSTypeA, mdns.DNSTypeAAAA}}, fabricclock.RetrySchedule{}))
+			}
+			return
+		}
+	})
+	if service == nil {
+		none := make(chan AddressChange)
+		close(none)
+		return none
+	}
+	context.AfterFunc(ctx, func() {
+		s.names.turn(func() {
+			for _, d := range asking {
+				d.leave()
+			}
+		})
+	})
+	return service.AddressChanges(ctx)
+}
+
 // solicitAndArmAddresses asks for the A/AAAA of every SRV target and
 // delivers the device once an address arrives; arming is idempotent.
 // Mirrors matter.js 2fc8945be CommissionableMdnsScanner.ts:413-440.

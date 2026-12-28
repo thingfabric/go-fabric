@@ -308,9 +308,11 @@ func (s *Service) Close() {
 // the service closes or the cache closes, also while an element waits for
 // its reader. Mirrors matter.js 2fc8945be
 // IpService.ts:137-200 (addressChanges), including its restart: when the
-// set changes while changes are being delivered, the set is read again
-// and an address already counted as known in the interrupted round is
-// not delivered again.
+// set changes while changes are being delivered, the set is read again.
+// Ahead of it, an address counts as known once it was delivered, not once
+// it was read: what an interrupted round had not delivered is in the next
+// one, where matter.js loses it (`knownAddresses`, IpService.ts:159-162 at 2fc8945be). See
+// notes/parity/by_design.md BD-Matter-Discovery-InterruptedRound.
 func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 	out := make(chan AddressChange)
 	dirty := make(chan struct{}, 1)
@@ -349,8 +351,7 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 			if !open {
 				return
 			}
-			changes, next := diffAddresses(known, addrs)
-			known = next
+			changes := diffAddresses(known, addrs)
 			restart := false
 			for _, c := range changes {
 				select {
@@ -365,6 +366,7 @@ func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 				if ctx.Err() != nil {
 					return
 				}
+				known = applyChange(known, c)
 				select {
 				case <-dirty:
 					restart = true
@@ -411,9 +413,9 @@ func (s *Service) streamed() ([]Address, bool) {
 }
 
 // diffAddresses computes one round of addressChanges: the deletions (in the
-// order the previous round knew them), then the additions (in addrs's
-// order), and the new known set.
-func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressChange, next []netip.AddrPort) {
+// order they were delivered as additions), then the additions (in addrs's
+// order).
+func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressChange) {
 	old := make(map[netip.AddrPort]bool, len(known))
 	for _, k := range known {
 		old[k] = true
@@ -421,7 +423,6 @@ func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressCh
 	var adds []AddressChange
 	for _, a := range addrs {
 		k := a.AddrPort()
-		next = append(next, k)
 		if old[k] {
 			delete(old, k)
 			continue
@@ -433,7 +434,16 @@ func diffAddresses(known []netip.AddrPort, addrs []Address) (changes []AddressCh
 			changes = append(changes, AddressChange{Kind: AddressDeleted, Address: Address{IP: k.Addr(), Port: k.Port()}})
 		}
 	}
-	return append(changes, adds...), next
+	return append(changes, adds...)
+}
+
+// applyChange is known after c was delivered.
+func applyChange(known []netip.AddrPort, c AddressChange) []netip.AddrPort {
+	k := c.Address.AddrPort()
+	if c.Kind == AddressAdded {
+		return append(known, k)
+	}
+	return slices.DeleteFunc(known, func(x netip.AddrPort) bool { return x == k })
 }
 
 // The functions below run in a turn: the caller holds [Names]'s mu.

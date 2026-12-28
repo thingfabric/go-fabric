@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery_test
 
@@ -77,10 +77,10 @@ func TestCharacterization_AddressStreamOrder(t *testing.T) {
 }
 
 // TestCharacterization_AddressStreamRestart pins the round a change
-// interrupts: the set is read again, nothing is delivered twice, and an
-// address of the interrupted round not yet handed over counts as
-// delivered — its reader learns of it from [discovery.Service.Addresses]
-// only.
+// interrupts: the set is read again, nothing is delivered twice, and what
+// the interrupted round had not handed over comes in the next, an addition
+// and a deletion alike (ahead of matter.js, by_design
+// BD-Matter-Discovery-InterruptedRound).
 func TestCharacterization_AddressStreamRestart(t *testing.T) {
 	t.Parallel()
 	characterize(t, func(l *lan) {
@@ -93,10 +93,16 @@ func TestCharacterization_AddressStreamRestart(t *testing.T) {
 		// fd00::2 waits for the reader when fd00::4 arrives; fd00::3 was
 		// next in that round.
 		l.receive(aaaa(chHostA, "fd00::4"))
-		r.want("after the change", "+fd00::2", "+fd00::4", "nothing")
+		r.want("after the change", "+fd00::2", "+fd00::3", "+fd00::4", "nothing")
 		if got := len(svc.Addresses()); got != 4 {
 			t.Fatalf("%d addresses known, want 4", got)
 		}
+		// fd00::1's deletion waits for the reader when fd00::5 arrives;
+		// fd00::2's was next in that round.
+		l.receive(chHostA+" 0 AAAA fd00::1", chHostA+" 0 AAAA fd00::2")
+		l.advance(time.Second)
+		l.receive(aaaa(chHostA, "fd00::5"))
+		r.want("an interrupted round of deletions", "-fd00::1", "-fd00::2", "+fd00::5", "nothing")
 	})
 }
 
