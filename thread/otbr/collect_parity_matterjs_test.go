@@ -130,8 +130,8 @@ func TestCollectDiagnosticsParityMatterJS(t *testing.T) {
 }
 
 // TestCollectDiagnosticsLegacyParityMatterJS ports matter.js
-// packages/thread-br-client/test/OtbrRestDiagnosticSourceTest.ts:131-143 and
-// :166-184 at 2fc8945be: the five records of the snapshot, and a border
+// packages/thread-br-client/test/OtbrRestDiagnosticSourceTest.ts at
+// 2fc8945be: the five records of the snapshot, and a border
 // router without diagnostics refused before a request.
 func TestCollectDiagnosticsLegacyParityMatterJS(t *testing.T) {
 	t.Parallel()

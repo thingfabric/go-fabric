@@ -242,8 +242,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BorderRouterRegistryTest.ts:264-285; BorderRouterRegistry.ts:412 for
-	// the upsert.
+	// BorderRouterRegistryTest.ts:264-285.
 	t.Run("keeps the last-known addresses when the target's records expire", func(t *testing.T) {
 		t.Parallel()
 		r, stub, _ := newTestRegistry(t)
@@ -308,7 +307,7 @@ func TestBorderRouterRegistryParityMatterJS(t *testing.T) {
 		}
 	})
 
-	// BorderRouterRegistry.ts:418-446: a field that is absent, or binary
+	// matter.js's #parseAndUpsert: a field that is absent, or binary
 	// with a wrong length, keeps its last value.
 	t.Run("keeps a field an update leaves out or states malformed", func(t *testing.T) {
 		t.Parallel()

@@ -1,7 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
-
-// Structure: parallel to packages/ws-controller/src/controller/ThreadDiagnosticsService.ts (matterjs-server) — pin lifts are followed function by function.
+// Copyright (C) 2026 The go-fabric Authors.
 
 package netdiag
 
@@ -26,9 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 )
 
-// The times of a collection. Mirrors matterjs-server
-// packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:162-167
-// at 9df552b.
+// The times of a collection. Those of matterjs-server's service.
 const (
 	// Lifetime is how long a batch is served from the cache.
 	Lifetime = time.Hour
@@ -124,17 +120,28 @@ func New(cfg Config) *Service {
 
 // Close ends the running collections and waits for them; no observer is
 // called afterwards, and a Fetch finds nothing. It must not be called by an
-// observer.
-func (s *Service) Close() {
+// observer. When ctx ends first it returns ctx's error; the work ends all the
+// same, and a later Close waits for it again.
+func (s *Service) Close(ctx context.Context) error {
 	if s == nil {
-		return
+		return nil
 	}
 	s.mu.Lock()
 	s.closed = true
 	s.mu.Unlock()
 	s.cancel()
 	s.unsubscribe()
-	s.work.Wait()
+	ended := make(chan struct{})
+	go func() {
+		s.work.Wait()
+		close(ended)
+	}()
+	select {
+	case <-ended:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
 }
 
 // OnBatch calls fn with every batch, those of a running collection included,
@@ -269,8 +276,7 @@ func (s *Service) fresh(b Batch) bool {
 
 // routerChanged asks a border router for a source when it appears, and
 // forgets one that is gone. A change asks nothing: the next Fetch looks at the
-// addresses (ThreadDiagnosticsService.ts:205-214,
-// matterjs-server at 9df552b).
+// addresses.
 func (s *Service) routerChanged(e brdiscovery.Event) {
 	switch e.Kind {
 	case brdiscovery.EventAdded:
@@ -328,7 +334,7 @@ func (s *Service) open(ctx context.Context, br brdiscovery.Entry) Source {
 			continue
 		}
 		if network := strings.ToUpper(hex.EncodeToString(src.ExtPANID())); network != br.ExtPanID {
-			s.log.Debug("thread.netdiag.other_network", slog.String("border_router", br.ExtAddress), slog.String("announced", br.ExtPanID), slog.String("answered", network))
+			s.log.Debug("thread.netdiag.other_network", slog.String("border_router", br.ExtAddress), slog.String("expected", br.ExtPanID), slog.String("reported", network))
 			continue
 		}
 		return src

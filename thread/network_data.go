@@ -11,8 +11,9 @@ import (
 )
 
 // NetworkData is the Thread network data of a node, the prefixes and the
-// services its network offers (tlv/diag/NetworkData.ts:95-100 of matter.js's
-// packages/thread-br-client at 2fc8945be).
+// services its network offers (ThreadNetworkData,
+// tlv/diag/NetworkData.ts:95-100 of matter.js's packages/thread-br-client at
+// 2fc8945be).
 type NetworkData struct {
 	// Entries are the top-level TLVs in wire order, those Prefixes and
 	// Services read among them.
@@ -90,7 +91,7 @@ type NetworkDataServer struct {
 // DecodeNetworkData reads the value of a Network Data TLV, a TLV stream of
 // its own. It does not fail: a stream cut off at the top level is Raw alone,
 // a malformed prefix or service stays in Entries only. Mirrors matter.js
-// packages/thread-br-client/src/tlv/diag/NetworkData.ts:215-246 at 2fc8945be;
+// packages/thread-br-client/src/tlv/diag/NetworkData.ts:216-245 (`decode`) at 2fc8945be;
 // a prefix TLV without its two leading bytes is malformed here, where
 // matter.js reads past the end.
 func DecodeNetworkData(value []byte) NetworkData {

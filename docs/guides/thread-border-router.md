@@ -175,8 +175,9 @@ network, `Cached` lists what is there. A batch that a failure ended says why:
 | `ReasonNoSource` | none of its border routers serves the REST API |
 | `ReasonUnreachable`, `ReasonProtocol`, `ReasonTimeout` | the border router stopped answering, answered nonsense, or took too long |
 
-A border router is probed with `GET` requests when it appears, and again by a
-forced `Fetch`. Only one that answers like an OpenThread Border Router is asked
+A border router is probed with `GET` requests when it appears. A later `Fetch`
+probes it again when its addresses changed, when its last collection failed, or
+when the fetch is forced. Only one that answers like an OpenThread Border Router is asked
 for more. Older builds serve a snapshot. On newer ones a collection drops the
 results of the last one, has the border router look for the devices and has it
 query each. These three requests are the only ones that change anything there,

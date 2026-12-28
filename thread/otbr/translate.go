@@ -265,7 +265,7 @@ func part[W, R any](log *slog.Logger, member string, raw json.RawMessage, conver
 }
 
 // translateEntry types one /diagnostics entry (translateNodeJson,
-// translation.ts:264-377); ok is false for one that is not an object. A
+// translation.ts:270-377); ok is false for one that is not an object. A
 // field the entry does not carry, or carries in an unexpected shape, stays
 // nil, the latter logged on log at debug level.
 func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.DiagnosticResponse, ok bool) {
@@ -273,34 +273,34 @@ func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.Diagnos
 	if !ok {
 		return out, false
 	}
-	out.ExtMACAddress = hexField(log, "extAddress", w.ExtAddress, 8) // translation.ts:276-279
-	if r, ok := parseRloc16(w.Rloc16); ok {                          // translation.ts:281-282
+	out.ExtMACAddress = hexField(log, "extAddress", w.ExtAddress, 8)
+	if r, ok := parseRloc16(w.Rloc16); ok {
 		out.Rloc16 = &r
 	}
-	out.Mode = part(log, "mode", w.Mode, wireMode.mode)     // translation.ts:284-285
-	out.Timeout = number[uint32](log, "timeout", w.Timeout) // translation.ts:287-288
+	out.Mode = part(log, "mode", w.Mode, wireMode.mode)
+	out.Timeout = number[uint32](log, "timeout", w.Timeout)
 	out.Connectivity = part(log, "connectivity", w.Connectivity, wireConnectivity.connectivity)
-	out.Route64 = part(log, "route", w.Route, wireRoute.route64)                      // translation.ts:295-296
-	out.LeaderData = part(log, "leaderData", w.LeaderData, wireLeaderData.leaderData) // translation.ts:298-300
-	if b := hexField(log, "networkData", w.NetworkData, 0); b != nil {                // translation.ts:302-307
+	out.Route64 = part(log, "route", w.Route, wireRoute.route64)
+	out.LeaderData = part(log, "leaderData", w.LeaderData, wireLeaderData.leaderData)
+	if b := hexField(log, "networkData", w.NetworkData, 0); b != nil {
 		out.NetworkData = new(thread.DecodeNetworkData(b))
 	}
 	out.IPv6Addresses = ipv6Addresses(log, w)
-	out.MacCounters = part(log, "macCounters", w.MacCounters, wireMacCounters.macCounters) // translation.ts:327-329
-	out.MleCounters = part(log, "mleCounters", w.MleCounters, wireMleCounters.mleCounters) // translation.ts:331-333
-	if _, ok := asList(w.ChildTable); ok {                                                 // translation.ts:335-337
+	out.MacCounters = part(log, "macCounters", w.MacCounters, wireMacCounters.macCounters)
+	out.MleCounters = part(log, "mleCounters", w.MleCounters, wireMleCounters.mleCounters)
+	if _, ok := asList(w.ChildTable); ok {
 		out.ChildTable = childTable(log, w.ChildTable)
 	}
-	out.ChannelPages = hexField(log, "channelPages", w.ChannelPages, 0) // translation.ts:339-344
+	out.ChannelPages = hexField(log, "channelPages", w.ChannelPages, 0)
 	out.MaxChildTimeout = number[uint32](log, "maxChildTimeout", w.MaxChildTimeout)
 	out.EUI64 = hexField(log, "eui64", w.EUI64, 8)
-	out.Version = number[uint16](log, "version", w.Version) // translation.ts:352-353
+	out.Version = number[uint16](log, "version", w.Version)
 	out.VendorName = optionalText(w.VendorName)
 	out.VendorModel = optionalText(w.VendorModel)
 	out.VendorSwVersion = optionalText(w.VendorSwVersion)
 	out.ThreadStackVersion = optionalText(w.ThreadStackVersion)
 	out.VendorAppURL = optionalText(w.VendorAppURL)
-	out.BatteryLevel = number[uint8](log, "batteryLevel", w.BatteryLevel) // translation.ts:370-374
+	out.BatteryLevel = number[uint8](log, "batteryLevel", w.BatteryLevel)
 	out.SupplyVoltage = number[uint16](log, "supplyVoltage", w.SupplyVoltage)
 	return out, true
 }

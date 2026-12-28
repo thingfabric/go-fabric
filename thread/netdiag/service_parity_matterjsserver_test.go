@@ -79,7 +79,9 @@ func (b *bench) start(transports ...netdiag.Transport) {
 		b.batches = append(b.batches, batch)
 	})
 	b.t.Cleanup(func() {
-		b.Close()
+		if err := b.Close(context.Background()); err != nil {
+			b.t.Error(err)
+		}
 		b.registry.Close()
 		_ = names.Close()
 	})
@@ -238,8 +240,7 @@ func bubble(t *testing.T, name string, f func(b *bench)) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:229, :284, :304, :342, :428, :990, :1011,
-// :1293, :1370.
+// The first fetch, the cache, its lifetime and a forced fetch.
 func TestFetchAndCache(t *testing.T) {
 	t.Parallel()
 	bubble(t, "within the lifetime", func(b *bench) {
@@ -289,9 +290,7 @@ func TestFetchAndCache(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:256, :327, :392, :414, :494, :1072, :1405.
-//
-// And matter.js SelectSourceTest.ts:131, :214, :240 at 2fc8945be.
+// Nothing to ask, and which reason says so.
 func TestFetchWithoutSource(t *testing.T) {
 	t.Parallel()
 	expect := func(b *bench, got netdiag.Batch, reason netdiag.Reason) {
@@ -366,8 +365,8 @@ func TestFetchWithoutSource(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:881, :929, :944, and own: any other failure
-// and one after nodes arrived. A source that failed is opened again.
+// The reasons of a failure, and own: any other failure and one after nodes
+// arrived. A source that failed is opened again.
 func TestFetchOfAFailingSource(t *testing.T) {
 	t.Parallel()
 	for name, tc := range map[string]struct {
@@ -400,7 +399,7 @@ func TestFetchOfAFailingSource(t *testing.T) {
 	}
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:653, :683, :722, :771.
+// Callers of one network share its collection.
 func TestFetchShared(t *testing.T) {
 	t.Parallel()
 	bubble(t, "one network", func(b *bench) {
@@ -468,8 +467,8 @@ func TestFetchShared(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:629, :1027, :1538, :1620, and :835 (a
-// failure behind the first batch): a source that streams.
+// A source that streams: the first batch, the partial ones, a failure behind
+// the first.
 func TestFetchOfASlowSource(t *testing.T) {
 	t.Parallel()
 	bubble(t, "streaming", func(b *bench) {
@@ -557,9 +556,8 @@ func TestFetchOfASlowSource(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1113, :1141, :1166 (the port and the time are
-// the transport's), :1440, :1466, :1491, and own: every border router is
-// asked, so one that alone serves its network is found.
+// The probe of a border router that appears; its port and time are the
+// transport's. Own: every border router is asked, so one that alone serves its network is found.
 func TestBorderRouterIsAskedWhenItAppears(t *testing.T) {
 	t.Parallel()
 	bubble(t, "each once", func(b *bench) {
@@ -626,7 +624,7 @@ func TestBorderRouterIsAskedWhenItAppears(t *testing.T) {
 	}
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:958, :1226, :1266.
+// Every network of the registry, forced and not.
 func TestRefreshAll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -648,7 +646,7 @@ func TestRefreshAll(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1189: nothing without the host's transport.
+// Nothing without the host's transport.
 func TestNoTransportNoService(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -671,7 +669,7 @@ func TestNoTransportNoService(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1520.
+// A key that is no extended PAN id.
 func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -691,7 +689,7 @@ func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 	})
 }
 
-// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:881: Close ends what runs, waits for it and
+// Close ends what runs, waits for it and
 // leaves the service without answers.
 func TestClose(t *testing.T) {
 	t.Parallel()
@@ -711,15 +709,21 @@ func TestClose(t *testing.T) {
 		})
 		synctest.Wait()
 		start := time.Now()
-		b.Close()
-		if took := time.Since(start); took != time.Second {
-			t.Errorf("Close took %s", took)
+		short, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+		defer cancel()
+		if err := b.Close(short); !errors.Is(err, context.DeadlineExceeded) || time.Since(start) != 300*time.Millisecond {
+			t.Errorf("Close within its context: %v after %s", err, time.Since(start))
+		}
+		if err := b.Close(t.Context()); err != nil || time.Since(start) != time.Second {
+			t.Errorf("Close: %v after %s", err, time.Since(start))
 		}
 		if tr.active.Load() != 0 {
 			t.Error("Close left a query running")
 		}
 		wg.Wait()
-		b.Close()
+		if err := b.Close(t.Context()); err != nil {
+			t.Error(err)
+		}
 		b.RefreshAll(true)
 		b.announce("BBBBBBBBBBBBBBBB", home, day, "fd00::2")
 		if _, ok, err := b.Fetch(t.Context(), home, true); ok || err != nil {

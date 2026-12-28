@@ -74,8 +74,7 @@ type action struct {
 	Type       string `json:"type"`
 	Attributes struct {
 		Destination string `json:"destination"`
-		// The discovery's attributes, each of them required
-		// (OtbrRestDiagnosticSource.ts:57-61).
+		// The discovery's attributes, each of them required.
 		MaxAge, MaxRetries, DeviceCount, Timeout *int
 	} `json:"attributes"`
 	polls int

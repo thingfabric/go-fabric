@@ -150,7 +150,7 @@ type ChildIPv6Addresses struct {
 const RSSIUnknown int8 = 127
 
 // RouterNeighbor is one neighbouring router of a Router Neighbor record
-// (tlv/diag/RouterNeighbor.ts:26-45).
+// (RouterNeighborEntry, tlv/diag/RouterNeighbor.ts:26-45).
 type RouterNeighbor struct {
 	Rloc16     uint16
 	ExtAddress []byte
@@ -176,7 +176,7 @@ type UnknownTLV struct {
 }
 
 // DiagnosticResponse is one node's diagnostics record
-// (diagnostic/DiagnosticResponse.ts:19-46): a nil field is a record the
+// (matter.js `DiagnosticResponse`, diagnostic/DiagnosticResponse.ts:19-46): a nil field is a record the
 // response did not carry.
 type DiagnosticResponse struct {
 	ExtMACAddress []byte
@@ -201,7 +201,7 @@ type DiagnosticResponse struct {
 	// seconds.
 	MaxChildTimeout *uint32
 	EUI64           []byte
-	// Version is the Thread Version TLV (DiagnosticResponse.ts:38).
+	// Version is the Thread Version TLV (`version`, DiagnosticResponse.ts:38).
 	Version            *uint16
 	VendorName         *string
 	VendorModel        *string

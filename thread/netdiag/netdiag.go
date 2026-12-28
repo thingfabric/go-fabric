@@ -69,9 +69,9 @@ type Reason string
 // The reasons. ReasonInProgress and ReasonNoResponsesYet are those of a
 // collection that still runs; the others end one.
 //
-// Ported from matterjs-server
-// packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:35-79 at
-// 9df552b, as [Batch] is, with one reason for a missing source and none of the
+// Ported from matterjs-server's ThreadDiagnosticsPartialReason
+// (packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:29-81 at
+// 9df552b), as [Batch] is, with one reason for a missing source and none of the
 // credentials'.
 const (
 	// ReasonBorderRouterUnreachable: no border router with a known address

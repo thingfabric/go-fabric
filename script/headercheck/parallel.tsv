@@ -350,7 +350,6 @@ thread/brdiscovery/rank.go	matter.js	packages/thread-br-client/src/selection/sel
 thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	order
 thread/dataset.go	matter.js	packages/protocol/src/thread/OperationalDataset.ts	order
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
-thread/netdiag/service_parity_matterjsserver_test.go	matterjs-server	packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts	order
 thread/network_data.go	matter.js	packages/thread-br-client/src/tlv/diag/NetworkData.ts	order
 thread/otbr/borderrouter.go	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	order
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies, order

@@ -1078,7 +1078,7 @@ func (c *Controller) Close(ctx context.Context) error {
 	}
 	c.stop()
 	c.stop = func() {}
-	c.threadDiag.Close()
+	errs = append(errs, c.threadDiag.Close(ctx))
 	if c.brs != nil {
 		c.brs.Close()
 	}

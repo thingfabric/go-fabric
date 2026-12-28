@@ -49,8 +49,8 @@ func isLinkLocal6(a netip.Addr) bool {
 // Rank is the dialable entries, best first: an active primary backbone
 // border router, then an active one, then the others; among equals one that
 // has a link-local address as well, then the lower extended address. Mirrors
-// matter.js packages/thread-br-client/src/selection/selectBr.ts:54-61, :82-90
-// (scoreOf, rankBrs) at 2fc8945be.
+// matter.js packages/thread-br-client/src/selection/selectBr.ts:82-90 (rankBrs)
+// at 2fc8945be.
 func Rank(entries []Entry) []Entry {
 	ranked := slices.DeleteFunc(slices.Clone(entries), func(e Entry) bool { return !e.Dialable() })
 	slices.SortStableFunc(ranked, func(a, b Entry) int {

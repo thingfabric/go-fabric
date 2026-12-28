@@ -480,11 +480,10 @@ func (r *Registry) targetChanged(st discovery.HostState) {
 // upsertLocked parses an instance into its entry. Mirrors matter.js
 // packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:329-476
 // (#parseAndUpsert) at 2fc8945be: the key from xa (8 bytes) or a TREL
-// instance's name (:335-346); xp (8 bytes), the SRV target and its addresses
-// from the meshcop instance once one contributed (:391-414); the SRV port by
-// source (:417, :448); the other TXT fields from a meshcop instance only
-// (:416-446), the binary ones of fixed length refused at any other; meshcop
-// listed before trel (:451-457); LastSeen now (:458).
+// instance's name; xp (8 bytes), the SRV target and its addresses from the
+// meshcop instance once one contributed; the SRV port by source; the other TXT
+// fields from a meshcop instance only, the binary ones of fixed length refused
+// at any other; meshcop listed before trel; LastSeen now.
 func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 	xa := rawHex(st.Parameters, "xa", 8)
 	if xa == "" && inst.source == SourceTREL {
@@ -558,8 +557,8 @@ func (r *Registry) upsertLocked(st discovery.NameState, inst *instance) {
 
 // setMeshCoP takes the TXT fields of a meshcop instance; one it does not
 // state, or states with a wrong length, stays as it is. The border-agent id
-// has no fixed length. Mirrors matter.js BorderRouterRegistry.ts:418-446 at
-// 2fc8945be.
+// has no fixed length. Mirrors matter.js #parseAndUpsert
+// (BorderRouterRegistry.ts:329-476 at 2fc8945be).
 func (e *Entry) setMeshCoP(p discovery.Parameters) {
 	for key, field := range map[string]*string{
 		"nn": &e.NetworkName, "vn": &e.VendorName, "mn": &e.ModelName,

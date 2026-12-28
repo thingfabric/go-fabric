@@ -17,7 +17,8 @@ import (
 )
 
 // The figures of a collection over the action API
-// (OtbrRestDiagnosticSource.ts:53-70 at 2fc8945be), but for the last two.
+// (DISCOVER_TASK_TIMEOUT_S to DEFAULT_RETRIES,
+// OtbrRestDiagnosticSource.ts:53-70 at 2fc8945be), but for the last two.
 const (
 	discoverTaskSeconds   = 15
 	diagnosticTaskSeconds = 10
@@ -179,13 +180,13 @@ func (c *Client) collectViaActions(ctx context.Context) ([]json.RawMessage, erro
 		}
 	}
 	if len(addresses) > maxDevices {
-		c.logger.Warn("otbr.diagnostics.devices_left_out", slog.Int("devices", len(addresses)), slog.Int("queried", maxDevices))
+		c.logger.Warn("otbr.diagnostics.devices_left_out", slog.Int("count", len(addresses)), slog.Int("max", maxDevices))
 		addresses = addresses[:maxDevices]
 	}
 	c.queryDevices(sweep, addresses)
 	results, err := c.DiagnosticsCollection(ctx)
 	if err == nil && len(results) == 0 && len(addresses) > 0 {
-		c.logger.Warn("otbr.diagnostics.no_device_answered", slog.Int("devices", len(addresses)))
+		c.logger.Warn("otbr.diagnostics.no_device_answered", slog.Int("count", len(addresses)))
 	}
 	return results, err
 }
@@ -228,8 +229,8 @@ func (c *Client) queryDevice(ctx context.Context, address string) {
 	}
 }
 
-// The states a task ends in (OtbrRestActionRunner.ts:11-16 of the same
-// directory).
+// The states a task ends in (isTerminal, OtbrRestActionRunner.ts:14-16
+// of the same directory).
 const (
 	actionCompleted = "completed"
 	actionStopped   = "stopped"

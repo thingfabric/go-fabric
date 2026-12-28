@@ -95,14 +95,14 @@ func TestTranslateRouterWithChildren(t *testing.T) {
 	if string(d.ChannelPages) != "\x00" || d.MaxChildTimeout == nil || *d.MaxChildTimeout != 240 {
 		t.Errorf("channel pages %v, longest child timeout %v", d.ChannelPages, d.MaxChildTimeout)
 	}
-	// packages/thread-br-client/test/TranslationTest.ts:114-118.
+	// "returns response with empty unknown[]" (TranslationTest.ts), and the two the API has not.
 	if d.Unknown != nil || d.ChildIPv6Addresses != nil || d.RouterNeighbors != nil {
 		t.Errorf("records the REST API does not have: %+v", d)
 	}
 }
 
-// thread-br-client/test/TranslationTest.ts:102-107 and :128-154: the address
-// list under its name since 2024, and what an address may look like.
+// TestTranslateIPv6Addresses ports the address cases of matter.js
+// packages/thread-br-client/test/TranslationTest.ts at 2fc8945be: the list under its name since 2024, and what an address may look like.
 func TestTranslateIPv6Addresses(t *testing.T) {
 	t.Parallel()
 	d := translate(t, map[string]any{"rloc16": json.Number("5120"), "ipv6Addresses": []any{"fe80::1", "fd00:0:0:1:0:ff:fe00:7400", "::1", "::"}, "ip6AddressList": []any{"fd00::9"}})
@@ -119,8 +119,8 @@ func TestTranslateIPv6Addresses(t *testing.T) {
 	}
 }
 
-// thread-br-client/test/TranslationTest.ts:240-260: the sign of the parent
-// priority; and a connectivity record all of whose members are required.
+// TestTranslateParentPriority ports the parent priority case of the same file,
+// the sign; and a connectivity record all of whose members are required.
 func TestTranslateParentPriority(t *testing.T) {
 	t.Parallel()
 	connectivity := func(priority any) map[string]any {
@@ -140,8 +140,7 @@ func TestTranslateParentPriority(t *testing.T) {
 	}
 }
 
-// The members that are one number, text or hex string (translation.ts:287-288,
-// :302-307, :339-374), and each malformed one dropped alone.
+// The members that are one number, text or hex string, and each malformed one dropped alone.
 func TestTranslateScalarFields(t *testing.T) {
 	t.Parallel()
 	d := translate(t, map[string]any{

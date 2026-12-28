@@ -10,14 +10,6 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 143,
-    "citation": "DiagnosticSource.ts:42",
-    "at": "9df552b",
-    "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "tree": "matterjs-server",
     "line": 144,
     "citation": "NetworkClient.ts:35",
     "at": "9df552b",

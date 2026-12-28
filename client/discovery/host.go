@@ -40,8 +40,9 @@ func (n *Names) Host(host string) HostState {
 // ([Names]). stop is idempotent; once it returned no call of fn starts, and
 // one in progress on another goroutine may still finish.
 // Mirrors the observer matter.js's border-router registry keeps on an SRV
-// target (packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:518-543
-// at 2fc8945be).
+// target (#attachTargetObserver,
+// packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:518-543 at
+// 2fc8945be).
 func (n *Names) WatchHost(host string, fn func(HostState)) (stop func()) {
 	w := &hostWatch{n: n, fn: fn}
 	n.turn(func() {

@@ -140,7 +140,7 @@ unit removes the line with the row.
 | BD-chip-Valve-RulesInServer | `ValveConfigurationAndControlServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/valve-configuration-and-control/ValveConfigurationAndControlServer.ts` | `"export class ValveConfigurationAndControlServer extends ValveConfigurationAndControlBehavior {}"` | connectedhomeip `src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp` at `6170af84` (`WriteImpl` :150-196, `CloseValve` :237-264, `HandleOpenCommand` :266-345, `OpenValve` :347-388, `SetAutoCloseTime` :391-413) | yes |
 | BD-Matter-ICDVerificationKeyConstantTime | `IcdManagementServer.ts:761` compares the presented VerificationKey with `Bytes.areEqual`, a data-dependent comparison (presence) | `packages/node/src/behaviors/icd-management/IcdManagementServer.ts` | `"!Bytes.areEqual(verificationKey, stored.key)"` | this module: Go `crypto/subtle.ConstantTimeCompare`; the accept/refuse outcome is matter.js's | no |
 | BD-Matter-OtaImageHeaderSizeCap | `OtaImageReader.ts:181-183` reads the prefix's header size and collects that many bytes with no bound (absence: the line that would take the check, followed by the closing brace) | `packages/protocol/src/ota/OtaImageReader.ts` | `"this.#headerSize = headerReader.readUInt32();\n            }"` | connectedhomeip `src/lib/core/OTAImageHeader.cpp:53` (`kMaxHeaderSize = 1024`), checked at `:128` | no |
-| BD-matterjs-server-ThreadDiagnostics | `DiagnosticSource.ts:42` at `2fc8945be` is the interface of the sources matter.js has; matter.js at the pin has no service that keeps a network's diagnostics (absence: no per-network cache, shared collection or batch event under `packages/`) | `packages/thread-br-client/src/diagnostic/DiagnosticSource.ts` | `"export interface DiagnosticSource {"` | matterjs-server `packages/ws-controller/src/controller/ThreadDiagnosticsService.ts` at `9df552b` | no |
+| BD-matterjs-server-ThreadDiagnostics | `DiagnosticSource` at `2fc8945be` is the interface of the sources matter.js has; matter.js at the pin has no service that keeps a network's diagnostics (absence: no per-network cache, shared collection or batch event under `packages/`) | `packages/thread-br-client/src/diagnostic/DiagnosticSource.ts` | `"export interface DiagnosticSource {"` | matterjs-server `packages/ws-controller/src/controller/ThreadDiagnosticsService.ts` at `9df552b` | no |
 | BD-matterjs-server-NetworkTopology | `NetworkClient.ts:35` declares the controller's network behaviour, which holds the subscription state only; matter.js at the pin has no topology service (absence: no neighbour-table or graph code under `packages/`) | `packages/node/src/behavior/system/network/NetworkClient.ts` | `class NetworkClient` | matterjs-server `packages/ws-controller/src/controller/NetworkTopologyService.ts` and `packages/ws-client/src/topology/topology-utils.ts` at `9df552b` | no |
 | BD-Matter-ClientNodeEventHistory | `ClientEventEmitter.ts:45-74` emits a peer's event to the node's observers and the ChangeNotificationService and keeps none; no code under `packages/node/src/node/client/` holds past events (absence: the end of `emitClientEvent`, :73-77, where a record would go) | `packages/node/src/node/client/ClientEventEmitter.ts` | `"            });\n        }\n    }\n\n    function getTarget(node: ClientNode, occurrence: ReadResult.EventValue, clusterName: string, eventName: string) {"` | matterjs-server `packages/ws-controller/src/server/WebSocketControllerHandler.ts:116`, `:368-380` at `9df552b` (a global last-25 list), kept per node here (issue #388 G-C2) | no |
 | BD-Matter-LogRing | absence: the default `LogDestination` formats a message and writes it (`LogDestination.ts:77-91` at `2fc8945be`, `add` → `write`; the `json` format of #5101 is another formatter of the same destination), `Logger.ts` fans a message out to its destinations and keeps nothing, and no file under `packages/general/src/log/` holds past records or a run-time level a host reads back as records | `packages/general/src/log/LogDestination.ts` | `"        add(message: Diagnostic.Message) {\n            this.write(this.format(message), message);\n        },"` | matterjs-server's dashboard sets and reads the console and file levels only (`packages/dashboard/src/components/dialogs/settings/log-level-section.ts:56-82` at `9df552b`: `getLogLevel`/`setLogLevel`, no records); the ring is this module's own design for go-fabric-ui's operation page (issue #393, M9 U5) | no |
@@ -6942,8 +6942,8 @@ measured. Pinned by `TestSortAddresses`.
 ### BD-Thread-BRAddressesTyped — a border router's addresses are typed and keep the interface
 
 matter.js lists the A and AAAA records' text, a link-local address without the
-interface it belongs to
-(`packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:478-487` at
+interface it belongs to (`#collectAddresses`,
+`packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:478-487` at
 `2fc8945be`). `brdiscovery.Entry.Addresses` are `netip.Addr`s, and an fe80::
 one is zoned to the interface its record arrived on, as `client/discovery`
 zones a device's. Reason: the module can dial what it lists. A host that needs
@@ -6956,8 +6956,8 @@ matter.js's `DiagnosticSource` has `canQuery`, `queryUnicast`,
 `queryMulticast` and `resetCounters`
 (`packages/thread-br-client/src/diagnostic/DiagnosticSource.ts:42-66` at
 `2fc8945be`), and its REST source ignores the arguments of the second and the
-third or answers them with a whole collection
-(`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:121-189`).
+third or answers them with a whole collection (`queryUnicast`,
+`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:146-167`).
 `thread/netdiag` has `Transport.Open`, which finds out whether a border router
 can be asked, and `Source.Query`, which delivers its network's nodes. Reason:
 it is what the service calls. A query of one node has no caller; resetting
@@ -6970,10 +6970,10 @@ the tests of `thread/netdiag`.
 
 matter.js's REST client connects to the host it is given, posts whatever task
 type it is told and puts the action id the border router answered into a path
-(`packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts:581-599` at
+(`postAction`, `packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts:581-599` at
 `2fc8945be`); a collection asks every device of the directory and has no limit
-of its own
-(`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`).
+of its own (`#collectViaActions`,
+`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`).
 `thread/otbr` starts the two diagnostic tasks and no other, refuses an action id
 that is more than one part of a path, queries at most 256 devices for at most
 three minutes and then returns what there is. `otbr.DiagnosticsTransport`
