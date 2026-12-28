@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13459,
+  "entry_points": 13464,
   "initializers": 470,
   "entry_packages": [
     ".",
@@ -385,9 +385,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31823,
+    "total_exported": 31826,
     "reachable": 24293,
-    "whitelisted": 7514,
+    "whitelisted": 7517,
     "unreachable": 16
   },
   "by_package": [
@@ -25440,6 +25440,13 @@
     },
     {
       "package": "controller",
+      "identifier": "TestTimeCloseStopsObserving",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/time_internal_test.go",
+      "line": 134
+    },
+    {
+      "package": "controller",
       "identifier": "TestTimeOfASleepingNode",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/time_internal_test.go",
@@ -30728,21 +30735,21 @@
       "identifier": "TestSynchronizeTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/synctime_test.go",
-      "line": 116
+      "line": 120
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestSynchronizeTimeEnds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/synctime_test.go",
-      "line": 202
+      "line": 207
     },
     {
       "package": "controller/commissioner",
       "identifier": "TestSynchronizeTimeGoesOn",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/synctime_test.go",
-      "line": 184
+      "line": 189
     },
     {
       "package": "controller/commissioner",
@@ -31656,10 +31663,17 @@
     },
     {
       "package": "controller/internal/timekeeper",
-      "identifier": "TestKeeperLogsTheOutcome",
+      "identifier": "TestKeeperForgetsANodeThatLeft",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
       "line": 406
+    },
+    {
+      "package": "controller/internal/timekeeper",
+      "identifier": "TestKeeperLogsTheOutcome",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
+      "line": 429
     },
     {
       "package": "controller/internal/timekeeper",
@@ -32807,21 +32821,28 @@
       "identifier": "TestServiceParityMatterjsServer",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 106
+      "line": 110
     },
     {
       "package": "controller/refresh",
       "identifier": "TestServiceReads",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 193
+      "line": 197
+    },
+    {
+      "package": "controller/refresh",
+      "identifier": "TestServiceWarnsOfARule",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
+      "line": 229
     },
     {
       "package": "controller/refresh",
       "identifier": "TestServiceWithoutRules",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
-      "line": 211
+      "line": 215
     },
     {
       "package": "controller/softwareupdate",

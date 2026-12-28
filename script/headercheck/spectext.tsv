@@ -3347,7 +3347,7 @@ controller/commissioner/attestation_policy_test.go	dc357d92793a	0
 controller/commissioner/attested_pair_internal_test.go	0779b3b8718f	0
 controller/commissioner/channel_test.go	f3ace690a13a	0
 controller/commissioner/closed_session_rearm_parity_matterjs_test.go	83afae48bec3	0
-controller/commissioner/commissioner.go	71750c1c1193	0
+controller/commissioner/commissioner.go	e318827740bf	0
 controller/commissioner/commissioning_cancel_parity_matterjs_test.go	56a05e8021ad	0
 controller/commissioner/commissioning_failsafe_expiry_parity_matterjs_test.go	80e8b2ece8e0	0
 controller/commissioner/connection.go	d1d95ae5469e	0
@@ -3406,8 +3406,8 @@ controller/commissioner/scan_networks_rejection_parity_matterjs_test.go	16c4cec7
 controller/commissioner/signature_length_test.go	c28a4e85681f	0
 controller/commissioner/signer_test.go	941df5012184	0
 controller/commissioner/steps_test.go	cd7bf2b6b458	0
-controller/commissioner/synctime.go	4964e430eb7e	0
-controller/commissioner/synctime_test.go	af48f07cf1d4	0
+controller/commissioner/synctime.go	2945b15ef7dd	0
+controller/commissioner/synctime_test.go	79185c05d00a	0
 controller/commissioner/terms_test.go	7e2cf4c2b0c0	0
 controller/commissioner/threadnetworkname_parity_matterjs_test.go	04bae4159dd0	0
 controller/commissioner/tracing.go	8cfed8e9e2b8	0
@@ -3503,8 +3503,8 @@ controller/interfaces_test.go	98959f2d8666	0
 controller/internal/clientseam/clientseam.go	a1871086a0d5	0
 controller/internal/nodecycle/nodecycle.go	d5e773344cf8	0
 controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go	b8735b941eff	0
-controller/internal/timekeeper/timekeeper.go	ea113b0a8925	0
-controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go	c70178837c7e	0
+controller/internal/timekeeper/timekeeper.go	79392aa2e050	0
+controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go	1201cad99a3b	0
 controller/internal/updates/announcements.go	45870cdcfa1e	0
 controller/internal/updates/announcements_close_internal_test.go	3de822d92502	0
 controller/internal/updates/attempt_rules_test.go	4e7f5864f795	0
@@ -3622,10 +3622,10 @@ controller/pair_target_test.go	62e6b5621e16	0
 controller/pair_terms_test.go	9af4c8ff686d	0
 controller/pair_timeout_test.go	a4835bb112bd	0
 controller/peer_timing_test.go	1ff8bb68ea55	0
-controller/refresh/refresh.go	eebd22eb80ae	0
+controller/refresh/refresh.go	7023662a958d	0
 controller/refresh/rules.go	a2a8ede0949d	0
-controller/refresh/rules_test.go	c0336484fa1d	0
-controller/refresh/service_parity_matterjsserver_internal_test.go	7c93ba8b3d5e	0
+controller/refresh/rules_test.go	fac450fe9b29	0
+controller/refresh/service_parity_matterjsserver_internal_test.go	71ce3cf8163c	0
 controller/refresh/vendor_rule_test.go	4a8dd366aa64	0
 controller/registry_commission_timeout_test.go	cef1465f4d4f	0
 controller/report_bound_test.go	9d783fbc375b	0
@@ -3678,9 +3678,9 @@ controller/tcp_bound_test.go	a9c6e40b8e32	0
 controller/tcp_message_size_internal_test.go	9edba0c3689f	0
 controller/tcp_replaced_conn_test.go	52e2b08527c7	0
 controller/tcp_session_note_internal_test.go	d9041d928a6c	0
-controller/time.go	ff9fa5c49486	0
-controller/time_internal_test.go	f1e24127e12f	0
-controller/time_site_test.go	3bec593f9f63	0
+controller/time.go	4bda35a022eb	0
+controller/time_internal_test.go	ef80869e225b	0
+controller/time_site_test.go	8ab9ece96e84	0
 controller/timesync/plan.go	e41bcc2dd883	0
 controller/timesync/plan_parity_matterjsserver_test.go	2f490b0a65fa	0
 controller/timesync/push_parity_matterjsserver_test.go	cd58975aa57b	0
@@ -4065,9 +4065,9 @@ docs/architecture.md	58d060eb775f	0
 docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
-docs/getting-started/controller.md	ad8fdc6a892c	0
+docs/getting-started/controller.md	8d956e05d540	0
 docs/getting-started/device.md	ce026a09fc21	0
-docs/guides/advanced-seams.md	7ad52500d016	0
+docs/guides/advanced-seams.md	90a1d602e6c1	0
 docs/guides/ble-proxies.md	239630e5d93a	0
 docs/guides/camera.md	ed970e3b93b9	0
 docs/guides/concurrency.md	f3018320daf3	0
@@ -5514,7 +5514,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	387307b9a731	0
+notes/parity/by_design.md	8cf07a655551	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5528,7 +5528,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	3d245a8f27be	0
+notes/parity/matter_behaviour_findings.md	12053590166a	0
 notes/parity/matter_behaviour_findings_closed.md	1aa0d93d4499	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
 notes/parity/matterjsserver_tests.md	af6fe3aa134e	0
@@ -5809,7 +5809,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	a9b0525e086c	0
-script/headercheck/reads.tsv	20a85f602dd3	0
+script/headercheck/reads.tsv	fb0f24724ba9	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
