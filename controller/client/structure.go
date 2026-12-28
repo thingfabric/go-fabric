@@ -111,6 +111,8 @@ type structure struct {
 	// epoch is what [structure.mutate] compares an interaction's epoch with
 	// (ClientStructure.ts:353-355 at 2fc8945be).
 	epoch *epoch
+	// stamps keep a read's answer behind the reports that overtook it.
+	stamps reportStamps
 
 	events  []emission
 	delayed []EventData
@@ -319,8 +321,8 @@ type mutateContext struct {
 	// emitsEvents: the interaction's events reach the node's observers and
 	// its cursor.
 	emitsEvents bool
-	// epoch is the one the interaction began in.
-	epoch *epoch
+	// in is the interaction, its epoch set.
+	in origin
 }
 
 // mutate applies a merged report: the attribute values in order, one batch
@@ -334,12 +336,22 @@ type mutateContext struct {
 // reach the Event hook and raise the event cursor. Every other interaction
 // returns its events in the Report only.
 //
-// in is the epoch the interaction started in, nil for the current one.
-func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *epoch) {
-	if in == nil {
-		in = s.epoch
+// in is the interaction the report belongs to, nil for a read that starts and
+// ends here.
+func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *origin) {
+	from := origin{reports: s.stamps.applied}
+	if in != nil {
+		from = *in
 	}
-	q := &mutateContext{endpointsWithData: map[datatype.EndpointNumber]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, epoch: in}
+	if from.epoch == nil {
+		from.epoch = s.epoch
+	}
+	if from.subscription {
+		s.stamps.applied++
+		s.stamps.current = s.stamps.applied
+		defer func() { s.stamps.current = 0 }()
+	}
+	q := &mutateContext{endpointsWithData: map[datatype.EndpointNumber]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, in: from}
 	var cur *batch
 	attrs := s.admit(sc, r)
 	for i := range attrs {
@@ -433,16 +445,31 @@ func (s *structure) preserveAbsentCluster(ep *Endpoint, c *Cluster) {
 // when the interaction does not belong to the current, trusted epoch, or read
 // the whole cluster and was told none; the values count all the same.
 // #applyUpdates and #updateCluster, ClientStructure.ts:690-723 at 2fc8945be.
+//
+// The values of a read that a subscription report has overtaken are left out
+// first, so that a stale AttributeList prunes nothing and rebuilds nothing;
+// the batch's version would then stand for values the image does not hold,
+// and the cluster keeps its own ([reportStamps]).
 func (s *structure) updateCluster(b *batch, q *mutateContext) {
+	overtaken := s.stamps.leaveOutOvertaken(b.ep, b.cluster, b.values, &q.in)
+	if len(b.values) == 0 && !s.holds(b.ep, b.cluster) {
+		return // a report removed the cluster while the read was under way
+	}
 	ep := s.endpointFor(b.ep)
 	c := s.clusterFor(ep, b.cluster)
 	q.clustersWithData[c] = true
 	s.preserveAbsentCluster(ep, c)
 	s.pruneUnlistedAttributes(c, b.values)
+	for id := range b.values {
+		s.stamps.stamp(b.ep, b.cluster, id)
+	}
 	s.invalidateOnDefinitionChange(c, b.values)
-	if q.epoch != s.epoch || !q.epoch.trusted || b.unversioned {
+	switch {
+	case q.in.epoch != s.epoch || !q.in.epoch.trusted || b.unversioned && !overtaken:
 		s.saves = append(s.saves, c.cache.externalSetUnversioned(b.values)...)
-	} else {
+	case overtaken:
+		s.saves = append(s.saves, c.cache.externalSet(b.values, nil)...)
+	default:
 		s.saves = append(s.saves, c.cache.externalSet(b.values, b.version)...)
 	}
 	// Mirrors matter.js ClientStructure.ts:717-719 at 2fc8945be
@@ -783,6 +810,12 @@ func (s *structure) clusterFor(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	return c
 }
 
+// holds: the image has the cluster.
+func (s *structure) holds(ep datatype.EndpointNumber, id datatype.ClusterID) bool {
+	e := s.endpoints[ep]
+	return e != nil && e.clusters[id] != nil
+}
+
 // attachCache counts c's cache in the image's running total while ep is
 // the structure's endpoint of its number; its values' changes follow.
 func (s *structure) attachCache(ep *Endpoint, c *Cluster) {
@@ -835,6 +868,7 @@ func (s *structure) eraseOnce(ep *Endpoint, seen map[*Endpoint]bool) {
 		delete(s.endpoints, ep.number)
 		s.bytes -= imageEndpointBytes + len(ep.clusters)*imageClusterBytes
 		for _, c := range ep.clusters {
+			s.stamps.stampRemoved(ep.number, c)
 			s.detachCache(c)
 		}
 	}
@@ -865,6 +899,7 @@ func (s *structure) rebuild(ep *Endpoint) {
 		if c.pendingDelete {
 			delete(ep.clusters, id)
 			if s.endpoints[ep.number] == ep {
+				s.stamps.stampRemoved(ep.number, c)
 				s.bytes -= imageClusterBytes
 				s.detachCache(c)
 			}

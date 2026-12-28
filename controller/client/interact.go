@@ -57,14 +57,17 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	r := req
 	n.routeICD(&r.ClientRequest)
 	sc := newScope(r.Attributes, r.NoFabricFilter)
-	n.mu.RLock()
+	n.mu.Lock()
 	if !r.IncludeKnownVersions {
 		r.DataVersionFilters = n.s.withKnownVersions(sc, r.DataVersionFilters, true)
 	}
 	// The versions of the answer count for this epoch only
-	// (ClientStructure.ts:349-355 at 2fc8945be).
-	in := n.s.epoch
-	n.mu.RUnlock()
+	// (ClientStructure.ts:349-355 at 2fc8945be), its values where no
+	// subscription report overtakes them.
+	s := n.s
+	in := s.beginRead()
+	n.mu.Unlock()
+	defer n.endRead(s, in)
 	ia, err := n.interaction()
 	if err != nil {
 		return nil, err
@@ -79,6 +82,13 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	n.noteICDActive()
 	n.applyIn(ctx, sc, rep, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	return rep, nil
+}
+
+// endRead ends a read begun with [structure.beginRead] on s.
+func (n *Node) endRead(s *structure, in *origin) {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	s.endRead(in)
 }
 
 // routeICD sends a one-shot interaction with an await-mode LIT ICD over the

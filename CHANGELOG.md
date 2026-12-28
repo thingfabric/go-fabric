@@ -31,6 +31,7 @@ pseudo-version of `main`.
 
 - `controller`: a `Pair` takes up an address the device gets while the attempt runs. A device whose first resolved address does not work, an IPv4 address of a device that listens on IPv6 only for example, was not commissioned although its other addresses arrived within the budget (#888). While no address has answered, the attempt waits for a further one until its budget (`PairOptions.PASETimeout`) ends.
 - `client/discovery`: `Service.AddressChanges` no longer loses an address or a removal it had not delivered when the addresses changed again. A pairing or a reconnect could miss an address of the device that way.
+- `controller/client`: the answer of a read no longer puts an old value back into a node's image when a subscription report brought a newer one while the read was under way. The image kept the old value until the attribute changed or was read again. `Node.Read` returns the answer as the device sent it, as before.
 
 ### Changed
 

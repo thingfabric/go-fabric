@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	9c513b6a4cfc	0
+CHANGELOG.md	13985ed96c7d	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3181,7 +3181,7 @@ controller/client/erase_lock_internal_test.go	bea606d5c16d	0
 controller/client/event_history.go	5ec680bb7669	0
 controller/client/event_history_internal_test.go	ef928aa1a6b3	0
 controller/client/export_fabric_filter_test.go	e0ba292132d7	0
-controller/client/export_test.go	bf7fe01b6794	0
+controller/client/export_test.go	3a9d87434ff4	0
 controller/client/fabric_label_reconciliation_parity_matterjs_test.go	d52a23bc2efd	0
 controller/client/fabriclist.go	bcb6edcc9d18	0
 controller/client/fabriclist_internal_test.go	f9db471e2094	0
@@ -3215,7 +3215,7 @@ controller/client/image_bounds_structure_internal_test.go	bebc7afb6126	0
 controller/client/image_cut_store_test.go	71333740f24f	0
 controller/client/image_total_internal_test.go	0cd3ef16f944	0
 controller/client/initial_read_retry_test.go	fb127fd738ee	0
-controller/client/interact.go	b330dfc518cf	0
+controller/client/interact.go	300e22d56b89	0
 controller/client/invoke_batch_test.go	6dbfc4035813	0
 controller/client/invoke_network_internal_test.go	043e6aec6e44	0
 controller/client/jobs.go	a52c44b68c15	0
@@ -3232,7 +3232,7 @@ controller/client/network.go	2e9352f0eb0f	0
 controller/client/network_event_cursor_test.go	d1a53343befc	0
 controller/client/network_test.go	86e9c2a28a21	0
 controller/client/never_sent_test.go	369596a406e2	0
-controller/client/node.go	4fd4d17fa990	0
+controller/client/node.go	e543573ad1b4	0
 controller/client/node_disable_race_test.go	7436c7e3691d	0
 controller/client/node_lifecycle_seeded_parity_matterjs_internal_test.go	a5af3a737eca	0
 controller/client/node_lifecycle_seeded_parity_matterjs_test.go	32ef7c5a985f	0
@@ -3279,6 +3279,9 @@ controller/client/registry_internal_test.go	f83dd5d9eef5	0
 controller/client/registry_live_test.go	4a688c68703b	0
 controller/client/registry_test.go	af12e424a174	0
 controller/client/remote_descriptor_parity_matterjs_internal_test.go	dfb6e98e9158	0
+controller/client/report_stamps.go	ed3ff9440c8c	0
+controller/client/report_stamps_internal_test.go	2754be6ab4c3	0
+controller/client/report_stamps_test.go	64823ff81ad0	0
 controller/client/same_subscribe_options_test.go	11259a0398a3	0
 controller/client/scope.go	5338f2512b00	0
 controller/client/scope_internal_test.go	608d937f8d14	0
@@ -3318,7 +3321,7 @@ controller/client/stop_context_test.go	ecfe14021ec9	0
 controller/client/stop_status_test.go	7f885d983cc1	0
 controller/client/store.go	3a93d58ea715	0
 controller/client/store_io_internal_test.go	463c2bc0f9d8	0
-controller/client/structure.go	10536e4323ab	0
+controller/client/structure.go	0646eb12d45f	0
 controller/client/structure_internal_test.go	febe1e1207cb	0
 controller/client/subscribe_options_clone_internal_test.go	54df54e4a3e7	0
 controller/client/surface.go	8cee1e77632d	0
@@ -4069,7 +4072,7 @@ docs/architecture.md	9d4fdad57c53	0
 docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
-docs/getting-started/controller.md	8d956e05d540	0
+docs/getting-started/controller.md	503a0c823378	0
 docs/getting-started/device.md	ce026a09fc21	0
 docs/guides/advanced-seams.md	55ac8caf6eaa	0
 docs/guides/ble-proxies.md	239630e5d93a	0
@@ -4102,7 +4105,7 @@ docs/reference/custom-clusters.md	1dd926c265b9	0
 docs/reference/device-types.md	b29e7e436156	0
 docs/reference/glossary.md	d3dac3d9ba34	0
 docs/reference/provenance.md	85f2f44a792e	0
-docs/reference/software-map.md	c404118a5977	0
+docs/reference/software-map.md	94c32389c2cb	0
 docs/reference/spec-levels.md	aba4738699fa	0
 docs/requirements.in	6217f02d828d	0
 docs/roadmap.md	0b564ba32ba5	0
@@ -5518,7 +5521,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	0d171cab6cae	0
+notes/parity/by_design.md	076c1af59d6a	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5532,7 +5535,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	12053590166a	0
+notes/parity/matter_behaviour_findings.md	3d245a8f27be	0
 notes/parity/matter_behaviour_findings_closed.md	1aa0d93d4499	0
 notes/parity/matterjs_tests.md	f6d04dd51b23	0
 notes/parity/matterjsserver_tests.md	60b585808d26	0
@@ -5546,7 +5549,7 @@ notes/reference/read-matterjs-delta-db021da0.md	2f47def85297	0
 notes/reference/read-matterjs-inventory-roadmap.md	ee679e2f4f5c	0
 notes/reference/read-matterjs-tests-862ad75f.md	8a05354133c5	0
 notes/reference/read-test-helpers-for-fabrictest.md	98f19df9c5e5	0
-notes/upstream/README.md	559222256c79	0
+notes/upstream/README.md	d42b07dd77f9	0
 notes/upstream/uc-01-commissionable-scanner-pending-service.md	0836f54adfde	0
 notes/upstream/uc-02-ota-requestor-idle-after-failed-download.md	e41ef24645b1	0
 notes/upstream/uc-03-group-key-multicast-policy-conformance.md	78bc6e15fb87	0
@@ -5558,6 +5561,7 @@ notes/upstream/uc-13-conformance-comparison-with-null.md	93409f63c820	0
 notes/upstream/uc-18-zone-update-leaves-trigger.md	f091fbbbfb16	0
 notes/upstream/uc-20-address-changes-interrupted-round.md	ec6d1763863e	0
 notes/upstream/uc-21-custom-clusters-const-enums.md	1fa70a9cc078	0
+notes/upstream/uc-22-read-answer-over-newer-report.md	b2cb9e8c7b17	0
 parity/custom.json	b5805267cbc9	0
 parity/devicetype_layer_test.go	15fdcdc836f0	0
 parity/levels/1.4.1.json	f5cb922a44d5	0

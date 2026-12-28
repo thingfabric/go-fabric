@@ -48,7 +48,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		if _, err := n.adoptFabricFilter(context.Background(), true); err != nil {
 			t.Fatal(err)
 		}
-		in := n.s.epoch
+		in := n.s.beginRead()
 		// The report is taken in under the old filter.
 		n.applyIn(context.Background(), wildcard, &onOffReport(77).r, false, in)
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
@@ -68,7 +68,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}
-		in := n.s.epoch
+		in := n.s.beginRead()
 		if _, err := n.adoptFabricFilter(context.Background(), true); err != nil {
 			t.Fatal(err)
 		}
@@ -90,7 +90,7 @@ func TestClientSubscribeEpochParity(t *testing.T) {
 			t.Fatal("a fresh node has a record")
 		}
 		unfiltered := newScope([]im.ConcreteAttributePath{{}}, true)
-		in := n.s.epoch
+		in := n.s.beginRead()
 		if _, err := n.adoptFabricFilter(context.Background(), false); err != nil {
 			t.Fatal(err)
 		}

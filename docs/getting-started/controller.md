@@ -772,7 +772,10 @@ doc comment names the fields a host sets.
 - **Read.** `Node.Read` applies the report to the image and returns it.
   Its paths are promoted fields (`req.Attributes = …`). Unless
   `IncludeKnownVersions` is set, the cached data versions go along
-  as filters, so the peer sends only clusters that changed.
+  as filters, so the peer sends only clusters that changed. When a
+  subscription reports an attribute while the read is under way, the image
+  keeps the reported value; the returned report has the answer as the device
+  sent it.
 - **Write.** `Node.Write` takes `client.WriteRequest`s, each a path and a
   value. The value is a generated struct or request, a `spec.List`, or a
   scalar `spec.Value` (`spec.Int16(2250)`, `spec.Uint8(20)`,

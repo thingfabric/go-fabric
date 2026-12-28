@@ -618,14 +618,16 @@ func (n *Node) adoptDefaultSubscription(s *Subscription, d *defaultSub) bool {
 // handing the result to the request's updated (here: the image).
 func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEvents bool) error {
 	sc := newScope(req.Attributes, req.NoFabricFilter)
-	n.mu.RLock()
+	n.mu.Lock()
 	r := ReadRequest{
 		Attributes: req.Attributes, Events: req.Events, NoFabricFilter: req.NoFabricFilter,
 		EventFilters:       []EventMinimumNumber{{EventMin: n.settings.nextEventMin()}},
 		DataVersionFilters: n.s.withKnownVersions(sc, nil, false),
 	}
-	in := n.s.epoch
-	n.mu.RUnlock()
+	s := n.s
+	in := s.beginRead()
+	n.mu.Unlock()
+	defer n.endRead(s, in)
 	ia, err := n.interaction()
 	if err != nil {
 		return err
