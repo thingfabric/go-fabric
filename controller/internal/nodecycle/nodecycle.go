@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+
+// Structure: parallel to packages/ws-controller/src/controller/NodeProcessor.ts (matterjs-server) — pin lifts are followed function by function.
+
+// Package nodecycle runs a piece of work on every registered node over and
+// over: node after node with a pause between two, so that a cycle does not
+// reach a mesh as a burst, and long-idle-time nodes beside it, because one
+// of them can hold an interaction for hours. The time service and the
+// refresh rules of a controller each run on a [Cycle].
+package nodecycle
+
+import (
+	"context"
+	"log/slog"
+	"slices"
+	"sync"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock"
+)
+
+// Spacing is the pause between two nodes of one cycle (NodeProcessor.ts:17
+// at 9df552b, INTER_NODE_DELAY).
+const Spacing = 2 * time.Second
+
+// Config configures a [Cycle] over nodes named by a K. Clock, Logger,
+// First, Interval, Eligible, Deferred and Process are required.
+type Config[K comparable] struct {
+	Clock  clock.Clock
+	Logger *slog.Logger
+	// First is the time from the first registration to the first cycle. It is
+	// asked again when a node registers after the last one left.
+	First func() time.Duration
+	// Interval is the time from the end of a cycle to the next.
+	Interval time.Duration
+	// NextDelay, when set, is asked as a cycle starts and replaces Interval
+	// for the one after it. One that is not positive leaves Interval.
+	NextDelay func() time.Duration
+	// Eligible is whether a node takes part now. It is asked before a node
+	// is waited for and again before it is processed.
+	Eligible func(K) bool
+	// Deferred is whether the node is a long-idle-time one.
+	Deferred func(K) bool
+	// Process does the work on one node. It handles its own errors and
+	// returns when ctx ends, which is when the cycle is closed.
+	Process func(ctx context.Context, k K)
+	// OnStart, when set, is called as a cycle starts, before it takes the
+	// list of nodes: one that registers later sees its effect.
+	OnStart func()
+}
+
+// Cycle is the running work. Its methods are safe for concurrent use; no
+// callback is called with its lock held.
+type Cycle[K comparable] struct {
+	cfg  Config[K]
+	life context.Context
+	end  context.CancelFunc
+	work sync.WaitGroup
+
+	mu    sync.Mutex
+	nodes []K // in the order they registered
+	// timer is the armed cycle's, nil while none is; armed names it, so
+	// that a timer that fired as it was stopped starts nothing.
+	timer clock.Timer
+	armed uint64
+	// next is the delay of the next cycle, 0 for First's.
+	next     time.Duration
+	arming   bool
+	running  bool
+	deferred bool // a batch of deferred nodes runs
+	closed   bool
+}
+
+// New returns a Cycle without nodes. It starts with the first one.
+func New[K comparable](cfg Config[K]) *Cycle[K] {
+	c := &Cycle[K]{cfg: cfg}
+	c.life, c.end = context.WithCancel(context.Background()) //nolint:gosec // G118: Close calls c.end
+	return c
+}
+
+// Register adds k and reports whether it is new. The first node arms the
+// first cycle.
+func (c *Cycle[K]) Register(k K) bool {
+	c.mu.Lock()
+	added := !c.closed && !slices.Contains(c.nodes, k)
+	if added {
+		c.nodes = append(c.nodes, k)
+	}
+	c.mu.Unlock()
+	c.arm()
+	return added
+}
+
+// Unregister removes k and reports whether it was there. The last one stops
+// the cycle: the next node to register starts over with First.
+func (c *Cycle[K]) Unregister(k K) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	i := slices.Index(c.nodes, k)
+	if i < 0 {
+		return false
+	}
+	c.nodes = slices.Delete(c.nodes, i, i+1)
+	if len(c.nodes) == 0 {
+		c.disarmLocked()
+		c.next = 0
+	}
+	return true
+}
+
+// Has reports whether k is registered.
+func (c *Cycle[K]) Has(k K) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return slices.Contains(c.nodes, k)
+}
+
+// Close ends the cycle and waits until no Process runs. Their context ends
+// first, a deferred node's too: the reference leaves those running
+// (NodeProcessor.ts:142-151 at 9df552b) because its waits cannot be ended.
+// It must not be called from a callback.
+func (c *Cycle[K]) Close() {
+	c.mu.Lock()
+	c.closed = true
+	c.disarmLocked()
+	c.mu.Unlock()
+	c.end()
+	c.work.Wait()
+}
+
+func (c *Cycle[K]) disarmLocked() {
+	c.armed++
+	if c.timer != nil {
+		c.timer.Stop()
+		c.timer = nil
+	}
+}
+
+// arm arms the next cycle when there are nodes and none is armed or runs.
+func (c *Cycle[K]) arm() {
+	c.mu.Lock()
+	if !c.idleLocked() || c.arming {
+		c.mu.Unlock()
+		return
+	}
+	c.arming = true
+	defer func() { c.arming = false; c.mu.Unlock() }()
+	for c.idleLocked() {
+		next := c.next
+		d := next
+		if d <= 0 {
+			c.mu.Unlock()
+			if d = c.cfg.First(); d <= 0 {
+				d = c.cfg.Interval
+			}
+			c.mu.Lock()
+		}
+		if c.next != next || !c.idleLocked() {
+			continue // the nodes changed meanwhile
+		}
+		c.armed++
+		id := c.armed
+		c.timer = c.cfg.Clock.AfterFunc(d, func() { c.start(id) })
+	}
+}
+
+func (c *Cycle[K]) idleLocked() bool {
+	return !c.closed && len(c.nodes) > 0 && c.timer == nil && !c.running
+}
+
+// start runs the cycle its timer armed as id.
+func (c *Cycle[K]) start(id uint64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.armed != id || c.timer == nil {
+		return
+	}
+	c.timer, c.running = nil, true
+	c.work.Go(c.run)
+}
+
+// run is one cycle. Mirrors matterjs-server
+// packages/ws-controller/src/controller/NodeProcessor.ts:177-232 at 9df552b
+// (#processAll).
+func (c *Cycle[K]) run() {
+	next := c.cfg.Interval
+	if c.cfg.NextDelay != nil {
+		if d := c.cfg.NextDelay(); d > 0 {
+			next = d
+		}
+	}
+	if c.cfg.OnStart != nil {
+		c.cfg.OnStart()
+	}
+	c.mu.Lock()
+	if len(c.nodes) > 0 {
+		c.next = next
+	}
+	nodes := slices.Clone(c.nodes)
+	c.mu.Unlock()
+
+	var held []K
+	processed := 0
+	for _, k := range nodes {
+		if c.life.Err() != nil {
+			break
+		}
+		if !c.takesPart(k) {
+			continue
+		}
+		if c.cfg.Deferred(k) {
+			held = append(held, k)
+			continue
+		}
+		// The node may have left or been served otherwise during the pause.
+		if processed > 0 && (!clock.Sleep(c.cfg.Clock, Spacing, c.life.Done()) || !c.takesPart(k)) {
+			continue
+		}
+		processed++
+		c.cfg.Process(c.life, k)
+	}
+	c.mu.Lock()
+	c.running = false
+	c.mu.Unlock()
+	// The next cycle does not wait for the deferred nodes.
+	c.arm()
+	c.startDeferred(held)
+	c.cfg.Logger.Debug("matter.controller.node_cycle.done", slog.Int("processed", processed), slog.Int("deferred", len(held)))
+}
+
+func (c *Cycle[K]) takesPart(k K) bool { return c.Has(k) && c.cfg.Eligible(k) }
+
+// startDeferred processes the held nodes at once and beside each other. While
+// an earlier batch runs it starts none: its nodes sleep, and a second
+// interaction each would wait behind the first. Mirrors matterjs-server
+// packages/ws-controller/src/controller/NodeProcessor.ts:241-274 at 9df552b
+// (#startLongIdleTimeBatch).
+func (c *Cycle[K]) startDeferred(held []K) {
+	held = slices.DeleteFunc(held, func(k K) bool { return !c.takesPart(k) })
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.closed || c.deferred || len(held) == 0 {
+		return
+	}
+	c.deferred = true
+	c.work.Go(func() {
+		var batch sync.WaitGroup
+		for _, k := range held {
+			batch.Go(func() { c.cfg.Process(c.life, k) })
+		}
+		batch.Wait()
+		c.mu.Lock()
+		c.deferred = false
+		c.mu.Unlock()
+	})
+}

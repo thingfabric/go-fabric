@@ -1,0 +1,384 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
+
+package timekeeper
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+	"sync"
+	"testing"
+	"testing/synctest"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/controller/timesync"
+)
+
+// pastStartup is past the first cycle's start of a controller with a node.
+const pastStartup = startupBase + startupPerNode + time.Second
+
+// nodes is the controller a Keeper serves. Node 11 is a long-idle-time one.
+type nodes struct {
+	*Keeper[int]
+
+	mu        sync.Mutex
+	connected map[int]bool
+	calls     []int
+	err       error
+	gate      chan struct{} // while set, a push waits for it or its end
+	pushing   int
+	change    func() (time.Duration, bool)
+	counted   int
+}
+
+func newNodes(connected ...int) *nodes {
+	n := &nodes{connected: map[int]bool{}, change: func() (time.Duration, bool) { return 0, false }}
+	for _, k := range connected {
+		n.connected[k] = true
+	}
+	n.Keeper = New(Config[int]{
+		Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler), Sync: n.sync,
+		Connected:  func(k int) bool { n.mu.Lock(); defer n.mu.Unlock(); return n.connected[k] },
+		Deferred:   func(k int) bool { return k > 10 },
+		Nodes:      func() int { n.mu.Lock(); defer n.mu.Unlock(); n.counted++; return 1 },
+		NextChange: func() (time.Duration, bool) { return n.change() },
+	})
+	return n
+}
+
+func (n *nodes) sync(ctx context.Context, k int) (timesync.Result, error) {
+	n.mu.Lock()
+	n.calls = append(n.calls, k)
+	gate, err := n.gate, n.err
+	n.pushing++
+	n.mu.Unlock()
+	if gate != nil {
+		select {
+		case <-gate:
+		case <-ctx.Done():
+			err = ctx.Err()
+		}
+	}
+	n.mu.Lock()
+	n.pushing--
+	n.mu.Unlock()
+	return timesync.Result{}, err
+}
+
+func (n *nodes) connect(k int) { n.mu.Lock(); defer n.mu.Unlock(); n.connected[k] = true }
+
+// completeStartup opens the window as the first cycle's start does.
+func (n *nodes) completeStartup() { n.Keeper.mu.Lock(); defer n.Keeper.mu.Unlock(); n.open = true }
+
+// after lets d pass and checks which nodes were pushed to until then.
+func (n *nodes) after(t *testing.T, d time.Duration, want ...int) {
+	t.Helper()
+	time.Sleep(d)
+	synctest.Wait()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if !slices.Equal(n.calls, want) {
+		t.Errorf("after %v: pushed to %v, want %v", d, n.calls, want)
+	}
+}
+
+// TestDelaysParityMatterjsServer are the startupDelay and resyncDelay cases
+// of matterjs-server's packages/ws-controller/test/TimeSyncManagerTest.ts at
+// 9df552b. A delay that is no number does not exist here.
+func TestDelaysParityMatterjsServer(t *testing.T) {
+	t.Parallel()
+	for nodes, want := range map[int]time.Duration{0: 3 * time.Minute, 12: 5 * time.Minute, 100: 3*time.Minute + 1000*time.Second} {
+		if got := startupDelay(nodes); got != want {
+			t.Errorf("is 3 minutes plus 10 seconds per commissioned node: %d nodes: %v, want %v", nodes, got, want)
+		}
+	}
+	for _, c := range []struct {
+		name  string
+		until time.Duration
+		ok    bool
+		want  time.Duration
+	}{
+		{"uses the full interval when no offset change is in view", 0, false, resyncInterval},
+		{"lands a minute past an offset change inside the interval", 5 * time.Hour, true, 5*time.Hour + time.Minute},
+		{"uses the full interval when the change falls beyond it", 30 * time.Hour, true, resyncInterval},
+		{"uses the full interval when the change falls at it", 24 * time.Hour, true, resyncInterval},
+		{"still clears the floor for a change moments away, via the margin", time.Second, true, time.Minute + time.Second},
+		{"still clears the floor for a change now", 0, true, time.Minute},
+		{"defers a change whose instant has already passed", -time.Hour, true, resyncInterval},
+		{"defers a change that has just passed", -2 * time.Minute, true, resyncInterval},
+	} {
+		if got := resyncDelay(c.until, c.ok); got != c.want {
+			t.Errorf("%s: %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+// TestKeeperParityMatterjsServer are the TimeSyncManager cases of
+// matterjs-server's packages/ws-controller/test/TimeSyncManagerTest.ts at
+// 9df552b, by name. The two that register a node without the cluster are the
+// controller's, which reads the cluster.
+func TestKeeperParityMatterjsServer(t *testing.T) {
+	t.Parallel()
+	run := func(name string, connected []int, f func(t *testing.T, n *nodes)) {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				n := newNodes(connected...)
+				defer n.Close()
+				f(t, n)
+			})
+		})
+	}
+	one := []int{1}
+	// started is a keeper past the window with node 1, connected only now, so
+	// that no push has been made for it.
+	started := func(name string, f func(t *testing.T, n *nodes)) {
+		run(name, nil, func(t *testing.T, n *nodes) {
+			n.Register(1)
+			n.completeStartup()
+			n.connect(1)
+			f(t, n)
+		})
+	}
+	reconnect := func(n *nodes) { n.Register(1) }
+
+	run("does not sync during the startup window even when connected", one, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.after(t, 0)
+	})
+	run("does not sync when node is not connected, even after startup", nil, func(t *testing.T, n *nodes) {
+		n.completeStartup()
+		n.Register(1)
+		n.after(t, 0)
+	})
+	run("syncs immediately once startupComplete is set and node is connected", one, func(t *testing.T, n *nodes) {
+		n.completeStartup()
+		n.Register(1)
+		n.after(t, 0, 1)
+	})
+	started("does not call syncTime for an unregistered peer", func(t *testing.T, n *nodes) {
+		n.connect(2)
+		n.TimeFailure(2)
+		n.after(t, 0)
+	})
+	started("deduplicates when a sync is already in flight", func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		reconnect(n)
+		reconnect(n)
+		n.TimeFailure(1)
+		n.after(t, 0, 1)
+		close(n.gate)
+		n.after(t, 0, 1)
+	})
+	started("clears the in-flight marker after completion so periodic resync is not blocked", func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		reconnect(n)
+		close(n.gate)
+		n.after(t, 2*time.Minute, 1)
+		n.after(t, 2*time.Minute, 1, 1)
+	})
+
+	run("does not re-push a peer the periodic cycle just handled", []int{1, 2}, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.Register(2)
+		n.after(t, pastStartup, 1)
+		n.Register(1)
+		n.after(t, 0, 1)
+	})
+	run("still answers a timeFailure from a peer the cycle just handled", []int{1, 2}, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.Register(2)
+		n.after(t, pastStartup, 1)
+		n.TimeFailure(1)
+		n.after(t, 0, 1, 1)
+	})
+	run("syncs a node that registers while the cycle is already running", []int{1, 2, 3}, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.Register(2)
+		n.Register(3)
+		n.after(t, pastStartup, 1)
+		n.connect(4)
+		n.Register(4)
+		n.after(t, 0, 1, 4)
+	})
+	run("hands the timer a delay just past an imminent change, and the interval otherwise", one, func(t *testing.T, n *nodes) {
+		n.change = func() (time.Duration, bool) { return 5 * time.Hour, true }
+		n.Register(1)
+		n.after(t, pastStartup, 1)
+		n.after(t, 5*time.Hour, 1)
+		n.after(t, time.Minute, 1, 1)
+	})
+	run("is read only while the startup delay can still change", one, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.Register(2)
+		n.Register(1)
+		if n.counted != 1 {
+			t.Errorf("the nodes were counted %d times", n.counted)
+		}
+	})
+	run("defers a trigger sync until the first periodic cycle", one, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.TimeFailure(1)
+		n.after(t, 0)
+		n.after(t, pastStartup, 1)
+	})
+
+	started("skips a second trigger sync within the 24h cooldown", func(t *testing.T, n *nodes) {
+		reconnect(n)
+		n.after(t, 0, 1)
+		reconnect(n)
+		n.after(t, 0, 1)
+	})
+	started("answers a timeFailure long before a reconnect would be allowed again", func(t *testing.T, n *nodes) {
+		reconnect(n)
+		n.after(t, time.Hour, 1, 1) // the cycle's among them
+		reconnect(n)
+		n.after(t, 0, 1, 1)
+		n.TimeFailure(1)
+		n.after(t, 0, 1, 1, 1)
+	})
+	started("does not let a failed reconnect attempt spend the timeFailure leash", func(t *testing.T, n *nodes) {
+		n.err = errors.New("no")
+		reconnect(n)
+		n.after(t, 0, 1)
+		n.err = nil
+		n.TimeFailure(1)
+		n.after(t, 0, 1, 1)
+	})
+	started("absorbs a burst of timeFailure events from one loss", func(t *testing.T, n *nodes) {
+		n.TimeFailure(1)
+		n.after(t, 0, 1)
+		for _, d := range []time.Duration{9 * time.Second, 20 * time.Second, 20 * time.Second} {
+			time.Sleep(d)
+			n.TimeFailure(1)
+			n.after(t, 0, 1)
+		}
+	})
+	started("answers a node that lost its clock minutes after its last timeFailure sync (#938)", func(t *testing.T, n *nodes) {
+		n.TimeFailure(1)
+		n.after(t, 15*time.Minute+31*time.Second, 1, 1)
+		n.TimeFailure(1)
+		n.after(t, 0, 1, 1, 1)
+	})
+	started("allows a trigger sync after the 24h cooldown elapses", func(t *testing.T, n *nodes) {
+		reconnect(n)
+		n.after(t, 24*time.Hour, 1, 1)
+		reconnect(n)
+		n.after(t, 0, 1, 1, 1)
+	})
+	// "does not cool down the periodic resync path" is the second push of the
+	// case above.
+
+	started("clears the trigger cooldown so a re-registered peer syncs again", func(t *testing.T, n *nodes) {
+		reconnect(n)
+		n.after(t, 0, 1)
+		n.Unregister(1)
+		n.Register(1)
+		n.after(t, 0, 1, 1)
+	})
+	started("makes syncNode a no-op for the removed peer", func(t *testing.T, n *nodes) {
+		n.Unregister(1)
+		n.TimeFailure(1)
+		n.after(t, 0)
+	})
+	run("consults the lookup when scheduling the cycle that follows a sync", one, func(t *testing.T, n *nodes) {
+		asked := 0
+		n.change = func() (time.Duration, bool) { asked++; return 0, false }
+		n.Register(1)
+		if asked != 0 {
+			t.Error("asked before the first cycle")
+		}
+		n.after(t, pastStartup, 1)
+		if asked != 1 {
+			t.Errorf("asked %d times", asked)
+		}
+	})
+
+	run("skips disconnected nodes during resync", one, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.Register(2)
+		n.after(t, pastStartup+time.Minute, 1)
+	})
+	started("skips peers that already have an in-flight sync", func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		reconnect(n)
+		n.after(t, pastStartup, 1)
+	})
+	run("skips a trigger sync while a periodic sync for the same peer is in flight", one, func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		n.Register(1)
+		n.after(t, pastStartup, 1)
+		n.TimeFailure(1)
+		n.after(t, 0, 1)
+	})
+	run("enables immediate syncs on reconnect after the startup cycle completes", nil, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.after(t, pastStartup)
+		n.connect(1)
+		n.Register(1)
+		n.after(t, 0, 1)
+	})
+	run("resyncs again after 24 hours", one, func(t *testing.T, n *nodes) {
+		n.Register(1)
+		n.after(t, pastStartup, 1)
+		n.after(t, 24*time.Hour, 1, 1)
+	})
+	// The stop cases: the reference waits for a push under way, but not for
+	// one to a long-idle-time node. Here Close ends each push and waits for all.
+	run("interrupts a periodic cycle mid-batch and skips remaining nodes", []int{1, 2}, func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		n.Register(1)
+		n.Register(2)
+		n.after(t, pastStartup, 1)
+		n.closes(t)
+		n.after(t, time.Hour, 1)
+	})
+	started("ends in-flight syncs before completing", func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		reconnect(n)
+		n.after(t, 0, 1)
+		n.closes(t)
+	})
+	run("ends an in-flight sync of a long idle time node, unregistered or not", []int{11, 12}, func(t *testing.T, n *nodes) {
+		n.gate = make(chan struct{})
+		n.completeStartup()
+		n.Register(11)
+		synctest.Wait()
+		n.Register(12)
+		n.after(t, 0, 11, 12)
+		n.Unregister(12)
+		n.closes(t)
+	})
+}
+
+// closes checks that Close returns at once and leaves no push running.
+func (n *nodes) closes(t *testing.T) {
+	t.Helper()
+	start := time.Now()
+	n.Close()
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	if d := time.Since(start); d != 0 || n.pushing != 0 {
+		t.Errorf("Close took %v and left %d pushes", d, n.pushing)
+	}
+}
+
+// TestKeeperSlotIsThePushs: a node that left and came back while its push
+// runs gets no second one beside it.
+func TestKeeperSlotIsThePushs(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		n := newNodes(1)
+		defer n.Close()
+		n.gate = make(chan struct{})
+		n.completeStartup()
+		n.Register(1)
+		n.after(t, 0, 1)
+		n.Unregister(1)
+		n.Register(1)
+		n.after(t, 0, 1)
+	})
+}
