@@ -126,6 +126,7 @@ var areaKeys = []string{
 	// Powered edge, whether an advertisement is registered and a service
 	// registered or served.
 	"adapter", "advertising", "serving",
+	"cause", "cooldown",
 	"status_name", "statuses", "step", "stored", "stored_fabrics", "subject",
 	"subsystem", "supported", "suppress_response",
 	"sw_version", "target", "targets", "tcp", "test", "timed", "timeout",

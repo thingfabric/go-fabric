@@ -26,7 +26,7 @@
 AGENTS.md	6b4301ef4791	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	de929e0e479a	0
+CHANGELOG.md	dc922a2156bf	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -812,9 +812,9 @@ client/exchange/checkin_test.go	a5905881cd35	0
 client/exchange/doc.go	0af03cc20371	0
 client/exchange/errors.go	5b2ef6ba60dc	0
 client/exchange/establishing_test.go	c0c45630bea7	0
-client/exchange/exchange.go	0df96d8c8f3f	0
+client/exchange/exchange.go	5bf1c8e9b67a	0
 client/exchange/exchange_table_test.go	ec5d30e26a7c	0
-client/exchange/exchange_test.go	e94ffd6cd175	0
+client/exchange/exchange_test.go	a80feb826a8f	0
 client/exchange/exchangemanager_parity_matterjs_test.go	82013f502911	0
 client/exchange/exchangemanager_u6_parity_matterjs_test.go	5babe27b2da1	0
 client/exchange/handler_test.go	57c0ee04579e	0
@@ -848,7 +848,7 @@ client/exchange/seal_refusal_test.go	63f2501ea865	0
 client/exchange/seam.go	844653c51973	0
 client/exchange/securechannel_test.go	95ee00bd4391	0
 client/exchange/securechannelmessenger_parity_matterjs_test.go	006d1cf29bf1	0
-client/exchange/session.go	1cce4f1f9d4e	0
+client/exchange/session.go	3e6572f23215	0
 client/exchange/session_establishing_parity_matterjs_test.go	44a29c4f7098	0
 client/exchange/session_table_test.go	f283db8b44cc	0
 client/exchange/sessionmanager_parity_matterjs_test.go	839947db0fbe	0
@@ -1010,7 +1010,7 @@ client/peer/initial_contact_schedule_parity_matterjs_test.go	e5ace94ceda7	0
 client/peer/initial_contact_test.go	ed6f113052e0	0
 client/peer/interfaces_test.go	4dd24e9af971	0
 client/peer/issue507_test.go	9338ea9dc7e6	0
-client/peer/monitor.go	86bf3c02d50a	0
+client/peer/monitor.go	cd4005f761a6	0
 client/peer/monitor_test.go	deeb846ee230	0
 client/peer/monitor_unicast_test.go	4dcf91017d67	0
 client/peer/network.go	62fcd615fbfb	0
@@ -1020,7 +1020,7 @@ client/peer/node_test.go	a6cbaa935a8a	0
 client/peer/observer.go	5b48dd5ebeb9	0
 client/peer/observer_test.go	078d632184ab	0
 client/peer/parity_matterjs_test.go	01bba7630db4	0
-client/peer/peer.go	4bf98e16c26a	0
+client/peer/peer.go	fa0fa6182d5c	0
 client/peer/peer_address_monitor_parity_matterjs_test.go	cbefb209dc2b	0
 client/peer/peer_connect_timeout_parity_matterjs_test.go	5022445073a6	0
 client/peer/peer_connection_error_handler_parity_matterjs_test.go	690ffaecb8fb	0
@@ -1056,6 +1056,7 @@ client/peer/timing_negative_test.go	cfc4ccaee109	0
 client/peer/transport.go	9c615429051d	0
 client/peer/transport_parity_matterjs_test.go	19838688935a	0
 client/peer/transport_test.go	81e7862af91a	0
+client/peer/unacknowledged_test.go	eb64a55953eb	0
 client/peer/unicast_destination_test.go	0dde44e0646c	0
 client/peer/withdrawn_release_test.go	92aa06d9a0fd	0
 client/peer/zone_identity_test.go	60eded145470	0
@@ -3958,7 +3959,7 @@ diagreport/classify_commissionee_test.go	2677ae7c32e4	0
 diagreport/classify_composition.go	401febd3c77b	0
 diagreport/classify_ota.go	66b2d14c073c	0
 diagreport/classify_ota_test.go	021a8ff8b9b9	0
-diagreport/classify_reachability.go	b7c49d49fd13	0
+diagreport/classify_reachability.go	3643a4c8d1a5	0
 diagreport/classify_reachability_test.go	7210d7667ba1	0
 diagreport/classify_record_test.go	15a603aafe38	0
 diagreport/classify_startup.go	0816c71a5ff2	0
@@ -3978,7 +3979,7 @@ diagreport/doc.go	54328f8a6e7e	0
 diagreport/error.go	1e3ac0d57504	0
 diagreport/fit.go	b6194f2cbf36	0
 diagreport/ota.go	501097dc858c	0
-diagreport/reachability.go	903080959ed5	0
+diagreport/reachability.go	2ef040d5a1b7	0
 diagreport/redact.go	75989990267b	0
 diagreport/redact_ota.go	4b1feaa6e246	0
 diagreport/redact_record.go	f373d93a5e87	0
@@ -4039,7 +4040,7 @@ docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
 docs/adr/README.md	afccee27e88a	0
 docs/architecture.md	58d060eb775f	0
-docs/certifiability.md	a59abe617651	0
+docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
 docs/concept-v13-roadmap-extension.md	7228bee8e511	0
 docs/getting-started/controller.md	6d69eea26c2b	0
@@ -4058,7 +4059,7 @@ docs/guides/limits.md	82eb3f81edfd	0
 docs/guides/linking.md	c303a695621c	0
 docs/guides/migrating-to-the-facade.md	f47a0f973463	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
-docs/guides/observability.md	f3f7dc729da0	0
+docs/guides/observability.md	ec1c0068eea7	0
 docs/guides/operations.md	2fa12596bfd9	0
 docs/guides/persistence.md	2917e5cbf171	0
 docs/guides/ports.md	de927eaafb3b	0
@@ -4788,9 +4789,9 @@ internal/chiptool/container/Dockerfile	cf3e91ccc689	0
 internal/chiptool/container/run.sh	1ba705b905f9	0
 internal/chiptool/controller_test.go	b175aaa9e5a3	0
 internal/chiptool/datamodel_test.go	9ba6bff0b197	0
-internal/chiptool/doc.go	00666c675e58	0
+internal/chiptool/doc.go	f6bbd959eac0	0
 internal/chiptool/fabricsync_test.go	64f01872b508	0
-internal/chiptool/families_table_test.go	9b4f3ddd8bb5	0
+internal/chiptool/families_table_test.go	9d30f08b7317	0
 internal/chiptool/familyrun_test.go	3953fe4cc8e8	0
 internal/chiptool/fixture_test.go	06183efc8f37	0
 internal/chiptool/gocert_app_test.go	02080a35be90	0
@@ -4801,7 +4802,7 @@ internal/chiptool/gocert_br_test.go	78a5b304ba6d	0
 internal/chiptool/gocert_camera_test.go	18dbb2038ca2	0
 internal/chiptool/gocert_cnet_test.go	985dbee4e7e7	0
 internal/chiptool/gocert_commissioning_test.go	2cf879138242	0
-internal/chiptool/gocert_controller_test.go	e09210f5547c	0
+internal/chiptool/gocert_controller_test.go	98f8db8906c9	0
 internal/chiptool/gocert_da_test.go	328329332cf9	0
 internal/chiptool/gocert_dd_test.go	47c1a7783df8	0
 internal/chiptool/gocert_dddut_test.go	04c4a1dd8e57	0
@@ -4843,7 +4844,7 @@ internal/chiptool/suite_test.go	6a6b567c47a9	0
 internal/chiptool/surface_families_test.go	2dc93613a7f4	0
 internal/chiptool/testdata/blecases_driver.py	30308bd6f15e	0
 internal/chiptool/testdata/blewifi_driver.py	dd91049cab9e	0
-internal/chiptool/testdata/chip-cases.golden.json	8d1dd20e69dc	0
+internal/chiptool/testdata/chip-cases.golden.json	a66df06ec509	0
 internal/chiptool/testdata/chip-prefixes.json	241e4a5c630a	0
 internal/chiptool/testdata/gen_pics.py	f29436476a86	0
 internal/chiptool/testdata/matterjs-cert-cases.json	683a79ad76b8	0
@@ -5491,7 +5492,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	179c75729217	0
+notes/parity/by_design.md	3aca540f4f70	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0
@@ -5505,7 +5506,7 @@ notes/parity/matter/generate-im-wire-fixtures.ts	afd9020c0b95	0
 notes/parity/matter/generate-modeselect-fixtures.ts	609badb0c35b	0
 notes/parity/matter/generate-session-params-fixtures.ts	485fd29b9718	0
 notes/parity/matter/generate-tlv-wire-fixtures.ts	5b57dc4f7eae	0
-notes/parity/matter_behaviour_findings.md	45d085c7a3a3	0
+notes/parity/matter_behaviour_findings.md	d156ece76496	0
 notes/parity/matter_behaviour_findings_closed.md	caf3997a3c47	0
 notes/parity/matterjs_tests.md	3699acdb0ea2	0
 notes/parity/matterjsserver_tests.md	931c6f091b33	0
@@ -5791,7 +5792,7 @@ script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0
 script/headercheck/sources.go	df73e3f040d7	0
-script/headercheck/specread.tsv	83d8153df504	0
+script/headercheck/specread.tsv	bca2ad74320b	0
 script/headercheck/specsense.go	9a92a199c3be	0
 script/headercheck/specsense_test.go	2fcb08818ee1	0
 script/headercheck/spectext.go	0b65f333d145	0
@@ -5876,7 +5877,7 @@ script/schemaconst/schemaconst.go	4fd075d47f29	0
 script/schemaconst/schemaconst_test.go	5af19da48a17	0
 script/slogcheck/slogcheck_test.go	f7ee1cfd8689	0
 script/slogcheck/testdata/fixture/fixture.go	cdcc735a77a6	0
-script/slogkeys/slogkeys_test.go	18ba1ac6fda3	0
+script/slogkeys/slogkeys_test.go	7edde00b6b6c	0
 script/sqlitedsn/sqlitedsn_test.go	4db52833f397	0
 script/statuscheck/race_off_test.go	cd9a7c37d73d	0
 script/statuscheck/race_on_test.go	cd9a7c37d73d	0

@@ -405,7 +405,8 @@ func addressOfPeer(c *gocontroller.Controller) string {
 	return ""
 }
 
-// caseSC44 is chip's TC-SC-4.4 (Test_TC_SC_4_4.yaml:16-121): the DUT finds
+// caseSC44 is chip's TC-SC-4.4 ("DUT reads Vendor Id attribute from TH",
+// Test_TC_SC_4_4.yaml:16-121): the DUT finds
 // a TH again whose IP address changed. Step 1 has the TH commission the DUT
 // there; here the DUT commissions the TH, which puts both on one fabric too.
 func caseSC44() goCertCase {
@@ -424,7 +425,7 @@ func caseSC44() goCertCase {
 		if err != nil {
 			return err
 		}
-		const testVendor = 0xFFF1 // the app's (Test_TC_SC_4_4.yaml:66)
+		const testVendor = 0xFFF1 // the app's (`Data = 65521`, Test_TC_SC_4_4.yaml:66)
 		if v.El.Uint != testVendor {
 			return fmt.Errorf("VendorID=%#x, want %#x", v.El.Uint, testVendor)
 		}
@@ -433,7 +434,7 @@ func caseSC44() goCertCase {
 	}
 	return goCertCase{
 		tc: "TC-SC-4.4", origin: chipYAML("Test_TC_SC_4_4.yaml"), role: roleDUT, noDaemon: true, image: true,
-		// Test_TC_SC_4_4.yaml:18-19, :43: the Go controller is a controller that reads
+		// `MCORE.ROLE.CONTROLLER`, Test_TC_SC_4_4.yaml:18-19, and `BINFO.C.A0002`, :43: the Go controller is a controller that reads
 		// any attribute of a node.
 		pics: []string{"MCORE.ROLE.CONTROLLER"}, declare: map[string]string{"MCORE.ROLE.CONTROLLER": "1", "BINFO.C.A0002": "1"},
 		failureLog: func(*goTH) string { return "the TH's last log lines:\n" + lastLines(app.log(), 60) },

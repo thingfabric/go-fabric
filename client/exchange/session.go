@@ -3,6 +3,8 @@
 
 // Structure: parallel to packages/protocol/src/session/NodeSession.ts (matter.js) — pin lifts are followed function by function.
 
+// Structure: parallel to packages/protocol/src/session/Session.ts (matter.js) — pin lifts are followed function by function.
+
 package exchange
 
 import (

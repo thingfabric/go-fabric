@@ -3310,6 +3310,7 @@ internal/chiptool/gocert_commissioning_test.go	c066bf20037a82ca
 internal/chiptool/gocert_commissioning_test.go	c06d1942ed60bd75
 internal/chiptool/gocert_commissioning_test.go	f1f7a9e80dc7bec7
 internal/chiptool/gocert_commissioning_test.go	f4aac1f205ef3341
+internal/chiptool/gocert_controller_test.go	2a1fc38ad2c7b81a
 internal/chiptool/gocert_controller_test.go	ea7929790290c1b3
 internal/chiptool/gocert_dd_test.go	7f5ccd8b2257128c
 internal/chiptool/gocert_dddut_test.go	0d0fed7fa76bfef1
@@ -3883,7 +3884,6 @@ notes/parity/matter/generate-im-wire-fixtures.ts	d238b219e5ce0433
 notes/parity/matter_behaviour_findings.md	0338f55029b72dfd
 notes/parity/matter_behaviour_findings.md	09be3a63a3629293
 notes/parity/matter_behaviour_findings.md	3e085f876dee9ccc
-notes/parity/matter_behaviour_findings.md	496f58abcce69d9e
 notes/parity/matter_behaviour_findings.md	87d14410305c1733
 notes/parity/matter_behaviour_findings.md	aa70e9656757c668
 notes/parity/matter_behaviour_findings.md	e5144951b510793d
