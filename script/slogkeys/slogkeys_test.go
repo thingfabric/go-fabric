@@ -81,7 +81,7 @@ var areaKeys = []string{
 	"advertised_ms", "after", "age", "akid", "also_named_by", "att_mtu", "attempt",
 	"attested_product_id", "attested_vendor_id",
 	"attribute_reports", "attribute_set", "attribute_statuses", "attributes",
-	"authorities", "auxiliary_acl", "backoff", "boot_reason",
+	"authorities", "auxiliary_acl", "backoff", "boot_reason", "border_router",
 	"bridged_endpoints", "budget", "by", "bytes", "candidate",
 	"case_admin_subject", "category", "ceiling", "changed", "channel",
 	"check", "chunk", "chunks", "cleared", "client_node_id",
@@ -141,7 +141,7 @@ var areaKeys = []string{
 	"span_id", "links",
 	// controller/commissioner: the reconnect probe's report of the device's
 	// network state.
-	"connect_error", "connected", "network_name", "networking_status", "partition_id",
+	"connect_error", "connected", "network", "network_name", "networking_status", "partition_id",
 	"valid_mapping", "value", "value_type", "vendor_id", "version",
 	"violation", "what", "with_paths",
 	// cluster/core: the id of a message of the Messages cluster.

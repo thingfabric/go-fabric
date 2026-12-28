@@ -5,6 +5,7 @@ package otbr
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/hex"
 	"encoding/json"
 	"math"
@@ -131,6 +132,18 @@ func (i *integer[T]) UnmarshalJSON(raw []byte) error {
 func (i integer[T]) check(where, key string) error {
 	return i.missing(where, key, "an integer in its range")
 }
+
+// sign is the sign of a JSON number, -1, 0 or 1: a parent priority
+// (parentPriorityFromInt, translation.ts:74-78).
+type sign struct{ scalar[int8] }
+
+func (s *sign) UnmarshalJSON(raw []byte) error {
+	f, ok := asNumber(raw)
+	s.value, s.ok = int8(cmp.Compare(f, 0)), ok //nolint:gosec // G115: -1, 0 or 1
+	return nil
+}
+
+func (s sign) check(where, key string) error { return s.missing(where, key, "a number") }
 
 // counter is a 64-bit counter ([asUint64]).
 type counter struct{ scalar[uint64] }

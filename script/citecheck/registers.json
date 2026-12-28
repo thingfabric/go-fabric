@@ -10,7 +10,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 143,
+    "line": 144,
     "citation": "NetworkClient.ts:35",
     "at": "9df552b",
     "error": "file not found"
@@ -18,7 +18,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 144,
+    "line": 145,
     "citation": "ClientEventEmitter.ts:45-74",
     "at": "9df552b",
     "error": "file not found"
@@ -26,7 +26,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 145,
+    "line": 146,
     "citation": "LogDestination.ts:77-91",
     "at": "9df552b",
     "error": "file not found"
@@ -34,7 +34,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 151,
+    "line": 152,
     "citation": "PeerSet.ts:218",
     "at": "9df552b",
     "error": "file not found"
@@ -42,22 +42,16 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 151,
+    "line": 152,
     "citation": "SessionManager.ts:376",
     "at": "9df552b",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1356,
+    "line": 1357,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
-  },
-  {
-    "file": "notes/parity/by_design.md",
-    "line": 1387,
-    "citation": "element.ts:568-573",
-    "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
@@ -67,19 +61,25 @@
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1563,
+    "line": 1389,
+    "citation": "element.ts:568-573",
+    "error": "line beyond end of file"
+  },
+  {
+    "file": "notes/parity/by_design.md",
+    "line": 1564,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3129,
+    "line": 3133,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 5100,
+    "line": 5104,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"

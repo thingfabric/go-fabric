@@ -526,3 +526,26 @@ func TestRevertTouchesOnlyAnUncommittedActivation(t *testing.T) {
 		}
 	}
 }
+
+// TestCollectionBodies: the flavour is told by the status, whatever the size of
+// the answer; what a collection reads may be larger than other answers, up to
+// a bound of its own.
+func TestCollectionBodies(t *testing.T) {
+	t.Parallel()
+	of := func(size int) string { return "[" + strings.Repeat(" ", size-2) + "]" }
+	c := newStub().on("GET", "/api/diagnostics", 200, of(maxCollectionBody+1)).client(t)
+	if api, err := c.DetectDiagnosticsAPI(t.Context()); err != nil || api != DiagnosticsAPICollection {
+		t.Errorf("flavour %q, %v", api, err)
+	}
+	reads := map[string]func(*Client) error{
+		"/diagnostics":     func(c *Client) error { _, err := c.Diagnostics(t.Context()); return err },
+		"/api/diagnostics": func(c *Client) error { _, err := c.DiagnosticsCollection(t.Context()); return err },
+		"/api/devices":     func(c *Client) error { _, err := c.Devices(t.Context()); return err },
+	}
+	for path, read := range reads {
+		if err := read(newStub().on("GET", path, 200, of(maxResponseBody+1)).client(t)); err != nil {
+			t.Errorf("%s past the other bound: %v", path, err)
+		}
+		expectCode(t, read(newStub().on("GET", path, 200, of(maxCollectionBody+1)).client(t)), CodeUnreachable)
+	}
+}

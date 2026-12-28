@@ -367,9 +367,19 @@ border routers on the LAN (`Controller.BorderRouters`, package
 `thread/brdiscovery`, after matter.js's `BorderRouterRegistry`): its DNS-SD
 cache admits `_meshcop._udp.local` and `_trel._udp.local`, and the registry
 keys each border router by its extended address (TXT `xa`, or a TREL
-instance's name) with its extended PAN id, network, vendor and model names,
-host name and when it was last seen; an entry no instance carries any more
-is pruned 24 h later. `topology.New` builds with it — a neighbour the
+instance's name). An entry (`brdiscovery.Entry`) has the extended PAN id,
+the network, vendor, model and host names, the host's addresses and the
+MeshCoP and TREL ports, the versions, the border-agent id, the state bitmap,
+the active timestamp and the partition id, the kinds of instance that carry
+it (`Sources`) and when it was last seen. Its addresses are `netip.Addr`s, a
+link-local one zoned to the interface it was announced on; a changed address
+or port is an `EventUpdated`, and when the records expire the entry keeps the
+last ones. An entry no instance carries any more
+is pruned 24 h later. The registry sends nothing to a border router;
+`brdiscovery.Rank` orders the entries a request could be sent to, and
+`Controller.ThreadDiagnostics` asks them for the diagnostics of their networks
+when the host gives it a transport
+([Thread Border Router](thread-border-router.md#diagnostics-of-the-networks-around)). `topology.New` builds with it — a neighbour the
 registry knows is a `border_router` node with those fields, a Thread node
 without a network name of its own takes the registry's for its extended
 PAN id — and rebuilds on its events. `controller.Config.BorderRouters`

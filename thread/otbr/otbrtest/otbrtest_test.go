@@ -137,3 +137,55 @@ func TestServer(t *testing.T) {
 		t.Errorf("a truncated dataset's ext PAN ID: %s", body)
 	}
 }
+
+// The collection flavour: a discovery needs its four attributes, a task the
+// client never sends is refused, an action ends after its polls, and a
+// query's record joins the results until they are dropped.
+func TestServerActions(t *testing.T) {
+	t.Parallel()
+	srv := otbrtest.New(otbrtest.Options{Diagnostics: "collection", ActionPolls: 1})
+	defer srv.Close()
+	post := func(body string) (int, string) { return do(t, srv, "POST", "/api/actions", body) }
+	for body, want := range map[string]int{
+		`nonsense`:    http.StatusBadRequest,
+		`{"data":[]}`: http.StatusBadRequest,
+		`{"data":[{"type":"resetNetworkDiagCounterTask"}]}`:                          http.StatusBadRequest,
+		`{"data":[{"type":"updateDeviceCollectionTask","attributes":{"maxAge":1}}]}`: http.StatusUnprocessableEntity,
+	} {
+		if status, _ := post(body); status != want {
+			t.Errorf("%s: %d, want %d", body, status, want)
+		}
+	}
+	if status, body := post(`{"data":[{"type":"getNetworkDiagnosticTask","attributes":{"destination":"0011223344556601"}}]}`); status != http.StatusOK || !strings.Contains(body, "act-0") {
+		t.Fatalf("start: %d %s", status, body)
+	}
+	for _, want := range []string{"active", "completed", "completed"} {
+		if _, body := do(t, srv, "GET", "/api/actions/act-0", ""); !strings.Contains(body, want) {
+			t.Errorf("action %s, want %s", body, want)
+		}
+	}
+	if status, _ := do(t, srv, "GET", "/api/actions/act-9", ""); status != http.StatusNotFound {
+		t.Errorf("an unknown action: %d", status)
+	}
+	results := func() int {
+		_, body := do(t, srv, "GET", "/api/diagnostics", "")
+		var list []any
+		if err := json.Unmarshal([]byte(body), &list); err != nil {
+			t.Fatal(err)
+		}
+		return len(list)
+	}
+	if n := results(); n != 1 {
+		t.Errorf("%d results", n)
+	}
+	do(t, srv, "DELETE", "/api/diagnostics", "")
+	if n := results(); n != 0 {
+		t.Errorf("%d results after they were dropped", n)
+	}
+	if _, body := do(t, srv, "GET", "/api/devices", ""); strings.Count(body, "extAddress") != 5 {
+		t.Errorf("devices %s", body)
+	}
+	if status, _ := do(t, srv, "PUT", "/api/devices", ""); status != http.StatusNotFound {
+		t.Errorf("another route: %d", status)
+	}
+}

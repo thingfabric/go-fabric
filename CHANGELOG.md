@@ -14,6 +14,14 @@ pseudo-version of `main`.
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
 
+- `thread/brdiscovery`: `Entry` has every field of matter.js's border router entry: `Addresses`, `MeshCoPPort`, `TRELPort`, `ThreadVersion`, `SoftwareVersion`, `RecordVersion`, `DomainName`, `BorderAgentID`, `StateBitmap`, `ActiveTimestamp`, `PartitionID` and `Sources`. A changed address or port of a border router raises an `EventUpdated`. `Entry.State` decodes the state bitmap, `Entry.Dialable` and `Rank` choose among entries (#894).
+- `controller`: `Controller.ThreadDiagnostics` collects the diagnostics of the Thread networks whose border routers are around, over the REST API of an OpenThread Border Router (#895). It is off until the host gives a transport: `Config.ThreadDiagnostics.Transports` with `otbr.DiagnosticsTransport`. Until then no border router gets a request. The parts:
+  - `thread/netdiag`: the new package with the service (`Fetch`, `RefreshAll`, `Cached`, `OnBatch`), its `Batch` and the `Transport` and `Source` a host can implement itself.
+  - `thread/otbr`: `DiagnosticsTransport` probes the announced border routers and connects only to addresses of the host's own networks (`OnLink`) unless `DiagnosticsConfig.AllowAddress` says otherwise. `Client.CollectDiagnostics` collects from one border router, of older and newer builds.
+  - `thread`: `DiagnosticResponse` has every field of matter.js's record, and `DecodeNetworkData` reads the Thread network data. `otbr.Client.Diagnostics` fills the new fields too.
+  - `thread/otbr/otbrtest`: `Options.Diagnostics` `"collection"` runs the diagnostic actions; `Options.Devices` and `Options.ActionPolls` set their course.
+- `client/discovery`: `Names.Host` reads the cached addresses of a host name and `Names.WatchHost` reports their changes (#894).
+
 ### Fixed
 
 - `controller`: a `Pair` takes up an address the device gets while the attempt runs. A device whose first resolved address does not work, an IPv4 address of a device that listens on IPv6 only for example, was not commissioned although its other addresses arrived within the budget (#888). While no address has answered, the attempt waits for a further one until its budget (`PairOptions.PASETimeout`) ends.
@@ -21,6 +29,8 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `thread/brdiscovery`: `Entry` holds slices, so two entries, or two `Event`s, no longer compare with `==`; compare the fields you mean, or use `reflect.DeepEqual`. A literal without field names no longer compiles (#894).
+- `thread/otbr`: `Config.Host` takes an IPv6 address with its zone as it is written elsewhere, `fe80::1%eth0`. Before, only the escaped form of a URL (`%25eth0`) worked, which no longer does (#895).
 - The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
 

@@ -48,8 +48,8 @@ const testparityPlannedRatchet = 2
 // upstream cases, or a re-check that finds a case not covered after all,
 // raises the missing count and says why.
 const (
-	testparityPortedRatchet  = 195
-	testparityMissingRatchet = 759
+	testparityPortedRatchet  = 202
+	testparityMissingRatchet = 745
 )
 
 // testparityLeftRatchet is the number of left it cases summed over the
@@ -58,15 +58,15 @@ const (
 // others: a case moved from missing to left, or a left case ported after
 // all, moves it in the same commit, so a missing list cannot shrink into
 // left unseen.
-const testparityLeftRatchet = 875
+const testparityLeftRatchet = 878
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules).
 const (
 	serverPlannedRatchet = 0
-	serverPortedRatchet  = 26
+	serverPortedRatchet  = 27
 	serverMissingRatchet = 1
-	serverLeftRatchet    = 140
+	serverLeftRatchet    = 153
 )
 
 // moduleRoot is where the committed artefacts live, seen from this package.

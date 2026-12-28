@@ -23,6 +23,7 @@
     "packages/ws-controller/test/SnapshotPolicyTest.ts",
     "packages/ws-controller/test/StartingSessionSignallingTest.ts",
     "packages/ws-controller/test/StreamPolicyTest.ts",
+    "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
     "packages/ws-controller/test/VideoWindowSearchTest.ts",
     "packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
     "packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",
@@ -226,6 +227,14 @@
       "sha": "faa42d0c973258101436538c54bd0584a59cc538",
       "describes": [
         "streamPolicy"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+      "lines": 1679,
+      "sha": "bb8379319933ebeeb6a0b536f156ba0f769e6338",
+      "describes": [
+        "ThreadDiagnosticsService"
       ]
     },
     {

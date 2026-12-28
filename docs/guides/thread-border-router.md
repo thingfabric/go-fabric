@@ -28,6 +28,7 @@ follow connectedhomeip. ThreadBorderRouterManagement is an entry of the
 | --- | --- | --- |
 | [`thread`](https://github.com/thingfabric/go-fabric/tree/main/thread) | foundation | the operational dataset codec after matter.js (`DecodeDataset`), chip's dataset view (`DatasetView`), the diagnostics records |
 | [`thread/otbr`](https://github.com/thingfabric/go-fabric/tree/main/thread/otbr) | support | the REST client after matter.js `OtbrRestClient.ts`, and `otbr.BorderRouter`, which adapts it to the servers' port |
+| [`thread/netdiag`](https://github.com/thingfabric/go-fabric/tree/main/thread/netdiag) | model-and-protocol | the diagnostics of the networks around, over the transport `otbr.DiagnosticsTransport` |
 | [`thread/otbr/otbrtest`](https://github.com/thingfabric/go-fabric/tree/main/thread/otbr/otbrtest) | support | an in-process fake border router for tests |
 | [`cluster/threadbr`](https://github.com/thingfabric/go-fabric/tree/main/cluster/threadbr) | servers | the management and diagnostics servers and the `BorderRouter` port |
 
@@ -138,11 +139,73 @@ flag the daemon's composition does not change. The certification harness
 runs the TBRM, DGTHREAD and THNETDIR families against it on a virtual OTBR
 agent (`.github/workflows/otbr-virtual.yml`, the `thread-families` job).
 
+## Diagnostics of the networks around
+
+A controller can collect the diagnostics of the Thread networks it finds border
+routers of: per node its role, routes, neighbours' link quality, children,
+counters, addresses and vendor. This has nothing to do with the endpoint above.
+The border routers are those DNS-SD announces, and they are asked over the same
+REST API. It is off until the host hands over a transport:
+
+```go
+ctrl, err := controller.New(ctx, controller.Config{
+	// …
+	ThreadDiagnostics: controller.ThreadDiagnosticsConfig{
+		Transports: []controller.ThreadDiagnosticsTransport{
+			otbr.DiagnosticsTransport(otbr.DiagnosticsConfig{}), // Port: 8081
+		},
+	},
+})
+d := ctrl.ThreadDiagnostics()
+d.OnBatch(func(b netdiag.Batch) { /* push it */ })
+b, ok, err := d.Fetch(ctx, "1122334455667788", false) // the extended PAN id
+```
+
+`Fetch` returns a complete batch younger than an hour, or collects a new one. A
+collection can take minutes, since the border router queries each device over the
+mesh. 5 s after a border router was chosen the caller gets what there is, with
+`Batch.Partial` as `ReasonInProgress` or `ReasonNoResponsesYet`, and the rest
+goes to `OnBatch`. Callers of the same network share one collection. With `force`
+the running one is waited for and a new one follows. `RefreshAll` collects every
+network, `Cached` lists what is there. A batch that a failure ended says why; it
+has the nodes that arrived before, if any, and the next `Fetch` collects anew:
+
+| `Partial` | Meaning |
+| --- | --- |
+| `ReasonBorderRouterUnreachable` | no border router of the network has a known address |
+| `ReasonNoSource` | none of its border routers serves the REST API |
+| `ReasonUnreachable`, `ReasonProtocol`, `ReasonTimeout` | the border router stopped answering, answered nonsense, or it took too long |
+
+A border router is probed with `GET` requests when it appears. A later `Fetch`
+probes it again when its addresses changed, when its last collection failed, or
+when the fetch is forced. Four are probed at a time; a crowd of others waits, and
+those a `Fetch` needs go first. Only one that answers like an OpenThread Border Router is asked
+for more. Older builds serve a snapshot. On newer ones a collection drops the
+results of the last one, has the border router look for the devices and has it
+query each. These three requests are the only ones that change anything there,
+and none changes the Thread network. No dataset is read or sent.
+
+DNS-SD is not authenticated: any host on the link can announce a border router
+with an address of its choice. The transport therefore connects only to addresses
+of the host's own networks (`otbr.OnLink`), uses no proxy and follows no
+redirect. The machine's own addresses on those networks are allowed, so that a
+border router on the same machine can be asked; the loopback address is not.
+`DiagnosticsConfig.AllowAddress` replaces the rule. What remains: any host on
+the link can have the controller send these requests to a service of the machine
+that listens on the REST port. And a host on the same network that answers like a border router
+on the REST port can feed false diagnostics. Treat them as information, not as a
+basis for a decision about security.
+
+A border router without this API yields no diagnostics: a MeshCoP transport is
+out of scope ([ADR 0027](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0027-thread-border-router-over-otbr-rest.md)).
+A transport of the host's own is a `netdiag.Transport`.
+
 ## Testing
 
 `otbrtest.New` starts a fake border router in process. It serves matter.js's
 recorded OTBR responses in either key casing, and it behaves as an agent does
 on a write: an interface that attaches after an enable, and a 409 for a
-dataset replaced or deleted while the interface is up. The servers' wire test
+dataset replaced or deleted while the interface is up. With
+`Diagnostics: "collection"` it runs the diagnostic actions of newer builds. The servers' wire test
 (`cluster/threadbr/threadbr_wire_test.go`) runs all three on it on a
 commissioned pair.

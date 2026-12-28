@@ -6,16 +6,16 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 
 | Metric | Count |
 |---|---|
-| Citations | 15775 |
-| Go files citing | 2269 |
-| Resolved: exact path from a tree root (packages/, support/, examples/) | 3960 |
-| Resolved: unique suffix | 361 |
-| Resolved: unique basename | 11454 |
-| Checked at their own `at <sha>`, the pin | 7536 |
+| Citations | 15828 |
+| Go files citing | 2280 |
+| Resolved: exact path from a tree root (packages/, support/, examples/) | 3982 |
+| Resolved: unique suffix | 367 |
+| Resolved: unique basename | 11479 |
+| Checked at their own `at <sha>`, the pin | 7557 |
 | **Checked at another matter.js commit** (their own `at <sha>`, not the pin) | 9 |
-| Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 674 |
-| Drift-checked (the sentence names a name the file contains) | 7398 |
-| Hard-checked only | 8377 |
+| Checked against matterjs-server (`MATTERJS_SERVER_DIR`) at their `at <sha>` | 682 |
+| Drift-checked (the sentence names a name the file contains) | 7429 |
+| Hard-checked only | 8399 |
 | **Hard errors** | 0 |
 | **Drift** | 121 |
 
@@ -33,12 +33,12 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2720 |
+| A .ts file named without a line part | 2733 |
 | … whose sentence names another matter.js commit | 57 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 617 |
 | … checked at another matter.js commit | 3 |
 | … with a hard error at the commit it was checked at | 1 |
-| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3192 |
+| A bare line part after a .ts citation or after no file (read by paragraph, below) | 3187 |
 | A chip citation (a chip source named in a Go file whose sentence beside one names chip or connectedhomeip; a file of this repository excepted) | 4337 |
 | … naming a commit that is no matter.js commit | 1861 |
 | … at a commit other than the harness commit `043d5633` (Makefile CHIP_TEST_IMAGE_COMMIT) | 22 |
@@ -58,7 +58,7 @@ Read by paragraph: each means the file named last before it, at its sentence's c
 
 | Metric | Count |
 |---|---|
-| Bare line parts in Go files that cite a source | 4797 |
+| Bare line parts in Go files that cite a source | 4793 |
 | … after a file of another language or tree (not checked) | 37 |
 | … no file named before it in the paragraph | 0 |
 | … file not found or ambiguous | 0 |
