@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
+
 ## [0.50.0] — 2026-12-28
 
 After v0.49.0, a minor release for a controller host, with two breaks. The first request after a device changed its addresses is answered in about a second instead of failing, and a device on a host with many addresses keeps one that works. `Config.Interfaces` holds a controller to host interfaces by name. The debug log follows interactions, software updates, intermittently connected devices and camera sessions by session and exchange, without keys or tokens. `NodeID.Class` sorts node ids, and `fabrictest` has an attestation authority for a host's own tests. The breaks: `Groups.Set` refuses a key set no member takes, and `transport/udp.Config` no longer compares with `==`; both are under *Changed*. The store schema stays 13.
