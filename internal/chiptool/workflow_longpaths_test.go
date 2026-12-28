@@ -71,6 +71,7 @@ var longOutside = map[string]string{
 	"internal/forward/":         "linked through controller/ only, as above",
 	"internal/revocation/":      "linked through controller/ only, as above",
 	"thread/brdiscovery/":       "linked through controller/ only, as above",
+	"thread/netdiag/":           "linked through controller/ only, as above",
 	"thread/otbr/":              "the OTBR REST client: no init(), constant regexps only, constructed only with --otbr, which the harness passes to the Thread variant alone (families_table_test.go variantThread), never to DGGEN's daemon",
 }
 

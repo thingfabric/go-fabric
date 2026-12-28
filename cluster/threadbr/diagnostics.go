@@ -368,7 +368,8 @@ const invalidRouterID = 63
 // meshExtAddress is the extended address the mesh's records give rloc16,
 // 0 when none does.
 func meshExtAddress(d thread.NodeDiagnostics, rloc16 uint16) uint64 {
-	for _, r := range d.Mesh {
+	for i := range d.Mesh {
+		r := &d.Mesh[i]
 		if r.Rloc16 != nil && *r.Rloc16 == rloc16 && len(r.ExtMACAddress) == 8 {
 			return binary.BigEndian.Uint64(r.ExtMACAddress)
 		}
