@@ -13,14 +13,19 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
+	"os/exec"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	gocontroller "thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
@@ -35,6 +40,7 @@ import (
 
 func init() {
 	registerGoCert(caseSC24)
+	registerGoCert(caseSC44)
 	registerGoCert(caseDD37)
 }
 
@@ -277,6 +283,209 @@ func caseSC24() goCertCase {
 					return fmt.Errorf("the TH received the opcodes %v, want nothing after the status report", got)
 				}
 				th.note("one report, FAILURE of SECURE_CHANNEL with INVALID_PARAMETER; no message in the %s after it; the DUT's host is told: %v", paseSilence, pairErr)
+				return nil
+			}},
+		},
+	}
+}
+
+// --- TC-SC-4.4 -----------------------------------------------------------------
+
+// movingApp is chip's all-clusters app in a container on a network of its own,
+// where its addresses can change without the DUT's. The other image cases share
+// the host's network.
+type movingApp struct {
+	name, network, bridge string
+	prefix                string // the /64, "fd4d:4154:xxxx:yyyy::"
+}
+
+func (a *movingApp) docker(ctx context.Context, args ...string) (string, error) {
+	out, err := exec.CommandContext(ctx, "docker", args...).CombinedOutput() //nolint:gosec // the suite's own argv
+	if err != nil {
+		return string(out), fmt.Errorf("docker %s: %w\n%s", args[0], err, out)
+	}
+	return string(out), nil
+}
+
+// start runs the app beside the DNS-SD daemon it publishes through: the host's,
+// which the shared harness container uses, is not on this network.
+func (a *movingApp) start(th *goTH) error {
+	h, err := startHarness() // pulls the image
+	if err != nil {
+		return err
+	}
+	id := os.Getpid() & 0xffff
+	a.name, a.network, a.bridge = fmt.Sprintf("gofabric-chip-moving-%d", os.Getpid()), fmt.Sprintf("gofabric-moving-%d", os.Getpid()), fmt.Sprintf("gfmove%x", id)
+	a.prefix = fmt.Sprintf("fd4d:4154:%x:1::", id)
+	if _, err := a.docker(th.ctx, "network", "create", "--ipv6", "--subnet", a.prefix+"/64", "-o", "com.docker.network.bridge.name="+a.bridge, a.network); err != nil {
+		return err
+	}
+	script := "mkdir -p /run/dbus && dbus-daemon --system --fork && avahi-daemon -D --no-chroot --no-drop-root && sleep 1 && " +
+		"exec /bin/chip-all-clusters-app --discriminator " + strconv.Itoa(daDiscriminator) + " --passcode " + strconv.Itoa(daPasscode)
+	if _, err := a.docker(th.ctx, "run", "-d", "--name", a.name, "--network", a.network, "--cap-add", "NET_ADMIN",
+		"--entrypoint", "sh", h.image, "-c", script); err != nil {
+		return err
+	}
+	if !waitFor(th.ctx, 30*time.Second, func() bool { return strings.Contains(a.log(), daReady) }) {
+		return fmt.Errorf("the app logged no %q; its last lines:\n%s", daReady, lastLines(a.log(), 20))
+	}
+	return nil
+}
+
+func (a *movingApp) log() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	out, _ := a.docker(ctx, "logs", a.name)
+	return out
+}
+
+func (a *movingApp) stop() {
+	if a.name == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	_, _ = a.docker(ctx, "rm", "-f", a.name)
+	_, _ = a.docker(ctx, "network", "rm", a.network)
+}
+
+// addresses are the app's addresses on its interface, as "address/bits".
+func (a *movingApp) addresses(ctx context.Context) ([]string, error) {
+	out, err := a.docker(ctx, "exec", a.name, "ip", "-o", "addr", "show", "dev", "eth0")
+	if err != nil {
+		return nil, err
+	}
+	var all []string
+	for line := range strings.Lines(out) {
+		if f := strings.Fields(line); len(f) > 3 && (f[2] == "inet" || f[2] == "inet6") {
+			all = append(all, f[3])
+		}
+	}
+	return all, nil
+}
+
+// move gives the app another address for every one it has, in the same subnets.
+func (a *movingApp) move(ctx context.Context) (before, after []string, err error) {
+	if before, err = a.addresses(ctx); err != nil {
+		return nil, nil, err
+	}
+	for _, old := range before {
+		ip, subnet, err := net.ParseCIDR(old)
+		if err != nil {
+			return nil, nil, err
+		}
+		next := slices.Clone(ip)
+		next[len(next)-1] ^= 0x40 // another host of the subnet
+		bits, _ := subnet.Mask.Size()
+		add := []string{"exec", a.name, "ip", "addr", "add", fmt.Sprintf("%s/%d", next, bits), "dev", "eth0"}
+		if ip.To4() == nil {
+			add = append(add, "nodad")
+		}
+		if _, err := a.docker(ctx, add...); err != nil {
+			return nil, nil, err
+		}
+		if _, err := a.docker(ctx, "exec", a.name, "ip", "addr", "del", old, "dev", "eth0"); err != nil {
+			return nil, nil, err
+		}
+	}
+	after, err = a.addresses(ctx)
+	return before, after, err
+}
+
+func lastLines(s string, n int) string {
+	lines := strings.Split(strings.TrimRight(s, "\n"), "\n")
+	return strings.Join(lines[max(0, len(lines)-n):], "\n")
+}
+
+// addressOfPeer is the address the DUT reaches the TH at now.
+func addressOfPeer(c *gocontroller.Controller) string {
+	if d := c.SessionDiagnostics(); len(d.Peers) == 1 {
+		return d.Peers[0].OperationalAddress
+	}
+	return ""
+}
+
+// caseSC44 is chip's TC-SC-4.4 (Test_TC_SC_4_4.yaml:16-121): the DUT finds
+// a TH again whose IP address changed.
+func caseSC44() goCertCase {
+	app := &movingApp{}
+	var (
+		ctrl          *gocontroller.Controller
+		node          *client.Node
+		before, after []string
+	)
+	readVendor := func(th *goTH) error {
+		if node == nil {
+			return errors.New("the DUT commissioned no TH")
+		}
+		start := time.Now()
+		v, err := th.readValue(node, attrPath(0, basicinformation.ClusterID, basicinformation.AttrVendorId))
+		if err != nil {
+			return err
+		}
+		const testVendor = 0xFFF1 // the app's (Test_TC_SC_4_4.yaml:67)
+		if v.El.Uint != testVendor {
+			return fmt.Errorf("VendorID=%#x, want %#x", v.El.Uint, testVendor)
+		}
+		th.note("VendorID=%#x, read in %s at %s", v.El.Uint, time.Since(start).Round(10*time.Millisecond), addressOfPeer(ctrl))
+		return nil
+	}
+	return goCertCase{
+		tc: "TC-SC-4.4", origin: chipYAML("Test_TC_SC_4_4.yaml"), role: roleDUT, noDaemon: true, image: true,
+		// Test_TC_SC_4_4.yaml:18-19, :43: the Go controller is a controller that reads
+		// any attribute of a node.
+		pics: []string{"MCORE.ROLE.CONTROLLER"}, declare: map[string]string{"MCORE.ROLE.CONTROLLER": "1", "BINFO.C.A0002": "1"},
+		failureLog: func(*goTH) string { return "the TH's last log lines:\n" + lastLines(app.log(), 60) },
+		finalize: func(th *goTH) {
+			if node != nil {
+				ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+				defer cancel()
+				_ = ctrl.Registry().Decommission(ctx, node)
+			}
+			app.stop()
+		},
+		steps: []goStep{
+			{n: "1", title: "The TH is commissioned", run: func(th *goTH) (err error) {
+				if err := app.start(th); err != nil {
+					return err
+				}
+				if ctrl, err = th.controllerWith("dut", func(c *gocontroller.Config) { c.Interfaces = []string{app.bridge} }); err != nil {
+					return err
+				}
+				code, err := setup.ManualCode(daDiscriminator, daPasscode)
+				if err != nil {
+					return err
+				}
+				if node, err = th.pair(ctrl, code); err != nil {
+					return err
+				}
+				th.note("the DUT commissioned the TH at %s", addressOfPeer(ctrl))
+				return nil
+			}},
+			{n: "2", title: "DUT reads the VendorID attribute from the TH", pics: "BINFO.C.A0002", run: readVendor},
+			{n: "3", title: "Change the IP address of the TH within the same network", run: func(th *goTH) (err error) {
+				if before, after, err = app.move(th.ctx); err != nil {
+					return err
+				}
+				for _, a := range after {
+					if slices.Contains(before, a) {
+						return fmt.Errorf("the TH kept %s", a)
+					}
+				}
+				th.note("the TH had %v and has %v", before, after)
+				return nil
+			}},
+			{n: "4", title: "DUT reads the VendorID attribute from the TH", pics: "BINFO.C.A0002", run: func(th *goTH) error {
+				if err := readVendor(th); err != nil {
+					return err
+				}
+				at := addressOfPeer(ctrl)
+				if !slices.ContainsFunc(after, func(a string) bool {
+					ip, _, _ := strings.Cut(a, "/")
+					return strings.HasPrefix(at, "["+ip+"]") || strings.HasPrefix(at, "["+ip+"%") || strings.HasPrefix(at, ip+":")
+				}) {
+					return fmt.Errorf("the DUT reaches the TH at %s, none of its new addresses %v", at, after)
+				}
 				return nil
 			}},
 		},

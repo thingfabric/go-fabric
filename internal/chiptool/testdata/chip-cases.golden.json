@@ -4530,7 +4530,6 @@
     "SC/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "SC/4.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/4.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "TCCM/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "TSTATMSCH/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
@@ -5003,6 +5002,12 @@
       "steps": 3,
       "stepsSkipped": 0,
       "source": "TC-SC-4.2.test.ts"
+    },
+    "SC/4.4": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "connectedhomeip `Test_TC_SC_4_4.yaml`",
+      "role": "dut"
     },
     "SC/4.8": {
       "steps": 4,

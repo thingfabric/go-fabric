@@ -12,6 +12,7 @@ pseudo-version of `main`.
 
 ### Added
 
+- `client/exchange`: `Session.OnRetransmission`, `Session.Unanswered` and `Session.RetransmitPending`; `client/peer`: `ReasonUnacknowledged`, the reason of a `Reachability` whose check a missing acknowledgement started; `diagreport`: `ProbeUnacknowledged` (#885).
 - `datatype`: `NodeID.Class` sorts a node id into its `NodeIDClass`, so a host can tell a node from a group and from the ids that name neither (the null group, the unspecified id, tags, PAKE keys, reserved ranges); a temporary local id is a class of its own. `NodeID.GroupID` is the group of a Group Node ID, with an ok (#872).
 - `fabrictest`: `Site.NewAttestationAuthority` makes an `AttestationAuthority`, a Product Attestation Authority and a signer of Certification Declarations that are none of the CSA's. A test hands its root (`PAA`) to `TrustStore.AddPAA`, gives a device its `Material` and lets the controller under test take the signer with `TrustSigner`; a `TrustStore` itself still takes no signer (#874).
 - `controller`: `ErrGroupKeySet`.
@@ -42,6 +43,7 @@ pseudo-version of `main`.
 
 ### Fixed
 
+- `controller`: the first request after a device changed its addresses is answered (#885). It went to the old address and failed after 13 to 15 s when the device had been heard within the last ten minutes. Now, while a message waits for its acknowledgement and DNS-SD names other addresses, those are probed at once; the session moves to the one that answers and the message follows it. The debug line `matter.controller.peer.address_check_skipped` says why an address change led to no probe.
 - `client/discovery`: a device on a host with many addresses keeps some of every kind in the DNS-SD cache. The cache held five per host and dropped the one received longest ago, so IPv4 addresses that came last could push out every IPv6 address, and commissioning or a reconnect had none left that works. It holds 16 now, before and after an SRV names the host, and link-local, unique local, other IPv6 and IPv4 addresses share them whatever order they arrive in; a host with more keeps the same ones at every announcement (#883).
 - `examples/reference-controller`: `group create` states the group's address to a member that serves Groupcast. Without it the member listened on the shared address while the controller sent to the group's own, so `group send` reached nobody. `--address` is `auto` by default: the group's own address, or the shared one when a member has Groupcast without the PerGroupAddr feature; an address a member cannot listen on is an error before any node is written to (#873).
 

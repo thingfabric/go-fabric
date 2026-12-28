@@ -188,11 +188,12 @@
 // off the TH, which the daemon writes with --th-observe (gocert_opcreds_test.go,
 // gocert_thread_test.go).
 //
-// TC-DA-1.6, TC-DD-3.7 and TC-SC-2.4 have no matter.js file. Their steps are
+// TC-DA-1.6, TC-DD-3.7, TC-SC-2.4 and TC-SC-4.4 have no matter.js file. Their steps are
 // numbered as in connectedhomeip's Test_TC_*.yaml, which holds instructions for
 // an operator and no automation; a step whose criterion the file does not state
 // says so in its note. The TH of TC-SC-2.4 is a scripted PASE responder of the
-// test's own. Cases that need more than the leg has are rows of chipCasesNotRun.
+// test's own; the one of TC-SC-4.4 is chip's app on a Docker network of its own,
+// where its addresses change and the DUT's do not. Cases that need more than the leg has are rows of chipCasesNotRun.
 //
 // Some of the cases run the device as DUT in matter.js too (goCertCase
 // native): the BDX receiver and SU requestor cases (gocert_bdx_test.go,

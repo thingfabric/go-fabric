@@ -296,6 +296,7 @@ func (p *Peer) onServiceChanged() {
 	p.learnHostLocked(discovered)
 	p.mu.Unlock()
 	p.scheduleAddressCheck()
+	p.goWork(p.checkUnanswered)
 }
 
 // cleared copies dd with the operational keys dropped when a TXT record
@@ -480,7 +481,9 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// with it: matter.js Peer.ts:161-163 observes
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:478-480 at 2fc8945be emits.
-	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopRoute := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopRetrans := s.OnRetransmission(func() { p.goWork(p.checkUnanswered) })
+	stopFollow := func() { stopRoute(); stopRetrans() }
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:183-186).
@@ -510,7 +513,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 }
 
 // pendingSession is a session added before its peer was announced, with
-// the end of its address follow.
+// the end of what the peer observes of it.
 type pendingSession struct {
 	s          *exchange.Session
 	stopFollow func()

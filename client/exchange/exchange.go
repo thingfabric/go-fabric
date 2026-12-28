@@ -958,6 +958,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	if x.m.retransmitted != nil {
 		x.m.retransmitted(x.session)
 	}
+	x.session.retransmitted()
 	if err := x.m.send(x.session, x.dest(), p.datagram); err != nil {
 		x.m.log.Debug("matter.controller.retransmit_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
@@ -973,6 +974,29 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	}
 	x.mu.Unlock()
 	return true
+}
+
+// retransmitNow is [Session.RetransmitPending] for x. During the final wait the
+// counter is put back by one, so the transmission is within the budget and the
+// final wait follows it again.
+func (x *Exchange) retransmitNow() {
+	x.mu.Lock()
+	p := x.sentToAck
+	if p == nil || !x.retransArmed || x.addressOverride.IsValid() {
+		x.mu.Unlock()
+		return
+	}
+	if x.budgetSpentLocked(x.retransCount + 1) {
+		if x.retransCount == 0 || x.budgetSpentLocked(x.retransCount) {
+			x.mu.Unlock()
+			return
+		}
+		x.retransCount--
+	}
+	x.stopRetransTimerLocked()
+	ept := x.expectedProcessingTimeLocked()
+	x.mu.Unlock()
+	x.retransmit(p, ept)
 }
 
 // kickLocked decides whether dup, received again after x answered it, shows

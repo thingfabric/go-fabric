@@ -275,7 +275,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | IDM | 34 | 28 | 0 | 0 | 0 | 0 | 6 | 0 |
 | OPCREDS | 9 | 7 | 0 | 0 | 0 | 1 | 1 | 0 |
 | RR | 1 | 1 | 0 | 0 | 0 | 0 | 0 | 0 |
-| SC | 34 | 22 | 0 | 0 | 1 | 2 | 9 | 0 |
+| SC | 34 | 23 | 0 | 0 | 0 | 2 | 9 | 0 |
 | SM | 2 | 2 | 0 | 0 | 0 | 0 | 0 | 0 |
 | TIMESYNC | 14 | 3 | 0 | 0 | 0 | 11 | 0 | 0 |
 | TIMESYNCFULL | 14 | 14 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -402,7 +402,7 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | TBRM | 5 | 3 | 0 | 0 | 0 | 1 | 1 | 0 |
 | DGTHREAD | 6 | 4 | 0 | 0 | 0 | 1 | 1 | 0 |
 | THNETDIR | 3 | 3 | 0 | 0 | 0 | 0 | 0 | 0 |
-| **all** | **924** | **689** | **0** | **0** | **1** | **133** | **101** | **0** |
+| **all** | **924** | **690** | **0** | **0** | **0** | **133** | **101** | **0** |
 
 ### Cases not run
 
@@ -604,7 +604,6 @@ Harness image: `ghcr.io/thingfabric/go-fabric-chip@sha256:69da7e65a1ca93a6ca6d8a
 | SC/2.2 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/2.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
 | SC/3.3 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
-| SC/4.4 | (a) defect | controller role: after the TH changed its address, the DUT's first read goes to the old one and fails after 13 to 15 s; the second reaches the new one (F-2fc8945be-9 in `notes/parity/matter_behaviour_findings.md`). Step 4 asks for one read |
 | SC/4.6 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONER & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.7 | (b) not supported | not applicable: the case's PICS `MCORE.ROLE.COMMISSIONEE & MCORE.DD.COMM_DISCOVERY` is false for the reference DUT |
 | SC/4.9 | (c) harness | a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate |
@@ -803,6 +802,7 @@ case counts as passed in its family; one no family of the harness image lists is
 | OPCREDS/3.3 | 19 | 0 | Go controller as DUT, after matter.js `TC-OPCREDS-3.3.test.ts` |
 | SC/2.4 | 5 | 0 | Go controller as DUT, connectedhomeip `Test_TC_SC_2_4.yaml` |
 | SC/3.5 | 17 | 0 | Go controller as DUT, after matter.js `TC-SC-3.5.test.ts` |
+| SC/4.4 | 4 | 0 | Go controller as DUT, connectedhomeip `Test_TC_SC_4_4.yaml` |
 | TBRM/3.1 | 5 | 0 | Go controller as DUT, after matter.js `TC-TBRM-3.1.test.ts`; in no family of the harness image |
 | WEBRTCR/2.1 | 5 | 0 | Go controller as DUT, after matter.js `TC-WEBRTCR-2.1.test.ts`; in no family of the harness image |
 | WEBRTCR/2.2 | 5 | 0 | Go controller as DUT, after matter.js `TC-WEBRTCR-2.2.test.ts`; in no family of the harness image |

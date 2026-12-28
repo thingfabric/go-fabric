@@ -46,6 +46,12 @@ type Session struct {
 	peerMargins atomic.Pointer[func() *Margins]
 	// routeChanged are the observers of SetRoute's moves (OnRouteChanged).
 	routeChanged observe.Listeners[route.Route]
+	// retransmission are the observers of a message sent again
+	// (OnRetransmission).
+	retransmission observe.Listeners[struct{}]
+	// retransmittedMono is when a message was last sent again, on the clock's
+	// monotonic reading; nil when none was ([Session.Unanswered]).
+	retransmittedMono atomic.Pointer[time.Duration]
 	// establishing marks a secure session registered before its
 	// handshake finished (Manager.newSecureSession): the initiator's is
 	// not listed by SessionsFor until activate clears it, the responder's
@@ -171,6 +177,45 @@ func (s *Session) SetRoute(r route.Route) {
 // by the socket setter at :155-177), which survives the socket swap.
 func (s *Session) OnRouteChanged(fn func(r route.Route)) (stop func()) {
 	return s.routeChanged.Add(fn)
+}
+
+// OnRetransmission registers fn, which runs each time a message of the session
+// is sent again for want of its acknowledgement, and returns the function that
+// removes it. It runs on the exchange's timer goroutine, outside every lock of
+// this package, and must not block; a panic is logged as [Session.OnRouteChanged]
+// says.
+func (s *Session) OnRetransmission(fn func()) (stop func()) {
+	if fn == nil {
+		return func() {}
+	}
+	return s.retransmission.Add(func(struct{}) { fn() })
+}
+
+// Unanswered reports whether a message was sent again for want of its
+// acknowledgement and nothing was heard from the peer since.
+func (s *Session) Unanswered() bool {
+	at := s.retransmittedMono.Load()
+	heard, ok := s.ActiveMonotonic()
+	return at != nil && (!ok || *at > heard)
+}
+
+// retransmitted tells the observers that a message of the session goes out
+// again.
+func (s *Session) retransmitted() {
+	now := clock.MonotonicOf(s.m.clock)
+	s.retransmittedMono.Store(&now)
+	s.retransmission.Emit(s.m.log, "matter.controller.exchange.observer_panic", "retransmission", struct{}{})
+}
+
+// RetransmitPending sends every message of the session that waits for its
+// acknowledgement once more, now and not on its schedule: after [Session.SetRoute]
+// the peer gets it at the address it answers at. A message whose transmissions
+// are spent gets this one more. One whose exchange has an address of its own,
+// or whose transmission is in flight, is left alone.
+func (s *Session) RetransmitPending() {
+	for _, x := range s.liveExchanges() {
+		x.retransmitNow()
+	}
 }
 
 // adoptSource moves a secure, UDP-bound session to the source of a

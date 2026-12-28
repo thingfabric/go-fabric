@@ -300,8 +300,8 @@ const (
 	// ReachContact: an operational contact attempt on Peer.
 	ReachContact = "contact-attempt"
 	// ReachProbe: a run of the controller's address monitor (Reason
-	// [ProbeAddressChange] or "session-suspect", Peer the address that
-	// answered, OK whether one did).
+	// [ProbeAddressChange], [ProbeUnacknowledged] or "session-suspect", Peer
+	// the address that answered, OK whether one did).
 	ReachProbe = "probe"
 	// ReachRecordAppeared and ReachRecordDisappeared: the node's
 	// operational record entered or left the DNS-SD cache.
