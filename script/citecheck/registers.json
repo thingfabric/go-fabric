@@ -10,7 +10,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 144,
+    "line": 143,
     "citation": "NetworkClient.ts:35",
     "at": "9df552b",
     "error": "file not found"
@@ -18,7 +18,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 145,
+    "line": 144,
     "citation": "ClientEventEmitter.ts:45-74",
     "at": "9df552b",
     "error": "file not found"
@@ -26,7 +26,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 146,
+    "line": 145,
     "citation": "LogDestination.ts:77-91",
     "at": "9df552b",
     "error": "file not found"
@@ -34,7 +34,7 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 152,
+    "line": 151,
     "citation": "PeerSet.ts:218",
     "at": "9df552b",
     "error": "file not found"
@@ -42,44 +42,44 @@
   {
     "file": "notes/parity/by_design.md",
     "tree": "matterjs-server",
-    "line": 152,
+    "line": 151,
     "citation": "SessionManager.ts:376",
     "at": "9df552b",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1357,
+    "line": 1359,
     "citation": "packages/protocol/src/interaction/SubscriptionHandler.ts:284",
     "error": "file not found"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1388,
+    "line": 1390,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1389,
+    "line": 1391,
     "citation": "element.ts:568-573",
     "error": "line beyond end of file"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 1564,
+    "line": 1566,
     "citation": "aggregator.ts:62",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 3133,
+    "line": 3132,
     "citation": "endpoints/bridged-node.ts:39-73",
     "error": "ambiguous"
   },
   {
     "file": "notes/parity/by_design.md",
-    "line": 5104,
+    "line": 5103,
     "citation": "BleScanner.ts:46-52",
     "at": "862ad75f",
     "error": "ambiguous"

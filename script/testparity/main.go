@@ -159,8 +159,9 @@ var snapshotRoots = []string{
 
 // serverSnapshotRoots are the matterjs-server test files the module ports
 // or classifies: its network topology's (issue 380), its camera stream
-// management's (issue 410) and those of its custom cluster definitions
-// (issues 859 and 863).
+// management's (issue 410), those of its custom cluster definitions (issues
+// 859 and 863) and those of its time service and its pollers (issues 892 and
+// 893).
 // A root is a file here, not a tree.
 var serverSnapshotRoots = []string{
 	"packages/custom-clusters/test/AqaraClusterTest.ts",
@@ -176,16 +177,23 @@ var serverSnapshotRoots = []string{
 	"packages/ws-controller/test/CameraStreamManagerTest.ts",
 	"packages/ws-controller/test/CameraVideoAllocateTest.ts",
 	"packages/ws-controller/test/CameraWireContractTest.ts",
+	"packages/ws-controller/test/CustomClusterPollerTest.ts",
+	"packages/ws-controller/test/HostTimeZoneTest.ts",
+	"packages/ws-controller/test/LongIdleTimeTest.ts",
 	"packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
 	"packages/ws-controller/test/MatterControllerCameraStreamsTest.ts",
 	"packages/ws-controller/test/NetworkTopologyServiceTest.ts",
+	"packages/ws-controller/test/NodeProcessorTest.ts",
 	"packages/ws-controller/test/OverlayPolicyTest.ts",
 	"packages/ws-controller/test/SdpConstraintsTest.ts",
 	"packages/ws-controller/test/SessionRegistryClientKeyTest.ts",
 	"packages/ws-controller/test/SnapshotPolicyTest.ts",
 	"packages/ws-controller/test/StartingSessionSignallingTest.ts",
 	"packages/ws-controller/test/StreamPolicyTest.ts",
+	"packages/ws-controller/test/ThreadDetailsPollerTest.ts",
 	"packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+	"packages/ws-controller/test/TimeSyncCommandsTest.ts",
+	"packages/ws-controller/test/TimeSyncManagerTest.ts",
 	"packages/ws-controller/test/VideoWindowSearchTest.ts",
 	"packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
 	"packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",

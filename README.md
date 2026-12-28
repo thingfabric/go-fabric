@@ -153,7 +153,8 @@ internals behind them (`serialqueue`, `observe`, `ordered`, `changetx`, `moved`,
 and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager, the seam to the value package it
-serves, and the seam through which the controller's packages' tests load
+serves, the time service's schedule (`controller/internal/timekeeper`), the round over the nodes it
+shares with `controller/refresh` (`controller/internal/nodecycle`), and the seam through which the controller's packages' tests load
 a client node without a registry (`controller/internal/clientseam`),
 which only the controller's packages can import. Nothing else is private by convention, so nothing
 else may be changed as if it were.

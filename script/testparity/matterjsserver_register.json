@@ -643,6 +643,60 @@
       "snapshotSha": "9cd2baf63571e3989f1fe164601a0bca64dbf4de"
     },
     {
+      "path": "packages/ws-controller/test/CustomClusterPollerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/refresh:TestServiceParityMatterjsServer",
+        "controller/refresh:TestVendorRule"
+      ],
+      "left": [
+        {
+          "it": "does not return from stop() while a read is still in flight",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-AttributeRefresh: Close ends the read under way and returns after it"
+        }
+      ],
+      "reason": "The polling cases on controller/refresh's service, with a rule at the reference's times; the selection cases on a rule for a vendor cluster the test defines, as a host writes one.",
+      "snapshotSha": "2363d6b4c381d4f1c9d922ff729e13764ba30f71"
+    },
+    {
+      "path": "packages/ws-controller/test/HostTimeZoneTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/timesync:TestSegmentsParityMatterjsServer",
+        "controller/timesync:TestPlanOfParityMatterjsServer",
+        "controller/timesync:TestNextChangeParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "returns the total offset including DST",
+          "class": "js-runtime-only",
+          "reason": "the offset of an instant is time.Time.Zone's; the reference derives it from Intl.DateTimeFormat"
+        },
+        {
+          "it": "floors sub-second instants and handles a negative epoch",
+          "class": "js-runtime-only",
+          "reason": "the offset of an instant is time.Time.Zone's; the reference derives it from Intl.DateTimeFormat"
+        },
+        {
+          "it": "returns a non-empty IANA zone string",
+          "class": "js-runtime-only",
+          "reason": "the host names its time.Location (timesync.Source); nothing is resolved"
+        }
+      ],
+      "reason": "The segments, the plan of regimes and DST windows, and the next change, over Go's zone data.",
+      "snapshotSha": "cebb4b2eea4075862f65e17b91a6c003b517487c"
+    },
+    {
+      "path": "packages/ws-controller/test/LongIdleTimeTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/client:TestLongIdleTimeOperatingParityMatterjsServer"
+      ],
+      "reason": "Properties.LongIdleTimeOperating, which matter.js computes the same way.",
+      "snapshotSha": "67bcfe951fa69c8dbe9cf42f9bf6298fc8b7b424"
+    },
+    {
       "path": "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
       "status": "partial",
       "go": [
@@ -730,6 +784,22 @@
       ],
       "reason": "NetworkTopologyService as controller/topology ports it (issues 380 and 461; notes/parity/by_design.md, the network topology entry): getTopology, change-driven emission, node sources, refresh, stop, and the border-router cases on thread/brdiscovery's registry — the border_router node, the host-name rules, the network name by extended PAN id and the rebuild on the registry's events.",
       "snapshotSha": "c7414f2618576185fadb1ebd5e23b5133b3ec8f2"
+    },
+    {
+      "path": "packages/ws-controller/test/NodeProcessorTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/internal/nodecycle:TestCycleParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "does not await a long idle time batch on stop()",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        }
+      ],
+      "reason": "All other cases on the cycle the time service and the re-read share.",
+      "snapshotSha": "6b391bac1d0d93321aedb20af5375f8d0b2eea48"
     },
     {
       "path": "packages/ws-controller/test/OverlayPolicyTest.ts",
@@ -879,6 +949,23 @@
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"
     },
     {
+      "path": "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/refresh:TestThreadTablesParityMatterjsServer",
+        "controller/refresh:TestServiceParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "does not return from stop() while a read is still in flight",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-AttributeRefresh: Close ends the read under way and returns after it"
+        }
+      ],
+      "reason": "The selection on refresh.ThreadTables; the polling cases, most of them the custom cluster poller's too, on the one service.",
+      "snapshotSha": "ce8f6203387f5fd429b1ca76bc9d6cea36ed2dca"
+    },
+    {
       "path": "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
       "status": "ported",
       "go": [
@@ -963,6 +1050,50 @@
       ],
       "reason": "The service over a transport of the test: cache, lifetime, shared and forced collections, the partial batches of a slow source, the reasons, the probe of a border router that appears.",
       "snapshotSha": "bb8379319933ebeeb6a0b536f156ba0f769e6338"
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/timesync:TestPushParityMatterjsServer",
+        "controller/timesync:TestTargetParityMatterjsServer"
+      ],
+      "reason": "The commands of a push, and the list sizes read of the node.",
+      "snapshotSha": "33e5a32561908496bf39e973c0a3f8f1ec78985f"
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncManagerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/internal/timekeeper:TestDelaysParityMatterjsServer",
+        "controller/internal/timekeeper:TestKeeperParityMatterjsServer",
+        "controller:TestTimeServiceNodesParityMatterjsServer",
+        "controller/timesync:TestTargetParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "treats a non-finite instant as no change in view",
+          "class": "js-runtime-only",
+          "reason": "a time.Duration is always finite"
+        },
+        {
+          "it": "keeps syncing and rescheduling when the lookup throws",
+          "class": "js-runtime-only",
+          "reason": "the lookup reads a loaded time.Location and cannot fail"
+        },
+        {
+          "it": "does not await an in-flight sync of a long idle time node",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        },
+        {
+          "it": "does not await an in-flight sync of a long idle time node that unregistered",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        }
+      ],
+      "reason": "The service's keeper, the predicates over the node's attributes, and the node's registration by its cluster.",
+      "snapshotSha": "70330540be177dce486753425a84584d5b656cc9"
     },
     {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",

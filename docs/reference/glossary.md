@@ -347,7 +347,9 @@ hands a device a Thread dataset, and a border router is managed over REST
 endpoint only: a node's current time, and an administrator setting time,
 time zone and daylight saving. In go-fabric: its root features are *Ahead
 of matter.js* register rows a host enables explicitly
-([Architecture](../architecture.md#the-served-surface)).
+([Architecture](../architecture.md#the-served-surface)). A controller is
+the administrator with `controller.Config.Time`
+([Getting started](../getting-started/controller.md#time)).
 
 **Vendor ID / Product ID** — A 16-bit number the CSA allocates to a
 manufacturer, and the number that manufacturer assigns to one product;

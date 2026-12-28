@@ -38,7 +38,16 @@ func TestDeliveryOfALITPeer(t *testing.T) {
 	}); !errors.As(err, &asleep) || asleep.Timeout != 7*time.Second {
 		t.Errorf("the read ended with %v, want the peer asleep for the 7 s Delivery told", err)
 	}
+	asleep = nil
+	if err := p.do(t, func(rctx context.Context) error {
+		return p.node.AwaitAwake(client.WithICDAwaitTimeout(rctx, 7*time.Second))
+	}); !errors.As(err, &asleep) || asleep.Timeout != 7*time.Second {
+		t.Errorf("AwaitAwake ended with %v, want the peer asleep for the same 7 s", err)
+	}
 	p.wakefulness(t).NoteActive()
+	if err := p.node.AwaitAwake(context.Background()); err != nil {
+		t.Errorf("AwaitAwake of an awake peer: %v", err)
+	}
 	if d := p.node.Delivery(context.Background()); d.Kind != client.DeliverNow || d.Limit <= 0 {
 		t.Errorf("awake: %+v, want sent now, bounded", d)
 	}
