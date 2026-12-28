@@ -25,7 +25,9 @@
 // clear: the border router belongs on the host's own trusted LAN segment.
 // The default client follows no redirect, so the dataset is never sent
 // where an answer points; a host's own [Config.HTTPClient] is used as
-// given.
+// given. [DiagnosticsTransport], whose border routers DNS-SD names and not the
+// host, connects to nothing but the addresses its configuration allows, those
+// of the host's own networks by default.
 //
 // The client's mutating operations — the Thread interface's state, the
 // active and pending datasets — are unexported: the one way to them is

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package netdiag_test
 
@@ -709,7 +709,11 @@ func TestClose(t *testing.T) {
 			}
 		})
 		synctest.Wait()
+		start := time.Now()
 		b.Close()
+		if took := time.Since(start); took != time.Second {
+			t.Errorf("Close took %s", took)
+		}
 		if tr.active.Load() != 0 {
 			t.Error("Close left a query running")
 		}
