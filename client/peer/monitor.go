@@ -71,8 +71,8 @@ type monitor struct {
 	min   time.Duration
 	max   time.Duration
 
-	// mu guards closed, fibCurr, fibPrev, lastProbeAt, running, timer and
-	// unackedAt.
+	// mu guards closed, fibCurr, fibPrev, lastProbeAt, running, timer,
+	// unackedAt, askedAt and skipCause.
 	mu          sync.Mutex
 	timer       clock.Timer
 	running     *monitorRun
@@ -82,6 +82,11 @@ type monitor struct {
 	fibCurr     time.Duration
 	// unackedAt is when the last ReasonUnacknowledged run began.
 	unackedAt time.Time
+	// askedAt is when DNS-SD was last asked for the peer's addresses because a
+	// message waited for its acknowledgement and none was known.
+	askedAt time.Time
+	// skipCause is why the last address check led to no probe.
+	skipCause string
 }
 
 // monitorRun is one verification other callers join.
@@ -129,24 +134,39 @@ func (p *Peer) VerifyReachability(ctx context.Context, reason ReachabilityReason
 // each ask for it: whichever comes second finds both. DNS-SD is not
 // authenticated, so a peer gets one such run per stabilisation delay, and none
 // beside another run, which probes itself.
+//
+// The records of a peer nobody asked for are gone from the cache after their
+// time to live. Then the peer's name is asked for, as often as a run may begin,
+// and the answer comes back here as a change of the service.
 func (p *Peer) checkUnanswered() {
 	s := p.NewestSession()
 	if s == nil || s.Transport() != route.TransportUDP || !s.Unanswered() || p.icdAwaited() {
 		return
 	}
-	if discovered := unicastDestinations(p.discovered()); len(discovered) == 0 || namesAddress(discovered, sessionAddress(s)) {
-		return
-	}
-	m, now := p.addressMonitor(), p.set.clock.Now()
-	m.mu.Lock()
-	start := !m.closed && m.running == nil && (m.unackedAt.IsZero() || now.Sub(m.unackedAt) >= m.delay)
-	if start {
-		m.unackedAt = now
-	}
-	m.mu.Unlock()
-	if start {
+	m, discovered := p.addressMonitor(), unicastDestinations(p.discovered())
+	switch {
+	case len(discovered) == 0:
+		if m.due(&m.askedAt) {
+			ctx, cancel := clock.WithTimeout(p.ctx, p.set.clock, m.delay)
+			defer cancel()
+			_, _ = p.service.Resolve(ctx)
+		}
+	case !namesAddress(discovered, sessionAddress(s)) && m.due(&m.unackedAt):
 		_, _ = m.verify(p.ctx, ReasonUnacknowledged)
 	}
+}
+
+// due reports whether no run is in flight and the stabilisation delay passed
+// since *last, one of the monitor's times, and sets it to now if so.
+func (m *monitor) due(last *time.Time) bool {
+	now := m.p.set.clock.Now()
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.closed || m.running != nil || !last.IsZero() && now.Sub(*last) < m.delay {
+		return false
+	}
+	*last = now
+	return true
 }
 
 // sessionAddress is the address of s, its zone an interface's name as discovery's
@@ -325,10 +345,18 @@ func (m *monitor) run(reason ReachabilityReason) bool {
 
 // addressGone reports whether an address change calls for a probe of s: the
 // session's address is not among the discovered ones, and the last sign of life
-// is older than the cooldown. The debug line of a check that ends here says why.
+// is older than the cooldown. A debug line says why a check ends here, once for
+// checks in a row that end for the same reason.
 func (m *monitor) addressGone(s *exchange.Session, current netip.AddrPort, discovered []discovery.Address, log *slog.Logger) bool {
 	ctx := m.p.ctx
 	skipped := func(cause string, attrs ...slog.Attr) bool {
+		m.mu.Lock()
+		again := m.skipCause == cause
+		m.skipCause = cause
+		m.mu.Unlock()
+		if again {
+			return false
+		}
 		log.LogAttrs(ctx, slog.LevelDebug, "matter.controller.peer.address_check_skipped", append(attrs, slog.String("cause", cause))...)
 		return false
 	}
@@ -347,7 +375,7 @@ func (m *monitor) addressGone(s *exchange.Session, current netip.AddrPort, disco
 	cooldown := m.cooldownLocked()
 	recent := !lastKnownGood.IsZero() && now.Sub(lastKnownGood) < cooldown
 	if !recent {
-		m.lastProbeAt = now
+		m.lastProbeAt, m.skipCause = now, ""
 	}
 	m.mu.Unlock()
 	if recent {

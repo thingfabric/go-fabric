@@ -158,3 +158,46 @@ func TestUnacknowledgedRequestLimits(t *testing.T) {
 		})
 	}
 }
+
+// TestUnacknowledgedRequestAsksForTheAddress: DNS-SD names no address of an
+// idle peer. A missing acknowledgement asks for its name, once in a
+// stabilisation delay, and the request is answered where the answer says.
+func TestUnacknowledgedRequestAsksForTheAddress(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		h, p, n := monitored(t)
+		h.mdns.mu.Lock()
+		h.mdns.record = true
+		h.mdns.mu.Unlock()
+		asked := func() int {
+			h.mdns.mu.Lock()
+			defer h.mdns.mu.Unlock()
+			return len(h.mdns.sent)
+		}
+		sent := unacknowledged(t, h, n)
+		synctest.Wait()
+		if got := asked(); got != 0 {
+			t.Fatalf("%d questions before a retransmission", got)
+		}
+		if _, ended, _ := playAt(t, h, n, "", sent, 4); ended || asked() == 0 {
+			t.Fatalf("ended %t with %d questions, want one at the first retransmission", ended, asked())
+		}
+		m := p.addressMonitor()
+		m.mu.Lock()
+		first := m.askedAt
+		m.mu.Unlock()
+		if _, ended, _ := playAt(t, h, n, "", sent, 12); ended {
+			t.Fatal("the send ended")
+		}
+		m.mu.Lock()
+		again := m.askedAt
+		m.mu.Unlock()
+		if !again.Equal(first) {
+			t.Errorf("asked anew after %s", again.Sub(first))
+		}
+		h.announceAddrs(t, "fd00::2")
+		if seen, ended, err := playAt(t, h, n, addr2, sent, 4); !ended || err != nil {
+			t.Fatalf("the request ended %t with %v: %v", ended, err, seen)
+		}
+	})
+}
