@@ -323,6 +323,7 @@ func (a *movingApp) start(th *goTH) error {
 	script := "mkdir -p /run/dbus && dbus-daemon --system --fork && avahi-daemon -D --no-chroot --no-drop-root && sleep 1 && " +
 		"exec /bin/chip-all-clusters-app --discriminator " + strconv.Itoa(daDiscriminator) + " --passcode " + strconv.Itoa(daPasscode)
 	if _, err := a.docker(th.ctx, "run", "-d", "--name", a.name, "--network", a.network, "--cap-add", "NET_ADMIN",
+		"--sysctl", "net.ipv4.conf.all.promote_secondaries=0", "--sysctl", "net.ipv4.conf.default.promote_secondaries=0",
 		"--entrypoint", "sh", h.image, "-c", script); err != nil {
 		return err
 	}
@@ -378,14 +379,17 @@ func (a *movingApp) move(ctx context.Context) (before, after []string, err error
 		next[len(next)-1] ^= 0x40 // another host of the subnet
 		bits, _ := subnet.Mask.Size()
 		add := []string{"exec", a.name, "ip", "addr", "add", fmt.Sprintf("%s/%d", next, bits), "dev", "eth0"}
-		if ip.To4() == nil {
-			add = append(add, "nodad")
+		del := []string{"exec", a.name, "ip", "addr", "del", old, "dev", "eth0"}
+		change := [][]string{append(add, "nodad"), del}
+		if ip.To4() != nil {
+			// A second IPv4 address of a subnet goes with the first one where
+			// promote_secondaries is 0.
+			change = [][]string{del, add}
 		}
-		if _, err := a.docker(ctx, add...); err != nil {
-			return nil, nil, err
-		}
-		if _, err := a.docker(ctx, "exec", a.name, "ip", "addr", "del", old, "dev", "eth0"); err != nil {
-			return nil, nil, err
+		for _, args := range change {
+			if _, err := a.docker(ctx, args...); err != nil {
+				return nil, nil, err
+			}
 		}
 	}
 	after, err = a.addresses(ctx)

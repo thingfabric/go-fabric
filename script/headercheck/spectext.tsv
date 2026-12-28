@@ -4803,7 +4803,7 @@ internal/chiptool/gocert_br_test.go	78a5b304ba6d	0
 internal/chiptool/gocert_camera_test.go	18dbb2038ca2	0
 internal/chiptool/gocert_cnet_test.go	985dbee4e7e7	0
 internal/chiptool/gocert_commissioning_test.go	2cf879138242	0
-internal/chiptool/gocert_controller_test.go	98f8db8906c9	0
+internal/chiptool/gocert_controller_test.go	1d728b27835a	0
 internal/chiptool/gocert_da_test.go	328329332cf9	0
 internal/chiptool/gocert_dd_test.go	47c1a7783df8	0
 internal/chiptool/gocert_dddut_test.go	04c4a1dd8e57	0
