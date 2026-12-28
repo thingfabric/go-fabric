@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13421,
-  "initializers": 465,
+  "entry_points": 13457,
+  "initializers": 470,
   "entry_packages": [
     ".",
     "bdx",
@@ -233,9 +233,13 @@
     "controller/commissioner",
     "controller/dcl",
     "controller/dcl/snapshot",
+    "controller/internal/nodecycle",
+    "controller/internal/timekeeper",
     "controller/internal/updates",
     "controller/link",
+    "controller/refresh",
     "controller/softwareupdate",
+    "controller/timesync",
     "controller/topology",
     "datatype",
     "dcl",
@@ -381,9 +385,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31746,
-    "reachable": 24247,
-    "whitelisted": 7483,
+    "total_exported": 31820,
+    "reachable": 24292,
+    "whitelisted": 7512,
     "unreachable": 16
   },
   "by_package": [
@@ -24669,14 +24673,14 @@
       "identifier": "AESGCMSealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 97
+      "line": 98
     },
     {
       "package": "controller",
       "identifier": "Advertiser",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 82
+      "line": 83
     },
     {
       "package": "controller",
@@ -24704,42 +24708,42 @@
       "identifier": "AttestationPolicy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 132
+      "line": 133
     },
     {
       "package": "controller",
       "identifier": "BDXResponder",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 51
+      "line": 52
     },
     {
       "package": "controller",
       "identifier": "BLECentral",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 135
+      "line": 136
     },
     {
       "package": "controller",
       "identifier": "BorderRouterRegistry",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 66
+      "line": 67
     },
     {
       "package": "controller",
       "identifier": "CameraRequestor",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 60
+      "line": 61
     },
     {
       "package": "controller",
       "identifier": "Clock",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 73
+      "line": 74
     },
     {
       "package": "controller",
@@ -24753,28 +24757,28 @@
       "identifier": "CommissionedScanner",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 115
+      "line": 116
     },
     {
       "package": "controller",
       "identifier": "Commissioner",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 42
+      "line": 43
     },
     {
       "package": "controller",
       "identifier": "CommissioningOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 125
+      "line": 126
     },
     {
       "package": "controller",
       "identifier": "DCLStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 112
+      "line": 113
     },
     {
       "package": "controller",
@@ -24788,70 +24792,70 @@
       "identifier": "DiagnosticEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 158
+      "line": 159
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 167
+      "line": 168
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReportKind",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 173
+      "line": 174
     },
     {
       "package": "controller",
       "identifier": "DiagnosticReportSummary",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 170
+      "line": 171
     },
     {
       "package": "controller",
       "identifier": "DiagnosticSectionSource",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 176
+      "line": 177
     },
     {
       "package": "controller",
       "identifier": "Diagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 118
+      "line": 119
     },
     {
       "package": "controller",
       "identifier": "DiscoveryIdentifier",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 151
+      "line": 152
     },
     {
       "package": "controller",
       "identifier": "DiscoveryNames",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 85
+      "line": 86
     },
     {
       "package": "controller",
       "identifier": "Fabric",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 45
+      "line": 46
     },
     {
       "package": "controller",
       "identifier": "GroupKeySet",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 57
+      "line": 58
     },
     {
       "package": "controller",
@@ -24865,7 +24869,7 @@
       "identifier": "GroupTransport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 91
+      "line": 92
     },
     {
       "package": "controller",
@@ -24886,14 +24890,14 @@
       "identifier": "JointFabricOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 148
+      "line": 149
     },
     {
       "package": "controller",
       "identifier": "Links",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 54
+      "line": 55
     },
     {
       "package": "controller",
@@ -24907,63 +24911,63 @@
       "identifier": "MDNSFinding",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 164
+      "line": 165
     },
     {
       "package": "controller",
       "identifier": "NetworkProfiles",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 88
+      "line": 89
     },
     {
       "package": "controller",
       "identifier": "OTAAvailableDetails",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 189
+      "line": 199
     },
     {
       "package": "controller",
       "identifier": "OTAAvailableUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 204
+      "line": 214
     },
     {
       "package": "controller",
       "identifier": "OTACheckPolicy",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 186
+      "line": 196
     },
     {
       "package": "controller",
       "identifier": "OTAConsentState",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 192
+      "line": 202
     },
     {
       "package": "controller",
       "identifier": "OTAImages",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 183
+      "line": 193
     },
     {
       "package": "controller",
       "identifier": "OTAPeerUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 198
+      "line": 208
     },
     {
       "package": "controller",
       "identifier": "OTAPendingUpdate",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 201
+      "line": 211
     },
     {
       "package": "controller",
@@ -24977,14 +24981,14 @@
       "identifier": "OTATarget",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 195
+      "line": 205
     },
     {
       "package": "controller",
       "identifier": "OTAUpdateEvent",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 207
+      "line": 217
     },
     {
       "package": "controller",
@@ -25012,21 +25016,21 @@
       "identifier": "PAAStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 100
+      "line": 101
     },
     {
       "package": "controller",
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1503
+      "line": 1512
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1499
+      "line": 1508
     },
     {
       "package": "controller",
@@ -25040,7 +25044,7 @@
       "identifier": "PeerSet",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 48
+      "line": 49
     },
     {
       "package": "controller",
@@ -25068,14 +25072,14 @@
       "identifier": "RegulatoryLocation",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 129
+      "line": 130
     },
     {
       "package": "controller",
       "identifier": "Sealer",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 94
+      "line": 95
     },
     {
       "package": "controller",
@@ -25096,7 +25100,7 @@
       "identifier": "SessionDiagnostics",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 161
+      "line": 162
     },
     {
       "package": "controller",
@@ -25131,7 +25135,7 @@
       "identifier": "TermsAndConditionsAcknowledgement",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 145
+      "line": 146
     },
     {
       "package": "controller",
@@ -25436,6 +25440,27 @@
     },
     {
       "package": "controller",
+      "identifier": "TestTimeOfASleepingNode",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/time_internal_test.go",
+      "line": 89
+    },
+    {
+      "package": "controller",
+      "identifier": "TestTimeServiceNodesParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/time_internal_test.go",
+      "line": 30
+    },
+    {
+      "package": "controller",
+      "identifier": "TestTimeSourceFloor",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/time_internal_test.go",
+      "line": 108
+    },
+    {
+      "package": "controller",
       "identifier": "TestTraceConnectionStates",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/diagnostics_internal_test.go",
@@ -25481,42 +25506,56 @@
       "identifier": "ThreadNetwork",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 141
+      "line": 142
+    },
+    {
+      "package": "controller",
+      "identifier": "TimeResult",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/facade_types.go",
+      "line": 186
+    },
+    {
+      "package": "controller",
+      "identifier": "TimeSource",
+      "reason": "auto-whitelist:pattern=type-alias",
+      "file": "controller/facade_types.go",
+      "line": 184
     },
     {
       "package": "controller",
       "identifier": "Transport",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 79
+      "line": 80
     },
     {
       "package": "controller",
       "identifier": "TrustMode",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 103
+      "line": 104
     },
     {
       "package": "controller",
       "identifier": "TrustOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 109
+      "line": 110
     },
     {
       "package": "controller",
       "identifier": "TrustStore",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 106
+      "line": 107
     },
     {
       "package": "controller",
       "identifier": "UDPListener",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 76
+      "line": 77
     },
     {
       "package": "controller",
@@ -25530,7 +25569,7 @@
       "identifier": "VendorInfoService",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 63
+      "line": 64
     },
     {
       "package": "controller",
@@ -25544,7 +25583,7 @@
       "identifier": "WiFiNetwork",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/facade_types.go",
-      "line": 138
+      "line": 139
     },
     {
       "package": "controller",
@@ -26251,14 +26290,14 @@
       "identifier": "TestClientIOAbandon",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/client_io_internal_test.go",
-      "line": 41
+      "line": 62
     },
     {
       "package": "controller/camera",
       "identifier": "TestClientIOTimePush",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/camera/client_io_internal_test.go",
-      "line": 21
+      "line": 28
     },
     {
       "package": "controller/camera",
@@ -28477,7 +28516,7 @@
       "identifier": "TestLITSupportedParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/icd_lit_supported_parity_matterjs_test.go",
-      "line": 41
+      "line": 45
     },
     {
       "package": "controller/client",
@@ -28485,6 +28524,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/received_internal_test.go",
       "line": 60
+    },
+    {
+      "package": "controller/client",
+      "identifier": "TestLongIdleTimeOperatingParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/long_idle_time_parity_matterjsserver_internal_test.go",
+      "line": 17
     },
     {
       "package": "controller/client",
@@ -30679,6 +30725,27 @@
     },
     {
       "package": "controller/commissioner",
+      "identifier": "TestSynchronizeTime",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/synctime_test.go",
+      "line": 116
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestSynchronizeTimeEnds",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/synctime_test.go",
+      "line": 202
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestSynchronizeTimeGoesOn",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/synctime_test.go",
+      "line": 184
+    },
+    {
+      "package": "controller/commissioner",
       "identifier": "TestTermsRequiredBeforeArmFailSafe",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/terms_test.go",
@@ -31544,6 +31611,55 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/dcl/snapshot/snapshot_test.go",
       "line": 168
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleClose",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 240
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleNextDelay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 224
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 104
+    },
+    {
+      "package": "controller/internal/nodecycle",
+      "identifier": "TestCycleStartsOver",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go",
+      "line": 199
+    },
+    {
+      "package": "controller/internal/timekeeper",
+      "identifier": "TestDelaysParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
+      "line": 106
+    },
+    {
+      "package": "controller/internal/timekeeper",
+      "identifier": "TestKeeperParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
+      "line": 138
+    },
+    {
+      "package": "controller/internal/timekeeper",
+      "identifier": "TestKeeperSlotIsThePushs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go",
+      "line": 386
     },
     {
       "package": "controller/internal/updates",
@@ -32673,6 +32789,27 @@
       "line": 16
     },
     {
+      "package": "controller/refresh",
+      "identifier": "TestServiceParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
+      "line": 99
+    },
+    {
+      "package": "controller/refresh",
+      "identifier": "TestServiceReads",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
+      "line": 186
+    },
+    {
+      "package": "controller/refresh",
+      "identifier": "TestServiceWithoutRules",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/refresh/service_parity_matterjsserver_internal_test.go",
+      "line": 204
+    },
+    {
       "package": "controller/softwareupdate",
       "identifier": "TestHeaderWriter",
       "reason": "auto-whitelist:pattern=test-file",
@@ -32930,6 +33067,76 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/softwareupdate/images_origin_test.go",
       "line": 52
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestNextChangeParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/plan_parity_matterjsserver_test.go",
+      "line": 383
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPlanOfNewYearIsNoChange",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/plan_parity_matterjsserver_test.go",
+      "line": 407
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPlanOfParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/plan_parity_matterjsserver_test.go",
+      "line": 127
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPlanOfTwoChangesInOneDay",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/plan_parity_matterjsserver_test.go",
+      "line": 424
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPushClock",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/push_parity_matterjsserver_test.go",
+      "line": 291
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPushDeclined",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/push_parity_matterjsserver_test.go",
+      "line": 274
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPushParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/push_parity_matterjsserver_test.go",
+      "line": 100
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestPushZone",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/push_parity_matterjsserver_test.go",
+      "line": 315
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestSegmentsParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/plan_parity_matterjsserver_test.go",
+      "line": 88
+    },
+    {
+      "package": "controller/timesync",
+      "identifier": "TestTargetParityMatterjsServer",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/timesync/push_parity_matterjsserver_test.go",
+      "line": 231
     },
     {
       "package": "controller/topology",
