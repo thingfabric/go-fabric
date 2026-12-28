@@ -48,7 +48,7 @@ const testparityPlannedRatchet = 2
 // upstream cases, or a re-check that finds a case not covered after all,
 // raises the missing count and says why.
 const (
-	testparityPortedRatchet  = 195
+	testparityPortedRatchet  = 196
 	testparityMissingRatchet = 759
 )
 
@@ -58,7 +58,7 @@ const (
 // others: a case moved from missing to left, or a left case ported after
 // all, moves it in the same commit, so a missing list cannot shrink into
 // left unseen.
-const testparityLeftRatchet = 875
+const testparityLeftRatchet = 866
 
 // The matterjs-server register's four ratchets, exact in both directions as
 // the matter.js register's are (the comments above give the rules).

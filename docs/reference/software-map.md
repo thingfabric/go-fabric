@@ -527,7 +527,7 @@ flowchart TD
 | `internal/vocabseam` | Package vocabseam carries the one-way seam through which the server runtime, cluster/specserver, reaches the unexported helpers of the model vocabulary, cluster/spec, that it shares with it (ADR 0033 decision 6): the held type of a relaxed constraint, the stored form of a value, the element-id check of a definition, the features-only view of a context and the probe of a Nullable. |
 | `internal/wrapseam` | Package wrapseam carries the one-way seam through which a typed server — the generated &lt;cluster&gt;def.Server — is bound to the cluster server it types: by the device's typed accessors (device.ServerOf and the accessor of each declared cluster), by a generated declaration's hooks, and by this module's tests. |
 | `surface` | Package surface holds the served surface of a node as a value, and the policies that decide it (ADR 0030 "The served surface is a value under policies"). |
-| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at 2fc8945be for the fields a network topology needs. |
+| `thread/brdiscovery` | Package brdiscovery is a passive registry of the Thread border routers on the LAN, discovered over DNS-SD: a port of matter.js packages/thread-br-client/src/discovery/BorderRouterRegistry.ts at 2fc8945be. |
 
 ### security-and-storage
 

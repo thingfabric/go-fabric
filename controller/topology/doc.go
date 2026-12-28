@@ -40,7 +40,6 @@
 // and externals by extended PAN id.
 //
 // Left out: the route-table supplement (an edge from a RouteTable entry,
-// via_route_table, path_cost), and feeding thread/otbr's border-router
-// list from the registry, a separate decision. Each pin lift of
-// matterjs-server re-reads both.
+// via_route_table, path_cost). Each pin lift of matterjs-server re-reads
+// it.
 package topology

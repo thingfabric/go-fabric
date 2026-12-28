@@ -2621,8 +2621,11 @@ the same node and connection rules, thresholds and ids; `Service` with the
 its 30 s deadline and concurrency 4, and the hash gate. The border-router
 registry is `thread/brdiscovery`'s (issue #461), a port of matter.js's
 `BorderRouterRegistry` (`packages/thread-br-client/src/discovery/BorderRouterRegistry.ts`
-at `db021da0`) on the controller's DNS-SD cache, which admits `_meshcop`
-and `_trel`; parity with matter.js, so no row of its own. Left out: the
+at `2fc8945be`) on the controller's DNS-SD cache, which admits `_meshcop`
+and `_trel`; since issue #894 its entry is matter.js's whole
+`BorderRouterEntry`, addresses, ports, versions and identifiers included
+(BD-Thread-BRAddressOrder and BD-Thread-BRAddressesTyped for the two
+differences). Left out: the
 route-table supplement. Differences in the Go form: the node-change hook
 (`client.Node.OnChanged`, through the registry's `OnNodeChanged`) carries no path, so every applied report schedules
 a debounced rebuild where matterjs-server filters to clusters 49/51/53/54;
@@ -6922,6 +6925,29 @@ As of 2026-11-14, connectedhomeip's
 again; what this entry says of it is unverified.
 
 The fail-safe's revert of the border router's dataset is attempted once and its failure only logged, as connectedhomeip ignores `RevertConfiguration`'s result (`src/app/clusters/network-commissioning/NetworkCommissioningCluster.cpp:1001` at `6170af84`) and its driver drops the backup whether or not it was restored (`src/platform/OpenThread/GenericNetworkCommissioningThreadDriver.cpp:150-153`). Mirrored: after a failed revert the border router stays on the dataset the fail-safe was to take back.
+
+### BD-Thread-BRAddressOrder — a border router's addresses are in numeric order inside their class
+
+matter.js lists the addresses of a border router IPv4 first, then IPv6 as
+global, unique local, link-local and the rest, and orders each class with
+`localeCompare` (`packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:489-516`
+at `2fc8945be`). `thread/brdiscovery` has the same classes in the same order
+and compares numerically inside one (`sortAddresses`, `netip.Addr.Compare`).
+Reason: `localeCompare` follows the collation of the runtime, an order a test
+cannot state; the order inside a class decides nothing but which address of
+equal kind is listed first. For which addresses the two orders differ was not
+measured. Pinned by `TestSortAddresses`.
+
+### BD-Thread-BRAddressesTyped — a border router's addresses are typed and keep the interface
+
+matter.js lists the A and AAAA records' text, a link-local address without the
+interface it belongs to
+(`packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:478-487` at
+`2fc8945be`). `brdiscovery.Entry.Addresses` are `netip.Addr`s, and an fe80::
+one is zoned to the interface its record arrived on, as `client/discovery`
+zones a device's. Reason: the module can dial what it lists. A host that needs
+matter.js's strings writes `a.WithZone("").String()`. Pinned by `TestHost`
+(`client/discovery`) and `TestBorderRouterRegistryParityMatterJS`.
 
 ### BD-chip-AmbientContextSensing-RulesInServer — detections, hold times and the count rules follow connectedhomeip; the kit mounts it only as a host server
 

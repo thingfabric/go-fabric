@@ -14,6 +14,9 @@ pseudo-version of `main`.
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
 
+- `thread/brdiscovery`: `Entry` has every field of matter.js's border router entry: `Addresses`, `MeshCoPPort`, `TRELPort`, `ThreadVersion`, `SoftwareVersion`, `RecordVersion`, `DomainName`, `BorderAgentID`, `StateBitmap`, `ActiveTimestamp`, `PartitionID` and `Sources`. A changed address or port of a border router raises an `EventUpdated`. `Entry.State` decodes the state bitmap, `Entry.Dialable` and `Rank` choose among entries (#894).
+- `client/discovery`: `Names.Host` reads the cached addresses of a host name and `Names.WatchHost` reports their changes (#894).
+
 ### Fixed
 
 - `controller`: a `Pair` takes up an address the device gets while the attempt runs. A device whose first resolved address does not work, an IPv4 address of a device that listens on IPv6 only for example, was not commissioned although its other addresses arrived within the budget (#888). While no address has answered, the attempt waits for a further one until its budget (`PairOptions.PASETimeout`) ends.
@@ -21,6 +24,7 @@ pseudo-version of `main`.
 
 ### Changed
 
+- `thread/brdiscovery`: `Entry` holds slices, so two entries no longer compare with `==`; compare the fields you mean, or use `reflect.DeepEqual`. A literal without field names no longer compiles (#894).
 - The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
 
