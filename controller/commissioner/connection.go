@@ -211,7 +211,7 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 		followed := make(chan struct{})
 		go func() {
 			defer close(followed)
-			c.follow(cfg.addressChanges(abortCtx))
+			c.follow(cfg.addressChanges(abortCtx)) //nolint:contextcheck // every attempt derives its context from abortCtx
 		}()
 		defer func() {
 			abort(nil)
