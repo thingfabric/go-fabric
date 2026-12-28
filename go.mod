@@ -1,6 +1,6 @@
 module thingfabric.dev/go-fabric
 
-go 1.27.4
+go 1.27.5
 
 require (
 	filippo.io/nistec v0.0.4
