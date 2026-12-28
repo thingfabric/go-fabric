@@ -1,28 +1,31 @@
 {
   "commit": "9df552b14ab837cdc2480477dee1aeaa57225ae7",
   "roots": [
-    "packages/custom-clusters/test/AqaraClusterTest.ts",
     "packages/custom-clusters/test/ClusterExtensionTest.ts",
-    "packages/custom-clusters/test/HeimanClusterTest.ts",
-    "packages/custom-clusters/test/IkeaClusterTest.ts",
     "packages/custom-clusters/test/UnitTestingClusterTest.ts",
-    "packages/custom-clusters/test/YeelightClusterTest.ts",
-    "packages/custom-clusters/test/ZimiClusterTest.ts",
     "packages/ws-client/test/TopologyUtilsTest.ts",
     "packages/ws-controller/test/CameraCommandsTest.ts",
     "packages/ws-controller/test/CameraErrorsTest.ts",
     "packages/ws-controller/test/CameraStreamManagerTest.ts",
     "packages/ws-controller/test/CameraVideoAllocateTest.ts",
     "packages/ws-controller/test/CameraWireContractTest.ts",
+    "packages/ws-controller/test/CustomClusterPollerTest.ts",
+    "packages/ws-controller/test/HostTimeZoneTest.ts",
+    "packages/ws-controller/test/LongIdleTimeTest.ts",
     "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
     "packages/ws-controller/test/MatterControllerCameraStreamsTest.ts",
     "packages/ws-controller/test/NetworkTopologyServiceTest.ts",
+    "packages/ws-controller/test/NodeProcessorTest.ts",
     "packages/ws-controller/test/OverlayPolicyTest.ts",
     "packages/ws-controller/test/SdpConstraintsTest.ts",
     "packages/ws-controller/test/SessionRegistryClientKeyTest.ts",
     "packages/ws-controller/test/SnapshotPolicyTest.ts",
     "packages/ws-controller/test/StartingSessionSignallingTest.ts",
     "packages/ws-controller/test/StreamPolicyTest.ts",
+    "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+    "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+    "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+    "packages/ws-controller/test/TimeSyncManagerTest.ts",
     "packages/ws-controller/test/VideoWindowSearchTest.ts",
     "packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
     "packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",
@@ -33,15 +36,6 @@
   ],
   "files": [
     {
-      "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
-      "lines": 350,
-      "sha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d",
-      "describes": [
-        "Aqara ambient sensing clusters",
-        "Aqara lighting cluster"
-      ]
-    },
-    {
       "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
       "lines": 621,
       "sha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e",
@@ -50,44 +44,11 @@
       ]
     },
     {
-      "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
-      "lines": 249,
-      "sha": "d7b993b539b0664b915d7473cc08d15ab45e38fe",
-      "describes": [
-        "Heiman cluster",
-        "Heiman function-specific clusters"
-      ]
-    },
-    {
-      "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
-      "lines": 32,
-      "sha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0",
-      "describes": [
-        "IKEA ValveCalibration cluster"
-      ]
-    },
-    {
       "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
       "lines": 26,
       "sha": "aa3849200ff7cbf1157e0dabec57c054e293e540",
       "describes": [
         "CHIP UnitTesting cluster"
-      ]
-    },
-    {
-      "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
-      "lines": 173,
-      "sha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b",
-      "describes": [
-        "Yeelight Cube Lite clusters"
-      ]
-    },
-    {
-      "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
-      "lines": 89,
-      "sha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a",
-      "describes": [
-        "Zimi clusters"
       ]
     },
     {
@@ -150,6 +111,30 @@
       ]
     },
     {
+      "path": "packages/ws-controller/test/CustomClusterPollerTest.ts",
+      "lines": 204,
+      "sha": "2363d6b4c381d4f1c9d922ff729e13764ba30f71",
+      "describes": [
+        "CustomClusterPoller"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/HostTimeZoneTest.ts",
+      "lines": 443,
+      "sha": "cebb4b2eea4075862f65e17b91a6c003b517487c",
+      "describes": [
+        "hostTimeZone"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/LongIdleTimeTest.ts",
+      "lines": 53,
+      "sha": "67bcfe951fa69c8dbe9cf42f9bf6298fc8b7b424",
+      "describes": [
+        "isLongIdleTimeDevice"
+      ]
+    },
+    {
       "path": "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
       "lines": 909,
       "sha": "2c50f8b107b9717d05b2f3e9a33889cd5aeee0ac",
@@ -176,6 +161,14 @@
       "sha": "c7414f2618576185fadb1ebd5e23b5133b3ec8f2",
       "describes": [
         "NetworkTopologyService"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/NodeProcessorTest.ts",
+      "lines": 221,
+      "sha": "6b391bac1d0d93321aedb20af5375f8d0b2eea48",
+      "describes": [
+        "NodeProcessor"
       ]
     },
     {
@@ -226,6 +219,43 @@
       "sha": "faa42d0c973258101436538c54bd0584a59cc538",
       "describes": [
         "streamPolicy"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+      "lines": 207,
+      "sha": "ce8f6203387f5fd429b1ca76bc9d6cea36ed2dca",
+      "describes": [
+        "ThreadDetailsPoller"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+      "lines": 1679,
+      "sha": "bb8379319933ebeeb6a0b536f156ba0f769e6338",
+      "describes": [
+        "ThreadDiagnosticsService"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+      "lines": 243,
+      "sha": "33e5a32561908496bf39e973c0a3f8f1ec78985f",
+      "describes": [
+        "pushNodeTime"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncManagerTest.ts",
+      "lines": 766,
+      "sha": "70330540be177dce486753425a84584d5b656cc9",
+      "describes": [
+        "hasTimeSyncCluster",
+        "hasTimeZoneFeature",
+        "dstOffsetListMaxSize",
+        "startupDelay",
+        "resyncDelay",
+        "TimeSyncManager"
       ]
     },
     {

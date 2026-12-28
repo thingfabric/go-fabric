@@ -57,7 +57,6 @@ notes/parity/matterjs_tests.md	matter.js	packages/node/src/storage/client/Remote
 notes/parity/matterjs_tests.md	matter.js	packages/node/test/endpoint/server/InteractionProtocolTest.ts	28030bd7874fe21d	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/node/test/node/ClientNodeTest.ts	d3347d087179f66b	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/protocol/src/session/pase/PaseServer.ts	5fd929bb181a8b29	the name of a matter.js test case, as the register's key
-notes/parity/matterjs_tests.md	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	c2cdb1b22249d613	the name of a matter.js test case, as the register's key
 notes/parity/matterjs_tests.md	matter.js	packages/types/src/tlv/TlvNumber.ts	13da0a8aacabbdba	the name of a matter.js test case, as the register's key
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/AGENTS.md	6ffa952102f07d58	the name of a matterjs-server test case, as the register's key
 notes/parity/matterjsserver_tests.md	matterjs-server	packages/ws-controller/test/WebSocketCredentialsApiTest.ts	cd2fd24c0025a0b7	the name of a matterjs-server test case, as the register's key

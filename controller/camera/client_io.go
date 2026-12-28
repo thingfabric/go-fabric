@@ -5,8 +5,10 @@ package camera
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
+	"time"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
@@ -14,11 +16,11 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
-	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/im"
 )
 
@@ -73,15 +75,20 @@ func unknownNode(nodeID datatype.NodeID) error {
 type clientIO struct {
 	cameraNodes
 	link nodeLink
-	// pushTime is the host's time push (Config.SyncTime), nil for none.
+	// pushTime is the host's time push: Config.SyncTime, else hostTime; nil
+	// for none.
 	pushTime func(context.Context, *client.Node) error
 	clk      clock.Clock
+	floor    time.Time // the root certificate's NotBefore
 	log      *slog.Logger
 }
 
 func newClientIO(ctrl *controller.Controller, pushTime func(context.Context, *client.Node) error, log *slog.Logger) *clientIO {
 	nodes := cameraNodes{ctrl}
-	return &clientIO{cameraNodes: nodes, link: nodes, pushTime: pushTime, clk: ctrl.Clock(), log: log}
+	if pushTime == nil {
+		pushTime = hostTime(ctrl)
+	}
+	return &clientIO{cameraNodes: nodes, link: nodes, pushTime: pushTime, clk: ctrl.Clock(), floor: ctrl.Fabric().NotBefore(), log: log}
 }
 
 // cluster is a cluster of the camera's image, nil when absent.
@@ -275,8 +282,9 @@ func (io *clientIO) sendEndSession(ctx context.Context, k sessionKey, reason uin
 	return io.command(ctx, k.target, wpdef.EndSessionRequest{WebRtcSessionId: k.id, Reason: reason})
 }
 
-// syncTime pushes this controller's time to the node: the host's push
-// when Config.SyncTime is set, else SetUTCTime on the root endpoint.
+// syncTime pushes this controller's time to the node: the push the service was
+// built with, else UTC alone by the controller's clock. The camera asked for
+// the time, so that needs no controller.Config.Time.
 func (io *clientIO) syncTime(ctx context.Context, nodeID datatype.NodeID) error {
 	if io.pushTime != nil {
 		n := io.node(nodeID)
@@ -285,8 +293,39 @@ func (io *clientIO) syncTime(ctx context.Context, nodeID datatype.NodeID) error 
 		}
 		return io.pushTime(ctx, n)
 	}
-	us := uint64(io.clk.Now().Sub(matterEpoch).Microseconds()) //nolint:gosec // G115: a clock after 2000
-	return io.command(ctx, target{nodeID: nodeID}, tsdef.SetUtcTimeRequest{UtcTime: us, Granularity: tsdef.GranularityMillisecondsGranularity})
+	return timeTaken(timesync.Push(ctx, cameraInvoker{io, nodeID}, timesync.Target{}, timesync.Source{Clock: io.clk, Floor: io.floor}))
+}
+
+// hostTime is the push of a controller that has a time for its nodes
+// ([controller.Controller.Time]), nil without one.
+func hostTime(ctrl *controller.Controller) func(context.Context, *client.Node) error {
+	t := ctrl.Time()
+	if t == nil {
+		return nil
+	}
+	return func(ctx context.Context, n *client.Node) error { return timeTaken(t.Sync(ctx, n)) }
+}
+
+// timeTaken is the error of a push to a camera that waits for the time: one
+// that declined it has not got it. A time zone that failed does not matter to
+// a certificate check.
+func timeTaken(res controller.TimeResult, err error) error {
+	if err == nil && res.Declined {
+		return errTimeDeclined
+	}
+	return err
+}
+
+var errTimeDeclined = errors.New("camera: the camera declined the time")
+
+// cameraInvoker sends a push's commands to a camera.
+type cameraInvoker struct {
+	io     *clientIO
+	nodeID datatype.NodeID
+}
+
+func (i cameraInvoker) Invoke(ctx context.Context, ep datatype.EndpointNumber, req spec.RequestPayload, opts client.InvokeOptions) (client.Result, error) {
+	return i.io.link.invoke(ctx, target{nodeID: i.nodeID, endpointID: ep}, req, opts)
 }
 
 // decoder is a pointer to a generated response.

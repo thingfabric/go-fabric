@@ -387,7 +387,7 @@ The steps carry matter.js's numbers and names
 (`ControllerCommissioningFlow.ts`): `GetInitialData` 0.1,
 `GeneralCommissioning.ArmFailsafe` 7.1,
 `GeneralCommissioning.ConfigureRegulatoryInformation` 8.1,
-`TimeSynchronization.SynchronizeTime` 8.2,
+`TimeSynchronization.SynchronizeTime` 8.2 (skipped without `Config.Time`),
 `OperationalCredentials.DeviceAttestation` 10.1,
 `OperationalCredentials.Certificates` 11.1, `AccessControl` 15.1,
 `NetworkCommissioning.Validate`, `.Wifi` and `.Thread` 16.1 to 16.3 (BLE
@@ -772,7 +772,10 @@ doc comment names the fields a host sets.
 - **Read.** `Node.Read` applies the report to the image and returns it.
   Its paths are promoted fields (`req.Attributes = …`). Unless
   `IncludeKnownVersions` is set, the cached data versions go along
-  as filters, so the peer sends only clusters that changed.
+  as filters, so the peer sends only clusters that changed. When a
+  subscription reports an attribute while the read is under way, the image
+  keeps the reported value; the returned report has the answer as the device
+  sent it.
 - **Write.** `Node.Write` takes `client.WriteRequest`s, each a path and a
   value. The value is a generated struct or request, a `spec.List`, or a
   scalar `spec.Value` (`spec.Int16(2250)`, `spec.Uint8(20)`,
@@ -890,9 +893,8 @@ that does not fit is `client.ErrJSONValue`. Every cluster of the Matter
 GroupKeyManagement included (their servers are hand-written; their
 packages carry the definition and the typed state only), so an ACL entry
 or a fabric list reads and writes typed. A cluster outside the model is
-untyped until the program registers a definition: its own, a
-`*spec.Cluster` under a vendor-prefixed id, or one the module ships under
-`cluster/custom`. That is one call before `controller.New`:
+untyped until the program registers a definition, a `*spec.Cluster`. That is
+one call before `controller.New`:
 
 ```go
 import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
@@ -900,17 +902,14 @@ import "thingfabric.dev/go-fabric/cluster/custom/unittesting"
 spec.Register(unittesting.Definition) // chip's cluster for tests, 0xFFF1FC05
 ```
 
-The module ships definitions of 25 more, the clusters Aqara, Eve, Heiman, IKEA,
-Yeelight and others add to their devices, and the attributes Apple and WAGO add to
-Thermostat and WindowCovering: `spec.Register(custom.Definitions()...)` and
-`spec.RegisterExtension(custom.Extensions()...)`.
-[Custom clusters](../reference/custom-clusters.md) lists them and says where they come from.
+The module has no definition of a vendor's cluster. A program brings those its
+devices need, and `spec.RegisterExtension` takes what a vendor adds to a
+standard cluster. [Custom clusters](../reference/custom-clusters.md) says how
+to generate them from a snapshot, and where to find some that exist.
 
 Importing the package registers nothing, since the registry is the
 process's: a server of that id in the same program is decoded by the
-definition too, and a second definition of one id panics. A program that
-generates types for its own clients reads the shipped definitions from
-`parity.CustomJSON()`, in the form of `parity.SchemaJSON()`'s clusters.
+definition too, and a second definition of one id panics.
 
 The JSON is written as
 JavaScript's `JSON.stringify` writes it: `<`, `>` and `&` are not escaped,
@@ -1311,6 +1310,51 @@ admits these images and logs each admission
 record — may come over `http:` from any address and needs no checksum.
 
 *Source: `dcl/ota.go` (`OTAVersions.Download`, `OTAVersions.DownloadHostURL`), `dcl/client.go` (`Client.AllowPrivateDestinations`, `newGuardedClient`), `controller/softwareupdate/images.go` (`Images.DownloadUpdate`, `Images.UpdateInfoFromURL`, `ImagesConfig.AllowUnverifiedLedgerImages`).*
+
+### Time
+
+`Config.Time` lets the controller give its nodes the host's time:
+
+```go
+berlin, err := time.LoadLocation("Europe/Berlin")
+// …
+cfg.Time = &controller.TimeConfig{
+	Source:  controller.TimeSource{Location: berlin, Floor: buildTime},
+	Service: true,
+}
+```
+
+- **At commissioning**, step 8.2: a device with the TimeSynchronization
+  cluster gets SetUTCTime and, when it takes a time zone, SetTimeZone and
+  SetDSTOffset, before it has to check a certificate. Whatever it makes
+  of them, the commissioning goes on; the step takes ten seconds at the
+  most.
+- **On request**: `Controller.Time().Sync(ctx, node)`. A node that keeps a
+  time of its own answers with `Declined`, which is no error. Call it for
+  every node after the host's clock was set anew: the service does not
+  notice the step.
+- **As a service**, with `Service`: a first round a few minutes after the
+  start, then daily and a minute after the zone changes its offset; a node
+  that connects, at most once a day; a node that reports a time failure,
+  at most once a minute. It serves the nodes with an automatic
+  subscription. A long-idle-time node gets the time when it wakes. Nodes
+  that connect at the same time are served at the same time; only a round
+  spaces them.
+
+**The host vouches for its clock.** A node takes the time as given and
+judges certificates, schedules and time-bound access by it. The controller
+sends nothing while the clock reads a time before `Floor` or before the
+start of the fabric's root certificate, but it cannot notice a clock that
+runs ahead. Set `Config.Time` where a time service sets the clock.
+
+**`Location` replaces the zone the node has**, another administrator's
+too, and an unattested device learns its name at commissioning. Without one
+no zone is sent.
+
+Without `Config.Time` the controller sends no time, but for the one a
+camera needs before a session ([Camera](../guides/camera.md)).
+
+*Source: `controller/time.go`, `controller/timesync`, `controller/commissioner/synctime.go`.*
 
 ### TCP
 

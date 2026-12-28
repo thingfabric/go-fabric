@@ -75,6 +75,7 @@ type rules struct {
 	Aliases    aliasRule    `json:"aliases"`
 	Facade     facadeRule   `json:"facade_signatures"`
 	Reexports  reexportRule `json:"value_reexports"`
+	Vendors    vendorRule   `json:"vendor_ids"`
 }
 
 // matchesAny reports whether path matches one of patterns.
@@ -300,6 +301,9 @@ func loadRules(t *testing.T) rules {
 	}
 	if err := r.Reexports.validate(); err != nil {
 		t.Fatalf("layers.json: value_reexports: %v", err)
+	}
+	if err := r.Vendors.validate(); err != nil {
+		t.Fatalf("layers.json: vendor_ids: %v", err)
 	}
 	return r
 }

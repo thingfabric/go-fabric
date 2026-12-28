@@ -135,6 +135,10 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/controller/internal/updateseam", min: 0, unmeasurable: true, why: "declaration-only seam: function variables controller/softwareupdate installs from its init, controller/internal/updates reads at its initialisation"},
 	{pkg: "thingfabric.dev/go-fabric/controller/dcl/snapshot", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/controller/topology", min: 95},
+	{pkg: "thingfabric.dev/go-fabric/controller/refresh", min: 97},
+	{pkg: "thingfabric.dev/go-fabric/controller/timesync", min: 100},
+	{pkg: "thingfabric.dev/go-fabric/controller/internal/nodecycle", min: 93},
+	{pkg: "thingfabric.dev/go-fabric/controller/internal/timekeeper", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/controller/link", min: 96, why: "what is not covered is the applier's transport-error branches (a failed read of the source or a target, a withdrawal or restore whose write fails)"},
 	// 94.9-95.3 over six local runs, 94.8 in CI: eleven one-statement
 	// blocks of browse.go, loop.go, operational.go and service.go are the
@@ -169,6 +173,7 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/thread", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/thread/brdiscovery", min: 98},
+	{pkg: "thingfabric.dev/go-fabric/thread/netdiag", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr/otbrtest", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/diag", min: 100},
@@ -353,7 +358,6 @@ var floors = []packageFloor{
 	// covering it would mean a test that runs the gate over the module the
 	// gate is part of.
 	{pkg: "thingfabric.dev/go-fabric/script/coverfloor", min: 58},
-	{pkg: "thingfabric.dev/go-fabric/script/customsnapshot", min: 83, why: "the snapshot is generated from the definitions and compared with the committed one in the test, and run writes both files below a root of the test's; main (flags, the exit) and the errors of the file system are exercised by go generate ./parity. The test that reads a matterjs-server clone runs no statement of its own here: 83.7 with the clone and without it"},
 	{pkg: "thingfabric.dev/go-fabric/script/docscheck", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/errprefix", min: 0, unmeasurable: true, why: "test only, no statements to cover: the guard is the test"},
 	{pkg: "thingfabric.dev/go-fabric/script/fabricscopecheck", min: 0, unmeasurable: true, why: "doc and test only, no statements to cover: the guard is the test"},
@@ -463,35 +467,6 @@ var floors = []packageFloor{
 	// definition specserver.New refuses) and a value the definition
 	// refuses at a refresh.
 	{pkg: "thingfabric.dev/go-fabric/cluster/threadbr", min: 97},
-	// The definitions generated from parity/custom.json and their index.
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/aqaraambientsensingconfiguration", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/aqaraambientsensingunion", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/aqaralighting", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/aqaraoccupantlocation", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/draftelectricalmeasurement", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/eve", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heiman", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heimansmokeco", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heimansound", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heimansystemsettings", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heimantemperaturehumidity", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/heimanvisualindicator", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/ikeavalvecalibration", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/inovelli", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/neo", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/tcldehumidifier", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/thermostatextension", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/thirdrealitymetering", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/wago", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/windowcoveringextension", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/yeelightbasic", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/yeelightbasicconfig", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/yeelightcubecontrol", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/yeelightenhancedcoloreffectconfigv2", min: 100},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/yeelightovertheair", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/zimisenoa", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
-	{pkg: "thingfabric.dev/go-fabric/cluster/custom/zimiswitch", min: 0, unmeasurable: true, why: "ids, constants and one definition: attributes of scalar types need no decoder"},
 	{pkg: "thingfabric.dev/go-fabric/cluster/custom/unittesting", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec", min: 97},
 	// The server runtime of the cluster definitions (ADR 0033).

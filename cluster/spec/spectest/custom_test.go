@@ -4,38 +4,42 @@
 package spectest_test
 
 import (
-	"slices"
 	"testing"
 
-	"thingfabric.dev/go-fabric/cluster/custom/wago"
-	"thingfabric.dev/go-fabric/cluster/custom/windowcoveringextension"
 	"thingfabric.dev/go-fabric/cluster/spec"
+	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
-	windowdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
-// TestCustomChecks: the checks of the clusters and extensions outside the
-// Matter model accept what the snapshot gives and report a changed name, an
-// element that is missing and one the standard cluster has.
+// hostSnapshot is the snapshot a host's definitions are generated from in the
+// generator's test.
+const hostSnapshot = "../../../script/clustergen/testdata/host/custom.json"
+
+// TestCustomChecks: the checks of the clusters and extensions a host brings
+// accept what its snapshot states and report a cluster it does not have, a
+// changed element, one that is missing and one the standard cluster has.
 func TestCustomChecks(t *testing.T) {
 	t.Parallel()
-	spectest.CheckCustomDefinition(t, wago.Definition)
-	spectest.CheckCustomExtension(t, windowcoveringextension.Extension)
+	dimmed := spec.Attribute{
+		ID: 0xFFF20001, Name: "AcmeDimmedLevel", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8},
+		Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
+		Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
+	}
+	extension := func(attrs ...spec.Attribute) *spec.Extension {
+		return &spec.Extension{Cluster: onoffdef.ClusterID, Name: onoffdef.Name, Attributes: attrs}
+	}
+	spectest.CheckCustomExtension(t, hostSnapshot, extension(dimmed))
 
-	def := *wago.Definition
-	def.Attributes = slices.Clone(def.Attributes)
-	def.Attributes[0].Name = "Changed"
-	r := &recorder{TB: t}
-	spectest.CheckCustomDefinition(r, &def)
-	wantReport(t, "a changed name", r.errs, "directlyConnected missing")
-
-	ext := *windowcoveringextension.Extension
-	ext.Attributes = ext.Attributes[1:]
 	missing := &recorder{TB: t}
-	spectest.CheckCustomExtension(missing, &ext)
-	ext.Attributes = append([]spec.Attribute{*windowdef.Definition.Attribute(windowdef.AttrType)}, ext.Attributes...)
+	spectest.CheckCustomExtension(missing, hostSnapshot, extension())
+	wantReport(t, "a missing element", missing.errs, "AcmeDimmedLevel missing")
 	standard := &recorder{TB: t}
-	spectest.CheckCustomExtension(standard, &ext)
-	wantReport(t, "a missing element", missing.errs, "WagoTravelTimeUp missing")
+	spectest.CheckCustomExtension(standard, hostSnapshot, extension(dimmed, *onoffdef.Definition.Attribute(onoffdef.AttrOnOff)))
 	wantReport(t, "an element of the standard cluster", standard.errs, "the standard cluster has the attribute 0x0000")
+
+	changed := &recorder{TB: t}
+	spectest.CheckCustomDefinition(changed, hostSnapshot, &spec.Cluster{ID: 0xFFF1FC20, Name: "AcmeLampCluster", Revision: 1})
+	wantReport(t, "another revision", changed.errs, "rev 1 base \"\", snapshot AcmeLampCluster rev 2")
 }

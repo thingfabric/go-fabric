@@ -13,6 +13,7 @@ package paritytest
 
 import (
 	"encoding/json"
+	"os"
 	"regexp"
 	"strings"
 	"sync"
@@ -130,19 +131,29 @@ func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	return clusterOf(tb, clusterIndex(), "the matter.js schema snapshot", id)
 }
 
-// CustomClusterSnapshot returns the entry of cluster id in the snapshot of the
-// clusters outside the Matter model (parity/custom.json), or fails tb.
-func CustomClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
+// CustomClusterSnapshot returns the entry of cluster id in the snapshot of
+// clusters outside the Matter model at path, a host's
+// (docs/reference/custom-clusters.md), or fails tb.
+func CustomClusterSnapshot(tb testing.TB, path string, id datatype.ClusterID) *Cluster {
 	tb.Helper()
-	return clusterOf(tb, customIndex(), "the custom snapshot", id)
+	return clusterOf(tb, indexOf(readFile(tb, path), "clusters"), path, id)
 }
 
 // CustomExtensionSnapshot returns the entry of what is added to the standard
 // cluster id in the same snapshot, or fails tb. It has no revision and no
 // features.
-func CustomExtensionSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
+func CustomExtensionSnapshot(tb testing.TB, path string, id datatype.ClusterID) *Cluster {
 	tb.Helper()
-	return clusterOf(tb, extensionIndex(), "the custom snapshot's extensions", id)
+	return clusterOf(tb, indexOf(readFile(tb, path), "extensions"), path+" (extensions)", id)
+}
+
+func readFile(tb testing.TB, path string) []byte {
+	tb.Helper()
+	raw, err := os.ReadFile(path) //nolint:gosec // the snapshot the test names
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return raw
 }
 
 func clusterOf(tb testing.TB, index map[datatype.ClusterID]json.RawMessage, what string, id datatype.ClusterID) *Cluster {
@@ -162,12 +173,9 @@ func clusterOf(tb testing.TB, index map[datatype.ClusterID]json.RawMessage, what
 // decode again for every check. A snapshot that does not parse yields an
 // empty index, and every lookup fails (package parity's own test names
 // the parse error).
-var (
-	clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.SchemaJSON(), "clusters") })
-	customIndex  = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "clusters") })
-	// extensionIndex is the index of the entries of "extensions".
-	extensionIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage { return indexOf(matterparity.CustomJSON(), "extensions") })
-)
+var clusterIndex = sync.OnceValue(func() map[datatype.ClusterID]json.RawMessage {
+	return indexOf(matterparity.SchemaJSON(), "clusters")
+})
 
 // indexOf are the entries of a snapshot's list, by id.
 func indexOf(snapshot []byte, list string) map[datatype.ClusterID]json.RawMessage {

@@ -613,6 +613,21 @@ _, _ = sess.Stop()
 _ = svc.Release(ctx, owner) // when the owner goes: ends what it still holds
 ```
 
+Two values of a new video stream are the module's where the request states
+none, and a host can set them on `camera.Config`: `KeyFrameInterval`, 4
+seconds, and `DefaultMaxFrameRate`, 30 frames per second, which applies when a
+start has no `VideoBounds.MaxFrameRate`. A `DefaultMaxFrameRate` the host sets
+holds for every window such a start asks for: a camera whose lowest frame rate
+is above it refuses all of them, and the start ends with an
+`IncompatibleError`, not with a faster stream. A start's own `MaxFrameRate`
+replaces it and a `MinFrameRate` raises it. Left at zero, the last window a
+start may try reaches from 30 frames per second to the most the camera and the
+offer allow. Neither value keeps a start from sharing a stream that is already
+running faster. Both have their value because tested cameras need it, so change
+them for cameras you know: one that takes a single interval refuses every
+stream asked for with another. `camera.New` refuses an interval that is not a
+whole number of milliseconds up to 65500 with `ErrInvalidArgument`.
+
 A track is one value — the zero value, `DemandVideo`/`DemandAudio` with
 bounds, or `DeclineVideo`/`DeclineAudio` — so a declined and bounded track
 cannot be stated; codecs are the cluster's typed enums
@@ -643,6 +658,12 @@ onto matterjs-server's `camera_*` error codes (`*IncompatibleError`,
 `*ExhaustedError`, `*InUseError`, `*NotSupportedError`, `*PrivacyError`,
 `ErrInvalidArgument`). The quirks of real cameras matterjs-server records
 (`docs/CAMERA_LIMITATIONS.md`) are cited constants of the package.
+
+A camera without a time cannot check the certificate of a `stuns:` or
+`turns:` server and refuses the offer. The service then gives it the time and
+sends the offer once more: the time and the zone of `controller.Config.Time`,
+or, without one, the time of the controller's clock. `camera.Config.SyncTime`
+replaces that push.
 
 How large a frame the camera is asked for follows from three things: its
 sensor, the level the offer states for the codec, and

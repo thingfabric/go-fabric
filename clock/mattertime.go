@@ -3,7 +3,10 @@
 
 package clock
 
-import "math"
+import (
+	"math"
+	"time"
+)
 
 // MatterTime is a node's Matter time: the current Matter epoch second
 // (Matter §7.19.2.4, epoch-s) and whether the node has a time at all — false
@@ -34,4 +37,14 @@ func MatterTimeOf(c Clock) MatterTime {
 		}
 		return uint32(s), true
 	}
+}
+
+// MatterMicros is t as a Matter time in microseconds (Matter §7.19.2.4,
+// epoch-us); 0 and false for an instant before the Matter epoch.
+func MatterMicros(t time.Time) (epochUS uint64, ok bool) {
+	us := t.UnixMicro() - matterEpochUnix*1_000_000
+	if us < 0 {
+		return 0, false
+	}
+	return uint64(us), true
 }

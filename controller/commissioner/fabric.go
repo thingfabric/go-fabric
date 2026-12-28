@@ -14,7 +14,9 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"sync"
+	"time"
 	"unicode/utf8"
 
 	"thingfabric.dev/go-fabric/client/exchange"
@@ -587,6 +589,18 @@ func buildFabric(c *ca.CA, cfg FabricConfig, ipk []byte, key *ecdsa.PrivateKey, 
 		FabricIndex:  cfg.FabricIndex,
 		CA:           c,
 	}, nil
+}
+
+// NotBefore is when the validity of the fabric's root certificate starts, an
+// instant that has passed on every right clock; zero when the certificate
+// states none.
+func (f *Fabric) NotBefore() time.Time {
+	root, err := mattercert.Decode(f.CA.RootCert())
+	if err != nil || root.NotBefore == 0 {
+		return time.Time{}
+	}
+	epoch := time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC) // Matter §7.19.2.4
+	return epoch.Add(time.Duration(min(root.NotBefore, math.MaxUint32)) * time.Second)
 }
 
 // AddressOf is the peer address of nodeID on the fabric — matter.js

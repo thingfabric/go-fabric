@@ -4,7 +4,7 @@
     {"name": "foundation", "packages": ["datatype", "clock", "clock/clocktest", "tlv", "schema", "parity", "internal/clockvar", "internal/forward", "internal/inflight", "internal/restticker", "internal/serialqueue", "internal/observe", "internal/ordered", "internal/outbox", "internal/serverlife", "internal/netwatch", "internal/netiface", "internal/portbind", "internal/attestids", "internal/attestcert", "internal/der", "internal/deepcopy", "internal/valueenc", "internal/idvalue", "internal/aclsubject", "internal/sessionturn", "internal/hostcall", "internal/logattrs", "internal/dclguard", "internal/specbase", "thread", "logring", "diagreport", "internal/pairsignal"]},
     {"name": "transport", "packages": ["transport/...", "mdns", "internal/memnet"]},
     {"name": "security-and-storage", "packages": ["secure/...", "icd", "icd/...", "store", "store/memstore", "bdx/...", "diagevent", "diag", "internal/sessionseam", "internal/attestseam", "internal/sealseam", "internal/storeseam", "internal/writetx"]},
-    {"name": "model-and-protocol", "packages": ["im", "im/...", "internal/subscriptionseam", "groups", "cluster", "cluster/spec", "cluster/spec/...", "cluster/specserver", "cluster/wire", "contract", "eligibility", "surface", "internal/surfaceseam", "internal/thobserve", "internal/changetx", "internal/moved", "internal/vocabseam", "internal/wrapseam", "internal/exchangeseam", "internal/interactionseam", "internal/valuejson", "internal/commissionbound", "internal/reportchunk", "internal/caseauth", "internal/aclrule", "internal/keysetrule", "internal/tracing", "internal/metriclabel", "client/...", "thread/brdiscovery", "dcl", "internal/dclseam"]},
+    {"name": "model-and-protocol", "packages": ["im", "im/...", "internal/subscriptionseam", "groups", "cluster", "cluster/spec", "cluster/spec/...", "cluster/specserver", "cluster/wire", "contract", "eligibility", "surface", "internal/surfaceseam", "internal/thobserve", "internal/changetx", "internal/moved", "internal/vocabseam", "internal/wrapseam", "internal/exchangeseam", "internal/interactionseam", "internal/valuejson", "internal/commissionbound", "internal/reportchunk", "internal/caseauth", "internal/aclrule", "internal/keysetrule", "internal/tracing", "internal/metriclabel", "client/...", "thread/brdiscovery", "thread/netdiag", "dcl", "internal/dclseam"]},
     {"name": "servers", "packages": ["cluster/...", "binding", "internal/coreseam", "internal/facadeseam", "internal/onoffseam"]},
     {"name": "endpoints", "packages": ["endpoint", "endpoint/...", "device", "device/...", "internal/deviceseam", "internal/fabrictestseam"]},
     {"name": "roles", "packages": ["bridge", "controller/...", "internal/bridgeseam", "internal/controllerseam", "internal/nodeseam", "internal/dclcert", "internal/revocation", "internal/dclfetch", "internal/diagrecord"]},
@@ -45,5 +45,17 @@
       {"name": "ble/esphome.ErrPlaintextDevice", "reason": "#722: declared in ble/esphome/internal/wire, which no host can import; the esphome package is the one public name of the sentinel a host compares with errors.Is (ADR 0025 principle 7)"}
     ],
     "reason": "ADR 0025 principles 3 and 7, #722: a constant or variable whose value is another repository package's exported name is a second name for one value, and a second name belongs only where a role's facade lets a host compare a sentinel with errors.Is without importing a lower package — node, controller and controller/client; everywhere else a value has one name, the declaring package's. A value of the standard library is not judged"
+  },
+  "vendor_ids": {
+    "except": [
+      {"package": "controller/client", "reason": "TrustedEcosystemVendors: the controllers' fabrics the single-admin guard ignores by default, as matter.js; a host can replace the list"},
+      {"package": "eligibility", "reason": "the names of the controllers' vendors and which ecosystem each is, shared by several hosts; it warns or names and never changes the protocol"},
+      {"package": "diagreport", "reason": "EcosystemOf: the word a report has for the ecosystem of a controller's fabric; it names in a report and never changes the protocol. A list of its own beside eligibility's: that one lies a layer above, has other words and other vendors, and a report's words are part of its format"},
+      {"package": "dcl", "reason": "the names of the vendors the ledger has no record of: the vendor ids for tests, and Nabu Casa, whose id Home Assistant's fabric has"},
+      {"package": "endpoint/endpointtest", "reason": "test support: a made-up device's identity"},
+      {"package": "store/storetest", "reason": "test support: made-up rows a store keeps and returns"},
+      {"package": "examples/reference-bridge", "reason": "the made-up identity of the demo's content app"}
+    ],
+    "reason": "ADR 0026 principle 13: a cluster, attribute, command or event under a vendor's prefix, and a rule for a vendor's id, are knowledge about that vendor's products, which the host brings; the module's own ids are the standard's and those of the vendor ids for tests. The packages listed state the ids of controllers as data several hosts share, or ids that stand for no product"
   }
 }

@@ -5,6 +5,7 @@ package otbr
 
 import (
 	"encoding/json"
+	"net/netip"
 	"reflect"
 	"regexp"
 	"strings"
@@ -14,14 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/thread/otbr/otbrtest"
 )
 
-// The cases of matter.js packages/thread-br-client/test/TranslationTest.ts
-// at 2fc8945be that test the records the client keeps — 13 of 22, ported by
-// meaning. Left out, as the records are not translated (translate.go):
-// the post-2024 ipv6Addresses field and the six parseIpv6 cases (IPv6
-// addresses), the empty unknown list (thread.DiagnosticResponse keeps no
-// unknown TLVs) and the parentPriority case (connectivity). The first
-// case's connectivity, network data, IPv6, channel pages and
-// maxChildTimeout assertions are left out for the same reason.
+// The 22 cases of matter.js packages/thread-br-client/test/TranslationTest.ts
+// at 2fc8945be, ported by meaning.
 
 // mesh is the records a [BorderRouter] reads from a /diagnostics body.
 func mesh(t *testing.T, diagnostics string) []thread.DiagnosticResponse {
@@ -40,9 +35,10 @@ func mesh(t *testing.T, diagnostics string) []thread.DiagnosticResponse {
 
 func entryWithRloc16(t *testing.T, rloc16 uint16) thread.DiagnosticResponse {
 	t.Helper()
-	for _, d := range mesh(t, otbrtest.Diagnostics) {
-		if d.Rloc16 != nil && *d.Rloc16 == rloc16 {
-			return d
+	records := mesh(t, otbrtest.Diagnostics)
+	for i := range records {
+		if r := records[i].Rloc16; r != nil && *r == rloc16 {
+			return records[i]
 		}
 	}
 	t.Fatalf("no entry %d", rloc16)
@@ -86,6 +82,83 @@ func TestTranslateRouterWithChildren(t *testing.T) {
 	if len(d.ChildTable) != 1 || d.ChildTable[0].ChildID != 3 || d.ChildTable[0].TimeoutExponent != 12 || d.ChildTable[0].Mode.RxOnWhenIdle ||
 		d.ChildTable[0].TimeoutSeconds != 256 {
 		t.Errorf("child table %+v", d.ChildTable)
+	}
+	if want := (thread.Connectivity{LinkQuality3: 3, LinkQuality2: 1, LeaderCost: 1, IDSequence: 198, ActiveRouters: 5, SEDBufferSize: 1280, SEDDatagramCount: 1}); d.Connectivity == nil || *d.Connectivity != want {
+		t.Errorf("connectivity %+v, want %+v", d.Connectivity, want)
+	}
+	if d.NetworkData == nil || len(d.NetworkData.Raw) == 0 || len(d.NetworkData.Prefixes) != 3 {
+		t.Errorf("network data %+v", d.NetworkData)
+	}
+	if len(d.IPv6Addresses) != 4 {
+		t.Errorf("addresses %v", d.IPv6Addresses)
+	}
+	if string(d.ChannelPages) != "\x00" || d.MaxChildTimeout == nil || *d.MaxChildTimeout != 240 {
+		t.Errorf("channel pages %v, longest child timeout %v", d.ChannelPages, d.MaxChildTimeout)
+	}
+	// "returns response with empty unknown[]" (TranslationTest.ts), and the two the API has not.
+	if d.Unknown != nil || d.ChildIPv6Addresses != nil || d.RouterNeighbors != nil {
+		t.Errorf("records the REST API does not have: %+v", d)
+	}
+}
+
+// TestTranslateIPv6Addresses ports the address cases of matter.js
+// packages/thread-br-client/test/TranslationTest.ts at 2fc8945be: the list under its name since 2024, and what an address may look like.
+func TestTranslateIPv6Addresses(t *testing.T) {
+	t.Parallel()
+	d := translate(t, map[string]any{"rloc16": json.Number("5120"), "ipv6Addresses": []any{"fe80::1", "fd00:0:0:1:0:ff:fe00:7400", "::1", "::"}, "ip6AddressList": []any{"fd00::9"}})
+	if want := []netip.Addr{netip.MustParseAddr("fe80::1"), netip.MustParseAddr("fd00::1:0:ff:fe00:7400"), netip.IPv6Loopback(), netip.IPv6Unspecified()}; !reflect.DeepEqual(d.IPv6Addresses, want) {
+		t.Errorf("addresses %v, want %v", d.IPv6Addresses, want)
+	}
+	if d := translate(t, map[string]any{"ipv6Addresses": nil, "ip6AddressList": []any{"fd00::9"}}); len(d.IPv6Addresses) != 1 {
+		t.Errorf("addresses %v under the older name", d.IPv6Addresses)
+	}
+	for _, bad := range []any{"1:2:3:4:5:6:7:8:9", "1::2::3", "fe80::1%wpan0", "::ffff:192.0.2.1", "192.0.2.1", "", json.Number("5")} {
+		if d := translate(t, map[string]any{"rloc16": json.Number("5120"), "ipv6Addresses": []any{"fd00::1", bad}}); d.IPv6Addresses != nil || d.Rloc16 == nil {
+			t.Errorf("%v: addresses %v", bad, d.IPv6Addresses)
+		}
+	}
+}
+
+// TestTranslateParentPriority ports the parent priority case of the same file,
+// the sign; and a connectivity record all of whose members are required.
+func TestTranslateParentPriority(t *testing.T) {
+	t.Parallel()
+	connectivity := func(priority any) map[string]any {
+		m := map[string]any{"parentPriority": priority}
+		for _, k := range []string{"linkQuality3", "linkQuality2", "linkQuality1", "leaderCost", "idSequence", "activeRouters", "sedBufferSize", "sedDatagramCount"} {
+			m[k] = json.Number("0")
+		}
+		return m
+	}
+	for in, want := range map[string]int8{"-1": -1, "0": 0, "1": 1, "-64": -1, "64": 1} {
+		if d := translate(t, map[string]any{"connectivity": connectivity(json.Number(in))}); d.Connectivity == nil || d.Connectivity.ParentPriority != want {
+			t.Errorf("%s: %+v, want %d", in, d.Connectivity, want)
+		}
+	}
+	if d := translate(t, map[string]any{"connectivity": connectivity("high")}); d.Connectivity != nil {
+		t.Errorf("connectivity %+v", d.Connectivity)
+	}
+}
+
+// The members that are one number, text or hex string, and each malformed one dropped alone.
+func TestTranslateScalarFields(t *testing.T) {
+	t.Parallel()
+	d := translate(t, map[string]any{
+		"timeout": json.Number("240"), "maxChildTimeout": json.Number("4294967295"), "batteryLevel": json.Number("87"), "supplyVoltage": json.Number("3300"),
+		"channelPages": "0002", "eui64": "0011223344556677", "networkData": "0800",
+		"vendorName": "V", "vendorModel": "", "vendorSwVersion": "1.0", "threadStackVersion": "OT", "vendorAppUrl": "https://example.com",
+	})
+	if *d.Timeout != 240 || *d.MaxChildTimeout != 4294967295 || *d.BatteryLevel != 87 || *d.SupplyVoltage != 3300 ||
+		string(d.ChannelPages) != "\x00\x02" || hexOf(d.EUI64) != "0011223344556677" || len(d.NetworkData.Entries) != 1 ||
+		*d.VendorName != "V" || *d.VendorModel != "" || *d.VendorSwVersion != "1.0" || *d.ThreadStackVersion != "OT" || *d.VendorAppURL != "https://example.com" {
+		t.Errorf("entry %+v", d)
+	}
+	d = translate(t, map[string]any{
+		"rloc16": json.Number("1024"), "timeout": json.Number("-1"), "maxChildTimeout": json.Number("4294967296"), "batteryLevel": json.Number("256"),
+		"supplyVoltage": "3300", "channelPages": "0", "eui64": "00", "networkData": "zz", "vendorName": json.Number("1"),
+	})
+	if want := (thread.DiagnosticResponse{Rloc16: d.Rloc16}); d.Rloc16 == nil || !reflect.DeepEqual(d, want) {
+		t.Errorf("entry %+v, want the RLOC16 alone", d)
 	}
 }
 

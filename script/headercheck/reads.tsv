@@ -1085,7 +1085,7 @@ controller/camera/camera_internal_test.go	17c7b78231ba	mirrors behaviour	matterj
 controller/camera/cameratest/cameratest.go	98a71198d484	mirrors behaviour	-	-	whole	-
 controller/camera/cameratest/reoffer_test.go	31703a6490dc	own	-	-	whole	-
 controller/camera/capabilities.go	9c84affe4a54	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
-controller/camera/client_io.go	ea6be8fe7151	own	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	whole	one typed function per command over a generic allocation
+controller/camera/client_io.go	365c8d6dde1b	own	matterjs-server	packages/ws-controller/src/camera/MatterCameraDeviceIo.ts	whole	one typed function per command over a generic allocation
 controller/camera/commands_errors_parity_matterjsserver_test.go	a9e33862f383	ported test	matterjs-server	packages/ws-controller/test/CameraCommandsTest.ts	passages	-
 controller/camera/device_fabrictest_internal_test.go	15377f4af149	ported test	matterjs-server	packages/ws-controller/test/WebRtcProviderDeviceTest.ts	passages	-
 controller/camera/device_io.go	a2a7b0f3040d	mirrors behaviour	-	-	whole	-
@@ -1122,7 +1122,7 @@ controller/camera/registry_after_close_internal_test.go	8f7e25e9488d	own	-	-	who
 controller/camera/registry_next_internal_test.go	5f1d10e12f6a	own	-	-	whole	-
 controller/camera/sdp_reader.go	2b1afe8d6cf6	own	-	-	whole	-
 controller/camera/sdp_reader_internal_test.go	a1939d373a83	own	-	-	whole	-
-controller/camera/service.go	0b806c0828fe	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	CameraStreamManager.ts: an entry that checks and calls the manager
+controller/camera/service.go	216f5d5e6ea4	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/WebRtcProviderSessions.ts	whole	CameraStreamManager.ts: an entry that checks and calls the manager
 controller/camera/service_parity_matterjsserver_test.go	183799343ec6	ported test	matterjs-server	packages/ws-controller/test/MatterControllerCameraStreamsTest.ts	passages	-
 controller/camera/session.go	d30d399b68b3	mirrors behaviour	matterjs-server	packages/ws-controller/src/camera/CameraStreamManager.ts	whole	-
 controller/camera/session_streams_parity_matterjsserver_test.go	5f5432d9b1f4	ported test	matterjs-server	packages/ws-controller/test/WebRtcSessionStreamsTest.ts	passages	-
@@ -1276,6 +1276,8 @@ controller/forget_store_failure_test.go	84b6c26d40c5	own	-	-	whole	-
 controller/groups.go	629192dd01cf	own	-	-	whole	-
 controller/handler_context_test.go	0dddca624e4d	own	-	-	whole	-
 controller/internal/clientseam/clientseam.go	c935e1347cd9	own	-	-	whole	-
+controller/internal/nodecycle/nodecycle.go	f958b96c9295	parallel structure	matterjs-server	packages/ws-controller/src/controller/NodeProcessor.ts	whole	-
+controller/internal/timekeeper/timekeeper.go	936b5456c681	parallel structure	matterjs-server	packages/ws-controller/src/controller/TimeSyncManager.ts	whole	-
 controller/internal/updates/announcements.go	d419ef6b6be5	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/OtaAnnouncements.ts	whole	-
 controller/internal/updates/available.go	3cb313aaf095	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	-
 controller/internal/updates/check_error.go	e6e45d21c050	own	-	-	whole	-
@@ -1352,6 +1354,7 @@ controller/softwareupdate/seam.go	1ade80b2767e	own	-	-	whole	-
 controller/softwareupdate/types.go	65fe5a5d1c41	mirrors behaviour	matter.js	packages/node/src/behavior/system/software-update/SoftwareUpdateManager.ts	whole	the domain divides it so: the members say what an update is: product, version, source, progress
 controller/tcp.go	fcad4e79448f	mirrors behaviour	matter.js	packages/node/src/behavior/system/network/ServerNetworkRuntime.ts	whole	-
 controller/tcp_replaced_conn_test.go	88df5f35c2ef	own	-	-	whole	-
+controller/timesync/plan.go	fb19d3060b3e	parallel structure	matterjs-server	packages/ws-controller/src/util/hostTimeZone.ts	whole	-
 controller/topology/build.go	ad56d03730af	parallel structure	matterjs-server	packages/ws-controller/src/controller/NetworkTopologyService.ts	whole	-
 controller/topology/build_internal_test.go	00b9119b18f2	ported test	matterjs-server	packages/ws-controller/test/NetworkTopologyServiceTest.ts	passages	-
 controller/topology/doc.go	4c9b4ed18800	mirrors behaviour	matterjs-server	packages/ws-controller/src/controller/NetworkTopologyService.ts	whole	-
@@ -2180,7 +2183,6 @@ script/devicegen/servers.go	84b78d17ab48	own	-	-	whole	-
 script/devicegen/snapshot.go	bf213471bec9	mirrors behaviour	matter.js	packages/model/src/logic/RequirementResolver.ts	whole	-
 script/docscheck/symbols_test.go	7afeb81c574c	own	-	-	whole	-
 script/fabricscopecheck/doc.go	ab55cd1b3f6e	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/FabricScopedDataHandler.ts	whole	-
-script/generate-custom-clusters.sh	cd5f686350dd	own	-	-	whole	-
 script/generate-level.sh	2ec3fae85499	own	-	-	whole	-
 script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-

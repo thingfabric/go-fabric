@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"testing"
@@ -27,9 +28,8 @@ import (
 // OtbrRestClientTest.ts:51-94); here an http.Client whose transport is the
 // stub does the same, so the host "br.example" is never resolved. Left out:
 // the cases of the mutations the client does not wrap (deletePendingDataset,
-// factoryReset ×2, setCommissionerState, addJoiner ×2, removeJoiner) and of
-// the collection API's actions (postAction ×2, getAction ×2, clearDiagnostics)
-// — package doc, ADR 0027 decision 4.
+// factoryReset ×2, setCommissionerState, addJoiner ×2, removeJoiner) —
+// package doc, ADR 0027 decision 4.
 
 // stubRequest is one request the stub saw (RecordedRequest, OtbrRestClientTest.ts:44-49).
 type stubRequest struct {
@@ -263,6 +263,11 @@ func TestOtbrRestClientBracketsIPv6(t *testing.T) {
 	}
 	if c.BaseURL() != "http://[fd00::1]:8081" {
 		t.Errorf("BaseURL %s", c.BaseURL())
+	}
+	// A zone (own): escaped in the URL, whole again in its host name.
+	c, _ = NewClient(Config{Host: "fe80::1%eth0", Port: 80})
+	if u, err := url.Parse(c.BaseURL()); err != nil || c.BaseURL() != "http://[fe80::1%25eth0]:80" || u.Hostname() != "fe80::1%eth0" {
+		t.Errorf("BaseURL %s with a zone, %v", c.BaseURL(), err)
 	}
 }
 

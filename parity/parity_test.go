@@ -4,7 +4,6 @@
 package parity_test
 
 import (
-	"encoding/json"
 	"testing"
 
 	"thingfabric.dev/go-fabric/parity"
@@ -28,19 +27,5 @@ func TestSchemaJSON(t *testing.T) {
 	got2 := parity.SchemaJSON()
 	if got2[0] != '{' {
 		t.Error("SchemaJSON(): not a defensive copy — mutation affected second call")
-	}
-}
-
-// TestCustomJSON: CustomJSON returns the snapshot of the definitions outside
-// the Matter model, a copy each time.
-func TestCustomJSON(t *testing.T) {
-	t.Parallel()
-	got := parity.CustomJSON()
-	if !json.Valid(got) || got[0] != '{' {
-		t.Fatalf("CustomJSON() is no JSON object: %.40q", got)
-	}
-	got[0] = 0xFF
-	if parity.CustomJSON()[0] != '{' {
-		t.Error("CustomJSON() is not a copy")
 	}
 }

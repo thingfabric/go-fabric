@@ -32,7 +32,6 @@ import (
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	otareq "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
-	timesync "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -1245,8 +1244,8 @@ const StepTermsAndConditions = "GeneralCommissioning.ConfigureTCAcknowledgements
 // configureTermsAndConditions is connectedhomeip's
 // kConfigureTCAcknowledgments stage (controller/AutoCommissioner.cpp:497-499, between
 // the regulatory configuration and the UTC time; CHIPDeviceController.cpp:4009-4033
-// at 043d5633) — numbered 8.3 here because 8.2 keeps matter.js's
-// SynchronizeTime stub, which does nothing: skipped without the acknowledgement, otherwise
+// at 043d5633) — numbered 8.3 here because 8.2 is matter.js's number of
+// SynchronizeTime: skipped without the acknowledgement, otherwise
 // SetTCAcknowledgements with the acknowledged version and bits, whose
 // error code fails the commissioning as any GeneralCommissioning
 // command's does.
@@ -1269,14 +1268,6 @@ func (f *flow) configureTermsAndConditions(ctx context.Context) (stepResult, err
 		return 0, err
 	}
 	return stepSuccess, nil
-}
-
-// synchronizeTime is step 8.2 (ControllerCommissioningFlow.ts:1306-1318), a stub upstream: Skipped.
-func (f *flow) synchronizeTime(context.Context) (stepResult, error) {
-	if slices.Contains(f.data.rootServerList, timesync.ClusterID) {
-		f.log.Debug("matter.controller.commissioning.time_synchronization_supported")
-	}
-	return stepSkipped, nil
 }
 
 // configureAccessControlLists is step 15.1 (ControllerCommissioningFlow.ts:1629-1636): the entry AddNOC
