@@ -62,21 +62,26 @@ func (c *Controller) Time() *Time {
 // is timesync.ErrClock for a clock that cannot be right, else why the node
 // did not take the time.
 func (t *Time) Sync(ctx context.Context, n *client.Node) (TimeResult, error) {
+	return t.syncAwake(ctx, n, func() timesync.Target { target, _ := timeTarget(n); return target })
+}
+
+// timeNode is a node as a push needs it: *client.Node.
+type timeNode interface {
+	timesync.Invoker
+	AwaitAwake(ctx context.Context) error
+}
+
+func (t *Time) syncAwake(ctx context.Context, n timeNode, target func() timesync.Target) (TimeResult, error) {
 	if err := n.AwaitAwake(ctx); err != nil {
 		return TimeResult{}, err
 	}
-	target, _ := timeTarget(n)
-	return timesync.Push(ctx, n, target, t.src)
+	return timesync.Push(ctx, n, target(), t.src)
 }
 
 // timeTarget is what n's image says of its TimeSynchronization; ok is
 // whether it has the cluster.
 func timeTarget(n *client.Node) (target timesync.Target, ok bool) {
-	root := n.Endpoint(0)
-	if root == nil {
-		return timesync.Target{}, false
-	}
-	return timesync.TargetOf(root.Cluster(tsdef.ClusterID))
+	return timesync.TargetOf(n.Endpoint(0).Cluster(tsdef.ClusterID))
 }
 
 // timeSource is the source of the configuration over the controller's
