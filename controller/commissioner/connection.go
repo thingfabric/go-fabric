@@ -309,7 +309,7 @@ func (c *connection) learned(a discovery.Address) {
 		return
 	}
 	if c.late >= maxLateAddresses {
-		c.cfg.log.DebugContext(c.abortCtx, "matter.controller.commissioning.address_dropped", slog.String("peer", addr.String()), slog.Int("limit", maxLateAddresses))
+		c.cfg.log.DebugContext(c.abortCtx, "matter.controller.commissioning.address_dropped", slog.String("peer", addr.String()), slog.Int("max", maxLateAddresses))
 		return
 	}
 	c.seen[key] = true

@@ -776,7 +776,7 @@ client/discovery/resolve_operational_test.go	5eaf36b53744	0
 client/discovery/scanner.go	9a5ae505a9be	0
 client/discovery/scanner_bound_test.go	0afb5114a2f6	0
 client/discovery/scanner_delivery_bound_test.go	c6ccd808950d	0
-client/discovery/scanner_late_address_test.go	b24ee34f4a8f	0
+client/discovery/scanner_late_address_test.go	2c8a9ca6b26b	0
 client/discovery/scanner_live_test.go	d8b1fea8da00	0
 client/discovery/scanner_parity_matterjs_test.go	c97533d92f0d	0
 client/discovery/scanner_ptr_bound_test.go	4f8b1f1342d3	0
@@ -3349,7 +3349,7 @@ controller/commissioner/closed_session_rearm_parity_matterjs_test.go	83afae48bec
 controller/commissioner/commissioner.go	98b2209fd3b8	0
 controller/commissioner/commissioning_cancel_parity_matterjs_test.go	56a05e8021ad	0
 controller/commissioner/commissioning_failsafe_expiry_parity_matterjs_test.go	80e8b2ece8e0	0
-controller/commissioner/connection.go	1498d18a06ab	0
+controller/commissioner/connection.go	d1d95ae5469e	0
 controller/commissioner/connection_late_test.go	c5e030fefb86	0
 controller/commissioner/connection_parity_matterjs_test.go	c713066c1b59	0
 controller/commissioner/connection_test.go	ef91549e0d1c	0

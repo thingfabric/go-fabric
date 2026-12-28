@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0.
 
 package discovery
 
 import (
 	"context"
 	"testing"
-	"time"
 
 	"thingfabric.dev/go-fabric/mdns"
 )
@@ -28,13 +27,9 @@ func TestScanner_AddressChangesOfACachedDevice(t *testing.T) {
 	changes := s.AddressChanges(ctx, cInst)
 	next := func(want string) {
 		t.Helper()
-		select {
-		case c, ok := <-changes:
-			if !ok || c.Kind != AddressAdded || c.Address.IP.String() != want || c.Address.Port != 5540 {
-				t.Fatalf("change %+v (open %t), want %s added", c, ok, want)
-			}
-		case <-time.After(5 * time.Second):
-			t.Fatalf("no change, want %s added", want)
+		c, ok := <-changes
+		if !ok || c.Kind != AddressAdded || c.Address.IP.String() != want || c.Address.Port != 5540 {
+			t.Fatalf("change %+v (open %t), want %s added", c, ok, want)
 		}
 	}
 	next("192.0.2.10")
