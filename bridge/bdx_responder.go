@@ -217,7 +217,7 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 		// any session).
 		return false
 	}
-	peer, ok := b.bdxPeer(hdr.SessionID)
+	peer, ok := b.bdxPeer(hdr.SessionID, proto.ExchangeID)
 	if !ok {
 		return false
 	}
@@ -240,10 +240,10 @@ func (b *Bridge) deliverRespondedBDX(ctx context.Context, hdr *message.Header, p
 	return true
 }
 
-// bdxPeer resolves the peer of a secure session: its node id and the
-// fabric the session runs on (matter.js exchange.session.peerAddress,
+// bdxPeer resolves the peer of an exchange on a secure session: its node id
+// and the fabric the session runs on (matter.js exchange.session.peerAddress,
 // BdxProtocol.ts:187).
-func (b *Bridge) bdxPeer(sessionID datatype.SessionID) (bdx.Peer, bool) {
+func (b *Bridge) bdxPeer(sessionID datatype.SessionID, exchangeID datatype.ExchangeID) (bdx.Peer, bool) {
 	b.mu.RLock()
 	sessions := b.sessions
 	b.mu.RUnlock()
@@ -254,7 +254,7 @@ func (b *Bridge) bdxPeer(sessionID datatype.SessionID) (bdx.Peer, bool) {
 	if !ok {
 		return bdx.Peer{}, false
 	}
-	peer := bdx.Peer{NodeID: sess.PeerNodeID(), SessionID: sessionID}
+	peer := bdx.Peer{NodeID: sess.PeerNodeID(), SessionID: sessionID, ExchangeID: exchangeID}
 	if d, ok := describeSessionWith(sessions, sessionID); ok {
 		peer.FabricIndex = d.Fabric
 	}

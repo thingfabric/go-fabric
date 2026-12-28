@@ -75,6 +75,11 @@ type Context struct {
 	// NewNetworkProfiles over the defaults on Clock (matter.js PeerSet's
 	// env.get(NetworkProfiles), PeerSet.ts:212 at 2fc8945be).
 	Networks *NetworkProfiles
+	// Interfaces, when non-empty, are the names of the host's interfaces the
+	// peers are reached over: an IPv6 link-local address of another interface
+	// is not dialled, whether discovery, the store or a hint names it. For any
+	// other address the routing table decides.
+	Interfaces []string
 }
 
 // Set manages the peers on our fabrics and their operational connections.

@@ -224,6 +224,26 @@ func checkMatterJSCertCases(tb testing.TB, g docGolden, ts matterJSCertCases, po
 	}
 }
 
+// checkChipCasesNotRun holds the rows of chipCasesNotRun: each is a case the last
+// run left out (manual or not applicable), no Go-TH port runs it, and no other
+// table has it.
+func checkChipCasesNotRun(tb testing.TB, g docGolden) {
+	tb.Helper()
+	for id := range chipCasesNotRun {
+		_, manual := g.HostSkipped[id]
+		_, na := g.NotApplicable[id]
+		if !manual && !na {
+			tb.Errorf("%s has a row in chipCasesNotRun, but testdata/%s has it neither manual nor not applicable", id, chipCasesGoldenFile)
+		}
+		_, run := g.GoCert[id]
+		_, role := controllerRoleCases[id]
+		_, notRun := matterJSCasesNotRun[id]
+		if run || role || notRun {
+			tb.Errorf("%s has a row in chipCasesNotRun, but the Go-TH leg runs it (%v) or another table has it (%v, %v)", id, run, role, notRun)
+		}
+	}
+}
+
 func btoi(b bool) int {
 	if b {
 		return 1
@@ -249,9 +269,6 @@ var matterJSCasesNotRun = withPortsAwaitingRun(map[string]gap{
 	"DGETH/3.2": notPorted(classNotSupported, "TC-DGETH-3.2.test.ts:19", "needs ResetCounts, which the module's "+
 		"EthernetNetworkDiagnostics does not offer, with neither PacketCounts nor ErrorCounts "+
 		"(`EthernetNetworkDiagnosticsConfig.Attributes` in `cluster/core/ethernet_network_diagnostics.go`; DGETH.S.C00.Rsp=0): a port would record its only step skipped"),
-	"DGTHREAD/3.4": portableNow("TC-DGTHREAD-3.4.test.ts:27", "needs ResetCounts and OverrunCount "+
-		"(the ErrorCounts feature, lines 22 and 38-89), which the daemon with `--otbr` serves; the leg starts it on a simulated border "+
-		"router for TC-CNET-4.21"),
 })
 
 // notPorted is the row of a matter.js case the Go-TH leg does not run; at

@@ -57,6 +57,17 @@ func (c *Controller) openGroups(ctx context.Context, cfg Config, log *slog.Logge
 	return nil
 }
 
+// readyFabric keeps the controller's own fabric in its database
+// ([Controller.ensureFabricRow]) and logs which one it is.
+func (c *Controller) readyFabric(ctx context.Context, log *slog.Logger) error {
+	if err := c.ensureFabricRow(ctx, c.st); err != nil {
+		return err
+	}
+	log.DebugContext(ctx, "controller.fabric.ready", slog.Int("fabric_index", int(c.fabricIndex())),
+		slog.Uint64("fabric_id", uint64(c.fabric.FabricID)), slog.Uint64("node_id", uint64(c.fabric.RootNodeID)))
+	return nil
+}
+
 // ensureFabricRow keeps the controller's own fabric in the node tables of
 // its database, at the commissioner's fabric index and with RootNodeID as
 // the node id — the row the group key sets hang on. A row left by the

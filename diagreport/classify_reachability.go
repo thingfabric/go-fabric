@@ -132,13 +132,17 @@ const (
 	// because the session's address left DNS-SD (client/peer
 	// ReasonAddressChange).
 	ProbeAddressChange = "address-change"
-	ProbeOwnRecord     = "own-dns-sd-record"
-	ProbeResolve       = "operational-resolve"
-	ProbeLiveness      = "liveness"
-	ProbeRoute         = "route"
-	ProbeIPv6          = "ipv6-addresses"
-	ProbeClock         = "clock"
-	ProbeQueries       = "dns-sd-queries"
+	// ProbeUnacknowledged is the reason of a run started because a message
+	// waited for its acknowledgement while DNS-SD named other addresses than
+	// the session's (client/peer ReasonUnacknowledged).
+	ProbeUnacknowledged = "unacknowledged"
+	ProbeOwnRecord      = "own-dns-sd-record"
+	ProbeResolve        = "operational-resolve"
+	ProbeLiveness       = "liveness"
+	ProbeRoute          = "route"
+	ProbeIPv6           = "ipv6-addresses"
+	ProbeClock          = "clock"
+	ProbeQueries        = "dns-sd-queries"
 )
 
 // classifyNodeReach is the device side's verdict on one fabric.
@@ -452,7 +456,7 @@ func controllerRecovered(es events, note func(string, ...any)) Code {
 		note("The node sent %d StartUp event(s) after the session was lost or on a live subscription; the last connection followed a restart.", starts)
 		return CodePeerRestarted
 	}
-	if p := es.last(ReachProbe, 0, time.Time{}); p != nil && p.OK && p.Reason == ProbeAddressChange {
+	if p := es.last(ReachProbe, 0, time.Time{}); p != nil && p.OK && (p.Reason == ProbeAddressChange || p.Reason == ProbeUnacknowledged) {
 		note("At %s the session's address left DNS-SD, the probe of an alternate address %s answered and the session moved there.", at(p.At), p.Peer)
 		return CodePeerAddressChanged
 	}

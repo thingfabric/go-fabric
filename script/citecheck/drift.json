@@ -321,7 +321,7 @@
   },
   {
     "file": "client/interaction/server.go",
-    "line": 35,
+    "line": 36,
     "citation": "InteractionServer.ts:1022-1027",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "identifier": "InvokeRequest",

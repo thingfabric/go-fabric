@@ -573,7 +573,7 @@ CHIPTOOL_CONTAINER_IMAGE   ?= gofabric-chiptool-container:local
 CHIPTOOL_CONTAINER_NETWORK ?= gofabric-chiptool
 CHIPTOOL_CONTAINER_SUBNET  ?= fd00:6f66:6162:c7::/64
 CHIPTOOL_CONTAINER_RUN     ?= .
-CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[489]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
+CHIPTOOL_CONTAINER_SKIP    ?= ^(TestChipCertificationFamilies|TestChipToolBLEWiFi|TestChipToolBLECases)$$|^TestChipToolSuite$$/^groups$$|^TestGoCertificationCases$$/^(CAMERA-GO|WEBRTCR)$$|^TestGoCertificationCases$$/^DA$$/^1\.[4689]$$|^TestGoCertificationCases$$/^SC$$/^3\.5$$
 GO_MOD_VERSION := $(shell sed -n 's/^go //p' go.mod)
 # The Go image of chiptool-container, by tag and digest (the index digest of
 # golang:1.27.4 on 2026-11-18). The target refuses a GO_IMAGE whose version

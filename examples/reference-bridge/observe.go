@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gcdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	tbrdef "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
+	tnddef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/thobserve"
@@ -24,17 +26,20 @@ import (
 )
 
 // --th-observe <file> (TESTING ONLY): the commands of the commissioning
-// clusters the daemon serves, with their fields, one JSON object per line. A
+// clusters and of the border router's two Thread clusters the daemon serves,
+// with their fields, one JSON object per line. A
 // certification case with a controller as its device under test proves it by
-// what this daemon received (internal/chiptool, TC-DA-1.3 and TC-OPCREDS-3.3);
+// what this daemon received (internal/chiptool, TC-DA-1.3, TC-OPCREDS-3.3,
+// TC-TBRM-3.1 and TC-DGTHREAD-3.4);
 // the log names the commands only.
 //
 // The fields are written as TLV, as they are encoded on the wire, in hex. An
-// AddNOC carries the fabric's identity protection key, so the file is the
+// AddNOC carries the fabric's identity protection key and a Thread dataset the
+// network key, so the file is the
 // owner's alone (0600) and nothing of it goes to the log.
 
 // observedClusters are the clusters --th-observe writes.
-var observedClusters = []datatype.ClusterID{gcdef.ClusterID, opdef.ClusterID}
+var observedClusters = []datatype.ClusterID{gcdef.ClusterID, opdef.ClusterID, tbrdef.ClusterID, tnddef.ClusterID}
 
 // observedInvoke is a line of the file. Request and Response are the TLV of the
 // command's fields, empty where there are none.

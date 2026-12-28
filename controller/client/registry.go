@@ -401,7 +401,7 @@ func (r *Registry) icdTable(fabricIndex datatype.FabricIndex) *icd.PeerTable {
 	defer r.icdMu.Unlock()
 	t := r.icdTables[fabricIndex]
 	if t == nil {
-		t = icd.NewPeerTable(r.clock, r.log)
+		t = icd.NewPeerTable(r.clock, r.log.With(slog.Int("fabric_index", int(fabricIndex))))
 		r.icdTables[fabricIndex] = t
 	}
 	return t

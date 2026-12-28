@@ -55,7 +55,7 @@ func (c *connection) startNextLocked() (started bool, wait time.Duration) {
 	if c.candidates.queue.Len() == 0 {
 		return false, 0
 	}
-	discovered := c.p.service.Addresses()
+	discovered := c.p.discovered()
 	exempt := exemptNone
 	if !c.lastAttemptAt.IsZero() {
 		exempt = c.exemptionLocked(discovered)
@@ -111,7 +111,7 @@ func (c *connection) heldLocked(a discovery.Address, discovered []discovery.Addr
 	if k.hint == hintActive || k.retention != nil || k.fallback != nil || advertised(discovered, ap) {
 		return false
 	}
-	op := c.p.Descriptor().OperationalAddress
+	op := c.p.operationalAddress()
 	return op == nil || addressOf(op).AddrPort() != ap
 }
 
@@ -345,7 +345,7 @@ func (c *connection) preemptForProvenLocked(a discovery.Address) {
 		}
 		if att.addr.Host == "" {
 			if discovered == nil {
-				discovered = c.p.service.Addresses()
+				discovered = c.p.discovered()
 			}
 			if hostOwning(discovered, att.addr.UDPAddr()) == host {
 				return
@@ -432,7 +432,7 @@ func (c *connection) fallbackSupersededLocked() bool {
 	if fb == nil || c.retainedLocked(fb.AddrPort()) {
 		return false
 	}
-	addrs := c.p.service.Addresses()
+	addrs := c.p.discovered()
 	if len(addrs) == 0 || provenHostAbsent(c.p.operationalHost(), addrs) {
 		return false
 	}
@@ -504,10 +504,10 @@ func (c *connection) maybeAttemptFallbackLocked() {
 	if c.anchorLocked() || c.candidates.attempts.Len() > 0 || c.candidates.queue.Len() > 0 {
 		return
 	}
-	if discovered := c.p.service.Addresses(); len(discovered) > 0 && !provenHostAbsent(c.p.operationalHost(), discovered) {
+	if discovered := c.p.discovered(); len(discovered) > 0 && !provenHostAbsent(c.p.operationalHost(), discovered) {
 		return
 	}
-	op := c.p.Descriptor().OperationalAddress
+	op := c.p.operationalAddress()
 	if op == nil {
 		c.candidates.setFallback(nil)
 		return
@@ -608,7 +608,7 @@ func (c *connection) deleteAddressLocked(a discovery.Address, why string, force 
 // and keeps nothing.
 func (c *connection) keptAsFallbackLocked(a discovery.Address, force bool) bool {
 	ap := a.AddrPort()
-	op := c.p.Descriptor().OperationalAddress
+	op := c.p.operationalAddress()
 	if force || op == nil || addressOf(op).AddrPort() != ap {
 		return false
 	}

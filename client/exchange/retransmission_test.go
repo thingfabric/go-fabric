@@ -88,7 +88,7 @@ func TestCancelledSendEndsRetransmission(t *testing.T) {
 	if err := waitErr(t, done); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Send error %v, want context.Canceled", err)
 	}
-	if x.retransmit(p, 0) {
+	if x.retransmit(p, 0, x.retransGen) {
 		t.Fatal("a retransmission ran after the cancelled Send")
 	}
 	x.mu.Lock()
@@ -121,7 +121,7 @@ func TestClosingResponderKeepsRetransmitting(t *testing.T) {
 		p := x.sentToAck
 		x.closing = true
 		x.mu.Unlock()
-		if got := x.retransmit(p, 0); got == initiator {
+		if got := x.retransmit(p, 0, x.retransGen); got == initiator {
 			t.Errorf("initiator %v: retransmitted %v while closing", initiator, got)
 		}
 		cancel()

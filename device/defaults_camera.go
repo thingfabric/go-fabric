@@ -51,7 +51,7 @@ var cameraDefaults = map[datatype.ClusterID]serverFactory{
 // newRequestorServer is the module's WebRtcTransportRequestor server
 // ([camera.NewRequestor]); Initial.CurrentSessions registers sessions.
 func newRequestorServer(b defaultBuild) (contract.ClusterServer, error) {
-	var cfg camera.RequestorConfig
+	cfg := camera.RequestorConfig{Logger: b.logger}
 	if d, ok := b.ports.(wrdef.Declare); ok {
 		cfg.Port = d.RequestorPort
 	}

@@ -35,6 +35,7 @@ import (
 func init() {
 	registerGoCert(caseDA14)
 	registerGoCert(caseDA18)
+	registerGoCert(caseDA16)
 }
 
 // certificateSet is a vector of chip's credentials/development/commissioner_dut
@@ -317,8 +318,9 @@ func (r *daRun) finalize(*goTH) {
 }
 
 // startApp replaces the app by a factory-new one, with a certificate set or
-// with its default certificates, and holds it to have loaded the set.
-func (r *daRun) startApp(th *goTH, set *certificateSet) (err error) {
+// with its default certificates, and holds it to have loaded the set; flags
+// are further ones of the app.
+func (r *daRun) startApp(th *goTH, set *certificateSet, flags ...string) (err error) {
 	if r.app != nil {
 		r.app.stop()
 		r.app = nil
@@ -327,7 +329,7 @@ func (r *daRun) startApp(th *goTH, set *certificateSet) (err error) {
 	if set != nil {
 		args = append(args, "--dac_provider", daVectors+"/"+set.name+"/test_case_vector.json", "--product-id", strconv.Itoa(set.productID))
 	}
-	if r.app, err = startTHApp(th, "/bin/chip-all-clusters-app", args...); err != nil {
+	if r.app, err = startTHApp(th, "/bin/chip-all-clusters-app", append(args, flags...)...); err != nil {
 		return err
 	}
 	if line := reProviderNotLoaded.FindString(r.app.out.String()); line != "" {
@@ -519,26 +521,106 @@ var (
 	reAppBytes = regexp.MustCompile(`0x[0-9a-f]{2}\b`)
 )
 
-// nonce holds the AttestationNonce the TH received to 32 bytes. The app prints
-// the request it decoded before the line of its handler
+// nonce holds the AttestationNonce the TH received to 32 bytes.
+func (r *daRun) nonce(th *goTH) error { return r.nonceOf(th, "AttestationRequest") }
+
+// nonceOf holds the nonce of the last command of that name the TH received to
+// 32 bytes. The app prints the request it decoded before the line of its handler
 // (tc-da-support.ts:46-70).
-func (r *daRun) nonce(th *goTH) error {
+func (r *daRun) nonceOf(th *goTH, command string) error {
 	if r.app == nil {
 		return errors.New("step 1 started no TH")
 	}
 	log := stripANSI(r.app.out.String())
-	before, _, ok := strings.Cut(log, "OpCreds: Received an AttestationRequest command")
-	if !ok {
-		return errors.New("the TH logged no AttestationRequest")
+	at := regexp.MustCompile(`OpCreds: Received an? ` + command + ` command`).FindStringIndex(log)
+	if at == nil {
+		return fmt.Errorf("the TH logged no %s", command)
 	}
+	before := log[:at[0]]
 	all := reAppNonce.FindAllStringSubmatch(before, -1)
 	if len(all) == 0 {
-		return errors.New("the TH logged no octet string before its AttestationRequest")
+		return fmt.Errorf("the TH logged no octet string before its %s", command)
 	}
 	last := all[len(all)-1]
 	if n := len(reAppBytes.FindAllString(last[1], -1)); last[2] != strconv.Itoa(attestationNonceLength) || n != attestationNonceLength {
-		return fmt.Errorf("the TH received an AttestationNonce of %s bytes (%d printed), %d expected", last[2], n, attestationNonceLength)
+		return fmt.Errorf("the TH received an %s with a nonce of %s bytes (%d printed), %d expected", command, last[2], n, attestationNonceLength)
 	}
-	th.note("the TH received an AttestationRequest with a nonce of %s bytes", last[2])
+	th.note("the %s the TH received has a nonce of %s bytes", command, last[2])
 	return nil
+}
+
+// csrFault is a fault the TH puts into its CSRResponse, and the check the DUT
+// refuses it for.
+type csrFault struct {
+	flag    string
+	refusal attestation.NOCSRCheck
+}
+
+// refusesCSR holds the DUT to refuse a TH with the fault, on the CSRResponse
+// alone: the attestation before it was good.
+func (r *daRun) refusesCSR(f csrFault) func(*goTH) error {
+	return func(th *goTH) error {
+		if err := r.startApp(th, nil, f.flag); err != nil {
+			return err
+		}
+		n, _, err := r.pair(th)
+		if err == nil {
+			return errors.Join(errors.New("the DUT commissioned the TH"), r.remove(th, n))
+		}
+		var refused *attestation.NOCSRError
+		if !errors.As(err, &refused) {
+			return fmt.Errorf("the commissioning failed, but not by the CSRResponse: %w", err)
+		}
+		if refused.Check != f.refusal {
+			return fmt.Errorf("refused as %s, want %s", refused.Check, f.refusal)
+		}
+		if log := stripANSI(r.app.out.String()); strings.Contains(log, "OpCreds: Received an AddNOC command") {
+			return errors.New("the TH received an AddNOC after the CSRResponse the DUT refused")
+		}
+		th.note("refused as %s: %s; the TH received no AddNOC. The case file states no pass criterion for this step: a refusal before AddNOC is what is held here", refused.Check, refused.Message)
+		return nil
+	}
+}
+
+// caseDA16 is chip's TC-DA-1.6, whose steps an operator performs
+// (src/app/tests/suites/certification/Test_TC_DA_1_6.yaml:18-353 at
+// connectedhomeip 043d5633); it has no step 4. The TH is its all-clusters app,
+// which puts each fault of step 6 into the CSRResponse on a switch
+// (kOptionCSRResponseCSRNonceTooLong,
+// examples/platform/linux/Options.cpp:237-239 there). The app changes the
+// elements after they were signed and sends the signature as it was
+// (EncodeResponseCommandPayload,
+// examples/platform/linux/testing/CustomCSRResponse.cpp:148-164 there), so in
+// both nonce faults the DUT reports the signature, which
+// attestation.ValidateNOCSR checks before it looks at the nonce.
+func caseDA16() goCertCase {
+	r := &daRun{}
+	return goCertCase{
+		tc: "TC-DA-1.6", origin: chipYAML("Test_TC_DA_1_6.yaml"), role: roleDUT, noDaemon: true, image: true, pics: []string{"MCORE.ROLE.COMMISSIONER"}, finalize: r.finalize,
+		steps: []goStep{
+			{n: "1", title: "DUT completes the attestation procedure", run: func(th *goTH) (err error) {
+				if err := r.startApp(th, nil); err != nil {
+					return err
+				}
+				r.node, r.record, err = r.pair(th)
+				if err == nil {
+					th.note("the DUT commissioned the TH")
+				}
+				return err
+			}},
+			{n: "2", title: "DUT sends a CSRRequest with a 32-byte CSRNonce", run: func(th *goTH) error { return r.nonceOf(th, "CSRRequest") }},
+			{n: "3", title: "TH answers with invalid NOCSR information", run: func(*goTH) error { return goSkip("the file refers to step 6 for the faults") }},
+			{n: "5", title: "Factory reset of the TH", run: func(th *goTH) error {
+				if r.node == nil {
+					return errors.New("step 1 commissioned nothing")
+				}
+				n := r.node
+				r.node = nil
+				return r.remove(th, n)
+			}},
+			{n: "6.1", title: "The TH's CSRNonce is longer than 32 bytes", run: r.refusesCSR(csrFault{"--cert_error_csr_nonce_too_long", attestation.NOCSRAttestationSignatureInvalid})},
+			{n: "6.2", title: "The TH's CSRNonce is not the one of the request", run: r.refusesCSR(csrFault{"--cert_error_csr_nonce_invalid", attestation.NOCSRAttestationSignatureInvalid})},
+			{n: "6.3", title: "The TH's NOCSRElements are longer than RESP_MAX", run: r.refusesCSR(csrFault{"--cert_error_nocsrelements_too_long", attestation.NOCSRElementsTooLong})},
+		},
+	}
 }

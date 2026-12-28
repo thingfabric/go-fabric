@@ -174,17 +174,26 @@
 // under "Controller role", "Go controller as DUT, after matter.js TC-X.test.ts", passed in their family. The cases
 // 29b does not run carry their reason there (controllerRoleCases).
 //
-// Five of the DUT's cases and the WEBRTCR family have chip's own TH, from the
+// Six of the DUT's cases and the WEBRTCR family have chip's own TH, from the
 // harness image (goCertCase.image). TC-DA-1.4 and 1.8 commission its
 // all-clusters app with one certificate set after the other
-// (gocert_da_test.go). TC-DA-1.9, TC-SC-3.5 and TC-WEBRTCR-2.1 to 2.7 are chip's
+// (gocert_da_test.go), TC-DA-1.6 the same app with faults in its CSRResponse.
+// TC-DA-1.9, TC-SC-3.5 and TC-WEBRTCR-2.1 to 2.7 are chip's
 // Python scripts, which start the TH and ask the operator of the DUT what it
 // did (gocert_prompt_test.go, gocert_webrtcr_test.go). The leg answers in the
 // operator's place, and never by default: an answer is an observation of the
 // controller, and a prompt no handler of the case expects, or one that comes
-// too often or not at all, fails it (prompts_test.go). TC-DA-1.3 and
-// TC-OPCREDS-3.3 read the fields of commands off the TH, which the daemon
-// logs with --th-observe (gocert_opcreds_test.go).
+// too often or not at all, fails it (prompts_test.go). TC-DA-1.3,
+// TC-OPCREDS-3.3, TC-TBRM-3.1 and TC-DGTHREAD-3.4 read the fields of commands
+// off the TH, which the daemon writes with --th-observe (gocert_opcreds_test.go,
+// gocert_thread_test.go).
+//
+// TC-DA-1.6, TC-DD-3.7, TC-SC-2.4 and TC-SC-4.4 have no matter.js file. Their steps are
+// numbered as in connectedhomeip's Test_TC_*.yaml, which holds instructions for
+// an operator and no automation; a step whose criterion the file does not state
+// says so in its note. The TH of TC-SC-2.4 is a scripted PASE responder of the
+// test's own; the one of TC-SC-4.4 is chip's app on a Docker network of its own,
+// where its addresses change and the DUT's do not. Cases that need more than the leg has are rows of chipCasesNotRun.
 //
 // Some of the cases run the device as DUT in matter.js too (goCertCase
 // native): the BDX receiver and SU requestor cases (gocert_bdx_test.go,

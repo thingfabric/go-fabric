@@ -9,7 +9,7 @@ bdx/otaimage/otaimage.go	6c3cd633c78f	mirrors behaviour	matter.js	packages/proto
 bdx/outbound.go	638c51bcf5de	parallel structure	matter.js	packages/protocol/src/bdx/flow/OutboundFlow.ts	passages	-
 bdx/receiver_length_test.go	509ded113ab3	ported test	matter.js	packages/protocol/test/bdx/BdxTest.ts	passages	-
 bdx/register_released_internal_test.go	781257bca0e5	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	-
-bdx/responder.go	92720c8a5516	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	BdxProtocol.ts: only two of the three pairs do the same
+bdx/responder.go	fd5da2c98084	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	BdxProtocol.ts: only two of the three pairs do the same
 bdx/responder_test.go	2ac58f4890e0	mirrors behaviour	matter.js	packages/protocol/src/bdx/BdxProtocol.ts	whole	-
 bdx/send.go	ce0dd4817aaa	mirrors behaviour	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	whole	-
 bdx/serve.go	e908383da5f2	mirrors behaviour	matter.js	packages/protocol/src/bdx/bdx-session-initiator.ts	whole	-
@@ -352,7 +352,7 @@ client/exchange/race_on_test.go	25c91163f62e	own	-	-	whole	-
 client/exchange/retransmission_test.go	2d509681e339	mirrors behaviour	matter.js	packages/protocol/src/protocol/MessageExchange.ts	passages	-
 client/exchange/rollover_close_test.go	c59bce0c33f0	mirrors behaviour	matter.js	packages/protocol/src/session/NodeSession.ts	passages	-
 client/exchange/seam.go	32856c9b9498	own	-	-	whole	-
-client/exchange/session.go	fb0cf5526305	own	matter.js	packages/protocol/src/session/NodeSession.ts	whole	one type for what two classes of the source hold; only accessors and the activity rule agree; UnsecuredSession.ts: three accessors of one session type for what two classes hold
+client/exchange/session.go	2175a649dfdf	own	matter.js	packages/protocol/src/session/NodeSession.ts	whole	one type for what two classes of the source hold; only accessors and the activity rule agree; UnsecuredSession.ts: three accessors of one session type for what two classes hold
 client/exchange/unsecured_bounds_test.go	7064ba44d08c	mirrors behaviour	connectedhomeip	src/protocols/secure_channel/CASEServer.cpp	whole	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 client/handshake/case.go	1bd800e37b1f	parallel structure	matter.js	packages/protocol/src/session/case/CaseClient.ts	whole	-
 client/handshake/case_early_test.go	073c11255231	own	-	-	whole	-

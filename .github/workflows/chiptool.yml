@@ -566,11 +566,11 @@ jobs:
           - group: gocert-cadmin
             families: "CADMIN"
           - group: gocert-dd
-            families: "DD,SC,BDX,BIND,-SC/3.5"
+            families: "DD,SC,BDX,BIND,-SC/3.5,-SC/4.4"
           - group: gocert-rest
-            families: "-CADMIN,-DD,-SC,-BDX,-BIND,-CAMERA-GO,-WEBRTCR,-DA/1.4,-DA/1.8,-DA/1.9"
+            families: "-CADMIN,-DD,-SC,-BDX,-BIND,-CAMERA-GO,-WEBRTCR,-DA/1.4,-DA/1.6,-DA/1.8,-DA/1.9"
           - group: gocert-image
-            families: "CAMERA-GO,WEBRTCR,DA/1.4,DA/1.8,DA/1.9,SC/3.5"
+            families: "CAMERA-GO,WEBRTCR,DA/1.4,DA/1.6,DA/1.8,DA/1.9,SC/3.5,SC/4.4"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

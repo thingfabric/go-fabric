@@ -908,7 +908,7 @@ func (m *Messages) takeDownRemoved() {
 		for _, f := range td.flights {
 			if err := m.cancelRemoved(td.ctx, f.id); err != nil {
 				m.logger().Warn("matter.messages.take_down_refused",
-					slog.Int("fabric_index", int(td.fabric)), slog.String("message_id", hex.EncodeToString(f.id)), slog.Any("err", err))
+					slog.Int("fabric_index", int(td.fabric)), slog.String("cluster_message_id", hex.EncodeToString(f.id)), slog.Any("err", err))
 			}
 			m.mu.Lock()
 			m.endFlightLocked(f)

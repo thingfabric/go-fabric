@@ -30,6 +30,10 @@ type Peer struct {
 	NodeID      datatype.NodeID
 	// SessionID is this node's id of the secure session.
 	SessionID datatype.SessionID
+	// ExchangeID is the exchange the transfer runs on: with SessionID it tells
+	// one transfer's messages from another's in a log. Enabling a scope for a
+	// peer needs neither.
+	ExchangeID datatype.ExchangeID
 }
 
 // key is the peer address without the session (PeerAddress.is compares
@@ -374,6 +378,7 @@ func (r *Responder) HandleExchange(ctx context.Context, peer Peer, first Message
 		_ = NewMessenger(ex, nil, 0).SendError(ctx, StatusUnexpectedMessage)
 		return
 	}
+	logMessage(ctx, r.logger, peer, MessageEvent{ProtocolID: first.ProtocolID, Opcode: first.Opcode, Payload: first.Payload})
 	init, err := DecodeInit(first.Payload)
 	if err != nil {
 		r.refuse(ctx, ex, err)
@@ -610,8 +615,8 @@ func (s *ServerSession) message(e MessageEvent) {
 	s.onMessage.Emit(s.logger, observerPanic, "message", e)
 }
 
-// observedExchange reports a session's messages to its [ServerSession.OnMessage]
-// observers.
+// observedExchange logs a session's messages at debug and reports them to its
+// [ServerSession.OnMessage] observers.
 type observedExchange struct {
 	Exchange
 	s *ServerSession
@@ -620,6 +625,7 @@ type observedExchange struct {
 func (o observedExchange) Send(ctx context.Context, protocolID uint16, opcode uint8, payload []byte) error {
 	err := o.Exchange.Send(ctx, protocolID, opcode, payload)
 	if err == nil {
+		logMessage(ctx, o.s.logger, o.s.peer, MessageEvent{Sent: true, ProtocolID: protocolID, Opcode: opcode, Payload: payload})
 		o.s.message(MessageEvent{Sent: true, ProtocolID: protocolID, Opcode: opcode, Payload: slices.Clone(payload)})
 	}
 	return err
@@ -637,12 +643,13 @@ func (o observedExchange) OnReceive(fn func(Message)) {
 func (o observedExchange) Receive(ctx context.Context) (Message, error) {
 	m, err := o.Exchange.Receive(ctx)
 	if err == nil {
+		logMessage(ctx, o.s.logger, o.s.peer, MessageEvent{ProtocolID: m.ProtocolID, Opcode: m.Opcode, Payload: m.Payload})
 		o.s.message(MessageEvent{ProtocolID: m.ProtocolID, Opcode: m.Opcode, Payload: slices.Clone(m.Payload)})
 	}
 	return m, err
 }
 
-// Peer is the transfer's peer and the secure session it runs on
+// Peer is the transfer's peer, the secure session and the exchange it runs on
 // (BdxSession.peerAddress, BdxSession.session).
 func (s *ServerSession) Peer() Peer { return s.peer }
 

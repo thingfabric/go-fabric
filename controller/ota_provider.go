@@ -96,7 +96,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, b
 func serveBDX(ctx context.Context, r *BDXResponder, hook *atomic.Pointer[func(context.Context, bdx.Message)]) exchange.ProtocolHandler {
 	return func(x *exchange.Exchange, first *exchange.Message) {
 		sess := x.Session()
-		peer := bdx.Peer{FabricIndex: sess.FabricIndex(), NodeID: sess.PeerNodeID(), SessionID: sess.ID()}
+		peer := bdx.Peer{FabricIndex: sess.FabricIndex(), NodeID: sess.PeerNodeID(), SessionID: sess.ID(), ExchangeID: x.ID()}
 		msg := bdx.Message{ProtocolID: first.ProtocolID, Opcode: first.Opcode, Payload: first.Payload}
 		ex := &bdxExchange{x: x, hook: hook}
 		x.SetQueueNotifier(ex.queued)

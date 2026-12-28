@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13367,
-  "initializers": 463,
+  "entry_points": 13412,
+  "initializers": 465,
   "entry_packages": [
     ".",
     "bdx",
@@ -283,9 +283,11 @@
     "internal/inflight",
     "internal/interactionseam",
     "internal/keysetrule",
+    "internal/logattrs",
     "internal/memnet",
     "internal/metriclabel",
     "internal/moved",
+    "internal/netiface",
     "internal/netwatch",
     "internal/observe",
     "internal/onoffseam",
@@ -379,9 +381,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31682,
-    "reachable": 24225,
-    "whitelisted": 7441,
+    "total_exported": 31737,
+    "reachable": 24246,
+    "whitelisted": 7475,
     "unreachable": 16
   },
   "by_package": [
@@ -451,14 +453,14 @@
       "package": "bdx",
       "identifier": "ServerSession.InitType",
       "file": "bdx/responder.go",
-      "line": 656,
+      "line": 663,
       "kind": "method"
     },
     {
       "package": "bdx",
       "identifier": "ServerSession.Scope",
       "file": "bdx/responder.go",
-      "line": 650,
+      "line": 657,
       "kind": "method"
     },
     {
@@ -588,6 +590,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bdx/sink_lock_internal_test.go",
       "line": 14
+    },
+    {
+      "package": "bdx",
+      "identifier": "TestLogMessageFields",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bdx/message_log_internal_test.go",
+      "line": 18
     },
     {
       "package": "bdx",
@@ -1798,14 +1807,14 @@
       "identifier": "TestBDXResponder_ExchangeNotifiesAtArrival",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bdx_responder_test.go",
-      "line": 242
+      "line": 247
     },
     {
       "package": "bridge",
       "identifier": "TestBDXResponder_RefusedWithoutResponder",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bdx_responder_test.go",
-      "line": 147
+      "line": 152
     },
     {
       "package": "bridge",
@@ -1819,7 +1828,7 @@
       "identifier": "TestBDXResponder_UnknownScope",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bdx_responder_test.go",
-      "line": 173
+      "line": 178
     },
     {
       "package": "bridge",
@@ -5802,7 +5811,7 @@
       "identifier": "TestInitiatedSecureExchangeNotifiesOnlyQueued",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/bdx_responder_test.go",
-      "line": 284
+      "line": 289
     },
     {
       "package": "bridge",
@@ -6034,6 +6043,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/commissioning_window_generation_test.go",
       "line": 139
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestLoggedRequest",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/request_log_test.go",
+      "line": 17
     },
     {
       "package": "bridge",
@@ -10909,6 +10925,13 @@
     },
     {
       "package": "client/discovery",
+      "identifier": "TestCrowdedOut",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/names_bounds_test.go",
+      "line": 273
+    },
+    {
+      "package": "client/discovery",
       "identifier": "TestDeliveryQueue_BoundDropsTheOldest",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/scanner_delivery_bound_test.go",
@@ -11105,17 +11128,31 @@
     },
     {
       "package": "client/discovery",
+      "identifier": "TestNames_AHostsAddressKindsShareItsBound",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/names_bounds_test.go",
+      "line": 217
+    },
+    {
+      "package": "client/discovery",
+      "identifier": "TestNames_ARepeatedAnnouncementKeepsTheSameAddresses",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/discovery/names_bounds_test.go",
+      "line": 303
+    },
+    {
+      "package": "client/discovery",
       "identifier": "TestNames_CachedAddressesPerHostAreBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 171
+      "line": 175
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_CachedRecordsAreBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 35
+      "line": 39
     },
     {
       "package": "client/discovery",
@@ -11157,7 +11194,7 @@
       "identifier": "TestNames_FloodEvictsUnresolvedNamesFirst",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 215
+      "line": 356
     },
     {
       "package": "client/discovery",
@@ -11213,7 +11250,7 @@
       "identifier": "TestNames_StagedAddressGoesWhenACachedRecordWould",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 154
+      "line": 158
     },
     {
       "package": "client/discovery",
@@ -11227,7 +11264,7 @@
       "identifier": "TestNames_StagedAddressesAreWithinTheCacheBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 78
+      "line": 82
     },
     {
       "package": "client/discovery",
@@ -11241,14 +11278,14 @@
       "identifier": "TestNames_StagedHostReplaysAtMostItsBound",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 123
+      "line": 127
     },
     {
       "package": "client/discovery",
       "identifier": "TestNames_TTLHasACeiling",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/discovery/names_bounds_test.go",
-      "line": 18
+      "line": 22
     },
     {
       "package": "client/discovery",
@@ -11878,7 +11915,7 @@
       "identifier": "TestCloseBehaviour",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 459
+      "line": 537
     },
     {
       "package": "client/exchange",
@@ -11892,14 +11929,14 @@
       "identifier": "TestCloseSessionSendsCloseSession",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 712
+      "line": 790
     },
     {
       "package": "client/exchange",
       "identifier": "TestCloseTimerExpires",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 540
+      "line": 618
     },
     {
       "package": "client/exchange",
@@ -11927,14 +11964,14 @@
       "identifier": "TestDefaultsAndAccessors",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 827
+      "line": 905
     },
     {
       "package": "client/exchange",
       "identifier": "TestDuplicateIsAckedAtOnceAndNotDelivered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 179
+      "line": 180
     },
     {
       "package": "client/exchange",
@@ -11955,14 +11992,14 @@
       "identifier": "TestExchangeCapEvictsLeastRecentlyActive",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 568
+      "line": 646
     },
     {
       "package": "client/exchange",
       "identifier": "TestExchangeIDsAreConsecutiveAndIndexedApart",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 46
+      "line": 47
     },
     {
       "package": "client/exchange",
@@ -12053,7 +12090,7 @@
       "identifier": "TestExchangeQueueIsBounded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 876
+      "line": 954
     },
     {
       "package": "client/exchange",
@@ -12333,7 +12370,7 @@
       "identifier": "TestNextTimeoutIsMaxPeerResponseTime",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 421
+      "line": 499
     },
     {
       "package": "client/exchange",
@@ -12417,7 +12454,7 @@
       "identifier": "TestPeerLostHook",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 656
+      "line": 734
     },
     {
       "package": "client/exchange",
@@ -12494,14 +12531,21 @@
       "identifier": "TestRetransmissionOptions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 342
+      "line": 420
     },
     {
       "package": "client/exchange",
       "identifier": "TestRetransmissionSchedule",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 274
+      "line": 275
+    },
+    {
+      "package": "client/exchange",
+      "identifier": "TestRetransmitPending",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/exchange/exchange_test.go",
+      "line": 342
     },
     {
       "package": "client/exchange",
@@ -12536,28 +12580,28 @@
       "identifier": "TestSecondReliableMessageAcksTheFirstAtOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 217
+      "line": 218
     },
     {
       "package": "client/exchange",
       "identifier": "TestSecondSendWhileUnackedIsFlowError",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 158
+      "line": 159
     },
     {
       "package": "client/exchange",
       "identifier": "TestSecureSessionRoundTrip",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 615
+      "line": 693
     },
     {
       "package": "client/exchange",
       "identifier": "TestSendContextCancelled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 380
+      "line": 458
     },
     {
       "package": "client/exchange",
@@ -12571,7 +12615,7 @@
       "identifier": "TestSendWaitsForAckAndPiggybacksOwedAck",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 113
+      "line": 114
     },
     {
       "package": "client/exchange",
@@ -12592,7 +12636,7 @@
       "identifier": "TestSessionIDAllocation",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 741
+      "line": 819
     },
     {
       "package": "client/exchange",
@@ -12669,7 +12713,7 @@
       "identifier": "TestStatusReportTravelsOnSecureChannel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 246
+      "line": 247
     },
     {
       "package": "client/exchange",
@@ -12690,14 +12734,14 @@
       "identifier": "TestUnsecuredSessionParameters",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 788
+      "line": 866
     },
     {
       "package": "client/exchange",
       "identifier": "TestUnsolicitedMessageWithoutAckIsDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/exchange/exchange_test.go",
-      "line": 84
+      "line": 85
     },
     {
       "package": "client/exchange",
@@ -13275,6 +13319,13 @@
     },
     {
       "package": "client/peer",
+      "identifier": "TestAddressOfAnotherInterfaceIsNotDialled",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/interfaces_test.go",
+      "line": 41
+    },
+    {
+      "package": "client/peer",
       "identifier": "TestAdoptSessions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/set_test.go",
@@ -13517,6 +13568,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/observer_test.go",
       "line": 110
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestExchangeOverrideOfAnotherInterfaceIsRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/interfaces_test.go",
+      "line": 128
     },
     {
       "package": "client/peer",
@@ -13839,6 +13897,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/monitor_test.go",
       "line": 204
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestMonitorSkipsAlternatesOfAnotherInterface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/interfaces_test.go",
+      "line": 105
     },
     {
       "package": "client/peer",
@@ -14371,6 +14436,34 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "client/peer/connection_test.go",
       "line": 157
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestUnacknowledgedRequestAnsweredAfterAll",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/unacknowledged_test.go",
+      "line": 208
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestUnacknowledgedRequestAsksForTheAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/unacknowledged_test.go",
+      "line": 165
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestUnacknowledgedRequestFollowsTheAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/unacknowledged_test.go",
+      "line": 91
+    },
+    {
+      "package": "client/peer",
+      "identifier": "TestUnacknowledgedRequestLimits",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "client/peer/unacknowledged_test.go",
+      "line": 131
     },
     {
       "package": "client/peer",
@@ -15788,6 +15881,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestOTAProviderCommandsAreLogged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_provider_log_test.go",
+      "line": 27
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestOTAProviderDownloadsTheOfferedImageToTwoRequestorsAtTheSameTimeParity",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_scope_parity_matterjs_test.go",
@@ -15820,6 +15920,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/ota_provider_ended_offer_test.go",
       "line": 50
+    },
+    {
+      "package": "cluster/core",
+      "identifier": "TestOTAProviderLogsNoCredentialOfAnImageURI",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/ota_provider_log_test.go",
+      "line": 96
     },
     {
       "package": "cluster/core",
@@ -24737,7 +24844,7 @@
       "identifier": "GroupRequestOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/groups.go",
-      "line": 143
+      "line": 154
     },
     {
       "package": "controller",
@@ -24898,14 +25005,14 @@
       "identifier": "PairingPhase",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1461
+      "line": 1503
     },
     {
       "package": "controller",
       "identifier": "PairingStep",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/controller.go",
-      "line": 1457
+      "line": 1499
     },
     {
       "package": "controller",
@@ -25024,14 +25131,14 @@
       "identifier": "TestCameraPortFansOut",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
-      "line": 74
+      "line": 75
     },
     {
       "package": "controller",
       "identifier": "TestCameraPortRefusalLevels",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
-      "line": 120
+      "line": 122
     },
     {
       "package": "controller",
@@ -25073,7 +25180,7 @@
       "identifier": "TestControllerAccessorsWithoutServices",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
-      "line": 136
+      "line": 138
     },
     {
       "package": "controller",
@@ -25115,7 +25222,7 @@
       "identifier": "TestFieldsAs",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
-      "line": 54
+      "line": 55
     },
     {
       "package": "controller",
@@ -25137,6 +25244,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/reseal_internal_test.go",
       "line": 57
+    },
+    {
+      "package": "controller",
+      "identifier": "TestNoneDialable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/interfaces_internal_test.go",
+      "line": 15
     },
     {
       "package": "controller",
@@ -25262,7 +25376,7 @@
       "identifier": "TestSessionIntervalsAreSessionparams",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/units_internal_test.go",
-      "line": 25
+      "line": 26
     },
     {
       "package": "controller",
@@ -27649,7 +27763,7 @@
       "identifier": "PeerLimits",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 425
+      "line": 434
     },
     {
       "package": "controller/client",
@@ -27789,7 +27903,7 @@
       "identifier": "StoredAsLeft",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/client/export_test.go",
-      "line": 415
+      "line": 424
     },
     {
       "package": "controller/client",
@@ -29088,6 +29202,13 @@
     },
     {
       "package": "controller/client",
+      "identifier": "WithRecordAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/client/export_test.go",
+      "line": 415
+    },
+    {
+      "package": "controller/client",
       "identifier": "WriteOptions",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "controller/client/surface.go",
@@ -29469,7 +29590,7 @@
       "identifier": "TestCommissionTellsTheRaceItsDeviceAnswered",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/race_answer_test.go",
-      "line": 116
+      "line": 117
     },
     {
       "package": "controller/commissioner",
@@ -29708,6 +29829,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "controller/commissioner/node_test.go",
       "line": 368
+    },
+    {
+      "package": "controller/commissioner",
+      "identifier": "TestEstablishPASEOnNamedInterfaces",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "controller/commissioner/interfaces_test.go",
+      "line": 21
     },
     {
       "package": "controller/commissioner",
@@ -38958,6 +39086,13 @@
     },
     {
       "package": "groups",
+      "identifier": "TestSenderInvokeIsLogged",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "groups/request_log_test.go",
+      "line": 49
+    },
+    {
+      "package": "groups",
       "identifier": "TestSenderInvokeRefusesAStringWithAnIS1",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_chunk_test.go",
@@ -39003,7 +39138,7 @@
       "identifier": "TestSenderWriteIsLogged",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "groups/request_log_test.go",
-      "line": 17
+      "line": 19
     },
     {
       "package": "groups",
@@ -42055,7 +42190,7 @@
       "identifier": "TestFamilyDeviceTypesResolve",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 706
+      "line": 711
     },
     {
       "package": "internal/chiptool",
@@ -42083,7 +42218,7 @@
       "identifier": "TestMatterJSCertCasesCountOnlyRegisteredPorts",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/matterjs_cert_cases_test.go",
-      "line": 303
+      "line": 320
     },
     {
       "package": "internal/chiptool",
@@ -42125,7 +42260,7 @@
       "identifier": "TestRecordedFailuresAreExcluded",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 193
+      "line": 194
     },
     {
       "package": "internal/chiptool",
@@ -42181,7 +42316,7 @@
       "identifier": "TestUnmeasuredGoCertPortDoesNotPass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 744
+      "line": 749
     },
     {
       "package": "internal/chiptool",
@@ -42300,7 +42435,7 @@
       "identifier": "TestWorkflowRunsEveryFamily",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/certifiability_doc_test.go",
-      "line": 618
+      "line": 623
     },
     {
       "package": "internal/commissionbound",
@@ -42639,6 +42774,20 @@
       "line": 13
     },
     {
+      "package": "internal/logattrs",
+      "identifier": "TestRequestAttrs",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/logattrs/logattrs_test.go",
+      "line": 25
+    },
+    {
+      "package": "internal/logattrs",
+      "identifier": "TestRequestFrom",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/logattrs/logattrs_test.go",
+      "line": 40
+    },
+    {
       "package": "internal/metriclabel",
       "identifier": "TestCheckValueKinds",
       "reason": "auto-whitelist:pattern=test-file",
@@ -42686,6 +42835,41 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/moved/moved_test.go",
       "line": 13
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestCheck",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 14
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestCheckWithoutTheHostsList",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 41
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestDialable",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 82
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestNamed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 51
+    },
+    {
+      "package": "internal/netiface",
+      "identifier": "TestSelect",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/netiface/netiface_test.go",
+      "line": 71
     },
     {
       "package": "internal/pairsignal",
@@ -43585,10 +43769,45 @@
     },
     {
       "package": "mdns",
+      "identifier": "TestNamedQueryConnDropsOtherInterfaces",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/query_conn_named_test.go",
+      "line": 50
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestNamedQueryConnHoldsToItsInterface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/query_conn_named_test.go",
+      "line": 119
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestNamedQueryConnJoinsLater",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/query_conn_named_test.go",
+      "line": 180
+    },
+    {
+      "package": "mdns",
       "identifier": "TestOSHostNameVerdictDeadline",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "mdns/hostname_policy_test.go",
       "line": 258
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestOpenQueryConnOnEmptyIsEveryInterface",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/query_conn_named_test.go",
+      "line": 36
+    },
+    {
+      "package": "mdns",
+      "identifier": "TestOpenQueryConnOnRefusesNames",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "mdns/query_conn_named_test.go",
+      "line": 23
     },
     {
       "package": "mdns",
@@ -44295,14 +44514,14 @@
       "identifier": "MDNSFinding",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/mdns.go",
-      "line": 95
+      "line": 98
     },
     {
       "package": "node",
       "identifier": "MDNSService",
       "reason": "auto-whitelist:pattern=type-alias",
       "file": "node/mdns.go",
-      "line": 99
+      "line": 102
     },
     {
       "package": "node",
@@ -52489,24 +52708,31 @@
     },
     {
       "package": "transport/udp",
+      "identifier": "TestGroupInterfaces",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/multicast_test.go",
+      "line": 248
+    },
+    {
+      "package": "transport/udp",
       "identifier": "TestJoinAndLeaveGroupOnLiveInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 55
+      "line": 58
     },
     {
       "package": "transport/udp",
       "identifier": "TestJoinGroupRejectsNonMulticastAndClosedListeners",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 17
+      "line": 20
     },
     {
       "package": "transport/udp",
       "identifier": "TestJoinGroupWithoutInterfaces",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 35
+      "line": 38
     },
     {
       "package": "transport/udp",
@@ -52527,7 +52753,14 @@
       "identifier": "TestMembershipDelegatesToTheSocketModel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 183
+      "line": 186
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestNewRefusesAnAddress",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/multicast_test.go",
+      "line": 291
     },
     {
       "package": "transport/udp",
@@ -52562,21 +52795,28 @@
       "identifier": "TestSendMulticastDelegatesToTheSocketModel",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 215
+      "line": 218
+    },
+    {
+      "package": "transport/udp",
+      "identifier": "TestSendMulticastOnNamedInterfaces",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "transport/udp/multicast_test.go",
+      "line": 308
     },
     {
       "package": "transport/udp",
       "identifier": "TestSendMulticastReachesAJoinedListener",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 104
+      "line": 107
     },
     {
       "package": "transport/udp",
       "identifier": "TestSendMulticastRefusals",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/udp/multicast_test.go",
-      "line": 70
+      "line": 73
     },
     {
       "package": "transport/udp",

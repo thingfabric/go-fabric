@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -116,7 +117,8 @@ func TestCameraPortFansOut(t *testing.T) {
 }
 
 // TestCameraPortRefusalLevels: a refused Offer or Answer logs a warning,
-// a refused ICECandidates or End logs at info.
+// a refused ICECandidates or End logs at info, each with the peer, its fabric
+// and the endpoint the signal came to.
 func TestCameraPortRefusalLevels(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -125,7 +127,7 @@ func TestCameraPortRefusalLevels(t *testing.T) {
 	for signal, level := range want {
 		buf.Reset()
 		p.Refused(context.Background(), signal, 7, 1, 0x55)
-		if line := buf.String(); !strings.Contains(line, "level="+level) || !strings.Contains(line, "camera.requestor.refused") || !strings.Contains(line, "kind="+string(signal)) {
+		if line := buf.String(); !strings.Contains(line, "level="+level) || !strings.Contains(line, "camera.requestor.refused") || !strings.Contains(line, "kind="+string(signal)+fmt.Sprintf(" webrtc_session_id=7 fabric_index=1 node_id=85 endpoint=%d\n", CameraControllerEndpoint)) {
 			t.Errorf("%s: %q", signal, line)
 		}
 	}

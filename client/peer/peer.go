@@ -286,7 +286,7 @@ func (p *Peer) goWork(fn func()) bool {
 func (p *Peer) onServiceChanged() {
 	hasTXT := p.service.HasTXTRecord()
 	parsed := p.service.TXTData()
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	p.mu.Lock()
 	merged := overlayTXT(cleared(p.desc.DiscoveryData, hasTXT), parsed)
 	if p.desc.DiscoveryData == nil || !sameTXT(*p.desc.DiscoveryData, merged) {
@@ -296,6 +296,7 @@ func (p *Peer) onServiceChanged() {
 	p.learnHostLocked(discovered)
 	p.mu.Unlock()
 	p.scheduleAddressCheck()
+	p.goWork(p.checkUnanswered)
 }
 
 // cleared copies dd with the operational keys dropped when a TXT record
@@ -466,7 +467,7 @@ func (p *Peer) save() (again bool) {
 func (p *Peer) addSession(s *exchange.Session) {
 	// The discovered addresses are read before the lock: the read takes
 	// the discovery cache's lock, and no session read waits behind it.
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	at := p.lockAt(s)
 	if p.closed || slices.Contains(p.sessions, s) {
 		p.mu.Unlock()
@@ -480,7 +481,9 @@ func (p *Peer) addSession(s *exchange.Session) {
 	// with it: matter.js Peer.ts:161-163 observes
 	// MessageChannel.networkAddressChanged, which the socket swap of
 	// ExchangeManager.ts:478-480 at 2fc8945be emits.
-	stopFollow := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopRoute := s.OnRouteChanged(func(route.Route) { p.followAddress(s) })
+	stopRetrans := s.OnRetransmission(func() { p.goWork(p.checkUnanswered) })
+	stopFollow := func() { stopRoute(); stopRetrans() }
 	// Only a known medium pads the session's exchanges: the unknown
 	// fallback would inflate every exchange of a peer never characterised
 	// (Peer.ts:183-186).
@@ -510,7 +513,7 @@ func (p *Peer) addSession(s *exchange.Session) {
 }
 
 // pendingSession is a session added before its peer was announced, with
-// the end of its address follow.
+// the end of what the peer observes of it.
 type pendingSession struct {
 	s          *exchange.Session
 	stopFollow func()
@@ -634,7 +637,7 @@ func (p *Peer) learnHost(discovered []discovery.Address) {
 // followAddress makes the session's address, after a migration, the
 // operational address (Peer.ts:161-163, MessageChannel.networkAddressChanged).
 func (p *Peer) followAddress(s *exchange.Session) {
-	discovered := p.service.Addresses()
+	discovered := p.discovered()
 	at := p.lockAt(s)
 	defer p.mu.Unlock()
 	p.followAddressLocked(s, at, discovered)

@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"net/netip"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -332,6 +333,83 @@ func TestRetransmissionSchedule(t *testing.T) {
 			t.Errorf("Retransmitted ran %d times, want %d", got, MaxTransmissions-1)
 		}
 	})
+}
+
+// TestRetransmitPending: a message that waits for its acknowledgement goes out
+// at once, to where the session is now; during the final wait too, which then
+// begins anew and still ends. One without a pending message, and one of an
+// exchange with an address of its own, sends nothing.
+func TestRetransmitPending(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		spent    bool
+		override route.Route
+		want     int
+	}{
+		"between two transmissions": {want: 1},
+		"the transmissions spent":   {spent: true, want: 1},
+		"an address of its own":     {override: route.UDP(netip.MustParseAddrPort("[fd00::7]:5540"))},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				m, conn, clk := newTestManager(t, Config{})
+				s, _ := newUnsecured(t, m)
+				told := 0
+				stop := s.OnRetransmission(func() { told++ })
+				defer stop()
+				s.RetransmitPending()
+				x, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{AddressOverride: tc.override})
+				if err != nil {
+					t.Fatal(err)
+				}
+				done := sendAsync(x, 0x20, []byte{1}, SendOptions{})
+				first := conn.nextOn(t, x)
+				if s.Unanswered() {
+					t.Error("unanswered before a retransmission")
+				}
+				if tc.spent {
+					for i, b := range []time.Duration{618, 618, 990, 1584} {
+						clk.Advance(b * time.Millisecond)
+						conn.next(t)
+						synctest.Wait()
+						if got := s.Unanswered(); got != (i > 0) {
+							t.Errorf("unanswered %t after %d retransmissions", got, i+1)
+						}
+					}
+					clk.Advance(2534 * time.Millisecond)
+				}
+				conn.none(t)
+				before := told
+				moved := route.UDP(netip.MustParseAddrPort("[fd00::9]:5540"))
+				s.SetRoute(moved)
+				s.RetransmitPending()
+				synctest.Wait()
+				for range tc.want {
+					if again := conn.next(t); !bytes.Equal(again.bytes, first.bytes) || again.to != moved {
+						t.Errorf("sent again to %v, want the same message to %v", again.to, moved)
+					}
+				}
+				conn.none(t)
+				if told-before != tc.want || s.Unanswered() != tc.spent {
+					t.Errorf("told of %d retransmissions, unanswered %t; want %d", told-before, s.Unanswered(), tc.want)
+				}
+				if !tc.spent {
+					x.Close()
+					return
+				}
+				for range 60 {
+					clk.Advance(time.Second)
+					synctest.Wait()
+				}
+				var unresponsive *PeerUnresponsiveError
+				if err := waitErr(t, done); !errors.As(err, &unresponsive) {
+					t.Errorf("Send = %v, want PeerUnresponsiveError", err)
+				}
+				conn.none(t)
+			})
+		})
+	}
 }
 
 // TestRetransmissionOptions: MaxRetransmissions bounds the transmissions

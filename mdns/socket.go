@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/clockvar"
+	"thingfabric.dev/go-fabric/internal/netiface"
 )
 
 // The responder's sockets: one IPv4 and one IPv6 UDP socket on port 5353,
@@ -47,6 +48,9 @@ type sockets struct {
 	// clk paces the read-error backoff (the responder's clock).
 	clk     *clockvar.Var
 	exclude func(string) bool
+	// interfaces, when non-empty, are the names of the interfaces the sockets
+	// join and list; empty is every one.
+	interfaces []string
 	// handle receives every inbound packet with its interface and source.
 	handle func(buf []byte, ifIndex int, src *net.UDPAddr)
 
@@ -95,6 +99,15 @@ func openSockets(exclude func(string) bool, log *slog.Logger, clk *clockvar.Var,
 // openSocketsOn is openSockets joining ifaces at open.
 func openSocketsOn(ifaces []net.Interface, exclude func(string) bool, log *slog.Logger, clk *clockvar.Var, handle func([]byte, int, *net.UDPAddr)) (*sockets, error) {
 	s := &sockets{log: log, clk: clk, exclude: exclude, handle: handle}
+	if err := s.open(ifaces); err != nil {
+		return nil, err
+	}
+	return s, nil
+}
+
+// open binds the sockets of s, which has its configuration, and joins ifaces.
+func (s *sockets) open(ifaces []net.Interface) error {
+	log := s.log
 	pc4, joined4, err4 := bindMcast4(ifaces)
 	if err4 != nil {
 		log.Debug("mdns.responder.udp4_join_failed", slog.Any("err", err4))
@@ -111,7 +124,7 @@ func openSocketsOn(ifaces []net.Interface, exclude func(string) bool, log *slog.
 		log.Info("mdns.responder.no_interface", slog.String("hint", "no multicast interface is up; the responder joins each one as it comes"))
 	}
 	if s.pc4 == nil && s.pc6 == nil {
-		return nil, fmt.Errorf("bind udp4 and udp6 port 5353: %w / %w", err4, err6)
+		return fmt.Errorf("bind udp4 and udp6 port 5353: %w / %w", err4, err6)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
@@ -122,7 +135,7 @@ func openSocketsOn(ifaces []net.Interface, exclude func(string) bool, log *slog.
 		s.wg.Go(func() { s.serve(ctx, "v6", s.read6) })
 	}
 	log.Info("mdns.responder.started", slog.Bool("ipv4", s.pc4 != nil), slog.Bool("ipv6", s.pc6 != nil))
-	return s, nil
+	return nil
 }
 
 // close ends the receive loops and releases both sockets. Idempotent.
@@ -135,6 +148,13 @@ func (s *sockets) close() error {
 	s.closed = true
 	s.mu.Unlock()
 	s.cancel()
+	// A read in progress ends now, not at its deadline.
+	if s.pc4 != nil {
+		_ = s.pc4.SetReadDeadline(time.Unix(1, 0))
+	}
+	if s.pc6 != nil {
+		_ = s.pc6.SetReadDeadline(time.Unix(1, 0))
+	}
 	s.wg.Wait()
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -242,6 +262,7 @@ func (s *sockets) links() []link {
 	if err != nil {
 		return nil
 	}
+	ifaces = netiface.Select(s.interfaces, ifaces)
 	s.joinNew(ifaces)
 	out := make([]link, 0, len(ifaces))
 	for _, ifi := range ifaces {

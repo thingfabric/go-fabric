@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Apache-2.0.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matter.js, Copyright 2022-2026 Matter.js Authors, Apache-2.0; from connectedhomeip, Copyright 2020-2026 Project CHIP Authors, Copyright 2019-2020 Google LLC, Copyright 2018 Nest Labs, Inc, Apache-2.0.
 
 package chiptool
 
@@ -53,9 +53,26 @@ const (
 // gets the reason on its row — a manual one through manualReason, a
 // not-applicable one beside its PICS —; one no family lists is a row of the
 // status page's "Controller role" section.
-var controllerRoleCases = map[string]gap{
-	// TC-TBRM-3.1.test.ts:133-141: chip's network-manager app as the TH.
-	"TBRM/3.1": {class: classNotSupported, reason: "controller role: the TH is a Thread border router (`--otbr` needs a live OTBR REST API; matter.js runs it against chip's network-manager app only, TC-TBRM-3.1.test.ts:133-141)"},
+var controllerRoleCases = map[string]gap{}
+
+// chipCasesNotRun are manual and commissioner-role cases of the harness image
+// that matter.js does not automate and that need more than this leg has, each
+// with its class and reason (checkChipCasesNotRun). A manual case without a row
+// here has the generic reason of manualReason.
+var chipCasesNotRun = map[string]gap{
+	// scripts/tools/gen_pqc_test_fixtures.sh:22-25 at 043d5633 names what makes the
+	// certificates.
+	"DA/1.11": {class: classNotSupported, reason: "controller role: the commissioner has no ML-DSA attestation profile — it asks for a certificate with its type alone " +
+		"(`controller/commissioner/flow.go`) and ML-DSA chains are switched off (`internal/forward/forward.go`)"},
+	"DA/1.13": {class: classNotSupported, reason: "controller role: the commissioner has no ML-DSA attestation profile — it asks for a certificate with its type alone " +
+		"(`controller/commissioner/flow.go`) and ML-DSA chains are switched off (`internal/forward/forward.go`)"},
+	// CHIP_DEVICE_CONFIG_SUPPORTS_CONCURRENT_CONNECTION,
+	// examples/all-clusters-app/linux/include/CHIPProjectAppConfig.h:30-33,
+	// src/include/platform/CHIPDeviceConfig.h:336-338 at 043d5633.
+	"DD/3.6": {class: classHarness, reason: "controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, " +
+		"and the Go controller of this leg has no BLE central: the case needs a leg of its own"},
+	"DD/3.8": {class: classHarness, reason: "controller role: the TH is a device commissioned over BLE without a concurrent connection; the harness image's app is built with one, " +
+		"and the Go controller of this leg has no BLE central: the case needs a leg of its own"},
 }
 
 // gap is one case of a family that is not run, with its class and reason.

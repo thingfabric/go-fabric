@@ -804,6 +804,14 @@ func (c *ICDClient) sameOptions(a, b *ICDRegisterOptions) bool {
 	return true
 }
 
+// logRegistration writes the debug line of a registration the peer took, new
+// or with a refreshed key. The key and a pending key are in no line, in no form.
+func (c *ICDClient) logRegistration(ctx context.Context, event string, addr PeerAddress, checkIn datatype.NodeID, reg *ICDRegistration) {
+	c.log.LogAttrs(ctx, slog.LevelDebug, event, slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)),
+		slog.Uint64("check_in_node_id", uint64(checkIn)), slog.Uint64("monitored_subject", reg.MonitoredSubject),
+		slog.Int("client_type", int(reg.ClientType)), slog.Uint64("counter_start", uint64(reg.CounterStart)))
+}
+
 func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) error {
 	addr, own, table, err := c.fabricContext()
 	if err != nil {
@@ -842,6 +850,7 @@ func (c *ICDClient) registerOnPeer(op *icdOperation, opts ICDRegisterOptions) er
 	// The peer just answered: it is reachable; seed its window.
 	c.feed(table, addr, reg, true)
 	stored := t.end(op.ctx)
+	c.logRegistration(op.ctx, "matter.controller.client.icd_registered", addr, own, reg)
 	// A store that refused the registration fails the call; the
 	// registration stays committed in memory (matter.js: #commitIfOwned on
 	// failure follows the committed registration again and rethrows, and
@@ -1144,14 +1153,18 @@ func (c *ICDClient) takeCheckIn(t *icdCommit, in icd.ReceivedCheckIn) {
 // Check-In (IcdClient.ts:858-871).
 func (c *ICDClient) refreshKey(op *icdOperation) error {
 	err := c.offerKey(op)
+	log := c.log
+	if addr, ok := c.n.commissionedAddress(); ok {
+		log = log.With(slog.Int("fabric_index", int(addr.FabricIndex)), slog.Uint64("node_id", uint64(addr.NodeID)))
+	}
 	switch {
 	case err == nil:
 	case op.ctx.Err() != nil || errors.Is(err, ErrICDAbandoned):
-		c.log.Debug("matter.controller.client.icd_refresh_abandoned")
+		log.Debug("matter.controller.client.icd_refresh_abandoned")
 	case errors.Is(err, ErrICDOperation):
-		c.log.Error("matter.controller.client.icd_refresh_failed", slog.Any("err", err))
+		log.Error("matter.controller.client.icd_refresh_failed", slog.Any("err", err))
 	default:
-		c.log.Warn("matter.controller.client.icd_refresh_retry", slog.Any("err", err), slog.String("hint", "a later Check-In starts another one"))
+		log.Warn("matter.controller.client.icd_refresh_retry", slog.Any("err", err), slog.String("hint", "a later Check-In starts another one"))
 	}
 	return nil
 }
@@ -1192,7 +1205,8 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 		return c.abandoned(op, err)
 	}
 	if t := c.commit(op); t != nil {
-		if ok, _ := table.ConfirmKey(addr.NodeID, req.Key, counter); !ok {
+		confirmed, _ := table.ConfirmKey(addr.NodeID, req.Key, counter)
+		if !confirmed {
 			c.log.Warn("matter.controller.client.icd_refresh_unknown_key", slog.String("peer", peerAddressString(addr)))
 		}
 		if entry, ok := table.PeerFor(addr.NodeID); ok {
@@ -1201,6 +1215,9 @@ func (c *ICDClient) offerKey(op *icdOperation) error {
 			}
 		}
 		_ = t.end(op.ctx) // logged
+		if reg, ok := c.Registration(); ok && confirmed {
+			c.logRegistration(op.ctx, "matter.controller.client.icd_key_refreshed", addr, own, &reg)
+		}
 	}
 	return nil
 }

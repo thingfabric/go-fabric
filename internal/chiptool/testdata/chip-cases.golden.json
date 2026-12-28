@@ -4490,7 +4490,6 @@
     "CNETWIFI/4.14": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.20": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "CNETWIFI/4.21": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DA/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.10": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/1.7": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4501,7 +4500,6 @@
     "DD/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/3.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/3.6": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "DD/3.7": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/3.8": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DD/3.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "DESC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
@@ -4531,9 +4529,7 @@
     "SC/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/2.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/2.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "SC/2.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/3.3": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
-    "SC/4.4": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "SC/4.9": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "TCCM/2.1": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate",
     "TSTATMSCH/3.2": "a manual case: the CHIP test plan has a test-lab operator perform it, there is nothing to automate"
@@ -4729,6 +4725,12 @@
       "source": "TC-DA-1.4.test.ts",
       "role": "dut"
     },
+    "DA/1.6": {
+      "steps": 6,
+      "stepsSkipped": 1,
+      "source": "connectedhomeip `Test_TC_DA_1_6.yaml`",
+      "role": "dut"
+    },
     "DA/1.8": {
       "steps": 1,
       "stepsSkipped": 0,
@@ -4823,10 +4825,22 @@
       "source": "TC-DD-3.5.test.ts",
       "role": "dut"
     },
+    "DD/3.7": {
+      "steps": 5,
+      "stepsSkipped": 2,
+      "source": "connectedhomeip `Test_TC_DD_3_7.yaml`",
+      "role": "dut"
+    },
     "DGSW/3.2": {
       "steps": 2,
       "stepsSkipped": 0,
       "source": "TC-DGSW-3.2.test.ts"
+    },
+    "DGTHREAD/3.4": {
+      "steps": 3,
+      "stepsSkipped": 0,
+      "source": "TC-DGTHREAD-3.4.test.ts",
+      "role": "dut"
     },
     "DGWIFI/3.2": {
       "steps": 2,
@@ -4971,6 +4985,12 @@
       "stepsSkipped": 0,
       "source": "TC-S-3.1.test.ts"
     },
+    "SC/2.4": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "connectedhomeip `Test_TC_SC_2_4.yaml`",
+      "role": "dut"
+    },
     "SC/3.5": {
       "steps": 17,
       "stepsSkipped": 0,
@@ -4982,6 +5002,12 @@
       "steps": 3,
       "stepsSkipped": 0,
       "source": "TC-SC-4.2.test.ts"
+    },
+    "SC/4.4": {
+      "steps": 4,
+      "stepsSkipped": 0,
+      "source": "connectedhomeip `Test_TC_SC_4_4.yaml`",
+      "role": "dut"
     },
     "SC/4.8": {
       "steps": 4,
@@ -5102,6 +5128,12 @@
       "steps": 15,
       "stepsSkipped": 8,
       "source": "TC-SWTCH-3.2.test.ts"
+    },
+    "TBRM/3.1": {
+      "steps": 5,
+      "stepsSkipped": 0,
+      "source": "TC-TBRM-3.1.test.ts",
+      "role": "dut"
     },
     "TGTNAV/8.2": {
       "steps": 2,

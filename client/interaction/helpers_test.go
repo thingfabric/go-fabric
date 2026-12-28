@@ -102,6 +102,8 @@ type scripted struct {
 	session *exchange.Session
 	peer    *channel.Session
 	counter datatype.MessageCounter
+	// sent is the counter the last message of the peer went out with.
+	sent datatype.MessageCounter
 }
 
 func newScripted(t *testing.T) *scripted {
@@ -215,6 +217,7 @@ func (s *scripted) send(t *testing.T, proto message.ProtocolHeader, payload []by
 	if err != nil {
 		t.Fatal(err)
 	}
+	s.sent = hdr.MessageCounter
 	s.mgr.HandleMessage(append(headerBytes(hdr), sealed...), route.FromUDPAddr(peerAddr))
 }
 

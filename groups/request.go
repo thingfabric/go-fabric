@@ -9,6 +9,7 @@ import (
 	"log/slog"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
@@ -70,8 +71,7 @@ func (s *Sender) Invoke(ctx context.Context, req spec.RequestPayload, opts Reque
 	if err != nil {
 		return fmt.Errorf("groups: encode InvokeRequest: %w", err)
 	}
-	s.logInvoke(path)
-	return s.Send(ctx, payload, im.InteractionModelProtocolID, im.OpcodeInvokeRequest)
+	return s.send(ctx, payload, im.InteractionModelProtocolID, im.OpcodeInvokeRequest, func(x datatype.ExchangeID) { s.logInvoke(ctx, path, x) })
 }
 
 // groupRequestEncoding is the encoding of a group request's flags: the
@@ -86,30 +86,34 @@ func groupRequestEncoding(opts RequestOptions) im.RequestEncoding {
 // invoke at info, and peerAddressDiagnostic (:105-114), which adds the group
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
-func (s *Sender) logInvoke(path im.WildcardCommandPath) {
+func (s *Sender) logInvoke(ctx context.Context, path im.WildcardCommandPath, exchangeID datatype.ExchangeID) {
 	cluster, ok := schema.ClusterName(path.Cluster)
 	if !ok {
 		cluster = fmt.Sprintf("0x%x", path.Cluster)
 	}
-	s.m.logger.Info("matter.groups.invoke",
-		slog.Int("group_id", int(s.groupID)), slog.String("address", s.address.String()),
-		slog.Int("fabric_index", int(s.fabricIndex)), slog.String("cluster", cluster),
-		slog.String("command", fmt.Sprintf("0x%02x", path.Command)), slog.Bool("suppress_response", true))
+	s.logSent(ctx, "matter.groups.invoke", exchangeID, slog.String("cluster", cluster), slog.String("command", fmt.Sprintf("0x%02x", path.Command)))
 }
 
 // logWrite logs a group write as it leaves, as [Sender.logInvoke] logs an
 // invoke. Mirrors matter.js packages/protocol/src/action/client/
 // ClientInteraction.ts:443-449 at 2fc8945be (peerAddressDiagnostic), which logs every write at info.
 // The value is left out: it may be a secret.
-func (s *Sender) logWrite(path im.ConcreteAttributePath) {
+func (s *Sender) logWrite(ctx context.Context, path im.ConcreteAttributePath, exchangeID datatype.ExchangeID) {
 	cluster, ok := schema.ClusterName(path.Cluster)
 	if !ok {
 		cluster = fmt.Sprintf("0x%x", path.Cluster)
 	}
-	s.m.logger.Info("matter.groups.write",
-		slog.Int("group_id", int(s.groupID)), slog.String("address", s.address.String()),
-		slog.Int("fabric_index", int(s.fabricIndex)), slog.String("cluster", cluster),
-		slog.String("attribute", fmt.Sprintf("0x%04x", path.Attribute)), slog.Bool("suppress_response", true))
+	s.logSent(ctx, "matter.groups.write", exchangeID, slog.String("cluster", cluster), slog.String("attribute", fmt.Sprintf("0x%04x", path.Attribute)))
+}
+
+// logSent is the line of a group request: the group, where the message goes,
+// and the fabric, the group session and the exchange it goes on.
+func (s *Sender) logSent(ctx context.Context, event string, exchangeID datatype.ExchangeID, path ...slog.Attr) {
+	s.m.logger.LogAttrs(ctx, slog.LevelInfo, event, append([]slog.Attr{
+		slog.Int("group_id", int(s.groupID)), slog.String("address", s.address.String()), slog.Int("port", groupPort),
+		slog.Int("fabric_index", int(s.fabricIndex)), slog.Uint64("fabric_id", uint64(s.fabricID)),
+		slog.Int("session_id", int(s.sessionID)), slog.Int("exchange_id", int(exchangeID)), slog.Bool("suppress_response", true),
+	}, path...)...)
 }
 
 // Write writes one attribute on the group. The path names the cluster and
@@ -163,6 +167,5 @@ func (s *Sender) Write(ctx context.Context, path im.ConcreteAttributePath, value
 	if err != nil {
 		return fmt.Errorf("groups: encode WriteRequest: %w", err)
 	}
-	s.logWrite(path)
-	return s.Send(ctx, payload, im.InteractionModelProtocolID, im.OpcodeWriteRequest)
+	return s.send(ctx, payload, im.InteractionModelProtocolID, im.OpcodeWriteRequest, func(x datatype.ExchangeID) { s.logWrite(ctx, path, x) })
 }

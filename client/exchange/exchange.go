@@ -272,6 +272,7 @@ type Exchange struct {
 	ackTimer        clock.Timer
 	retransTimer    clock.Timer
 	retransInterval time.Duration
+	retransGen      uint64   // the armed timer's number: one stopped too late finds another
 	retransArmed    bool     // the retransmission timer runs (no transmission in flight)
 	ackWaitEnded    *pending // the pending message whose ack wait AckWaitAbort ended
 	retransCount    int
@@ -879,11 +880,14 @@ func (x *Exchange) backoffForLocked(n int, initial time.Duration) time.Duration 
 func (x *Exchange) armRetransLocked(p *pending, d, expectedProcessingTime time.Duration) {
 	x.retransInterval = d
 	x.retransArmed = true
-	x.retransTimer = x.m.clock.AfterFunc(d, func() { x.retransmit(p, expectedProcessingTime) })
+	x.retransGen++
+	gen := x.retransGen
+	x.retransTimer = x.m.clock.AfterFunc(d, func() { x.retransmit(p, expectedProcessingTime, gen) })
 }
 
 func (x *Exchange) stopRetransTimerLocked() {
 	x.retransArmed = false
+	x.retransGen++
 	if x.retransTimer != nil {
 		x.retransTimer.Stop()
 	}
@@ -901,10 +905,11 @@ func (x *Exchange) stopAckTimerLocked() {
 // last backoff for the peer's own retransmissions, then fails the send.
 // Mirrors matter.js MessageExchange.ts:956-1064 (#retransmitMessage,
 // #initializeResubmission). expectedProcessingTime 0 is the final wait's
-// expiry. It reports whether it transmitted (MessageExchange.ts:951-955, :1039).
-func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) bool {
+// expiry. gen is retransGen as the caller knows it: a timer that fired while
+// another transmission stopped it does nothing. It reports whether it transmitted (MessageExchange.ts:951-955, :1039).
+func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration, gen uint64) bool {
 	x.mu.Lock()
-	if !x.retransmitsLocked(p) {
+	if gen != x.retransGen || !x.retransmitsLocked(p) {
 		x.mu.Unlock()
 		return false
 	}
@@ -958,6 +963,7 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration) 
 	if x.m.retransmitted != nil {
 		x.m.retransmitted(x.session)
 	}
+	x.session.retransmitted()
 	if err := x.m.send(x.session, x.dest(), p.datagram); err != nil {
 		x.m.log.Debug("matter.controller.retransmit_failed", slog.Int("exchange_id", int(x.id)), slog.Any("err", err))
 	}
@@ -1139,9 +1145,9 @@ func (x *Exchange) enqueueLocked(msg *Message) {
 func (x *Exchange) onDuplicateLocked(msg *Message) {
 	if msg.RequiresAck {
 		if p := x.kickLocked(msg); p != nil {
-			ept := x.expectedProcessingTimeLocked()
+			ept, gen := x.expectedProcessingTimeLocked(), x.retransGen
 			x.mu.Unlock()
-			if x.retransmit(p, ept) {
+			if x.retransmit(p, ept, gen) {
 				return
 			}
 			x.mu.Lock()

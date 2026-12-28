@@ -6,6 +6,7 @@ package mdns
 import (
 	"encoding/binary"
 	"fmt"
+	"log/slog"
 	"net/netip"
 	"strings"
 
@@ -17,7 +18,8 @@ import (
 // delivers every DNS message received there, with the index of the
 // interface it arrived on. The DNS-SD cache of client/discovery keeps a
 // record cache on top of it. Production joins the groups on every multicast interface
-// ([OpenQueryConn]); tests substitute a fake responder.
+// ([OpenQueryConn]) or on the ones a host names ([OpenQueryConnOn]); tests
+// substitute a fake responder.
 //
 // It is the socket half of matter.js's MdnsSocket
 // (packages/general/src/net/dns-sd/MdnsSocket.ts): receive with the source
@@ -50,6 +52,27 @@ type QueryResponse struct {
 // family could join.
 func OpenQueryConn() (QueryConn, error) {
 	return openMulticastQueryConn()
+}
+
+// OpenQueryConnOn is OpenQueryConn held to the host's interfaces of the given
+// names; an empty list is OpenQueryConn. A message goes out on each of them,
+// and one received on any other is dropped, as is one whose interface is not
+// known: that the sockets are members of the groups on the named interfaces
+// alone does not keep what another socket of the host joined away from them.
+//
+// An empty or a repeated name and one the host has no interface for are an
+// error, before a socket is opened: a querier waiting for a misspelt name
+// would find nothing and say nothing. An interface that is down, or without an
+// address, is used from when it is ready: every message sent and an interface
+// check each minute join the groups on what came up. Every named interface is
+// used, a container bridge as well: [DefaultInterfaceFilter] is about what an
+// advertiser publishes. logger has which of the interfaces are in use; nil is
+// slog.Default().
+func OpenQueryConnOn(interfaces []string, logger *slog.Logger) (QueryConn, error) {
+	if len(interfaces) == 0 {
+		return openMulticastQueryConn()
+	}
+	return openNamedQueryConn(interfaces, logger)
 }
 
 // DNSType is a DNS resource-record type.

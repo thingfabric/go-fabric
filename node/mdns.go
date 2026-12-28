@@ -52,7 +52,10 @@ type MDNSResponder struct {
 	// hassio, veth…, mdns.DefaultInterfaceFilter) stays out when named. A
 	// name the host does not have is allowed, as interfaces come and go:
 	// nothing is announced on it until it appears (the interface check),
-	// and [Node.DiagnoseMDNS] names it. The UDP listen socket is not
+	// and [Node.DiagnoseMDNS] names it. The interfaces of a controller are
+	// held stricter (controller.Config.Interfaces: New refuses a name the host
+	// does not have): an advertiser may wait for its interface, a controller
+	// that waited would only look as if its devices were gone. The UDP listen socket is not
 	// scoped by it ([Network].Listen takes a host address). The case for
 	// it is a dual-homed host whose gateway relays mDNS between its
 	// networks: the controllers on one network cache the other network's

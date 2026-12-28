@@ -97,6 +97,8 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 			bdx.ScopeConfig{PreferredDriverModes: []bdx.DriverMode{bdx.ReceiverDrive}})
 
 		const exchangeID = 0x4242
+		served := make(chan bdx.Peer, 1)
+		defer responder.OnSessionStarted(func(_ context.Context, s *bdx.ServerSession, _ string) { served <- s.Peer() })()
 		init, err := bdx.Init{
 			TransferControl: bdx.TransferControl{ReceiverDrive: true},
 			MaxBlockSize:    1024,
@@ -109,6 +111,9 @@ func TestBDXResponder_RoutesReceiveInit(t *testing.T) {
 		m := log.next(t)
 		if bdx.MessageType(m.Opcode) != bdx.MessageReceiveAccept {
 			t.Fatalf("first answer %s, want ReceiveAccept", bdx.MessageType(m.Opcode))
+		}
+		if p := <-served; p.ExchangeID != exchangeID || p.SessionID == 0 || p.NodeID != datatype.NodeID(resumeCtrlNode) || p.FabricIndex != resumeFabricIndex {
+			t.Fatalf("the transfer's peer %+v, want the exchange it runs on", p)
 		}
 		accept, err := bdx.DecodeReceiveAccept(m.Payload)
 		if err != nil || !accept.TransferControl.ReceiverDrive || accept.MaxBlockSize != 1024 {

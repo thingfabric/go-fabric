@@ -39,6 +39,7 @@ import (
 	"log/slog"
 	"math"
 	"net"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -62,6 +63,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/commissionbound"
 	"thingfabric.dev/go-fabric/internal/diagrecord"
 	"thingfabric.dev/go-fabric/internal/metriclabel"
+	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/tracing"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
@@ -129,6 +131,28 @@ type Config struct {
 	Scanners []CommissionedScanner
 	// Listen is the UDP address to listen on; "" is "[::]:0".
 	Listen string
+	// Interfaces, when non-empty, holds the controller to the host's network
+	// interfaces of these names ("eth0", "en0"), as node.MDNSResponder.Interfaces
+	// takes them; empty is every interface. It holds for the
+	// DNS-SD queries, which go out on each of them while an answer of any
+	// other is dropped, for the group messages, for what the controller
+	// announces (Advertise, the record of its own endpoints), and for the IPv6
+	// link-local addresses it dials: a device's link-local address on another
+	// interface is not tried, wherever it is from. Every other address is
+	// reached as the host's routing table says, and what a device sends is
+	// taken on every interface Listen covers.
+	//
+	// New fails with [ErrConfiguration], before it opens a socket, when a name
+	// is empty or repeated or the host has no interface of it: a controller
+	// told a wrong name would find no device and not say why. The advertiser
+	// of a node accepts such a name and announces nothing until it appears. An
+	// interface that is down or without an address is accepted and used from
+	// when it is up. A container bridge that is named is used.
+	//
+	// A Names, Listener, Advertiser or GroupTransport of the host's own is not
+	// held to them: it opens them on the interfaces it wants
+	// (discovery.OpenOn, udp.Config.Interfaces).
+	Interfaces []string
 	// VendorID is our fabric's vendor ID on its first run; 0 is
 	// [DefaultVendorID]. A loaded fabric keeps its own.
 	VendorID datatype.VendorID
@@ -204,7 +228,7 @@ type Config struct {
 	// [ErrNoSealer]. The node registry carries its own seal canary
 	// (sqlstore.NewSealed).
 	Sealer Sealer
-	// Names opens the DNS-SD browser; nil is discovery.Open. A test
+	// Names opens the DNS-SD browser; nil is discovery.OpenOn Interfaces. A test
 	// passes one over its own socket.
 	Names func(*slog.Logger) (*DiscoveryNames, error)
 	// Clock is the time source of the whole stack — the exchanges' and
@@ -402,6 +426,8 @@ type Controller struct {
 	fabric     *Fabric
 	mgr        *exchange.Manager
 	names      *DiscoveryNames
+	// interfaces is [Config].Interfaces.
+	interfaces []string
 	brs        *BorderRouterRegistry
 	peers      *PeerSet
 	subs       *interaction.Subscriptions
@@ -522,8 +548,8 @@ type Controller struct {
 }
 
 // checkRequired refuses a configuration without its required fields or
-// with a negative report, image or inbound TCP bound, or a TCP message
-// bound its roles cannot use.
+// with a negative report, image or inbound TCP bound, a TCP message
+// bound its roles cannot use, or an interface the host does not have.
 func checkRequired(cfg *Config) error {
 	switch {
 	case cfg.DB == nil:
@@ -538,6 +564,9 @@ func checkRequired(cfg *Config) error {
 		return fmt.Errorf("%w: TCP.MaxInboundConnections %d is negative", ErrConfiguration, cfg.TCP.MaxInboundConnections)
 	case !cfg.TCP.validMessageSize():
 		return fmt.Errorf("%w: TCP.MaxMessageSize %d is outside of [%d, %d]", ErrConfiguration, cfg.TCP.MaxMessageSize, exchange.MaxUDPMessageSize, uint64(math.MaxUint32))
+	}
+	if err := netiface.Check(cfg.Interfaces); err != nil {
+		return fmt.Errorf("%w: %w", ErrConfiguration, err)
 	}
 	return nil
 }
@@ -572,12 +601,8 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	log = slog.New(diagrecord.NewHandler(log.Handler(), captures))
 	listen := cmp.Or(cfg.Listen, "[::]:0")
 	vendor := cmp.Or(cfg.VendorID, DefaultVendorID)
-	openNames := cfg.Names
-	if openNames == nil {
-		openNames = discovery.Open
-	}
 	clk := clock.Or(cfg.Clock)
-	c := &Controller{db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, metricsPort: metriclabel.PortOf(cfg.Metrics), trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
+	c := &Controller{interfaces: slices.Clone(cfg.Interfaces), db: cfg.DB, sealed: cfg.Sealer != nil, log: log, clock: clk, stop: func() {}, dcl: cfg.DCL, tcp: cfg.TCP, metrics: cfg.Metrics, metricsPort: metriclabel.PortOf(cfg.Metrics), trace: tracing.New(cfg.Tracer), handlers: handlers, diagRing: newTrace(cfg.Diagnostics, clk), keepCodes: cfg.KeepOnboardingCodes, captures: captures, injectedClock: cfg.Clock != nil}
 	c.life, c.endLife = context.WithCancel(context.WithoutCancel(ctx))
 	// The start's report (diagreport_startup.go): kept at New's end, and
 	// carried by a failed New's error before Close tears the rest down.
@@ -616,10 +641,10 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	// registered: a row the former own node left is taken over with its
 	// resumption records gone, so no peer resumes with one of them in the
 	// start-up window.
-	if err := c.ensureFabricRow(ctx, c.st); err != nil {
+	if err := c.readyFabric(ctx, log); err != nil {
 		return nil, err
 	}
-	networks, err := c.openTransportsRecorded(ctx, cfg, listen, openNames, clk, log, rec)
+	networks, err := c.openTransportsRecorded(ctx, cfg, listen, namesOpener(&cfg), clk, log, rec) //nolint:contextcheck // the DNS-SD cache outlives New, until Close
 	if err != nil {
 		return nil, err
 	}
@@ -632,7 +657,7 @@ func New(ctx context.Context, cfg Config) (_ *Controller, err error) {
 	fabrics := []*Fabric{c.fabric}
 	pctx := peer.Context{
 		Exchanges: c.mgr, Names: c.names, Fabrics: c.fabric.Lookup, Resumption: c.resumption, Logger: log, Clock: clk, Networks: networks,
-		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming,
+		TransportPreference: cfg.TransportPreference, Timing: cfg.PeerTiming, Interfaces: c.interfaces,
 	}
 	if cfg.TCP.Outgoing {
 		pctx.DialTCP = c.dialTCP()
@@ -835,6 +860,23 @@ func openStores(ctx context.Context, cfg Config, log *slog.Logger) (st *store.St
 	return st, nodes, nil
 }
 
+// noneDialable reports whether a device has addresses and a controller held to
+// interfaces may dial none of them. A device without an address is not the
+// interfaces' to refuse.
+func noneDialable(interfaces []string, addrs []discovery.Address) bool {
+	return len(addrs) > 0 && !slices.ContainsFunc(addrs, func(a discovery.Address) bool { return netiface.Dialable(interfaces, a.IP) })
+}
+
+// namesOpener opens the DNS-SD cache: the host's Names, else the module's on
+// the interfaces the controller is held to.
+func namesOpener(cfg *Config) func(*slog.Logger) (*DiscoveryNames, error) {
+	if cfg.Names != nil {
+		return cfg.Names
+	}
+	interfaces := slices.Clone(cfg.Interfaces)
+	return func(log *slog.Logger) (*DiscoveryNames, error) { return discovery.OpenOn(interfaces, log) }
+}
+
 // openTransports builds the network profiles and opens the network over
 // the own profile's margin, the TCP listener with TCP.Incoming and the
 // commissioner advertisement with Advertise: the steps of [New] between
@@ -890,7 +932,7 @@ func (c *Controller) openNetwork(ctx context.Context, listen string, l *UDPListe
 	log := c.log
 	if l == nil {
 		var err error
-		if l, err = udp.New(udp.Config{LocalAddr: listen, Logger: log}); err != nil {
+		if l, err = udp.New(udp.Config{LocalAddr: listen, Interfaces: c.interfaces, Logger: log}); err != nil {
 			return err
 		}
 	}
@@ -1588,6 +1630,9 @@ func (c *Controller) pair(ctx context.Context, opts PairOptions, prepare func() 
 	known, err := req.reach(opts)
 	if err != nil {
 		return nil, err
+	}
+	if known != nil && noneDialable(c.interfaces, known.Addresses) {
+		return nil, fmt.Errorf("%w: the device's address %v is on none of the interfaces %v (Config.Interfaces)", ErrConfiguration, known.Addresses, c.interfaces)
 	}
 	rec.input(opts, req.input)
 	rec.begin(st, attemptSecrets(req.passcode, req.code, opts), opts.BLE != nil)

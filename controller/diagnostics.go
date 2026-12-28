@@ -605,8 +605,8 @@ func (c *Controller) traceOTAStatus(ctx context.Context, ev OTAUpdateEvent) {
 // commissioned through its advertisement — and the browse-side
 // [mdns.CodeNoOperationalNames] when a commissioned node waits for device
 // discovery and the DNS-SD cache holds none of the commissioned nodes'
-// operational records. The controller has no interface allow-list (the
-// node's MDNSResponder.Interfaces), so mdns.DiagnoseInterfaces is not called.
+// operational records. The names of [Config].Interfaces need no finding: New
+// refuses one the host does not have.
 // Errors come first, the order otherwise stable — the order of
 // node.Node.DiagnoseMDNS.
 func (c *Controller) DiagnoseMDNS() []MDNSFinding {

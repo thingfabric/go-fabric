@@ -46,6 +46,9 @@ type Session struct {
 	peerMargins atomic.Pointer[func() *Margins]
 	// routeChanged are the observers of SetRoute's moves (OnRouteChanged).
 	routeChanged observe.Listeners[route.Route]
+	// retransmission are the observers of a message sent again
+	// (OnRetransmission).
+	retransmission observe.Listeners[struct{}]
 	// establishing marks a secure session registered before its
 	// handshake finished (Manager.newSecureSession): the initiator's is
 	// not listed by SessionsFor until activate clears it, the responder's

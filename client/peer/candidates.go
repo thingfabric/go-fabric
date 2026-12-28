@@ -6,10 +6,11 @@ package peer
 import (
 	"net"
 	"net/netip"
-	"strconv"
+	"slices"
 	"time"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/internal/netiface"
 	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
@@ -25,9 +26,42 @@ import (
 // packages/general/src/net/dns-sd/IpService.ts:392-404, the name from
 // packages/nodejs/src/net/NodeJsNetwork.ts:144-147), a session's address
 // comes from the socket. Go's socket falls back to the interface's index
-// where it knows no name; located and named bring an address to the name
-// where it enters the peer — a descriptor, a session's route, a hint — so
-// that comparing two addresses asks the system for nothing.
+// where it knows no name; located and netiface.Named bring an address to the
+// name where it enters the peer — a descriptor, a session's route, a hint —
+// so that comparing two addresses asks the system for nothing.
+
+// Which addresses may be dialled. A set held to interfaces ([Context].Interfaces)
+// dials no link-local address of another one, whatever names it: the
+// discovered addresses are taken through discovered, a change of them, the
+// stored or proven address and a hint through Dialable. A session the node
+// opened to us stays at the address it came from.
+
+// Dialable reports whether the set dials ip: not an IPv6 link-local address of
+// an interface it is not held to ([Context].Interfaces).
+func (s *Set) Dialable(ip netip.Addr) bool { return netiface.Dialable(s.ctx.Interfaces, ip) }
+
+// Dialable is [Set.Dialable] of the peer's set.
+func (p *Peer) Dialable(ip netip.Addr) bool { return p.set.Dialable(ip) }
+
+// discovered are the service's addresses the set may dial, most desirable
+// first.
+func (p *Peer) discovered() []discovery.Address {
+	addrs := p.service.Addresses()
+	if len(p.set.ctx.Interfaces) == 0 {
+		return addrs
+	}
+	return slices.DeleteFunc(addrs, func(a discovery.Address) bool { return !p.Dialable(a.IP) })
+}
+
+// operationalAddress is the descriptor's address, nil when there is none the
+// set may dial.
+func (p *Peer) operationalAddress() *net.UDPAddr {
+	op := p.Descriptor().OperationalAddress
+	if op == nil || !p.Dialable(addressOf(op).IP) {
+		return nil
+	}
+	return op
+}
 
 // addressOf is a located address as a discovered one.
 func addressOf(u *net.UDPAddr) discovery.Address {
@@ -35,41 +69,15 @@ func addressOf(u *net.UDPAddr) discovery.Address {
 	return discovery.Address{IP: ip.Unmap().WithZone(u.Zone), Port: uint16(u.Port)} //nolint:gosec // a UDP port
 }
 
-// located is a copy of u whose zone is the interface's name ([named]), nil
-// for nil. It may ask the system: no lock is held.
+// located is a copy of u whose zone is the interface's name
+// ([netiface.ZoneName]), nil for nil. It may ask the system: no lock is held.
 func located(u *net.UDPAddr) *net.UDPAddr {
 	if u == nil {
 		return nil
 	}
 	l := cloneUDPAddr(u)
-	l.Zone = zoneName(u.Zone)
+	l.Zone = netiface.ZoneName(u.Zone)
 	return l
-}
-
-// named is ip with the interface's name as its zone. It may ask the system:
-// no lock is held.
-func named(ip netip.Addr) netip.Addr {
-	if ip.Zone() == "" {
-		return ip
-	}
-	return ip.WithZone(zoneName(ip.Zone()))
-}
-
-// zoneName is the name of the interface a zone gives by index. A zone stays
-// that is an interface's name, a number too, or the index of none.
-func zoneName(zone string) string {
-	index, err := strconv.Atoi(zone)
-	if err != nil {
-		return zone
-	}
-	if _, err := net.InterfaceByName(zone); err == nil {
-		return zone
-	}
-	ifi, err := net.InterfaceByIndex(index)
-	if err != nil {
-		return zone
-	}
-	return ifi.Name
 }
 
 // attemptKey is one variant of an address: an attempt is made at an IP

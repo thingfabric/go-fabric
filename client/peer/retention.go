@@ -33,7 +33,7 @@ func (c *connection) withdrawnLocked(a discovery.Address) {
 	ap := a.AddrPort()
 	a.Host = c.candidates.at(ap).host
 	c.candidates.note(ap, func(k *candidate) { k.host = "" })
-	if c.retentionOn() && advertised(c.p.service.Addresses(), ap) {
+	if c.retentionOn() && advertised(c.p.discovered(), ap) {
 		// Advertised again before this deletion was handled: the addition
 		// follows, and finds the attempt running (addAddressLocked).
 		return
@@ -83,7 +83,7 @@ func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 	if c.retainedLocked(ap) {
 		return true
 	}
-	discovered := c.p.service.Addresses()
+	discovered := c.p.discovered()
 	if advertised(discovered, ap) {
 		return false // advertised again already: the next addition follows
 	}
@@ -95,7 +95,7 @@ func (c *connection) retainLocked(a discovery.Address, reason string) bool {
 	case c.candidates.at(ap).spent:
 		return false
 	default:
-		op := c.p.Descriptor().OperationalAddress
+		op := c.p.operationalAddress()
 		if op == nil || addressOf(op).AddrPort() != ap {
 			return false
 		}
@@ -135,7 +135,7 @@ func (c *connection) provenHostReturnedLocked(a discovery.Address) {
 	if host == "" || a.Host != host {
 		return
 	}
-	discovered := c.p.service.Addresses()
+	discovered := c.p.discovered()
 	if provenHost(host, discovered) == "" {
 		return // gone again already: the next deletion follows
 	}
@@ -165,7 +165,7 @@ func (c *connection) anchorLocked() bool {
 	if c.ctx.Err() != nil || !c.retentionOn() || c.p.operationalHost() != "" {
 		return false
 	}
-	op := c.p.Descriptor().OperationalAddress
+	op := c.p.operationalAddress()
 	if op == nil {
 		return false
 	}
@@ -177,7 +177,7 @@ func (c *connection) anchorLocked() bool {
 	if c.retainedLocked(ap) {
 		return true
 	}
-	discovered := c.p.service.Addresses()
+	discovered := c.p.discovered()
 	if len(discovered) == 0 || advertised(discovered, ap) {
 		return false
 	}
@@ -203,7 +203,7 @@ func (c *connection) anchorBesideLocked(discovered []discovery.Address) bool {
 	if c.candidates.granted(exemptAnchor) || c.p.operationalHost() != "" {
 		return false
 	}
-	op := c.p.Descriptor().OperationalAddress
+	op := c.p.operationalAddress()
 	if op == nil {
 		return false
 	}

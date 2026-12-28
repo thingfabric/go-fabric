@@ -8,6 +8,7 @@ import (
 	"net/netip"
 
 	"thingfabric.dev/go-fabric/client/discovery"
+	"thingfabric.dev/go-fabric/internal/netiface"
 )
 
 // HintAddresses hands the running connection process addresses learned
@@ -20,7 +21,8 @@ import (
 // connection process: one hinted before — whether its attempt still runs
 // or was deleted since — is passed over, and so is an address attempted
 // or queued already, an invalid address, port 0, an IPv6 link-local
-// address without a zone and an address that is no unicast destination
+// address without a zone or of an interface the set is not held to
+// ([Peer.Dialable]), and an address that is no unicast destination
 // (unicastDestination: unspecified, multicast, the IPv4 limited broadcast
 // and the IPv4 blocks 0.0.0.0/8 and 240.0.0.0/4).
 // Without a running process (none started, or it ended) nothing is queued.
@@ -49,10 +51,10 @@ func (p *Peer) HintAddresses(addrs ...netip.AddrPort) int {
 	usable := make([]discovery.Address, 0, len(addrs))
 	for _, ap := range addrs {
 		ip := ap.Addr().Unmap()
-		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") {
+		if !unicastDestination(ip) || ap.Port() == 0 || (ip.Is6() && ip.IsLinkLocalUnicast() && ip.Zone() == "") || !p.Dialable(ip) {
 			continue
 		}
-		usable = append(usable, discovery.Address{IP: named(ip), Port: ap.Port()})
+		usable = append(usable, discovery.Address{IP: netiface.Named(ip), Port: ap.Port()})
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()

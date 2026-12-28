@@ -463,7 +463,7 @@ func (c *Commissioner) runPASE(ctx context.Context, opts *Options) (*exchange.Se
 		}
 	} else {
 		var res connectionResult
-		res, err = c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, true, c.logFor(*opts))
+		res, err = c.establishAt(ctx, opts.Addresses, opts.DiscoveryData, opts.Timeout, opts.Passcode, true, c.logFor(*opts))
 		session = res.session
 	}
 	phase := StepSucceeded
@@ -662,7 +662,7 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 	if opts.Timeout == 0 {
 		opts.Timeout = DefaultPASETimeout
 	}
-	res, err := c.establishFromCandidates(ctx, addressesToCandidates(opts.Addresses, opts.DiscoveryData), opts.Timeout, opts.Passcode, false, c.log)
+	res, err := c.establishAt(ctx, opts.Addresses, opts.DiscoveryData, opts.Timeout, opts.Passcode, false, c.log)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -672,6 +672,19 @@ func (c *Commissioner) EstablishPASE(ctx context.Context, opts PASEOptions) (*ex
 		return nil, nil, newError(ErrCommissioning, "PASE stopped, another device is taken already", nil)
 	}
 	return res.session, opts.DiscoveryData, nil
+}
+
+// establishAt is establishFromCandidates at the addresses of addrs the peer
+// set dials (peer.Set.Dialable). A device all of whose addresses lie on other
+// interfaces fails at once, naming them.
+func (c *Commissioner) establishAt(ctx context.Context, addrs []*net.UDPAddr, dd *discovery.Device, timeout time.Duration, passcode uint32, suppressPeerLoss bool, log *slog.Logger) (connectionResult, error) {
+	dialable := slices.DeleteFunc(slices.Clone(addrs), func(a *net.UDPAddr) bool {
+		return a != nil && !c.cfg.Peers.Dialable(a.AddrPort().Addr())
+	})
+	if len(addrs) > 0 && len(dialable) == 0 {
+		return connectionResult{}, &PeerCommunicationError{Message: "Could not connect to device", Cause: fmt.Errorf("commissioner: not on an interface the controller is held to: %v", addrs)}
+	}
+	return c.establishFromCandidates(ctx, addressesToCandidates(dialable, dd), timeout, passcode, suppressPeerLoss, log)
 }
 
 // establishFromCandidates is #establishPaseFromCandidates

@@ -10,8 +10,11 @@ import (
 	"fmt"
 	"net"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"golang.org/x/net/ipv6"
 )
 
 func TestJoinGroupRejectsNonMulticastAndClosedListeners(t *testing.T) {
@@ -236,5 +239,122 @@ func TestSendMulticastDelegatesToTheSocketModel(t *testing.T) {
 	_ = l.Close()
 	if err := l.SendMulticast(group, MatterPort, []byte{1}); !errors.Is(err, ErrListenerClosed) || len(c.sent) != 1 {
 		t.Errorf("SendMulticast after Close: %v, sends %v", err, c.sent)
+	}
+}
+
+// TestGroupInterfaces: a listener held to interfaces sends to a group, and
+// joins it, on those alone, each while it is up; one that is held to none
+// uses every one. A name the host does not have fails New.
+func TestGroupInterfaces(t *testing.T) {
+	saved := multicastInterfaces
+	defer func() { multicastInterfaces = saved }()
+	up := []net.Interface{{Index: 2, Name: "eth0"}, {Index: 3, Name: "eth1"}, {Index: 4, Name: "eth2"}}
+	multicastInterfaces = func() []net.Interface { return up }
+	names := func(l *Listener) (out []string) {
+		for _, ifi := range l.groupInterfaces() {
+			out = append(out, ifi.Name)
+		}
+		return out
+	}
+	if got := names(&Listener{}); !slices.Equal(got, []string{"eth0", "eth1", "eth2"}) {
+		t.Errorf("held to none: %v", got)
+	}
+	held := &Listener{interfaces: &[]string{"eth2", "eth0"}}
+	if got := names(held); !slices.Equal(got, []string{"eth0", "eth2"}) {
+		t.Errorf("held to eth0 and eth2: %v", got)
+	}
+	up = up[:2]
+	if got := names(held); !slices.Equal(got, []string{"eth0"}) {
+		t.Errorf("held to eth0 and eth2, eth2 down: %v", got)
+	}
+	if _, err := New(Config{LocalAddr: "[::1]:0", Interfaces: []string{"gofabric-none0"}}); err == nil || !strings.Contains(err.Error(), "gofabric-none0") {
+		t.Errorf("an unknown interface: %v", err)
+	}
+	host, err := net.Interfaces()
+	if err != nil || len(host) == 0 {
+		t.Fatalf("the host's interfaces: %v, %v", host, err)
+	}
+	given := []string{host[0].Name}
+	l, err := New(Config{LocalAddr: "[::1]:0", Interfaces: given})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	given[0] = "changed"
+	if l.interfaces == nil || !slices.Equal(*l.interfaces, []string{host[0].Name}) {
+		t.Errorf("held to %v, want a copy of the names New was given", l.interfaces)
+	}
+}
+
+// TestNewRefusesAnAddress: an address that does not parse, and one that is
+// taken, fail New.
+func TestNewRefusesAnAddress(t *testing.T) {
+	t.Parallel()
+	if _, err := New(Config{LocalAddr: "[::1]:none"}); err == nil {
+		t.Error("a port that is no number is taken")
+	}
+	l, err := New(Config{LocalAddr: "[::1]:0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = l.Close() }()
+	if _, err := New(Config{LocalAddr: l.LocalAddr().String()}); err == nil {
+		t.Errorf("%v is bound twice", l.LocalAddr())
+	}
+}
+
+// TestSendMulticastOnNamedInterfaces: of the host's interfaces a group
+// message leaves on each named one and on no other.
+func TestSendMulticastOnNamedInterfaces(t *testing.T) {
+	var usable []net.Interface
+	for _, ifi := range multicastInterfaces() {
+		addrs, _ := ifi.Addrs()
+		if ifi.Flags&net.FlagLoopback == 0 && slices.ContainsFunc(addrs, func(a net.Addr) bool {
+			n, ok := a.(*net.IPNet)
+			return ok && n.IP.To4() == nil
+		}) {
+			usable = append(usable, ifi)
+		}
+	}
+	if len(usable) < 3 {
+		t.Skipf("the host has %d multicast interfaces with an IPv6 address, the test needs three", len(usable))
+	}
+	rx, err := net.ListenUDP("udp6", &net.UDPAddr{IP: net.IPv6unspecified})
+	if err != nil {
+		t.Skipf("no IPv6 socket here: %v", err)
+	}
+	defer func() { _ = rx.Close() }()
+	pc := ipv6.NewPacketConn(rx)
+	if err := pc.SetControlMessage(ipv6.FlagInterface, true); err != nil {
+		t.Skipf("the host's sockets name no receiving interface: %v", err)
+	}
+	group := net.ParseIP("ff05::f00d:5ea1")
+	for _, ifi := range usable {
+		if err := pc.JoinGroup(&ifi, &net.UDPAddr{IP: group}); err != nil {
+			t.Fatalf("join on %s: %v", ifi.Name, err)
+		}
+	}
+	tx, err := New(Config{LocalAddr: "[::]:0", Interfaces: []string{usable[0].Name, usable[2].Name}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Close() }()
+	if err := tx.SendMulticast(group, rx.LocalAddr().(*net.UDPAddr).Port, []byte("held")); err != nil {
+		t.Skipf("the host sends no IPv6 multicast: %v", err)
+	}
+	got := map[int]int{}
+	_ = rx.SetReadDeadline(time.Now().Add(500 * time.Millisecond))
+	for buf := make([]byte, 64); ; {
+		_, cm, _, err := pc.ReadFrom(buf)
+		if err != nil {
+			break
+		}
+		got[cm.IfIndex]++
+	}
+	if len(got) == 0 {
+		t.Skip("the host loops no multicast back")
+	}
+	if len(got) != 2 || got[usable[0].Index] != 1 || got[usable[2].Index] != 1 {
+		t.Errorf("received on %v, want once each on %d and %d", got, usable[0].Index, usable[2].Index)
 	}
 }

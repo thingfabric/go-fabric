@@ -58,6 +58,8 @@ the first. `Config` takes:
 - `ManualStart`: false starts the commissioned nodes, as matter.js's
   controller connects them on start. A program that only pairs or reads
   once sets it.
+- `Interfaces`: the host interfaces the controller is held to, by name; empty
+  is every interface ([network interfaces](#network-interfaces)).
 - `Clock` and `Listener`: the stack's time source (nil is the system
   clock) and a UDP socket to serve on in place of opening `Listen`. A test
   passes both (on a loopback site `Listen` in place of the socket):
@@ -1324,6 +1326,37 @@ listener holds in all (zero is 256; a negative value is
 `ErrConfiguration`): at the bound a new connection takes the place of the
 held one idle longest past the 5-minute grace, or is closed
 ([Limits](../guides/limits.md#transport-and-reliability)).
+
+### Network interfaces
+
+`Config.Interfaces: []string{"eth0"}` holds a controller on a host with
+several networks to the named ones. What is held:
+
+- the DNS-SD questions, which go out on each named interface; an answer that
+  arrived on another one is dropped,
+- group messages, sent on each named interface,
+- the controller's own DNS-SD announcements,
+- IPv6 link-local addresses: one of another interface is not dialled, whether
+  it was discovered, stored from an earlier session, or reported by the
+  device. `Pair` and `PingAddress` refuse such an address when it is all they
+  are given.
+
+What is not: any other address (IPv4, global and unique local IPv6) is reached
+over whichever interface the host's routing table chooses, and a device that
+opens a session itself is answered where it came from. `Listen` takes a host
+address for the socket. A `Names`, `Listener`, `Advertiser` or `GroupTransport`
+the host passes in is the host's to hold: `discovery.OpenOn(names, log)` and
+`udp.Config.Interfaces` do it for the first two.
+
+`New` fails with `ErrConfiguration` when the host has no interface of a name,
+before a socket is opened. An interface that exists but is down, or has no
+address yet, is accepted and joined within a minute of coming up. This is
+stricter than a node's `MDNSResponder.Interfaces`, which waits for an unknown
+name: there nothing is announced until the interface appears, here a misspelt
+name would look like a home without devices. A container bridge is used when it
+is named; no default filter applies.
+
+*Source: `controller/controller.go` (`Config.Interfaces`), `mdns/query_conn_named.go`, `client/peer/candidates.go` (`Dialable`), `transport/udp/multicast.go`.*
 
 ### Network profiles
 
