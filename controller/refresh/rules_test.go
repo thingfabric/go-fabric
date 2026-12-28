@@ -5,7 +5,9 @@ package refresh_test
 
 import (
 	"context"
+	"errors"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -15,6 +17,7 @@ import (
 	generaldiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	threaddiagdef "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
+	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -22,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/refresh"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -135,12 +139,38 @@ func TestChangesOmitted(t *testing.T) {
 	}
 }
 
-// TestServiceOnASite: a device never reports its UpTime; a service with a
-// rule for it keeps the image current, and one without rules reads nothing.
+// silentPlug serves the vendor's cluster and tells nobody when its value
+// moves: neither a report nor a new data version.
+type silentPlug struct{ watt atomic.Uint32 }
+
+func (p *silentPlug) MatterDescribe() contract.ClusterDescription {
+	return contract.ClusterDescription{ID: plugCluster, Attributes: []datatype.AttributeID{plugWatt}}
+}
+
+func (p *silentPlug) MatterRead(_ context.Context, id datatype.AttributeID) (any, bool) {
+	if id != plugWatt {
+		return nil, false
+	}
+	return p.watt.Load(), true
+}
+
+func (p *silentPlug) MatterWrite(context.Context, datatype.AttributeID, any) ([]datatype.AttributeID, error) {
+	return nil, errors.ErrUnsupported
+}
+
+func (p *silentPlug) MatterInvoke(context.Context, datatype.CommandID, any) (any, error) {
+	return nil, errors.ErrUnsupported
+}
+
+// TestServiceOnASite: two values a device never reports, its UpTime and the
+// vendor's. A service with a rule for them keeps the image current; one
+// without rules reads nothing.
 func TestServiceOnASite(t *testing.T) {
 	t.Parallel()
+	plug := &silentPlug{}
+	plug.watt.Store(1)
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	dev := site.AddDevice(fabrictest.Topology{})
+	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("plug", 0x0302, plug)}})
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
@@ -178,24 +208,48 @@ func TestServiceOnASite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	watt := func() uint64 {
+		for _, ep := range n.Endpoints() {
+			if v, ok := ep.Cluster(plugCluster).Value(plugWatt); ok {
+				w, _ := spec.DecodeUint[uint64](32)(v)
+				return w
+			}
+		}
+		return 0
+	}
 	before := upTime()
+	plug.watt.Store(2)
 	none := refresh.New(c, refresh.Config{})
 	pass(10 * time.Minute)
 	none.Close()
-	if got := upTime(); got != before {
-		t.Fatalf("UpTime moved from %d to %d without a rule", before, got)
+	if got := upTime(); got != before || watt() != 1 {
+		t.Fatalf("without a rule: UpTime %d after %d, watt %d after 1", got, before, watt())
 	}
-	svc := refresh.New(c, refresh.Config{Rules: []refresh.Rule{refresh.ChangesOmitted(time.Minute, generaldiagdef.ClusterID)}})
+	svc := refresh.New(c, refresh.Config{Rules: []refresh.Rule{refresh.ChangesOmitted(time.Minute, generaldiagdef.ClusterID), plugRule()}})
 	pass(7 * time.Minute)
 	first := upTime()
 	if first < before+uint64((10*time.Minute).Seconds()) {
 		t.Errorf("UpTime %d after the first round, %d before", first, before)
+	}
+	if got := watt(); got != 2 {
+		t.Errorf("watt %d after the first round, want 2", got)
 	}
 	pass(2 * time.Minute)
 	if got := upTime(); got <= first {
 		t.Errorf("UpTime %d after the second round, %d after the first", got, first)
 	}
 	svc.Close()
+
+	plug.watt.Store(3)
+	everywhere := client.AttributePath{Cluster: plugCluster, HasCluster: true, Attribute: plugWatt, HasAttribute: true}
+	svc = refresh.New(c, refresh.Config{Rules: []refresh.Rule{{Name: "every endpoint", Select: func(*client.Node) []client.AttributePath {
+		return []client.AttributePath{everywhere}
+	}}}})
+	pass(time.Minute)
+	svc.Close()
+	if got := watt(); got != 3 {
+		t.Errorf("watt %d after a read of every endpoint, want 3", got)
+	}
 	last := upTime()
 	pass(5 * time.Minute)
 	if got := upTime(); got != last {

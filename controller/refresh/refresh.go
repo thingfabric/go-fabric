@@ -256,9 +256,11 @@ func (m clientMember) deferred() bool { return m.n.Properties().LongIdleTimeOper
 
 func (m clientMember) selects(r Rule) []client.AttributePath { return r.Select(m.n) }
 
-// read asks for the values whatever versions the image has: a version does not
-// tell of a change that is not reported. The read is fabric-filtered, as the
-// subscription is, or the image would not take it.
+// read asks for the values whatever versions the image has: a node leaves a
+// cluster out of the answer to a path without an endpoint while its version
+// stands, and the version does not tell of a change that is not reported. The
+// read is fabric-filtered, as the subscription is, or the image would not take
+// it.
 func (m clientMember) read(ctx context.Context, paths []client.AttributePath) error {
 	_, err := m.n.Read(ctx, client.ReadRequest{Attributes: paths, IncludeKnownVersions: true})
 	return err

@@ -5,10 +5,15 @@ package controller_test
 
 import (
 	"context"
+	"log/slog"
+	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 	_ "time/tzdata" // the zone of the test, whatever the machine holds
 
+	"thingfabric.dev/go-fabric/clock"
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -118,5 +123,53 @@ func TestNoTimeOnASite(t *testing.T) {
 	}
 	if zoneName(st) != "" || len(st.DstOffset) != 0 {
 		t.Errorf("the device was given a zone: %+v", st)
+	}
+}
+
+// records collects the messages of a log.
+type records struct {
+	slog.Handler
+
+	mu   sync.Mutex
+	seen []string
+}
+
+func (r *records) Handle(_ context.Context, rec slog.Record) error {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.seen = append(r.seen, rec.Message)
+	return nil
+}
+
+func (r *records) Enabled(context.Context, slog.Level) bool { return true }
+
+func (r *records) WithAttrs([]slog.Attr) slog.Handler { return r }
+
+func (r *records) has(prefix string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.ContainsFunc(r.seen, func(m string) bool { return strings.HasPrefix(m, prefix) })
+}
+
+// TestTimeServiceNeedsTheCluster: the service leaves a device alone that has
+// no TimeSynchronization, and serves one that has.
+func TestTimeServiceNeedsTheCluster(t *testing.T) {
+	t.Parallel()
+	for name, topo := range map[string]fabrictest.Topology{"with": zoneDevice, "without": {Configure: func(cfg *node.Config) { cfg.TimeSynchronization = node.TimeSynchronizationOff{} }}} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			log := &records{Handler: slog.DiscardHandler}
+			site, _, c, _ := sitePair(t, topo, func(cfg *controller.Config) {
+				cfg.Time, cfg.Logger = &controller.TimeConfig{Service: true}, slog.New(log)
+			})
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			defer cancel()
+			if err := site.Run(ctx, func(ctx context.Context) error { clock.Sleep(c.Clock(), 5*time.Minute, ctx.Done()); return ctx.Err() }); err != nil {
+				t.Fatal(err)
+			}
+			if got, want := log.has("matter.controller.time."), name == "with"; got != want {
+				t.Errorf("the service pushed the time: %v, want %v", got, want)
+			}
+		})
 	}
 }
