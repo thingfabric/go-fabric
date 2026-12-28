@@ -28,7 +28,7 @@ import (
 
 // The times of a collection. Mirrors matterjs-server
 // packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:162-167
-// at 3ae6d37e.
+// at 9df552b.
 const (
 	// Lifetime is how long a batch is served from the cache.
 	Lifetime = time.Hour
@@ -159,7 +159,7 @@ func (s *Service) OnBatch(fn func(Batch)) (unsubscribe func()) {
 // nil or closed service.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:295-381
-// (getOrFetch) at 3ae6d37e.
+// (getOrFetch) at 9df552b.
 func (s *Service) Fetch(ctx context.Context, extPanID string, force bool) (b Batch, ok bool, err error) {
 	if s == nil {
 		return Batch{}, false, nil
@@ -209,7 +209,8 @@ func (s *Service) Fetch(ctx context.Context, extPanID string, force bool) (b Bat
 }
 
 // RefreshAll fetches every network the registry lists, without waiting for
-// the result (refreshAllKnown, ThreadDiagnosticsService.ts:257-270).
+// the result (refreshAllKnown, ThreadDiagnosticsService.ts:257-270,
+// matterjs-server at 9df552b).
 func (s *Service) RefreshAll(force bool) {
 	if s == nil {
 		return
@@ -236,7 +237,8 @@ func (s *Service) RefreshAll(force bool) {
 
 // Cached returns the last batch of every network that is younger than
 // [Lifetime], and those a failure ended at any age (listCached,
-// ThreadDiagnosticsService.ts:231-249).
+// ThreadDiagnosticsService.ts:231-249,
+// matterjs-server at 9df552b).
 func (s *Service) Cached() []Batch {
 	if s == nil {
 		return nil
@@ -267,7 +269,8 @@ func (s *Service) fresh(b Batch) bool {
 
 // routerChanged asks a border router for a source when it appears, and
 // forgets one that is gone. A change asks nothing: the next Fetch looks at the
-// addresses (ThreadDiagnosticsService.ts:205-214).
+// addresses (ThreadDiagnosticsService.ts:205-214,
+// matterjs-server at 9df552b).
 func (s *Service) routerChanged(e brdiscovery.Event) {
 	switch e.Kind {
 	case brdiscovery.EventAdded:
@@ -387,7 +390,7 @@ func (s *Service) collect(network string, again bool, c *collection) {
 // stream asks the source and publishes what arrived after 5 s, then whenever
 // the nodes pause; it returns with every node in b. Mirrors matterjs-server
 // packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:720-817 at
-// 3ae6d37e.
+// 9df552b.
 func (s *Service) stream(ctx context.Context, from chosen, c *collection, b *Batch) Reason {
 	arrived := make(chan thread.DiagnosticResponse)
 	ended := make(chan error, 1)
@@ -435,7 +438,8 @@ func (s *Service) stream(ctx context.Context, from chosen, c *collection, b *Bat
 }
 
 // nodeKey tells the nodes of a collection apart: by extended address, else by
-// RLOC16, else each is its own (ThreadDiagnosticsService.ts:754-761).
+// RLOC16, else each is its own (ThreadDiagnosticsService.ts:754-761,
+// matterjs-server at 9df552b).
 func nodeKey(n thread.DiagnosticResponse, i int) string {
 	switch {
 	case len(n.ExtMACAddress) > 0:
@@ -447,7 +451,8 @@ func nodeKey(n thread.DiagnosticResponse, i int) string {
 }
 
 // reasonOf is the reason of a source's failure
-// (ThreadDiagnosticsService.ts:945-953).
+// (ThreadDiagnosticsService.ts:945-953,
+// matterjs-server at 9df552b).
 func reasonOf(err error) Reason {
 	switch {
 	case errors.Is(err, ErrUnreachable):

@@ -194,6 +194,8 @@ optional feature `PC` (:22). The REST contract needs `net/http` only, which
    `thread/otbr` stays the border-router client and the registry does not
    feed its border-router list (a separate decision, named in
    `controller/topology/doc.go` "Left out").*
+   *Amended 2026-12-28 (issue #895): the registry feeds the REST client for
+   diagnostics, see the amendment at the end.*
 
 6. **The reference daemon** gains an optional flag (working name
    `--otbr http://[host]:8081`) that adds one `ThreadBorderRouter`
@@ -278,3 +280,42 @@ points of the border-router endpoint:
    green. Its agent starts with `script/otbr-virtual-test.sh`
    (`OTBR_SERVE=1`); an agent that does not come up is the environment
    (exit 2), reported as a warning and no defect.
+
+## Amendment (owner decisions 2026-12-28, issue #895)
+
+The controller collects the diagnostics of the Thread networks around it
+(`thread/netdiag`), as matterjs-server does. That changes two of the
+decisions above and confirms the third.
+
+1. **Decision 4: three requests outside the fail-safe.** To collect the
+   diagnostics, the REST client may send exactly three requests that change
+   something at the border router: `DELETE /api/diagnostics`, which drops the
+   results of the last collection, and `POST /api/actions` with
+   `updateDeviceCollectionTask`, which has it look for the network's devices,
+   or with `getNetworkDiagnosticTask`, which has it query one. The second is
+   needed because newer builds may know no device before it. None of them
+   changes the Thread network. Nothing else is added: the counter reset, the
+   energy scan, the commissioner and joiner operations and the factory reset
+   stay unwrapped. The client has a closed type of the two tasks and exports
+   none of the three requests on their own, and a test holds the request log
+   to them.
+2. **Decision 5, amendment of 2026-11-08: the registry feeds the REST
+   client, for diagnostics.** A border router of the registry is probed on
+   the REST port and asked for diagnostics when, and only when, the host
+   hands the REST transport to the diagnostics service
+   (`controller.Config.ThreadDiagnostics`). Without it no border router gets
+   a request, and the registry itself stays passive. The border-router
+   endpoint, with its dataset writes, is still only the border router the
+   host names.
+3. **Decision 5 stands: MeshCoP stays out.** No DTLS, no CoAP, no
+   commissioner. A MeshCoP source would be a second `netdiag.Transport`, and
+   `thread.DiagnosticResponse` declares the three records only it would fill.
+   Until then a border router without a REST API yields no diagnostics.
+
+Consequence: the controller of such a host sends HTTP requests to addresses it
+learned from DNS-SD, which any host on the link can announce. The transport
+therefore connects only to addresses on the host's own networks unless the
+host decides otherwise, checks that where the connection is made, uses no proxy
+and follows no redirect, and bounds the answers, the devices, the probes and
+the time (`docs/guides/limits.md`). What remains is stated in the
+[guide](../guides/thread-border-router.md#diagnostics-of-the-networks-around).

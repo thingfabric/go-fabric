@@ -879,6 +879,92 @@
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"
     },
     {
+      "path": "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+      "status": "ported",
+      "go": [
+        "thread/netdiag:TestFetchAndCache",
+        "thread/netdiag:TestFetchWithoutSource",
+        "thread/netdiag:TestFetchOfAFailingSource",
+        "thread/netdiag:TestFetchShared",
+        "thread/netdiag:TestFetchOfASlowSource",
+        "thread/netdiag:TestBorderRouterIsAskedWhenItAppears",
+        "thread/netdiag:TestRefreshAll",
+        "thread/netdiag:TestNoTransportNoService",
+        "thread/netdiag:TestFetchRefusesAnInvalidNetwork",
+        "thread/netdiag:TestClose",
+        "thread/otbr:TestTransportProbes"
+      ],
+      "left": [
+        {
+          "it": "uses REST-only for an undialable BR even when credentials exist (skips MeshCoP)",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "prefers CoAP (hybrid) when a network has both credentials and a REST capability",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "detailTransport 'rest' forces the REST path even when credentials exist",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "bootstraps credentials from REST for a dialable BR with none, then uses MeshCoP",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "skips REST credential bootstrap when credentials already exist",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "falls back to REST-only when the REST credential bootstrap yields no credentials",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "re-attempts the REST credential bootstrap on a forced refresh",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "coalesces concurrent credential bootstraps into a single dataset fetch",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "maps a CommissionerRejectedError to petition_rejected and still closes the handle",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "maps a CommissionerTimeoutError to timeout",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "fetch falls back to MeshCoP when no REST cap is registered (eager probe missed or returned null)",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "first-batch resolves with meshcop_no_responses_yet when no arrivals before firstBatchMs",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "probe skips link-local addresses",
+          "class": "by-design",
+          "reason": "An address is probed where the transport's policy allows it, a link-local one with its interface among them (notes/parity/by_design.md BD-matterjs-server-ThreadDiagnostics)."
+        }
+      ],
+      "reason": "The service over a transport of the test: cache, lifetime, shared and forced collections, the partial batches of a slow source, the reasons, the probe of a border router that appears.",
+      "snapshotSha": "bb8379319933ebeeb6a0b536f156ba0f769e6338"
+    },
+    {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",
       "status": "ported",
       "go": [

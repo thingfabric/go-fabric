@@ -24,7 +24,7 @@ const (
 	// transportProbeTimeout bounds each request of a probe: the default of
 	// matterjs-server
 	// packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:167 at
-	// 3ae6d37e.
+	// 9df552b.
 	transportProbeTimeout = 3 * time.Second
 	// maxProbes is how many addresses are probed at once, maxAddresses how
 	// many of one border router.

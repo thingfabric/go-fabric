@@ -95,7 +95,7 @@ func TestTranslateRouterWithChildren(t *testing.T) {
 	if string(d.ChannelPages) != "\x00" || d.MaxChildTimeout == nil || *d.MaxChildTimeout != 240 {
 		t.Errorf("channel pages %v, longest child timeout %v", d.ChannelPages, d.MaxChildTimeout)
 	}
-	// TranslationTest.ts:114-118.
+	// packages/thread-br-client/test/TranslationTest.ts:114-118.
 	if d.Unknown != nil || d.ChildIPv6Addresses != nil || d.RouterNeighbors != nil {
 		t.Errorf("records the REST API does not have: %+v", d)
 	}

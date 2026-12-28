@@ -371,7 +371,7 @@ func TestCollectDiagnosticsBounds(t *testing.T) {
 }
 
 // TestRunActionParityMatterJS ports matter.js
-// packages/thread-br-client/test/OtbrRestActionRunnerTest.ts:24-67 at
+// packages/thread-br-client/test/OtbrRestActionRunnerTest.ts:24-61 at
 // 2fc8945be: polled until it completed, a stopped one returned at once, one
 // that never ends an error of [CodeProtocol]. The id of a result is not read;
 // a collection reads all results together.
@@ -441,5 +441,34 @@ func TestStartActionID(t *testing.T) {
 	for _, body := range []string{`nonsense`, `{}`, `{"data":{}}`, `{"data":{"attributes":{"status":1}}}`} {
 		_, err := newStub().on("GET", "/api/actions/a", 200, body).client(t).actionStatus(t.Context(), "a")
 		expectCode(t, err, CodeProtocol)
+	}
+}
+
+// TestOtbrRestClientActions ports the action cases of matter.js
+// packages/thread-br-client/test/OtbrRestClientTest.ts at 2fc8945be: the
+// envelope a task is posted in, its id, its status, and the DELETE of the
+// results. The id of an action's result is not read.
+func TestOtbrRestClientActions(t *testing.T) {
+	t.Parallel()
+	s := newStub().on("POST", "/api/actions", 200, `{"data":[{"id":"act-7","type":"getNetworkDiagnosticTask"}]}`)
+	id, err := s.client(t).startAction(t.Context(), actionGetNetworkDiagnostic, map[string]int{"timeout": 10})
+	if err != nil || id != "act-7" {
+		t.Errorf("id %q, %v", id, err)
+	}
+	if sent := s.last(t); sent.body != `{"data":[{"type":"getNetworkDiagnosticTask","attributes":{"timeout":10}}]}` || sent.contentType != jsonAPI {
+		t.Errorf("sent %+v", sent)
+	}
+	for _, want := range []string{"pending", "completed"} {
+		s := newStub().on("GET", "/api/actions/act-7", 200, `{"data":{"id":"act-7","attributes":{"status":"`+want+`"},"relationships":{"result":{"data":{"id":"diag-1"}}}}}`)
+		if status, err := s.client(t).actionStatus(t.Context(), "act-7"); err != nil || status != want {
+			t.Errorf("status %q, %v", status, err)
+		}
+	}
+	s = newStub().on("DELETE", "/api/diagnostics", 200, "")
+	if err := s.client(t).clearDiagnostics(t.Context()); err != nil {
+		t.Error(err)
+	}
+	if sent := s.last(t); sent.method != http.MethodDelete || sent.path != "/api/diagnostics" {
+		t.Errorf("sent %+v", sent)
 	}
 }

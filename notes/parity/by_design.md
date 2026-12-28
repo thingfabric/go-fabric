@@ -140,6 +140,7 @@ unit removes the line with the row.
 | BD-chip-Valve-RulesInServer | `ValveConfigurationAndControlServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/valve-configuration-and-control/ValveConfigurationAndControlServer.ts` | `"export class ValveConfigurationAndControlServer extends ValveConfigurationAndControlBehavior {}"` | connectedhomeip `src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp` at `6170af84` (`WriteImpl` :150-196, `CloseValve` :237-264, `HandleOpenCommand` :266-345, `OpenValve` :347-388, `SetAutoCloseTime` :391-413) | yes |
 | BD-Matter-ICDVerificationKeyConstantTime | `IcdManagementServer.ts:761` compares the presented VerificationKey with `Bytes.areEqual`, a data-dependent comparison (presence) | `packages/node/src/behaviors/icd-management/IcdManagementServer.ts` | `"!Bytes.areEqual(verificationKey, stored.key)"` | this module: Go `crypto/subtle.ConstantTimeCompare`; the accept/refuse outcome is matter.js's | no |
 | BD-Matter-OtaImageHeaderSizeCap | `OtaImageReader.ts:181-183` reads the prefix's header size and collects that many bytes with no bound (absence: the line that would take the check, followed by the closing brace) | `packages/protocol/src/ota/OtaImageReader.ts` | `"this.#headerSize = headerReader.readUInt32();\n            }"` | connectedhomeip `src/lib/core/OTAImageHeader.cpp:53` (`kMaxHeaderSize = 1024`), checked at `:128` | no |
+| BD-matterjs-server-ThreadDiagnostics | `DiagnosticSource.ts:42` at `2fc8945be` is the interface of the sources matter.js has; matter.js at the pin has no service that keeps a network's diagnostics (absence: no per-network cache, shared collection or batch event under `packages/`) | `packages/thread-br-client/src/diagnostic/DiagnosticSource.ts` | `"export interface DiagnosticSource {"` | matterjs-server `packages/ws-controller/src/controller/ThreadDiagnosticsService.ts` at `9df552b` | no |
 | BD-matterjs-server-NetworkTopology | `NetworkClient.ts:35` declares the controller's network behaviour, which holds the subscription state only; matter.js at the pin has no topology service (absence: no neighbour-table or graph code under `packages/`) | `packages/node/src/behavior/system/network/NetworkClient.ts` | `class NetworkClient` | matterjs-server `packages/ws-controller/src/controller/NetworkTopologyService.ts` and `packages/ws-client/src/topology/topology-utils.ts` at `9df552b` | no |
 | BD-Matter-ClientNodeEventHistory | `ClientEventEmitter.ts:45-74` emits a peer's event to the node's observers and the ChangeNotificationService and keeps none; no code under `packages/node/src/node/client/` holds past events (absence: the end of `emitClientEvent`, :73-77, where a record would go) | `packages/node/src/node/client/ClientEventEmitter.ts` | `"            });\n        }\n    }\n\n    function getTarget(node: ClientNode, occurrence: ReadResult.EventValue, clusterName: string, eventName: string) {"` | matterjs-server `packages/ws-controller/src/server/WebSocketControllerHandler.ts:116`, `:368-380` at `9df552b` (a global last-25 list), kept per node here (issue #388 G-C2) | no |
 | BD-Matter-LogRing | absence: the default `LogDestination` formats a message and writes it (`LogDestination.ts:77-91` at `2fc8945be`, `add` → `write`; the `json` format of #5101 is another formatter of the same destination), `Logger.ts` fans a message out to its destinations and keeps nothing, and no file under `packages/general/src/log/` holds past records or a run-time level a host reads back as records | `packages/general/src/log/LogDestination.ts` | `"        add(message: Diagnostic.Message) {\n            this.write(this.format(message), message);\n        },"` | matterjs-server's dashboard sets and reads the console and file levels only (`packages/dashboard/src/components/dialogs/settings/log-level-section.ts:56-82` at `9df552b`: `getLogLevel`/`setLogLevel`, no records); the ring is this module's own design for go-fabric-ui's operation page (issue #393, M9 U5) | no |
@@ -6948,6 +6949,74 @@ one is zoned to the interface its record arrived on, as `client/discovery`
 zones a device's. Reason: the module can dial what it lists. A host that needs
 matter.js's strings writes `a.WithZone("").String()`. Pinned by `TestHost`
 (`client/discovery`) and `TestBorderRouterRegistryParityMatterJS`.
+
+### BD-Thread-DiagnosticSourceShape — a diagnostic source opens and queries, nothing else
+
+matter.js's `DiagnosticSource` has `canQuery`, `queryUnicast`,
+`queryMulticast` and `resetCounters`
+(`packages/thread-br-client/src/diagnostic/DiagnosticSource.ts:42-66` at
+`2fc8945be`), and its REST source ignores the arguments of the second and the
+third or answers them with a whole collection
+(`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:121-189`).
+`thread/netdiag` has `Transport.Open`, which finds out whether a border router
+can be asked, and `Source.Query`, which delivers its network's nodes. Reason:
+it is what the service calls. A query of one node has no caller; resetting
+counters acts on the nodes and is outside the requests ADR 0027 allows; the
+scope, the window and the list of records are the configuration of a MeshCoP
+transport, which would open its session in `Query` and end it there. Pinned by
+the tests of `thread/netdiag`.
+
+### BD-Thread-OTBRDiagnosticLimits — what the REST transport sends, where, and how much it takes
+
+matter.js's REST client connects to the host it is given, posts whatever task
+type it is told and puts the action id the border router answered into a path
+(`packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts:581-599` at
+`2fc8945be`); a collection asks every device of the directory and has no limit
+of its own
+(`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`).
+`thread/otbr` starts the two diagnostic tasks and no other, refuses an action id
+that is more than one part of a path, queries at most 256 devices for at most
+three minutes and then returns what there is. `otbr.DiagnosticsTransport`
+connects only to an address its policy allows, by default one of the host's own
+networks (`OnLink`), checked where the connection is made; it uses no proxy,
+follows no redirect, probes at most four addresses of a border router and four
+at once. Reason: the addresses come from DNS-SD, where any host of the link
+announces what it likes, and no host names the border router as it does for the
+management server. Pinned by `TestCollectDiagnosticsSendsOnlyItsRequests`,
+`TestCollectDiagnosticsBounds`, `TestStartActionID` and the tests of
+`thread/otbr/transport_test.go`.
+
+### BD-matterjs-server-ThreadDiagnostics — the diagnostics of Thread networks after matterjs-server's ThreadDiagnosticsService
+
+matter.js at `2fc8945be` has the diagnostic sources and nothing that keeps what
+they find. matterjs-server does: `ThreadDiagnosticsService`
+(`packages/ws-controller/src/controller/ThreadDiagnosticsService.ts` at
+`9df552b`). `thread/netdiag` has its behaviour (issue #895): a batch per network
+served for an hour, one collection per network for all callers, a first answer
+after 5 s and partial ones when the nodes pause for 5 s, a forced collection
+after the running one, the terminal reasons that never expire, the probe of a
+border router when it appears. Differences:
+
+- REST only; MeshCoP and its credentials stay out (ADR 0027 decision 5). A
+  network none of whose border routers serves the REST API is `no_source`,
+  where matterjs-server says `no_credentials` (`:528-540`).
+- Every border router of a network is probed and its answer kept, so one that
+  alone serves the REST API is found. matterjs-server probes once per network
+  and keeps one answer for it (`:831`, `:847`, `:852`).
+- An address that changed is probed at the next fetch, and a border router
+  whose collection failed is probed again; matterjs-server keeps the answer
+  until the border router goes.
+- A link-local address is probed, with its interface; matterjs-server passes it
+  over (`:833`), its addresses having none.
+- A forced fetch lets the running collection end where matterjs-server cancels
+  it, which over REST waits for its end as well; the callers that force
+  meanwhile share the one that follows.
+- A collection ends after four minutes, and the cache holds 256 networks.
+- The host's transport is the switch, so the service is off without one;
+  matterjs-server's option is on by default (`:195`).
+
+Cases ported from
+`packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts` at `9df552b`.
 
 ### BD-chip-AmbientContextSensing-RulesInServer — detections, hold times and the count rules follow connectedhomeip; the kit mounts it only as a host server
 

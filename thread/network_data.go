@@ -90,7 +90,7 @@ type NetworkDataServer struct {
 // DecodeNetworkData reads the value of a Network Data TLV, a TLV stream of
 // its own. It does not fail: a stream cut off at the top level is Raw alone,
 // a malformed prefix or service stays in Entries only. Mirrors matter.js
-// packages/thread-br-client/src/tlv/diag/NetworkData.ts:214-247 at 2fc8945be;
+// packages/thread-br-client/src/tlv/diag/NetworkData.ts:215-246 at 2fc8945be;
 // a prefix TLV without its two leading bytes is malformed here, where
 // matter.js reads past the end.
 func DecodeNetworkData(value []byte) NetworkData {

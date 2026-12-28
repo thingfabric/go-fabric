@@ -376,7 +376,10 @@ link-local one zoned to the interface it was announced on; a changed address
 or port is an `EventUpdated`, and when the records expire the entry keeps the
 last ones. An entry no instance carries any more
 is pruned 24 h later. The registry sends nothing to a border router;
-`brdiscovery.Rank` orders the entries a request could be sent to. `topology.New` builds with it — a neighbour the
+`brdiscovery.Rank` orders the entries a request could be sent to, and
+`Controller.ThreadDiagnostics` asks them for the diagnostics of their networks
+when the host gives it a transport
+([Thread Border Router](thread-border-router.md#diagnostics-of-the-networks-around)). `topology.New` builds with it — a neighbour the
 registry knows is a `border_router` node with those fields, a Thread node
 without a network name of its own takes the registry's for its extended
 PAN id — and rebuilds on its events. `controller.Config.BorderRouters`

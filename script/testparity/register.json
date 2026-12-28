@@ -10849,14 +10849,14 @@
       "path": "packages/thread-br-client/test/DiagnosticResetTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "dc26832ccb3ffb8cb31882cfd8545a0484750e7e"
     },
     {
       "path": "packages/thread-br-client/test/DiagnosticSourceTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "b154a4a2877718b7bab8a9c0171c4d675bace7f6"
     },
     {
@@ -10968,7 +10968,7 @@
       "path": "packages/thread-br-client/test/HybridDiagnosticSourceTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "e2bf1f97dd855410e7b0a6706ededf44dff824c4"
     },
     {
@@ -11001,23 +11001,26 @@
     },
     {
       "path": "packages/thread-br-client/test/NetworkDataTlvTest.ts",
-      "status": "excluded",
-      "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "status": "ported",
+      "go": [
+        "thread:TestDecodeNetworkDataParityMatterJS",
+        "thread:TestDecodeNetworkDataMalformed"
+      ],
+      "reason": "All 8 cases run against thread.DecodeNetworkData: the recorded network data, the empty and the cut-off stream, a malformed inner TLV and a server without an RLOC16.",
       "snapshotSha": "11952f0f2093e285d408fa256a9d31a7d113b49f"
     },
     {
       "path": "packages/thread-br-client/test/NetworkDiagTlvTypesTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "e72ed53e0fa32bba3e0869f4f161afd4a6ed0d01"
     },
     {
       "path": "packages/thread-br-client/test/NetworkDiagnosticTlvTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "ee63b5fb1077cb5a258fcec348fe64bb6c648d56"
     },
     {
@@ -11029,9 +11032,11 @@
     },
     {
       "path": "packages/thread-br-client/test/OtbrRestActionRunnerTest.ts",
-      "status": "excluded",
-      "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "status": "ported",
+      "go": [
+        "thread/otbr:TestRunActionParityMatterJS"
+      ],
+      "reason": "All 3 cases, over the client a collection polls with; the id of an action's result is not read, a collection reads the results together.",
       "snapshotSha": "008b52c8a80eeff8908910138c5ed4557cb54c07"
     },
     {
@@ -11052,7 +11057,9 @@
         "thread/otbr:TestOtbrRestClientGetterEdges",
         "thread/otbr:TestOtbrRestClientMutations",
         "thread/otbr:TestOtbrRestClientCollectionReads",
-        "thread/otbr:TestOtbrRestClientDetectDiagnosticsAPI"
+        "thread/otbr:TestOtbrRestClientDetectDiagnosticsAPI",
+        "thread/otbr:TestOtbrRestClientActions",
+        "thread/otbr:TestStartActionID"
       ],
       "missing": [
         "deletePendingDataset DELETEs the pending endpoint",
@@ -11061,28 +11068,62 @@
         "setCommissionerState PUTs \"disable\" as JSON",
         "addJoiner POSTs pskd/eui64/timeout as JSON",
         "addJoiner rejects when both eui64 and discerner are given",
-        "removeJoiner DELETEs with the joiner id as a JSON string",
-        "postAction posts a vnd.api+json task envelope and returns the action id",
-        "postAction throws rest_protocol when the response carries no action id",
-        "getAction returns the status and the completed result id",
-        "getAction returns status without a result id while pending",
-        "clearDiagnostics issues DELETE /api/diagnostics"
+        "removeJoiner DELETEs with the joiner id as a JSON string"
       ],
-      "reason": "The reads, the error classification, the timeout, the IPv6 bracketing and the wrapped mutations run against otbr.Client; the missing cases test operations the client does not wrap (factoryReset, the commissioner state, the joiners, the collection API's actions; ADR 0027 decision 4).",
+      "reason": "The reads, the error classification, the timeout, the IPv6 bracketing and the wrapped mutations run against otbr.Client, the diagnostic actions among them; the missing cases test operations the client does not wrap (factoryReset, the commissioner state, the joiners; ADR 0027 decision 4).",
       "snapshotSha": "cd3218c3c5cf1ed4477269179de2c9a546f0a870"
     },
     {
       "path": "packages/thread-br-client/test/OtbrRestCollectionDiagnosticsTest.ts",
-      "status": "excluded",
-      "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "status": "ported",
+      "go": [
+        "thread/otbr:TestCollectDiagnosticsParityMatterJS",
+        "thread/otbr:TestCollectDiagnosticsShared"
+      ],
+      "reason": "All 8 cases run against otbr.Client.CollectDiagnostics over otbrtest's action model.",
       "snapshotSha": "653f5dcd4412a5f2bd7778f1cfcb5716698ef4d4"
     },
     {
       "path": "packages/thread-br-client/test/OtbrRestDiagnosticSourceTest.ts",
-      "status": "excluded",
-      "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "status": "ported",
+      "go": [
+        "thread/otbr:TestCollectDiagnosticsLegacyParityMatterJS",
+        "thread/otbr:TestDiagnosticsTransport",
+        "thread/netdiag:TestFetchWithoutSource"
+      ],
+      "left": [
+        {
+          "it": "queryUnicast({rloc16}) returns single DiagnosticResponse for matching node",
+          "class": "by-design",
+          "reason": "The source interface has no query of one node (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        },
+        {
+          "it": "queryUnicast({rloc16}) returns leader entry from fixture",
+          "class": "by-design",
+          "reason": "The source interface has no query of one node (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        },
+        {
+          "it": "queryUnicast throws OtbrRestError when rloc16 not found",
+          "class": "by-design",
+          "reason": "The source interface has no query of one node (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        },
+        {
+          "it": "queryUnicast({ip}) without rloc16 throws",
+          "class": "by-design",
+          "reason": "The source interface has no query of one node (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        },
+        {
+          "it": "queryUnicast() without rloc16 or ip throws",
+          "class": "by-design",
+          "reason": "The source interface has no query of one node (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        },
+        {
+          "it": "queryMulticast ignores scope/windowMs/tlvTypes (no-ops in REST)",
+          "class": "by-design",
+          "reason": "The source interface has none of these arguments (notes/parity/by_design.md BD-Thread-DiagnosticSourceShape)."
+        }
+      ],
+      "reason": "The REST source: its kind, its network, the five recorded nodes, and a border router without diagnostics.",
       "snapshotSha": "bc97d6b13bae80e94a5c7b5039a51ee4a3462267"
     },
     {
@@ -11145,9 +11186,44 @@
     },
     {
       "path": "packages/thread-br-client/test/SelectSourceTest.ts",
-      "status": "excluded",
-      "class": "device-ble-thread",
-      "reason": "MeshCoP over CoAP/DTLS with EC-JPAKE, its crypto, the _meshcop discovery, the border-router selection or the credentials registry: out of the module (ADR 0027 decision 5; the host names its border router).",
+      "status": "ported",
+      "go": [
+        "thread/netdiag:TestFetchWithoutSource",
+        "thread/netdiag:TestNoTransportNoService"
+      ],
+      "left": [
+        {
+          "it": "builds a hybrid preferring CoAP when both a capability and creds are available",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "ignores a REST capability whose diagnosticsApi is \"none\", using CoAP instead",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "builds a hybrid preferring REST when detailTransport=\"rest\" and both are available",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "falls back to MeshCoP when REST is enabled but no capability is registered",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "uses MeshCoP when REST is disabled, even if a capability exists",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "uses MeshCoP when REST is disabled and no capability exists",
+          "class": "device-ble-thread",
+          "reason": "The choice between REST and MeshCoP, whose source and credentials stay out of the module (ADR 0027 decision 5)."
+        }
+      ],
+      "reason": "The cases without a source, on the choice thread/netdiag makes among its transports.",
       "snapshotSha": "0300939e9aafb31582343ed2390fa9a80e7a31be"
     },
     {
@@ -11180,34 +11256,25 @@
     },
     {
       "path": "packages/thread-br-client/test/TranslationTest.ts",
-      "status": "partial",
+      "status": "ported",
       "go": [
         "thread/otbr:TestTranslateRouterWithChildren",
         "thread/otbr:TestTranslateWithoutChildren",
         "thread/otbr:TestTranslateRloc16",
         "thread/otbr:TestTranslateAllFixtureEntries",
         "thread/otbr:TestTranslateMleCounters",
-        "thread/otbr:TestTranslateModeAllZero"
+        "thread/otbr:TestTranslateModeAllZero",
+        "thread/otbr:TestTranslateIPv6Addresses",
+        "thread/otbr:TestTranslateParentPriority"
       ],
-      "missing": [
-        "reads the post-2024 `ipv6Addresses` field name (not just legacy `ip6AddressList`)",
-        "returns response with empty unknown[] (rest never produces unknown TLVs)",
-        "parseIpv6 expands `fd00:0:0:1:0:ff:fe00:7400` to 16 bytes",
-        "parseIpv6 expands `::1` (low compression)",
-        "parseIpv6 expands `fe80::1`",
-        "parseIpv6 expands `::` (all zero)",
-        "parseIpv6 throws on too many groups",
-        "parseIpv6 throws on multiple :: occurrences",
-        "treats parentPriority -1 as low, +1 as high, 0 as medium"
-      ],
-      "reason": "The translation covers the records the ThreadNetworkDiagnostics server reads; the missing cases test records it does not translate (IPv6 addresses, connectivity, unknown TLVs).",
+      "reason": "All 22 cases; what an address may look like is held through the ipv6Addresses member.",
       "snapshotSha": "f9e5320e15e7a52e3587ddf45e47ec678c946c11"
     },
     {
       "path": "packages/thread-br-client/test/TypeListTlvTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "c776a173b87b40216b0d8328246c8c20003a584b"
     },
     {
@@ -11312,7 +11379,7 @@
       "path": "packages/thread-br-client/test/diagnostic/DefaultTlvSetTest.ts",
       "status": "excluded",
       "class": "device-ble-thread",
-      "reason": "The DiagnosticSource abstraction over MeshCoP and REST (and its collection/action machinery): otbr.BorderRouter reads /node and /diagnostics directly, and MeshCoP stays out (ADR 0027 decision 5).",
+      "reason": "The MeshCoP side of the diagnostic sources, its TLV codecs included: MeshCoP stays out of the module (ADR 0027 decision 5); the REST source is thread/otbr's.",
       "snapshotSha": "82724a5e679277f9d7cc1630171b09d533fbf466"
     },
     {

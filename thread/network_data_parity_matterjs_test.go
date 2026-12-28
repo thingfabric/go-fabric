@@ -65,7 +65,7 @@ func TestDecodeNetworkDataParityMatterJS(t *testing.T) {
 	}
 }
 
-// TestDecodeNetworkDataMalformed ports NetworkDataTlvTest.ts:60-93 (empty,
+// TestDecodeNetworkDataMalformed ports NetworkDataTlvTest.ts:61-94 (empty,
 // cut off at the top level, a malformed inner TLV, a server without an
 // RLOC16) and adds this module's own cases.
 func TestDecodeNetworkDataMalformed(t *testing.T) {

@@ -65,7 +65,7 @@ func (c *Client) CollectDiagnostics(ctx context.Context, api DiagnosticsAPI) ([]
 }
 
 // sweeps shares one running collection among its callers (#collect,
-// OtbrRestDiagnosticSource.ts:199-222).
+// OtbrRestDiagnosticSource.ts:201-222).
 type sweeps struct {
 	mu      sync.Mutex
 	running *sweep
@@ -238,7 +238,7 @@ const (
 
 // runAction starts a task and polls it until it ended, whose status it
 // returns. timeout bounds the polling, not the result: a task a late poll
-// finds ended has ended (runActionToCompletion, OtbrRestActionRunner.ts:18-62).
+// finds ended has ended (runActionToCompletion, OtbrRestActionRunner.ts:18-61).
 func (c *Client) runAction(ctx context.Context, timeout time.Duration, kind actionKind, attributes any) (string, error) {
 	id, err := c.startAction(ctx, kind, attributes)
 	if err != nil {

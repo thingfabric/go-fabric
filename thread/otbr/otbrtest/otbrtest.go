@@ -310,7 +310,7 @@ func (s *Server) serve(w http.ResponseWriter, r *http.Request) { //nolint:funlen
 }
 
 // serveCollection is the collection flavour, after the mock of matter.js
-// packages/thread-br-client/test/OtbrRestCollectionDiagnosticsTest.ts:21-128;
+// packages/thread-br-client/test/OtbrRestCollectionDiagnosticsTest.ts:22-128;
 // false for another route.
 func (s *Server) serveCollection(w http.ResponseWriter, r *http.Request, body []byte) bool {
 	id, isAction := strings.CutPrefix(r.URL.Path, "/api/actions/")

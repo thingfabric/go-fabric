@@ -77,7 +77,7 @@ const (
 type Source string
 
 // The sources — matter.js BorderRouterEntry.sources
-// (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:58 at
+// (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:51 at
 // 2fc8945be).
 const (
 	// SourceMeshCoP is a `_meshcop._udp.local` instance.
@@ -87,7 +87,7 @@ const (
 )
 
 // Entry is one border router — matter.js BorderRouterEntry
-// (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:22-61 at
+// (packages/thread-br-client/src/discovery/BorderRouterEntry.ts:15-54 at
 // 2fc8945be). A field an instance no longer states keeps its last value. The
 // slices of an entry the registry hands out are the caller's.
 type Entry struct {

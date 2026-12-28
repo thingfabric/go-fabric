@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // Package netdiag collects the diagnostics of the Thread networks around: a
 // [Service] finds each network's border routers in the registry of
@@ -68,6 +68,11 @@ type Reason string
 
 // The reasons. ReasonInProgress and ReasonNoResponsesYet are those of a
 // collection that still runs; the others end one.
+//
+// Ported from matterjs-server
+// packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:35-79 at
+// 9df552b, as [Batch] is, with one reason for a missing source and none of the
+// credentials'.
 const (
 	// ReasonBorderRouterUnreachable: no border router with a known address
 	// is in the network.

@@ -29,7 +29,7 @@ import (
 )
 
 // The cases of matterjs-server
-// packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts at 3ae6d37e that
+// packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts at 9df552b that
 // its REST path has, ported by meaning onto a transport of the test; the ones
 // of MeshCoP and its credentials are left out, as is the transport. The three
 // of matter.js packages/thread-br-client/test/SelectSourceTest.ts at 2fc8945be
@@ -238,7 +238,7 @@ func bubble(t *testing.T, name string, f func(b *bench)) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:229, :284, :304, :342, :428, :990, :1011,
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:229, :284, :304, :342, :428, :990, :1011,
 // :1293, :1370.
 func TestFetchAndCache(t *testing.T) {
 	t.Parallel()
@@ -289,8 +289,9 @@ func TestFetchAndCache(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:256, :327, :392, :414, :494, :1072, :1405;
-// SelectSourceTest.ts:131, :214, :240.
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:256, :327, :392, :414, :494, :1072, :1405.
+//
+// And matter.js SelectSourceTest.ts:131, :214, :240 at 2fc8945be.
 func TestFetchWithoutSource(t *testing.T) {
 	t.Parallel()
 	expect := func(b *bench, got netdiag.Batch, reason netdiag.Reason) {
@@ -365,7 +366,7 @@ func TestFetchWithoutSource(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:881, :929, :944, and own: any other failure
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:881, :929, :944, and own: any other failure
 // and one after nodes arrived. A source that failed is opened again.
 func TestFetchOfAFailingSource(t *testing.T) {
 	t.Parallel()
@@ -399,7 +400,7 @@ func TestFetchOfAFailingSource(t *testing.T) {
 	}
 }
 
-// ThreadDiagnosticsServiceTest.ts:653, :683, :722, :771.
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:653, :683, :722, :771.
 func TestFetchShared(t *testing.T) {
 	t.Parallel()
 	bubble(t, "one network", func(b *bench) {
@@ -467,7 +468,7 @@ func TestFetchShared(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:629, :1027, :1538, :1620, and :835 (a
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:629, :1027, :1538, :1620, and :835 (a
 // failure behind the first batch): a source that streams.
 func TestFetchOfASlowSource(t *testing.T) {
 	t.Parallel()
@@ -556,7 +557,7 @@ func TestFetchOfASlowSource(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:1113, :1141, :1166 (the port and the time are
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1113, :1141, :1166 (the port and the time are
 // the transport's), :1440, :1466, :1491, and own: every border router is
 // asked, so one that alone serves its network is found.
 func TestBorderRouterIsAskedWhenItAppears(t *testing.T) {
@@ -625,7 +626,7 @@ func TestBorderRouterIsAskedWhenItAppears(t *testing.T) {
 	}
 }
 
-// ThreadDiagnosticsServiceTest.ts:958, :1226, :1266.
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:958, :1226, :1266.
 func TestRefreshAll(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -647,7 +648,7 @@ func TestRefreshAll(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:1189: nothing without the host's transport.
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1189: nothing without the host's transport.
 func TestNoTransportNoService(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -670,7 +671,7 @@ func TestNoTransportNoService(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:1520.
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:1520.
 func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
@@ -690,7 +691,7 @@ func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 	})
 }
 
-// ThreadDiagnosticsServiceTest.ts:881: Close ends what runs, waits for it and
+// matterjs-server at 9df552b ThreadDiagnosticsServiceTest.ts:881: Close ends what runs, waits for it and
 // leaves the service without answers.
 func TestClose(t *testing.T) {
 	t.Parallel()

@@ -169,6 +169,7 @@ var floors = []packageFloor{
 	},
 	{pkg: "thingfabric.dev/go-fabric/thread", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/thread/brdiscovery", min: 98},
+	{pkg: "thingfabric.dev/go-fabric/thread/netdiag", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr", min: 98},
 	{pkg: "thingfabric.dev/go-fabric/thread/otbr/otbrtest", min: 97},
 	{pkg: "thingfabric.dev/go-fabric/diag", min: 100},

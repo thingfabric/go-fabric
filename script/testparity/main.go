@@ -185,6 +185,7 @@ var serverSnapshotRoots = []string{
 	"packages/ws-controller/test/SnapshotPolicyTest.ts",
 	"packages/ws-controller/test/StartingSessionSignallingTest.ts",
 	"packages/ws-controller/test/StreamPolicyTest.ts",
+	"packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
 	"packages/ws-controller/test/VideoWindowSearchTest.ts",
 	"packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
 	"packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",
