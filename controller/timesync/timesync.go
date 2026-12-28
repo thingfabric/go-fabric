@@ -164,7 +164,7 @@ func declined(err error) bool {
 }
 
 // errNoResponse is a SetTimeZone answered with a bare status.
-var errNoResponse = errors.New("the node answered without a SetTimeZoneResponse")
+var errNoResponse = errors.New("timesync: SetTimeZone: the node answered without a SetTimeZoneResponse")
 
 func pushZone(ctx context.Context, to Invoker, zone string, p Plan) error {
 	res, err := to.Invoke(ctx, 0, timeZoneRequest(zone, p.Regimes), interaction.InvokeOptions{})
@@ -173,7 +173,7 @@ func pushZone(ctx context.Context, to Invoker, zone string, p Plan) error {
 	}
 	var resp tsdef.SetTimeZoneResponse
 	if !res.HasFields || res.Command != tsdef.CmdSetTimeZoneResponse {
-		return fmt.Errorf("timesync: SetTimeZone: %w", errNoResponse)
+		return errNoResponse
 	}
 	if err := resp.DecodeTLV(res.Fields); err != nil {
 		return fmt.Errorf("timesync: SetTimeZoneResponse: %w", err)

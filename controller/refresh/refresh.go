@@ -173,7 +173,7 @@ func (s *Service) Close(ctx context.Context) error {
 	for _, stop := range s.stops {
 		stop()
 	}
-	var errs []error
+	errs := make([]error, 0, len(s.rules))
 	for _, r := range s.rules {
 		errs = append(errs, r.cycle.Close(ctx))
 	}

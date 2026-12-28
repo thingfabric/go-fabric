@@ -3684,7 +3684,7 @@ controller/time_site_test.go	3bec593f9f63	0
 controller/timesync/plan.go	e41bcc2dd883	0
 controller/timesync/plan_parity_matterjsserver_test.go	2f490b0a65fa	0
 controller/timesync/push_parity_matterjsserver_test.go	cd58975aa57b	0
-controller/timesync/timesync.go	b899b9bff00f	0
+controller/timesync/timesync.go	d4c9cc0ad1cd	0
 controller/topology/build.go	5ff4b2e1a8dd	0
 controller/topology/build_internal_test.go	2cd7e82e6f70	0
 controller/topology/close_wait_internal_test.go	a9677596e016	0
@@ -4081,7 +4081,7 @@ docs/guides/limits.md	679af587e1da	0
 docs/guides/linking.md	c303a695621c	0
 docs/guides/migrating-to-the-facade.md	f47a0f973463	0
 docs/guides/network-infrastructure.md	7ac110cf16ba	0
-docs/guides/observability.md	ec1c0068eea7	0
+docs/guides/observability.md	c5144792f292	0
 docs/guides/operations.md	2fa12596bfd9	0
 docs/guides/persistence.md	2917e5cbf171	0
 docs/guides/ports.md	de927eaafb3b	0
@@ -5899,7 +5899,7 @@ script/schemaconst/schemaconst.go	4fd075d47f29	0
 script/schemaconst/schemaconst_test.go	5af19da48a17	0
 script/slogcheck/slogcheck_test.go	f7ee1cfd8689	0
 script/slogcheck/testdata/fixture/fixture.go	cdcc735a77a6	0
-script/slogkeys/slogkeys_test.go	7edde00b6b6c	0
+script/slogkeys/slogkeys_test.go	9f155cdc6a05	0
 script/sqlitedsn/sqlitedsn_test.go	4db52833f397	0
 script/statuscheck/race_off_test.go	cd9a7c37d73d	0
 script/statuscheck/race_on_test.go	cd9a7c37d73d	0

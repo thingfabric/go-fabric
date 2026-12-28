@@ -168,6 +168,9 @@ var areaKeys = []string{
 	// controller/topology: the nodes that claim one Thread address
 	// (matter.controller.topology.claim_collision).
 	"nodes",
+	// controller/internal/nodecycle, controller/refresh: the nodes of a round
+	// and the rule it runs for.
+	"deferred", "processed", "rule",
 	// bridge: how many lines of a per-datagram warning went to Debug since
 	// its last Warn (bridge/rx_warn_limit.go).
 	"suppressed_since_last",
