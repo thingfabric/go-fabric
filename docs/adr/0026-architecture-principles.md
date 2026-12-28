@@ -346,3 +346,33 @@ stays; two things it left to lists move onto the values themselves.
   `notes/parity/by_design.md` BD-Matter-NonVolatile-ConfigurationOverStore
   and BD-Matter-NonVolatile-RestoreChecked, with the unverified parts
   marked there.
+
+## Amendment of 2026-12-28 — principle 13: a vendor's product is the host's
+
+13. **Knowledge about a single vendor's products lives in the host.** The
+    module owns the standard model and generic mechanisms; the host brings the
+    definition, rule or value a product needs.
+
+**Why.** Which product needs a treatment of its own is device knowledge, the far
+side of the boundary `contract/` draws for the device role. In the module a new
+vendor would need a release of it, and a rule that a firmware update made
+obsolete would stay in every host. matter.js has no such definitions either:
+they are in matterjs-server, the host.
+
+**Decided cases.** The definitions of `cluster/custom` move to go-fabric-server
+(#896); `cluster/custom/unittesting`, the test cluster, stays. The attribute
+refresh has rules for the standard model alone, and the rule for Eve's cluster
+is the server's (#893). Two defaults of `controller/camera` chosen for a tested
+camera become settings of the service (#896).
+
+**What stays.** Data about controllers that several hosts share, which warns or
+names and never changes the protocol: `eligibility`, the `surface` profiles, the
+ecosystem names in `diagreport`. `client.TrustedEcosystemVendors` mirrors
+matter.js and is a default the host can replace.
+
+**The guard.** `script/archcheck` `TestNoVendorsProducts`: outside the tests no
+package states a cluster, attribute, command or event id under a vendor's
+prefix, and only the packages `layers.json` lists state a vendor's id.
+
+**The cost.** An embedder with a controller of its own brings the vendor
+definitions it needs, or takes them from go-fabric-server.

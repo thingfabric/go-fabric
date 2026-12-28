@@ -97,6 +97,7 @@ type videoEnvelopeArgs struct {
 	limits       selectedVideoCodecLimits
 	hints        *videoHints
 	overlays     overlayBounds
+	defaults     videoDefaults
 }
 
 // floorInt is v rounded down to an int, saturating: the policies' numbers
@@ -269,10 +270,10 @@ type videoPlan struct {
 	// min_frame_rate, without one at 1.
 	frameRateFloor int
 	// frameRateCeiling is never missing: without the caller's max_frame_rate
-	// it is at most defaultMaxFrameRate.
+	// it is at most videoDefaults.maxFrameRate.
 	frameRateCeiling int
 	// allowedFrameRate is the upper limit at the envelope's size, by the
-	// camera, the offer and the caller. defaultMaxFrameRate is not in it: that
+	// camera, the offer and the caller. videoDefaults.maxFrameRate is not in it: that
 	// is for new streams, and one already running faster can be reused.
 	allowedFrameRate int
 	// limits are for planFrameRate: what the offer decodes depends on the
@@ -414,7 +415,8 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 	if args.hints != nil {
 		hints = *args.hints
 	}
-	allowedFrameRate, frameRateCeiling := callerFrameRates(caps.maxFrameRate, &hints)
+	defaults := args.defaults.orOwn()
+	allowedFrameRate, frameRateCeiling := callerFrameRates(caps.maxFrameRate, defaults.maxFrameRate, &hints)
 
 	// The caller's maximum before the offer's pixels: the other way round a
 	// frame could be cut twice.
@@ -465,7 +467,7 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 		maxFrameRate:     maxFrameRate,
 		minBitRate:       minBitRate,
 		maxBitRate:       maxBitRate,
-		keyFrameInterval: keyFrameIntervalMS,
+		keyFrameInterval: defaults.keyFrameInterval,
 	}
 	frameRateFloor := hints.minFrameRate
 	if frameRateFloor == 0 {
@@ -494,15 +496,15 @@ func computeVideoEnvelope(args videoEnvelopeArgs) videoSelection {
 
 // callerFrameRates are the highest rate the camera and the caller allow and
 // the plan's frame rate ceiling: the caller's max_frame_rate, or without
-// one at most defaultMaxFrameRate (raised to the caller's min_frame_rate).
+// one at most fallback (raised to the caller's min_frame_rate).
 // Part of computeVideoEnvelope (matterjs-server
 // packages/ws-controller/src/camera/streamPolicy.ts:358-366 at 9df552b).
-func callerFrameRates(cameraMax int, hints *videoHints) (allowed, ceiling int) {
+func callerFrameRates(cameraMax, fallback int, hints *videoHints) (allowed, ceiling int) {
 	if hints.maxFrameRate != 0 {
 		allowed = min(cameraMax, hints.maxFrameRate)
 		return allowed, allowed
 	}
-	return cameraMax, min(cameraMax, max(defaultMaxFrameRate, hints.minFrameRate))
+	return cameraMax, min(cameraMax, max(fallback, hints.minFrameRate))
 }
 
 // minResolutionOf is the window's floor: the viewport minimum, else the

@@ -2183,7 +2183,6 @@ script/devicegen/servers.go	84b78d17ab48	own	-	-	whole	-
 script/devicegen/snapshot.go	bf213471bec9	mirrors behaviour	matter.js	packages/model/src/logic/RequirementResolver.ts	whole	-
 script/docscheck/symbols_test.go	7afeb81c574c	own	-	-	whole	-
 script/fabricscopecheck/doc.go	ab55cd1b3f6e	mirrors behaviour	matter.js	packages/node/src/behavior/cluster/FabricScopedDataHandler.ts	whole	-
-script/generate-custom-clusters.sh	cd5f686350dd	own	-	-	whole	-
 script/generate-level.sh	2ec3fae85499	own	-	-	whole	-
 script/generate_matter_schema.go	fa0e31920ae5	mirrors behaviour	matter.js	packages/model/src/aspects/Access.ts	whole	-
 script/levelgen/leveltable/doc.go	e3ef416ea4f9	own	-	-	whole	-

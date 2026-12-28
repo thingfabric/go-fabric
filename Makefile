@@ -509,10 +509,6 @@ chipcases-check: ## hold the certification family table to chip's Python cases a
 pinned-examples-check: ## hold the certificates and setup data the tests carry in place of matter.js's to the originals at the schema pin (MATTERJS_DIR); fails instead of skipping without the clone
 	MATTERJS_DIR="$(abspath $(MATTERJS_DIR))" GOFABRIC_MATTERJS_REQUIRED=1 $(GO) test -count=1 -run 'TestPqcAnnexHCertificatesParityMatterJS|TestCertificatesPinnedSetParityMatterJS|TestQrCodeTlvDataPinnedParityMatterJS' -v ./controller/attestation/ ./secure/mattercert/ ./secure/setup/
 
-.PHONY: custom-clusters-check
-custom-clusters-check: ## hold parity/custom.json to the clusters matterjs-server's packages/custom-clusters declares at its pin (MATTERJS_SERVER_DIR); fails instead of skipping without the clone
-	MATTERJS_SERVER_DIR="$(abspath $(MATTERJS_SERVER_DIR))" GOFABRIC_MATTERJS_SERVER_REQUIRED=1 $(GO) test -count=1 -run 'TestExtractCoversTheSource' -v ./script/customsnapshot/
-
 .PHONY: chipdm-report
 chipdm-report: ## rewrite the generated block of docs/chip-datamodel-crosscheck.md from CHIP_ROOT
 	GOFABRIC_CHIP_ROOT="$(abspath $(CHIP_ROOT))" GOFABRIC_CHIP_REQUIRED=1 $(GO) test -count=1 -run 'TestChipDataModelCrosscheck' ./internal/chipdm/ -args -update-chipdm-doc
@@ -687,15 +683,6 @@ lint: fmt-check ## gofumpt check + golangci-lint + module hygiene
 .PHONY: tidy
 tidy: ## tidy go.mod / go.sum
 	$(GO) mod tidy
-
-.PHONY: generate-custom-clusters
-generate-custom-clusters: ## regenerate parity/custom.json and cluster/custom from matterjs-server's packages/custom-clusters (MATTERJS_SERVER_DIR) and a matter.js checkout at the schema pin
-	@# script/customsnapshot is the one writer of the snapshot; it refuses an
-	@# extract that is empty or was made with another matter.js, so a failed
-	@# extraction leaves the snapshot as it is.
-	script/generate-custom-clusters.sh "$(MATTERJS_DIR)" "$(MATTERJS_SERVER_DIR)" | \
-		$(GO) run ./script/customsnapshot -extract - -commit "$$(sed -n 's/^  "commit": "\(.*\)",$$/\1/p' script/testparity/matterjsserver_tests.json)"
-	$(GO) run ./script/clustergen
 
 .PHONY: generate-matter-schema
 generate-matter-schema: ## regenerate parity/schema.json, schema/ and the generated cluster definitions from a matter.js checkout
@@ -888,4 +875,4 @@ workflow-lint: ## actionlint and zizmor over .github/workflows (pinned: ACTIONLI
 ci: build build-32bit vet archcheck principles-check apidiff-check race lint cover-check bench-smoke reachability-check surface-check testparity-check bluez-check esphome-check wpasupplicant-check ble-wifi-light-check ## everything the pipeline runs offline (ci-net: the guards that read a pinned clone)
 
 .PHONY: ci-net
-ci-net: cite-check header-check testparity-snapshot-check pinned-examples-check custom-clusters-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)
+ci-net: cite-check header-check testparity-snapshot-check pinned-examples-check chipdm-check chipcases-check ## the pipeline's guards that read a clone at a pinned commit (matter.js and matterjs-server, connectedhomeip's data model and Python cases)

@@ -39,13 +39,12 @@ pin, `make header-report`, the diff of `overlap.json`, `parallel.tsv`,
 `notices.tsv` and `plants.tsv` read, every declared file and every row of
 `compared.tsv` and `reads.tsv` whose source file moved read again, and the
 result recorded in the lift's section (`docs/reference/provenance.md` §At a pin
-lift). A fourth step holds the definitions of clusters outside the Matter model
-(`cluster/custom`), which the extractor does not see: `support/chip-testing/src/cert/unit-testing-cluster.ts`
+lift). A fourth step holds the definition of the cluster outside the Matter model
+(`cluster/custom/unittesting`), which the extractor does not see: `support/chip-testing/src/cert/unit-testing-cluster.ts`
 is read again at the new pin, and the list `SERVER_CUSTOM_CLUSTERS` of
 `support/chip-testing/src/matter-server/matter-server-wire.ts`, where a second
-entry is a definition to look at. Then the commit in `script/customsnapshot`
-moves and `go generate ./parity` writes `parity/custom.json`; until then
-`TestSnapshotAgainstTheModel` fails. A map that is wanted again is a `read-*.md` under `notes/reference/`, verified line by line before
+entry is a definition to look at. Then the commit in
+`cluster/custom/unittesting:TestReadAtThePin` moves; until then it fails. A map that is wanted again is a `read-*.md` under `notes/reference/`, verified line by line before
 anything landed here.
 
 ## Every chip lift: read what the production code follows
@@ -71,12 +70,8 @@ steps besides the image, the fixtures and the cases:
 1. `matterjsServerCommit` (`script/testparity/main.go`) names the new commit; `make testparity-server` refreshes
    the snapshot of its tests, and `ci.yml` checks out the same commit.
 2. The followed files are read at both commits, with a verdict each, as for a chip lift.
-3. `make generate-custom-clusters` extracts the vendor clusters again. It refuses a matter.js checkout that
-   does not contain the release the package is written against (its `@matter/main` version). The diff of
-   `parity/custom.json` is read: a new entry gets a row in `docs/reference/custom-clusters.md` and in the CHANGELOG,
-   an entry that is gone takes its package with it, which is a break.
-4. A matter.js lift does step 3 as well, because the extract names the matter.js commit it was made with. If the
-   model has gained a cluster with the id of a `draft` entry, the snapshot's test fails and the draft goes.
+3. The vendor clusters of `packages/custom-clusters` are go-fabric-server's, which extracts them at its own
+   lift. A matter.js lift concerns it too, because its extract names the matter.js commit it was made with.
 
 ## matterjs-server 0bd06f22 → 9df552b (2026-12-27)
 
@@ -92,7 +87,7 @@ The network topology: no change (`NetworkTopologyService.ts`, `packages/ws-clien
 - One ask instead of a search when every encoder is held by a stream out of the request's reach, and the refusal is then one of capacity — **gap**, closed in this lift (`controller/camera/manager_video.go`).
 - The requestor's hold of early signals around the whole request, for a new session and for a re-offer whose session the requestor lacks — **gap**, closed in this lift (F-9df552b-1, `matter_behaviour_findings_closed.md`); the registration at the response's arrival stays, `BD-Matter-Camera-RequestorRegistersAtArrival`.
 - `write_atomic_attribute`, an atomic write the server runs for its client — **gap**, F-9df552b-2 in `matter_behaviour_findings.md`.
-- Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **gap**, closed in this lift: `cluster/custom`, generated from `parity/custom.json` (`BD-matterjs-server-CustomClusters`, `BD-matterjs-server-ClusterExtensions`); their test files are ported.
+- Vendor cluster definitions and the extensions of Window Covering and Thermostat (`packages/custom-clusters`) — **gap**, closed in this lift (`BD-matterjs-server-CustomClusters`, `BD-matterjs-server-ClusterExtensions`); the definitions and their tests moved to go-fabric-server in v0.51.0 (#896).
 - Awaited requestor writes, removal by key (`WebRtcProviderSessions.ts`) — **not applicable**: the Go calls return when the table is changed.
 - Peer changes routed by the peer's class, event times taken from matter.js (`PeerChangeBus.ts`) — **not applicable**: this controller reads the reports of its own client, which resolves delta times itself.
 - What a host decides (attestation findings accepted with the test-net ledger, the default of the GitHub certificates, local OTA images, the command layer of the WebSocket API) — **not applicable** to the module.

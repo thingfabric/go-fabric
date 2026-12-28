@@ -444,8 +444,6 @@ A new go-fabric release can move three things a running daemon notices:
   may have moved — what a controller reads from the node after the
   upgrade. A daemon that wants to see that coming pins the digest in a test
   of its own and updates the pin with the dependency bump.
-  `schema.CustomSnapshotSHA256` is the same for the definitions outside the
-  Matter model (`parity.CustomJSON`).
 - **The store.** The node applies its schema on every boot (`Apply` is
   idempotent; an upgrade step runs once); the
   [persistence guide](persistence.md#schema-changes) describes the versioned

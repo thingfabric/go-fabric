@@ -58,9 +58,9 @@ type output struct {
 	// DefinitionOnly is set for a cluster of the definitionOnly list:
 	// Server then holds state_gen.go — the typed state, no server.
 	DefinitionOnly bool
-	// Custom is set for a cluster of parity/custom.json: Server is empty.
+	// Custom is set for a cluster of a host's snapshot: Server is empty.
 	Custom bool
-	// Index is custom_gen.go of the index package of the custom clusters, the
+	// Index is custom_gen.go of the index package of a host's clusters, the
 	// one file of that output (customIndex).
 	Index []byte
 }
@@ -75,15 +75,18 @@ func (o *output) serverFile() string {
 	return "server_gen.go"
 }
 
+// definitionFile is the file of a package that holds its definition.
+const definitionFile = "definition_gen.go"
+
 // files are o's files by name, as they are written below its package.
 func (o *output) files() map[string][]byte {
 	if o.Index != nil {
 		return map[string][]byte{"custom_gen.go": o.Index}
 	}
 	if o.Custom {
-		return map[string][]byte{"definition_gen.go": o.Source, "definition_gen_test.go": o.Test}
+		return map[string][]byte{definitionFile: o.Source, "definition_gen_test.go": o.Test}
 	}
-	return map[string][]byte{"definition_gen.go": o.Source, o.serverFile(): o.Server, "definition_gen_test.go": o.Test}
+	return map[string][]byte{definitionFile: o.Source, o.serverFile(): o.Server, "definition_gen_test.go": o.Test}
 }
 
 // kind is the encoded shape of a value.
@@ -210,31 +213,39 @@ type generator struct {
 	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
 	// snapshot).
 	base *cluster
+	// style is set for a cluster of a host's snapshot.
+	style *style
 }
 
-// custom reports whether the cluster is one of parity/custom.json: a
-// definition a host registers, with no server and no typed state.
-func (g *generator) custom() bool { return g.c.Source != nil }
+// custom reports whether the cluster is one of a host's snapshot: a
+// definition the host registers, with no server and no typed state.
+func (g *generator) custom() bool { return g.style != nil }
 
-// generate produces the package of cluster name.
-func generate(snap *snapshot, name string) (out *output, err error) {
+// generate produces the package of cluster name of the matter.js snapshot.
+func generate(snap *snapshot, name string) (*output, error) {
+	c := snap.cluster(name)
+	if c == nil {
+		return nil, fmt.Errorf("no cluster %s in the snapshot", name)
+	}
+	return generateAs(snap, c, nil)
+}
+
+// generateAs produces the package of c, one of snap's clusters; st is set for
+// one of a host's.
+func generateAs(snap *snapshot, c *cluster, st *style) (out *output, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			ce, ok := r.(renderError)
 			if !ok {
 				panic(r)
 			}
-			out, err = nil, fmt.Errorf("%s: %w", name, ce.err)
+			out, err = nil, fmt.Errorf("%s: %w", c.Name, ce.err)
 		}
 	}()
-	c := snap.cluster(name)
-	if c == nil {
-		return nil, fmt.Errorf("no cluster %s in the snapshot", name)
-	}
 	g := &generator{
 		snap: snap, c: c, pkg: packageName(c.Name),
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
-		attrRelaxed: map[uint32]string{}, definitionOnly: slices.Contains(definitionOnly, c.Name),
+		attrRelaxed: map[uint32]string{}, definitionOnly: st == nil && slices.Contains(definitionOnly, c.Name), style: st,
 	}
 	if g.custom() {
 		g.pkg = customPackageName(c)
@@ -2504,8 +2515,8 @@ func (g *generator) test() ([]byte, error) {
 func (g *generator) snapshotTest(w *writer, served bool) {
 	check, from := "CheckDefinition", "the matter.js snapshot"
 	if g.custom() {
-		check, from = "CheckCustomDefinition", "the entry of parity/custom.json"
-		w.WriteString(customHeader)
+		check, from = "CheckCustomDefinition", "the entry of "+g.style.snapshot
+		w.WriteString(g.style.head())
 	} else {
 		w.WriteString(header)
 	}
@@ -2537,14 +2548,18 @@ func (g *generator) snapshotTest(w *writer, served bool) {
 		w.p("// %s it was generated from.", from)
 		w.p("func TestExtensionMatchesSnapshot(t *testing.T) {")
 		w.p("\tt.Parallel()")
-		w.p("\tspectest.CheckCustomExtension(t, Extension)")
+		w.p("\tspectest.CheckCustomExtension(t, %q, Extension)", g.style.fromPackage)
 		w.p("}")
 	} else {
 		w.p("// TestDefinitionMatchesSnapshot holds the generated definition against")
 		w.p("// %s it was generated from.", from)
 		w.p("func TestDefinitionMatchesSnapshot(t *testing.T) {")
 		w.p("\tt.Parallel()")
-		w.p("\tspectest.%s(t, Definition)", check)
+		if g.custom() {
+			w.p("\tspectest.%s(t, %q, Definition)", check, g.style.fromPackage)
+		} else {
+			w.p("\tspectest.%s(t, Definition)", check)
+		}
 		w.p("}")
 	}
 }

@@ -296,6 +296,21 @@ the host's own gold standard.
 consumer, mirrors `aiohomematic` there; the two reference layers do not
 overlap, and CCU wire knowledge never enters this module.
 
+**Knowledge about a single vendor's products belongs in the host.** This
+module gives the generic mechanism (a rule type, a registration, a setting);
+the host writes the concrete rule or definition for the product: a vendor's
+cluster definition, a polling rule for a device that does not report, a value
+one product needs. No package here names a vendor's cluster or product or
+compares with its vendor id. An issue that asks for one is split: the
+mechanism here, proven by an example in an external test package, and the rule
+in the host. What several hosts share about *controllers* stays here, as data
+that warns or names and never changes the protocol: `eligibility`, the
+`surface` profiles, the ecosystem names in `diagreport`, and
+`client.TrustedEcosystemVendors`, which mirrors matter.js and which a host can
+replace. Behaviour observed with one controller is implemented for every peer,
+with the observation as its reason, not behind a vendor id
+(ADR 0026, principle 13).
+
 The consumers are four repositories checked out beside this one:
 `../openccu-loom`, `../go-ha2fabric`, `../go-fabric-ui`,
 `../go-fabric-server`. Any check of who uses an identifier (a deprecation,

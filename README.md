@@ -182,7 +182,10 @@ other two exist to serve it. `examples/reference-bridge`,
 `examples/reference-controller` and everything under `script/` are programs
 and the packages that serve them (`examples/reference-controller/cli`, the
 guards and generators' own packages under `script/`) — runnable, not a
-library. Copy from them; do not build against them.
+library. Copy from them; do not build against them. One program among them is
+for hosts, `script/clustergen` with `-custom`: its arguments and the snapshot it
+reads ([custom clusters](docs/reference/custom-clusters.md)) change only with an
+entry in the CHANGELOG, its Go packages stay internal.
 
 One value-level caveat on `parity/` and `schema/`: their Go surface is
 covered by everything below, but the data behind it is a matter.js HEAD

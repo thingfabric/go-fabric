@@ -513,7 +513,7 @@ const (
 	PriorityInfo
 	PriorityCritical
 	// PriorityUnstated is the priority of an event whose source states none,
-	// as a vendor cluster's may (cluster/custom). It is no priority of the
+	// as a vendor cluster's may. It is no priority of the
 	// wire: a definition with it is refused for a server that has the event
 	// (specserver.ErrUnstated).
 	PriorityUnstated
@@ -561,7 +561,7 @@ type Cluster struct {
 	ID   datatype.ClusterID
 	Name string
 	// Revision is the cluster's revision, 0 when the definition's source
-	// states none, as a vendor cluster's may (cluster/custom).
+	// states none, as a vendor cluster's may.
 	Revision uint16
 	// Base names the cluster this one derives from ("ModeBase"), empty
 	// for a cluster that derives from none.

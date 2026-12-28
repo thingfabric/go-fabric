@@ -57,6 +57,7 @@ script/citecheck/drift.json	header	generated	a list its guard writes from the tr
 script/citecheck/registers.json	header	generated	a list its guard writes from the tree
 script/citecheck/summary.md	header	generated	a list its guard writes from the tree
 script/citecheck/testdata/sample.go.txt	header	own	a test fixture whose line numbers a test states; its comments are measured
+script/clustergen/testdata/host/header.txt	header,overlap	own	the header a made-up host gives its generated files, input of a test
 script/extract-levels-from-matter-js.ts	header	own	a script without a header line; its comments are measured
 script/headercheck/carried.tsv	header,overlap	own	a list of paths
 script/headercheck/kept.tsv	header,overlap	own	a list of paths
