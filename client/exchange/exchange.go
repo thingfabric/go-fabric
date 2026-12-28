@@ -981,37 +981,6 @@ func (x *Exchange) retransmit(p *pending, expectedProcessingTime time.Duration, 
 	return true
 }
 
-// retransmitNow is [Session.RetransmitPending] for x. During the final wait the
-// counter is put back by one, so the transmission is within the budget and the
-// final wait follows it again.
-func (x *Exchange) retransmitNow() {
-	x.mu.Lock()
-	p := x.sentToAck
-	if p == nil || !x.retransArmed || x.addressOverride.IsValid() || x.closed || (x.initiator && x.closing) {
-		x.mu.Unlock()
-		return
-	}
-	if x.budgetSpentLocked(x.retransCount + 1) {
-		if x.retransCount == 0 || x.budgetSpentLocked(x.retransCount) {
-			x.mu.Unlock()
-			return
-		}
-		x.retransCount--
-	}
-	x.stopRetransTimerLocked()
-	ept, gen := x.expectedProcessingTimeLocked(), x.retransGen
-	x.mu.Unlock()
-	x.retransmit(p, ept, gen)
-}
-
-// unanswered is [Session.Unanswered] for x.
-func (x *Exchange) unanswered() bool {
-	x.mu.Lock()
-	defer x.mu.Unlock()
-	p := x.sentToAck
-	return p != nil && x.retransmitsLocked(p) && x.retransCount >= unansweredRetransmissions && !x.addressOverride.IsValid()
-}
-
 // kickLocked decides whether dup, received again after x answered it, shows
 // a peer that is awake and never got the answer, so the pending message is
 // retransmitted now instead of on its schedule; it returns the message

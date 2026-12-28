@@ -812,7 +812,7 @@ client/exchange/checkin_test.go	a5905881cd35	0
 client/exchange/doc.go	0af03cc20371	0
 client/exchange/errors.go	5b2ef6ba60dc	0
 client/exchange/establishing_test.go	c0c45630bea7	0
-client/exchange/exchange.go	5bf1c8e9b67a	0
+client/exchange/exchange.go	e2a9fa4e4575	0
 client/exchange/exchange_table_test.go	ec5d30e26a7c	0
 client/exchange/exchange_test.go	a80feb826a8f	0
 client/exchange/exchangemanager_parity_matterjs_test.go	82013f502911	0
@@ -848,13 +848,14 @@ client/exchange/seal_refusal_test.go	63f2501ea865	0
 client/exchange/seam.go	844653c51973	0
 client/exchange/securechannel_test.go	95ee00bd4391	0
 client/exchange/securechannelmessenger_parity_matterjs_test.go	006d1cf29bf1	0
-client/exchange/session.go	3e6572f23215	0
+client/exchange/session.go	0a5c0c529f57	0
 client/exchange/session_establishing_parity_matterjs_test.go	44a29c4f7098	0
 client/exchange/session_table_test.go	f283db8b44cc	0
 client/exchange/sessionmanager_parity_matterjs_test.go	839947db0fbe	0
 client/exchange/sessions_registered_since_parity_matterjs_test.go	00f2dfc633a2	0
 client/exchange/tcp_session_binding_parity_matterjs_test.go	3b34ece659b0	0
 client/exchange/tracing_test.go	c1c7488c9f3f	0
+client/exchange/unanswered.go	355cc626360a	0
 client/exchange/unsecured_bounds_test.go	ab9b7900d083	0
 client/handshake/case.go	8826d1ca2579	0
 client/handshake/case_early_test.go	d7c272534566	0
@@ -5339,7 +5340,7 @@ node/nonvolatile_keptelsewhere_test.go	7f99dadf20e9	0
 node/nonvolatile_shorten_internal_test.go	8cb33aef7307	0
 node/nonvolatile_test.go	7552a5eeb1d7	0
 node/nonvolatile_unwritable_test.go	95c83e0a4e0e	0
-node/observability_test.go	3575c87f3c1e	0
+node/observability_test.go	2a4e112908f6	0
 node/observers.go	fa98901ff6e2	0
 node/observers_test.go	1007a5d267ab	0
 node/operational_credentials_server_parity_matterjs_test.go	610494c26e32	0
@@ -5787,7 +5788,7 @@ script/headercheck/overlap.go	9586efa124ff	0
 script/headercheck/pairs.go	0410775fea01	0
 script/headercheck/plants.go	1aef69a6955e	0
 script/headercheck/plants_test.go	a9b0525e086c	0
-script/headercheck/reads.tsv	6931171cee7d	0
+script/headercheck/reads.tsv	b055e31ef165	0
 script/headercheck/sample.go	3d20184fb0de	0
 script/headercheck/sample_test.go	3a5eef1b118f	0
 script/headercheck/snapshot.go	035567aed3c3	0

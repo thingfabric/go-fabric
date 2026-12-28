@@ -364,12 +364,14 @@ func TestDiagnosticEventsOnTheFacade(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
+	// Read once the node stopped: until then an event may come between the
+	// trace and what the observers have.
+	if err := pair.Device.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
 	events := n.DiagnosticEvents()
 	if len(events) != 2 {
 		t.Fatalf("%d events in a trace of capacity 2", len(events))
-	}
-	if err := pair.Device.Stop(ctx); err != nil {
-		t.Fatal(err)
 	}
 	mu.Lock()
 	defer mu.Unlock()
