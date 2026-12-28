@@ -171,9 +171,11 @@ const maxLateAddresses = 16
 // attempts waits for one until the budget ends. connectedhomeip's
 // SetUpCodePairer appends each further resolution's addresses to its
 // candidates unless an equal one is still queued, and waits while its
-// discovery runs (src/controller/SetUpCodePairer.cpp:760-796, :821-825 at
-// 2167b725); that each address is tried once in a run is this module's rule.
-// matter.js builds the queue once (CommissioningConnection.ts:87 at 2fc8945be). See
+// discovery runs (`NotifyCommissionableDeviceDiscovered`,
+// src/controller/SetUpCodePairer.cpp:760-779 at 2167b725, and
+// `TryNextRendezvousParameters`, SetUpCodePairer.cpp:813-828 at 2167b725); that each address is tried once in a run is this module's rule.
+// matter.js builds the queue once (`options.devices.flatMap`,
+// CommissioningConnection.ts:87 at 2fc8945be). See
 // notes/parity/by_design.md BD-Matter-Commissioner-LateAddresses.
 func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, error) {
 	delay := DelayBeforeNextAddress

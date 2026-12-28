@@ -773,7 +773,7 @@ client/discovery/operational.go	501abb413fca	0
 client/discovery/operational_test.go	a5ea8ec249e1	0
 client/discovery/parity_matterjs_test.go	702e7956f930	0
 client/discovery/resolve_operational_test.go	5eaf36b53744	0
-client/discovery/scanner.go	d2d8f678dd2b	0
+client/discovery/scanner.go	9a5ae505a9be	0
 client/discovery/scanner_bound_test.go	0afb5114a2f6	0
 client/discovery/scanner_delivery_bound_test.go	c6ccd808950d	0
 client/discovery/scanner_late_address_test.go	b24ee34f4a8f	0
@@ -783,7 +783,7 @@ client/discovery/scanner_ptr_bound_test.go	4f8b1f1342d3	0
 client/discovery/scanner_test.go	e320d2d8c064	0
 client/discovery/scanner_txt_update_test.go	03b379977bf9	0
 client/discovery/seam_test.go	5ab34e74422b	0
-client/discovery/service.go	459b00bcc69c	0
+client/discovery/service.go	8e514f78003f	0
 client/discovery/service_targets_bound_test.go	2f0418620172	0
 client/discovery/service_test.go	0409757d03ba	0
 client/discovery/session.go	8ee554a4bb33	0
@@ -3349,7 +3349,7 @@ controller/commissioner/closed_session_rearm_parity_matterjs_test.go	83afae48bec
 controller/commissioner/commissioner.go	98b2209fd3b8	0
 controller/commissioner/commissioning_cancel_parity_matterjs_test.go	56a05e8021ad	0
 controller/commissioner/commissioning_failsafe_expiry_parity_matterjs_test.go	80e8b2ece8e0	0
-controller/commissioner/connection.go	90cb774aec02	0
+controller/commissioner/connection.go	1498d18a06ab	0
 controller/commissioner/connection_late_test.go	c5e030fefb86	0
 controller/commissioner/connection_parity_matterjs_test.go	c713066c1b59	0
 controller/commissioner/connection_test.go	ef91549e0d1c	0
@@ -5495,7 +5495,7 @@ node/window_generation_test.go	fc363a5640da	0
 node/window_on_demand_test.go	b2e1b8448d49	0
 node/window_salt_internal_test.go	7316aaea00fd	0
 node/wiring_internal_test.go	c2e3c72ecfff	0
-notes/parity/by_design.md	74a4b5b580c2	0
+notes/parity/by_design.md	e3aeb3ca252e	0
 notes/parity/controller_profiles.md	d3e730b6952b	0
 notes/parity/matter/README.md	81a9e082d2d0	0
 notes/parity/matter/dnssd-query-packets.ts	85a62a76c5d9	0

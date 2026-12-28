@@ -311,7 +311,7 @@ func (s *Service) Close() {
 // set changes while changes are being delivered, the set is read again.
 // Ahead of it, an address counts as known once it was delivered, not once
 // it was read: what an interrupted round had not delivered is in the next
-// one, where matter.js loses it (:159-162, :189-191). See
+// one, where matter.js loses it (`knownAddresses`, IpService.ts:159-162 at 2fc8945be). See
 // notes/parity/by_design.md BD-Matter-Discovery-InterruptedRound.
 func (s *Service) AddressChanges(ctx context.Context) <-chan AddressChange {
 	out := make(chan AddressChange)

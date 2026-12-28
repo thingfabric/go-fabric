@@ -947,8 +947,8 @@ func sameTXT(a, b *Device) bool {
 // once for a device the scanner does not have.
 //
 // Ahead of matter.js, which hands a device out once, with the addresses it
-// has then (CommissionableMdnsScanner.ts:442-451, the waiter's seen
-// :187-193, at 2fc8945be); see
+// has then (`#deliverDeviceIfResolved`, CommissionableMdnsScanner.ts:442-451
+// at 2fc8945be); see
 // notes/parity/by_design.md BD-Matter-Commissioner-LateAddresses.
 func (s *Scanner) AddressChanges(ctx context.Context, instanceID string) <-chan AddressChange {
 	var service *Service
