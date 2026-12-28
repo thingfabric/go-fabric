@@ -206,7 +206,7 @@ func dstOffsetRequest(windows []Window) tsdef.SetDstOffsetRequest {
 	if len(windows) == 0 {
 		// An empty list leaves a node without a local time: a zone without
 		// DST is one entry of offset 0 that does not end
-		// (timeSyncCommands.ts:98-102 at 9df552b).
+		// (matterjs-server packages/ws-controller/src/controller/timeSyncCommands.ts:98-102 at 9df552b).
 		windows = []Window{{}}
 	}
 	var req tsdef.SetDstOffsetRequest

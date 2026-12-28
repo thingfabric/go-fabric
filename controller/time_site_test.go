@@ -17,6 +17,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/controller"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
@@ -30,11 +31,9 @@ var zoneDevice = fabrictest.Topology{Configure: func(cfg *node.Config) {
 
 // nodeTime is what a node says of its time, read from it.
 func nodeTime(ctx context.Context, n *client.Node) (*tsdef.State, error) {
-	paths := make([]client.AttributePath, 0, 5)
-	for _, a := range tsdef.Definition.Attributes {
-		if a.ID == tsdef.AttrTimeZone || a.ID == tsdef.AttrDstOffset || a.ID == tsdef.AttrGranularity || a.ID == tsdef.AttrUtcTime {
-			paths = append(paths, client.AttributeAt(0, tsdef.ClusterID, a.ID))
-		}
+	paths := make([]client.AttributePath, 0, 4)
+	for _, id := range []datatype.AttributeID{tsdef.AttrUtcTime, tsdef.AttrGranularity, tsdef.AttrTimeZone, tsdef.AttrDstOffset} {
+		paths = append(paths, client.AttributeAt(0, tsdef.ClusterID, id))
 	}
 	if _, err := n.Read(ctx, client.ReadRequest{Attributes: paths, IncludeKnownVersions: true}); err != nil {
 		return nil, err

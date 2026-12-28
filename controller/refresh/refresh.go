@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 // Package refresh reads attributes again that a subscription does not keep
-// current. Some a node never reports by design: a change of an attribute with
-// the changes-omitted quality is not sent to a subscriber. Some a product
-// leaves out though it should not.
+// current. Some a node never reports by design: the model gives them the
+// changes-omitted quality, and a subscriber is not told of their changes. Some
+// a product leaves out though it should not.
 //
 // A [Rule] names the attributes of a node and how often they are read;
 // [New] runs rules over a controller. Nothing is read without one. What a
@@ -60,8 +60,8 @@ import (
 )
 
 // The shortest times of a rule, matterjs-server's at 9df552b
-// (CustomClusterPoller.ts:41-63): every read costs a mesh its airtime and a
-// battery its charge.
+// (packages/ws-controller/src/controller/CustomClusterPoller.ts:41-63): every
+// read costs a mesh its airtime and a battery its charge.
 const (
 	// MinInterval is the shortest [Rule].Interval.
 	MinInterval = 60 * time.Second
@@ -71,7 +71,7 @@ const (
 
 // pathsPerRead is how many attributes one read asks for: the number of paths
 // every node takes in one, matterjs-server's bound at 9df552b
-// (ControllerCommandHandler.ts:1416-1432).
+// (packages/ws-controller/src/controller/ControllerCommandHandler.ts:1416-1432).
 const pathsPerRead = 9
 
 // Rule says what is read again, and how often.

@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: Apache-2.0
-// Copyright (C) 2026 The go-fabric Authors.
+// Copyright (C) 2026 The go-fabric Authors. Portions derived from matterjs-server, Copyright 2025-2026 Open Home Foundation, Apache-2.0.
 
 package controller
 
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
@@ -16,9 +19,51 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/commissioner"
+	"thingfabric.dev/go-fabric/controller/internal/timekeeper"
 	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/datatype"
 )
+
+// TestTimeServiceNodesParityMatterjsServer are the two cases of
+// matterjs-server's packages/ws-controller/test/TimeSyncManagerTest.ts at
+// 9df552b, by name, that look at a node's cluster.
+func TestTimeServiceNodesParityMatterjsServer(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		name    string
+		reports []bool // whether the node has the cluster, connection by connection
+		want    int
+	}{
+		{"does not sync for a node without the TimeSynchronization cluster", []bool{false}, 0},
+		{"unregisters the peer when re-registered without TimeSynchronization cluster", []bool{true, false}, 0},
+		{"the control: a node with it", []bool{true}, 1},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			t.Parallel()
+			synctest.Test(t, func(t *testing.T) {
+				var pushes atomic.Int32
+				tm := &Time{keeper: timekeeper.New(timekeeper.Config{
+					Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler),
+					Sync: func(context.Context, string) (timesync.Result, error) {
+						pushes.Add(1)
+						return timesync.Result{}, nil
+					},
+					Connected: func(string) bool { return true }, Deferred: func(string) bool { return false },
+					Nodes: func() int { return 1 }, NextChange: func() (time.Duration, bool) { return 0, false },
+				})}
+				defer tm.close()
+				for _, has := range c.reports {
+					tm.follow("n", has)
+				}
+				time.Sleep(time.Hour)
+				synctest.Wait()
+				if got := int(pushes.Load()); got != c.want {
+					t.Errorf("%d pushes, want %d", got, c.want)
+				}
+			})
+		})
+	}
+}
 
 // sleeper is a node that wakes after a while, or does not.
 type sleeper struct {

@@ -20,8 +20,9 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 )
 
-// Spacing is the pause between two nodes of one cycle (NodeProcessor.ts:17
-// at 9df552b, INTER_NODE_DELAY).
+// Spacing is the pause between two nodes of one cycle (matterjs-server
+// packages/ws-controller/src/controller/NodeProcessor.ts:17 at 9df552b,
+// INTER_NODE_DELAY).
 const Spacing = 2 * time.Second
 
 // Config configures a [Cycle] over nodes named by their ids. Clock, Logger,
@@ -118,8 +119,9 @@ func (c *Cycle) Has(id string) bool {
 
 // Close ends the cycle and waits until no Process runs. Their context ends
 // first, a deferred node's too: the reference leaves those running
-// (NodeProcessor.ts:142-151 at 9df552b) because its waits cannot be ended.
-// It must not be called from a callback.
+// (matterjs-server
+// packages/ws-controller/src/controller/NodeProcessor.ts:142-151 at 9df552b)
+// because its waits cannot be ended. It must not be called from a callback.
 func (c *Cycle) Close() {
 	c.mu.Lock()
 	c.closed = true
@@ -234,7 +236,7 @@ func (c *Cycle) takesPart(id string) bool { return c.Has(id) && c.cfg.Eligible(i
 // startDeferred processes the held nodes at once and beside each other. While
 // an earlier batch runs it starts none: its nodes sleep, and a second
 // interaction each would wait behind the first. Mirrors matterjs-server
-// packages/ws-controller/src/controller/NodeProcessor.ts:241-274 at 9df552b
+// packages/ws-controller/src/controller/NodeProcessor.ts:240-268 at 9df552b
 // (#startLongIdleTimeBatch).
 func (c *Cycle) startDeferred(held []string) {
 	held = slices.DeleteFunc(held, func(id string) bool { return !c.takesPart(id) })

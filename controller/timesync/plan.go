@@ -11,19 +11,20 @@ import (
 	"time"
 )
 
-// The range a plan looks at around its instant, matterjs-server's at
-// 9df552b (hostTimeZone.ts:19-25): back far enough to find the start of a
-// DST period that is running, ahead past the next one, and a probe behind
-// the last change that outlasts any yearly cycle, so that an offset without
-// a change within it is a permanent one.
+// The range a plan looks at around its instant, matterjs-server's at 9df552b
+// (packages/ws-controller/src/util/hostTimeZone.ts:19-25): back far enough to
+// find the start of a DST period that is running, ahead past the next one, and
+// a probe behind the last change that outlasts any yearly cycle, so that an
+// offset without a change within it is a permanent one.
 const (
 	scanBack    = 400 * 24 * time.Hour
 	scanForward = 550 * 24 * time.Hour
 	probe       = 400 * 24 * time.Hour
 )
 
-// defaultListSize is the length of a node's TimeZone and DSTOffset lists
-// when it reports none (timeSyncCommands.ts:21-26 at 9df552b).
+// defaultListSize is the length of a node's TimeZone and DSTOffset lists when
+// it reports none (matterjs-server
+// packages/ws-controller/src/controller/timeSyncCommands.ts:21-26 at 9df552b).
 const defaultListSize = 2
 
 // Limits are the lengths of a node's lists: its TimeZoneListMaxSize and
@@ -39,8 +40,8 @@ type Regime struct {
 	From time.Time
 }
 
-// Window is a time during which a DST offset applies on top of the regime
-// in effect.
+// Window is a time during which a DST offset is added to that of the
+// regime in effect.
 type Window struct {
 	Offset time.Duration
 	// From is when it begins; zero when it began before the range the plan
@@ -109,8 +110,8 @@ func PlanOf(loc *time.Location, from time.Time, l Limits) Plan {
 			}
 		}
 	}
-	// A node whose last window ended has no valid local time until the next
-	// push: a free slot says that the regime's offset holds alone from there.
+	// A node whose last window ended cannot tell its local time before the
+	// next push: a free slot says that the regime's offset holds alone from there.
 	if n := len(p.Windows); n > 0 && n < windows && !p.Windows[n-1].Until.IsZero() {
 		p.Windows = append(p.Windows, Window{From: p.Windows[n-1].Until})
 	}
@@ -145,8 +146,9 @@ func limit(n int) int {
 	return max(n, 1)
 }
 
-// segments are the times of one offset around from, chronological and
-// without a gap (offsetSegments, hostTimeZone.ts:106-138 at 9df552b). from is
+// segments are the times of one offset around from, chronological and without a
+// gap (offsetSegments, matterjs-server
+// packages/ws-controller/src/util/hostTimeZone.ts:106-138 at 9df552b). from is
 // in the zone.
 func segments(from time.Time) []segment {
 	at, last := from.Add(-scanBack), from.Add(scanForward)
@@ -194,11 +196,12 @@ func base(run []segment) time.Duration {
 	return slices.MinFunc(run, func(a, b segment) int { return cmp.Compare(a.offset, b.offset) }).offset
 }
 
-// permanentChange is the index of the segment from which a new base holds
-// for good, 0 when there is none. Three conditions tell such a change from a
-// season (permanentChangeIndex, hostTimeZone.ts:192-205 at 9df552b): the last
-// segment has no end in view; the base before differs from the base after;
-// and the base before does not come back.
+// permanentChange is the index of the segment from which a new base holds for
+// good, 0 when there is none. Three conditions tell such a change from a season
+// (permanentChangeIndex, matterjs-server
+// packages/ws-controller/src/util/hostTimeZone.ts:192-205 at 9df552b): the last
+// segment has no end in view; the base before differs from the base after; and
+// the base before does not come back.
 func permanentChange(covered []segment) int {
 	if !covered[len(covered)-1].end.IsZero() {
 		return 0
@@ -212,8 +215,9 @@ func permanentChange(covered []segment) int {
 	return 0
 }
 
-// windowsOf is how many windows the runs need: one for each segment above
-// its run's base (windowsNeeded, hostTimeZone.ts:208-213 at 9df552b).
+// windowsOf is how many windows the runs need: one for each segment above its
+// run's base (windowsNeeded, matterjs-server
+// packages/ws-controller/src/util/hostTimeZone.ts:208-213 at 9df552b).
 func windowsOf(runs [][]segment) (n int) {
 	for _, run := range runs {
 		b := base(run)

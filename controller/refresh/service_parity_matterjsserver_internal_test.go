@@ -19,6 +19,7 @@ import (
 
 // fakeNode is a node that records what is read of it.
 type fakeNode struct {
+	t    *testing.T
 	name string
 
 	mu       sync.Mutex
@@ -64,14 +65,14 @@ func (n *fakeNode) read(ctx context.Context, paths []client.AttributePath) error
 func (n *fakeNode) set(f func()) { n.mu.Lock(); defer n.mu.Unlock(); f() }
 
 // after lets d pass and checks how many reads there were until then.
-func (n *fakeNode) after(t *testing.T, d time.Duration, want int) {
-	t.Helper()
+func (n *fakeNode) after(d time.Duration, want int) {
+	n.t.Helper()
 	time.Sleep(d)
 	synctest.Wait()
 	n.mu.Lock()
 	defer n.mu.Unlock()
 	if len(n.reads) != want {
-		t.Errorf("after %v: %d reads of %s, want %d", d, len(n.reads), n.name, want)
+		n.t.Errorf("after %v: %d reads of %s, want %d", d, len(n.reads), n.name, want)
 	}
 }
 
@@ -97,86 +98,86 @@ func newFakeService(rules []Rule, nodes ...*fakeNode) *Service {
 // one service here, so a case they share is one.
 func TestServiceParityMatterjsServer(t *testing.T) {
 	t.Parallel()
-	run := func(name string, rule Rule, f func(t *testing.T, s *Service, a, b *fakeNode)) {
+	run := func(name string, rule Rule, f func(s *Service, a, b *fakeNode)) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				a, b := &fakeNode{name: "a", selected: 1}, &fakeNode{name: "b", selected: 1}
+				a, b := &fakeNode{t: t, name: "a", selected: 1}, &fakeNode{t: t, name: "b", selected: 1}
 				s := newFakeService([]Rule{rule}, a, b)
 				defer s.Close()
-				f(t, s, a, b)
+				f(s, a, b)
 			})
 		})
 	}
-	run("polls a registered node once the initial delay elapses", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("polls a registered node once the initial delay elapses", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.after(t, 0, 0)
-		a.after(t, pastFirst, 1)
+		a.after(0, 0)
+		a.after(pastFirst, 1)
 	})
-	run("skips a node that is not connected", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("skips a node that is not connected", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
 		a.set(func() { a.offline = true })
-		a.after(t, pastFirst, 0)
+		a.after(pastFirst, 0)
 		a.set(func() { a.offline = false })
-		a.after(t, MinInterval, 1)
+		a.after(MinInterval, 1)
 	})
-	run("ignores a node the rule selects nothing of", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("ignores a node the rule selects nothing of", minute, func(s *Service, a, _ *fakeNode) {
 		a.set(func() { a.selected = 0 })
 		s.update(a)
-		a.after(t, pastFirst+MinInterval, 0)
+		a.after(pastFirst+MinInterval, 0)
 	})
 	// "does not return from stop() while a read is still in flight": here
 	// Close ends the read, and none runs once it returned.
-	run("ends a read in flight on Close", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("ends a read in flight on Close", minute, func(s *Service, a, _ *fakeNode) {
 		a.set(func() { a.slow = true })
 		s.update(a)
-		a.after(t, pastFirst, 1)
+		a.after(pastFirst, 1)
 		if a.reading != 1 {
-			t.Fatal("no read in flight")
+			a.t.Fatal("no read in flight")
 		}
 		s.Close()
 		if a.reading != 0 {
-			t.Error("a read outlived Close")
+			a.t.Error("a read outlived Close")
 		}
 	})
-	run("keeps polling the remaining nodes after a read fails", minute, func(t *testing.T, s *Service, a, b *fakeNode) {
+	run("keeps polling the remaining nodes after a read fails", minute, func(s *Service, a, b *fakeNode) {
 		a.set(func() { a.err = errors.New("no") })
 		s.update(a)
 		s.update(b)
-		a.after(t, pastFirst, 1)
-		b.after(t, 3*time.Second, 1)
-		a.after(t, MinInterval, 2)
+		a.after(pastFirst, 1)
+		b.after(3*time.Second, 1)
+		a.after(MinInterval, 2)
 	})
-	run("polls at the default one minute interval when none is configured", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("polls at the default one minute interval when none is configured", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.after(t, pastFirst, 1)
-		a.after(t, time.Minute, 2)
+		a.after(pastFirst, 1)
+		a.after(time.Minute, 2)
 	})
-	run("polls at a configured interval instead of the default", Rule{Interval: 5 * time.Minute, First: 2 * time.Minute, Select: minute.Select}, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("polls at a configured interval instead of the default", Rule{Interval: 5 * time.Minute, First: 2 * time.Minute, Select: minute.Select}, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.after(t, 119*time.Second, 0)
-		a.after(t, 2*time.Second, 1)
-		a.after(t, time.Minute, 1)
-		a.after(t, 4*time.Minute, 2)
+		a.after(119*time.Second, 0)
+		a.after(2*time.Second, 1)
+		a.after(time.Minute, 1)
+		a.after(4*time.Minute, 2)
 	})
-	run("holds a configured interval below the minimum at the minimum", Rule{Interval: time.Millisecond, First: time.Millisecond, Select: minute.Select}, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("holds a configured interval below the minimum at the minimum", Rule{Interval: time.Millisecond, First: time.Millisecond, Select: minute.Select}, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.after(t, time.Second, 0)
-		a.after(t, pastFirst, 1)
-		a.after(t, time.Second, 1)
-		a.after(t, time.Minute, 2)
+		a.after(time.Second, 0)
+		a.after(pastFirst, 1)
+		a.after(time.Second, 1)
+		a.after(time.Minute, 2)
 	})
-	run("stops polling a node that unregisters", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("stops polling a node that unregisters", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
-		a.after(t, pastFirst, 1)
+		a.after(pastFirst, 1)
 		s.remove("a")
-		a.after(t, 3*time.Minute, 1)
+		a.after(3*time.Minute, 1)
 	})
-	run("drops a node that re-registers as a non-Thread node", minute, func(t *testing.T, s *Service, a, _ *fakeNode) {
+	run("drops a node that re-registers as a non-Thread node", minute, func(s *Service, a, _ *fakeNode) {
 		s.update(a)
 		a.set(func() { a.selected = 0 })
 		s.update(a)
-		a.after(t, pastFirst, 0)
+		a.after(pastFirst, 0)
 	})
 }
 
@@ -185,12 +186,12 @@ func TestServiceParityMatterjsServer(t *testing.T) {
 func TestServiceReads(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		n := &fakeNode{name: "a", selected: 1}
+		n := &fakeNode{t: t, name: "a", selected: 1}
 		s := newFakeService([]Rule{minute}, n)
 		defer s.Close()
 		s.update(n)
 		n.set(func() { n.selected = 20 })
-		n.after(t, pastFirst, 3)
+		n.after(pastFirst, 3)
 		for i, want := range []int{9, 9, 2} {
 			if len(n.reads[i]) != want {
 				t.Errorf("read %d asks for %d attributes, want %d", i, len(n.reads[i]), want)
@@ -203,10 +204,10 @@ func TestServiceReads(t *testing.T) {
 func TestServiceWithoutRules(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		n := &fakeNode{name: "a", selected: 1}
+		n := &fakeNode{t: t, name: "a", selected: 1}
 		s := newFakeService([]Rule{{Name: "empty"}}, n)
 		s.update(n)
-		n.after(t, time.Hour, 0)
+		n.after(time.Hour, 0)
 		s.Close()
 		s.Close()
 	})

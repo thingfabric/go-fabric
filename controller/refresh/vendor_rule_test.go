@@ -50,9 +50,9 @@ func plugRule() refresh.Rule {
 			if ep.Cluster(electricalpowermeasurement.ClusterID) != nil {
 				return nil
 			}
-			for _, a := range plugDefinition.Attributes {
-				if _, ok := ep.Cluster(plugCluster).Value(a.ID); ok {
-					paths = append(paths, client.AttributeAt(ep.Number(), plugCluster, a.ID))
+			for _, id := range []datatype.AttributeID{plugVoltage, plugWatt} {
+				if _, ok := ep.Cluster(plugCluster).Value(id); ok {
+					paths = append(paths, client.AttributeAt(ep.Number(), plugCluster, id))
 				}
 			}
 		}

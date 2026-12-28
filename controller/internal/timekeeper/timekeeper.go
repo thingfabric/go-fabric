@@ -21,7 +21,7 @@ import (
 )
 
 // The times of the service, matterjs-server's at 9df552b
-// (TimeSyncManager.ts:41-68).
+// (packages/ws-controller/src/controller/TimeSyncManager.ts:41-68).
 const (
 	resyncInterval = 24 * time.Hour
 	// The first cycle waits until the controller has connected its nodes.
@@ -110,14 +110,15 @@ func New(cfg Config) *Keeper {
 	return k
 }
 
-// startupDelay is the time to the first cycle (TimeSyncManager.ts:91-93 at
-// 9df552b).
+// startupDelay is the time to the first cycle (matterjs-server
+// packages/ws-controller/src/controller/TimeSyncManager.ts:91-93 at 9df552b).
 func startupDelay(nodes int) time.Duration {
 	return startupBase + time.Duration(nodes)*startupPerNode
 }
 
 // resyncDelay is the time to the next cycle: a day, or shorter to run just
-// after an offset change (TimeSyncManager.ts:100-106 at 9df552b).
+// after an offset change (matterjs-server
+// packages/ws-controller/src/controller/TimeSyncManager.ts:100-106 at 9df552b).
 func resyncDelay(untilChange time.Duration, ok bool) time.Duration {
 	if d := untilChange + changeMargin; ok && d >= changeMargin && d < resyncInterval {
 		return d

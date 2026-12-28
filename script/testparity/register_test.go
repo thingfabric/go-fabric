@@ -64,9 +64,9 @@ const testparityLeftRatchet = 875
 // the matter.js register's are (the comments above give the rules).
 const (
 	serverPlannedRatchet = 0
-	serverPortedRatchet  = 26
+	serverPortedRatchet  = 33
 	serverMissingRatchet = 1
-	serverLeftRatchet    = 140
+	serverLeftRatchet    = 150
 )
 
 // moduleRoot is where the committed artefacts live, seen from this package.

@@ -15,14 +15,15 @@ import (
 )
 
 // settle is the time until the first round of a rule that is in no hurry: a
-// controller has connected its nodes by then (ThreadDetailsPoller.ts:32-34 of
+// controller has connected its nodes by then (matterjs-server
+// packages/ws-controller/src/controller/ThreadDetailsPoller.ts:32-34 of
 // matterjs-server at 9df552b).
 const settle = 6 * time.Minute
 
 // ThreadTables reads the neighbour table, the route table and the network
 // interfaces of every Thread node once a day, for a graph of the mesh
 // (controller/topology) that does not age. A node on another network is left
-// out, as is an attribute the node does not have.
+// out, and so is a table it does not serve.
 //
 // Mirrors matterjs-server packages/ws-controller/src/controller/ThreadDetailsPoller.ts:36-42
 // at 9df552b (threadDetailPaths).

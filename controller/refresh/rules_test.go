@@ -162,6 +162,88 @@ func (p *silentPlug) MatterInvoke(context.Context, datatype.CommandID, any) (any
 	return nil, errors.ErrUnsupported
 }
 
+// onSite is a controller on a site and a device it has not paired yet.
+type onSite struct {
+	t    *testing.T
+	ctx  context.Context //nolint:containedctx // the test's
+	site *fabrictest.Site
+	dev  *fabrictest.Device
+	c    *controller.Controller
+}
+
+func newOnSite(t *testing.T, topo fabrictest.Topology) *onSite {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	t.Cleanup(cancel)
+	s := &onSite{t: t, ctx: ctx, site: fabrictest.NewSite(t, fabrictest.Options{})}
+	s.dev = s.site.AddDevice(topo)
+	cfg := s.site.ControllerConfig(fabrictest.ControllerOptions{})
+	s.run(func(ctx context.Context) (err error) { s.c, err = controller.New(ctx, cfg); return err })
+	t.Cleanup(func() { _ = s.site.Run(ctx, s.c.Close) })
+	return s
+}
+
+func (s *onSite) run(f func(context.Context) error) {
+	s.t.Helper()
+	if err := s.site.Run(s.ctx, f); err != nil {
+		s.t.Fatal(err)
+	}
+}
+
+// pass lets d of the site's time pass.
+func (s *onSite) pass(d time.Duration) {
+	s.t.Helper()
+	s.run(func(ctx context.Context) error { clock.Sleep(s.c.Clock(), d, ctx.Done()); return ctx.Err() })
+}
+
+// pair commissions the device and waits for its subscription.
+func (s *onSite) pair() *client.Node {
+	s.t.Helper()
+	code, err := setup.ManualCode(s.dev.Discriminator(), s.dev.Passcode())
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	var n *client.Node
+	s.run(func(ctx context.Context) (err error) {
+		n, err = s.c.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
+		return err
+	})
+	if err := s.site.Eventually(s.ctx, "the node is connected", func() bool { return n.ConnectionState() == client.Connected }); err != nil {
+		s.t.Fatal(err)
+	}
+	return n
+}
+
+// TestServiceFollowsTheNodes: a node paired after New is read, one that left
+// the fabric is not asked about any more, and a closed controller gives a
+// service that does nothing.
+func TestServiceFollowsTheNodes(t *testing.T) {
+	t.Parallel()
+	s := newOnSite(t, fabrictest.Topology{})
+	var asked atomic.Int32
+	rule := refresh.Rule{Name: "asked", Select: func(*client.Node) []client.AttributePath {
+		asked.Add(1)
+		return []client.AttributePath{client.AttributeAt(0, generaldiagdef.ClusterID, generaldiagdef.AttrUpTime)}
+	}}
+	svc := refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}})
+	defer svc.Close()
+	n := s.pair()
+	before := asked.Load()
+	s.pass(2 * time.Minute)
+	if asked.Load() == before {
+		t.Error("a node paired after New is not read")
+	}
+	s.run(func(ctx context.Context) error { return s.c.Registry().Decommission(ctx, n) })
+	before = asked.Load()
+	s.pass(5 * time.Minute)
+	if got := asked.Load(); got != before {
+		t.Errorf("a decommissioned node was asked about %d times", got-before)
+	}
+	svc.Close()
+	s.run(s.c.Close)
+	refresh.New(s.c, refresh.Config{Rules: []refresh.Rule{rule}}).Close()
+}
+
 // TestServiceOnASite: two values a device never reports, its UpTime and the
 // vendor's. A service with a rule for them keeps the image current; one
 // without rules reads nothing.
@@ -169,44 +251,12 @@ func TestServiceOnASite(t *testing.T) {
 	t.Parallel()
 	plug := &silentPlug{}
 	plug.watt.Store(1)
-	site := fabrictest.NewSite(t, fabrictest.Options{})
-	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("plug", 0x0302, plug)}})
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	cfg := site.ControllerConfig(fabrictest.ControllerOptions{})
-	var c *controller.Controller
-	var n *client.Node
-	if err := site.Run(ctx, func(ctx context.Context) (err error) {
-		if c, err = controller.New(ctx, cfg); err != nil {
-			return err
-		}
-		code, err := setup.ManualCode(dev.Discriminator(), dev.Passcode())
-		if err != nil {
-			return err
-		}
-		n, err = c.Pair(ctx, controller.ByCode(code), controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}})
-		return err
-	}); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		_ = site.Run(ctx, c.Close)
-	})
+	s := newOnSite(t, fabrictest.Topology{Bridged: []node.Endpoint{fabrictest.Endpoint("plug", 0x0302, plug)}})
+	c, n, pass := s.c, s.pair(), s.pass
 	upTime := func() uint64 {
 		v, _ := n.Endpoint(0).Cluster(generaldiagdef.ClusterID).Decoded(generaldiagdef.AttrUpTime)
 		s, _ := v.(uint64)
 		return s
-	}
-	if err := site.Eventually(ctx, "the node is connected", func() bool { return n.ConnectionState() == client.Connected }); err != nil {
-		t.Fatal(err)
-	}
-	pass := func(d time.Duration) {
-		t.Helper()
-		if err := site.Run(ctx, func(ctx context.Context) error { clock.Sleep(c.Clock(), d, ctx.Done()); return ctx.Err() }); err != nil {
-			t.Fatal(err)
-		}
 	}
 	watt := func() uint64 {
 		for _, ep := range n.Endpoints() {

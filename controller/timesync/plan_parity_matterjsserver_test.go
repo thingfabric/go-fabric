@@ -126,13 +126,11 @@ func TestSegmentsParityMatterjsServer(t *testing.T) {
 
 func TestPlanOfParityMatterjsServer(t *testing.T) {
 	t.Parallel()
-	run := func(name string, f func(t *testing.T)) {
-		t.Run(name, func(t *testing.T) { t.Parallel(); f(t) })
-	}
 	springs := []time.Time{utc(2026, 3, 29, 1), utc(2027, 3, 28, 1)}
 	autumns := []time.Time{utc(2026, 10, 25, 1), utc(2027, 10, 31, 1)}
 
-	run("emits the upcoming DST window for a northern-hemisphere zone", func(t *testing.T) {
+	t.Run("emits the upcoming DST window for a northern-hemisphere zone", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Europe/Berlin"), jan2026, bothMax)
 		if p.Regimes[0].Offset != time.Hour || len(p.Windows) != 2 {
 			t.Fatalf("plan %+v", p)
@@ -140,32 +138,37 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 		wantWindow(t, p.Windows[0], time.Hour, springs[0], autumns[0])
 		wantWindow(t, p.Windows[1], time.Hour, springs[1], autumns[1])
 	})
-	run("stays correct across a transition for the whole span a node holds it", func(t *testing.T) {
+	t.Run("stays correct across a transition for the whole span a node holds it", func(t *testing.T) {
+		t.Parallel()
 		wantHolds(t, "Europe/Berlin", jan2026, 300*day, bothMax)
 		wantHolds(t, "Australia/Sydney", jan2026, 300*day, bothMax)
 		wantHolds(t, "America/Asuncion", utc(2024, 1, 1, 12), 300*day, bothMax)
 	})
-	run("emits the currently-active window when already in DST", func(t *testing.T) {
+	t.Run("emits the currently-active window when already in DST", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Europe/Berlin"), jul2026, bothMax)
 		if p.Regimes[0].Offset != time.Hour {
 			t.Fatalf("plan %+v", p)
 		}
 		wantWindow(t, p.Windows[0], time.Hour, springs[0], autumns[0])
 	})
-	run("emits no windows for a zone without DST", func(t *testing.T) {
+	t.Run("emits no windows for a zone without DST", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "America/Phoenix"), jan2026, bothMax)
 		if p.Regimes[0].Offset != -7*time.Hour || len(p.Windows) != 0 {
 			t.Errorf("plan %+v", p)
 		}
 	})
-	run("terminates a truncated list so the node does not drop it when the last window expires", func(t *testing.T) {
+	t.Run("terminates a truncated list so the node does not drop it when the last window expires", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Europe/Berlin"), jan2026, Limits{TimeZones: 2, DSTOffsets: 3})
 		if len(p.Windows) != 3 {
 			t.Fatalf("plan %+v", p)
 		}
 		wantWindow(t, p.Windows[2], 0, p.Windows[1].Until, time.Time{})
 	})
-	run("respects maxWindows and raises values below the spec minimum of 1", func(t *testing.T) {
+	t.Run("respects maxWindows and raises values below the spec minimum of 1", func(t *testing.T) {
+		t.Parallel()
 		for _, n := range []int{1, -1} {
 			p := PlanOf(zone(t, "Europe/Berlin"), jul2026, Limits{TimeZones: 2, DSTOffsets: n})
 			if len(p.Windows) != 1 || nodeOffset(p, jul2026) != 2*time.Hour {
@@ -173,7 +176,8 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	run("emits the currently-active window for a southern-hemisphere zone spanning New Year", func(t *testing.T) {
+	t.Run("emits the currently-active window for a southern-hemisphere zone spanning New Year", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Australia/Sydney"), jan2026, bothMax)
 		w := p.Windows[0]
 		if p.Regimes[0].Offset != 10*time.Hour || w.Offset != time.Hour || w.From.IsZero() || !w.From.Before(jan2026) || !w.Until.After(jan2026) {
@@ -183,28 +187,32 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 
 	// Standard-offset regimes.
 	almaty := utc(2024, 1, 15, 0)
-	run("states a pending permanent reduction as a second regime rather than a DST delta", func(t *testing.T) {
+	t.Run("states a pending permanent reduction as a second regime rather than a DST delta", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Asia/Almaty"), almaty, bothMax)
 		if len(p.Regimes) != 2 || p.Regimes[0] != (Regime{Offset: 6 * time.Hour}) || p.Regimes[1].Offset != 5*time.Hour ||
 			!p.Regimes[1].From.Equal(utc(2024, 2, 29, 18)) || len(p.Windows) != 0 {
 			t.Errorf("plan %+v", p)
 		}
 	})
-	run("states a pending permanent adoption of a higher offset as a second regime", func(t *testing.T) {
+	t.Run("states a pending permanent adoption of a higher offset as a second regime", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Europe/Istanbul"), utc(2016, 1, 15, 0), bothMax)
 		if len(p.Regimes) != 2 || p.Regimes[0].Offset != 2*time.Hour || p.Regimes[1].Offset != 3*time.Hour ||
 			!p.Regimes[1].From.Equal(utc(2016, 3, 27, 1)) || len(p.Windows) != 0 {
 			t.Errorf("plan %+v", p)
 		}
 	})
-	run("falls back to a DST delta when the node holds only one TimeZone entry", func(t *testing.T) {
+	t.Run("falls back to a DST delta when the node holds only one TimeZone entry", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Asia/Almaty"), almaty, oneTimeZone)
 		if len(p.Regimes) != 1 || p.Regimes[0].Offset != 5*time.Hour || len(p.Windows) == 0 || p.Windows[0].Offset != time.Hour {
 			t.Errorf("plan %+v", p)
 		}
 		wantMatches(t, "Asia/Almaty", almaty, oneTimeZone)
 	})
-	run("keeps the regime count inside the cluster's range whatever the node reports", func(t *testing.T) {
+	t.Run("keeps the regime count inside the cluster's range whatever the node reports", func(t *testing.T) {
+		t.Parallel()
 		for _, n := range []int{-1, 0, 1, 2, 5} {
 			p := PlanOf(zone(t, "Asia/Almaty"), almaty, Limits{TimeZones: n, DSTOffsets: 2})
 			if len(p.Regimes) < 1 || len(p.Regimes) > 2 || nodeOffset(p, almaty) != 6*time.Hour {
@@ -212,13 +220,15 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	run("does not split a zone that is merely mid-DST at the sync instant", func(t *testing.T) {
+	t.Run("does not split a zone that is merely mid-DST at the sync instant", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Australia/Sydney"), jan2026, bothMax)
 		if len(p.Regimes) != 1 || p.Regimes[0].Offset != 10*time.Hour || p.Windows[0].Offset != time.Hour {
 			t.Errorf("plan %+v", p)
 		}
 	})
-	run("does not split an ordinary DST zone or a recurring seasonal dip", func(t *testing.T) {
+	t.Run("does not split an ordinary DST zone or a recurring seasonal dip", func(t *testing.T) {
+		t.Parallel()
 		for _, c := range []struct {
 			zone string
 			year int
@@ -230,7 +240,8 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	run("keeps real DST windows alongside a pending permanent change", func(t *testing.T) {
+	t.Run("keeps real DST windows alongside a pending permanent change", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "America/Asuncion"), utc(2024, 1, 1, 12), bothMax)
 		if len(p.Regimes) != 2 || p.Regimes[0].Offset != -4*time.Hour || p.Regimes[1].Offset != -3*time.Hour ||
 			!p.Regimes[1].From.Equal(utc(2024, 10, 6, 4)) || p.Windows[0].Offset != time.Hour || !p.Windows[0].Until.Equal(utc(2024, 3, 24, 3)) {
@@ -240,7 +251,8 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			wantMatches(t, "America/Asuncion", at, bothMax)
 		}
 	})
-	run("declines to split when the node cannot hold the deltas the split would need", func(t *testing.T) {
+	t.Run("declines to split when the node cannot hold the deltas the split would need", func(t *testing.T) {
+		t.Parallel()
 		at := utc(2018, 9, 10, 12)
 		roomy := PlanOf(zone(t, "America/Dawson"), at, Limits{TimeZones: 2, DSTOffsets: 4})
 		deltas := 0
@@ -262,7 +274,8 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			t.Errorf("next change %s %v", next, ok)
 		}
 	})
-	run("reports a single regime once a permanent change is in the past", func(t *testing.T) {
+	t.Run("reports a single regime once a permanent change is in the past", func(t *testing.T) {
+		t.Parallel()
 		p := PlanOf(zone(t, "Asia/Almaty"), utc(2024, 6, 1, 0), bothMax)
 		if len(p.Regimes) != 1 || p.Regimes[0].Offset != 5*time.Hour || len(p.Windows) != 0 {
 			t.Errorf("plan %+v", p)
@@ -270,28 +283,33 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 	})
 
 	// Regressions.
-	run("keeps a past permanent offset change out of the standard offset (#922 / #923)", func(t *testing.T) {
+	t.Run("keeps a past permanent offset change out of the standard offset (#922 / #923)", func(t *testing.T) {
+		t.Parallel()
 		at := utc(2016, 11, 1, 0)
 		if p := PlanOf(zone(t, "Europe/Istanbul"), at, bothMax); p.Regimes[0].Offset != 3*time.Hour {
 			t.Errorf("plan %+v", p)
 		}
 		wantMatches(t, "Europe/Istanbul", at, bothMax)
 	})
-	run("covers a DST period that began more than 200 days before the sync", func(t *testing.T) {
+	t.Run("covers a DST period that began more than 200 days before the sync", func(t *testing.T) {
+		t.Parallel()
 		for _, z := range []string{"America/New_York", "America/Los_Angeles", "Europe/Berlin", "Africa/Casablanca"} {
 			wantMatches(t, z, utc(2026, 10, 1, 12), bothMax)
 		}
 	})
-	run("carries a permanently adopted higher offset instead of claiming the zone has no DST", func(t *testing.T) {
+	t.Run("carries a permanently adopted higher offset instead of claiming the zone has no DST", func(t *testing.T) {
+		t.Parallel()
 		wantMatches(t, "Europe/Istanbul", utc(2016, 1, 15, 0), bothMax)
 		wantMatches(t, "Europe/Istanbul", utc(2016, 6, 1, 0), bothMax)
 	})
-	run("handles a permanent offset reduction scheduled inside the horizon", func(t *testing.T) {
+	t.Run("handles a permanent offset reduction scheduled inside the horizon", func(t *testing.T) {
+		t.Parallel()
 		for _, at := range []time.Time{almaty, utc(2024, 2, 20, 0), utc(2024, 4, 1, 0)} {
 			wantMatches(t, "Asia/Almaty", at, bothMax)
 		}
 	})
-	run("agrees with the zone's true offset across behaviours, dates and list sizes", func(t *testing.T) {
+	t.Run("agrees with the zone's true offset across behaviours, dates and list sizes", func(t *testing.T) {
+		t.Parallel()
 		for _, c := range []struct {
 			zone string
 			year int
@@ -311,7 +329,8 @@ func TestPlanOfParityMatterjsServer(t *testing.T) {
 			}
 		}
 	})
-	run("produces lists SetTimeZone and SetDstOffset accept", func(t *testing.T) {
+	t.Run("produces lists SetTimeZone and SetDstOffset accept", func(t *testing.T) {
+		t.Parallel()
 		for _, c := range []struct {
 			zone string
 			at   time.Time

@@ -131,13 +131,9 @@ func (t *Time) serve(r *client.Registry, clk clock.Clock, log *slog.Logger) {
 		NextChange: t.nextChange,
 	})
 	r.OnNodeConnectionStateChanged(func(_ context.Context, n *client.Node, _ client.ConnectionState) {
-		if !upkept(n) {
-			return
-		}
-		if _, ok := timeTarget(n); ok {
-			t.keeper.Register(n.ID())
-		} else {
-			t.keeper.Unregister(n.ID())
+		if upkept(n) {
+			_, ok := timeTarget(n)
+			t.follow(n.ID(), ok)
 		}
 	})
 	r.OnNodeEvent(func(_ context.Context, n *client.Node, e client.RecordedEvent) {
@@ -148,6 +144,16 @@ func (t *Time) serve(r *client.Registry, clk clock.Clock, log *slog.Logger) {
 	left := func(_ context.Context, n *client.Node) { t.keeper.Unregister(n.ID()) }
 	r.OnNodeDecommissioned(left)
 	r.OnNodeDeleted(left)
+}
+
+// follow takes a connected node into the service, or out of it when it has
+// no TimeSynchronization, or no longer.
+func (t *Time) follow(id string, hasCluster bool) {
+	if hasCluster {
+		t.keeper.Register(id)
+	} else {
+		t.keeper.Unregister(id)
+	}
 }
 
 // upkept is whether the controller keeps n up now: it is connected, by the

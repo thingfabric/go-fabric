@@ -26,6 +26,7 @@ const (
 // long-idle-time ones; gate holds them in Process until release or the
 // cycle's end.
 type processor struct {
+	t *testing.T
 	*Cycle
 	cfg Config
 
@@ -39,7 +40,7 @@ type processor struct {
 
 func newProcessor(t *testing.T, edit func(*Config)) *processor {
 	t.Helper()
-	p := &processor{serial: map[int]bool{}}
+	p := &processor{t: t, serial: map[int]bool{}}
 	locked := func(f func() bool) bool { p.mu.Lock(); defer p.mu.Unlock(); return f() }
 	p.cfg = Config{
 		Clock: clock.System{}, Logger: slog.New(slog.DiscardHandler), Interval: cycleDelay,
@@ -83,8 +84,8 @@ func (p *processor) process(ctx context.Context, id string) {
 func (p *processor) running() int { p.mu.Lock(); defer p.mu.Unlock(); return p.inFlight }
 
 // after lets d pass and checks what was processed until then.
-func (p *processor) after(t *testing.T, d time.Duration, want ...int) {
-	t.Helper()
+func (p *processor) after(d time.Duration, want ...int) {
+	p.t.Helper()
 	time.Sleep(d)
 	synctest.Wait()
 	p.mu.Lock()
@@ -94,7 +95,7 @@ func (p *processor) after(t *testing.T, d time.Duration, want ...int) {
 		slices.Sort(got) // deferred nodes run beside each other
 	}
 	if !slices.Equal(got, want) {
-		t.Errorf("after %v: processed %v, want %v", d, got, want)
+		p.t.Errorf("after %v: processed %v, want %v", d, got, want)
 	}
 }
 
@@ -102,54 +103,54 @@ func (p *processor) after(t *testing.T, d time.Duration, want ...int) {
 // packages/ws-controller/test/NodeProcessorTest.ts at 9df552b, by name.
 func TestCycleParityMatterjsServer(t *testing.T) {
 	t.Parallel()
-	run := func(name string, f func(t *testing.T, p *processor)) {
+	run := func(name string, f func(p *processor)) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			synctest.Test(t, func(t *testing.T) { f(t, newProcessor(t, nil)) })
+			synctest.Test(t, func(t *testing.T) { f(newProcessor(t, nil)) })
 		})
 	}
-	run("processes registered peers serially, spaced apart", func(t *testing.T, p *processor) {
+	run("processes registered peers serially, spaced apart", func(p *processor) {
 		p.Register(1)
 		p.Register(2)
-		p.after(t, pastCycleDelay, 1)
-		p.after(t, pastNodeDelay, 1, 2)
+		p.after(pastCycleDelay, 1)
+		p.after(pastNodeDelay, 1, 2)
 	})
-	run("processes long idle time peers after the serial loop", func(t *testing.T, p *processor) {
+	run("processes long idle time peers after the serial loop", func(p *processor) {
 		p.Register(11)
 		p.Register(1)
-		p.after(t, pastCycleDelay, 1, 11)
+		p.after(pastCycleDelay, 1, 11)
 	})
-	run("processes long idle time peers concurrently", func(t *testing.T, p *processor) {
+	run("processes long idle time peers concurrently", func(p *processor) {
 		p.gate = make(chan struct{})
 		p.Register(11)
 		p.Register(12)
-		p.after(t, pastCycleDelay, 11, 12)
+		p.after(pastCycleDelay, 11, 12)
 		if got := p.running(); got != 2 {
 			t.Errorf("%d in flight, want both", got)
 		}
 	})
-	run("keeps the cycle running while a long idle time batch is still in flight", func(t *testing.T, p *processor) {
+	run("keeps the cycle running while a long idle time batch is still in flight", func(p *processor) {
 		p.gate = make(chan struct{})
 		p.Register(11)
 		p.Register(1)
-		p.after(t, pastCycleDelay, 1, 11)
-		p.after(t, pastCycleDelay, 1, 11, 1)
+		p.after(pastCycleDelay, 1, 11)
+		p.after(pastCycleDelay, 1, 11, 1)
 	})
-	run("does not stack a second long idle time batch on an unfinished one", func(t *testing.T, p *processor) {
+	run("does not stack a second long idle time batch on an unfinished one", func(p *processor) {
 		p.gate = make(chan struct{})
 		p.Register(11)
-		p.after(t, pastCycleDelay, 11)
-		p.after(t, 3*pastCycleDelay, 11)
+		p.after(pastCycleDelay, 11)
+		p.after(3*pastCycleDelay, 11)
 		close(p.gate)
 		synctest.Wait()
-		p.after(t, pastCycleDelay, 11, 11)
+		p.after(pastCycleDelay, 11, 11)
 	})
 	// "does not await a long idle time batch on stop()": here Close ends the
 	// batch, and then nothing runs any more.
-	run("ends a long idle time batch on Close", func(t *testing.T, p *processor) {
+	run("ends a long idle time batch on Close", func(p *processor) {
 		p.gate = make(chan struct{})
 		p.Register(11)
-		p.after(t, pastCycleDelay, 11)
+		p.after(pastCycleDelay, 11)
 		if p.running() != 1 {
 			t.Fatal("no batch in flight")
 		}
@@ -158,38 +159,38 @@ func TestCycleParityMatterjsServer(t *testing.T) {
 			t.Error("the batch outlived Close")
 		}
 	})
-	run("moves a peer back into the serial loop when it re-registers as non-LIT", func(t *testing.T, p *processor) {
+	run("moves a peer back into the serial loop when it re-registers as non-LIT", func(p *processor) {
 		p.Register(11)
 		p.mu.Lock()
 		p.serial[11] = true
 		p.mu.Unlock()
 		p.Register(2)
-		p.after(t, pastCycleDelay, 11)
-		p.after(t, pastNodeDelay, 11, 2)
+		p.after(pastCycleDelay, 11)
+		p.after(pastNodeDelay, 11, 2)
 	})
-	run("skips a serial peer that unregistered during the inter-node delay", func(t *testing.T, p *processor) {
+	run("skips a serial peer that unregistered during the inter-node delay", func(p *processor) {
 		p.Register(1)
 		p.Register(2)
-		p.after(t, pastCycleDelay, 1)
+		p.after(pastCycleDelay, 1)
 		p.Unregister(2)
-		p.after(t, pastNodeDelay, 1)
+		p.after(pastNodeDelay, 1)
 	})
-	run("skips a serial peer that went offline during the inter-node delay", func(t *testing.T, p *processor) {
+	run("skips a serial peer that went offline during the inter-node delay", func(p *processor) {
 		p.Register(1)
 		p.Register(2)
-		p.after(t, pastCycleDelay, 1)
+		p.after(pastCycleDelay, 1)
 		p.mu.Lock()
 		p.offline = true
 		p.mu.Unlock()
-		p.after(t, pastNodeDelay, 1)
+		p.after(pastNodeDelay, 1)
 	})
-	run("skips a long idle time peer that unregistered while the cycle was running", func(t *testing.T, p *processor) {
+	run("skips a long idle time peer that unregistered while the cycle was running", func(p *processor) {
 		p.Register(11)
 		p.Register(1)
 		p.Register(2)
-		p.after(t, pastCycleDelay, 1)
+		p.after(pastCycleDelay, 1)
 		p.Unregister(11)
-		p.after(t, pastNodeDelay, 1, 2)
+		p.after(pastNodeDelay, 1, 2)
 	})
 }
 
@@ -203,15 +204,15 @@ func TestCycleStartsOver(t *testing.T) {
 			c.First = func() time.Duration { firsts++; return 10 * time.Second }
 			c.Interval = time.Hour
 		})
-		p.after(t, 2*time.Hour)
+		p.after(2 * time.Hour)
 		p.Register(1)
 		p.Register(2)
-		p.after(t, 13*time.Second, 1, 2)
+		p.after(13*time.Second, 1, 2)
 		p.Unregister(1)
 		p.Unregister(2)
-		p.after(t, 2*time.Hour, 1, 2)
+		p.after(2*time.Hour, 1, 2)
 		p.Register(3)
-		p.after(t, 11*time.Second, 1, 2, 3)
+		p.after(11*time.Second, 1, 2, 3)
 		if firsts != 2 {
 			t.Errorf("First was asked %d times, want once per start", firsts)
 		}
@@ -228,10 +229,10 @@ func TestCycleNextDelay(t *testing.T) {
 			c.NextDelay = func() time.Duration { d := delays[0]; delays = delays[1:]; return d }
 		})
 		p.Register(1)
-		p.after(t, pastCycleDelay, 1)
-		p.after(t, 5*time.Second, 1, 1)
-		p.after(t, 50*time.Second, 1, 1)
-		p.after(t, 11*time.Second, 1, 1, 1)
+		p.after(pastCycleDelay, 1)
+		p.after(5*time.Second, 1, 1)
+		p.after(50*time.Second, 1, 1)
+		p.after(11*time.Second, 1, 1, 1)
 	})
 }
 
@@ -242,7 +243,7 @@ func TestCycleClose(t *testing.T) {
 		p := newProcessor(t, nil)
 		p.Register(1)
 		p.Register(2)
-		p.after(t, pastCycleDelay, 1)
+		p.after(pastCycleDelay, 1)
 		start := time.Now()
 		p.Close()
 		if d := time.Since(start); d != 0 {
@@ -251,6 +252,6 @@ func TestCycleClose(t *testing.T) {
 		if p.Register(3) {
 			t.Error("a closed cycle took a node")
 		}
-		p.after(t, time.Hour, 1)
+		p.after(time.Hour, 1)
 	})
 }

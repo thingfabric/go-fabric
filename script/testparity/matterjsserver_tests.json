@@ -14,15 +14,22 @@
     "packages/ws-controller/test/CameraStreamManagerTest.ts",
     "packages/ws-controller/test/CameraVideoAllocateTest.ts",
     "packages/ws-controller/test/CameraWireContractTest.ts",
+    "packages/ws-controller/test/CustomClusterPollerTest.ts",
+    "packages/ws-controller/test/HostTimeZoneTest.ts",
+    "packages/ws-controller/test/LongIdleTimeTest.ts",
     "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
     "packages/ws-controller/test/MatterControllerCameraStreamsTest.ts",
     "packages/ws-controller/test/NetworkTopologyServiceTest.ts",
+    "packages/ws-controller/test/NodeProcessorTest.ts",
     "packages/ws-controller/test/OverlayPolicyTest.ts",
     "packages/ws-controller/test/SdpConstraintsTest.ts",
     "packages/ws-controller/test/SessionRegistryClientKeyTest.ts",
     "packages/ws-controller/test/SnapshotPolicyTest.ts",
     "packages/ws-controller/test/StartingSessionSignallingTest.ts",
     "packages/ws-controller/test/StreamPolicyTest.ts",
+    "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+    "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+    "packages/ws-controller/test/TimeSyncManagerTest.ts",
     "packages/ws-controller/test/VideoWindowSearchTest.ts",
     "packages/ws-controller/test/WebRtcCallbackBridgeTest.ts",
     "packages/ws-controller/test/WebRtcProviderArgumentsTest.ts",
@@ -150,6 +157,30 @@
       ]
     },
     {
+      "path": "packages/ws-controller/test/CustomClusterPollerTest.ts",
+      "lines": 204,
+      "sha": "2363d6b4c381d4f1c9d922ff729e13764ba30f71",
+      "describes": [
+        "CustomClusterPoller"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/HostTimeZoneTest.ts",
+      "lines": 443,
+      "sha": "cebb4b2eea4075862f65e17b91a6c003b517487c",
+      "describes": [
+        "hostTimeZone"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/LongIdleTimeTest.ts",
+      "lines": 53,
+      "sha": "67bcfe951fa69c8dbe9cf42f9bf6298fc8b7b424",
+      "describes": [
+        "isLongIdleTimeDevice"
+      ]
+    },
+    {
       "path": "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
       "lines": 909,
       "sha": "2c50f8b107b9717d05b2f3e9a33889cd5aeee0ac",
@@ -176,6 +207,14 @@
       "sha": "c7414f2618576185fadb1ebd5e23b5133b3ec8f2",
       "describes": [
         "NetworkTopologyService"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/NodeProcessorTest.ts",
+      "lines": 221,
+      "sha": "6b391bac1d0d93321aedb20af5375f8d0b2eea48",
+      "describes": [
+        "NodeProcessor"
       ]
     },
     {
@@ -226,6 +265,35 @@
       "sha": "faa42d0c973258101436538c54bd0584a59cc538",
       "describes": [
         "streamPolicy"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+      "lines": 207,
+      "sha": "ce8f6203387f5fd429b1ca76bc9d6cea36ed2dca",
+      "describes": [
+        "ThreadDetailsPoller"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+      "lines": 243,
+      "sha": "33e5a32561908496bf39e973c0a3f8f1ec78985f",
+      "describes": [
+        "pushNodeTime"
+      ]
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncManagerTest.ts",
+      "lines": 766,
+      "sha": "70330540be177dce486753425a84584d5b656cc9",
+      "describes": [
+        "hasTimeSyncCluster",
+        "hasTimeZoneFeature",
+        "dstOffsetListMaxSize",
+        "startupDelay",
+        "resyncDelay",
+        "TimeSyncManager"
       ]
     },
     {

@@ -193,10 +193,10 @@ type Options struct {
 	// Time, when set, is the time step 8.2 gives a device that has the
 	// TimeSynchronization cluster, so that it can judge certificates and
 	// schedules from the start. nil sends nothing, as matter.js, whose step
-	// is a stub (ControllerCommissioningFlow.ts:1306-1318 at 2fc8945be); the
-	// step is connectedhomeip's (BD-chip-Commissioner-SynchronizeTime). A
-	// device that refuses it or does not answer is commissioned all the
-	// same.
+	// is a stub (ControllerCommissioningFlow.ts:1306-1318 at 2fc8945be).
+	// Here it is connectedhomeip's (BD-chip-Commissioner-SynchronizeTime). A
+	// device that refuses the time or does not answer is commissioned all
+	// the same.
 	Time *timesync.Source
 	// TermsAndConditions, when set, is the acknowledgement the flow sends
 	// with SetTCAcknowledgements after the regulatory configuration — a

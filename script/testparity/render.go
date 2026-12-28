@@ -83,7 +83,7 @@ func serverIntro(snap *Snapshot) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "matterjs-server commit `%s` (`matterjsServerCommit`): the %d test files of the parts the module ports\n",
 		snap.Commit, len(snap.Files))
-	b.WriteString("from it ahead of matter.js — its network topology (issue 380) and its camera stream management — and that of its UnitTesting definition (issue 859).\n")
+	b.WriteString("from it ahead of matter.js — its network topology (issue 380), its camera stream management, its time service (issue 892) and its pollers (issue 893) — and that of its UnitTesting definition (issue 859).\n")
 	b.WriteString("A test of its WebSocket server rather than\n")
 	b.WriteString("of the behaviour the module takes is `excluded` with class `host-server`: go-fabric-server's.\n")
 	return b.String()
