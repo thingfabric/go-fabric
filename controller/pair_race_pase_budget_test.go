@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net"
 	"net/netip"
+	"slices"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -34,6 +35,9 @@ var deadAddresses = []string{"fe80::dead:1", "fe80::dead:2", "fe80::dead:3", "fe
 type manyAddressConn struct {
 	dev atomic.Pointer[fabrictest.Device]
 	out chan mdns.QueryResponse
+	// onRequest leaves the device's own address out of every answer but
+	// the one to a query for the host's addresses.
+	onRequest bool
 }
 
 func (c *manyAddressConn) Responses() <-chan mdns.QueryResponse { return c.out }
@@ -68,7 +72,10 @@ func (c *manyAddressConn) Send(msg []byte) error {
 	for _, a := range deadAddresses {
 		reply.Answer = append(reply.Answer, &dns.AAAA{Hdr: hdr(many, dns.TypeAAAA), AAAA: net.ParseIP(a)})
 	}
-	reply.Answer = append(reply.Answer, &dns.AAAA{Hdr: hdr(many, dns.TypeAAAA), AAAA: dev.Addr().IP}, &dns.AAAA{Hdr: hdr(own, dns.TypeAAAA), AAAA: dev.Addr().IP})
+	if !c.onRequest || slices.ContainsFunc(query.Question, func(q dns.Question) bool { return q.Name == many }) {
+		reply.Answer = append(reply.Answer, &dns.AAAA{Hdr: hdr(many, dns.TypeAAAA), AAAA: dev.Addr().IP})
+	}
+	reply.Answer = append(reply.Answer, &dns.AAAA{Hdr: hdr(own, dns.TypeAAAA), AAAA: dev.Addr().IP})
 	b, err := reply.Pack()
 	if err != nil {
 		return err
@@ -121,5 +128,24 @@ func TestPairRaceReachesALateAddress(t *testing.T) {
 	}
 	if took <= commissioner.DefaultPASETimeout {
 		t.Fatalf("paired after %v: the addresses before the device's own took no longer than the default budget", took)
+	}
+}
+
+// TestPairTakesUpAnAddressLearnedDuringTheAttempt: the device is found with
+// addresses nobody answers at, and its host names the device's own only when
+// it is asked for its addresses, which the attempt does. That attempt
+// commissions the device (go-fabric#888; by_design
+// BD-Matter-Commissioner-LateAddresses).
+func TestPairTakesUpAnAddressLearnedDuringTheAttempt(t *testing.T) {
+	t.Parallel()
+	conn := &manyAddressConn{out: make(chan mdns.QueryResponse, 64), onRequest: true}
+	site, dev, c := siteController(t, fabrictest.Topology{}, func(cfg *controller.Config) {
+		cfg.Names = func(log *slog.Logger) (*discovery.Names, error) { return discovery.NewNames(conn, log), nil }
+	})
+	conn.dev.Store(dev)
+	id := discovery.ByLongDiscriminator(dev.Discriminator())
+	n, err := pairTarget(t, site, c, controller.ByPasscode(id, dev.Passcode()), controller.PairOptions{OnAttestationFailure: acceptTestAttestation})
+	if err != nil || !n.IsCommissioned() {
+		t.Fatalf("Pair: %v", err)
 	}
 }

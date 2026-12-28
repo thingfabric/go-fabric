@@ -17,8 +17,8 @@ File: `packages/general/src/net/dns-sd/IpService.ts`.
   that was read.
 - **Evidence kind:** code reading; not run.
 - **Duplicates:** not searched.
-- **Source spots:** `client/discovery/service.go` (`AddressChanges`, which does as
-  matter.js); `F-2fc8945be-1` in `notes/parity/matter_behaviour_findings.md`.
+- **Source spots:** `client/discovery/service.go` (`AddressChanges`, which compares
+  with what was delivered); `BD-Matter-Discovery-InterruptedRound` in `notes/parity/by_design.md`.
 
 ## Raw data: links at the commit read
 

@@ -10,6 +10,15 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Added
+
+- `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
+
+### Fixed
+
+- `controller`: a `Pair` takes up an address the device gets while the attempt runs. A device whose first resolved address does not work, an IPv4 address of a device that listens on IPv6 only for example, was not commissioned although its other addresses arrived within the budget (#888). While no address has answered, the attempt waits for a further one until its budget (`PairOptions.PASETimeout`) ends.
+- `client/discovery`: `Service.AddressChanges` no longer loses an address or a removal it had not delivered when the addresses changed again. A pairing or a reconnect could miss an address of the device that way.
+
 ### Changed
 
 - The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.

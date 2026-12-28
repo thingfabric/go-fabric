@@ -10,6 +10,7 @@ import (
 	"errors"
 	"log/slog"
 	"net"
+	"net/netip"
 	"sync"
 	"time"
 
@@ -62,8 +63,13 @@ type connectionConfig struct {
 	// 2fc8945be); the commissioner disarms it first. nil force-closes it
 	// with the cause.
 	giveUp func(s *exchange.Session, cause error)
-	clock  clock.Clock
-	log    *slog.Logger
+	// addressChanges streams the one device's addresses while the run lasts
+	// ([Options].AddressChanges); nil without a source. dialable, when set,
+	// says which of them the controller can reach.
+	addressChanges func(ctx context.Context) <-chan discovery.AddressChange
+	dialable       func(netip.Addr) bool
+	clock          clock.Clock
+	log            *slog.Logger
 }
 
 // connectionResult is CommissioningConnection.Result.
@@ -92,7 +98,7 @@ type connection struct {
 	abort    context.CancelCauseFunc
 	changed  chan struct{}
 
-	// mu guards holding, lastErr, lastNonRetryable, pending and winner.
+	// mu guards the fields below.
 	mu      sync.Mutex
 	queue   []queued
 	winner  *connectionResult
@@ -105,7 +111,24 @@ type connection struct {
 	pending          int
 	lastErr          error
 	lastNonRetryable error
+	// seen are the addresses the queue has held, each tried once; late
+	// counts those learned while the run lasted. following is whether the
+	// stream of them is open, answered whether an address has answered with a
+	// PBKDFParamResponse. ended is set once the run is out of addresses: one
+	// learned after that starts nothing.
+	seen      map[netip.AddrPort]bool
+	late      int
+	following bool
+	answered  bool
+	ended     bool
 }
+
+// maxLateAddresses is how many addresses learned while a run lasts join its
+// queue. The scanner bounds the addresses a device has at one time, not how
+// many it has had, so a sender that keeps changing a device's records would
+// otherwise set the number of attempts. This module's own bound, at the
+// addresses the cache holds of one host.
+const maxLateAddresses = 16
 
 // connectPASE attempts PASE with the candidates and returns the first
 // session established. Mirrors matter.js
@@ -131,7 +154,7 @@ type connection struct {
 //     the budget, a PairRetransmissionLimitReachedError, else that error
 //     around the last retryable one.
 //
-// Two rules are this module's, ahead of matter.js. A wrong passcode — the key
+// Three rules are this module's, ahead of matter.js. A wrong passcode — the key
 // confirmation failing — ends that address only, not the device: the
 // device's next address is tried, and the mismatch is the result only
 // when no address is left, as connectedhomeip's SetUpCodePairer tries the
@@ -142,7 +165,16 @@ type connection struct {
 // record — decided for all of them. And an attempt that holds its
 // responder stops the scheduler for at most the delay; after it the next
 // address starts while the holding attempt runs on (matter.js holds
-// without a bound, :98; the bound is the module's own rule).
+// without a bound, :98; the bound is the module's own rule). And an address
+// the device gets while the run lasts joins the queue, behind the addresses
+// already there and once, and while no address has answered a run without
+// attempts waits for one until the budget ends. connectedhomeip's
+// SetUpCodePairer appends each further resolution's addresses to its
+// candidates unless an equal one is still queued, and waits while its
+// discovery runs (src/controller/SetUpCodePairer.cpp:760-796, :821-825 at
+// 2167b725); that each address is tried once in a run is this module's rule.
+// matter.js builds the queue once (CommissioningConnection.ts:87 at 2fc8945be). See
+// notes/parity/by_design.md BD-Matter-Commissioner-LateAddresses.
 func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, error) {
 	delay := DelayBeforeNextAddress
 	if cfg.delay != nil {
@@ -154,10 +186,11 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	defer budget.Stop()
 	c := &connection{
 		cfg: cfg, delay: delay, abortCtx: abortCtx, abort: abort,
-		changed: make(chan struct{}, 1),
+		changed: make(chan struct{}, 1), seen: map[netip.AddrPort]bool{},
 	}
 	for _, d := range cfg.devices {
 		for _, a := range d.addrs {
+			c.seen[addressKey(a)] = true
 			c.queue = append(c.queue, queued{device: d, addr: a})
 		}
 	}
@@ -170,8 +203,21 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	}()
 
 	c.mu.Lock()
+	c.following = cfg.addressChanges != nil && len(cfg.devices) == 1
 	c.schedule() //nolint:contextcheck // every attempt derives its context from abortCtx
+	following := c.following
 	c.mu.Unlock()
+	if following {
+		followed := make(chan struct{})
+		go func() {
+			defer close(followed)
+			c.follow(cfg.addressChanges(abortCtx))
+		}()
+		defer func() {
+			abort(nil)
+			<-followed
+		}()
+	}
 
 	// Here the run waits for its result. The winner and the abort are read in
 	// one look under c.mu: the winner's attempt records itself and aborts the
@@ -181,12 +227,14 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	// event loop (CommissioningConnection.ts:212-216 at 2fc8945be).
 	for {
 		c.mu.Lock()
-		winner, pending, aborted := c.winner, c.pending, abortCtx.Err() != nil
+		winner, aborted := c.winner, abortCtx.Err() != nil
+		c.ended = c.ended || c.pending == 0 && !c.mayLearn()
+		ended := c.ended
 		c.mu.Unlock()
 		if winner != nil {
 			return *winner, nil
 		}
-		if pending == 0 || aborted {
+		if ended || aborted {
 			break
 		}
 		select {
@@ -208,6 +256,72 @@ func connectPASE(ctx context.Context, cfg connectionConfig) (connectionResult, e
 	err := c.failure()
 	abort(err)
 	return connectionResult{}, err
+}
+
+// mayLearn is whether a run whose attempts have all failed waits for a
+// further address: its stream is open, and no address has answered. A device
+// that answered and refused is refused at once, and a waiting run is one the
+// race may still end for a later candidate ([discovery.AttemptAnswered]).
+// c.mu is held.
+func (c *connection) mayLearn() bool {
+	return c.following && !c.answered && c.lastNonRetryable == nil && c.late < maxLateAddresses
+}
+
+// follow queues the addresses changes adds until the run or the stream ends.
+func (c *connection) follow(changes <-chan discovery.AddressChange) {
+	defer func() {
+		c.mu.Lock()
+		c.following = false
+		c.mu.Unlock()
+		select {
+		case c.changed <- struct{}{}:
+		default:
+		}
+	}()
+	for {
+		select {
+		case ch, ok := <-changes:
+			if !ok {
+				return
+			}
+			if ch.Kind == discovery.AddressAdded {
+				c.learned(ch.Address)
+			}
+		case <-c.abortCtx.Done():
+			return
+		}
+	}
+}
+
+// learned puts an address the device got while the run lasts behind those
+// queued. The scheduler's rules hold for it as for the others.
+func (c *connection) learned(a discovery.Address) {
+	addr := net.UDPAddrFromAddrPort(a.AddrPort())
+	key := addressKey(addr)
+	if c.cfg.dialable != nil && !c.cfg.dialable(key.Addr()) {
+		return
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.ended || c.winner != nil || c.abortCtx.Err() != nil || c.seen[key] {
+		return
+	}
+	if c.late >= maxLateAddresses {
+		c.cfg.log.DebugContext(c.abortCtx, "matter.controller.commissioning.address_dropped", slog.String("peer", addr.String()), slog.Int("limit", maxLateAddresses))
+		return
+	}
+	c.seen[key] = true
+	c.late++
+	device := c.cfg.devices[0]
+	c.cfg.log.InfoContext(c.abortCtx, "matter.controller.commissioning.address_learned", slog.String("peer", addr.String()), slog.String("candidate", device.identifier))
+	c.queue = append(c.queue, queued{device: device, addr: addr})
+	c.schedule()
+}
+
+// addressKey is a as an address compared by value.
+func addressKey(a *net.UDPAddr) netip.AddrPort {
+	ap := a.AddrPort()
+	return netip.AddrPortFrom(ap.Addr().Unmap(), ap.Port())
 }
 
 // failure is the error of a run without a winner (CommissioningConnection.ts:227-244).
@@ -272,6 +386,7 @@ func (c *connection) launch(q queued) {
 	onPBKDF := func() {
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		c.answered = true
 		if !holds && !st.settled {
 			holds = true
 			c.holding++

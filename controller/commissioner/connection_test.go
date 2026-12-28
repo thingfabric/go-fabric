@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"net/netip"
 	"sync"
 	"testing"
 	"testing/synctest"
@@ -43,6 +44,9 @@ type connectionHarness struct {
 	done  chan struct{}
 	// giveUp is connectionConfig.giveUp; set before start.
 	giveUp func(*exchange.Session, error)
+	// changes and dialable are the fields of connectionConfig; set before start.
+	changes  chan discovery.AddressChange
+	dialable func(netip.Addr) bool
 
 	mu     sync.Mutex
 	result connectionResult
@@ -67,8 +71,13 @@ func newConnectionHarness(t *testing.T) *connectionHarness {
 
 // start runs connectPASE with the devices in the background.
 func (h *connectionHarness) start(ctx context.Context, timeout time.Duration, devices ...*candidate) {
+	var changes func(context.Context) <-chan discovery.AddressChange
+	if h.changes != nil {
+		changes = func(context.Context) <-chan discovery.AddressChange { return h.changes }
+	}
 	go func() {
 		res, err := connectPASE(ctx, connectionConfig{
+			addressChanges: changes, dialable: h.dialable,
 			devices: devices, timeout: timeout, clock: h.clock, log: discard(), giveUp: h.giveUp,
 			establish: func(actx context.Context, addr *net.UDPAddr, c *candidate, onPBKDF func()) (*exchange.Session, error) {
 				call := &attemptCall{ctx: actx, addr: addr.String(), device: c.identifier, onPBKDF: onPBKDF, result: make(chan attemptResult, 1)}
