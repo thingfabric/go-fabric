@@ -163,21 +163,23 @@ b, ok, err := d.Fetch(ctx, "1122334455667788", false) // the extended PAN id
 
 `Fetch` returns a complete batch younger than an hour, or collects a new one. A
 collection can take minutes, since the border router queries each device over the
-mesh. After 5 s the caller gets what there is, with
+mesh. 5 s after a border router was chosen the caller gets what there is, with
 `Batch.Partial` as `ReasonInProgress` or `ReasonNoResponsesYet`, and the rest
 goes to `OnBatch`. Callers of the same network share one collection. With `force`
 the running one is waited for and a new one follows. `RefreshAll` collects every
-network, `Cached` lists what is there. A batch that a failure ended says why:
+network, `Cached` lists what is there. A batch that a failure ended says why; it
+has the nodes that arrived before, if any, and the next `Fetch` collects anew:
 
 | `Partial` | Meaning |
 | --- | --- |
 | `ReasonBorderRouterUnreachable` | no border router of the network has a known address |
 | `ReasonNoSource` | none of its border routers serves the REST API |
-| `ReasonUnreachable`, `ReasonProtocol`, `ReasonTimeout` | the border router stopped answering, answered nonsense, or took too long |
+| `ReasonUnreachable`, `ReasonProtocol`, `ReasonTimeout` | the border router stopped answering, answered nonsense, or it took too long |
 
 A border router is probed with `GET` requests when it appears. A later `Fetch`
 probes it again when its addresses changed, when its last collection failed, or
-when the fetch is forced. Only one that answers like an OpenThread Border Router is asked
+when the fetch is forced. Four are probed at a time; a crowd of others waits, and
+those a `Fetch` needs go first. Only one that answers like an OpenThread Border Router is asked
 for more. Older builds serve a snapshot. On newer ones a collection drops the
 results of the last one, has the border router look for the devices and has it
 query each. These three requests are the only ones that change anything there,
@@ -185,9 +187,12 @@ and none changes the Thread network. No dataset is read or sent.
 
 DNS-SD is not authenticated: any host on the link can announce a border router
 with an address of its choice. The transport therefore connects only to addresses
-of the host's own networks (`otbr.OnLink`), never to the loopback address, uses
-no proxy and follows no redirect. `DiagnosticsConfig.AllowAddress` replaces the
-rule. What remains: a host on the same network that answers like a border router
+of the host's own networks (`otbr.OnLink`), uses no proxy and follows no
+redirect. The machine's own addresses on those networks are allowed, so that a
+border router on the same machine can be asked; the loopback address is not.
+`DiagnosticsConfig.AllowAddress` replaces the rule. What remains: any host on
+the link can have the controller send these requests to a service of the machine
+that listens on the REST port. And a host on the same network that answers like a border router
 on the REST port can feed false diagnostics. Treat them as information, not as a
 basis for a decision about security.
 

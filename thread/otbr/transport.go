@@ -27,7 +27,9 @@ const (
 	// 9df552b.
 	transportProbeTimeout = 3 * time.Second
 	// maxProbes is how many addresses are probed at once, maxAddresses how
-	// many of one border router.
+	// many of one border router. netdiag opens four border routers at
+	// once, so the last of their probes ends within 36 s: three requests of
+	// 3 s each, sixteen addresses, four at a time.
 	maxProbes    = 4
 	maxAddresses = 4
 )
@@ -163,6 +165,12 @@ func (s *restSource) Query(ctx context.Context, node func(thread.DiagnosticRespo
 // a prefix of its interfaces contains, or an IPv6 link-local address with its
 // zone. The loopback, unspecified and multicast addresses never are. An IPv4
 // address in IPv6 form is judged as the IPv4 address.
+//
+// This host's own addresses on those networks are among them, so that a border
+// router on the same machine can be asked. Any host on the link can therefore
+// have this one send the requests of [DiagnosticsTransport] to a service of its
+// own that listens there on the REST port; an AllowAddress of the host's own
+// refuses that.
 func OnLink(a netip.Addr) bool {
 	addrs, err := net.InterfaceAddrs()
 	if err != nil {

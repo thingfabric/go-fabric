@@ -4,6 +4,7 @@
 package netdiag_test
 
 import (
+	"cmp"
 	"context"
 	"encoding/hex"
 	"errors"
@@ -53,6 +54,9 @@ type bench struct {
 	conn     silentConn
 	registry *brdiscovery.Registry
 	*netdiag.Service
+	// names are network names by border router; the default is the same
+	// for all of a network.
+	names map[string]string
 
 	mu      sync.Mutex
 	batches []netdiag.Batch
@@ -110,6 +114,7 @@ func escaped(s string) string {
 func (b *bench) announce(xa, network string, ttl uint32, addresses ...string) {
 	b.t.Helper()
 	instance, host := "BR-"+xa+"._meshcop._udp.local.", "br-"+strings.ToLower(xa)+".local."
+	networkName := cmp.Or(b.names[xa], "Net-"+network[:2])
 	header := func(name string, typ uint16) dns.RR_Header {
 		return dns.RR_Header{Name: name, Rrtype: typ, Class: dns.ClassINET | 0x8000, Ttl: ttl}
 	}
@@ -117,7 +122,7 @@ func (b *bench) announce(xa, network string, ttl uint32, addresses ...string) {
 	m.Response = true
 	m.Answer = []dns.RR{
 		&dns.SRV{Hdr: header(instance, dns.TypeSRV), Target: host, Port: 49154},
-		&dns.TXT{Hdr: header(instance, dns.TypeTXT), Txt: []string{"xa=" + escaped(xa), "xp=" + escaped(network), "nn=Net-" + network[:2]}},
+		&dns.TXT{Hdr: header(instance, dns.TypeTXT), Txt: []string{"xa=" + escaped(xa), "xp=" + escaped(network), "nn=" + networkName}},
 	}
 	for _, a := range addresses {
 		if ip := net.ParseIP(a); ip.To4() != nil {
@@ -153,6 +158,8 @@ type transport struct {
 	// openTakes and openErr are how long an answer takes and what it is.
 	openTakes time.Duration
 	openErr   error
+	// takes is openTakes per border router.
+	takes func(brdiscovery.Entry) time.Duration
 	// answers is the network a border router says it is in; nil is the one
 	// it announces.
 	answers []byte
@@ -161,6 +168,7 @@ type transport struct {
 
 	mu      sync.Mutex
 	opened  []string
+	limits  []time.Duration // what each Open had left
 	queried []string
 
 	active, most atomic.Int32
@@ -169,9 +177,16 @@ type transport struct {
 func (tr *transport) Open(ctx context.Context, br brdiscovery.Entry) (netdiag.Source, bool, error) {
 	tr.mu.Lock()
 	tr.opened = append(tr.opened, br.ExtAddress)
+	if at, ok := ctx.Deadline(); ok {
+		tr.limits = append(tr.limits, time.Until(at))
+	}
 	tr.mu.Unlock()
+	takes := tr.openTakes
+	if tr.takes != nil {
+		takes = tr.takes(br)
+	}
 	select {
-	case <-time.After(tr.openTakes):
+	case <-time.After(takes):
 	case <-ctx.Done():
 		return nil, false, ctx.Err()
 	}
@@ -189,6 +204,13 @@ func (tr *transport) counts() (opened, queried int) {
 	tr.mu.Lock()
 	defer tr.mu.Unlock()
 	return len(tr.opened), len(tr.queried)
+}
+
+// history is the border routers opened so far, in order.
+func (tr *transport) history() []string {
+	tr.mu.Lock()
+	defer tr.mu.Unlock()
+	return slices.Clone(tr.opened)
 }
 
 type source struct {
@@ -248,7 +270,7 @@ func TestFetchAndCache(t *testing.T) {
 		b.start(tr)
 		b.announce("AAAAAAAAAAAAAAAA", home, day, "fd00::1")
 		first := b.fetch(home, false)
-		if first.Partial != "" || len(first.Nodes) != 1 || first.Source != netdiag.KindOTBRREST || first.ExtPanID != home || first.NetworkName != "Net-11" || !first.CollectedAt.Equal(time.Now()) {
+		if first.Partial != "" || len(first.Nodes) != 1 || first.Source != netdiag.KindOTBRREST || first.ExtPANID != home || first.NetworkName != "Net-11" || !first.CollectedAt.Equal(time.Now()) {
 			b.t.Errorf("batch %+v", first)
 		}
 		time.Sleep(netdiag.Lifetime - time.Second)
@@ -377,7 +399,7 @@ func TestFetchOfAFailingSource(t *testing.T) {
 		"unreachable": {err: fmt.Errorf("x: %w", netdiag.ErrUnreachable), reason: netdiag.ReasonUnreachable},
 		"protocol":    {err: fmt.Errorf("x: %w", netdiag.ErrProtocol), reason: netdiag.ReasonProtocol},
 		"another":     {err: errors.New("x"), reason: netdiag.ReasonTimeout},
-		"after nodes": {err: netdiag.ErrUnreachable, nodes: 2},
+		"after nodes": {err: netdiag.ErrUnreachable, nodes: 2, reason: netdiag.ReasonUnreachable},
 	} {
 		bubble(t, name, func(b *bench) {
 			tr := &transport{query: func(_ context.Context, node func(thread.DiagnosticResponse)) error {
@@ -675,7 +697,7 @@ func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		b := newBench(t, &transport{})
 		for _, id := range []string{"not-hex", "", "11", home + "00"} {
-			if _, ok, err := b.Fetch(t.Context(), id, false); ok || !errors.Is(err, netdiag.ErrExtPanID) {
+			if _, ok, err := b.Fetch(t.Context(), id, false); ok || !errors.Is(err, netdiag.ErrExtPANID) {
 				t.Errorf("%q: %v, %v", id, ok, err)
 			}
 		}
@@ -683,8 +705,8 @@ func TestFetchRefusesAnInvalidNetwork(t *testing.T) {
 		for i := range 300 {
 			b.fetch(fmt.Sprintf("%016X", i), false)
 		}
-		if cached := b.Cached(); len(cached) != 256 || cached[0].ExtPanID != fmt.Sprintf("%016X", 44) {
-			t.Errorf("%d cached, the first %s", len(cached), cached[0].ExtPanID)
+		if cached := b.Cached(); len(cached) != 256 || cached[0].ExtPANID != fmt.Sprintf("%016X", 44) {
+			t.Errorf("%d cached, the first %s", len(cached), cached[0].ExtPANID)
 		}
 	})
 }

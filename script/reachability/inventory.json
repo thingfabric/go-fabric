@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13466,
-  "initializers": 466,
+  "entry_points": 13474,
+  "initializers": 467,
   "entry_packages": [
     ".",
     "bdx",
@@ -382,9 +382,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31841,
+    "total_exported": 31844,
     "reachable": 24312,
-    "whitelisted": 7513,
+    "whitelisted": 7516,
     "unreachable": 16
   },
   "by_package": [
@@ -49964,6 +49964,20 @@
       "line": 204
     },
     {
+      "package": "thread/netdiag",
+      "identifier": "TestAskOfARemovedRouter",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "thread/netdiag/service_internal_test.go",
+      "line": 48
+    },
+    {
+      "package": "thread/netdiag",
+      "identifier": "TestForcedWaitsPastAnUnforced",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "thread/netdiag/service_internal_test.go",
+      "line": 67
+    },
+    {
       "package": "thread/otbr",
       "identifier": "TestActivationOfUnknownOutcomeKeepsTheRevertOwed",
       "reason": "auto-whitelist:pattern=test-file",
@@ -50077,6 +50091,13 @@
     },
     {
       "package": "thread/otbr",
+      "identifier": "TestCollectionBodies",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "thread/otbr/borderrouter_test.go",
+      "line": 533
+    },
+    {
+      "package": "thread/otbr",
       "identifier": "TestCommitKeepsAnActivationThatOverlapsIt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/borderrouter_commit_a8_test.go",
@@ -50157,7 +50178,7 @@
       "identifier": "TestOtbrRestClientActions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 451
+      "line": 458
     },
     {
       "package": "thread/otbr",

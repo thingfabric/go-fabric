@@ -650,7 +650,7 @@ func (r *Registry) repointTrelTargetLocked(xa, previous, host string) {
 
 // releaseTargetLocked ends the instance's part in the watch of its SRV
 // target, and the watch with the last part. Mirrors matter.js
-// packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:555-562
+// packages/thread-br-client/src/discovery/BorderRouterRegistry.ts:555-563
 // (#releaseTarget) at 2fc8945be.
 func (r *Registry) releaseTargetLocked(inst *instance) {
 	t := r.targets[inst.target]

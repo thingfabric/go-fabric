@@ -127,7 +127,7 @@ func (s *sweeps) share(ctx context.Context, collect func(context.Context) ([]thr
 	return nil, ctx.Err()
 }
 
-// collectOnce is #collectOnce (OtbrRestDiagnosticSource.ts:225-250).
+// collectOnce is #collectOnce (OtbrRestDiagnosticSource.ts:225-246).
 func (c *Client) collectOnce(ctx context.Context, api DiagnosticsAPI) ([]thread.DiagnosticResponse, error) {
 	var nodes []thread.DiagnosticResponse
 	switch api {

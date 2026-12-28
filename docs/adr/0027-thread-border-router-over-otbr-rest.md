@@ -292,8 +292,8 @@ decisions above and confirms the third.
    something at the border router: `DELETE /api/diagnostics`, which drops the
    results of the last collection, and `POST /api/actions` with
    `updateDeviceCollectionTask`, which has it look for the network's devices,
-   or with `getNetworkDiagnosticTask`, which has it query one. The second is
-   needed because newer builds may know no device before it. None of them
+   or with `getNetworkDiagnosticTask`, which has it query one. matter.js's
+   collection sends the second before the third. None of them
    changes the Thread network. Nothing else is added: the counter reset, the
    energy scan, the commissioner and joiner operations and the factory reset
    stay unwrapped. The client has a closed type of the two tasks and exports
@@ -314,7 +314,8 @@ decisions above and confirms the third.
 
 Consequence: the controller of such a host sends HTTP requests to addresses it
 learned from DNS-SD, which any host on the link can announce. The transport
-therefore connects only to addresses on the host's own networks unless the
+therefore connects only to addresses on the host's own networks, the host's own
+interface addresses among them and the loopback address not, unless the
 host decides otherwise, checks that where the connection is made, uses no proxy
 and follows no redirect, and bounds the answers, the devices, the probes and
 the time (`docs/guides/limits.md`). What remains is stated in the

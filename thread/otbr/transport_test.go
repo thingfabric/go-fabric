@@ -104,7 +104,7 @@ func counting(t *testing.T, h http.HandlerFunc) (*httptest.Server, *atomic.Int32
 func node(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, otbrtest.NodeCamel) }
 
 // TestTransportConnectsOnlyWhereAllowed: the default policy keeps a border
-// router that announces the loopback address from a request to this machine,
+// router that announces the loopback address from a request there,
 // and the connection itself is refused, not only the choice of the address.
 func TestTransportConnectsOnlyWhereAllowed(t *testing.T) {
 	t.Parallel()

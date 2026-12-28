@@ -149,13 +149,29 @@ func (r response) ok() bool { return r.status >= 200 && r.status < 300 }
 func (c *Client) do(ctx context.Context, method, path, accept, contentType string, body []byte) (response, error) {
 	ctx, cancel := clock.WithTimeout(ctx, c.clock, c.timeout)
 	defer cancel()
+	resp, err := c.send(ctx, method, path, accept, contentType, body)
+	if err != nil {
+		return response{}, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	// A misbehaving border router costs bounded memory; matter.js reads the
+	// whole answer (OtbrRestClient.ts:757-788).
+	text, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, bodyLimit(path)))
+	if err != nil {
+		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
+	}
+	return response{status: resp.StatusCode, body: text}, nil
+}
+
+// send sends one request and returns the answer with its body unread.
+func (c *Client) send(ctx context.Context, method, path, accept, contentType string, body []byte) (*http.Response, error) {
 	var reader io.Reader
 	if body != nil {
 		reader = bytes.NewReader(body)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, c.baseURL+path, reader)
 	if err != nil {
-		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
+		return nil, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
 	}
 	if accept != "" {
 		req.Header.Set("Accept", accept)
@@ -165,21 +181,34 @@ func (c *Client) do(ctx context.Context, method, path, accept, contentType strin
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
+		return nil, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
 	}
-	defer func() { _ = resp.Body.Close() }()
-	// A misbehaving border router costs bounded memory; matter.js reads the
-	// whole answer (OtbrRestClient.ts:757-788).
-	text, err := io.ReadAll(http.MaxBytesReader(nil, resp.Body, maxResponseBody))
-	if err != nil {
-		return response{}, &Error{Code: CodeUnreachable, Message: fmt.Sprintf("%s %s failed", method, path), Cause: err}
-	}
-	return response{status: resp.StatusCode, body: text}, nil
+	return resp, nil
 }
 
-// maxResponseBody bounds a border router's answer; the REST API's largest,
-// the dataset and the diagnostics, are a few KiB.
-const maxResponseBody = 1 << 20
+// The bounds of a border router's answer: maxCollectionBody that of the
+// endpoints with one entry per device of the network, maxResponseBody that of
+// the others. Both are chosen; the sizes a border router of a large network
+// sends have not been measured.
+const (
+	maxResponseBody   = 1 << 20
+	maxCollectionBody = 8 << 20
+)
+
+func bodyLimit(path string) int64 {
+	switch path {
+	case pathDevices, pathDiagnosticsCollection, pathDiagnostics:
+		return maxCollectionBody
+	}
+	return maxResponseBody
+}
+
+// The endpoints with one entry per device.
+const (
+	pathDevices               = "/api/devices"
+	pathDiagnosticsCollection = "/api/diagnostics"
+	pathDiagnostics           = "/diagnostics"
+)
 
 // statusError is a non-2xx answer (OtbrRestClient.ts:762-766).
 func statusError(method, path string, status int) *Error {
@@ -358,7 +387,7 @@ func (c *Client) Diagnostics(ctx context.Context) ([]thread.DiagnosticResponse, 
 }
 
 func (c *Client) diagnostics(ctx context.Context, log *slog.Logger) ([]thread.DiagnosticResponse, error) {
-	entries, err := fetch(ctx, c, "/diagnostics", "an array", asList)
+	entries, err := fetch(ctx, c, pathDiagnostics, "an array", asList)
 	if err != nil {
 		return nil, err
 	}
@@ -544,13 +573,13 @@ func collection(body json.RawMessage) ([]json.RawMessage, bool) {
 // border router's actions last collected; [Client.CollectDiagnostics] has it
 // collect them anew.
 func (c *Client) DiagnosticsCollection(ctx context.Context) ([]json.RawMessage, error) {
-	return fetch(ctx, c, "/api/diagnostics", "an array", collection)
+	return fetch(ctx, c, pathDiagnosticsCollection, "an array", collection)
 }
 
 // Devices fetches the discovered-device directory /api/devices, each entry
 // as the border router sent it (listDevices, OtbrRestClient.ts:636-640).
 func (c *Client) Devices(ctx context.Context) ([]json.RawMessage, error) {
-	return fetch(ctx, c, "/api/devices", "an array", collection)
+	return fetch(ctx, c, pathDevices, "an array", collection)
 }
 
 // DiagnosticsAPI is the diagnostics flavour a border router serves
@@ -575,16 +604,29 @@ func (c *Client) DetectDiagnosticsAPI(ctx context.Context) (DiagnosticsAPI, erro
 	for _, probe := range []struct {
 		path string
 		api  DiagnosticsAPI
-	}{{"/api/diagnostics", DiagnosticsAPICollection}, {"/diagnostics", DiagnosticsAPILegacy}} {
-		r, err := c.do(ctx, http.MethodGet, probe.path, "application/json", "", nil)
+	}{{pathDiagnosticsCollection, DiagnosticsAPICollection}, {pathDiagnostics, DiagnosticsAPILegacy}} {
+		served, err := c.serves(ctx, probe.path)
 		if err != nil {
 			return "", err
 		}
-		if r.ok() {
+		if served {
 			return probe.api, nil
 		}
 	}
 	return DiagnosticsAPINone, nil
+}
+
+// serves reports whether path answers 2xx, without reading the answer, which
+// may be large (#probeOk, OtbrRestClient.ts:666-686).
+func (c *Client) serves(ctx context.Context, path string) (bool, error) {
+	ctx, cancel := clock.WithTimeout(ctx, c.clock, c.timeout)
+	defer cancel()
+	resp, err := c.send(ctx, http.MethodGet, path, "application/json", "", nil)
+	if err != nil {
+		return false, err
+	}
+	_ = resp.Body.Close()
+	return response{status: resp.StatusCode}.ok(), nil
 }
 
 // The mutating requests of a collection, reached only through
@@ -593,7 +635,7 @@ func (c *Client) DetectDiagnosticsAPI(ctx context.Context) (DiagnosticsAPI, erro
 // clearDiagnostics drops the results the border router keeps: DELETE
 // /api/diagnostics (clearDiagnostics, OtbrRestClient.ts:642-645).
 func (c *Client) clearDiagnostics(ctx context.Context) error {
-	return c.mutate(ctx, http.MethodDelete, "/api/diagnostics", "", nil)
+	return c.mutate(ctx, http.MethodDelete, pathDiagnosticsCollection, "", nil)
 }
 
 // actionKind is a task the client may have a border router run. The two
@@ -640,11 +682,24 @@ func (c *Client) startAction(ctx context.Context, kind actionKind, attributes an
 		}](started[0])
 		id = w.ID.value
 	}
-	// The id becomes a part of a path, so it must be one part of it.
-	if id == "" || strings.ContainsAny(id, "/?#%") {
+	if !usableActionID(id) {
 		return "", protocolError("POST %s returned no usable action id", path)
 	}
 	return id, nil
+}
+
+// maxActionID is the longest action id taken.
+const maxActionID = 128
+
+// usableActionID reports whether id can stand as one part of a path as it is:
+// the characters a URL leaves unescaped, and neither of the dot segments.
+func usableActionID(id string) bool {
+	if id == "" || len(id) > maxActionID || id == "." || id == ".." {
+		return false
+	}
+	return !strings.ContainsFunc(id, func(r rune) bool {
+		return (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') && !strings.ContainsRune("._~-", r)
+	})
 }
 
 // actionStatus is the status of a started task (getAction,

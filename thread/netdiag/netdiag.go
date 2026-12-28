@@ -13,7 +13,9 @@
 //
 // The service has the behaviour of matterjs-server's
 // ThreadDiagnosticsService; notes/parity/by_design.md
-// (BD-matterjs-server-ThreadDiagnostics) has where it differs.
+// (BD-matterjs-server-ThreadDiagnostics) has where it differs. Its times are
+// that service's defaults and fixed on purpose: they pace the requests to
+// border routers that belong to somebody, and no host has needed others.
 package netdiag
 
 import (
@@ -36,12 +38,16 @@ const KindOTBRREST Kind = "otbr-rest"
 type Transport interface {
 	// Open finds out whether br can be asked this way; ok is false, without
 	// an error, for a border router that does not offer it. The service calls
-	// it once per border router, and again when the source failed or a forced
-	// [Service.Fetch] finds none.
+	// it once per border router, and again when the source failed, when the
+	// addresses changed or when a forced [Service.Fetch] finds none; for four
+	// border routers at once. ctx ends after a minute, and what Open found
+	// out until then does not count as an answer.
 	Open(ctx context.Context, br brdiscovery.Entry) (src Source, ok bool, err error)
 }
 
-// Source is a border router that answers for its network.
+// Source is a border router that answers for its network. It holds nothing open
+// between two calls of Query: the service drops one without notice when its
+// border router goes, when a query failed or when the service closes.
 type Source interface {
 	Kind() Kind
 	// ExtPANID is the network the border router says it is in.
@@ -100,9 +106,9 @@ func (r Reason) Terminal() bool {
 // Batch is the diagnostics of one network as one point of a collection had
 // them.
 type Batch struct {
-	// ExtPanID is the network, as in [brdiscovery.Entry]: 16 upper-case hex
+	// ExtPANID is the network, as in [brdiscovery.Entry]: 16 upper-case hex
 	// digits.
-	ExtPanID    string
+	ExtPANID    string
 	NetworkName string
 	CollectedAt time.Time
 	// Source is how the nodes were asked; "" when nobody was.
@@ -110,6 +116,7 @@ type Batch struct {
 	// Nodes are the records in the order they arrived. Batches share them:
 	// they are not to be changed.
 	Nodes []thread.DiagnosticResponse
-	// Partial is why the batch is not complete; "" for a complete one.
+	// Partial is why the batch is not complete; "" for a complete one. A
+	// batch a failure ended has the nodes that arrived before it.
 	Partial Reason
 }

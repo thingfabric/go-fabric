@@ -430,6 +430,8 @@ func TestStartActionID(t *testing.T) {
 	for _, body := range []string{
 		`{}`, `{"data":[]}`, `{"data":[{}]}`, `{"data":[{"id":7}]}`, `{"data":[{"id":""}]}`, `nonsense`,
 		`{"data":[{"id":"../../node/dataset/active"}]}`, `{"data":[{"id":"a?b"}]}`, `{"data":[{"id":"a#b"}]}`, `{"data":[{"id":"a%2fb"}]}`,
+		`{"data":[{"id":"."}]}`, `{"data":[{"id":".."}]}`, `{"data":[{"id":"a b"}]}`, `{"data":[{"id":"a\\nb"}]}`, `{"data":[{"id":"ä"}]}`, `{"data":[{"id":"a;b"}]}`,
+		`{"data":[{"id":"` + strings.Repeat("a", maxActionID+1) + `"}]}`,
 	} {
 		_, err := newStub().on("POST", "/api/actions", 200, body).client(t).startAction(t.Context(), actionGetNetworkDiagnostic, nil)
 		if err == nil {
@@ -437,6 +439,11 @@ func TestStartActionID(t *testing.T) {
 			continue
 		}
 		expectCode(t, err, CodeProtocol)
+	}
+	for _, id := range []string{"7", "a.b", "...", "3F2504E0-4f89_~", strings.Repeat("a", maxActionID)} {
+		if got, err := newStub().on("POST", "/api/actions", 200, `{"data":[{"id":"`+id+`"}]}`).client(t).startAction(t.Context(), actionGetNetworkDiagnostic, nil); err != nil || got != id {
+			t.Errorf("%s: %q, %v", id, got, err)
+		}
 	}
 	for _, body := range []string{`nonsense`, `{}`, `{"data":{}}`, `{"data":{"attributes":{"status":1}}}`} {
 		_, err := newStub().on("GET", "/api/actions/a", 200, body).client(t).actionStatus(t.Context(), "a")

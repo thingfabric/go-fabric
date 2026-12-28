@@ -6957,7 +6957,8 @@ matter.js's `DiagnosticSource` has `canQuery`, `queryUnicast`,
 (`packages/thread-br-client/src/diagnostic/DiagnosticSource.ts:42-66` at
 `2fc8945be`), and its REST source ignores the arguments of the second and the
 third or answers them with a whole collection (`queryUnicast`,
-`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:146-167`).
+`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:146-167`,
+and `queryMulticast`, `OtbrRestDiagnosticSource.ts:169-189`).
 `thread/netdiag` has `Transport.Open`, which finds out whether a border router
 can be asked, and `Source.Query`, which delivers its network's nodes. Reason:
 it is what the service calls. A query of one node has no caller; resetting
@@ -6974,13 +6975,17 @@ type it is told and puts the action id the border router answered into a path
 `2fc8945be`); a collection asks every device of the directory and has no limit
 of its own (`#collectViaActions`,
 `packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`).
-`thread/otbr` starts the two diagnostic tasks and no other, refuses an action id
-that is more than one part of a path, queries at most 256 devices for at most
+`thread/otbr` starts the two diagnostic tasks and no other, takes an action id
+of at most 128 characters a URL leaves unescaped, reads at most 8 MiB of devices
+or diagnostics, queries at most 256 devices for at most
 three minutes and then returns what there is. `otbr.DiagnosticsTransport`
 connects only to an address its policy allows, by default one of the host's own
 networks (`OnLink`), checked where the connection is made; it uses no proxy,
 follows no redirect, probes at most four addresses of a border router and four
-at once. Reason: the addresses come from DNS-SD, where any host of the link
+at once. A number of a record is taken when it is an integer its field holds and
+left out with a line in the log otherwise (`number`), where matter.js takes any
+number (`asNumber`, `packages/thread-br-client/src/otbr-rest/translation.ts:44-46`).
+Reason: the addresses come from DNS-SD, where any host of the link
 announces what it likes, and no host names the border router as it does for the
 management server. Pinned by `TestCollectDiagnosticsSendsOnlyItsRequests`,
 `TestCollectDiagnosticsBounds`, `TestStartActionID` and the tests of
@@ -7011,6 +7016,18 @@ border router when it appears. Differences:
 - A forced fetch lets the running collection end where matterjs-server cancels
   it, which over REST waits for its end as well; the callers that force
   meanwhile share the one that follows.
+- A source that fails after it delivered nodes ends the batch with its reason,
+  the nodes kept; the next fetch collects anew, and the batch expires like a
+  complete one. matterjs-server publishes it as complete and serves it for the
+  hour (`:806-815`). Reason: the caller cannot tell a small network from a query
+  that broke off.
+- The reasons do not name the source: `unreachable`, `protocol` and
+  `no_responses_yet`, where matterjs-server has `rest_unreachable`,
+  `rest_protocol` and a `rest_` and a `meshcop_no_responses_yet` (`:29-40`).
+  `Batch.Source` says which it was; a host with matterjs-server's wire format
+  puts the two together.
+- Four border routers are probed at a time, 64 wait, those a fetch needs first;
+  one whose probe ran out of time counts as not asked.
 - A collection ends after four minutes, and the cache holds 256 networks.
 - The host's transport is the switch, so the service is off without one;
   matterjs-server's option is on by default (`:195`).
