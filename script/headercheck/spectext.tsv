@@ -3504,7 +3504,7 @@ controller/internal/clientseam/clientseam.go	a1871086a0d5	0
 controller/internal/nodecycle/nodecycle.go	d5e773344cf8	0
 controller/internal/nodecycle/nodecycle_parity_matterjsserver_test.go	b8735b941eff	0
 controller/internal/timekeeper/timekeeper.go	ea113b0a8925	0
-controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go	174bddc039c1	0
+controller/internal/timekeeper/timekeeper_parity_matterjsserver_test.go	c70178837c7e	0
 controller/internal/updates/announcements.go	45870cdcfa1e	0
 controller/internal/updates/announcements_close_internal_test.go	3de822d92502	0
 controller/internal/updates/attempt_rules_test.go	4e7f5864f795	0

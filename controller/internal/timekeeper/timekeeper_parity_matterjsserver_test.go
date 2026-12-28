@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -398,4 +399,33 @@ func TestKeeperSlotIsThePushs(t *testing.T) {
 		n.Register(1)
 		n.after(0, 1)
 	})
+}
+
+// TestKeeperLogsTheOutcome: a node that keeps its own time is no failure, a
+// zone that did not arrive is one.
+func TestKeeperLogsTheOutcome(t *testing.T) {
+	t.Parallel()
+	for want, res := range map[string]timesync.Result{
+		"level=INFO msg=matter.controller.time.declined node=1":                {Declined: true},
+		"level=INFO msg=matter.controller.time.synced node=1":                  {},
+		"level=WARN msg=matter.controller.time.zone_failed node=1 err=no zone": {Zone: errors.New("no zone")},
+	} {
+		synctest.Test(t, func(t *testing.T) {
+			var log strings.Builder
+			k := New(Config{
+				Clock: clock.System{}, Logger: slog.New(slog.NewTextHandler(&log, nil)),
+				Sync:      func(context.Context, string) (timesync.Result, error) { return res, nil },
+				Connected: func(string) bool { return true }, Deferred: func(string) bool { return false },
+				Nodes: func() int { return 1 }, NextChange: func() (time.Duration, bool) { return 0, false },
+			})
+			k.Register("1")
+			time.Sleep(startupDelay(1) + time.Second)
+			if err := k.Close(t.Context()); err != nil {
+				t.Error(err)
+			}
+			if got := strings.ReplaceAll(log.String(), `"`, ""); !strings.Contains(got, want) {
+				t.Errorf("logged %q, want %q", got, want)
+			}
+		})
+	}
 }
