@@ -1,0 +1,2347 @@
+{
+  "gaps": [
+    {
+      "path": "*",
+      "property": "global datatype",
+      "ours": "absent",
+      "reason": "A global data type the XML does not have; no element of the overlay refers to it."
+    },
+    {
+      "path": "*.COREMODES",
+      "property": "feature",
+      "ours": "absent",
+      "reason": "The XML has it in Thermostat Mode alone, not in the other clusters of the mode base."
+    },
+    {
+      "path": "*.ChangeToModeByCoreTag",
+      "property": "command",
+      "ours": "absent",
+      "reason": "The XML has it in Thermostat Mode alone, not in the other clusters of the mode base."
+    },
+    {
+      "path": "*.CoreModeTags",
+      "property": "attribute",
+      "ours": "absent",
+      "reason": "The XML has it in Thermostat Mode alone, not in the other clusters of the mode base."
+    },
+    {
+      "path": "*.MeasurementUnitEnum.Dbpm",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "*.MeasurementUnitEnum.Pcft",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "AccessControl.AccessControlEntryPrivilegeEnum.ProxyView",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Closure.RootNode.GroupcastListenerCond (condition)",
+      "property": "conditionRequirement",
+      "ours": "absent",
+      "reason": "The XML has no mark for a condition a device type sets for the root node."
+    },
+    {
+      "path": "ClosureDimension.RangePercent100thsStruct.Max",
+      "property": "constraint",
+      "ours": "minto100",
+      "reason": "The base writes the bound in percent, the XML in hundredths (closure-dimension-cluster.xml:108-109,170,176); the numbers were not taken over."
+    },
+    {
+      "path": "ClosureDimension.Resolution",
+      "property": "constraint",
+      "ours": "0.01to10000",
+      "reason": "The base writes the bound in percent, the XML in hundredths (closure-dimension-cluster.xml:108-109,170,176); the numbers were not taken over."
+    },
+    {
+      "path": "ClosureDimension.StepValue",
+      "property": "constraint",
+      "ours": "0.01to10000",
+      "reason": "The base writes the bound in percent, the XML in hundredths (closure-dimension-cluster.xml:108-109,170,176); the numbers were not taken over."
+    },
+    {
+      "path": "ClosurePanel.RootNode.GroupcastListenerCond (condition)",
+      "property": "conditionRequirement",
+      "ours": "absent",
+      "reason": "The XML has no mark for a condition a device type sets for the root node."
+    },
+    {
+      "path": "ColorTemperatureLight.OccupancySensing (client)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "ColorTemperatureLight.ScenesManagement (server)",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "CommodityTariff.TariffComponentStruct.ExternalId",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchContent.ContentAppProductId",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchContent.ContentAppVendorId",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchURLInfoStruct.ContentHeaders",
+      "property": "constraint",
+      "ours": "max10",
+      "reason": "The XML states the length of the list, not of its entries."
+    },
+    {
+      "path": "ContentLauncher.LaunchURLInfoStruct.QueueType",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.ContentHeaders",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.ContentHeaders",
+      "property": "constraint",
+      "ours": "max10",
+      "reason": "The XML states the length of the list, not of its entries."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.ContentType",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.NextUrl",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.OffsetMillisecs",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.QueueType",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.LaunchUrl.QueueType",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "ContentLauncher.Movable",
+      "property": "quality",
+      "ours": "none",
+      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
+    },
+    {
+      "path": "ContentLauncher.Presets",
+      "property": "quality",
+      "ours": "none",
+      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
+    },
+    {
+      "path": "ContentLauncher.ReplicationInfoStruct.ContentAppInfo",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.ReplicationInfoStruct.LaunchUrlInfo",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.AccountMismatch",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.ContentAppNotAvailable",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.InvalidData",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.PresetNotFound",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.ReplicationNotAllowed",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.StatusEnum.ReplicationNotSupported",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "ContentLauncher.SupportedStreamingProtocols",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.Cause",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.MaxPower",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.MaxPower",
+      "property": "constraint",
+      "ours": "max4611686018427387903",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.MinPower",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustRequest.MinPower",
+      "property": "constraint",
+      "ours": "max4611686018427387903",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerRangeAdjustStruct.MaxPower",
+      "property": "constraint",
+      "ours": "max4611686018427387903",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "DimmableLight.ScenesManagement (server)",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "DoorLock.SecurityLevel",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "DoorLock.Toggle",
+      "property": "command",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "ElectricalEnergyTariff.CommodityTariff (server)",
+      "property": "conformance",
+      "ours": "o.a+",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "ExtendedColorLight.OccupancySensing (client)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "ExtendedColorLight.ScenesManagement (server)",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "FanControl.FanModeEnum.On",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "FanControl.FanModeEnum.Smart",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "GroupKeyManagement.*",
+      "property": "attribute",
+      "ours": "absent",
+      "reason": "The XML has no attribute with the id of the base's GroupcastAdoption; the overlay follows the XML."
+    },
+    {
+      "path": "Groupcast.GroupcastTestResultEnum.UnknownGroup",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "IcdManagement.MonitoringRegistrationStruct.Key",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "JointFabricDatastore.DatastoreGroupKeyMulticastPolicyEnum",
+      "property": "datatype",
+      "ours": "present",
+      "reason": "A data type of elements the base deprecates; it stays with them."
+    },
+    {
+      "path": "JointFabricDatastore.DatastoreGroupKeySetStruct.GroupKeyMulticastPolicy",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "LevelControl.CurrentFrequency",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "LevelControl.FQ",
+      "property": "feature",
+      "ours": "present",
+      "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "LevelControl.MaxFrequency",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "LevelControl.MinFrequency",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "LevelControl.MoveToClosestFrequency",
+      "property": "command",
+      "ours": "present",
+      "reason": "Of the provisional feature FQ, which the XML deprecates; the module keeps the base's provisional state."
+    },
+    {
+      "path": "Messages.MessageNotPresented.MessageId",
+      "property": "type",
+      "ours": "octstr",
+      "reason": "The XML has the encoded type; the base's named type has no counterpart in it."
+    },
+    {
+      "path": "MicrowaveOvenControl.SetCookingParameters.PowerSetting",
+      "property": "constraint",
+      "ours": "minpowertomaxpower",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "MicrowaveOvenControl.SetCookingParameters.WattSettingIndex",
+      "property": "conformance",
+      "ours": "[watts].b+",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.AddOrUpdateWiFiNetwork.ClientIdentifier",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.AddOrUpdateWiFiNetwork.NetworkIdentity",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.AddOrUpdateWiFiNetwork.PossessionNonce",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.NetworkConfigResponse.ClientIdentity",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.NetworkConfigResponse.PossessionSignature",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.NetworkInfoStruct.ClientIdentifier",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.NetworkInfoStruct.NetworkIdentifier",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.QueryIdentityResponse.PossessionSignature",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "NetworkCommissioning.WiFiSecurityBitmap.Ieee8021X",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OnOffLight.RootNode.GroupcastListenerCond (condition)",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "OnOffLight.ScenesManagement (server)",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileBitmap.SupportsEcdsaMatterLegacy",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileBitmap.SupportsMlDsa44",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileBitmap.SupportsMlDsa65",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileEnum.EcdsaMatterLegacy",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileEnum.MlDsa44",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.AttestationCryptoProfileEnum.MlDsa65",
+      "property": "conformance",
+      "ours": "undefined",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainRequest.CryptoProfile",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainRequest.MaxSegmentSize",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainRequest.SegmentId",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainResponse.Certificate",
+      "property": "constraint",
+      "ours": "max600",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainResponse.NextSegmentId",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainResponse.NextSegmentId",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainResponse.TotalDocumentSize",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "OperationalCredentials.CertificateChainResponse.TotalDocumentSize",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.CryptoProfileChainStruct.DacCrypto",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.CryptoProfileChainStruct.PaaCrypto",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.CryptoProfileChainStruct.PaiCrypto",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalCredentials.PQCDeviceAttestationProfileStruct.DacSupportedProfiles",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OperationalState.OperationalState",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "OvenCavityOperationalState.OperationalState",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "PowerSource.Order",
+      "property": "quality",
+      "ours": "nonvolatile",
+      "reason": "The base states the attribute as nonvolatile and the XML has no mark for it; the module keeps the base's value."
+    },
+    {
+      "path": "PowerSourceConfiguration.Sources",
+      "property": "quality",
+      "ours": "nonvolatile",
+      "reason": "The base states the attribute as nonvolatile and the XML has no mark for it; the module keeps the base's value."
+    },
+    {
+      "path": "PumpConfigurationAndControl.AlarmMask",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "PushAvStreamTransport.CMAFInterfaceEnum.Interface2Dash",
+      "property": "conformance",
+      "ours": "p,m",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "PushAvStreamTransport.CMAFInterfaceEnum.Interface2Hls",
+      "property": "conformance",
+      "ours": "p,m",
+      "reason": "The XML states an enum value or a bit without a conformance."
+    },
+    {
+      "path": "RoomAirConditioner.ThermostatMode (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "RoomAirConditioner.ThermostatMode (server).StartUpMode",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "RoomAirConditioner.ThermostatMode (server).SupportedModes",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "RvcOperationalState.OperationalState",
+      "property": "constraint",
+      "ours": "undefined",
+      "reason": "The XML has a place for numeric bounds only; the module keeps the ones the XML or the base states."
+    },
+    {
+      "path": "ScenesManagement.SceneInfoStruct.CurrentGroup",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ScenesManagement.SceneInfoStruct.CurrentScene",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "ScenesManagement.SceneInfoStruct.SceneValid",
+      "property": "conformance",
+      "ours": "m",
+      "reason": "The XML states a field as optional or not and has no place for a condition; the module keeps that."
+    },
+    {
+      "path": "SmokeCoAlarm.SmokeConcentrationMeasurement (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "Thermostat.CriticalFreezeProtection",
+      "property": "quality",
+      "ours": "none",
+      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
+    },
+    {
+      "path": "Thermostat.CriticalOverheatProtection",
+      "property": "quality",
+      "ours": "none",
+      "reason": "The XML has no mark for a nonvolatile attribute; no server code read states it."
+    },
+    {
+      "path": "Thermostat.HvacSystemTypeConfiguration",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.OccupiedSetback",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.OccupiedSetbackMax",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.OccupiedSetbackMin",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.PiCoolingDemand",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.PiHeatingDemand",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.SB",
+      "property": "feature",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.ScheduleModeBitmap",
+      "property": "datatype",
+      "ours": "present",
+      "reason": "A data type of elements the base deprecates; it stays with them."
+    },
+    {
+      "path": "Thermostat.StartOfWeekEnum",
+      "property": "datatype",
+      "ours": "present",
+      "reason": "A data type of elements the base deprecates; it stays with them."
+    },
+    {
+      "path": "Thermostat.ThermostatMode (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "Thermostat.ThermostatMode (server).StartUpMode",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "Thermostat.ThermostatMode (server).SupportedModes",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "Thermostat.ThermostatProgrammingOperationMode",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetback",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetbackMax",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetbackMin",
+      "property": "attribute",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    },
+    {
+      "path": "Thermostat.WeeklyScheduleTransitionStruct",
+      "property": "datatype",
+      "ours": "present",
+      "reason": "A data type of elements the base deprecates; it stays with them."
+    },
+    {
+      "path": "WaterHeater.ThermostatMode (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "WaterHeater.ThermostatMode (server).StartUpMode",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "WaterHeater.ThermostatMode (server).SupportedModes",
+      "property": "attribute requirement",
+      "ours": "absent",
+      "reason": "The XML has no requirement on the attributes of a required cluster beyond its features."
+    },
+    {
+      "path": "WaterHeater.ThermostatUserInterfaceConfiguration (server)",
+      "property": "conformance",
+      "ours": "o",
+      "reason": "The XML states a cluster requirement as mandatory or optional and has no place for a condition; the module keeps the value stated here."
+    },
+    {
+      "path": "WindowCovering.ConfigStatusBitmap.OnlineReserved",
+      "property": "field",
+      "ours": "present",
+      "reason": "Deprecated or disallowed in the base: the overlay takes out live elements only."
+    }
+  ],
+  "withheld": [
+    {
+      "kind": "cluster",
+      "path": "ElectricalAlarm",
+      "id": 161,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it.",
+      "optionalFor": [
+        "BatteryStorage",
+        "ElectricalMeter",
+        "ElectricalSensor",
+        "EnergyEvse",
+        "HeatPump",
+        "SolarPower",
+        "WaterHeater"
+      ]
+    },
+    {
+      "kind": "cluster",
+      "path": "ElectricalDistribution",
+      "id": 162,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "cluster",
+      "path": "ElectricalProtectionAlarm",
+      "id": 163,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "cluster",
+      "path": "Humidistat",
+      "id": 517,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "cluster",
+      "path": "ProximityRanging",
+      "id": 1075,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "cluster",
+      "path": "NetworkIdentityManagement",
+      "id": 1104,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it.",
+      "optionalFor": [
+        "NetworkInfrastructureManager"
+      ]
+    },
+    {
+      "kind": "cluster",
+      "path": "CommissioningProxy",
+      "id": 1109,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it.",
+      "optionalFor": [
+        "NetworkInfrastructureManager"
+      ]
+    },
+    {
+      "kind": "cluster",
+      "path": "MediaFileManagement",
+      "id": 1297,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "cluster",
+      "path": "AudioControl",
+      "id": 1298,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it.",
+      "optionalFor": [
+        "Speaker"
+      ]
+    },
+    {
+      "kind": "cluster",
+      "path": "MediaPlayback",
+      "id": 1286,
+      "reason": "The XML has revision 3 with two more attributes, neither marked optional (media-playback-cluster.xml:104-105); chip's server treats both as optional (MediaPlaybackCluster.h:29-30, MediaPlaybackCluster.cpp:186-193), and no server of the module has them yet.",
+      "optionalFor": [
+        "CastingVideoClient",
+        "ContentApp"
+      ]
+    },
+    {
+      "kind": "deviceType",
+      "path": "BasicVideoPlayer",
+      "id": 40,
+      "reason": "It requires MediaPlayback, which is withheld."
+    },
+    {
+      "kind": "deviceType",
+      "path": "CastingVideoPlayer",
+      "id": 35,
+      "reason": "It requires MediaPlayback, which is withheld."
+    },
+    {
+      "kind": "deviceType",
+      "path": "VideoRemoteControl",
+      "id": 42,
+      "reason": "It requires MediaPlayback, which is withheld."
+    },
+    {
+      "kind": "deviceType",
+      "path": "StreamingAudioPlayer",
+      "id": 32,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "CastingAudioPlayer",
+      "id": 33,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "HumidityConditioner",
+      "id": 125,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "CommissioningByProxy",
+      "id": 146,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "AmbientContextSensor",
+      "id": 336,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ProximityRanger",
+      "id": 338,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ArcFaultCircuitInterrupter",
+      "id": 1301,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ElectricalCircuitBreaker",
+      "id": 1302,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ElectricalDistributionEnclosure",
+      "id": 1303,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ElectricalSurgeProtector",
+      "id": 1304,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "ResidualCurrentCircuitBreaker",
+      "id": 1305,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "deviceType",
+      "path": "AuxiliaryLoadSwitch",
+      "id": 1312,
+      "reason": "The XML has it and the base does not; no host of the module has a device for it."
+    },
+    {
+      "kind": "feature",
+      "path": "Thermostat.SENSORS",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "attribute",
+      "path": "Thermostat.Sensors",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "attribute",
+      "path": "Thermostat.AvailableSensorHandles",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "attribute",
+      "path": "Thermostat.EnabledSensorHandles",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "attribute",
+      "path": "Thermostat.NumberOfSensorScheduleTransitions",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "attribute",
+      "path": "Thermostat.SensorSchedule",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "datatype",
+      "path": "Thermostat.SensorScheduleTransitionStruct",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "datatype",
+      "path": "Thermostat.ThermostatSensorStruct",
+      "reason": "Of the optional feature SENSORS: no allowed source states what the module needs of its attributes and structs."
+    },
+    {
+      "kind": "feature",
+      "path": "Messages.SPKN",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "feature",
+      "path": "Messages.AUDO",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "feature",
+      "path": "Messages.MMSG",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "attribute",
+      "path": "Messages.SupportedLanguageCodes",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "attribute",
+      "path": "Messages.SupportedMimeTypes",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.MessageControlBitmap.SpokenMessage",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.MessageControlBitmap.AudioMessage",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.MessageStruct.LanguageCode",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.MessageStruct.MessageUri",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.PresentMessagesRequest.LanguageCode",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "field",
+      "path": "Messages.PresentMessagesRequest.MessageUri",
+      "reason": "Of the optional features for spoken and audio messages: no allowed source states that the new fields of MessageStruct are fabric-sensitive or not, and a reader of another fabric would see them."
+    },
+    {
+      "kind": "revision",
+      "path": "Groups",
+      "reason": "The module serves Groups as the base has it (ADR 0039 decision 9)."
+    }
+  ],
+  "rejected": [
+    {
+      "path": "AdministratorCommissioning.StatusCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "AdministratorCommissioning.StatusCodeEnum",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "AmbientContextSensing",
+      "aspect": "revision",
+      "zap": "2"
+    },
+    {
+      "path": "AmbientContextSensing.AmbientContextTypeStruct.DetectionConfidence",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "AmbientContextSensing.FUS",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "AmbientContextSensing.SensorFusionSupported",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "AmbientSensingUnion",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ApplicationBasic.AllowedVendorList",
+      "aspect": "constraint",
+      "zap": "max 32"
+    },
+    {
+      "path": "ApplicationBasic.Status",
+      "aspect": "default",
+      "zap": "1"
+    },
+    {
+      "path": "AvAnalysis",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "AvAnalysisNode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "BasicInformation",
+      "aspect": "revision",
+      "zap": "7"
+    },
+    {
+      "path": "BasicInformation.DeviceLocation",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "BatteryStorage.DeviceEnergyManagement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "BatteryStorage.DeviceEnergyManagementMode (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "BatteryStorage.ElectricalEnergyMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "BatteryStorage.ElectricalGridConditions (client)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "BatteryStorage.ElectricalPowerMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "BatteryStorage.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "BatteryStorage.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "BridgedDeviceBasicInformation",
+      "aspect": "revision",
+      "zap": "7"
+    },
+    {
+      "path": "BridgedDeviceBasicInformation.DeviceLocation",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Camera",
+      "aspect": "revision",
+      "zap": "2"
+    },
+    {
+      "path": "Camera.AmbientContextSensing (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "Camera.AvAnalysis (server)",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "CameraAvStreamManagement.AVMetadataStruct",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "CastingVideoClient.ContentControl (client)",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "Channel.CancelRecordProgram.Data",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "Channel.CancelRecordProgram.ExternalIdList",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "Channel.ChannelList",
+      "aspect": "constraint",
+      "zap": "max 254"
+    },
+    {
+      "path": "Channel.GetProgramGuide.Data",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "Channel.GetProgramGuide.EndTime",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "Channel.GetProgramGuide.ExternalIdList",
+      "aspect": "constraint",
+      "zap": "max 8092"
+    },
+    {
+      "path": "Channel.GetProgramGuide.ExternalIdList",
+      "aspect": "name",
+      "zap": "Data"
+    },
+    {
+      "path": "Channel.GetProgramGuide.ExternalIdList",
+      "aspect": "type",
+      "zap": "octstr"
+    },
+    {
+      "path": "Channel.GetProgramGuide.PageToken",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "Channel.GetProgramGuide.RecordingFlag",
+      "aspect": "name",
+      "zap": "ExternalIdList"
+    },
+    {
+      "path": "Channel.GetProgramGuide.RecordingFlag",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Channel.GetProgramGuide.RecordingFlag",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "Channel.GetProgramGuide.RecordingFlag",
+      "aspect": "type",
+      "zap": "list"
+    },
+    {
+      "path": "Channel.GetProgramGuide.StartTime",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "Channel.ProgramStruct.ExternalIdList",
+      "aspect": "entry",
+      "zap": "ProgramCastStruct"
+    },
+    {
+      "path": "Channel.RecordProgram.Data",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "Channel.RecordProgram.ExternalIdList",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "ColorControl.RemainingTime",
+      "aspect": "constraint",
+      "zap": "0 to 65534"
+    },
+    {
+      "path": "CommodityMetering.MaximumMeteredQuantities",
+      "aspect": "constraint",
+      "zap": "1 to 65534"
+    },
+    {
+      "path": "CommodityTariff.AuxiliaryLoadSwitchesSettingsStruct",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "CommodityTariff.TariffComponentStruct.PeakPeriod",
+      "aspect": "default",
+      "zap": "0"
+    },
+    {
+      "path": "CommodityTariff.TariffComponentStruct.PowerThreshold",
+      "aspect": "default",
+      "zap": "0"
+    },
+    {
+      "path": "ContentAppObserver.ContentAppMessage.Data",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "ContentAppObserver.ContentAppMessage.EncodingHint",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "ContentLauncher.ContentSearchStruct.ParameterList",
+      "aspect": "default",
+      "zap": "0"
+    },
+    {
+      "path": "ContentLauncher.PlaybackPreferencesStruct.AudioTracks",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "ContentLauncher.PlaybackPreferencesStruct.PlaybackPosition",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "ContentLauncher.PlaybackPreferencesStruct.TextTrack",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "ContentLauncher.TrackPreferenceStruct.AudioOutputIndex",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "ContentLauncher.TrackPreferenceStruct.Characteristics",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "DeviceEnergyManagement.AbsMinPower",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.ConstraintsStruct.MaximumEnergy",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerAdjustEnd.EnergyUse",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.PowerAdjustStruct.MinPower",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.MaxPower",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.MaxPowerAdjustment",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.MinPower",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.MinPowerAdjustment",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.NominalEnergy",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DeviceEnergyManagement.SlotStruct.NominalPower",
+      "aspect": "constraint",
+      "zap": "max 4611686018427387903"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.AutoRelockTime",
+      "aspect": "name",
+      "zap": "AutoRelockTimeSet"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.KeypadInterface",
+      "aspect": "name",
+      "zap": "KeypadInterfaceDefaultAccessEnabled"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.LedSettings",
+      "aspect": "name",
+      "zap": "LedSettingsSet"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.LocalProgramming",
+      "aspect": "name",
+      "zap": "EnableLocalProgrammingEnabled"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.RemoteInterface",
+      "aspect": "name",
+      "zap": "RemoteInterfaceDefaultAccessIsEnabled"
+    },
+    {
+      "path": "DoorLock.ConfigurationRegisterBitmap.SoundVolume",
+      "aspect": "name",
+      "zap": "SoundEnabled"
+    },
+    {
+      "path": "DoorLock.DlCredentialRulesSupport",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlKeypadOperationEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlKeypadProgrammingEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlManualOperationEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlRFIDOperationEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlRFIDProgrammingEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlRemoteOperationEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DlRemoteProgrammingEventMask",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockDayOfWeek",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockOperationEventCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockProgrammingEventCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockSetPinOrIdStatus",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockUserStatus",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.DoorLockUserType",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.EventTypeEnum",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "DoorLock.GetCredentialStatusResponse.NextCredentialIndex",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "DoorLock.GetHolidayScheduleResponse.LocalEndTime",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "DoorLock.GetHolidayScheduleResponse.LocalStartTime",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "DoorLock.GetHolidayScheduleResponse.OperatingMode",
+      "aspect": "quality.nullable",
+      "zap": "false"
+    },
+    {
+      "path": "DoorLock.LOG",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.LocalProgrammingFeaturesBitmap.AddUsersCredentialsSchedules",
+      "aspect": "name",
+      "zap": "AddUsersCredentialsSchedulesLocally"
+    },
+    {
+      "path": "DoorLock.LocalProgrammingFeaturesBitmap.AdjustSettings",
+      "aspect": "name",
+      "zap": "AdjustLockSettingsLocally"
+    },
+    {
+      "path": "DoorLock.LocalProgrammingFeaturesBitmap.ClearUsersCredentialsSchedules",
+      "aspect": "name",
+      "zap": "ClearUsersCredentialsSchedulesLocally"
+    },
+    {
+      "path": "DoorLock.LocalProgrammingFeaturesBitmap.ModifyUsersCredentialsSchedules",
+      "aspect": "name",
+      "zap": "ModifyUsersCredentialsSchedulesLocally"
+    },
+    {
+      "path": "DoorLock.NOT",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "DoorLock.OperatingModesBitmap.AlwaysSet",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "DoorLock.SetCredentialResponse.NextCredentialIndex",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "DynamicLighting",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ElectricalMeter.CommodityTariff (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "ElectricalMeter.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.BatteryCapacity",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.ChargingTargetStruct.AddedEnergy",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.CircuitCapacity",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.DeviceEnergyManagement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.DeviceEnergyManagementMode (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "EnergyEvse.ElectricalEnergyMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.ElectricalGridConditions (client)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "EnergyEvse.ElectricalPowerMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.EnableCharging.MaximumChargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnableCharging.MinimumChargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnableDischarging.MaximumDischargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnergyTransferStarted.MaximumCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnergyTransferStarted.MaximumDischargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnergyTransferStopped.EnergyDischarged",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EnergyTransferStopped.EnergyTransferred",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EvNotDetected.SessionEnergyCharged",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.EvNotDetected.SessionEnergyDischarged",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.MaximumChargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.MaximumDischargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.MinimumChargeCurrent",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.NextChargeRequiredEnergy",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "EnergyEvse.SessionEnergyCharged",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "EnergyEvse.SessionEnergyDischarged",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "FanControl",
+      "aspect": "revision",
+      "zap": "7"
+    },
+    {
+      "path": "GeneralDiagnostics.UpTime",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "HeatPump.DeviceEnergyManagement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "HeatPump.DeviceEnergyManagementMode (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "HeatPump.ElectricalEnergyMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "HeatPump.ElectricalGridConditions (client)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "HeatPump.ElectricalPowerMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "HeatPump.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "HeatPump.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "JointFabricDatastore.UpdateGroup.GroupCatVersion",
+      "aspect": "constraint",
+      "zap": "1 to 65534"
+    },
+    {
+      "path": "JointFabricDatastore.UpdateGroup.GroupKeySetId",
+      "aspect": "constraint",
+      "zap": "1 to 65534"
+    },
+    {
+      "path": "KeypadInput.CecKeyCodeEnum.Reserved",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "LevelControl.DefaultMoveRate",
+      "aspect": "constraint",
+      "zap": "1 to 254"
+    },
+    {
+      "path": "LevelControl.FQ",
+      "aspect": "conformance",
+      "zap": "D"
+    },
+    {
+      "path": "Messages.MessageComplete",
+      "aspect": "access",
+      "zap": "R V"
+    },
+    {
+      "path": "Messages.MessagePresented",
+      "aspect": "access",
+      "zap": "R V"
+    },
+    {
+      "path": "Messages.MessageQueued",
+      "aspect": "access",
+      "zap": "R V"
+    },
+    {
+      "path": "Messages.MessageResponseOptionStruct.Label",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "Messages.MessageResponseOptionStruct.MessageResponseId",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "ModeSelect.ModeOptionStruct.SemanticTags",
+      "aspect": "entry",
+      "zap": "semtag"
+    },
+    {
+      "path": "ModeSelect.StandardNamespace",
+      "aspect": "type",
+      "zap": "enum16"
+    },
+    {
+      "path": "NetworkCommissioning.WiFiInterfaceScanResultStruct.Rssi",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "NetworkCommissioning.WiFiInterfaceScanResultStruct.WiFiBand",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "OccupancySensing",
+      "aspect": "revision",
+      "zap": "8"
+    },
+    {
+      "path": "OccupancySensing.PRED",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "OccupancySensing.PredictedOccupancy",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "OccupancySensing.PredictedOccupancyStruct",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PowerSource.BatChargeFaultChangeType",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PowerSource.BatFaultChangeType",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PowerSource.WiredFaultChangeType",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PressureMeasurement.MinMeasuredValue",
+      "aspect": "constraint",
+      "zap": "-32767 to 32766"
+    },
+    {
+      "path": "PressureMeasurement.MinScaledValue",
+      "aspect": "constraint",
+      "zap": "-32767 to 32766"
+    },
+    {
+      "path": "PumpConfigurationAndControl",
+      "aspect": "revision",
+      "zap": "6"
+    },
+    {
+      "path": "PushAvStreamTransport",
+      "aspect": "revision",
+      "zap": "3"
+    },
+    {
+      "path": "PushAvStreamTransport.MaxZones",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PushAvStreamTransport.TransportTriggerOptionsStruct.MotionZones",
+      "aspect": "constraint",
+      "zap": "1 to 254"
+    },
+    {
+      "path": "PushAvStreamTransport.TransportTriggerTypeEnum.AmbientContext",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PushAvStreamTransport.TriggerActivationReasonEnum.AmbientContext",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "PushAvStreamTransport.UpdateMotionZoneOptions",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "RefrigeratorAlarm.Latch",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "RefrigeratorAlarm.Reset",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "RootNode.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "RvcCleanMode.StatusCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "RvcRunMode.StatusCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ScenesManagement.LogicalSceneTable",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "SmokeCoAlarm.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "SolarPower.DeviceEnergyManagement (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "SolarPower.DeviceEnergyManagementMode (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "SolarPower.ElectricalEnergyMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "SolarPower.ElectricalGridConditions (client)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "SolarPower.ElectricalPowerMeasurement (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "SolarPower.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "SolarPower.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "M"
+    },
+    {
+      "path": "TargetNavigator.TargetUpdated",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "TargetNavigator.TargetUpdated.CurrentTarget",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "TargetNavigator.TargetUpdated.Data",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "TargetNavigator.TargetUpdated.TargetList",
+      "aspect": "conformance",
+      "zap": "M"
+    },
+    {
+      "path": "TemperatureControlledCabinetTopology",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.AcCoilTemperature",
+      "aspect": "constraint",
+      "zap": "min -27315"
+    },
+    {
+      "path": "Thermostat.AmbientContextSensing (client)",
+      "aspect": "conformance",
+      "zap": "O"
+    },
+    {
+      "path": "Thermostat.ClearWeeklySchedule",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.GetWeeklySchedule",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.GetWeeklyScheduleResponse",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.LocalTemperature",
+      "aspect": "constraint",
+      "zap": "min -27315"
+    },
+    {
+      "path": "Thermostat.LocalTemperatureCalibration",
+      "aspect": "constraint",
+      "zap": "min -127"
+    },
+    {
+      "path": "Thermostat.NumberOfDailyTransitions",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.NumberOfScheduleTransitionPerDay",
+      "aspect": "constraint",
+      "zap": "1 to 254"
+    },
+    {
+      "path": "Thermostat.NumberOfWeeklyTransitions",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.OccupiedSetback",
+      "aspect": "conformance",
+      "zap": "SB, D"
+    },
+    {
+      "path": "Thermostat.OccupiedSetbackMax",
+      "aspect": "conformance",
+      "zap": "SB, D"
+    },
+    {
+      "path": "Thermostat.OccupiedSetbackMin",
+      "aspect": "conformance",
+      "zap": "SB, D"
+    },
+    {
+      "path": "Thermostat.OutdoorTemperature",
+      "aspect": "constraint",
+      "zap": "min -27315"
+    },
+    {
+      "path": "Thermostat.PiCoolingDemand",
+      "aspect": "conformance",
+      "zap": "[COOL], D"
+    },
+    {
+      "path": "Thermostat.PiHeatingDemand",
+      "aspect": "conformance",
+      "zap": "[HEAT], D"
+    },
+    {
+      "path": "Thermostat.SB",
+      "aspect": "conformance",
+      "zap": "O, D"
+    },
+    {
+      "path": "Thermostat.SCH",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.SetWeeklySchedule",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.StartOfWeek",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "Thermostat.ThermostatProgrammingOperationMode",
+      "aspect": "conformance",
+      "zap": "O, D"
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetback",
+      "aspect": "conformance",
+      "zap": "SB & OCC, D"
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetbackMax",
+      "aspect": "conformance",
+      "zap": "SB & OCC, D"
+    },
+    {
+      "path": "Thermostat.UnoccupiedSetbackMin",
+      "aspect": "conformance",
+      "zap": "SB & OCC, D"
+    },
+    {
+      "path": "Thermostat.WeeklyScheduleTransitionStruct.CoolSetpoint",
+      "aspect": "constraint",
+      "zap": "min -27315"
+    },
+    {
+      "path": "Thermostat.WeeklyScheduleTransitionStruct.HeatSetpoint",
+      "aspect": "constraint",
+      "zap": "min -27315"
+    },
+    {
+      "path": "ThreadBorderRouter.EthernetNetworkDiagnostics (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "ThreadBorderRouter.NetworkCommissioning (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "ThreadBorderRouter.WiFiNetworkDiagnostics (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "ThreadNetworkDiagnostics.NeighborTableStruct.AverageRssi",
+      "aspect": "constraint",
+      "zap": "-127 to 0"
+    },
+    {
+      "path": "ThreadNetworkDiagnostics.NeighborTableStruct.LastRssi",
+      "aspect": "constraint",
+      "zap": "-127 to 0"
+    },
+    {
+      "path": "TimeSynchronization.StatusCode",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "TimeSynchronization.StatusCodeEnum",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "ValveConfigurationAndControl",
+      "aspect": "revision",
+      "zap": "2"
+    },
+    {
+      "path": "WaterHeater.DeviceEnergyManagement (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.DeviceEnergyManagementMode (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.ElectricalEnergyMeasurement (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.ElectricalGridConditions (client)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.ElectricalPowerMeasurement (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.PowerSource (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeater.PowerTopology (server)",
+      "aspect": "presence",
+      "zap": "O"
+    },
+    {
+      "path": "WaterHeaterManagement.EstimatedHeatRequired",
+      "aspect": "constraint",
+      "zap": "0 to 4611686018427387903"
+    },
+    {
+      "path": "WindowCovering.ABS",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.CurrentPositionLift",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.CurrentPositionTilt",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.GoToLiftValue",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.GoToTiltValue",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.InstalledClosedLimitLift",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.InstalledClosedLimitTilt",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.InstalledOpenLimitLift",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.InstalledOpenLimitTilt",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.MovementStatus",
+      "aspect": "presence",
+      "zap": "absent"
+    },
+    {
+      "path": "WindowCovering.PhysicalClosedLimitLift",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.PhysicalClosedLimitTilt",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "WindowCovering.TypeEnum.TiltBlindLift",
+      "aspect": "name",
+      "zap": "TiltBlindLiftAndTilt"
+    },
+    {
+      "path": "ZoneManagement",
+      "aspect": "revision",
+      "zap": "2"
+    },
+    {
+      "path": "ZoneManagement.CreateTwoDCartesianZone.EndpointId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.CreateTwoDCartesianZone.NodeId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.REMOTEZONES",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.StatusCodeEnum",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.TwoDCartesianZoneStruct.Name",
+      "aspect": "constraint",
+      "zap": "max 16"
+    },
+    {
+      "path": "ZoneManagement.UpdateTwoDCartesianZone.EndpointId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.UpdateTwoDCartesianZone.NodeId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneInformationStruct.EndpointId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneInformationStruct.NodeId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneStopped.EndpointId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneStopped.NodeId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneTriggered.EndpointId",
+      "aspect": "presence",
+      "zap": "present"
+    },
+    {
+      "path": "ZoneManagement.ZoneTriggered.NodeId",
+      "aspect": "presence",
+      "zap": "present"
+    }
+  ]
+}
