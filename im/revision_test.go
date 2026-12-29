@@ -20,24 +20,24 @@ func TestEveryMessageStatesTheRevisionItIsGiven(t *testing.T) {
 	noFields := func(enc *tlv.Encoder, tag tlv.Tag, _ any) { enc.StartStruct(tag); _ = enc.EndContainer() }
 	noValue := func(*tlv.Encoder, tlv.Tag, AttributeValue) error { return nil }
 	for name, marshal := range map[string]func(*tlv.Encoder, datatype.InteractionModelRevision){
-		"StatusResponse":    StatusResponse{}.MarshalTLV,
-		"ReadRequest":       ReadRequest{}.MarshalTLV,
-		"SubscribeRequest":  SubscribeRequest{}.MarshalTLV,
-		"SubscribeResponse": SubscribeResponse{}.MarshalTLV,
-		"TimedRequest":      TimedRequest{}.MarshalTLV,
-		"WriteResponse":     WriteResponse{}.MarshalTLV,
-		"ReportData": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
-			ReportData{}.MarshalTLV(enc, rev, noValue)
-		},
-		"WriteRequest": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
-			_ = WriteRequest{}.MarshalTLV(enc, rev, noValue)
-		},
 		"InvokeRequest": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 			MarshalInvokeRequestTLV(enc, rev, InvokeRequest{}, noFields)
 		},
 		"InvokeResponse": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 			InvokeResponse{}.MarshalTLV(enc, rev, noFields)
 		},
+		"ReadRequest": ReadRequest{}.MarshalTLV,
+		"ReportData": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
+			ReportData{}.MarshalTLV(enc, rev, noValue)
+		},
+		"StatusResponse":    StatusResponse{}.MarshalTLV,
+		"SubscribeRequest":  SubscribeRequest{}.MarshalTLV,
+		"SubscribeResponse": SubscribeResponse{}.MarshalTLV,
+		"TimedRequest":      TimedRequest{}.MarshalTLV,
+		"WriteRequest": func(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
+			_ = WriteRequest{}.MarshalTLV(enc, rev, noValue)
+		},
+		"WriteResponse": WriteResponse{}.MarshalTLV,
 	} {
 		enc := tlv.NewEncoder()
 		marshal(enc, 99)
