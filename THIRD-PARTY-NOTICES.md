@@ -316,6 +316,15 @@ matter.js leaves a behaviour open. Derived from it:
   and the packages under `cluster/`), in `im/invoke_parity_test.go`,
   `im/read_parity_test.go` and `im/write_parity_test.go`, and in
   `store/fabric_parity_test.go`; each names its source.
+- **Extracted:** what Matter 1.7 changes in the data model (names, ids, types,
+  bounds, conformance, access), read by `script/zapextract` from the ZAP
+  XML cluster and device type files under `src/app/zap-templates/` and from
+  `src/app/SpecificationDefinedRevisions.h`, embedded as
+  `parity/preview/1.7.json`; the values of `parity/preview/1.7.fills.json` come
+  from the files each entry names. Descriptions are not taken over. They reach
+  a build that imports `parity/preview`. No value comes from
+  `data_model/`; at generation time it decides which values of the XML are
+  taken.
 - **Mirrored:** the behaviour of cluster servers matter.js serves without
   logic of its own, and tool and controller behaviour; the Go files cite the
   connectedhomeip file and lines.
