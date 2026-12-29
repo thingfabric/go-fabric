@@ -82,6 +82,12 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    left the support is refused the same way, and the host decides what its
    nodes move to.
 
+   A device is composed when it is built, before a node has it, so its
+   options carry the same policies value and with it the version. Without one
+   the device is refused, and a node refuses a device of another version, as it
+   does one of other policies today (ADR 0030 decision 4). A host states the
+   value once and passes it on.
+
    The version is fixed from `New` to `Stop`. The store records it only to
    notice a change, which raises the ConfigurationVersion (ADR 0030
    decision 6) and the data version of BasicInformation. Persisted state a
@@ -139,8 +145,8 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
   version with the update of the library; here a host chooses.
 - **connectedhomeip's apps** fix the version when they are compiled.
 - **Before**, the newest version was the only complete one and a level a
-  filter on it. The level keeps its meaning; every host adds the version, one
-  line for a node and one for a controller.
+  filter on it. The level keeps its meaning; every host adds the version, to
+  its node, its controller and the options of each device.
 - **The cut:** the module owns the versions, their definitions and the report;
   the host owns the choice and the mapping of its devices; the user interface
   shows what the report says.
@@ -164,6 +170,10 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
   and `"1.4"` only leave functions out.
 - **A default version.** One line less for a host, and either an update changes
   the node or the module has to remember a choice the host does not see.
+- **The node composes its devices when they are added,** as matter.js does, and
+  is the only place that names the version. The cleaner form, which ADR 0030
+  defers to v1.0: a device would have no servers before it is added, and what
+  a host declares wrongly would show there and not where it is declared.
 - **Every version since 1.4 complete.** The definitions exist; a checked model
   of the behaviour of that time does not, so completeness could not be shown.
 - **Wait for matter.js.** No double work, and no 1.7 until then.
