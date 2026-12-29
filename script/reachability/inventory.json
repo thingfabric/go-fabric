@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13446,
-  "initializers": 443,
+  "entry_points": 13448,
+  "initializers": 444,
   "entry_packages": [
     ".",
     "bdx",
@@ -357,8 +357,8 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30709,
-    "reachable": 23204,
+    "total_exported": 30710,
+    "reachable": 23205,
     "whitelisted": 7489,
     "unreachable": 16
   },
@@ -42110,7 +42110,7 @@
       "identifier": "TestMutateWorkflowWideInput",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 946
+      "line": 964
     },
     {
       "package": "internal/chiptool",
@@ -42215,7 +42215,7 @@
       "identifier": "TestWorkflowFilterVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 756
+      "line": 774
     },
     {
       "package": "internal/chiptool",
@@ -42229,7 +42229,7 @@
       "identifier": "TestWorkflowGateVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 166
+      "line": 184
     },
     {
       "package": "internal/chiptool",
@@ -42243,28 +42243,28 @@
       "identifier": "TestWorkflowGoCertStepVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 115
+      "line": 133
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowGroupsSelection",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 289
+      "line": 307
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseAncestor",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 577
+      "line": 595
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestWorkflowLongOnBaseNamesEveryLeg",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 690
+      "line": 708
     },
     {
       "package": "internal/chiptool",
@@ -42285,7 +42285,7 @@
       "identifier": "TestWorkflowLongOnBaseVerdict",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 336
+      "line": 354
     },
     {
       "package": "internal/chiptool",
@@ -42299,7 +42299,7 @@
       "identifier": "TestWorkflowNoGoCacheOverACheckedOutRef",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/workflow_verdict_test.go",
-      "line": 988
+      "line": 1006
     },
     {
       "package": "internal/chiptool",
@@ -49838,14 +49838,14 @@
       "identifier": "TestCollectDiagnosticsBounds",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 329
+      "line": 332
     },
     {
       "package": "thread/otbr",
       "identifier": "TestCollectDiagnosticsFailures",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 287
+      "line": 290
     },
     {
       "package": "thread/otbr",
@@ -49866,7 +49866,7 @@
       "identifier": "TestCollectDiagnosticsSendsOnlyItsRequests",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 241
+      "line": 244
     },
     {
       "package": "thread/otbr",
@@ -49964,7 +49964,7 @@
       "identifier": "TestOtbrRestClientActions",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 458
+      "line": 461
     },
     {
       "package": "thread/otbr",
@@ -50153,14 +50153,14 @@
       "identifier": "TestRunActionParityMatterJS",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 378
+      "line": 381
     },
     {
       "package": "thread/otbr",
       "identifier": "TestStartActionID",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "thread/otbr/collect_parity_matterjs_test.go",
-      "line": 428
+      "line": 431
     },
     {
       "package": "thread/otbr",
@@ -51259,7 +51259,7 @@
       "identifier": "FuzzSessionPackets",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "transport/btp/fuzz_codec_test.go",
-      "line": 64
+      "line": 65
     },
     {
       "package": "transport/btp",
