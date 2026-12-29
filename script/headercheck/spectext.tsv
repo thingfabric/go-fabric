@@ -26,7 +26,7 @@
 AGENTS.md	cbb80ccee8cc	0
 AI_POLICY.md	9d9d1d166487	0
 AUTHORS	7d09478b3d32	0
-CHANGELOG.md	05b534c357ad	0
+CHANGELOG.md	69c6e0f9cc13	0
 CLA.md	1b9d6c99dcb0	0
 CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
@@ -3422,8 +3422,8 @@ controller/diagreport_ota.go	fa9b4e74e3ad	0
 controller/diagreport_ota_internal_test.go	95d8700ade8f	0
 controller/diagreport_reach.go	29394ff2783f	0
 controller/diagreport_reach_internal_test.go	2982cdbf5c98	0
-controller/diagreport_reach_report.go	53d028995a53	0
-controller/diagreport_reach_site_test.go	bff318f19c5c	0
+controller/diagreport_reach_report.go	33ec51665b62	0
+controller/diagreport_reach_site_test.go	8380e87c4f5a	0
 controller/diagreport_site_test.go	560c8515ed3a	0
 controller/diagreport_startup.go	5214dae2eae4	0
 controller/diagreport_startup_internal_test.go	c69a2be5934a	0
@@ -4829,7 +4829,7 @@ internal/chiptool/testdata/webrtc_peer.py	f9e929303f01	0
 internal/chiptool/thermostat_test.go	f285707b3389	0
 internal/chiptool/workflow_longpaths_test.go	3b9f66f97cb8	0
 internal/chiptool/workflow_nightly_test.go	a8a7df4759f0	0
-internal/chiptool/workflow_verdict_test.go	a64e1051b16b	0
+internal/chiptool/workflow_verdict_test.go	72a12f3f7151	0
 internal/chiptool/workflow_wait_test.go	5a34c0f58062	0
 internal/clockvar/clockvar.go	7cd4b3bedfaf	0
 internal/clockvar/clockvar_test.go	51659512676c	0
@@ -4905,7 +4905,7 @@ internal/observe/observe_test.go	078f1ee0ba6d	0
 internal/onoffseam/onoffseam.go	ed60a59b4110	0
 internal/onoffseam/onoffseam_test.go	aab67f2a6dba	0
 internal/ordered/ordered.go	6643e79bb88b	0
-internal/ordered/ordered_test.go	9aa6bcc35f1b	0
+internal/ordered/ordered_test.go	7d61b67c2bbf	0
 internal/outbox/outbox.go	4ebc8fb41e9b	0
 internal/outbox/outbox_test.go	1f766bf44549	0
 internal/pairsignal/origin.go	7bcf8757856e	0
@@ -5186,8 +5186,8 @@ node/diagreport_internal_test.go	73c1a16e09bb	0
 node/diagreport_ota.go	fc41774a2c32	0
 node/diagreport_reach.go	f95b32ba2277	0
 node/diagreport_reach_end_internal_test.go	11e72422c176	0
-node/diagreport_reach_report.go	7caef4424d56	0
-node/diagreport_reach_test.go	60955399d5a0	0
+node/diagreport_reach_report.go	e4baa37df224	0
+node/diagreport_reach_test.go	63f04e0e9aa5	0
 node/diagreport_signals_test.go	10d1544415d2	0
 node/diagreport_startup.go	48ebf5d300b7	0
 node/diagreport_startup_internal_test.go	8d1dc5926531	0
@@ -5301,7 +5301,7 @@ node/must_new_internal_test.go	29ad2f578850	0
 node/must_new_test.go	29ad2f578850	0
 node/must_server_test.go	e71fda5bb1b2	0
 node/new_goroutines_test.go	2c0d76c2680c	0
-node/node.go	9124131e75cb	0
+node/node.go	990fa874200d	0
 node/node_label.go	88c41974364d	0
 node/node_label_parity_matterjs_test.go	be8f6f166cc9	0
 node/node_test.go	9174e9d1c16e	0
@@ -6266,7 +6266,7 @@ thread/otbr/client_parity_matterjs_test.go	0ce5231bae5e	0
 thread/otbr/client_transport_test.go	867aa712d99b	0
 thread/otbr/clock_logger_test.go	98549b8dc569	0
 thread/otbr/collect.go	0d9f6258e5ef	0
-thread/otbr/collect_parity_matterjs_test.go	38906b27af9a	0
+thread/otbr/collect_parity_matterjs_test.go	dbb354517c42	0
 thread/otbr/doc.go	977315db8357	0
 thread/otbr/errors.go	39edc05545d0	0
 thread/otbr/json.go	4b647d8c495c	0
@@ -6324,7 +6324,7 @@ transport/btp/conn.go	fd498b028d54	0
 transport/btp/conn_test.go	245887f82b27	0
 transport/btp/consts.go	21fb897685e4	0
 transport/btp/doc.go	409b1f38a984	0
-transport/btp/fuzz_codec_test.go	e949e0b8aa0f	0
+transport/btp/fuzz_codec_test.go	f361c0584011	0
 transport/btp/helpers_test.go	7cf51d8e5b2e	0
 transport/btp/reassembler.go	01f6bd5577f8	0
 transport/btp/session.go	f2491ae0e942	0
@@ -6389,7 +6389,8 @@ transport/udp/close_test.go	0db45af87de2	0
 transport/udp/conn.go	a018f4f0bc25	0
 transport/udp/conn_test.go	12cb873b42c2	0
 transport/udp/doc.go	29de3dd500cf	0
-transport/udp/listener.go	95a68b0eaac1	0
+transport/udp/kernel_socket_test.go	84c99f99f81a	0
+transport/udp/listener.go	b8e2cefeedb1	0
 transport/udp/listener_extra_test.go	45a33838f797	0
 transport/udp/listener_test.go	85bebf04353b	0
 transport/udp/multicast.go	85441181c735	0

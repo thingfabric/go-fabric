@@ -151,7 +151,8 @@ func reachICD(n *client.Node, now time.Time) (icd *diagreport.ReachICD, lit bool
 }
 
 // reachProbes are the controller's probes: the host's IPv6 and clock, a
-// route to each address of the node and — when sending is allowed — the
+// route to each address of the node — asked of the kernel, so only where the
+// controller's socket is the kernel's — and, when sending is allowed, the
 // operational resolve of its record and an empty read on each address
 // over the session (client.Node.PingAddress: matter.js
 // ClientInteraction.probe with an address override, the alternate-address
@@ -161,7 +162,7 @@ func (c *Controller) reachProbes(ctx context.Context, r *diagreport.Report, name
 		diagrecord.IPv6Finding(r.Environment),
 		diagrecord.ClockFinding(c.reach.clk.Now()),
 	}
-	if len(addrs) > 0 {
+	if len(addrs) > 0 && c.udp.KernelSocket() {
 		out = append(out, diagrecord.RouteFinding(ctx, addrs))
 	}
 	if !send || n == nil {

@@ -190,6 +190,10 @@ type Node struct {
 	startObsStop func()
 	envHook      func() diagreport.Environment
 	queryConn    func() (mdns.QueryConn, error)
+	// foreignSocket is whether the listener the host opened
+	// (Network.OpenListener) is on a socket that is not the kernel's: the
+	// host's routing table says nothing about it (diagreport_reach_report.go).
+	foreignSocket atomic.Bool
 	// healthListeners and otaStatusListeners are the host's On…
 	// callbacks of the health probe and the OTA provider, in registration
 	// order. Every node event follows the one callback rule (ADR 0025
@@ -473,7 +477,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.br, err = bridge.New(snapshotter, n.advertiser, bridge.Config{
 		Listen:       cfg.Network.Listen,
 		PreferIPv4:   cfg.Network.PreferIPv4,
-		OpenListener: cfg.Network.OpenListener,
+		OpenListener: n.observeListener(cfg.Network.OpenListener),
 		TCP:          cfg.Network.TCP,
 		GATT:         cfg.Network.GATT,
 		Clock:        n.cfg.Clock,

@@ -159,34 +159,51 @@ func TestFirstAndClear(t *testing.T) {
 // a busy stretch that covered every run of one size and none of the other
 // moved the ratio past the bound. Interleaved, a busy stretch slows both
 // sizes' runs within it and the best of each comes from the quiet rounds.
+// Each run is timed in stretches of the smaller map's length, and the best
+// of every stretch is summed: timed as a whole, the larger map's run is
+// factor times as long and needs a quiet moment as long, which a loaded
+// runner did not give it in seven rounds (94× on 2026-12-29).
 // The collector is off while a map is deleted: filling the larger map
 // allocates enough to start a cycle that would otherwise mark concurrently
 // with the deletions being timed.
 func TestDeleteCostsTheSameWhateverTheSize(t *testing.T) {
 	defer debug.SetGCPercent(debug.SetGCPercent(-1))
-	once := func(n int) time.Duration {
+	const small, factor, rounds = 1 << 12, 16, 7
+	// once deletes every key of a map of n and lowers best, one entry a
+	// stretch of small deletions, to what this run took.
+	once := func(n int, best []time.Duration) {
 		var m ordered.Map[int, int]
 		for i := range n {
 			m.Set(i, i)
 		}
 		runtime.GC()
-		start := time.Now()
-		for i := n - 1; i >= 0; i -= 2 {
-			m.Delete(i)
+		for s := range best {
+			start := time.Now()
+			for d := s * small; d < (s+1)*small; d++ {
+				// The odd keys from the end, then the even ones from the start.
+				if k := n - 1 - 2*d; k >= 0 {
+					m.Delete(k)
+				} else {
+					m.Delete(2*d - n)
+				}
+			}
+			best[s] = min(best[s], time.Since(start))
 		}
-		for i := 0; i < n; i += 2 {
-			m.Delete(i)
+		if m.Len() != 0 {
+			t.Fatalf("%d of %d keys left", m.Len(), n)
 		}
-		return time.Since(start)
 	}
-	const small, factor, rounds = 1 << 12, 16, 7
-	ds, dl := time.Duration(1<<62), time.Duration(1<<62)
+	unmeasured := func(stretches int) []time.Duration {
+		return slices.Repeat([]time.Duration{1 << 62}, stretches)
+	}
+	smaller, larger := unmeasured(1), unmeasured(factor)
 	for range rounds {
-		ds = min(ds, once(small))
-		dl = min(dl, once(small*factor))
+		once(small, smaller)
+		once(small*factor, larger)
 	}
-	if ds <= 0 {
-		ds = time.Nanosecond
+	ds, dl := max(smaller[0], time.Nanosecond), time.Duration(0)
+	for _, d := range larger {
+		dl += d
 	}
 	if ratio := float64(dl) / float64(ds); ratio > 5*factor {
 		t.Fatalf("deleting %d keys took %v, %d keys %v: %.0f× for %d× the keys", small*factor, dl, small, ds, ratio, factor)
