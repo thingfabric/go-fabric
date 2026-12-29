@@ -10,6 +10,10 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+### Changed
+
+- `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.51.0` (was `v0.50.0`) and are tagged `ble/bluez/v0.51.0`, `ble/esphome/v0.51.0` and `wifi/wpasupplicant/v0.51.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.51.0`. Their own code is the one of `v0.50.0`.
+
 ## [0.51.0] — 2026-12-29
 
 After v0.50.0, a minor release for a controller host, with breaks. The definitions of single vendors' clusters leave the module for go-fabric-server, and a host can generate its own; entries of the border router registry no longer compare with `==`; a link-local address for `thread/otbr` is written with a plain zone. A host that uses none of these changes nothing.
