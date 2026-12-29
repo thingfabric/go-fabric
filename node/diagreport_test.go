@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -360,7 +361,7 @@ func TestNodeDiagnosticReportLeaksNoSecret(t *testing.T) {
 	}
 	var ch *ble.Channel
 	if err := site.Run(bleCtx(t), func(ctx context.Context) (err error) {
-		ch, err = ble.Dial(ctx, bletest.NewCentral(dev.BLE()), ble.Peripheral{Address: dev.BLE().Address}, ble.DialOptions{})
+		ch, err = ble.Dial(ctx, bletest.NewCentral(dev.BLE()), ble.Peripheral{Address: dev.BLE().Address}, ble.DialOptions{Version: versiontest.Profile()})
 		return err
 	}); err != nil {
 		t.Fatal(err)

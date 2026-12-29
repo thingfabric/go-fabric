@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -24,7 +25,7 @@ import (
 // (session.channel.networkAddress = address, PeerAddressMonitor.ts:243).
 func TestAddressOverrideAndSetRoute(t *testing.T) {
 	t.Parallel()
-	m, conn, clock := newTestManager(t, Config{})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0321, false)
 	other := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fd00::2"), Port: 5540})
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{AddressOverride: other})
@@ -69,7 +70,7 @@ func TestAddressOverrideAndSetRoute(t *testing.T) {
 // zero until the peer's first message.
 func TestActiveTimestamp(t *testing.T) {
 	t.Parallel()
-	m, _, clock := newTestManager(t, Config{})
+	m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0322, false)
 	created := s.ActiveTimestamp()
 	if created.IsZero() {
@@ -99,7 +100,7 @@ func TestActiveTimestamp(t *testing.T) {
 // ExchangeManager.ts:472-480.
 func TestNewExchangeMovesSessionToSource(t *testing.T) {
 	t.Parallel()
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0323, false)
 	moved := make(chan route.Route, 4)
 	s.OnRouteChanged(func(a route.Route) { moved <- a })
@@ -148,7 +149,7 @@ func TestAddressHelpers(t *testing.T) {
 	if a == (route.Route{}) || a == route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540, Zone: "eth1"}) {
 		t.Fatal("route equality ignores the zone")
 	}
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, _ := newSecurePair(t, m, 0x0324, false)
 	called := false
 	stop := s.OnRouteChanged(func(route.Route) { called = true })
@@ -170,7 +171,7 @@ func TestAddressHelpers(t *testing.T) {
 // keeps neither the move nor the others from happening.
 func TestRouteChangedReachesEveryObserver(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, _ := newSecurePair(t, m, 0x0325, false)
 	var got []string
 	s.OnRouteChanged(func(route.Route) { got = append(got, "peer") })

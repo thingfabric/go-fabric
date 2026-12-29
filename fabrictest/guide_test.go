@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestPlugToggles is the first test of docs/guides/testing-in-process.md,
@@ -20,6 +21,7 @@ import (
 func TestPlugToggles(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {

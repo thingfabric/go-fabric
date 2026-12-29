@@ -14,6 +14,7 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -57,7 +58,7 @@ func profileRows(rep surface.Report) []surface.Decision {
 func TestDaemonProfileAppleHome(t *testing.T) {
 	base := profileDump(t, "", true)
 	rep := profileDump(t, "apple-home", true)
-	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin.String() != "pin" || rep.Level != surface.PinLevel() {
+	if !slices.Equal(rep.Profiles, []string{"apple-home"}) || rep.LevelOrigin.String() != "pin" || rep.Level != versiontest.Profile().Level() {
 		t.Fatalf("head: profiles %v, level %s from %s", rep.Profiles, rep.Level, rep.LevelOrigin)
 	}
 	rows := profileRows(rep)

@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -42,7 +43,7 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: c.cluster, Command: c.cmd}
 			decode := func(fields bool) im.CommandInvocation {
 				enc := tlv.NewEncoder()
-				im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
+				im.MarshalInvokeRequestTLV(enc, versiontest.IM(), im.InvokeRequest{Invokes: []im.CommandInvocation{{Path: path}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
 					if fields {
 						enc.StartStruct(tag)
 						_ = enc.EndContainer()

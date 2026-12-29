@@ -151,7 +151,8 @@ func openFabricSyncController(ctx context.Context, logger *slog.Logger) (*contro
 		return nil, nil, err
 	}
 	c, err := controller.New(ctx, controller.Config{
-		DB: db, Attestation: attestation.TestStore(), Listen: "[::]:0", Label: "fabric-sync-sim", Logger: logger,
+		Version: controller.Matter16,
+		DB:      db, Attestation: attestation.TestStore(), Listen: "[::]:0", Label: "fabric-sync-sim", Logger: logger,
 	})
 	if err != nil {
 		_ = db.Close()

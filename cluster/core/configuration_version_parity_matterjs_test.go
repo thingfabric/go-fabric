@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // configVersionDevice is a fabrictest device serving bridged OnOffLights
@@ -41,6 +42,7 @@ func configVersionDevice(t *testing.T, keys ...string) *fabrictest.Device {
 	eps := make([]node.Endpoint, 0, len(keys))
 	for _, k := range keys {
 		l, err := device.NewOnOffLight(context.Background(), device.Options{
+			Surface:   surface.Policies{Version: surface.Matter16},
 			StableKey: endpoint.StringKey(k), Name: k,
 		})
 		if err != nil {

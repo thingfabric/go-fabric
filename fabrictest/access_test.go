@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -52,7 +53,7 @@ func TestExchange(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	ctx := testContext(t)
 	enc := tlv.NewEncoder()
-	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)}}.MarshalTLV(enc)
+	im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{rootAttr(basicinfo.ClusterID, basicinfo.AttrNodeLabel)}}.MarshalTLV(enc, versiontest.IM())
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

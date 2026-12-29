@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // rearmingServer is an EVSE-shaped server: MatterClose stops its timer,
@@ -96,7 +97,8 @@ type switchedSnapshotter struct {
 func newSwitchedSnapshotter(srv contract.ClusterServer) *switchedSnapshotter {
 	return &switchedSnapshotter{
 		ep: &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("evse"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		},
 		with: true, entered: make(chan struct{}), release: make(chan struct{}),
 	}

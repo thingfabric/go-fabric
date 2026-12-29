@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
@@ -297,7 +298,7 @@ func TestOutboundReliable_AckIsSessionScoped(t *testing.T) {
 // such update in a row ends the subscription.
 func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	const sessionID = datatype.SessionID(0)
 	const subID = uint32(7)
 	b.plantTarget(subID, subTarget{})
@@ -326,7 +327,7 @@ func TestSubscription_AutoCloseOnMaxRetries(t *testing.T) {
 // value.
 func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	const sessionA = datatype.SessionID(11)
 	const sessionB = datatype.SessionID(22)
 	const sharedCounter = datatype.MessageCounter(321)
@@ -365,7 +366,7 @@ func TestCloseSubscriptionByCounter_IsSessionScoped(t *testing.T) {
 // the peer's StatusResponse does ([Bridge.deliverOngoingReport]).
 func TestSubscription_ReleaseCounterOnPeerAck(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	const sessionID = datatype.SessionID(0)
 	const counter = datatype.MessageCounter(0xCAFE)
 	b.plantTarget(42, subTarget{})
@@ -448,7 +449,7 @@ func TestArmStatusResponseWait_OrphanPreviousWaiter(t *testing.T) {
 // abandonment) changes nothing for the report that rides the same exchange.
 func TestSubscription_CloseUnknownCounterNoOp(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.plantTarget(9, subTarget{src: loopbackSrc(), sessionID: 1})
 	b.plantReport(9, 1, 5, 0xBEEF)
 	b.noteReportUndelivered(1, 5, 0xDEAD)

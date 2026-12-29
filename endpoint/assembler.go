@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -26,6 +27,11 @@ import (
 // The node's own label is not the assembler's: the root's BasicInformation
 // server (cluster/core) serves it.
 type Config struct {
+	// Version is the profile of the Matter version the topology is built
+	// for; required. Every Descriptor lists its device types at its
+	// revisions. A node passes its own; a host with an assembler of its own
+	// passes that of its node's version.
+	Version *schema.VersionProfile
 	// VendorID is the bridge's IANA-assigned vendor identifier.
 	VendorID datatype.VendorID
 	// ProductID is the bridge's vendor-assigned product identifier.
@@ -106,6 +112,9 @@ func (c Config) persistence() Persistence { return c.Persistence }
 
 // Validate returns nil when the config is internally consistent.
 func (c Config) Validate() error {
+	if c.Version == nil {
+		return errors.New("endpoint: Config.Version is required")
+	}
 	if c.VendorID == 0 {
 		return errors.New("endpoint: Config.VendorID must be non-zero")
 	}
@@ -245,6 +254,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 	root := &Endpoint{
 		ID:               0,
 		DeviceType:       deviceTypeRootNode,
+		Version:          a.cfg.Version,
 		Reachable:        true,
 		DeviceConditions: append([]string(nil), a.cfg.RootDeviceConditions...),
 		state:            a.rootState,
@@ -253,6 +263,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		ID:         1,
 		Aggregator: true,
 		DeviceType: deviceTypeAggregator,
+		Version:    a.cfg.Version,
 		Reachable:  true,
 		state:      a.aggregatorState,
 	}
@@ -458,6 +469,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 	return &Endpoint{
 		ID:         id,
 		DeviceType: spec.DeviceType,
+		Version:    a.cfg.Version,
 		Reachable:  reachable,
 		// The 32-byte NodeLabel cap is Matter's constraint, so the
 		// assembly enforces it however the label was produced.

@@ -47,10 +47,17 @@ func (d *Device) Surface() surface.Report {
 
 // effective is the device's effective surface, read from its servers as
 // the dispatcher serves them ([endpoint.SurfaceEndpoint]): one endpoint,
-// listing the device's own type.
+// listing the device's own type at the revision its Matter version gives
+// it; a type the version does not know keeps its own.
 func (d *Device) effective() surface.Surface {
 	ep := endpoint.SurfaceEndpoint(endpoint.RenderSourceKey(d.opts.StableKey), d.servers)
-	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: d.typ.Revision}}
+	rev := d.typ.Revision
+	if v, err := d.opts.Surface.Version.Profile(); err == nil {
+		if r, ok := v.DeviceTypeRevision(d.typ.ID); ok {
+			rev = r
+		}
+	}
+	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: rev}}
 	return surface.Surface{Endpoints: []surface.Endpoint{ep}}
 }
 
@@ -61,7 +68,7 @@ func (d *Device) effective() surface.Surface {
 // defaults in [buildOrder], mounted in the type's order, then the host's
 // servers for clusters the type does not list. The report carries the
 // policies' digest and the decisions; [New] reads the effective surface
-// once the hooks are installed. With the zero-value policies every
+// once the hooks are installed. With policies that name a version alone every
 // candidate is kept and the servers are the ones the device layer has
 // always built.
 func compose(ctx context.Context, t *Type, s *settings, opts Options) ([]contract.ClusterServer, surface.Report, error) {

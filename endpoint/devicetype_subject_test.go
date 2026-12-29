@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -84,7 +85,7 @@ func keysOf(vs []DeviceTypeViolation, ep datatype.EndpointNumber) []string {
 // everything the validator reads.
 func TestDeviceTypeSubjectSameVerdicts(t *testing.T) {
 	t.Parallel()
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

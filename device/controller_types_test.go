@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // controllerParity is what one matter.js controller device file states
@@ -202,7 +203,7 @@ func TestControllerDeviceDeclaresClients(t *testing.T) {
 	if d.Binding() == nil {
 		t.Fatal("no Binding server")
 	}
-	plain, err := NewOnOffLightSwitch(context.Background(), Options{StableKey: testOptions("plain").StableKey})
+	plain, err := NewOnOffLightSwitch(context.Background(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: testOptions("plain").StableKey})
 	if err != nil {
 		t.Fatal(err)
 	}

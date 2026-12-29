@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/client/peer"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 )
@@ -97,7 +98,7 @@ func (quietMDNS) Close() error                           { return nil }
 // another holder may use it.
 func TestReleaseStopsConnectingOnly(t *testing.T) {
 	t.Parallel()
-	mgr, err := exchange.NewManager(dropConn{}, exchange.Config{})
+	mgr, err := exchange.NewManager(dropConn{}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

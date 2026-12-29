@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -54,7 +55,8 @@ func TestBridge_SetOnReassembled_CalledAfterReassemble(t *testing.T) {
 			emptySnapshotter,
 			mdns.NewNoop(),
 			bridge.Config{
-				Listen: "127.0.0.1:0",
+				Version: versiontest.Profile(),
+				Listen:  "127.0.0.1:0",
 			},
 			nil,
 		)

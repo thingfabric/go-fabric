@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -62,7 +63,7 @@ func TestCentralScansAndPeripheralServes(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	ch, err := ble.Dial(ctx, c, ble.Peripheral{Address: "aa"}, ble.DialOptions{})
+	ch, err := ble.Dial(ctx, c, ble.Peripheral{Address: "aa"}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

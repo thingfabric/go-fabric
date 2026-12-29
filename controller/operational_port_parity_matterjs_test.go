@@ -48,7 +48,7 @@ func TestOperationalPortParityMatterJS(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = db.Close() })
-		c, err := New(t.Context(), Config{DB: db, Attestation: attestation.TestStore(), Listen: listen, ManualStart: true, Names: offlineNames})
+		c, err := New(t.Context(), Config{Version: Matter16, DB: db, Attestation: attestation.TestStore(), Listen: listen, ManualStart: true, Names: offlineNames})
 		if err != nil {
 			t.Fatal(err)
 		}

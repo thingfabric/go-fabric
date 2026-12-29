@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -283,7 +284,7 @@ func TestChunkReportData_BudgetSplit(t *testing.T) {
 	}
 	if len(chunks) <= 1 {
 		// Log the single chunk's encoded size to diagnose why chunking did not trigger.
-		body, encErr := EncodeReportData(report)
+		body, encErr := EncodeReportData(versiontest.IM(), report)
 		t.Fatalf("expected multiple chunks for %d ×100-byte reports, got %d chunk(s); encoded size=%d encErr=%v budget=%d",
 			reportCount, len(chunks), len(body), encErr, reportChunkPayloadBudget)
 	}

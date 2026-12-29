@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	godevice "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestFanControlServerParityMatterJS ports the describe "FanControlServer"
@@ -50,7 +51,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 	// completes.
 	t.Run("has not-off-only commands by default", func(t *testing.T) {
 		t.Parallel()
-		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
+		purifier, err := godevice.NewAirPurifier(context.Background(), godevice.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("purifier"), Name: "purifier"},
 			// The test's fanModeSequence (FanControlTest.ts:28 at 2fc8945be),
 			// which device.New requires.
 			onoffdef.Declare{}, fandef.Declare{Initial: fandef.Patch{FanModeSequence: new(fandef.FanModeSequenceOffLowMedHigh)}})

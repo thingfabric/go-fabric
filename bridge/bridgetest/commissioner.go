@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/tlv"
@@ -226,7 +227,7 @@ func (c *Commissioner) start() error {
 	}
 	c.listener = l
 	jitter := newSeededStream(c.opts.Seed, "jitter")
-	if c.mgr, err = exchange.NewManager(l, exchange.Config{Logger: discard, Rand: jitter.Float64}); err != nil {
+	if c.mgr, err = exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: discard, Rand: jitter.Float64}); err != nil {
 		return fmt.Errorf("exchange manager: %w", err)
 	}
 	ctx, stop := context.WithCancel(context.Background())

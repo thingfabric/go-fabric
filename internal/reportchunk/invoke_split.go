@@ -41,7 +41,7 @@ func SplitInvoke(resp im.InvokeResponse, budget, hardCap int, write im.CommandFi
 	}
 	size := func(r im.InvokeResponse) (int, error) {
 		enc := tlv.NewEncoder()
-		r.MarshalTLV(enc, write)
+		r.MarshalTLV(enc, SizingRevision, write)
 		b, err := enc.Bytes()
 		return len(b), err
 	}

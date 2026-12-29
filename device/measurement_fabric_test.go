@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // floatReading, boolReading, electricalReading, soilReading and
@@ -146,7 +147,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}
-		d, err := device.New(context.Background(), typ, device.Options{StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
+		d, err := device.New(context.Background(), typ, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sensor:" + c.name), Name: c.name}, device.Measurement(c.src))
 		if err != nil {
 			t.Fatalf("%s: %v", c.name, err)
 		}
@@ -157,7 +158,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 		bridged = append(bridged, d)
 	}
 	battery := boolReading{contract.MeasurementBattery, false}
-	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
+	thermo, err := device.NewTemperatureSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sensor:battery"), Name: "battery"},
 		device.Measurement(floatReading{contract.MeasurementTemperature, 19}), device.Measurement(battery))
 	if err != nil {
 		t.Fatal(err)
@@ -292,7 +293,7 @@ func sameScalar(want any, got spec.Node) error {
 func TestMeasurementRefusals(t *testing.T) {
 	t.Parallel()
 	src := floatReading{contract.MeasurementTemperature, 1}
-	opts := device.Options{StableKey: endpoint.StringKey("r"), Name: "r"}
+	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("r"), Name: "r"}
 	for name, decls := range map[string][]device.Declaration{
 		"nil":           {device.Measurement(nil)},
 		"no cluster":    {device.Measurement(floatReading{class: contract.MeasurementNone})},

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gatedMeter is a fakeMeter that counts its live registrations and runs
@@ -80,7 +81,7 @@ func TestRewiringsRunOneAfterTheOther(t *testing.T) {
 				FriendlyName: "Meter", Measurement: g,
 			}}}})
 		}
-		r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
+		r.b = startOn(t, newTestNet(), r.snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: r.clk}, nil)
 		r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			r.reported <- paths
 		}, nil)

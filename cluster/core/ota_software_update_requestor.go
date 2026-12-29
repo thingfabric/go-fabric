@@ -397,11 +397,10 @@ var (
 
 // OTARequestorDeviceType is the OtaRequestor device type the requestor's
 // endpoint lists (matter.js initialize, OtaSoftwareUpdateRequestorServer.ts:190:
-// `addDeviceTypes("OtaRequestor")`), with the revision of the schema
-// snapshot.
-func OTARequestorDeviceType() descdef.DeviceTypeStruct {
+// `addDeviceTypes("OtaRequestor")`), with the revision it has at version.
+func OTARequestorDeviceType(version *schema.VersionProfile) descdef.DeviceTypeStruct {
 	const id = 0x0012 // OtaRequestor (ota-requestor.element.ts)
-	rev, _ := schema.DeviceTypeRevision(id)
+	rev, _ := version.DeviceTypeRevision(id)
 	return descdef.DeviceTypeStruct{DeviceType: id, Revision: rev}
 }
 

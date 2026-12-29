@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -406,7 +407,7 @@ func TestWriteParity_WriteResponseMarshal(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	wr.MarshalTLV(enc)
+	wr.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)

@@ -265,7 +265,7 @@ func TestBatchUsedAfterFnIsRefused(t *testing.T) {
 // as it does after an applied Add (whose served declaration clears the
 // record) and as Forget does.
 func TestBatchRemoveOfAHeldAddDropsItsWithheldRecord(t *testing.T) {
-	low := surface.Policies{Level: "1.4.2"}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	const key = "k"
 	bridged := func(k string, parts ...string) node.Endpoint {
 		t.Helper()

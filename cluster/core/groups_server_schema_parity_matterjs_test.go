@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,7 +65,7 @@ func encodeNode(t *testing.T, v spec.Encodable) spec.Node {
 func invokeAddGroup(t *testing.T, groupID datatype.GroupID, groupName string) (status contract.Status, respGroupID datatype.GroupID) {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

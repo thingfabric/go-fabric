@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTagsAndLabelsOfServers: a Descriptor with the TagList feature
@@ -38,7 +39,7 @@ func TestTagsAndLabelsOfServers(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ep := &endpoint.Endpoint{ID: 0}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	ep.PublishClusterServers([]contract.ClusterServer{tagged, fixed})
 	tags, labels := tagsAndLabels(ep)
 	if len(tags) != 1 || tags[0].NamespaceId != tag.NamespaceId || tags[0].Tag != tag.Tag {

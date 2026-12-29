@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/memnet"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -218,7 +219,7 @@ func (x *fakeForeignExchange) Receive(ctx context.Context, timeout time.Duration
 		status, answered = answer(x.n)
 	}
 	if answered {
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: status})
 		return im.OpcodeStatusResponse, body, err
 	}
 	if timeout == 0 {
@@ -485,7 +486,7 @@ func (r *stackRig) converseOn(t *testing.T, on ownEnd, exchangeID datatype.Excha
 func subscribePayload(t *testing.T, req im.SubscribeRequest) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	body, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -1320,7 +1321,7 @@ func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
 func readPayload(t *testing.T, req im.ReadRequest) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	body, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -1424,7 +1425,7 @@ func writePayload(t *testing.T, attribute datatype.AttributeID, edit func(*im.Wr
 		edit(&req)
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc, defaultAttributeValueWriter)
+	req.MarshalTLV(enc, versiontest.IM(), defaultAttributeValueWriter)
 	body, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -1621,7 +1622,7 @@ func invokePayload(t *testing.T, edit func(*im.InvokeRequest), commands ...datat
 		edit(&req)
 	}
 	enc := tlv.NewEncoder()
-	im.MarshalInvokeRequestTLV(enc, req, defaultCommandFieldsWriter)
+	im.MarshalInvokeRequestTLV(enc, versiontest.IM(), req, defaultCommandFieldsWriter)
 	body, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -1766,7 +1767,7 @@ func TestTimedInteractionOnEitherStack(t *testing.T) {
 	window := func(t *testing.T) stackMessage {
 		t.Helper()
 		enc := tlv.NewEncoder()
-		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc, versiontest.IM())
 		body, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
@@ -1857,7 +1858,7 @@ func TestAbandonedTimedWindowOnTheOtherStack(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		r := newWriteRig(t)
 		enc := tlv.NewEncoder()
-		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc)
+		im.TimedRequest{TimeoutMs: 500}.MarshalTLV(enc, versiontest.IM())
 		body, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)

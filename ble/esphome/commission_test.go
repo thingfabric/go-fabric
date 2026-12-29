@@ -36,6 +36,7 @@ import (
 
 	"thingfabric.dev/go-fabric/ble/esphome"
 	"thingfabric.dev/go-fabric/ble/esphome/esphometest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // modes are the two ways a central learns its proxy: given, or
@@ -215,7 +216,7 @@ func dialRunsExchangesWithoutMRP(t *testing.T, discover bool) {
 	central := newCentral(t, testKey, discover, p)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ch, err := ble.Dial(ctx, central, ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+	ch, err := ble.Dial(ctx, central, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +272,7 @@ func channelClosesWhenPeripheralDrops(t *testing.T, discover bool) {
 	got := make(chan message.ProtocolHeader, 4)
 	p := echo(t, got)
 	central := newCentral(t, "", discover, p)
-	ch, err := ble.Dial(context.Background(), central, ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+	ch, err := ble.Dial(context.Background(), central, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

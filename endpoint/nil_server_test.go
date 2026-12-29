@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // nilListingSource lists a nil entry beside a real server — a host
@@ -37,7 +38,7 @@ func TestNilClusterServerIsDroppedEverywhere(t *testing.T) {
 	t.Cleanup(func() { slog.SetDefault(prev) })
 
 	srv := &listServer{list: []uint16{1}}
-	ep := &Endpoint{ID: 3, Source: nilListingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 3, Source: nilListingSource{srv: srv}}
 	topo := makeTopology(ep)
 	topo.Endpoints[0].PublishClusterServers([]contract.ClusterServer{nil})
 	d := NewTopologyDispatcher(topo)

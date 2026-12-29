@@ -22,12 +22,13 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // wildcardStatusTopology is root (0), aggregator (1) and endpoint 2 serving
 // OnOff (0x0006) with FeatureMap and ClusterRevision only.
 func wildcardStatusTopology() *Topology {
-	return makeTopology(&Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}}})
+	return makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}}})
 }
 
 func TestAttributeReadResponseWildcardStatusParity(t *testing.T) {

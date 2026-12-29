@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -40,7 +41,7 @@ func TestMessengerParity_ReadRequestFitsPayload(t *testing.T) {
 		FabricFiltered: true,
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)
@@ -137,7 +138,7 @@ func TestMessengerParity_SubscribeRequestRoundTrip(t *testing.T) {
 		FabricFiltered:     true,
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)
@@ -243,7 +244,7 @@ func TestMessengerParity_SubscribeRequestEventRequestsRoundTrip(t *testing.T) {
 		FabricFiltered: true,
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)

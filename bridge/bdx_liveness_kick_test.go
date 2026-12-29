@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -54,7 +55,7 @@ func newKickRig(t *testing.T, threshold time.Duration, protocolBDX bool) *kickRi
 	listener := memListener(t, nw)
 	peer := memPeer(t, nw)
 	r := &kickRig{clk: clocktest.New(time.UnixMilli(1_700_000_000_000)), peer: peer, sessID: 0x0E30, xchgID: 0x0101, counter: 500}
-	r.b = &Bridge{}
+	r.b = &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	r.b.clock = r.clk
 	r.b.listener = listener
 	r.b.sessions = kickLookup{sid: datatype.SessionID(r.sessID), threshold: threshold}

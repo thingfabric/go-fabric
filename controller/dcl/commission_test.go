@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -57,7 +58,7 @@ func harnessCommissioner(t *testing.T, store attestation.PAAStore) (*commissione
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{Logger: log})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: log})
 	if err != nil {
 		t.Fatal(err)
 	}

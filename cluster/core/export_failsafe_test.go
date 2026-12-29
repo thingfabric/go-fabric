@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFailSafe is a [FailSafeContext] for the tests: every hook is nil
@@ -358,6 +359,7 @@ var ErrGencommArmFabricUnsettled = errGencommArmFabricUnsettled
 // GeneralCommissioning server needs, with Location "XX" and no store.
 func NewTestBasicInformation() *BasicInformation {
 	b, err := NewBasicInformation(BasicInformationConfig{
+		Version:    versiontest.Profile(),
 		VendorName: "test", VendorID: 0xFFF1, ProductName: "test", ProductID: 0x8000, UniqueID: "test",
 		Logger: slog.New(slog.DiscardHandler),
 	})

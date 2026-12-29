@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -56,7 +57,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		if !ok || !proto.Initiator {
 			t.Fatalf("no bridge-initiated report reached the peer (%v, %+v)", ok, proto)
 		}
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+		body, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}

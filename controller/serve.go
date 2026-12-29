@@ -140,7 +140,7 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 			return err
 		}
 		s.requestor = requestor
-		ep, err := bareEndpoint(CameraControllerEndpoint, datatype.DeviceTypeID(0x0147), requestor)
+		ep, err := bareEndpoint(c.version, CameraControllerEndpoint, datatype.DeviceTypeID(0x0147), requestor)
 		if err != nil {
 			return err
 		}
@@ -148,14 +148,14 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 		parts = append(parts, CameraControllerEndpoint)
 	}
 	if c.otaProvider != nil {
-		ep, err := bareEndpoint(OTAProviderEndpoint, datatype.DeviceTypeID(0x0014), c.otaProvider.server)
+		ep, err := bareEndpoint(c.version, OTAProviderEndpoint, datatype.DeviceTypeID(0x0014), c.otaProvider.server)
 		if err != nil {
 			return err
 		}
 		endpoints = append(endpoints, ep)
 		parts = append(parts, OTAProviderEndpoint)
 	}
-	root, err := bareEndpoint(0, datatype.DeviceTypeID(0x0016))
+	root, err := bareEndpoint(c.version, 0, datatype.DeviceTypeID(0x0016))
 	if err != nil {
 		return err
 	}
@@ -190,12 +190,12 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 }
 
 // bareEndpoint lists one endpoint of the tree: its Descriptor (device
-// type at the snapshot's revision, the server list of what it serves) and
+// type at the version's revision, the server list of what it serves) and
 // the servers themselves, published as its attached set.
-func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
-	rev, ok := schema.DeviceTypeRevision(deviceType)
+func bareEndpoint(version *schema.VersionProfile, id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, servers ...contract.ClusterServer) (*endpoint.Endpoint, error) {
+	rev, ok := version.DeviceTypeRevision(deviceType)
 	if !ok {
-		return nil, fmt.Errorf("controller: device type 0x%04X is not in the snapshot", uint32(deviceType))
+		return nil, fmt.Errorf("controller: device type 0x%04X is not in the Matter version", uint32(deviceType))
 	}
 	serverList := []datatype.ClusterID{descdef.ClusterID}
 	for _, srv := range servers {
@@ -205,7 +205,7 @@ func bareEndpoint(id datatype.EndpointNumber, deviceType datatype.DeviceTypeID, 
 	if err != nil {
 		return nil, err
 	}
-	ep := &endpoint.Endpoint{ID: id, DeviceType: deviceType, Reachable: true} //nolint:gosec // a device type id of the snapshot
+	ep := &endpoint.Endpoint{ID: id, DeviceType: deviceType, Reachable: true, Version: version} //nolint:gosec // a device type id of the snapshot
 	ep.PublishClusterServers(append([]contract.ClusterServer{desc}, servers...))
 	return ep, nil
 }

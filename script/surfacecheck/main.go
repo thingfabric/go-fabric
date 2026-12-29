@@ -3,7 +3,7 @@
 
 // Command surfacecheck regenerates the surface snapshot: what a controller
 // sees of the reference daemon (examples/reference-bridge), composed with
-// its default flags and the zero-value surface policies (ADR 0030). It
+// its default flags and the surface policies of its Matter version alone (ADR 0030). It
 // builds the daemon, runs it with --dump-surface and writes
 //
 //   - script/surfacecheck/surface.json — the daemon's surface report as
@@ -94,7 +94,7 @@ func summary(rep surface.Report) []byte {
 	var b bytes.Buffer
 	b.WriteString("# Surface snapshot summary\n\n")
 	b.WriteString("What a controller sees of the reference daemon (`examples/reference-bridge --dump-surface`,\n")
-	b.WriteString("default flags, zero-value surface policies). `make surface` regenerates it; `make surface-check`\n")
+	b.WriteString("default flags, surface policies of its Matter version alone). `make surface` regenerates it; `make surface-check`\n")
 	b.WriteString("fails when it moved. It is the assembled topology: the clusters the endpoint assembler mounts on a\n")
 	b.WriteString("bridged endpoint (Descriptor, BridgedDeviceBasicInformation, Identify, Groups, ScenesManagement,\n")
 	b.WriteString("Binding) and the BridgedNode device type are part of it.\n")

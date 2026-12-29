@@ -14,13 +14,14 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
 func c3Assembler(t *testing.T) *Assembler {
 	t.Helper()
-	a, err := New(newInternalFakeStore(), Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -284,7 +285,8 @@ func TestFabricSceneInfoOnAFabricListFault(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}}},
 		groups: mgr,
 	}

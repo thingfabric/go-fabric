@@ -41,7 +41,7 @@ func TestNoAttributeReadableBelowItsReadPrivilege(t *testing.T) {
 	}
 	// The terms and conditions are an "Ahead of matter.js" row a host
 	// enables (ADR 0030); their attributes read at Administer.
-	cfg.Surface = surface.Policies{Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
 	cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 3, Acknowledgements: 1}
 	n := newNode(t, cfg)
 	ctx := t.Context()

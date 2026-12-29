@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -122,7 +123,8 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 	}
 	for _, tc := range cases {
 		ep := &Endpoint{
-			ID: 7, DeviceType: tc.dt, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: tc.dt, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 			Source: deviceTypeSource{dt: tc.dt, servers: tc.servers}, groups: tc.groups,
 		}
 		servers := ClusterServers(ep)
@@ -161,7 +163,7 @@ func TestGroupsServerIsMountedWhereTheDeviceTypeMandatesIt(t *testing.T) {
 func TestAssemblerStampsGroupState(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(nopGroupStore{}, nil)
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -219,7 +221,8 @@ func TestScenesServerReplacesTheStub(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(nopGroupStore{}, nil)
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{fakeServer{id: 0x0006}, fakeServer{id: uint32(scenesdef.ClusterID)}}}, // a source's own ScenesManagement stub
 		groups: mgr,
 	}
@@ -277,7 +280,8 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 	for _, tc := range cases {
 		spec := Spec{OptIn: tc.optIn}
 		ep := &Endpoint{
-			ID: 7, DeviceType: datatype.DeviceTypeID(tc.dt), FriendlyName: "Thing", SourceKey: StringKey("thing"),
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: datatype.DeviceTypeID(tc.dt), FriendlyName: "Thing", SourceKey: StringKey("thing"),
 			Source: deviceTypeSource{dt: datatype.DeviceTypeID(tc.dt), servers: []contract.ClusterServer{fakeServer{id: 0xFFF1_FC00}}},
 			OptIn:  spec.OptIn, groups: mgr,
 		}
@@ -306,7 +310,8 @@ func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep := &Endpoint{
-		ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+		Version: versiontest.Profile(),
+		ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{light}},
 		groups: mgr,
 	}
@@ -365,7 +370,8 @@ func TestWildcardInvokeInvalidatesTheSceneAsAConcreteOne(t *testing.T) {
 		var invoked []uint16
 		mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
 		ep := &Endpoint{
-			ID: 7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0100, FriendlyName: "Lamp", SourceKey: StringKey("lamp"),
 			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: []datatype.CommandID{0}, invoked: &invoked, ep: 7}}},
 			groups: mgr,
 		}

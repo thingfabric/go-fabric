@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func TestAttributeSubscriptionResponseParity(t *testing.T) {
@@ -145,7 +146,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("dimmer:1"), Name: "dimmer"}, levelcontrol.Declare{HostServer: lvl})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -52,7 +53,7 @@ type scheduleRig struct {
 func newScheduleRig(t *testing.T) *scheduleRig {
 	t.Helper()
 	r := &scheduleRig{udp: newFakeUDP(), clock: newFakeClock()}
-	mgr, err := exchange.NewManager(r.udp, exchange.Config{Clock: r.clock, Rand: func() float64 { return 0.5 }})
+	mgr, err := exchange.NewManager(r.udp, exchange.Config{Version: versiontest.Profile(), Clock: r.clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

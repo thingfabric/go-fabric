@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // sessionSeeingServer serves cluster and records whether a command it
@@ -45,7 +46,7 @@ func TestCommissioningSessionOnlyForTheRootsOperationalCredentials(t *testing.T)
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	var rootOpCreds, rootGC, otherOpCreds, otherCluster bool
-	root := &endpointpkg.Endpoint{ID: 0}
+	root := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{
 		sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &rootOpCreds},
 		sessionSeeingServer{cluster: generalCommissioningClusterID, saw: &rootGC},
@@ -85,7 +86,7 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 	t.Parallel()
 	b := newUnstartedBridge(t)
 	var rootOpCreds, otherOpCreds, deniedOpCreds, otherCluster bool
-	root := &endpointpkg.Endpoint{ID: 0}
+	root := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{
 		sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &rootOpCreds},
 	})

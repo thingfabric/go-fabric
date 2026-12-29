@@ -3,7 +3,12 @@
 
 package im
 
-import "testing"
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+)
 
 // TestRequestFlagsForSendingParityMatterJS ports the
 // "InteractionClientMessenger.requestFlagsForSending" group of matter.js
@@ -19,7 +24,8 @@ func TestRequestFlagsForSendingParityMatterJS(t *testing.T) {
 	for _, tc := range []struct {
 		name        string
 		omit, group bool
-		peer, own   uint16
+		peer        uint16
+		own         datatype.InteractionModelRevision
 		wantOmitted bool
 	}{
 		{"sends both flags below the revision that leaves out false flags (group)", false, true, 12, rev - 1, false},
@@ -30,21 +36,14 @@ func TestRequestFlagsForSendingParityMatterJS(t *testing.T) {
 		{"leaves out false flags of a group request when forced", true, true, 12, rev, true},
 		{"leaves out false flags when forced, whatever the revisions", true, false, rev - 1, rev - 1, true},
 		{"keeps a flag that is true", false, false, rev, rev, true},
-		{"sends both flags at the current revision of this node", false, false, rev, uint16(MatterInteractionModelRevision), false},
+		{"sends both flags at the current revision of this node", false, false, rev, versiontest.IM(), false},
 	} {
-		if got := requestFlagsForSending(tc.omit, tc.group, tc.peer, tc.own); got.OmitFalseFlags != tc.wantOmitted {
+		if got := RequestFlagsForSending(tc.own, tc.omit, tc.group, tc.peer); got.OmitFalseFlags != tc.wantOmitted {
 			t.Errorf("%s: OmitFalseFlags %v, want %v", tc.name, got.OmitFalseFlags, tc.wantOmitted)
 		}
 	}
-	// The last row fails once this module's revision reaches 14, on purpose,
-	// as matter.js's does (InteractionClientMessengerTest.ts:1063-1066): flags
-	// then change on the wire, and the one sender outside the rule has to
-	// follow.
-	if MatterInteractionModelRevision >= FalseRequestFlagsOmittedFromRevision {
-		t.Error("this module's revision leaves out false flags now: peers get fewer flags; " +
-			"the OTA requestor's invokes (bridge.PeerSession.Invoke, bridge/ota_provider_link.go) must take RequestFlagsForSending")
-	}
-	if got := RequestFlagsForSending(false, false, rev); got.OmitFalseFlags {
-		t.Error("RequestFlagsForSending omits at this module's revision")
-	}
+	// The last row holds for Matter 1.6; matter.js keeps the same row so that
+	// a raised revision is noticed (InteractionClientMessengerTest.ts:1063-1066).
+	// Here a version of revision 14 or later leaves the flags out by the rule,
+	// for every sender (ADR 0039).
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -130,7 +131,7 @@ func TestPeerLossCapabilityOrder(t *testing.T) {
 	}
 	open := func(t *testing.T, reg SessionRegistry) (*Bridge, *initiatedSecureExchange) {
 		t.Helper()
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 		b.sessionRegistry = reg
 		ex, err := b.openInitiatedExchange(peerLink{sessionID: sid})
@@ -182,7 +183,7 @@ func TestInitiatedExchangeReceivePeerLoss(t *testing.T) {
 	open := func(t *testing.T) (*orderedRegistry, *initiatedSecureExchange) {
 		t.Helper()
 		reg := &orderedRegistry{count: 1}
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 		b.sessionRegistry = reg
 		ex, err := b.openInitiatedExchange(peerLink{sessionID: sid})

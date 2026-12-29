@@ -16,6 +16,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -62,7 +63,7 @@ func encode(t *testing.T, f func(e *tlv.Encoder)) []byte {
 func invokeResponse(t *testing.T, more bool, entries ...im.InvokeResponseEntry) []byte {
 	t.Helper()
 	return encode(t, func(e *tlv.Encoder) {
-		im.InvokeResponse{Responses: entries, MoreChunkedMessages: more}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v any) {
+		im.InvokeResponse{Responses: entries, MoreChunkedMessages: more}.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v any) {
 			v.(spec.Encodable).EncodeTLV(e, tag)
 		})
 	})
@@ -70,7 +71,7 @@ func invokeResponse(t *testing.T, more bool, entries ...im.InvokeResponseEntry) 
 
 func statusResponse(t *testing.T, s contract.Status) []byte {
 	t.Helper()
-	return encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: s}.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: s}.MarshalTLV(e, versiontest.IM()) })
 }
 
 func decodeStatus(t *testing.T, b []byte) contract.Status {
@@ -451,7 +452,7 @@ func TestReadEvents(t *testing.T) {
 		}
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, encode(t, func(e *tlv.Encoder) {
 			im.ReportData{EventReports: []im.EventReport{{Path: ev, Number: 7, Priority: 2, Timestamp: 1234, Data: im.AttributeValue{Value: uint64(1)}}}, SuppressResponse: true}.
-				MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+				MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					e.StartStruct(tag)
 					e.PutUint(tlv.ContextTag(0), v.Value.(uint64))
 					_ = e.EndContainer()

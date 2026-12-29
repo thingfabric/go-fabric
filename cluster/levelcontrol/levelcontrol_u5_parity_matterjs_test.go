@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // event is one report of the server: kind "level" or "time", the value
@@ -367,7 +368,7 @@ type kitLight struct {
 func newKitLight(t *testing.T, on bool, onTime uint16) *kitLight {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	l, err := kit.NewDimmableLight(context.Background(), kit.Options{StableKey: endpoint.StringKey("light"), Name: "Lamp"},
+	l, err := kit.NewDimmableLight(context.Background(), kit.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "Lamp"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(on), OnTime: new(onTime)}},
 		lvldef.Declare{Initial: lvldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(10)))}, Transitions: true})
 	if err != nil {

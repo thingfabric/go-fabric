@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestAggregatorRoleParity(t *testing.T) {
@@ -21,7 +22,7 @@ func TestAggregatorRoleParity(t *testing.T) {
 
 	t.Run("a host endpoint numbered 1 keeps its own clusters", func(t *testing.T) {
 		t.Parallel()
-		device := &Endpoint{ID: 1, DeviceType: 0x010A, Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}}}
+		device := &Endpoint{Version: versiontest.Profile(), ID: 1, DeviceType: 0x010A, Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}}}
 		topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, device}}
 		if device.IsAggregator() || topo.Aggregator() != nil {
 			t.Fatal("endpoint 1 without the role was taken for the Aggregator")
@@ -42,7 +43,7 @@ func TestAggregatorRoleParity(t *testing.T) {
 
 	t.Run("the assembler's Aggregator carries the role", func(t *testing.T) {
 		t.Parallel()
-		a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+		a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -120,15 +120,12 @@ func rootCandidates(cfg *Config) []surface.Element {
 	return out
 }
 
-// validateAndComposeRoot validates cfg ([Config.Validate]) and its
-// surface policies' level (surface.Policies.Validate), then decides the
+// validateAndComposeRoot validates cfg, its surface policies included
+// ([Config.Validate]), then decides the
 // root's feature surface ([composeRoot]).
 func validateAndComposeRoot(cfg *Config) ([]surface.Decision, []surface.Element, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, nil, err
-	}
-	if err := cfg.Surface.Validate(); err != nil {
-		return nil, nil, fmt.Errorf("node: %w", err)
 	}
 	return composeRoot(cfg)
 }
@@ -486,7 +483,7 @@ func (n *Node) Surface() SurfaceReport {
 			for i := range own {
 				e := &own[i]
 				if e.reporter == nil {
-					entries = append(entries, reportEntry{ep: plainSurface(e.key, e.spec)})
+					entries = append(entries, reportEntry{ep: plainSurface(n.version, e.key, e.spec)})
 					continue
 				}
 				r := e.reporter.Surface()
@@ -582,7 +579,7 @@ func (n *Node) withEntries(rep SurfaceReport, entries []reportEntry) SurfaceRepo
 
 // plainSurface is the surface of an endpoint that does not report its
 // own: its source's servers and its device type.
-func plainSurface(key string, spec EndpointSpec) surface.Endpoint {
+func plainSurface(version *schema.VersionProfile, key string, spec EndpointSpec) surface.Endpoint {
 	var servers []contract.ClusterServer
 	if spec.Source != nil {
 		servers = spec.Source.MatterClusterServers()
@@ -591,7 +588,7 @@ func plainSurface(key string, spec EndpointSpec) surface.Endpoint {
 	ep.DeviceTypes = nil
 	if spec.DeviceType != 0 {
 		id := spec.DeviceType
-		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(id)}}
+		ep.DeviceTypes = []surface.DeviceTypeRef{{ID: id, Revision: deviceTypeRevision(version, id)}}
 	}
 	return ep
 }

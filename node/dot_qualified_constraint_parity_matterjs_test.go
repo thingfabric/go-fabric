@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // holdTimeLimits is HOLD_TIME_LIMITS (DotQualifiedConstraintTest.ts:26).
@@ -44,7 +45,7 @@ var holdTimeLimits = occ.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100,
 // PassiveInfrared, PIR, with the given HoldTime (50 there).
 func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, error) {
 	limits := holdTimeLimits
-	return device.NewOccupancySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
+	return device.NewOccupancySensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("occupancy:1"), Name: "occupancy"},
 		occ.Declare{
 			Features: occ.FeaturePassiveInfrared,
 			Initial: occ.Patch{
@@ -114,7 +115,7 @@ func TestDotQualifiedConstraintParity(t *testing.T) {
 		newSoil := func(t *testing.T) *specserver.Server {
 			t.Helper()
 			pct := uint16(1000)
-			d, err := device.NewSoilSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
+			d, err := device.NewSoilSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("soil:1"), Name: "soil"},
 				soil.Declare{Initial: soil.Patch{
 					SoilMoistureMeasurementLimits: &soil.MeasurementAccuracyStruct{
 						MeasurementType: soil.MeasurementTypeSoilMoisture, Measured: true, MinMeasuredValue: 20, MaxMeasuredValue: 80,

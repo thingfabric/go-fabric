@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -361,22 +362,22 @@ func decoderCases() []decoderCase {
 	dvf := []DataVersionFilter{{Endpoint: 1, Cluster: 6, DataVersion: 77, NodeID: 0x1122, HasNodeID: true}, {Endpoint: 2, Cluster: 8, DataVersion: 1}}
 	cases := []decoderCase{
 		{"ReadRequest", func() []byte {
-			return encodeWith(ReadRequest{AttributeRequests: attrPathSamples(), EventRequests: eventPathSamples(), EventFilters: filters, FabricFiltered: true, DataVersionFilters: dvf}.MarshalTLV)
+			return encodeWith(versiontest.At(ReadRequest{AttributeRequests: attrPathSamples(), EventRequests: eventPathSamples(), EventFilters: filters, FabricFiltered: true, DataVersionFilters: dvf}.MarshalTLV))
 		}, func(b []byte) (any, error) { return UnmarshalReadRequestTLV(tlv.NewDecoder(b)) }},
 		{"SubscribeRequest", func() []byte {
-			return encodeWith(SubscribeRequest{KeepSubscriptions: true, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributeRequests: attrPathSamples(), EventRequests: eventPathSamples(), EventFilters: filters, FabricFiltered: true, DataVersionFilters: dvf}.MarshalTLV)
+			return encodeWith(versiontest.At(SubscribeRequest{KeepSubscriptions: true, MinIntervalFloor: 1, MaxIntervalCeiling: 60, AttributeRequests: attrPathSamples(), EventRequests: eventPathSamples(), EventFilters: filters, FabricFiltered: true, DataVersionFilters: dvf}.MarshalTLV))
 		}, func(b []byte) (any, error) { return UnmarshalSubscribeRequestTLV(tlv.NewDecoder(b)) }},
 		{"WriteRequest", func() []byte {
 			return encodeWith(func(e *tlv.Encoder) {
 				WriteRequest{SuppressResponse: true, TimedRequest: true, MoreChunkedMessages: true, Writes: []AttributeWrite{
 					{Path: attrPathSamples()[0], DataVersion: 4, HasDataVersion: true},
 					{Path: attrPathSamples()[2]},
-				}}.MarshalTLV(e, markerValue)
+				}}.MarshalTLV(e, versiontest.IM(), markerValue)
 			})
 		}, func(b []byte) (any, error) { return UnmarshalWriteRequestTLV(tlv.NewDecoder(b), drainValue) }},
 		{"InvokeRequest", func() []byte {
 			b := encodeWith(func(e *tlv.Encoder) {
-				MarshalInvokeRequestTLV(e, InvokeRequest{SuppressResponse: true, TimedRequest: true, Invokes: []CommandInvocation{
+				MarshalInvokeRequestTLV(e, versiontest.IM(), InvokeRequest{SuppressResponse: true, TimedRequest: true, Invokes: []CommandInvocation{
 					{Path: cmd, Fields: 1, CommandRef: 1, HasCommandRef: true},
 					{Path: ConcreteCommandPath{Endpoint: 2, Cluster: 0x0008, Command: 0}, Fields: 1, CommandRef: 2, HasCommandRef: true},
 				}}, markerFields)
@@ -386,11 +387,13 @@ func decoderCases() []decoderCase {
 			}})
 		}, func(b []byte) (any, error) { return UnmarshalInvokeRequestTLV(tlv.NewDecoder(b), drainFields) }},
 		{
-			"TimedRequest", func() []byte { return encodeWith(TimedRequest{TimeoutMs: 500}.MarshalTLV) },
+			"TimedRequest", func() []byte { return encodeWith(versiontest.At(TimedRequest{TimeoutMs: 500}.MarshalTLV)) },
 			func(b []byte) (any, error) { return UnmarshalTimedRequestTLV(tlv.NewDecoder(b)) },
 		},
 		{
-			"StatusResponse", func() []byte { return encodeWith(StatusResponse{Status: contract.StatusBusy}.MarshalTLV) },
+			"StatusResponse", func() []byte {
+				return encodeWith(versiontest.At(StatusResponse{Status: contract.StatusBusy}.MarshalTLV))
+			},
 			func(b []byte) (any, error) { return UnmarshalStatusResponseTLV(tlv.NewDecoder(b)) },
 		},
 		{"StatusIB", func() []byte {
@@ -405,13 +408,13 @@ func decoderCases() []decoderCase {
 			return encodeWith(func(e *tlv.Encoder) { cmd.MarshalTLV(e, tlv.AnonymousTag()) })
 		}, func(b []byte) (any, error) { return UnmarshalCommandPathTLV(tlv.NewDecoder(b)) }},
 		{"WriteResponse", func() []byte {
-			return encodeWith(WriteResponse{Responses: []AttributeStatus{
+			return encodeWith(versiontest.At(WriteResponse{Responses: []AttributeStatus{
 				{Path: attrPathSamples()[0], Status: StatusIB{Status: contract.StatusSuccess}},
 				{Path: attrPathSamples()[2], Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 2, HasClusterStatus: true}},
-			}}.MarshalTLV)
+			}}.MarshalTLV))
 		}, func(b []byte) (any, error) { return UnmarshalWriteResponseTLV(tlv.NewDecoder(b)) }},
 		{"SubscribeResponse", func() []byte {
-			return encodeWith(SubscribeResponse{SubscriptionID: 0x1234, MaxInterval: 60}.MarshalTLV)
+			return encodeWith(versiontest.At(SubscribeResponse{SubscriptionID: 0x1234, MaxInterval: 60}.MarshalTLV))
 		}, func(b []byte) (any, error) { return UnmarshalSubscribeResponseTLV(tlv.NewDecoder(b)) }},
 		{"ReportData", func() []byte {
 			b := encodeWith(func(e *tlv.Encoder) {
@@ -425,7 +428,7 @@ func decoderCases() []decoderCase {
 						{Path: eventPathSamples()[0], Number: 3, Priority: EventPriorityCritical, Timestamp: 1000, Data: AttributeValue{Value: 1}},
 						{Path: eventPathSamples()[0], IsStatus: true, Status: StatusIB{Status: contract.StatusUnsupportedEvent}},
 					},
-				}.MarshalTLV(e, markerValue)
+				}.MarshalTLV(e, versiontest.IM(), markerValue)
 			})
 			return withMembers(b, []int{2, 0, 0}, uintMember(tagEventDataSystemTimestamp, 4000), uintMember(tagEventDataDeltaEpochTimestamp, 50), uintMember(tagEventDataDeltaSystemTimestamp, 60))
 		}, func(b []byte) (any, error) { return UnmarshalReportDataTLV(tlv.NewDecoder(b), drainValue, drainEvent) }},
@@ -434,7 +437,7 @@ func decoderCases() []decoderCase {
 				InvokeResponse{MoreChunkedMessages: true, Responses: []InvokeResponseEntry{
 					{Path: cmd, Response: 1, HasResponse: true, CommandRef: 1, HasCommandRef: true},
 					{Path: cmd, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 4, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
-				}}.MarshalTLV(e, markerFields)
+				}}.MarshalTLV(e, versiontest.IM(), markerFields)
 			})
 		}, func(b []byte) (any, error) { return UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), drainFields) }},
 	}
@@ -1085,7 +1088,7 @@ func TestInvokeRequestDelayReportDataAndRevision(t *testing.T) {
 	if _, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(notStruct), drainFields); status(err) != contract.StatusFailure {
 		t.Errorf("DelayReportData a list: %v, want FAILURE", err)
 	}
-	for rev, want := range map[uint64]uint8{0xFF: 0xFF, 0x100: 0} {
+	for rev, want := range map[uint64]datatype.InteractionModelRevision{0xFF: 0xFF, 0x100: 0} {
 		b := invokeRequestWith(writeMarker, func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(tagInteractionModelRevision), rev) })
 		if req, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(b), drainFields); err != nil || req.InteractionModelRevision != want {
 			t.Errorf("InteractionModelRevision %#x: read %#x, %v; want %#x", rev, req.InteractionModelRevision, err, want)
@@ -1122,7 +1125,7 @@ func TestReaderValuesAreRefusedWhole(t *testing.T) {
 			ReportData{
 				Reports:      []AttributeReport{{Path: attrPathSamples()[0], Value: AttributeValue{Value: 1}}},
 				EventReports: []EventReport{{Path: eventPathSamples()[0], Number: 3, Priority: EventPriorityCritical, Timestamp: 1, Data: AttributeValue{Value: 1}}},
-			}.MarshalTLV(e, value)
+			}.MarshalTLV(e, versiontest.IM(), value)
 		})
 	}
 	// The bad element in the attribute value, then in the event data.
@@ -1157,7 +1160,7 @@ func TestReaderValuesAreRefusedWhole(t *testing.T) {
 		t.Errorf("ReportData whose event reader fails: %v", err)
 	}
 	write := encodeWith(func(e *tlv.Encoder) {
-		WriteRequest{Writes: []AttributeWrite{{Path: attrPathSamples()[0]}}}.MarshalTLV(e, markerValue)
+		WriteRequest{Writes: []AttributeWrite{{Path: attrPathSamples()[0]}}}.MarshalTLV(e, versiontest.IM(), markerValue)
 	})
 	if _, err := UnmarshalWriteRequestTLV(tlv.NewDecoder(write), func(ConcreteAttributePath, tlv.Element, *tlv.Decoder) (AttributeValue, error) {
 		return AttributeValue{}, errReader

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // counter is a host's own cluster server: a manufacturer-specific cluster
@@ -80,7 +81,7 @@ func (c *counter) MatterInvoke(_ context.Context, id datatype.CommandID, _ any) 
 func Example() {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	c := &counter{}
-	if _, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"},
+	if _, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light-1"), Name: "Desk lamp"},
 		device.HostServer(c)); err != nil {
 		fmt.Println(err)
 		return

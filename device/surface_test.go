@@ -160,7 +160,7 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 	compared := 0
 	for _, d := range devices {
 		rep := d.Surface()
-		if rep.Policies != (surface.Policies{}).Digest() {
+		if rep.Policies != (surface.Policies{Version: surface.Matter16}).Digest() {
 			t.Fatalf("%s: policies digest %x, want the zero value's", d.typ.Name, rep.Policies)
 		}
 		if len(rep.Effective.Endpoints) != 1 || len(rep.Effective.Root.Clusters) != 0 {
@@ -269,7 +269,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	if fm := featureMapOf(t, plain); fm&bit == 0 {
 		t.Fatalf("FeatureMap 0x%X lacks the selected 0x%X", fm, bit)
 	}
-	policies := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID, ID: bit})}}
+	policies := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID, ID: bit})}}
 	opts.Surface = policies
 	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
@@ -303,7 +303,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 	}
 	bit := uint32(1) << bits.TrailingZeros32(r.Features)
 	opts := testOptions("light")
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID})}}
+	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID})}}
 	d, err := New(context.Background(), OnOffLightType(), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -335,7 +335,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		t.Fatalf("the declared attribute 0x%04X is not served (control)", attr)
 	}
 	opts := testOptions("light")
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: cid, ID: uint32(attr)})}}
+	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: cid, ID: uint32(attr)})}}
 	d, err := New(context.Background(), OnOffLightType(), opts, decl)
 	if err != nil {
 		t.Fatal(err)
@@ -362,7 +362,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		// The fixture this test removes must exist.
 		t.Fatal("OnOffLight has no buildable optional cluster")
 	}
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: optional})}}
+	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: optional})}}
 	d, err = New(context.Background(), OnOffLightType(), opts, withOptional(datatype.ClusterID(optional)))
 	if err != nil {
 		t.Fatal(err)
@@ -374,7 +374,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 
 func TestSurfaceRefuse(t *testing.T) {
 	opts := testOptions("light")
-	opts.Surface = surface.Policies{Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: uint32(onOffID)})}}
+	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: uint32(onOffID)})}}
 	_, err := New(context.Background(), OnOffLightType(), opts)
 	if !errors.Is(err, surface.ErrRefused) {
 		t.Fatalf("err = %v, want ErrRefused", err)
@@ -384,7 +384,7 @@ func TestSurfaceRefuse(t *testing.T) {
 			t.Errorf("error %q lacks %q", err, want)
 		}
 	}
-	opts.Surface = surface.Policies{Custom: []surface.Policy{nil}}
+	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{nil}}
 	if _, err := New(context.Background(), OnOffLightType(), opts); err == nil {
 		t.Fatal("a nil policy composed")
 	}

@@ -20,6 +20,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -30,7 +31,7 @@ import (
 func emFailingPeer(t *testing.T, suppress bool) (*Manager, *Session, *lossRecorder, *fakeClock) {
 	t.Helper()
 	rec := &lossRecorder{}
-	m, conn, clock := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	s, err := m.NewSecureSession(SecureSessionConfig{
 		ID: 0x0400, Route: peerAddr, Channel: newSecureConfig(),
 		PeerParameters: PeerParameters(nil), FabricIndex: 1, SuppressPeerLoss: suppress,
@@ -119,7 +120,7 @@ func TestExchangeManagerInboundSecureMessages(t *testing.T) {
 	t.Parallel()
 	t.Run("counts a duplicate message as peer activity", func(t *testing.T) {
 		t.Parallel()
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, peer := newSecurePair(t, m, 0x0410, false)
 		// An unsolicited standalone ack (ExchangeManagerTest.ts:1165-1175).
 		ack := peer.send(t, s.ID(), message.ProtocolHeader{
@@ -156,7 +157,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 		// The controller hands an unsecured session's Sigma1 to the Secure
 		// Channel handler; it answers nothing and closes the exchange, as
 		// silentHandler does (ExchangeManagerTest.ts:1259-1268).
-		m, _, clock := newTestManager(t, Config{})
+		m, _, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 		handled := make(chan struct{}, 4)
 		m.SetProtocolHandler(mrp.SecureChannelProtocolID, func(x *Exchange, _ *Message) {
 			x.Close()
@@ -175,7 +176,7 @@ func TestExchangeManagerInboundUnsecuredSessions(t *testing.T) {
 	})
 	t.Run("discards the session when no handler is registered", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		m.HandleMessage(emUnsecured(1, 1, 0x50, true), peerAddr) // IcdCheckInMessage
 		if n := emUnsecuredCount(m); n != 0 {
 			t.Errorf("%d unsecured sessions left", n)

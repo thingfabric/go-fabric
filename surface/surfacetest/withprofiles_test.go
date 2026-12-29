@@ -12,11 +12,11 @@ import (
 
 func TestWithProfiles(t *testing.T) {
 	prof := surface.Profile{Name: "synthetic"}
-	p := WithProfiles(surface.Policies{Profiles: []string{"alexa"}}, prof)
+	p := WithProfiles(surface.Policies{Version: surface.Matter16, Profiles: []string{"alexa"}}, prof)
 	if !slices.Equal(p.Profiles, []string{"alexa", "synthetic"}) || p.Validate() != nil {
 		t.Fatalf("%v %v", p.Profiles, p.Validate())
 	}
-	if (surface.Policies{Profiles: []string{"synthetic"}}).Validate() == nil {
+	if (surface.Policies{Version: surface.Matter16, Profiles: []string{"synthetic"}}).Validate() == nil {
 		t.Fatal("an injected profile leaked into the register")
 	}
 }

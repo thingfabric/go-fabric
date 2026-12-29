@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // specSource is a minimal [contract.EndpointSource]: enough to
@@ -41,6 +42,7 @@ func specKey(scope, addr string, channel int, key string) endpoint.SourceKey {
 func specAssembler(t *testing.T) *endpoint.Assembler {
 	t.Helper()
 	a, err := endpoint.New(newFakeStore(), endpoint.Config{
+		Version:   versiontest.Profile(),
 		VendorID:  0x1234,
 		ProductID: 0x5678,
 	}, slog.New(slog.DiscardHandler))

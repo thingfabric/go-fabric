@@ -91,7 +91,8 @@ func TestCASEResumeSecondSigma1FailsTheFirstWait(t *testing.T) {
 				next.Store(0x2000)
 				adapter := func() *CaseAdapter {
 					responder := sigma.ResponderConfig{
-						Identity: id, Verifier: caseTestVerifier{},
+						SessionParameters: ownParameters(),
+						Identity:          id, Verifier: caseTestVerifier{},
 						Resumption:     &fakeResumptionStore{id: rid, secret: secret},
 						RenewSessionID: func(datatype.SessionID) (datatype.SessionID, bool) { return datatype.SessionID(next.Add(1)), true },
 					}

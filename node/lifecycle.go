@@ -189,9 +189,8 @@ type BridgedDevice struct {
 	// Endpoint is its endpoint number.
 	Endpoint datatype.EndpointNumber
 	// DeviceType is its device type id, DeviceTypeRevision the revision
-	// its Descriptor's DeviceTypeList serves for it (the generated
-	// schema's, schema.DeviceTypeRevision; 0 for an id the schema does
-	// not know).
+	// its Descriptor's DeviceTypeList serves for it (the
+	// Matter version's; 0 for an id the version does not know).
 	DeviceType         datatype.DeviceTypeID
 	DeviceTypeRevision uint16
 	// Clusters are the cluster servers mounted on the endpoint, in the
@@ -270,7 +269,7 @@ func (n *Node) Topology() BridgeTopology {
 		}
 	}
 	for _, ep := range topo.Bridged() {
-		d := bridgedDevice(topo, ep)
+		d := bridgedDevice(n.version, topo, ep)
 		if ep.SourceKey != nil {
 			d.Added = added[ep.SourceKey.String()]
 		}
@@ -349,19 +348,19 @@ func tagsAndLabels(ep *endpoint.Endpoint) (tags []SemanticTag, labels []Label) {
 }
 
 // bridgedDevice is ep with its parts, recursively.
-func bridgedDevice(topo *endpoint.Topology, ep *endpoint.Endpoint) BridgedDevice {
+func bridgedDevice(version *schema.VersionProfile, topo *endpoint.Topology, ep *endpoint.Endpoint) BridgedDevice {
 	d := BridgedDevice{
 		Key: ep.SourceKey, Endpoint: ep.ID, DeviceType: ep.DeviceType,
 		Name: ep.NodeLabel(), Reachable: ep.Availability == nil || ep.Availability(),
 		Scope: ep.Scope, Clusters: mountedClusters(ep),
 	}
 	d.Tags, d.Labels = tagsAndLabels(ep)
-	d.DeviceTypeRevision, _ = schema.DeviceTypeRevision(ep.DeviceType)
+	d.DeviceTypeRevision, _ = version.DeviceTypeRevision(ep.DeviceType)
 	// Its parts are the endpoints whose parent it is (the PartsList of a
 	// bridged node lists every descendant).
 	for _, part := range topo.Endpoints {
 		if part != nil && part.Part && part.HasParentEndpointID && part.ParentEndpointID == ep.ID {
-			d.Parts = append(d.Parts, bridgedDevice(topo, part))
+			d.Parts = append(d.Parts, bridgedDevice(version, topo, part))
 		}
 	}
 	return d

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestCommitClosesDroppedStatesOutsideCommitMu: the commit releases the
@@ -23,7 +24,7 @@ func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	clk := clocktest.New(time.Unix(0, 0))
-	a, err := New(newInternalFakeStore(), Config{VendorID: 0xFFF1, ProductID: 0x8001, Clock: clk}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, Clock: clk}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

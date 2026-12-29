@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -49,7 +50,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 	t.Helper()
 	holdSite(t)
 	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(slog.DiscardHandler)})
-	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
+	cam, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("cam:1"), Name: "cam"}, wpdef.Declare{ProviderPort: cameraStack{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func newCameraPeers(ctx context.Context, t *testing.T, camTCP, ctlTCP *node.TCPC
 		}
 	}}})
 	stack := &requestorStack{}
-	ctl, err := device.NewCameraController(context.Background(), device.Options{StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
+	ctl, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("ctl:1"), Name: "ctl"}, wrdef.Declare{RequestorPort: stack})
 	if err != nil {
 		t.Fatal(err)
 	}

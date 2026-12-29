@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // groupKeySet is a key set of one epoch key, all bytes key, that has started.
@@ -322,7 +323,7 @@ func TestGroupsBesideClose(t *testing.T) {
 func TestGroupsReachAMemberOnTheSharedAddress(t *testing.T) {
 	t.Parallel()
 	const group = 0x0101
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

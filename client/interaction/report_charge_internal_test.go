@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -27,7 +28,7 @@ func nullsReport(t *testing.T, n int) []byte {
 		Path:        im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4000, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		Value:       im.AttributeValue{Value: struct{}{}},
 		DataVersion: 1,
-	}}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
+	}}}.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
 		enc.StartArray(tag)
 		for range n {
 			enc.PutNull(tlv.AnonymousTag())
@@ -63,7 +64,7 @@ func entriesReport(t *testing.T, n int, status bool) []byte {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 1); return nil })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 1); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -83,7 +84,7 @@ func invokeStatuses(t *testing.T, n int) []byte {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.InvokeResponse{Responses: entries, MoreChunkedMessages: true}.MarshalTLV(enc, func(*tlv.Encoder, tlv.Tag, any) {})
+	im.InvokeResponse{Responses: entries, MoreChunkedMessages: true}.MarshalTLV(enc, versiontest.IM(), func(*tlv.Encoder, tlv.Tag, any) {})
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)
@@ -229,7 +230,7 @@ func TestInvokeChargeCountsTheFields(t *testing.T) {
 	im.InvokeResponse{Responses: []im.InvokeResponseEntry{
 		{Path: path, Response: struct{}{}, HasResponse: true},
 		{Path: path, IsStatus: true, Status: im.StatusIB{Status: contract.StatusSuccess}},
-	}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
+	}}.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
 		enc.StartStruct(tag)
 		enc.StartArray(tlv.ContextTag(0))
 		for range 1000 {
@@ -267,7 +268,7 @@ func TestReportChargeOfScalarAttributes(t *testing.T) {
 		}
 	}
 	enc := tlv.NewEncoder()
-	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 200); return nil })
+	im.ReportData{Reports: reports, MoreChunkedMessages: true}.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutUint(tag, 200); return nil })
 	payload, err := enc.Bytes()
 	if err != nil {
 		t.Fatal(err)

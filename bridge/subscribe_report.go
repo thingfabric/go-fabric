@@ -1100,7 +1100,7 @@ func (b *Bridge) sendReportChunksNotify(target reportSend, report im.ReportData,
 		leg.timeout = flushStatusResponseTimeout
 	}
 	for i, chunk := range chunks {
-		body, err := EncodeReportData(chunk)
+		body, err := EncodeReportData(b.imRevision(), chunk)
 		if err != nil {
 			debugReplyError(b.logger, "encode_ongoing_report", target.src, err)
 			return nil, nil, err

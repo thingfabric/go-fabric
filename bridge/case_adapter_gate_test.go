@@ -52,7 +52,8 @@ func (missingFabricResolver) CommitResolution() {}
 func TestCaseAdapter_UnknownFabricSigma1_AnswersNoSharedTrustRoots(t *testing.T) {
 	t.Parallel()
 	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{
-		Verifier: caseTestVerifier{}, SessionID: 0x2001, Resolver: missingFabricResolver{},
+		SessionParameters: ownParameters(),
+		Verifier:          caseTestVerifier{}, SessionID: 0x2001, Resolver: missingFabricResolver{},
 	}})
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, newCaseTestIPK(t)), caseTestVerifier{}, 0x1001)
 	fired := false
@@ -212,7 +213,8 @@ func TestCaseAdapter_SecondResumeWithFreshSessionIDFiresOnEstablished(t *testing
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		RenewSessionID: func(previous datatype.SessionID) (datatype.SessionID, bool) { return previous + 1, true },
 		Resumption:     &fakeResumptionStore{id: rid, secret: secret},
 	}
@@ -252,7 +254,8 @@ func TestCaseAdapter_SecondResumeWithSameSessionIDDoesNotRefire(t *testing.T) {
 
 	sigma1Bytes, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          respID, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resumption: &fakeResumptionStore{id: rid, secret: secret},
 	}
 

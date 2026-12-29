@@ -20,6 +20,7 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestPowerSourceSelectionsParityMatterJS: each selection builds on a
@@ -56,7 +57,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			d, err := device.NewHumiditySensor(context.Background(), device.Options{StableKey: device.StringKey("ps"), Name: "ps"},
+			d, err := device.NewHumiditySensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("ps"), Name: "ps"},
 				psdef.Declare{Features: c.features, Initial: c.initial})
 			if err != nil {
 				t.Fatal(err)

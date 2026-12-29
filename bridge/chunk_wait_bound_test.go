@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -213,7 +214,7 @@ func TestSubscriptionCloseEndsItsPrimingWait(t *testing.T) {
 		b.AttachSubscriptionManager(mgr)
 
 		enc := tlv.NewEncoder()
-		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc)
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{{}}}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)

@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -325,7 +326,7 @@ func (c *fakeController) handle(datagram []byte) {
 		// report is in the channel.
 		c.reports <- reportSeen{subID: subID, sessionID: hdr.SessionID, attrs: attrs, payload: slices.Clone(payload)}
 		if !reportSuppressesResponse(payload) && answer != silentAnswer {
-			sr, _ := EncodeStatusResponse(im.StatusResponse{Status: answer})
+			sr, _ := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: answer})
 			c.sendSecureAck(proto, hdr.MessageCounter, im.OpcodeStatusResponse, sr)
 		}
 	case im.OpcodeSubscribeResponse:
@@ -401,7 +402,8 @@ func (c *fakeController) handleUnsecured(hdr *message.Header, body []byte) {
 		}
 	case mrp.SCOpcodeSigma1:
 		resp := sigma.NewResponder(sigma.ResponderConfig{
-			Identity: c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
+			SessionParameters: ownParameters(),
+			Identity:          c.fab.controller, Verifier: c.fab.verifier, SessionID: datatype.SessionID(resumeCtrlSIDRun2),
 			Resolver: c.fab,
 		})
 		sigma2, err := sigma2Of(resp.ProcessSigma1(payload))
@@ -468,7 +470,7 @@ func (c *fakeController) awaitStatusAck(t *testing.T) {
 
 func (c *fakeController) subscribe(req im.SubscribeRequest) {
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	payload, err := enc.Bytes()
 	if err != nil {
 		c.t.Fatal(err)
@@ -579,7 +581,7 @@ func startResumeDevice(t *testing.T, n *memnet.Network, st SubscriptionStore, co
 // entries and further root cluster servers beside AccessControl.
 func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore, entries []store.ACLEntry, extra []contract.ClusterServer, configure func(*Bridge, *operational.Manager)) *resumeDevice {
 	t.Helper()
-	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	br, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

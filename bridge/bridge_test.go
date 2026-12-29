@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -45,7 +46,8 @@ func newTestBridge(t *testing.T) *bridge.Bridge {
 		emptySnapshotter,
 		mdns.NewNoop(),
 		bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		nil,
 	)
@@ -60,7 +62,7 @@ func newTestBridge(t *testing.T) *bridge.Bridge {
 // TestNew_RejectsNilSnapshotter verifies that New returns an error when snap is nil.
 func TestNew_RejectsNilSnapshotter(t *testing.T) {
 	t.Parallel()
-	_, err := bridge.New(nil, mdns.NewNoop(), bridge.Config{}, nil)
+	_, err := bridge.New(nil, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, nil)
 	if err == nil {
 		t.Fatal("expected non-nil error for nil snapshotter, got nil")
 	}
@@ -72,7 +74,7 @@ func TestNew_RejectsNilSnapshotter(t *testing.T) {
 // accepted.
 func TestNew_ZeroConfigIsValid(t *testing.T) {
 	t.Parallel()
-	if _, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{}, nil); err != nil {
+	if _, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, nil); err != nil {
 		t.Fatalf("New(zero Config) = %v, want nil", err)
 	}
 }
@@ -82,7 +84,8 @@ func TestNew_NilAdvertiserOK(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, err := bridge.New(emptySnapshotter, nil, bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New with nil advertiser: unexpected error: %v", err)
@@ -107,7 +110,7 @@ func TestNew_NilAdvertiserOK(t *testing.T) {
 // TestNew_NilLoggerOK verifies that New succeeds when logger is nil.
 func TestNew_NilLoggerOK(t *testing.T) {
 	t.Parallel()
-	_, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{}, nil)
+	_, err := bridge.New(emptySnapshotter, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, nil)
 	if err != nil {
 		t.Fatalf("New with nil logger: unexpected error: %v", err)
 	}
@@ -216,7 +219,8 @@ func TestStart_DefersOperationalRecord(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		noop := mdns.NewNoop()
 		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New: unexpected error: %v", err)
@@ -265,7 +269,8 @@ func TestReassemble_InvokesSnapshotterAgain(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		cs := &countingSnapshotter{}
 		b, err := bridge.New(cs.snap, mdns.NewNoop(), bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New: unexpected error: %v", err)
@@ -315,7 +320,8 @@ func TestStop_IsIdempotent(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		noop := mdns.NewNoop()
 		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New: unexpected error: %v", err)

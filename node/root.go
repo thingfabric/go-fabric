@@ -46,11 +46,10 @@ const (
 	aggregatorUserLabelsKey = "user_label.aggregator"
 )
 
-// deviceTypeRevision reads a device type's revision from the generated
-// matter.js snapshot (schema.DeviceTypeRevision), so a regeneration
-// propagates without an edit.
-func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
-	rev, _ := schema.DeviceTypeRevision(id) // both system types are in every snapshot
+// deviceTypeRevision is the revision of a device type the module builds
+// itself at version; every version has them.
+func deviceTypeRevision(version *schema.VersionProfile, id datatype.DeviceTypeID) uint16 {
+	rev, _ := version.DeviceTypeRevision(id)
 	return rev
 }
 
@@ -137,6 +136,8 @@ func (r *RootClusters) Servers() []contract.ClusterServer { return slices.Clone(
 
 // rootDeps is what buildRoot needs from the node under construction.
 type rootDeps struct {
+	// version is the profile of the node's Matter version.
+	version    *schema.VersionProfile
 	cfg        *Config
 	logger     *slog.Logger
 	bootReason gendiagdef.BootReasonEnum
@@ -180,6 +181,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	r := &RootClusters{}
 
 	basicInfo, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{
+		Version:            d.version,
 		VendorName:         bi.VendorName,
 		VendorID:           pd.VendorID,
 		ProductName:        bi.ProductName,
@@ -250,13 +252,13 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		return nil, fmt.Errorf("operational credentials: %w", err)
 	}
 
-	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(deviceTypeRootNode)}}
+	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(d.version, deviceTypeRootNode)}}
 	if cfg.OTA != nil {
 		r.OTARequestor, err = buildOtaRequestor(cfg, d.st, d.connector, basicInfo)
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
-		deviceTypes = append(deviceTypes, mattercore.OTARequestorDeviceType())
+		deviceTypes = append(deviceTypes, mattercore.OTARequestorDeviceType(d.version))
 	}
 	otaRequestor := r.OTARequestor
 	observer := d.onCommissioningComplete
@@ -586,9 +588,9 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 // buildAggregatorClusters constructs endpoint 1, the Aggregator: Identify,
 // Descriptor, FixedLabel ("role" "aggregator"), UserLabel and the host's
 // extra servers (wiring.go:348-378 at b4ea1f96^). Identify counts down on clk, the
-// node's clock.
-func buildAggregatorClusters(ctx context.Context, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
-	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(deviceTypeAggregator)}}})
+// node's clock; version is the node's Matter version.
+func buildAggregatorClusters(ctx context.Context, version *schema.VersionProfile, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(version, deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
 	}

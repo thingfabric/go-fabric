@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -48,7 +49,7 @@ func TestABDXResponderDoesNotHoldItsSession(t *testing.T) {
 // ends whole. It left a goroutine that waited on for the last responder.
 func TestAWaitForTheRespondersLeavesNothingBehind(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	release := make(chan struct{})
 	b.goResponder(func() { <-release })
 	synctest.Test(t, func(t *testing.T) { // a goroutine left at its end fails the test

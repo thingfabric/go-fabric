@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -71,7 +72,7 @@ func TestReadOneAttachesTheScopeOnARequest(t *testing.T) {
 	path := func(srv contract.ClusterServer, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	}
-	ep := &Endpoint{ID: 1}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 1}
 	vendor := contract.FabricScope{Sensitive: true, Fields: []uint32{4}}
 	for _, c := range []struct {
 		name string

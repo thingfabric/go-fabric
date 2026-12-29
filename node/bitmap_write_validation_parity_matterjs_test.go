@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func TestBitmapWriteValidationParity(t *testing.T) {
@@ -55,7 +56,7 @@ func TestBitmapWriteValidationParity(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			site := quietSite(t)
-			wc, err := device.NewWindowCovering(context.Background(), device.Options{StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
+			wc, err := device.NewWindowCovering(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("cover:1"), Name: "cover"},
 				wcdef.Declare{HostServer: mustServer(cover.New(c.cfg))})
 			if err != nil {
 				t.Fatal(err)

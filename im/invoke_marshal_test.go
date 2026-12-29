@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -20,7 +21,7 @@ func TestInvokeResponse_MarshalTLV_Empty(t *testing.T) {
 		Responses:        nil,
 	}
 	enc := tlv.NewEncoder()
-	ir.MarshalTLV(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
+	ir.MarshalTLV(enc, versiontest.IM(), func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -61,7 +62,7 @@ func TestInvokeResponse_MarshalTLV_StatusEntry(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	ir.MarshalTLV(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
+	ir.MarshalTLV(enc, versiontest.IM(), func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -137,7 +138,7 @@ func TestInvokeResponse_MarshalTLV_DataEntry(t *testing.T) {
 	}
 	var writerCalled bool
 	enc := tlv.NewEncoder()
-	ir.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, _ any) {
+	ir.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ any) {
 		writerCalled = true
 		e.PutUint(tag, 1)
 	})
@@ -212,7 +213,7 @@ func TestInvokeResponse_MarshalTLV_CommandRef(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	ir.MarshalTLV(enc, func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
+	ir.MarshalTLV(enc, versiontest.IM(), func(_ *tlv.Encoder, _ tlv.Tag, _ any) {})
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)

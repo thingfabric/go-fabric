@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	matterparity "thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -68,7 +69,7 @@ var (
 func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, priv datatype.Privilege) (d *TopologyDispatcher, root, other *storingServer) {
 	root = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
 	other = &storingServer{id: uint32(clusterID), attrs: attrs, version: 7}
-	bare := &Endpoint{ID: 5}
+	bare := &Endpoint{Version: versiontest.Profile(), ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{other})
 	d = NewTopologyDispatcher(&Topology{
 		Endpoints: []*Endpoint{rootEndpointWith(root), {ID: 1, Aggregator: true, DeviceType: 0x000E}, bare},

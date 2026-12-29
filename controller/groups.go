@@ -45,6 +45,7 @@ func (c *Controller) openGroups(ctx context.Context, cfg Config, log *slog.Logge
 		return err
 	}
 	m.SetClock(c.clock)
+	m.SetInteractionModelRevision(c.version.InteractionModelRevision())
 	if cfg.GroupTransport != nil {
 		m.SetTransport(cfg.GroupTransport)
 	} else {

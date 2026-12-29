@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/levelgen/leveltable"
@@ -128,11 +129,11 @@ func TestDaemonAtEveryLevel(t *testing.T) {
 				t.Errorf("level %s: withheld %s is served", l, ep.Key)
 			}
 		}
-		if l != surface.PinLevel() {
+		if l != versiontest.Profile().Level() {
 			continue
 		}
 		if rep.Effective.Digest() != plain.Effective.Digest() || len(rep.Withheld) != 0 {
-			t.Errorf("the pin's level differs from no flag")
+			t.Errorf("the version's newest patch differs from no flag")
 		}
 		for _, d := range rep.Decisions {
 			if d.Policy == "level" {

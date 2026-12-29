@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -28,7 +29,8 @@ func TestBridge_EmitEvent_AppendsToLog(t *testing.T) {
 		wbEmptySnapshotter,
 		nil, // noop advertiser
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		nil,
 	)
@@ -84,7 +86,8 @@ func TestBridge_EmitEvent_EventLogNumberConsistency(t *testing.T) {
 		wbEmptySnapshotter,
 		nil,
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		nil,
 	)
@@ -259,7 +262,7 @@ func TestBridge_EventLog_NotNil(t *testing.T) {
 	b, err := New(
 		wbEmptySnapshotter,
 		nil,
-		Config{},
+		Config{Version: versiontest.Profile()},
 		nil,
 	)
 	if err != nil {

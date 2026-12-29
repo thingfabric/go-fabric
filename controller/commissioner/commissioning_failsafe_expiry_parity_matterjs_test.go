@@ -30,6 +30,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 var expiryInfo = gencomm.BasicCommissioningInfo{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 900}
@@ -53,7 +54,7 @@ func scriptedOf(t *testing.T, f *flow) *scriptedDevice {
 func operationalInteraction(t *testing.T, clock *fakeClock, handle func(imRequest) (uint8, []byte, bool)) (*interaction.Interaction, *exchange.Session) {
 	t.Helper()
 	dev := &scriptedDevice{session: 0x0202, inbox: make(chan []byte, 1024), handle: handle}
-	mgr, err := exchange.NewManager(&deviceConn{dev: dev}, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }})
+	mgr, err := exchange.NewManager(&deviceConn{dev: dev}, exchange.Config{Version: versiontest.Profile(), Clock: clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

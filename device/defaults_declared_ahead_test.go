@@ -67,7 +67,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	}
 	on := func(name string) Options {
 		o := testOptions(name)
-		o.Surface = surface.Policies{Extensions: surface.NewExtensions(append(closure.Ahead.IDs(), valve.Ahead.IDs()...)...)}
+		o.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(append(closure.Ahead.IDs(), valve.Ahead.IDs()...)...)}
 		return o
 	}
 	cc, err := newWith(ClosureType(), on("cc"), ccDecl())

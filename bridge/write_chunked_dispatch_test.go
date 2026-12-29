@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -121,7 +122,7 @@ func TestDispatchWriteRequest_ChunkedSuppressResponse_RejectsSilently(t *testing
 	inBubble(t, func(t *testing.T) {
 		var logs syncBuffer
 		nw := newTestNet()
-		b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+		b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"},
 			slog.New(slog.NewTextHandler(&logs, &slog.HandlerOptions{Level: slog.LevelDebug})), nil)
 
 		proto := buildProtocolHeader(im.InteractionModelProtocolID, im.OpcodeWriteRequest)

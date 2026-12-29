@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -84,7 +85,7 @@ func TestFabricFilteredEventsParity(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				_, p := rig(t)
-				p.send(0x4111, im.OpcodeReadRequest, tlvBytes(t, im.ReadRequest{EventRequests: paths, FabricFiltered: filtered}.MarshalTLV))
+				p.send(0x4111, im.OpcodeReadRequest, tlvBytes(t, versiontest.At(im.ReadRequest{EventRequests: paths, FabricFiltered: filtered}.MarshalTLV)))
 				if got := report(t, p); got != want {
 					t.Errorf("filtered %v: %d events, want %d", filtered, got, want)
 				}
@@ -96,9 +97,9 @@ func TestFabricFilteredEventsParity(t *testing.T) {
 				b, p := rig(t)
 				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 				proto := headerBytes(message.ProtocolHeader{ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeSubscribeRequest, ExchangeID: 0x4112, Initiator: true})
-				datagram := secureTestDatagram(t, b, proto, tlvBytes(t, im.SubscribeRequest{
+				datagram := secureTestDatagram(t, b, proto, tlvBytes(t, versiontest.At(im.SubscribeRequest{
 					AttributeRequests: attrs, EventRequests: paths, FabricFiltered: filtered, MaxIntervalCeiling: 60,
-				}.MarshalTLV))
+				}.MarshalTLV)))
 				// The request is answered once the report is acknowledged, which
 				// this peer never does.
 				done := make(chan error, 1)

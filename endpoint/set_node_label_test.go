@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // labelStore is a [Persistence] that records the label it stored last
@@ -59,7 +60,7 @@ func TestSetNodeLabelReturnsTheStoresRefusal(t *testing.T) {
 	t.Parallel()
 	refused := errors.New("store refused")
 	p := &labelStore{refuse: refused}
-	e := &Endpoint{FriendlyName: "spec", SourceKey: StringKey("k"), persistence: p}
+	e := &Endpoint{Version: versiontest.Profile(), FriendlyName: "spec", SourceKey: StringKey("k"), persistence: p}
 	if err := e.SetNodeLabel(context.Background(), "renamed"); !errors.Is(err, refused) {
 		t.Fatalf("SetNodeLabel = %v, want the store's refusal", err)
 	}
@@ -94,7 +95,8 @@ func bdbiOf(t *testing.T, ep *Endpoint) *core.BridgedDeviceBasicInformation {
 // labelEndpoint is a bridged endpoint with a NodeLabel persistence.
 func labelEndpoint(p Persistence) *Endpoint {
 	return &Endpoint{
-		ID: 3, DeviceType: 0x0100, FriendlyName: "spec", SourceKey: StringKey("k"), persistence: p,
+		Version: versiontest.Profile(),
+		ID:      3, DeviceType: 0x0100, FriendlyName: "spec", SourceKey: StringKey("k"), persistence: p,
 		Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{dtServer{id: 0x0006}}},
 	}
 }

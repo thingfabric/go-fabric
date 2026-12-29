@@ -41,7 +41,7 @@ func TestCASEResponderRefusesASessionAcrossAnUpdate(t *testing.T) {
 	st := fabricStore(t, fx) // holds fabric 1: a record of it could be stored
 	fx.ids.resumptions = st
 	sessions := operational.NewManager()
-	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, versiontestParameters(), slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -150,7 +150,7 @@ func TestCASEResponderRefusesASessionWhoseUpdateFollowsItsStake(t *testing.T) {
 	fx := newCaseFabricFixture(t)
 	fx.ids.resumptions = testStore(t)
 	sessions := operational.NewManager()
-	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, versiontestParameters(), slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestCASEResponderKeepsTheResolutionOfItsAcceptedSigma1(t *testing.T) {
 	fx := newCaseFabricFixture(t)
 	fx.ids.resumptions = testStore(t)
 	sessions := operational.NewManager()
-	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+	adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, versiontestParameters(), slog.New(slog.DiscardHandler), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

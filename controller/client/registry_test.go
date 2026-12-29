@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -295,7 +296,7 @@ func (sr *scriptedRegistry) nocResponse(t *testing.T, to msg, status uint8) {
 				_ = e.EndContainer()
 			}),
 			HasResponse: true,
-		}}}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v any) { interaction.Raw(v.(spec.Node)).EncodeTLV(e, tag) })
+		}}}.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v any) { interaction.Raw(v.(spec.Node)).EncodeTLV(e, tag) })
 	}))
 }
 
@@ -394,7 +395,9 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 			sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7777, ProtocolID: im.InteractionModelProtocolID},
 				dataReport(t, 33, nil, leaveEvent(20, 3)))
 			waitUntil(t, "the leave event", func() bool { sr.hooks.mu.Lock(); defer sr.hooks.mu.Unlock(); return len(sr.hooks.events) > 0 })
-			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
+			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) {
+				im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e, versiontest.IM())
+			}))
 			if err := <-done; err != nil {
 				t.Fatal(err)
 			}
@@ -430,7 +433,9 @@ func TestRegistryDecommissionConfirmed(t *testing.T) {
 			go func() { done <- sr.reg.Decommission(context.Background(), n) }()
 			sr.answerCurrentFabricIndex(t, 3)
 			inv := sr.next(t)
-			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
+			sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) {
+				im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e, versiontest.IM())
+			}))
 			if err := <-done; err == nil || !n.IsCommissioned() {
 				t.Fatalf("an unconfirmed removal: %v", err)
 			}

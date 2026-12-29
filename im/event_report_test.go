@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -619,7 +620,7 @@ func TestReportData_MarshalTLV_NoEventReports_ArrayAbsent(t *testing.T) {
 		EventReports:    nil, // empty → must NOT emit tagReportEventReports
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, nilValueWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), nilValueWriter)
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -648,7 +649,7 @@ func TestReportData_MarshalTLV_WithEventReports_ArrayPresent(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	rd.MarshalTLV(enc, nilValueWriter)
+	rd.MarshalTLV(enc, versiontest.IM(), nilValueWriter)
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)

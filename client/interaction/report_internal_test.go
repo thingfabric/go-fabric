@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -248,12 +249,12 @@ func TestEncodeFitting(t *testing.T) {
 		filters = append(filters, im.DataVersionFilter{Endpoint: datatype.EndpointNumber(i), Cluster: 6, DataVersion: 0x80000000})
 	}
 	req := im.ReadRequest{AttributeRequests: []im.ConcreteAttributePath{full(1, 6, 0)}, FabricFiltered: true, DataVersionFilters: filters[:2]}
-	b, err := encodeReadingRequest(req)
+	b, err := encodeReadingRequest(versiontest.IM(), req)
 	if err != nil || len(b) > 100 {
 		t.Fatalf("small request %d bytes (%v)", len(b), err)
 	}
 	req.DataVersionFilters = filters
-	b, err = encodeReadingRequest(req)
+	b, err = encodeReadingRequest(versiontest.IM(), req)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -265,7 +266,7 @@ func TestEncodeFitting(t *testing.T) {
 		t.Fatal("the filters were not kept in order")
 	}
 	// One more filter does not fit the space the kept ones leave.
-	without, _ := readRequest(req).encode(nil)
+	without, _ := readRequest(req).encode(versiontest.IM(), nil)
 	used := len(without) + emptyArraySize
 	for _, f := range parsed.DataVersionFilters {
 		used += im.DataVersionFilterSize(f)
@@ -277,14 +278,14 @@ func TestEncodeFitting(t *testing.T) {
 	for i := range 200 {
 		paths = append(paths, full(datatype.EndpointNumber(i), 6, 0))
 	}
-	if _, err := encodeReadingRequest(im.ReadRequest{AttributeRequests: paths, DataVersionFilters: filters}); err == nil {
+	if _, err := encodeReadingRequest(versiontest.IM(), im.ReadRequest{AttributeRequests: paths, DataVersionFilters: filters}); err == nil {
 		t.Fatal("a request too large without filters encoded")
 	}
 	// Fitted to the exchange's session, a TCP exchange's larger payload
 	// keeps every filter (InteractionMessenger.ts:1205-1223,
 	// this.exchange.maxPayloadSize).
 	req.DataVersionFilters = filters
-	b, err = encodeFitting(readRequest(req), 64000)
+	b, err = encodeFitting(readRequest(req), versiontest.IM(), 64000)
 	if err != nil {
 		t.Fatal(err)
 	}

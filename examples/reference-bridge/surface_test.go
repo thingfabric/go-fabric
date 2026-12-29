@@ -49,7 +49,7 @@ func TestDumpSurface(t *testing.T) {
 	if !bytes.Equal(compact.Bytes(), canonical) {
 		t.Fatal("the dump is not the canonical encoding laid out")
 	}
-	if rep.Policies != (surface.Policies{}).Digest() || len(rep.Effective.Root.Clusters) == 0 {
+	if rep.Policies != (surface.Policies{Version: surface.Matter16}).Digest() || len(rep.Effective.Root.Clusters) == 0 {
 		t.Fatalf("report %x root %+v", rep.Policies, rep.Effective.Root)
 	}
 	keys := map[string]bool{}
@@ -107,7 +107,7 @@ func dumpReport(t *testing.T, f flags) surface.Report {
 func TestDumpSurfaceWithThermostatSchedules(t *testing.T) {
 	msch := uint32(thermostatdef.FeatureMatterScheduleConfiguration)
 	rep := dumpReport(t, flags{thermostatSchedules: true})
-	if rep.Policies != (surface.Policies{}).Digest() || rep.Extensions != nil {
+	if rep.Policies != (surface.Policies{Version: surface.Matter16}).Digest() || rep.Extensions != nil {
 		t.Errorf("policies %x, extensions %v; want the zero value's", rep.Policies, rep.Extensions)
 	}
 	for _, d := range rep.Decisions {
@@ -122,7 +122,7 @@ func TestDumpSurfaceWithThermostatSchedules(t *testing.T) {
 
 func TestSurfacePolicies(t *testing.T) {
 	p, err := surfacePolicies(flags{})
-	if err != nil || p.Digest() != (surface.Policies{}).Digest() {
+	if err != nil || p.Digest() != (surface.Policies{Version: surface.Matter16}).Digest() {
 		t.Fatalf("no flag: %+v, %v; want the zero value", p, err)
 	}
 	p, err = surfacePolicies(flags{extensions: " BD-chip-Thermostat-Events, ,BD-chip-TimeSynchronization-Features", thermostatSchedules: true})

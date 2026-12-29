@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/secure/channel"
@@ -88,7 +89,7 @@ func TestICDSeams(t *testing.T) {
 	t.Run("an unsecured send needs a listener", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			b := &Bridge{}
+			b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 			if err := b.SendUnsecured(loopbackSrc().UDPAddr, mrp.SCOpcodeIcdCheckIn, []byte{1}); !errors.Is(err, ErrNoUnsecuredRoute) {
 				t.Fatal(err)
 			}
@@ -187,7 +188,7 @@ func TestPeerSessionAddressIsPerFabric(t *testing.T) {
 	// make an order-dependent answer show.
 	for range 8 {
 		table := sessionTable{7: {1, node}, 8: {2, node}}
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.routes.storePeer(datatype.SessionID(7), routeOf(a1))
 		b.routes.storePeer(datatype.SessionID(8), routeOf(a2))
 		for id := uint16(20); id < 36; id++ {

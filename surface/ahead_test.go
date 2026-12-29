@@ -34,7 +34,7 @@ func aheadCandidates() []surface.Element {
 
 func TestReferencePolicyRefusesWhatIsNotEnabled(t *testing.T) {
 	cands := aheadCandidates()
-	kept, ds, err := surface.Evaluate(cands, surface.Policies{})
+	kept, ds, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16})
 	if !errors.Is(err, surface.ErrRefused) || !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Fatalf("err = %v, want both ErrRefused and ErrExtensionNotEnabled", err)
 	}
@@ -62,13 +62,13 @@ func TestReferencePolicyRefusesWhatIsNotEnabled(t *testing.T) {
 
 func TestReferencePolicyKeepsWhatIsEnabled(t *testing.T) {
 	cands := aheadCandidates()
-	_, _, err := surface.Evaluate(cands, surface.Policies{Extensions: surface.NewExtensions(rowA)})
+	_, _, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowA)})
 	if !errors.Is(err, surface.ErrExtensionNotEnabled) || strings.Contains(err.Error(), rowA+" is not") {
 		t.Fatalf("err = %v, want rowB alone refused", err)
 	}
 	// An unknown ID beside the two is allowed: a host may enable a row
 	// before the module ships it.
-	kept, ds, err := surface.Evaluate(cands, surface.Policies{Extensions: surface.NewExtensions(rowA, rowB, "BD-Not-Yet-Shipped")})
+	kept, ds, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowA, rowB, "BD-Not-Yet-Shipped")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +84,7 @@ func TestReferencePolicyKeepsWhatIsEnabled(t *testing.T) {
 
 func TestCustomRefusalIsNoExtensionError(t *testing.T) {
 	cands := aheadCandidates()[:1]
-	_, _, err := surface.Evaluate(cands, surface.Policies{Custom: []surface.Policy{surfacetest.Refuse(surface.KindFeature, surfacetest.Match{})}})
+	_, _, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Refuse(surface.KindFeature, surfacetest.Match{})}})
 	if !errors.Is(err, surface.ErrRefused) || errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Fatalf("err = %v, want ErrRefused alone", err)
 	}
@@ -96,7 +96,7 @@ func TestCustomRefusalIsNoExtensionError(t *testing.T) {
 func TestReferencePolicyRefusesAMandatoryElement(t *testing.T) {
 	// A Remove of a mandatory element is kept; a Refuse stays a Refuse.
 	cands := aheadCandidates()[3:]
-	p := surface.Policies{Extensions: surface.NewExtensions(rowB)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowB)}
 	if _, _, err := surface.Evaluate(cands, p); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Fatalf("err = %v, want the mandatory ahead attribute refused", err)
 	}
@@ -113,31 +113,31 @@ func TestExtensions(t *testing.T) {
 }
 
 func TestExtensionsDigest(t *testing.T) {
-	zero := surface.Policies{}.Digest()
-	if zero != (surface.Policies{Extensions: surface.NewExtensions()}).Digest() {
+	zero := surface.Policies{Version: surface.Matter16}.Digest()
+	if zero != (surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions()}).Digest() {
 		t.Error("an empty extension set changes the digest")
 	}
-	// The zero value's digest is pinned: the encoding is v2, which includes
-	// the extensions, and a host's persisted digest moves with it.
+	// The digest of the version alone is pinned: the encoding is v3, which
+	// includes the version, and a host's persisted digest moves with it.
 	if got := hex.EncodeToString(zero[:]); got != zeroPoliciesDigest {
-		t.Errorf("zero-value digest %s, want %s", got, zeroPoliciesDigest)
+		t.Errorf("digest of 1.6 alone %s, want %s", got, zeroPoliciesDigest)
 	}
-	one := surface.Policies{Extensions: surface.NewExtensions(rowA)}.Digest()
-	two := surface.Policies{Extensions: surface.NewExtensions(rowA, rowB)}.Digest()
+	one := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowA)}.Digest()
+	two := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowA, rowB)}.Digest()
 	if one == zero || two == one {
 		t.Error("different extensions share a digest")
 	}
-	if two != (surface.Policies{Extensions: surface.NewExtensions(rowB, rowA)}).Digest() {
+	if two != (surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowB, rowA)}).Digest() {
 		t.Error("the digest depends on the order the IDs were given in")
 	}
-	custom := surface.Policies{Custom: []surface.Policy{surfacetest.KeepAll()}}
-	if (surface.Policies{Extensions: surface.NewExtensions(rowA), Custom: custom.Custom}).Digest() == custom.Digest() {
+	custom := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.KeepAll()}}
+	if (surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(rowA), Custom: custom.Custom}).Digest() == custom.Digest() {
 		t.Error("extensions beside a custom policy do not change the digest")
 	}
 }
 
 // zeroPoliciesDigest is surface.Policies{}.Digest() in hex.
-const zeroPoliciesDigest = "fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24"
+const zeroPoliciesDigest = "eee7e39e0c7be67d56bb7de8c5a44ec728d372674692799a820426a09aaa4781"
 
 func TestAheadSet(t *testing.T) {
 	s := surface.AheadSet{

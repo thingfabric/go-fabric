@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -42,7 +43,7 @@ func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", SessionIntervals: tc.local}, nil)
+			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", SessionIntervals: tc.local}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -61,7 +62,7 @@ func TestChunkStatusResponseTimeoutSumsBothDirections(t *testing.T) {
 // peer keeps the retransmission sum.
 func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestChunkStatusResponseTimeoutOverAConnection(t *testing.T) {
 func TestChunkStatusResponseTimeoutDefaultsZeroIntervals(t *testing.T) {
 	t.Parallel()
 	bound := func(si sessionparams.Intervals) time.Duration {
-		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", SessionIntervals: si}, nil)
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", SessionIntervals: si}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -143,7 +144,7 @@ func TestChunkStatusResponseTimeoutSumsThePeersSchedule(t *testing.T) {
 		threshold = time.Second
 	)
 	bound := func(withSchedule bool) time.Duration {
-		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

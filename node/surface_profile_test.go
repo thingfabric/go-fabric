@@ -19,7 +19,7 @@ import (
 
 func TestNodeRejectsAnUnknownProfile(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "profile.db")))
-	cfg.Surface = surface.Policies{Profiles: []string{"nope"}}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Profiles: []string{"nope"}}
 	if _, err := node.New(context.Background(), cfg); !errors.Is(err, surface.ErrUnknownProfile) {
 		t.Fatalf("node.New with an unknown profile: %v", err)
 	}
@@ -38,7 +38,7 @@ func TestNodeProfile(t *testing.T) {
 		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: onoffdef.ClusterID, ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
 		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(device.OnOffLightType().ID)}, Effect: surface.EffectWarn, Confidence: surface.Reported, Source: "s2", Reason: "r2"},
 	}}
-	p := surfacetest.WithProfiles(surface.Policies{}, prof)
+	p := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, prof)
 	n := surfaceNode(t, p)
 	if err := n.Aggregator().Add(ctx, light(t, "plain", nil)); !errors.Is(err, node.ErrPolicyMismatch) {
 		t.Fatalf("Add of a device composed without the profile: %v", err)

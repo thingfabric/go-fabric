@@ -11,6 +11,7 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestBuildOtaRequestorTransferProtocols: OTAConfig's HTTPS fields reach the
@@ -19,7 +20,7 @@ import (
 func TestBuildOtaRequestorTransferProtocols(t *testing.T) {
 	t.Parallel()
 	build := func(protocols ...OTADownloadProtocol) error {
-		cfg := &Config{OTA: &OTAConfig{
+		cfg := &Config{Surface: surface.Policies{Version: surface.Matter16}, OTA: &OTAConfig{
 			Dir: filepath.Join(t.TempDir(), "ota"), Applier: nopOTAApplier{},
 			TransferProtocols: protocols, HTTPClient: http.DefaultClient, MaxDownloadSize: 1 << 20, HTTPSIdleTimeout: time.Minute,
 		}}

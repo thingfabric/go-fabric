@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/internal/portbind"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -93,11 +94,11 @@ func (t TCPConfig) maxInboundConnections() int {
 // localParameters go into PASE and CASE. The TCP roles are in them besides
 // DNS-SD (ServerNetworkRuntime.ts:204-210 at 2fc8945be), and only a TCP role
 // adds MAX_TCP_MESSAGE_SIZE (SessionManager.ts:446-452 at 2fc8945be).
-func localParameters(t TCPConfig, s *SessionIntervals) *sessionparams.Parameters {
+func localParameters(version *schema.VersionProfile, t TCPConfig, s *SessionIntervals) *sessionparams.Parameters {
 	if !t.Incoming && !t.Outgoing && s == nil {
 		return nil
 	}
-	p := exchange.DefaultLocalParameters()
+	p := exchange.DefaultLocalParameters(version)
 	if s != nil {
 		s.Apply(&p)
 	}

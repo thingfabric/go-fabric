@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -19,7 +20,7 @@ func TestOperationalRecordCarriesSessionIntervals(t *testing.T) {
 	newBridge := func(t *testing.T, iv sessionparams.Intervals) (*Bridge, *deviceAdvertiserRecorder) {
 		t.Helper()
 		rec := &deviceAdvertiserRecorder{fakeAdvertiser: newFakeAdvertiser()}
-		b, err := New(wbEmptySnapshotter, rec, Config{Listen: "127.0.0.1:0", SessionIntervals: iv}, nil)
+		b, err := New(wbEmptySnapshotter, rec, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", SessionIntervals: iv}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}

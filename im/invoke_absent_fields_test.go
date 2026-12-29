@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -16,7 +17,7 @@ import (
 func absentFieldsRequest(t *testing.T) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
+	im.MarshalInvokeRequestTLV(enc, versiontest.IM(), im.InvokeRequest{Invokes: []im.CommandInvocation{{
 		Path: im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0003, Command: 0x00},
 	}}}, func(*tlv.Encoder, tlv.Tag, any) {})
 	wire, err := enc.Bytes()

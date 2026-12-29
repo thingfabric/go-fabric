@@ -62,6 +62,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -118,7 +119,7 @@ func verdictCases() []verdictCase {
 		}, otadef.AttrDefaultOtaProviders, spec.List[otadef.ProviderLocation]{{ProviderNodeId: 0xAA}}},
 		{"core.BasicInformation", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
+			s, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "bridge"})
 			return must(t, s, err)
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
@@ -259,7 +260,7 @@ func TestKitWriteVerdictParity(t *testing.T) {
 			eps := []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
 			if c.root {
 				ep = 0
-				root := &Endpoint{ID: 0}
+				root := &Endpoint{Version: versiontest.Profile(), ID: 0}
 				root.PublishClusterServers([]contract.ClusterServer{srv})
 				eps = []*Endpoint{root}
 			}

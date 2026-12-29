@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -86,7 +87,7 @@ func TestBridgeStart_AckPumpReclaimsExpiredTimedDeadlines(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		abandoned := mrp.ExchangeKey{SessionID: 21, ExchangeID: 3}
-		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, func(b *Bridge) {
+		b := startOn(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, func(b *Bridge) {
 			// The pump goroutine only runs when a tracker is wired before
 			// Start, exactly as the daemon wires it.
 			b.AttachAckTracker(mrp.NewAckTracker(50 * time.Millisecond))

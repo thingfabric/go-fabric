@@ -834,7 +834,7 @@ func (th *goTH) controllerWith(label string, edit func(*gocontroller.Config)) (*
 		return nil, err
 	}
 	th.t.Cleanup(func() { _ = db.Close() })
-	cfg := gocontroller.Config{DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log}
+	cfg := gocontroller.Config{Version: gocontroller.Matter16, DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log}
 	if edit != nil {
 		edit(&cfg)
 	}

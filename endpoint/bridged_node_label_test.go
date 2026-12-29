@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBridgedNodeLabelWriteSticks pins a written
@@ -26,6 +27,7 @@ func TestBridgedNodeLabelWriteSticks(t *testing.T) {
 	t.Parallel()
 	var written []string
 	cfg := endpoint.Config{
+		Version:  versiontest.Profile(),
 		VendorID: 0xFFF1, ProductID: 0x8001,
 		Persistence: labelPersistence(func(key endpoint.SourceKey, label string) {
 			written = append(written, string(key.(endpoint.StringKey))+"="+label)

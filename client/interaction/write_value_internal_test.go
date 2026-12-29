@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestWriteValueRefusesANonEncodable: the client's writer refuses a
@@ -20,7 +21,7 @@ func TestWriteValueRefusesANonEncodable(t *testing.T) {
 		Path:  im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, Attribute: 0x4003, HasEndpoint: true, HasCluster: true, HasAttribute: true},
 		Value: im.AttributeValue{Value: struct{ A int }{1}},
 	}}}
-	if _, err := encodeWrite(req, im.RequestEncoding{}); !errors.Is(err, im.ErrUnencodableValue) {
+	if _, err := encodeWrite(req, versiontest.IM(), im.RequestEncoding{}); !errors.Is(err, im.ErrUnencodableValue) {
 		t.Fatalf("encodeWrite = %v, want ErrUnencodableValue", err)
 	}
 	if n := writeSize(req, im.RequestEncoding{}); n != 0 {

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // channelCount is ClientChunkedListTest.ts:15 CHANNEL_COUNT.
@@ -80,7 +81,7 @@ func channelPair(t *testing.T, o client.CommissionOptions) (*fabrictest.Site, *c
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, channeldef.Declare{HostServer: ch})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, channeldef.Declare{HostServer: ch})
 	if err != nil {
 		t.Fatal(err)
 	}

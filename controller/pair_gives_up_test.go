@@ -44,7 +44,7 @@ func TestPairThatGivesUpLeavesNoPASESession(t *testing.T) {
 	t.Parallel()
 	terms := fabrictest.Topology{Configure: func(cfg *node.Config) {
 		cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 1, Acknowledgements: 1}
-		cfg.Surface = surface.Policies{Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
+		cfg.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-GeneralCommissioning-TermsAndConditions")}
 	}}
 	accept := controller.PairOptions{OnAttestationFailure: attestation.Policy{On: attestation.Accept}}
 	rows := []struct {

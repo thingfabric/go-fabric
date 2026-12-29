@@ -893,7 +893,8 @@ func interleavedResumeAdapter(t *testing.T, other uint16) (a *CaseAdapter, sigma
 	id := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	sigma1, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          id, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resumption: &fakeResumptionStore{id: rid, secret: secret},
 	}
 	a = NewCaseAdapter(CaseConfig{Responder: responder})

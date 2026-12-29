@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusingRadio is a radio whose platform registers the GATT service and
@@ -34,7 +35,7 @@ func TestStartBLEServiceRefusedStopsAdvertising(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:05"}
-		h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: refusingRadio{p.Radio()}})
+		h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: refusingRadio{p.Radio()}})
 		if err := h.bridge.StartBLE(t.Context(), bleWindow); err != nil {
 			t.Fatalf("StartBLE: %v", err)
 		}

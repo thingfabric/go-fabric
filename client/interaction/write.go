@@ -199,7 +199,7 @@ func (c *Interaction) Write(ctx context.Context, writes []WriteRequest, opts Wri
 	}
 	c.log.DebugContext(ctx, "matter.controller.interaction.write", slog.Int("attributes", len(req.Writes)), slog.Bool("timed", req.TimedRequest), slog.Int("chunks", len(chunks)))
 	if req.SuppressResponse {
-		payload, err := encodeWrite(chunks[0], how)
+		payload, err := encodeWrite(chunks[0], m.x.InteractionModelRevision(), how)
 		if err != nil {
 			return nil, err
 		}
@@ -232,7 +232,7 @@ func (c *Interaction) writeChunks(ctx context.Context, m *messenger, chunks []im
 			endWrite(ctx, m, chunk, how, c.log)
 			break
 		}
-		payload, err := encodeWrite(chunk, how)
+		payload, err := encodeWrite(chunk, m.x.InteractionModelRevision(), how)
 		if err != nil {
 			return nil, err
 		}

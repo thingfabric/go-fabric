@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // heatingSink takes the thermostat's admitted setpoint changes.
@@ -51,14 +52,14 @@ func TestTypedReadsConsumer(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "Hall light"},
+	light, err := device.NewDimmableLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "Hall light"},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(10)))}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	heat := &heatingSink{setpoint: 2000}
-	thermo, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermo"), Name: "Living room"},
+	thermo, err := device.NewThermostat(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("thermo"), Name: "Living room"},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating,
 			Initial: thermostatdef.Patch{

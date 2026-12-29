@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -65,7 +66,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r := &rollbackRig{pasePeerSession: 0x0177, casePeerSession: 0x0191, exchange: 0x6000}
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	nw := newTestNet()
-	b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0", Clock: clk},
+	b := startOnLogged(t, nw, wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: clk},
 		slog.New(slog.DiscardHandler), nil)
 	r.b = b
 	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})

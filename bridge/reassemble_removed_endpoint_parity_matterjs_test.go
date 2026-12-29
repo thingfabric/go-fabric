@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReassembleRemovingAnEndpointEndsNoSubscription: a Reassemble that
@@ -39,7 +40,7 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 				{ID: 6, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withFive {
-				eps = append(eps, &endpoint.Endpoint{ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})
+				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})
 			}
 			return &endpoint.Topology{Endpoints: eps}, nil
 		}

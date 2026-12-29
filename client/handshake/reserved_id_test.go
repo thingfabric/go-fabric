@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -51,7 +52,7 @@ func TestFailedHandshakeGivesItsSessionIDBack(t *testing.T) {
 		},
 	} {
 		table := &countingTable{}
-		m, err := exchange.NewManager(deadConn{}, exchange.Config{Table: table})
+		m, err := exchange.NewManager(deadConn{}, exchange.Config{Version: versiontest.Profile(), Table: table})
 		if err != nil {
 			t.Fatal(err)
 		}

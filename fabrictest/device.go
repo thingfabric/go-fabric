@@ -315,6 +315,7 @@ func (d *Device) config() node.Config {
 	}
 	i := strconv.Itoa(d.index)
 	cfg := node.Config{
+		Surface: node.SurfacePolicies{Version: d.site.opts.Version},
 		Network: node.Network{Listen: "[::1]:0", MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning: node.Commissioning{
 			Passcode: DefaultPasscode, Discriminator: DefaultDiscriminator,

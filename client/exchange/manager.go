@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -84,9 +85,14 @@ type TransportNamer interface {
 
 // Config configures a [Manager].
 type Config struct {
+	// Version is the profile of the Matter version this side speaks;
+	// required ([ErrNoVersion]). Its revisions are the ones every handshake
+	// and every message states.
+	Version *schema.VersionProfile
 	// LocalParameters are our session parameters: sent in the handshakes
 	// and the timing of our own retransmissions. Nil is
-	// [DefaultLocalParameters].
+	// [DefaultLocalParameters]; the three revisions are Version's whatever
+	// they hold.
 	LocalParameters *sessionparams.Parameters
 	// Clock is the time source; nil is [clock.System].
 	Clock clock.Clock
@@ -167,6 +173,7 @@ type SessionTable interface {
 // table, the exchange table and the receive path. It is safe for
 // concurrent use.
 type Manager struct {
+	version  *schema.VersionProfile
 	conn     Conn
 	clock    clock.Clock
 	rand     func() float64
@@ -252,10 +259,17 @@ type Manager struct {
 	afterUnsecuredLookup func(found *Session)
 }
 
-// NewManager returns a manager that sends on conn.
+// ErrNoVersion refuses a [Config] without a Version.
+var ErrNoVersion = errors.New("exchange: no Matter version")
+
+// NewManager returns a manager that sends on conn. A cfg without a Version
+// is refused ([ErrNoVersion]).
 func NewManager(conn Conn, cfg Config) (*Manager, error) {
 	if conn == nil {
 		return nil, errors.New("exchange: nil Conn")
+	}
+	if cfg.Version == nil {
+		return nil, ErrNoVersion
 	}
 	counter, err := mrp.NewCounter()
 	if err != nil {
@@ -270,7 +284,8 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 		clock:           cfg.Clock,
 		rand:            cfg.Rand,
 		log:             cfg.Logger,
-		local:           DefaultLocalParameters(),
+		version:         cfg.Version,
+		local:           DefaultLocalParameters(cfg.Version),
 		peerLost:        cfg.PeerLost,
 		retransmitted:   cfg.Retransmitted,
 		table:           cfg.Table,
@@ -294,7 +309,7 @@ func NewManager(conn Conn, cfg Config) (*Manager, error) {
 	m.nextSessionID = datatype.SessionID(binary.LittleEndian.Uint16(seed[2:4]))%sessionIDUpperBound + 1
 	m.lifetime, m.cancelLifetime = context.WithCancel(context.Background())
 	if cfg.LocalParameters != nil {
-		m.local = *cfg.LocalParameters
+		m.local = stateVersion(*cfg.LocalParameters, cfg.Version)
 	}
 	if m.clock == nil {
 		m.clock = clock.System{}
@@ -323,6 +338,12 @@ func (m *Manager) LocalFixedMrpBackoff() time.Duration { return m.localFixed }
 // delay and the fixed backoff, as [MaxPeerResponseTime] takes them.
 func (m *Manager) LocalPad() Pad {
 	return Pad{Additional: m.localAdditional, Fixed: m.localFixed}
+}
+
+// InteractionModelRevision is our own Interaction Model revision, the
+// version's ([Config].Version), which every message we send states.
+func (m *Manager) InteractionModelRevision() datatype.InteractionModelRevision {
+	return m.version.InteractionModelRevision()
 }
 
 // LocalParameters is our session parameters.

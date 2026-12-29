@@ -7,6 +7,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Issue #589: a new Spec.Instance behind a key the topology keeps gives the
@@ -175,7 +177,7 @@ func TestPartIsRenewedWithItsParentsUniqueID(t *testing.T) {
 // a key are never a new instance.
 func TestSameInstanceOfBareEndpoints(t *testing.T) {
 	t.Parallel()
-	a, b := &Endpoint{ID: 2}, &Endpoint{ID: 2}
+	a, b := &Endpoint{Version: versiontest.Profile(), ID: 2}, &Endpoint{Version: versiontest.Profile(), ID: 2}
 	a.ClusterDataVersion(instanceCluster)
 	b.ClusterDataVersion(instanceCluster)
 	if !a.SameInstance(b) || !a.SameInstance(nil) {

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -47,7 +48,7 @@ func newUnsecuredOn(t *testing.T, m *Manager, r route.Route) (*Session, *peer) {
 func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		x1, err := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		if err != nil {
@@ -85,7 +86,7 @@ func TestExchangeIDsAreConsecutiveAndIndexedApart(t *testing.T) {
 func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		_, p := newUnsecured(t, m)
 		p.reply(0x4242, 0, 0x40, false, nil, nil)
 		conn.none(t)
@@ -114,7 +115,7 @@ func TestUnsolicitedMessageWithoutAckIsDropped(t *testing.T) {
 func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, uint8(mrp.SCOpcodePBKDFParamRequest), []byte{1, 2}, SendOptions{})
@@ -159,7 +160,7 @@ func TestSendWaitsForAckAndPiggybacksOwedAck(t *testing.T) {
 func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
@@ -180,7 +181,7 @@ func TestSecondSendWhileUnackedIsFlowError(t *testing.T) {
 func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
@@ -218,7 +219,7 @@ func TestDuplicateIsAckedAtOnceAndNotDelivered(t *testing.T) {
 func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
@@ -247,7 +248,7 @@ func TestSecondReliableMessageAcksTheFirstAtOnce(t *testing.T) {
 func TestStatusReportTravelsOnSecureChannel(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		if err := x.Send(context.Background(), uint8(mrp.SCOpcodeStatusReport), nil, SendOptions{SuppressAck: true}); err != nil {
@@ -276,7 +277,7 @@ func TestRetransmissionSchedule(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var retransmitted atomic.Int32
-		m, conn, clk := newTestManager(t, Config{Retransmitted: func(s *Session) {
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile(), Retransmitted: func(s *Session) {
 			if s == nil || s.IsSecure() {
 				t.Errorf("a retransmission of the handshake reports session %v, want the unsecured one", s)
 			}
@@ -353,7 +354,7 @@ func TestRetransmitPending(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				m, conn, clk := newTestManager(t, Config{})
+				m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 				s, _ := newUnsecured(t, m)
 				told := 0
 				stop := s.OnRetransmission(func() { told++ })
@@ -420,7 +421,7 @@ func TestRetransmitPending(t *testing.T) {
 func TestRetransmissionOptions(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 		p.reply(0x9000, 0, 0x40, false, nil, nil) // the peer is now active
 		if !s.IsPeerActive() {
@@ -458,7 +459,7 @@ func TestRetransmissionOptions(t *testing.T) {
 func TestSendContextCancelled(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		ctx, cancel := context.WithCancel(context.Background())
@@ -499,7 +500,7 @@ func armedSince(t *testing.T, clk *fakeClock, before int, want time.Duration) {
 func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, clk := newTestManager(t, Config{})
+		m, _, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		for _, tc := range []struct {
@@ -537,7 +538,7 @@ func TestNextTimeoutIsMaxPeerResponseTime(t *testing.T) {
 func TestCloseBehaviour(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newUnsecured(t, m)
 
 		unused, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
@@ -618,7 +619,7 @@ func TestCloseBehaviour(t *testing.T) {
 func TestCloseTimerExpires(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newUnsecured(t, m)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		done := sendAsync(x, 0x20, nil, SendOptions{})
@@ -646,7 +647,7 @@ func TestCloseTimerExpires(t *testing.T) {
 func TestExchangeCapEvictsLeastRecentlyActive(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, clk := newTestManager(t, Config{})
+		m, _, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newSecurePair(t, m, 10, false)
 		xs := make([]*Exchange, 0, MaxConcurrentExchangesPerSession)
 		for range MaxConcurrentExchangesPerSession {
@@ -693,7 +694,7 @@ func TestExchangeCapEvictsLeastRecentlyActive(t *testing.T) {
 func TestSecureSessionRoundTrip(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0101, false)
 		if !s.IsSecure() || s.ID() != 0x0101 || s.PeerSessionID() != 0x7101 || s.NodeID() != 0x1111 || s.PeerNodeID() != 0x2222 ||
 			s.Route() != peerAddr || !s.IsPeerActive() || s.Resumed() || s.ReportedParameters() != nil {
@@ -735,7 +736,7 @@ func TestPeerLostHook(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		lost := make(chan *Session, 4)
-		m, conn, clk := newTestManager(t, Config{PeerLost: func(s *Session, _ error) { lost <- s }})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: func(s *Session, _ error) { lost <- s }})
 		s, _ := newSecurePair(t, m, 0x0202, false)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		done := sendAsync(x, im.OpcodeReadRequest, nil, SendOptions{})
@@ -790,7 +791,7 @@ func TestPeerLostHook(t *testing.T) {
 func TestCloseSessionSendsCloseSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0303, false)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		m.CloseSession(context.Background(), s)
@@ -819,7 +820,7 @@ func TestCloseSessionSendsCloseSession(t *testing.T) {
 func TestSessionIDAllocation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, clk := newTestManager(t, Config{})
+		m, conn, clk := newTestManager(t, Config{Version: versiontest.Profile()})
 		m.sessionIDLimit = 3
 		m.nextSessionID = 2
 		ctx := context.Background()
@@ -866,7 +867,7 @@ func TestSessionIDAllocation(t *testing.T) {
 func TestUnsecuredSessionParameters(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, err := m.NewUnsecuredSession(peerAddr, &sessionparams.Parameters{SessionIdleInterval: 900, DataModelRevision: 19})
 		if err != nil {
 			t.Fatal(err)
@@ -894,7 +895,7 @@ func TestUnsecuredSessionParameters(t *testing.T) {
 		if _, err := m.NewSecureSession(SecureSessionConfig{ID: 5, Route: peerAddr, Channel: newSecureConfig()}); !errors.Is(err, ErrSessionClosed) {
 			t.Fatalf("NewSecureSession after Close = %v", err)
 		}
-		if _, err := NewManager(nil, Config{}); err == nil {
+		if _, err := NewManager(nil, Config{Version: versiontest.Profile()}); err == nil {
 			t.Fatal("nil Conn accepted")
 		}
 	})
@@ -905,12 +906,12 @@ func TestUnsecuredSessionParameters(t *testing.T) {
 func TestDefaultsAndAccessors(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, err := NewManager(newFakeConn(), Config{})
+		m, err := NewManager(newFakeConn(), Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = m.Close(context.Background()) }()
-		if m.LocalParameters() != DefaultLocalParameters() {
+		if m.LocalParameters() != DefaultLocalParameters(versiontest.Profile()) {
 			t.Fatalf("LocalParameters = %+v", m.LocalParameters())
 		}
 		fired := make(chan struct{})
@@ -920,12 +921,14 @@ func TestDefaultsAndAccessors(t *testing.T) {
 		clock.System{}.AfterFunc(time.Millisecond, func() { close(fired) })
 		<-fired
 		own := sessionparams.Parameters{SessionIdleInterval: 1000}
-		custom, err := NewManager(newFakeConn(), Config{LocalParameters: &own})
+		own.DataModelRevision, own.InteractionModelRevision, own.SpecificationVersion = 1, 1, 1
+		custom, err := NewManager(newFakeConn(), Config{Version: versiontest.Profile(), LocalParameters: &own})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer func() { _ = custom.Close(context.Background()) }()
-		if custom.LocalParameters() != own {
+		// The revisions are the version's, whatever the parameters hold.
+		if custom.LocalParameters() != stateVersion(own, versiontest.Profile()) {
 			t.Fatalf("LocalParameters = %+v", custom.LocalParameters())
 		}
 		reported := sessionparams.Parameters{MaxPathsPerInvoke: 4}
@@ -954,7 +957,7 @@ func TestDefaultsAndAccessors(t *testing.T) {
 func TestExchangeQueueIsBounded(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, p := newSecurePair(t, m, 0x0303, false)
 		x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 		done := sendAsync(x, im.OpcodeReadRequest, []byte{7}, SendOptions{})

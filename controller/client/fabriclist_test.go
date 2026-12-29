@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestUpdateFabricScopedList: the typed read-modify-write of a
@@ -127,7 +128,7 @@ var errStop = errors.New("stop")
 // path that names no attribute, and a read of a scalar, write nothing.
 func TestUpdateFabricScopedListIsConditional(t *testing.T) {
 	t.Parallel()
-	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: device.StringKey("switch"), Name: "switch"})
+	sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

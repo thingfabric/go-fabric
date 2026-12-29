@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // nullSync is a DatastoreSync the test never calls.
@@ -44,7 +45,7 @@ func TestReusedFabricIndexDoesNotInheritTheAnchor(t *testing.T) {
 	// window now opens together with it.
 	cfg.Logger = keptDebugLog(t, "node log")
 	n := newNode(t, cfg)
-	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)
@@ -115,7 +116,7 @@ func TestNodeAttachesTheKitDatastore(t *testing.T) {
 	defer cancel()
 	db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
 	n := newNode(t, minimalConfig(db))
-	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: device.StringKey("jf"), Name: "JF"},
+	dev, err := device.NewJointFabricAdministrator(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("jf"), Name: "JF"},
 		jfdsdef.Declare{Sync: nullSync{}})
 	if err != nil {
 		t.Fatal(err)

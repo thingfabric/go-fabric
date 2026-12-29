@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The UniqueIDs the module derives for the keys "a" and "z".
@@ -27,7 +28,7 @@ func uidLamp(t *testing.T, key, uid string) *device.Device {
 	if uid != "" {
 		stated = append(stated, bdbidef.Declare{Initial: bdbidef.Patch{UniqueId: &uid}})
 	}
-	d, err := device.New(context.Background(), device.OnOffLightType(), device.Options{StableKey: endpoint.StringKey(key)}, stated...)
+	d, err := device.New(context.Background(), device.OnOffLightType(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key)}, stated...)
 	if err != nil {
 		t.Fatal(err)
 	}

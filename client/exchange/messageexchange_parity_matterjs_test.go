@@ -31,6 +31,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -95,7 +96,8 @@ func mxNew(t *testing.T, suppress bool, timing *sessionparams.Parameters) *mxEnv
 	t.Helper()
 	e := &mxEnv{conn: &mxConn{sent: make(chan struct{}, 256)}, clock: newFakeClock(), lost: make(chan error, 4)}
 	m, err := NewManager(e.conn, Config{
-		Clock: e.clock, Rand: func() float64 { return 0.5 },
+		Version: versiontest.Profile(),
+		Clock:   e.clock, Rand: func() float64 { return 0.5 },
 		PeerLost: func(_ *Session, cause error) { e.lost <- cause },
 	})
 	if err != nil {
@@ -736,7 +738,7 @@ func TestMessageExchangeOnTransmitted(t *testing.T) {
 	})
 	t.Run("runs on a reliable channel, which sends without MRP", func(t *testing.T) {
 		t.Parallel()
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newSecurePairOn(t, m, 0x0391, false, bleRoute)
 		x, _ := m.Initiate(s, mrp.SecureChannelProtocolID, Options{})
 		var transmittedAt []int

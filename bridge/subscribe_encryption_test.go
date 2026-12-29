@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -69,7 +70,7 @@ func TestSendUnsolicitedIM_EncryptedRoundTrip(t *testing.T) {
 		}
 
 		const sessionID datatype.SessionID = 1
-		b := &Bridge{}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 		b.listener = listener
 		b.sessions = sessionLookupFunc(func(id uint16) (*channel.Session, bool) {
 			if datatype.SessionID(id) == sessionID {

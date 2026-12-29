@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -59,7 +60,7 @@ func TestAttestedPairStrictFindingsWithhold(t *testing.T) {
 // for a retry added later.
 func TestAttestationStepClearsAnEarlierPair(t *testing.T) {
 	t.Parallel()
-	m, err := exchange.NewManager(refusingConn{}, exchange.Config{})
+	m, err := exchange.NewManager(refusingConn{}, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

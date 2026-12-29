@@ -27,10 +27,12 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -61,6 +63,7 @@ func startNodeWith(t *testing.T, adv mdns.Advertiser, listen string, passcode ui
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            node.Network{Listen: listen, PreferIPv4: listen == "127.0.0.1:0", MDNS: advertising(adv)},
 		Commissioning:      node.Commissioning{Passcode: passcode, Discriminator: discriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},
@@ -139,7 +142,7 @@ func newControllerWith(t *testing.T, names *discovery.Names, listen string, auth
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

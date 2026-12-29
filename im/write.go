@@ -302,8 +302,8 @@ type AttributeStatus struct {
 	Status StatusIB
 }
 
-// MarshalTLV encodes wr.
-func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
+// MarshalTLV encodes wr with rev as its InteractionModelRevision.
+func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.StartArray(tlv.ContextTag(tagWriteRespResponses))
 	for _, st := range wr.Responses {
@@ -313,7 +313,7 @@ func (wr WriteResponse) MarshalTLV(enc *tlv.Encoder) {
 		_ = enc.EndContainer()
 	}
 	_ = enc.EndContainer()
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 

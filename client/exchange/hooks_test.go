@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -66,7 +67,7 @@ func (r *hookRecorder) snapshot() (sends []int, receipts int) {
 // 2fc8945be).
 func TestOnSendAndOnReceive(t *testing.T) {
 	t.Parallel()
-	m, conn, clock := newTestManager(t, Config{})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0311, false)
 	var rec hookRecorder
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{OnSend: rec.onSend, OnReceive: rec.onReceive})
@@ -97,7 +98,7 @@ func TestOnSendAndOnReceive(t *testing.T) {
 // acknowledgement bookkeeping).
 func TestReceiveNotifierSeesEveryMessage(t *testing.T) {
 	t.Parallel()
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0312, false)
 	var rec hookRecorder
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{OnReceive: rec.onReceive})
@@ -139,7 +140,7 @@ func TestSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 }
 
 func testSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0313, false)
 	var rec, other hookRecorder
 	installed := make(chan *Exchange, 1)
@@ -176,7 +177,7 @@ func testSetReceiveNotifierOnAPeerOpenedExchange(t *testing.T) {
 func TestQueueNotifierSeesOnlyQueuedMessages(t *testing.T) {
 	t.Parallel()
 	const bdxProtocol, blockEOF, blockAckEOF = 2, 0x12, 0x14
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0315, false)
 	var rec hookRecorder
 	var mu sync.Mutex

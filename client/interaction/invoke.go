@@ -52,8 +52,7 @@ type InvokeOptions struct {
 	// OmitFalseFlags leaves a false SuppressResponse and TimedRequest out of
 	// the InvokeRequest, whatever the revisions; without it they are left
 	// out only when this node and the peer are both at Interaction Model
-	// revision 14 or later ([im.RequestFlagsForSending]; this module is at
-	// [im.MatterInteractionModelRevision]). A command with the option goes
+	// revision 14 or later ([im.RequestFlagsForSending]). A command with the option goes
 	// on its own, never in a batch. Mirrors matter.js
 	// RequestFlagsOptions.omitFalseFlags
 	// (packages/protocol/src/action/client/RequestFlagsOptions.ts:10-22 at
@@ -73,10 +72,10 @@ type InvokeOptions struct {
 	// InteractionModelRevision is the InvokeRequest's
 	// InteractionModelRevision — matter.js Invoke.Definition
 	// .interactionModelRevision (packages/protocol/src/action/request/Invoke.ts:181
-	// at 2fc8945be); 0 is this module's [im.MatterInteractionModelRevision].
+	// at 2fc8945be); 0 is our own, the Matter version's.
 	// Any other revision sends the command on its own, as the batch
 	// request carries the default (ClientInteraction.ts:215-217).
-	InteractionModelRevision uint8
+	InteractionModelRevision datatype.InteractionModelRevision
 	// DelayReportData asks the peer to report late what the commands change
 	// to those who subscribed to their endpoints — matter.js
 	// Invoke.Definition.delayReportData (Invoke.ts:192-195), written under
@@ -205,7 +204,7 @@ func (c *Interaction) Invoke(ctx context.Context, ep datatype.EndpointNumber, re
 	}
 	// Batching buys nothing when the peer takes one path per invoke
 	// (ClientInteraction.ts:731-739).
-	if c.maxPathsPerInvoke() > 1 && batchable(path, opts) {
+	if c.maxPathsPerInvoke() > 1 && batchable(path, opts, c.provider.Manager().InteractionModelRevision()) {
 		res, answered, err := c.invokeBatched(ctx, cmd, opts)
 		switch {
 		case err != nil:
@@ -338,12 +337,16 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 	if ept == 0 && opts.ExtendedFailSafeTimeout {
 		ept = DefaultMinimumResponseTimeoutWithFailsafe
 	}
+	rev := opts.InteractionModelRevision
+	if rev == 0 {
+		rev = m.x.InteractionModelRevision()
+	}
 	enc := tlv.NewEncoder()
 	// The flags go as the sender's rule says, decided before the send
 	// (requestFlagsForSending, InteractionMessenger.ts:1279 at 2fc8945be).
-	im.MarshalInvokeRequestTLVWith(enc, im.InvokeRequest{
+	im.MarshalInvokeRequestTLVWith(enc, rev, im.InvokeRequest{
 		SuppressResponse: opts.SuppressResponse, TimedRequest: timed, Invokes: invokes,
-		DelayReportData: opts.DelayReportData, InteractionModelRevision: opts.InteractionModelRevision,
+		DelayReportData: opts.DelayReportData,
 	},
 		func(e *tlv.Encoder, tag tlv.Tag, v any) {
 			fields, _ := v.(spec.Encodable)
@@ -465,7 +468,7 @@ func (m *messenger) timed(ctx context.Context, timeout time.Duration) error {
 		return fmt.Errorf("%w: TimedTimeout %v is negative", ErrMalformedRequest, timeout)
 	}
 	enc := tlv.NewEncoder()
-	im.TimedRequest{TimeoutMs: uint16(min(timeout.Milliseconds(), 0xFFFF))}.MarshalTLV(enc) //nolint:gosec // bounded to uint16
+	im.TimedRequest{TimeoutMs: uint16(min(timeout.Milliseconds(), 0xFFFF))}.MarshalTLV(enc, m.x.InteractionModelRevision()) //nolint:gosec // bounded to uint16
 	req, err := enc.Bytes()
 	if err != nil {
 		return err

@@ -45,7 +45,7 @@ func coversEveryCandidate(t *testing.T, cands []surface.Element, ds []surface.De
 
 func TestEvaluateZeroPoliciesKeepsEverything(t *testing.T) {
 	cands := candidates()
-	kept, ds, err := surface.Evaluate(cands, surface.Policies{})
+	kept, ds, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -65,7 +65,7 @@ func TestEvaluateZeroPoliciesKeepsEverything(t *testing.T) {
 
 func TestEvaluateRemoveAndMandatory(t *testing.T) {
 	cands := candidates()
-	p := surface.Policies{Custom: []surface.Policy{
+	p := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{
 		surfacetest.KeepAll(),
 		surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6}),
 		surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: 0x0300}),
@@ -102,7 +102,7 @@ func TestEvaluateRemoveAndMandatory(t *testing.T) {
 
 func TestEvaluateRefuse(t *testing.T) {
 	cands := candidates()
-	p := surface.Policies{Custom: []surface.Policy{
+	p := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{
 		surfacetest.Remove(surface.KindAttribute, surfacetest.Match{}),
 		surfacetest.Refuse(surface.KindAttribute, surfacetest.Match{ID: 0x4001}),
 		surfacetest.Refuse(surface.KindDeviceType, surfacetest.Match{}),
@@ -160,7 +160,7 @@ func (warnAll) Judge(surface.Element) (v surface.Verdict, reason surface.Reason)
 // the verdict and not by the reason's text.
 func TestEvaluateWarnKeepsAndRecords(t *testing.T) {
 	cands := candidates()
-	kept, ds, err := surface.Evaluate(cands, surface.Policies{Custom: []surface.Policy{warnAll{}}})
+	kept, ds, err := surface.Evaluate(cands, surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{warnAll{}}})
 	if err != nil || len(kept) != len(cands) {
 		t.Fatalf("kept %d of %d: %v", len(kept), len(cands), err)
 	}
@@ -182,37 +182,37 @@ func TestEvaluateWarnKeepsAndRecords(t *testing.T) {
 }
 
 func TestEvaluateRejectsBadChains(t *testing.T) {
-	if _, _, err := surface.Evaluate(candidates(), surface.Policies{Custom: []surface.Policy{nil}}); err == nil {
+	if _, _, err := surface.Evaluate(candidates(), surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{nil}}); err == nil {
 		t.Fatal("a nil policy was judged")
 	}
-	if _, _, err := surface.Evaluate(candidates(), surface.Policies{Custom: []surface.Policy{badPolicy{}}}); err == nil || !strings.Contains(err.Error(), "verdict 9") {
+	if _, _, err := surface.Evaluate(candidates(), surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{badPolicy{}}}); err == nil || !strings.Contains(err.Error(), "verdict 9") {
 		t.Fatalf("an unknown verdict: %v", err)
 	}
-	_, ds, err := surface.Evaluate(candidates(), surface.Policies{Custom: []surface.Policy{explainedKeep{}}})
+	_, ds, err := surface.Evaluate(candidates(), surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{explainedKeep{}}})
 	if err != nil || len(ds) != len(candidates()) || ds[0].Policy != "explained" || ds[0].Reason != (surface.Reason{Code: surface.ReasonCustom, Detail: "baseline"}) {
 		t.Fatalf("a Keep with a reason is its decision: %v %+v", err, ds)
 	}
 }
 
 func TestPoliciesDigest(t *testing.T) {
-	zero := surface.Policies{}.Digest()
-	if zero != (surface.Policies{Custom: []surface.Policy{}}).Digest() {
+	zero := surface.Policies{Version: surface.Matter16}.Digest()
+	if zero != (surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{}}).Digest() {
 		t.Fatal("the zero value's digest is not fixed")
 	}
-	a := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 1})}}
-	b := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 2})}}
-	c := surface.Policies{Custom: []surface.Policy{badPolicy{}, nil}}
+	a := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 1})}}
+	b := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 2})}}
+	c := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{badPolicy{}, nil}}
 	if a.Digest() == zero || a.Digest() == b.Digest() || c.Digest() == zero {
 		t.Fatal("different policies share a digest")
 	}
-	if a.Digest() != (surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 1})}}).Digest() {
+	if a.Digest() != (surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: 6, ID: 1})}}).Digest() {
 		t.Fatal("the same policies have different digests")
 	}
 }
 
 func TestReportJSON(t *testing.T) {
 	cands := candidates()
-	p := surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{})}}
+	p := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{})}}
 	_, ds, err := surface.Evaluate(cands, p)
 	if err != nil {
 		t.Fatal(err)
@@ -309,7 +309,7 @@ func TestEvaluateAdmitsHostReasons(t *testing.T) {
 		{"mandatory removed", mandatory, claimer{surface.Remove, surface.Reason{Code: surface.ReasonCustom, Detail: "x"}}, surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "x"}},
 		{"mandatory removed with a built-in code", mandatory, claimer{surface.Remove, surface.Reason{Code: surface.ReasonProfileRemove, Detail: "a: r (s)"}}, surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "removed by profile a: r (s)"}},
 	} {
-		_, ds, err := surface.Evaluate([]surface.Element{tc.el}, surface.Policies{Custom: []surface.Policy{tc.pol}})
+		_, ds, err := surface.Evaluate([]surface.Element{tc.el}, surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{tc.pol}})
 		if err != nil {
 			t.Fatalf("%s: %v", tc.name, err)
 		}

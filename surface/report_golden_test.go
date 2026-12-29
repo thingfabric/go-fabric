@@ -35,11 +35,13 @@ func goldenReport() surface.Report {
 		digest[i] = byte(i)
 	}
 	return surface.Report{
-		Policies:    digest,
-		Level:       "1.4.2",
-		LevelOrigin: surface.LevelOrigin{Kind: surface.LevelOriginProfiles, Profiles: []string{"a", "b"}},
-		Profiles:    []string{"a", "b"},
-		Effective:   surface.Surface{},
+		Policies:     digest,
+		Version:      surface.Matter16,
+		VersionState: surface.VersionComplete,
+		Level:        "1.4.2",
+		LevelOrigin:  surface.LevelOrigin{Kind: surface.LevelOriginProfiles, Profiles: []string{"a", "b"}},
+		Profiles:     []string{"a", "b"},
+		Effective:    surface.Surface{},
 		Decisions: []surface.Decision{
 			{Element: dt},
 			{Element: ahead, Policy: "reference", Verdict: surface.Refuse, Reason: surface.Reason{Code: surface.ReasonExtensionNotEnabled, Detail: "BD-X"}},

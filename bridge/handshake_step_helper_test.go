@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -65,7 +67,7 @@ func (a *PaseAdapter) setPBKDFParams(iterations uint32, salt []byte, sessionID d
 
 // newPaseAdapterOn is an adapter whose pairings all run on v.
 func newPaseAdapterOn(v *spake2.Verifier) *PaseAdapter {
-	return NewPaseAdapter(PaseConfig{Verifier: func([]byte) *spake2.Verifier { return v }})
+	return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: func([]byte) *spake2.Verifier { return v }})
 }
 
 // establishedSessionReporter is a test's handler that names the session it
@@ -159,4 +161,11 @@ func (b *Bridge) handleCase(src peerRoute, hdr *message.Header, proto message.Pr
 	m := b.handshakeRequestOf(inbound{src: src, hdr: hdr, proto: proto})
 	res, err := step(payload)
 	return b.answerCase(m, stage, res, err)
+}
+
+// ownParameters are the session parameters a responder of the test version
+// advertises.
+func ownParameters() *sessionparams.Parameters {
+	p := DefaultSessionParameters(versiontest.Profile())
+	return &p
 }

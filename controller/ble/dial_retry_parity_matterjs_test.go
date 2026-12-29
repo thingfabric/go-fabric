@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // attemptsCentral counts the connections asked of it. outcome says what each
@@ -79,7 +80,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 			}
 			return refused
 		}}
-		if _, err := dial(t.Context(), c, ble.DialOptions{}); !errors.Is(err, last) {
+		if _, err := dial(t.Context(), c, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, last) {
 			t.Errorf("Dial = %v, want the third failure", err)
 		}
 		if n := c.attempts.Load(); n != 3 {
@@ -96,7 +97,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 			}
 			return nil
 		}}
-		ch, err := dial(t.Context(), c, ble.DialOptions{})
+		ch, err := dial(t.Context(), c, ble.DialOptions{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +113,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 		ctx, cancel := context.WithCancel(t.Context())
 		cancel()
 		c := &attemptsCentral{Central: bletest.NewCentral(peripheral())}
-		if _, err := dial(ctx, c, ble.DialOptions{}); !errors.Is(err, context.Canceled) {
+		if _, err := dial(ctx, c, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, context.Canceled) {
 			t.Errorf("Dial = %v, want the cancel", err)
 		}
 		if n := c.attempts.Load(); n != 0 {
@@ -131,7 +132,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 			}
 			return refused
 		}}
-		if _, err := dial(ctx, c, ble.DialOptions{}); !errors.Is(err, context.Canceled) {
+		if _, err := dial(ctx, c, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, context.Canceled) {
 			t.Errorf("Dial = %v, want the cancel", err)
 		}
 		if n := c.attempts.Load(); n != 2 {
@@ -149,7 +150,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 			c := &attemptsCentral{Central: bletest.NewCentral(p)}
 			errc := make(chan error, 1)
 			go func() {
-				_, err := dial(context.Background(), c, ble.DialOptions{Clock: clk})
+				_, err := dial(context.Background(), c, ble.DialOptions{Version: versiontest.Profile(), Clock: clk})
 				errc <- err
 			}()
 			for range 3 {
@@ -175,7 +176,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 			c := &attemptsCentral{Central: bletest.NewCentral(p), hold: true}
 			errc := make(chan error, 1)
 			go func() {
-				_, err := dial(context.Background(), c, ble.DialOptions{Clock: clk})
+				_, err := dial(context.Background(), c, ble.DialOptions{Version: versiontest.Profile(), Clock: clk})
 				errc <- err
 			}()
 			for range 3 {
@@ -199,7 +200,7 @@ func TestDialAttemptsParityMatterJS(t *testing.T) { //nolint:gocognit // one sub
 	t.Run("a failure the central marks is final", func(t *testing.T) {
 		t.Parallel()
 		c := &attemptsCentral{Central: bletest.NewCentral(peripheral()), outcome: func(int) error { return ble.NotRetried(refused) }}
-		_, err := dial(t.Context(), c, ble.DialOptions{})
+		_, err := dial(t.Context(), c, ble.DialOptions{Version: versiontest.Profile()})
 		if !errors.Is(err, refused) {
 			t.Errorf("Dial = %v, want the central's error", err)
 		}

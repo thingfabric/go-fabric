@@ -9,6 +9,7 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestUniqueIDFor_DistinctAcrossSourceKeys: `uniqueIDSalted` once fell back to
@@ -124,7 +125,7 @@ func TestAssemblerUniqueIDSalt(t *testing.T) {
 	key := StringKey("flow-1")
 	uniqueID := func(salt [16]byte) string {
 		t.Helper()
-		a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, UniqueIDSalt: salt}, nil)
+		a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, UniqueIDSalt: salt}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

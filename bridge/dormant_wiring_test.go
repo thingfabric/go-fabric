@@ -30,13 +30,14 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // newReachabilityBridge builds a started bridge whose topology carries one
 // hand-built bridged endpoint.
 func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 	t.Helper()
-	b := startOn(t, newTestNet(), wbEmptySnapshotter, nil, Config{Listen: "127.0.0.1:0"}, nil)
+	b := startOn(t, newTestNet(), wbEmptySnapshotter, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	b.mu.Lock()
 	b.topology = &endpointpkg.Topology{
 		Endpoints: []*endpointpkg.Endpoint{
@@ -213,7 +214,7 @@ func TestForgetSigma1Replied_ClearsEntry(t *testing.T) {
 	b, err := New(
 		wbEmptySnapshotter,
 		nil,
-		Config{Listen: "127.0.0.1:0"},
+		Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"},
 		nil,
 	)
 	if err != nil {
@@ -244,7 +245,7 @@ func TestPerExchangeCaseProvider_EvictHookForgetsSigma1(t *testing.T) {
 	b, err := New(
 		wbEmptySnapshotter,
 		nil,
-		Config{Listen: "127.0.0.1:0"},
+		Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"},
 		nil,
 	)
 	if err != nil {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -173,10 +174,11 @@ func UnmarshalStatusResponseTLV(dec *tlv.Decoder) (StatusResponse, error) {
 	return sr, nil
 }
 
-// MarshalTLV encodes sr at the top level (anonymous tag).
-func (sr StatusResponse) MarshalTLV(enc *tlv.Encoder) {
+// MarshalTLV encodes sr at the top level (anonymous tag) with rev as its
+// InteractionModelRevision.
+func (sr StatusResponse) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagStatusResponseStatus), uint64(sr.Status))
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }

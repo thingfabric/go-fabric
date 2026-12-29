@@ -4,6 +4,7 @@
 package fabrictest
 
 import (
+	"cmp"
 	"database/sql"
 	"fmt"
 	"log/slog"
@@ -127,7 +128,8 @@ func (s *Site) controllerConfig(index int, g *inflight.Group, opts ControllerOpt
 		log = s.log
 	}
 	cfg := controller.Config{
-		DB: db, Attestation: trustStore(opts), VendorID: opts.VendorID, Label: opts.Label, Logger: log,
+		Version: cmp.Or(opts.Version, s.opts.Version),
+		DB:      db, Attestation: trustStore(opts), VendorID: opts.VendorID, Label: opts.Label, Logger: log,
 		FabricID: opts.FabricID, RootNodeID: opts.NodeID, CATs: opts.CATs, IntermediateCA: opts.IntermediateCA,
 		Scanners: opts.Scanners, Advertiser: adv,
 		Clock: s.hostClock(g), Networks: opts.Networks, OwnNetworkProfile: opts.OwnNetworkProfile,

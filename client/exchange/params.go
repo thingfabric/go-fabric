@@ -6,7 +6,7 @@ package exchange
 import (
 	"time"
 
-	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -22,32 +22,26 @@ const (
 	FallbackMaxPathsPerInvoke        uint16 = 1    // SessionParameters.ts:174
 )
 
-// Our own revisions, the ones matter.js SessionParameters.defaults
-// (SessionParameters.ts:193-199) takes from packages/model/src/common/Specification.ts.
-const (
-	// localDataModelRevision is Specification.ts:118 DATA_MODEL_REVISION
-	// (at 2fc8945be).
-	localDataModelRevision uint16 = 21
-	// localSpecificationVersion is Specification.ts:113 SPECIFICATION_VERSION
-	// (at 2fc8945be).
-	localSpecificationVersion uint32 = 0x01060100
-)
-
-// DefaultLocalParameters is the session parameters a controller sends
-// when its host chose none: matter.js SessionParameters.defaults
-// (SessionParameters.ts:193-199), the fallbacks with this module's
+// DefaultLocalParameters is the session parameters a controller at version
+// sends when its host chose none: matter.js SessionParameters.defaults
+// (SessionParameters.ts:193-199), the fallbacks with the version's
 // data-model revision, interaction-model revision and specification
 // version.
-func DefaultLocalParameters() sessionparams.Parameters {
-	return sessionparams.Parameters{
-		SessionIdleInterval:      FallbackIdleInterval,
-		SessionActiveInterval:    FallbackActiveInterval,
-		SessionActiveThreshold:   FallbackActiveThreshold,
-		DataModelRevision:        localDataModelRevision,
-		InteractionModelRevision: uint16(im.MatterInteractionModelRevision),
-		SpecificationVersion:     localSpecificationVersion,
-		MaxPathsPerInvoke:        FallbackMaxPathsPerInvoke,
-	}
+func DefaultLocalParameters(version *schema.VersionProfile) sessionparams.Parameters {
+	return stateVersion(sessionparams.Parameters{
+		SessionIdleInterval:    FallbackIdleInterval,
+		SessionActiveInterval:  FallbackActiveInterval,
+		SessionActiveThreshold: FallbackActiveThreshold,
+		MaxPathsPerInvoke:      FallbackMaxPathsPerInvoke,
+	}, version)
+}
+
+// stateVersion is p with the three revisions of version.
+func stateVersion(p sessionparams.Parameters, version *schema.VersionProfile) sessionparams.Parameters {
+	p.DataModelRevision = version.DataModelRevision()
+	p.InteractionModelRevision = uint16(version.InteractionModelRevision())
+	p.SpecificationVersion = version.SpecificationVersion()
+	return p
 }
 
 // PeerParameters is the parameters a session assumes for its peer: the

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestInvokeDelayReportDataDefersSubscriptions: an InvokeRequest's
@@ -27,7 +28,7 @@ import (
 func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b := newReachabilityBridge(t, &endpointpkg.Endpoint{ID: 7, DeviceType: 0x0100})
+		b := newReachabilityBridge(t, &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x0100})
 		var mu sync.Mutex
 		reported := map[uint32]int{}
 		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, sub *subscription.Subscription, _ []im.ConcreteAttributePath) {

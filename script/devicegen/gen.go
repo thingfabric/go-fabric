@@ -644,7 +644,7 @@ func writeCompositeTest(w *bytes.Buffer, n, name string, components []string) {
 		fmt.Fprintf(w, "\t\t%s, err := New%s(t.Context(), testOptions(%q), testWith(t, %q)...)\n\t\tif err != nil {\n\t\t\tt.Fatalf(\"%s: component %s: %%v\", err)\n\t\t}\n", vars[i], cn, name+"/"+c, c, name, c)
 	}
 	args := strings.Join(vars, ", ")
-	fmt.Fprintf(w, "\t\tif _, err := New%s(t.Context(), Options{}, %s); err == nil {\n\t\t\tt.Error(\"%s: constructed without a StableKey\")\n\t\t}\n", n, args, name)
+	fmt.Fprintf(w, "\t\tif _, err := New%s(t.Context(), Options{Surface: testSurface}, %s); err == nil {\n\t\t\tt.Error(\"%s: constructed without a StableKey\")\n\t\t}\n", n, args, name)
 	fmt.Fprintf(w, "\t\td, err := New%s(t.Context(), testOptions(%q), %s, testWith(t, %q)...)\n\t\tif err != nil {\n\t\t\tt.Fatalf(\"%s: %%v\", err)\n\t\t}\n", n, name, args, name, name)
 	fmt.Fprintf(w, "\t\tif d.Type().ID != %sType().ID {\n\t\t\tt.Errorf(\"%s: type %%v\", d.Type().Name)\n\t\t}\n", n, name)
 	fmt.Fprintf(w, "\t\tif parts := d.Parts(); len(parts) != %d", len(components))
@@ -901,7 +901,7 @@ func (g *generator) generateTest(names []string) (*output, error) {
 		if noConstructor[name] {
 			ctor = "new" + n
 		}
-		fmt.Fprintf(&w, "\tif _, err := %s(t.Context(), Options{}); err == nil {\n\t\tt.Error(\"%s: constructed without a StableKey\")\n\t}\n", ctor, name)
+		fmt.Fprintf(&w, "\tif _, err := %s(t.Context(), Options{Surface: testSurface}); err == nil {\n\t\tt.Error(\"%s: constructed without a StableKey\")\n\t}\n", ctor, name)
 		fmt.Fprintf(&w, "\tif d, err := %s(t.Context(), testOptions(%q), testWith(t, %q)...); err == nil {\n", ctor, name, name)
 		fmt.Fprintf(&w, "\t\tif d.Type().ID != %sType().ID {\n\t\t\tt.Errorf(\"%s: type %%v\", d.Type().Name)\n\t\t}\n", n, name)
 		for _, cr := range m.servers {

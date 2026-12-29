@@ -39,6 +39,7 @@ import (
 	"thingfabric.dev/go-fabric/client/handshake"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -99,7 +100,7 @@ func ccDevice(id string, ips ...string) *candidate {
 func ccStart(t *testing.T, o ccOptions, script ccScript) *ccHarness {
 	t.Helper()
 	h := &ccHarness{t: t, clock: clocktest.New(time.Unix(1_700_000_000, 0)), done: make(chan struct{}), lost: make(map[*exchange.Session]error), nextID: 0x300}
-	mgr, err := exchange.NewManager(nullConn{}, exchange.Config{PeerLost: func(s *exchange.Session, cause error) {
+	mgr, err := exchange.NewManager(nullConn{}, exchange.Config{Version: versiontest.Profile(), PeerLost: func(s *exchange.Session, cause error) {
 		h.mu.Lock()
 		defer h.mu.Unlock()
 		h.lost[s] = cause

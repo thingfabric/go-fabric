@@ -12,6 +12,7 @@ import (
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -86,6 +87,11 @@ type Endpoint struct {
 	// advertises (e.g. 0x010A OnOffPlugInUnit, 0x0301 Thermostat,
 	// 0x000E AggregatorEndpoint for the root).
 	DeviceType datatype.DeviceTypeID
+	// Version is the profile of the Matter version the endpoint is served
+	// at; the [Assembler] sets its [Config].Version. The Descriptor lists the
+	// device types at its revisions, so an endpoint a host builds itself
+	// names one, or is served without a Descriptor.
+	Version *schema.VersionProfile
 	// Reachable mirrors the underlying device's availability. Maps
 	// to BridgedDeviceBasicInformation.Reachable (Matter §9.13.3).
 	// Always true for the root endpoint.

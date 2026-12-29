@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -84,7 +85,9 @@ func TestLabelReconciliation(t *testing.T) {
 		}
 		sr.subscribe(t, n, nil, 34)
 		inv = sr.expectLabel(t, "ours")
-		sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e) }))
+		sr.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) {
+			im.StatusResponse{Status: contract.StatusFailure}.MarshalTLV(e, versiontest.IM())
+		}))
 		client.WaitRegistry(sr.reg)
 		if !logs.has("matter.controller.client.registry.label_reconcile_failed") {
 			t.Fatal("the failure was not noted")

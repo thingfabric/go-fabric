@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestCASEIdentityRefusesAKeyTheNOCDoesNotCertify: when the keystore's
@@ -24,7 +25,7 @@ func TestCASEIdentityRefusesAKeyTheNOCDoesNotCertify(t *testing.T) {
 	t.Parallel()
 	ctx := parityCtx(t)
 	site := tcpSite(t)
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}

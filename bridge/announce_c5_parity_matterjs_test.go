@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAnnounceIgnoresTheReassemblyCallersRequest: an endpoint a reassembly
@@ -37,7 +38,7 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		plug := &endpoint.Endpoint{ID: 5}
+		plug := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5}
 		plug.PublishClusterServers([]contract.ClusterServer{srv})
 		var mu sync.Mutex
 		withPlug := false

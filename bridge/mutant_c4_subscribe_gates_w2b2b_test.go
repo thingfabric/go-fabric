@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -148,7 +149,7 @@ func TestSubscribeBeyondTheChunkWaitBoundIsBusyW2B2b(t *testing.T) {
 // controller retries over MRP).
 func TestSubscribeWithoutDispatcherSendsNothingW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -207,7 +208,7 @@ func TestRejectSubscribeStatusDischargesTheOwedAckW2B2b(t *testing.T) {
 // subscription after the manager was detached does nothing.
 func TestAbandonPrimingSubscriptionWithoutManagerW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -218,7 +219,7 @@ func TestAbandonPrimingSubscriptionWithoutManagerW2B2b(t *testing.T) {
 // names no peer falls back as one with none recorded.
 func TestCurrentPeerAddrSkipsANilRouteW2B2b(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

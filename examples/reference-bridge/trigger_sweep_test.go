@@ -138,7 +138,7 @@ func TestEveryTriggerAtEveryLevelAnswersWithoutPanic(t *testing.T) {
 	for _, level := range append([]schema.Level{""}, schema.Levels()...) {
 		for _, tr := range sweptTriggers {
 			f := newFleet()
-			f.surface = surface.Policies{Level: level}
+			f.surface = surface.Policies{Version: surface.Matter16, Level: level}
 			if _, err := f.endpoints(t.Context()); err != nil {
 				t.Fatalf("level %q: endpoints: %v", level, err)
 			}

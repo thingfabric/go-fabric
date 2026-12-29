@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -89,7 +90,7 @@ func withBridgedEndpoint(ctx context.Context) (*endpoint.Topology, error) {
 	if err != nil {
 		return nil, err
 	}
-	topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{ID: 2})
+	topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 2})
 	return topo, nil
 }
 
@@ -113,7 +114,7 @@ func TestReassembleInstallsTheNewestSnapshot(t *testing.T) {
 			}
 			return topo, err
 		}
-		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -166,7 +167,7 @@ func TestReassembleWaitsForTheAssemblyUntilItsContextEnds(t *testing.T) {
 			}
 			return wbEmptySnapshotter(ctx)
 		}
-		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -227,7 +228,7 @@ func TestAttachedDescriptorGetsTheLivePartsList(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				t.Parallel()
 				inBubble(t, func(t *testing.T) {
-					b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+					b, err := New(withBridgedEndpoint, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 					if err != nil {
 						t.Fatalf("New: %v", err)
 					}
@@ -274,7 +275,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				adv := &closeCountingAdvertiser{Noop: mdns.NewNoop()}
-				cfg := Config{Listen: "127.0.0.1:0"}
+				cfg := Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}
 				if failedStart {
 					cfg.OpenListener = refusedListener
 				}
@@ -327,7 +328,7 @@ func TestStopOfAnUnstartedBridgeClosesWhatItHolds(t *testing.T) {
 // violations as reported.
 func TestFailedStartTakesItsAssemblyBack(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{OpenListener: refusedListener}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), OpenListener: refusedListener}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -416,7 +417,7 @@ func TestStopLeavesNoPASECloseTimer(t *testing.T) {
 func TestStrictValidationSetAfterStartJudgesEveryEndpointAsAdded(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -456,7 +457,7 @@ func TestReassembleQueuedAcrossStopTakesNoSnapshot(t *testing.T) {
 			}
 			return wbEmptySnapshotter(ctx)
 		}
-		b, err := New(snap, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}
@@ -500,7 +501,7 @@ func refusedListener() (*udp.Listener, error) {
 // teardown ran.
 func TestStopReportsAServerCloseError(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -531,7 +532,7 @@ func TestStopReportsAServerCloseError(t *testing.T) {
 // never closed.
 func TestAttachRootClustersAfterStartReconcilesTheReplacedServers(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -568,7 +569,7 @@ func TestAttachRootClustersAfterStartReconcilesTheReplacedServers(t *testing.T) 
 // reconciles nothing — Start does.
 func TestAttachRootClustersBeforeStartStartsNothing(t *testing.T) {
 	t.Parallel()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

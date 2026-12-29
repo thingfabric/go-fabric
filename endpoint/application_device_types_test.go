@@ -26,6 +26,7 @@ import (
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -65,7 +66,7 @@ func assembleApplicationDevice(t *testing.T, tc applicationDeviceCase) *Endpoint
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

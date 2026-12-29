@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func TestClientBridgeStructureBridgeParity(t *testing.T) {
@@ -29,7 +30,7 @@ func TestClientBridgeStructureBridgeParity(t *testing.T) {
 		t.Parallel()
 		site := quietSite(t)
 		opts := func(key string) device.Options {
-			return device.Options{StableKey: endpoint.StringKey(key), Name: key}
+			return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}
 		}
 		composed, err := device.NewBridgedNode(context.Background(), opts("composed"))
 		if err != nil {

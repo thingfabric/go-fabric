@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // quieterExceptions are the servers of the kit that serve a quieter ("Q")
@@ -34,7 +35,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	seen := map[string]string{}
 	built := 0
 	for _, ty := range device.Types() {
-		dev, err := device.New(context.Background(), ty, device.Options{StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
+		dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port
 		}

@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -71,7 +72,7 @@ func TestStopDuringStartWaitsForIt(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 1)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -125,7 +126,7 @@ func TestFailedStartLeavesNoHostListeners(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = busy.Close() })
 	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: busy.LocalAddr().String()}, nil)
+	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: busy.LocalAddr().String()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -183,7 +184,7 @@ func TestStopWithDoneContextTearsDown(t *testing.T) {
 	const runs = 200
 	var last *net.UDPAddr
 	for i := range runs {
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -291,7 +292,7 @@ func TestAttachSubscriptionManagerAfterStopWiresNoHostListeners(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 0)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -344,7 +345,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		snap := newHeldSnapshotter(t, 0)
-		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -378,7 +379,7 @@ func TestAttachSubscriptionManagerDuringStartIsWired(t *testing.T) {
 func TestStopReportsAWaitCutShort(t *testing.T) {
 	t.Parallel()
 	snap := newHeldSnapshotter(t, 0)
-	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(snap.snapshot, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

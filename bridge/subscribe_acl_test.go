@@ -22,6 +22,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -214,7 +215,7 @@ func TestReadAuthorizedResults_NoACLChecker_Denies(t *testing.T) {
 
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x0000000000001111, FabricFiltered: true})
 
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if got := b.readAuthorizedResults(ctx, fd, path); len(got) != 0 {
 		t.Errorf("readAuthorizedResults: want no result without an ACLChecker, got %+v", got)
 	}
@@ -272,7 +273,7 @@ func TestReadAuthorizedResults_UnresolvableFabricIsNoAccessingFabric(t *testing.
 	} {
 		d := &grantingDispatcher{fakeReadOnlyDispatcher: fakeReadOnlyDispatcher{results: []im.ReadResult{{Path: path, Status: contract.StatusSuccess}}}}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: tc.fabricIndex, NodeID: 0x0000000000001111, FabricFiltered: true})
-		got := (&Bridge{}).readAuthorizedResults(ctx, d, path)
+		got := (&Bridge{cfg: Config{Version: versiontest.Profile()}}).readAuthorizedResults(ctx, d, path)
 		if len(got) != tc.want {
 			t.Errorf("fabric index %d: %d results, want %d", tc.fabricIndex, len(got), tc.want)
 		}

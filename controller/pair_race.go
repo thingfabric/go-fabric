@@ -191,7 +191,7 @@ func (a pairAttempt) dial(ctx context.Context) (*ble.Channel, error) {
 	if err != nil {
 		return nil, err
 	}
-	return ble.Dial(ctx, a.opts.BLE, d.Peripheral, ble.DialOptions{Clock: a.c.clock, Logger: a.opts.rec.logger(a.c.log), Tracer: a.c.trace.Tracer()})
+	return ble.Dial(ctx, a.opts.BLE, d.Peripheral, ble.DialOptions{Version: a.c.version, Clock: a.c.clock, Logger: a.opts.rec.logger(a.c.log), Tracer: a.c.trace.Tracer()})
 }
 
 // notReached is what an attempt reports when the channel to a BLE candidate did

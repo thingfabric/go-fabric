@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -80,7 +81,7 @@ var (
 
 // scopeDispatcher is a topology of one endpoint serving servers.
 func scopeDispatcher(servers ...contract.ClusterServer) im.Dispatcher {
-	ep := &endpointpkg.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", Source: scopeSource{servers}}
+	ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", Source: scopeSource{servers}}
 	return endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{ep}})
 }
 
@@ -172,7 +173,7 @@ func skipTestContainer(dec *tlv.Decoder) error {
 // reader does: a value list's entries, or a status.
 func onWire(t *testing.T, reports ...im.AttributeReport) []im.AttributeReport {
 	t.Helper()
-	body, err := EncodeReportData(im.ReportData{Reports: reports})
+	body, err := EncodeReportData(versiontest.IM(), im.ReportData{Reports: reports})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -254,7 +255,7 @@ func TestDispatcherScopesPrimingAndChangeReports(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		d := hostDispatcher()
-		b := &Bridge{logger: slog.New(slog.DiscardHandler)}
+		b := &Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(slog.DiscardHandler)}
 		ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE, Fabric: 2})
 		p := b.newPrimingSource(ctx, d, im.SubscribeRequest{AttributeRequests: []im.ConcreteAttributePath{membershipPath, tlsPath}})
 		var priming []im.AttributeReport

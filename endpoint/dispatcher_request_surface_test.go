@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // countingSource counts its materialisations: every [ClusterServers] of
@@ -34,7 +35,7 @@ func (s countingSource) MatterClusterServers() []contract.ClusterServer {
 func TestRequestMaterialisesEachEndpointOnce(t *testing.T) {
 	t.Parallel()
 	var calls atomic.Int32
-	ep := &Endpoint{ID: 3, Source: countingSource{calls: &calls}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 3, Source: countingSource{calls: &calls}}
 	base := NewTopologyDispatcher(makeTopology(ep))
 	base.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
 	subject := contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1234, FabricFiltered: true}

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -305,7 +306,8 @@ func newBridgeWithAdvertiser(t *testing.T, advertiser mdns.Advertiser, buf *byte
 		wbEmptySnapshotter,
 		advertiser,
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		logger,
 	)
@@ -431,7 +433,7 @@ func TestMatterEmitEvent_IsAliasOfEmitEvent(t *testing.T) {
 // returns 0 when the topology has not been assembled yet.
 func TestEndpointCount_NilTopology_ReturnsZero(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if got := b.endpointCount(); got != 0 {
 		t.Errorf("nil topology: want 0, got %d", got)
 	}
@@ -506,7 +508,7 @@ func TestHandlerContext_AfterStop_IsCancelled(t *testing.T) {
 // with no serve context set returns context.Background().
 func TestHandlerContext_NilCtx_ReturnsBackground(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	ctx := b.handlerContext()
 	if ctx == nil {
 		t.Error("handlerContext: returned nil, want non-nil context")

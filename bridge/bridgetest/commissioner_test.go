@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/sigma"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -43,6 +44,7 @@ func newDevice(t *testing.T, adv mdns.Advertiser, path string) *node.Node {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: advertising(adv)},
 		Commissioning:      node.Commissioning{Passcode: passcode, Discriminator: discriminator, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},

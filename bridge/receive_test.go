@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/tlv"
@@ -75,7 +76,7 @@ func newStartedBridgeNet(t *testing.T) (*Bridge, *memnet.Network) {
 // several bridges on one network.
 func newStartedBridgeOn(t *testing.T, n *memnet.Network) *Bridge {
 	t.Helper()
-	return startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	return startOn(t, n, wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 }
 
 // buildHeader encodes a minimal Matter message header with the given
@@ -112,7 +113,7 @@ func buildProtocolHeader(protocolID uint16, opcode uint8) []byte {
 func buildIMReadRequestPayload(t *testing.T) []byte {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.ReadRequest{}.MarshalTLV(enc)
+	im.ReadRequest{}.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("buildIMReadRequestPayload: %v", err)
@@ -128,7 +129,7 @@ func buildIMSubscribeRequestPayload(t *testing.T) []byte {
 	im.SubscribeRequest{
 		MinIntervalFloor:   0,
 		MaxIntervalCeiling: 60,
-	}.MarshalTLV(enc)
+	}.MarshalTLV(enc, versiontest.IM())
 	b, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("buildIMSubscribeRequestPayload: %v", err)
@@ -599,6 +600,7 @@ func TestDispatch_NoDispatcherDropsSilently(t *testing.T) {
 	// dispatcher is nil. No listener, no mutex initialisation needed —
 	// sync.RWMutex zero value is valid.
 	b := &Bridge{
+		cfg:      Config{Version: versiontest.Profile()},
 		logger:   slog.Default(),
 		sessions: noopSessionLookup{},
 	}
@@ -617,7 +619,7 @@ func TestDispatch_NoDispatcherDropsSilently(t *testing.T) {
 // TimedRequest) proceeds.
 func TestCheckTimedGate_UntimedRequestNoPriorProceeds(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if status, gated := b.checkTimedGate(false, 1, 7); gated {
 		t.Errorf("untimed/no-prior: gated=true, want false (status=%v)", status)
 	}
@@ -632,7 +634,7 @@ func TestCheckTimedGate_UntimedRequestNoPriorProceeds(t *testing.T) {
 // Mirrors chip src/app/WriteHandler.cpp:658-664 at 043d5633.
 func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 1, ExchangeID: 7}, time.Now().Add(10*time.Second))
 	status, gated := b.checkTimedGate(false, 1, 7)
 	if !gated {
@@ -652,7 +654,7 @@ func TestCheckTimedGate_UntimedRequestWithPriorRejects(t *testing.T) {
 // exchange never opened (matter.js InteractionServer.ts:436-441, :1004-1009 at 2fc8945be).
 func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	status, gated := b.checkTimedGate(true, 0, 99)
 	if !gated {
 		t.Fatal("timed without prior: gated=false, want true")
@@ -667,7 +669,7 @@ func TestCheckTimedGate_TimedFlagWithoutPriorRejects(t *testing.T) {
 // TIMEOUT (0x94) and clears the stale deadline.
 func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 2, ExchangeID: 11}, time.Now().Add(-1*time.Millisecond))
 	status, gated := b.checkTimedGate(true, 2, 11)
 	if !gated {
@@ -687,7 +689,7 @@ func TestCheckTimedGate_ExpiredDeadlineRejects(t *testing.T) {
 // "no prior TimedRequest").
 func TestCheckTimedGate_ValidDeadlineProceeds(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.routing.timedDeadlines.Store(mrp.ExchangeKey{SessionID: 3, ExchangeID: 13}, time.Now().Add(10*time.Second))
 	if status, gated := b.checkTimedGate(true, 3, 13); gated {
 		t.Errorf("valid: gated=true, want false (status=%v)", status)
@@ -708,7 +710,7 @@ func TestCheckTimedGate_ValidDeadlineProceeds(t *testing.T) {
 // session consume it.
 func TestTimedRequest_SessionScopeIsolation(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	const (
 		sessionA   = uint16(10)
 		sessionB   = uint16(20)

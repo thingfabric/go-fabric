@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -34,7 +35,7 @@ const groupcastID uint32 = 0x0065
 
 func TestNodeRejectsAnUnknownLevel(t *testing.T) {
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "level.db")))
-	cfg.Surface = surface.Policies{Level: "1.5"}
+	cfg.Surface = surface.Policies{Version: surface.Matter16, Level: "1.5"}
 	if _, err := node.New(context.Background(), cfg); !errors.Is(err, surface.ErrUnknownLevel) {
 		t.Fatalf("node.New at level 1.5: %v", err)
 	}
@@ -45,9 +46,9 @@ func TestNodeRejectsAnUnknownLevel(t *testing.T) {
 // the pin (and with the zero value) the root is unchanged and no level
 // decision exists.
 func TestNodeRootAtALevel(t *testing.T) {
-	pin := surfaceNode(t, surface.Policies{}).Surface()
-	explicit := surfaceNode(t, surface.Policies{Level: surface.PinLevel()}).Surface()
-	if pin.Effective.Root.Digest() != explicit.Effective.Root.Digest() || pin.Level != surface.PinLevel() {
+	pin := surfaceNode(t, surface.Policies{Version: surface.Matter16}).Surface()
+	explicit := surfaceNode(t, surface.Policies{Version: surface.Matter16, Level: versiontest.Profile().Level()}).Surface()
+	if pin.Effective.Root.Digest() != explicit.Effective.Root.Digest() || pin.Level != versiontest.Profile().Level() {
 		t.Fatal("the pin's level composes the root like the zero value")
 	}
 	for _, d := range append(pin.Decisions, explicit.Decisions...) {
@@ -58,7 +59,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 	if rootCluster(pin, datatype.ClusterID(groupcastID)).ID != datatype.ClusterID(groupcastID) {
 		t.Fatal("the pin's root serves Groupcast")
 	}
-	low := surfaceNode(t, surface.Policies{Level: "1.4.2"}).Surface()
+	low := surfaceNode(t, surface.Policies{Version: surface.Matter16, Level: "1.4.2"}).Surface()
 	if low.Level != "1.4.2" {
 		t.Errorf("report level %q", low.Level)
 	}
@@ -82,7 +83,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 	// A root cluster a policy removes is not mounted: FixedLabel, a kit
 	// default, by a custom policy.
 	const fixedLabel = 0x0040
-	cut := surfaceNode(t, surface.Policies{Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: fixedLabel})}}).Surface()
+	cut := surfaceNode(t, surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: fixedLabel})}}).Surface()
 	if rootCluster(cut, fixedLabel).ID != 0 || len(cut.Effective.Root.Clusters) != len(pin.Effective.Root.Clusters)-1 {
 		t.Errorf("FixedLabel removed: %d root clusters, %d at the pin", len(cut.Effective.Root.Clusters), len(pin.Effective.Root.Clusters))
 	}
@@ -94,7 +95,7 @@ func TestNodeRootAtALevel(t *testing.T) {
 // withheld; a device of the same key that is not withheld clears it.
 func TestAddRecordsAWithheldDevice(t *testing.T) {
 	ctx := context.Background()
-	p := surface.Policies{Level: "1.4.2"}
+	p := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	n := surfaceNode(t, p)
 	d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey("garage"), Name: "garage", Surface: p})
 	var w *surface.WithheldError
@@ -129,7 +130,7 @@ func TestAddRecordsAWithheldDevice(t *testing.T) {
 }
 
 func TestNodeServerInternalAtALevel(t *testing.T) {
-	rep := surfaceNode(t, surface.Policies{Level: "1.4"}).Surface()
+	rep := surfaceNode(t, surface.Policies{Version: surface.Matter16, Level: "1.4"}).Surface()
 	for _, d := range rep.Decisions {
 		if d.Reason.Code != surface.ReasonServerInternal {
 			continue

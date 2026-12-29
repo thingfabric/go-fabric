@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestTagListOverTheWire: a bridged plug built with device.Options.Tags
@@ -31,6 +32,7 @@ func TestTagListOverTheWire(t *testing.T) {
 	label, own := spec.ValueOf("Left"), spec.ValueOf("Own")
 	fixed := []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: device.StringKey("plug"), Name: "Plug",
 		Tags: []device.SemanticTag{
 			{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label},

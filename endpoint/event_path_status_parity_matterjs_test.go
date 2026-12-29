@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // eventListingServer is a gateServer that lists its events.
@@ -38,7 +39,7 @@ func TestEventPathStatusWithoutEvent(t *testing.T) {
 	withEvents := &eventListingServer{gateServer: gateServer{id: 0x0028}, events: []datatype.EventID{0x01}} // an event other than 0, the id a path without one carries
 	without := &eventListingServer{gateServer: gateServer{id: 0x0006}, events: nil}
 	unlisted := &gateServer{id: 0x0008}
-	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{withEvents, without, unlisted}}}))
+	d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{withEvents, without, unlisted}}}))
 	at := func(ep datatype.EndpointNumber, cluster datatype.ClusterID) im.ConcreteEventPath {
 		return im.ConcreteEventPath{Endpoint: ep, Cluster: cluster, HasEndpoint: true, HasCluster: true}
 	}

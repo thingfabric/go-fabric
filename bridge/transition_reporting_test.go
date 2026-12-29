@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
@@ -105,7 +106,8 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		srv := &transitioningServer{}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("lamp"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{srv}},
 		}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
@@ -147,10 +149,12 @@ func TestQuiescedOnRemovalAndStop(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		removed, kept := &transitioningServer{}, &transitioningServer{}
 		keptEP := &endpointpkg.Endpoint{
-			ID: 8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{kept}},
+			Version: versiontest.Profile(),
+			ID:      8, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("kept"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{kept}},
 		}
 		ep := &endpointpkg.Endpoint{
-			ID: 7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{removed}},
+			Version: versiontest.Profile(),
+			ID:      7, DeviceType: 0x0101, SourceKey: endpointpkg.StringKey("gone"), Scope: "s", Source: &serverSource{servers: []contract.ClusterServer{removed}},
 		}
 		b := newReachabilityBridge(t, ep)
 		b.mu.Lock()

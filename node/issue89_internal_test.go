@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -42,15 +43,15 @@ func TestResponderSessionParamsCarryTCP(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p := responderSessionParams(tc.tcp, 0, nil)
+			p := responderSessionParams(versiontest.Profile(), tc.tcp, 0, nil)
 			if p.SupportedTransports != tc.want {
 				t.Fatalf("SupportedTransports %#x, want %#x", p.SupportedTransports, tc.want)
 			}
-			d := bridge.DefaultSessionParameters()
+			d := bridge.DefaultSessionParameters(versiontest.Profile())
 			if p.SessionIdleInterval != d.SessionIdleInterval || p.SessionActiveInterval != d.SessionActiveInterval || p.MaxPathsPerInvoke != d.MaxPathsPerInvoke {
 				t.Errorf("the MRP intervals and MaxPathsPerInvoke moved: %+v", *p)
 			}
-			if got := responderSessionParams(tc.tcp, 1, nil).MaxPathsPerInvoke; got != 1 {
+			if got := responderSessionParams(versiontest.Profile(), tc.tcp, 1, nil).MaxPathsPerInvoke; got != 1 {
 				t.Errorf("MaxPathsPerInvoke %d with the node's 1, want 1", got)
 			}
 			if tc.want != 0 && p.MaxTCPMessageSize != sessionparams.DefaultMaxTCPMessageSize {

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -115,7 +116,7 @@ func (p *otaProviderPeer) answerInvoke(hdr *message.Header, proto message.Protoc
 		return
 	}
 	enc := tlv.NewEncoder()
-	im.InvokeResponse{Responses: []im.InvokeResponseEntry{resp}}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
+	im.InvokeResponse{Responses: []im.InvokeResponseEntry{resp}}.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		v.(spec.Encodable).EncodeTLV(enc, tag) //nolint:forcetypeassert // test responses are generated structs
 	})
 	b, err := enc.Bytes()

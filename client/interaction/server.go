@@ -417,7 +417,7 @@ func (s *Server) read(ctx context.Context, x *exchange.Exchange, req im.ReadRequ
 		}
 		var body []byte
 		if err == nil {
-			body, err = reportchunk.Encode(chunk, write)
+			body, err = reportchunk.Encode(chunk, x.InteractionModelRevision(), write)
 		}
 		if err != nil {
 			s.log.DebugContext(rctx, "matter.controller.interaction.server.report_encode", slog.Any("err", err))
@@ -485,7 +485,7 @@ func (s *Server) write(ctx context.Context, x *exchange.Exchange, req im.WriteRe
 		return contract.StatusSuccess
 	}
 	enc := tlv.NewEncoder()
-	resp.MarshalTLV(enc)
+	resp.MarshalTLV(enc, x.InteractionModelRevision())
 	body, err := enc.Bytes()
 	if err != nil {
 		return contract.StatusFailure
@@ -544,7 +544,7 @@ func (s *Server) invoke(ctx context.Context, x *exchange.Exchange, req im.Invoke
 	for i, chunk := range chunks {
 		last := i == len(chunks)-1
 		enc := tlv.NewEncoder()
-		chunk.MarshalTLV(enc, write)
+		chunk.MarshalTLV(enc, x.InteractionModelRevision(), write)
 		body, err := enc.Bytes()
 		if err != nil {
 			s.log.DebugContext(ictx, "matter.controller.interaction.server.invoke_encode", slog.Any("err", err))
@@ -593,7 +593,7 @@ func (s *Server) timedInteraction(ctx context.Context, x *exchange.Exchange, req
 // for one that answers no traced request.
 func (s *Server) sendStatus(ctx context.Context, x *exchange.Exchange, status contract.Status, tr *served) {
 	enc := tlv.NewEncoder()
-	im.StatusResponse{Status: status}.MarshalTLV(enc)
+	im.StatusResponse{Status: status}.MarshalTLV(enc, x.InteractionModelRevision())
 	body, err := enc.Bytes()
 	if err != nil {
 		return

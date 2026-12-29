@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bdx"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -18,7 +19,7 @@ import (
 // is not reliable on a UDP session.
 func TestBDXExchangeCarriesATransfer(t *testing.T) {
 	t.Parallel()
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0201, false)
 	x, err := m.Initiate(s, bdx.ProtocolID, Options{})
 	if err != nil {

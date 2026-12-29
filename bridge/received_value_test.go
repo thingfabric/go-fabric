@@ -11,6 +11,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -87,7 +88,7 @@ func TestReceivedValueWrittenToAServerIsHeldToTheModel(t *testing.T) {
 func TestProviderAnswerIsReceived(t *testing.T) {
 	t.Parallel()
 	enc := tlv.NewEncoder()
-	im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: im.ConcreteCommandPath{Cluster: provdef.ClusterID, Command: provdef.CmdQueryImageResponse}, HasResponse: true}}}.MarshalTLV(enc,
+	im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: im.ConcreteCommandPath{Cluster: provdef.ClusterID, Command: provdef.CmdQueryImageResponse}, HasResponse: true}}}.MarshalTLV(enc, versiontest.IM(),
 		func(e *tlv.Encoder, tag tlv.Tag, _ any) {
 			e.StartStruct(tag)
 			e.PutUint(tlv.ContextTag(0), 2)

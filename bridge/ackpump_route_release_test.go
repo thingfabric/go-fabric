@@ -15,6 +15,7 @@ import (
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -122,7 +123,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 			t.Fatal("the topology has no bridged endpoint with a reportable path")
 		}
 		enc := tlv.NewEncoder()
-		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
@@ -144,7 +145,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		if !held {
 			t.Fatal("the priming report waits for no acknowledgement; the test needs it tracked")
 		}
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+		status, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -223,7 +224,7 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 			t.Fatal("the topology has no bridged endpoint with a reportable path")
 		}
 		enc := tlv.NewEncoder()
-		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
@@ -236,7 +237,7 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		if report, _, ok := readOneIMDatagram(t, peerConn, peerSess, 5*time.Second); !ok || report.Opcode != im.OpcodeReportData {
 			t.Fatalf("first reply = (%v, opcode %#x), want the priming ReportData", ok, report.Opcode)
 		}
-		status, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusSuccess})
+		status, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: contract.StatusSuccess})
 		if err != nil {
 			t.Fatal(err)
 		}

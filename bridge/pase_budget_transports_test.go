@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -75,7 +76,7 @@ func unsecuredOpcode(t *testing.T, msg []byte) message.ProtocolHeader {
 // states the shared budget).
 func TestPASEFailuresShareOneBudgetAcrossTransports(t *testing.T) {
 	p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:22", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-	h := newConnHarness(t, Config{Listen: "127.0.0.1:0", TCP: TCPConfig{Incoming: true}, GATT: p.Radio()})
+	h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", TCP: TCPConfig{Incoming: true}, GATT: p.Radio()})
 	b := h.bridge
 	if err := b.StartBLE(context.Background(), bleWindow); err != nil {
 		t.Fatalf("StartBLE: %v", err)

@@ -125,8 +125,8 @@ archcheck: ## layers and dependency direction (ADR 0026)
 	$(GO) test -count=1 ./script/archcheck/...
 
 .PHONY: principles-check
-principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected and passed loggers (9), Close takes a context (5), no anonymous capability probe (E21)
-	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/... ./script/loggercheck/... ./script/closecheck/... ./script/assertcheck/...
+principles-check: ## the ADR 0026 guards beside archcheck (principle 11): one status type (8), injected and passed loggers (9), Close takes a context (5), no anonymous capability probe (E21); the Matter version is resolved once (ADR 0039)
+	$(GO) test -count=1 ./script/statuscheck/... ./script/slogcheck/... ./script/loggercheck/... ./script/closecheck/... ./script/assertcheck/... ./script/versioncheck/...
 
 .PHONY: apidiff
 apidiff: ## the incompatible API changes of the public packages against the last tag
@@ -256,7 +256,7 @@ reachability-check: no-untracked-go reachability ## regenerate, then fail if the
 .PHONY: surface
 surface: ## regenerate script/surfacecheck/surface.json and summary.md — what a controller sees of the reference daemon
 	@# Builds examples/reference-bridge and runs it with --dump-surface: default
-	@# flags, zero-value surface policies, the node started on a loopback port to
+	@# flags, surface policies of its Matter version alone, the node started on a loopback port to
 	@# assemble its topology and stopped again (ADR 0030).
 	GO=$(GO) $(GO) run ./script/surfacecheck
 

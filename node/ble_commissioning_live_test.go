@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -92,7 +93,7 @@ func dialBLE(ctx context.Context, t *testing.T, central *bletest.Central) *ble.C
 	if devs[0].VendorID != 0xFFF1 || devs[0].ProductID != 0x8001 || devs[0].ShortDiscriminator() != 15 {
 		t.Fatalf("device %+v", devs[0])
 	}
-	ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{})
+	ch, err := ble.Dial(ctx, central, devs[0].Peripheral, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatalf("Dial: %v", err)
 	}

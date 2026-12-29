@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSpecPartsComposeAChildEndpoint pins the composition of matter.js
@@ -26,7 +27,7 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 	t.Parallel()
 	const dtSmokeCoAlarm, dtPowerSource = 0x0076, 0x0011
 	store := newInternalFakeStore()
-	a, err := New(store, Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(store, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +120,7 @@ func TestSpecPartsComposeAChildEndpoint(t *testing.T) {
 func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 	t.Parallel()
 	const dtOven, dtCabinet = 0x007B, 0x0071
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 		}
 	}
 	// No source at all is still malformed and mounts nothing.
-	if got := ClusterServers(&Endpoint{ID: 9}); got != nil {
+	if got := ClusterServers(&Endpoint{Version: versiontest.Profile(), ID: 9}); got != nil {
 		t.Errorf("sourceless endpoint mounts %v", got)
 	}
 }
@@ -168,7 +169,7 @@ func TestComposedSourceWithoutClustersIsBridged(t *testing.T) {
 func TestBridgedNodePartsListIsFullFamily(t *testing.T) {
 	t.Parallel()
 	const dtRefrigerator, dtCabinet, dtPowerSource = 0x0070, 0x0071, 0x0011
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

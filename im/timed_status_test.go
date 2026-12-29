@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -60,7 +61,7 @@ func TestStatusResponse_MarshalTLV_Success(t *testing.T) {
 	t.Parallel()
 	sr := StatusResponse{Status: contract.StatusSuccess}
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)
@@ -113,7 +114,7 @@ func TestSubscribeResponse_MarshalTLV(t *testing.T) {
 		MaxInterval:    30,
 	}
 	enc := tlv.NewEncoder()
-	sr.MarshalTLV(enc)
+	sr.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("Bytes: %v", err)

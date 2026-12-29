@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestNodeBindingPersisted: the Binding list of a switch is kept across a
@@ -34,7 +35,7 @@ func TestNodeBindingPersisted(t *testing.T) {
 	boot := func() (*node.Node, *mattercore.Binding) {
 		t.Helper()
 		n := newNode(t, minimalConfig(db))
-		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+		sw, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch"), Name: "switch"})
 		if err != nil {
 			t.Fatal(err)
 		}

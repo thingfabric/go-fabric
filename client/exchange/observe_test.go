@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/exchangeseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -39,7 +40,7 @@ func (l *eventLog) all() []exchangeseam.MessageEvent {
 // decoded — and nothing once stopped.
 func TestMessageObserver(t *testing.T) {
 	t.Parallel()
-	m, conn, clock := newTestManager(t, Config{})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0301, false)
 	if m.observing() {
 		t.Fatal("observing without an observer")

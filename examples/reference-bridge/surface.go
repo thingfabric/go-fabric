@@ -22,6 +22,11 @@ import (
 	"thingfabric.dev/go-fabric/surface"
 )
 
+// daemonVersion is the Matter version the daemon and each of its devices
+// serve. A host that leaves the choice to its operator offers
+// surface.Versions.
+const daemonVersion = surface.Matter16
+
 // surfacePolicies are the daemon's surface policies, the node's and every
 // device's (node.Config.Surface, device.Options.Surface): the
 // "Ahead of matter.js" register rows --extensions names and
@@ -53,14 +58,14 @@ func surfacePolicies(f flags) (surface.Policies, error) {
 	if f.timeSyncFull {
 		ids = append(ids, timeSyncRow)
 	}
-	var p surface.Policies
+	p := surface.Policies{Version: daemonVersion}
 	if len(ids) > 0 {
 		p.Extensions = surface.NewExtensions(ids...)
 	}
-	// --spec-level: an operator's setting; "" is the pin's level. An
+	// --spec-level: an operator's setting; "" is the version's newest patch. An
 	// unknown level stops the daemon with the list.
 	p.Level = schema.Level(strings.TrimSpace(f.specLevel))
-	if err := (surface.Policies{Level: p.Level}).Validate(); err != nil {
+	if err := (surface.Policies{Version: p.Version, Level: p.Level}).Validate(); err != nil {
 		return surface.Policies{}, fmt.Errorf("--spec-level: %w", err)
 	}
 	// --profile: an operator's setting. An unknown profile, or two whose

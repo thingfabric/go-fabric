@@ -21,6 +21,7 @@ import (
 	"time"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/bridge"
@@ -113,6 +114,9 @@ type Node struct {
 	root      *RootClusters
 	agg       *Aggregator
 	// aggServers are the Aggregator endpoint's servers ([Node.Surface]);
+	// version is the profile of Config.Surface's Matter version, resolved
+	// once in New and fixed from there.
+	version *schema.VersionProfile
 	// surfaceDigest is Config.Surface's digest, computed once.
 	aggServers    []contract.ClusterServer
 	surfaceDigest [32]byte
@@ -403,6 +407,9 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	n.peerClient.template = cfg.PeerClient
 	n.life, n.cancel = context.WithCancel(context.WithoutCancel(ctx))
 	n.windowLife, n.cancelWindow = context.WithCancel(n.life)
+	if n.version, err = cfg.Surface.Version.Profile(); err != nil {
+		return nil, fmt.Errorf("node: %w", err)
+	}
 	n.surfaceDigest = cfg.Surface.Digest()
 	n.rootDecisions, n.rootCandidates = rootDecisions, rootCandidates
 	ok := false
@@ -439,6 +446,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 		}
 		n.groups.SetClock(n.cfg.Clock)
 	}
+	n.groups.SetInteractionModelRevision(n.version.InteractionModelRevision())
 
 	// --- the topology assembler and the Aggregator (main.go:159-179 at b4ea1f96^) ----
 	// A host with its own assembler supplies the bridge's Snapshotter
@@ -447,6 +455,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	snapshotter := cfg.Snapshotter
 	if snapshotter == nil {
 		n.assembler, err = endpoint.New(n.store.Endpoints, endpoint.Config{
+			Version:     n.version,
 			VendorID:    pd.VendorID,
 			ProductID:   pd.ProductID,
 			Groups:      n.groups,
@@ -475,6 +484,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	// --- the bridge (main.go:181-218 at b4ea1f96^) -----------------------------------
 	n.br, err = bridge.New(snapshotter, n.advertiser, bridge.Config{
+		Version:      n.version,
 		Listen:       cfg.Network.Listen,
 		PreferIPv4:   cfg.Network.PreferIPv4,
 		OpenListener: n.observeListener(cfg.Network.OpenListener),
@@ -539,7 +549,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	// replaced in place).
 	n.groups.OnGroupcastChanged(n.caseIDs.refreshIPK)
 	if err := n.buildRestoredRoot(ctx, rootDeps{
-		cfg: &n.cfg, logger: n.logger, bootReason: n.bootReason, st: n.st, groups: n.groups, connector: peerPath{n},
+		version: n.version, cfg: &n.cfg, logger: n.logger, bootReason: n.bootReason, st: n.st, groups: n.groups, connector: peerPath{n},
 		wifiDriver:              n.wifiDriver(),
 		onWiFiConnected:         n.wifiConnected,
 		onFabricInstalled:       n.observedFabricInstalled,
@@ -563,7 +573,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 	if n.commissionerControl != nil {
 		aggExtra = append(slices.Clone(aggExtra), n.commissionerControl)
 	}
-	aggregatorServers, err := buildAggregatorClusters(ctx, n.st, n.logger, aggExtra, cfg.AggregatorIdentify, n.cfg.Clock)
+	aggregatorServers, err := buildAggregatorClusters(ctx, n.version, n.st, n.logger, aggExtra, cfg.AggregatorIdentify, n.cfg.Clock)
 	if err != nil {
 		return nil, fmt.Errorf("node: %w", err)
 	}
@@ -578,7 +588,7 @@ func newNode(ctx context.Context, cfg Config, captures *diagrecord.Hub, rec *dia
 
 	// --- sessions, PASE, CASE (main.go:307-312 at b4ea1f96^) -------------------------
 	cm := cfg.Commissioning
-	n.sec, err = wireSecurity(n.life, n.br, n.st, n.caseIDs, responderSessionParams(cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents) //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
+	n.sec, err = wireSecurity(n.life, n.br, n.st, n.caseIDs, responderSessionParams(n.version, cfg.Network.TCP, cfg.Limits.MaxPathsPerInvoke, cfg.Sessions), cfg.Limits, n.logger, &n.sessionEvents) //nolint:contextcheck // the handshake hooks run per session, for the node's lifetime, not New's call
 	if err != nil {
 		return nil, err
 	}
@@ -1651,6 +1661,9 @@ func (n *Node) Start(ctx context.Context) error {
 		return n.finishStart(ctx, rec, err)
 	}
 	n.started.Store(true)
+	if n.version.Preview() {
+		n.logger.WarnContext(ctx, "matter version is a preview: neither complete nor stable", slog.String("version", n.version.Line()))
+	}
 	_ = n.finishStart(ctx, rec, nil)
 	if len(incomplete) > 0 {
 		return errors.Join(append([]error{ErrStartIncomplete}, incomplete...)...)

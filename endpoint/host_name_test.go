@@ -7,6 +7,8 @@ import (
 	"context"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHostName: the host's name is served until a label is written, is
@@ -14,7 +16,7 @@ import (
 func TestHostName(t *testing.T) {
 	t.Parallel()
 	var written []string
-	e := &Endpoint{FriendlyName: "spec", persistence: hookPersistence{onLabel: func(_ SourceKey, l string) { written = append(written, l) }}}
+	e := &Endpoint{Version: versiontest.Profile(), FriendlyName: "spec", persistence: hookPersistence{onLabel: func(_ SourceKey, l string) { written = append(written, l) }}}
 	if got := e.NodeLabel(); got != "spec" {
 		t.Fatalf("NodeLabel %q", got)
 	}

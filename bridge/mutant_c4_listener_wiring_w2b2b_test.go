@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -140,7 +141,7 @@ func assembleW2B2b(t *testing.T, sources ...contract.EndpointSource) *endpoint.T
 // test is called on it directly.
 func unstartedBridgeW2B2b(t *testing.T) *Bridge {
 	t.Helper()
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -213,9 +214,9 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 	t.Parallel()
 	b := unstartedBridgeW2B2b(t)
 	onRoot, onBare := &registrationsW2B2b{}, &registrationsW2B2b{}
-	root := &endpoint.Endpoint{ID: 0}
+	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onRoot}})
-	bare := &endpoint.Endpoint{ID: 5}
+	bare := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onBare}})
 
 	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root, bare}})

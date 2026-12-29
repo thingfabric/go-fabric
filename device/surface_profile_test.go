@@ -29,7 +29,7 @@ func TestSurfaceProfile(t *testing.T) {
 		{Element: feature(mandated), Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "src-man", Reason: "mandated"},
 		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(OnOffLightType().ID)}, Effect: surface.EffectWarn, Confidence: surface.Inherited, Source: "src-dt", Reason: "type"},
 	}}
-	policies := surfacetest.WithProfiles(surface.Policies{}, prof)
+	policies := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, prof)
 	opts := testOptions("light")
 	opts.Surface = policies
 	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))

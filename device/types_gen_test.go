@@ -15,7 +15,7 @@ import "testing"
 // it with the same error.
 func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	t.Parallel()
-	if _, err := NewAggregator(t.Context(), Options{}); err == nil {
+	if _, err := NewAggregator(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Aggregator: constructed without a StableKey")
 	}
 	if d, err := NewAggregator(t.Context(), testOptions("Aggregator"), testWith(t, "Aggregator")...); err == nil {
@@ -38,7 +38,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Aggregator") {
 		t.Errorf("Aggregator: %v", err)
 	}
-	if _, err := NewAirPurifier(t.Context(), Options{}); err == nil {
+	if _, err := NewAirPurifier(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("AirPurifier: constructed without a StableKey")
 	}
 	if d, err := NewAirPurifier(t.Context(), testOptions("AirPurifier"), testWith(t, "AirPurifier")...); err == nil {
@@ -67,7 +67,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("AirPurifier") {
 		t.Errorf("AirPurifier: %v", err)
 	}
-	if _, err := NewAirQualitySensor(t.Context(), Options{}); err == nil {
+	if _, err := NewAirQualitySensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("AirQualitySensor: constructed without a StableKey")
 	}
 	if d, err := NewAirQualitySensor(t.Context(), testOptions("AirQualitySensor"), testWith(t, "AirQualitySensor")...); err == nil {
@@ -123,7 +123,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("AirQualitySensor") {
 		t.Errorf("AirQualitySensor: %v", err)
 	}
-	if _, err := NewAudioDoorbell(t.Context(), Options{}); err == nil {
+	if _, err := NewAudioDoorbell(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("AudioDoorbell: constructed without a StableKey")
 	}
 	if d, err := NewAudioDoorbell(t.Context(), testOptions("AudioDoorbell"), testWith(t, "AudioDoorbell")...); err == nil {
@@ -158,7 +158,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("AudioDoorbell") {
 		t.Errorf("AudioDoorbell: %v", err)
 	}
-	if _, err := NewBasicVideoPlayer(t.Context(), Options{}); err == nil {
+	if _, err := NewBasicVideoPlayer(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("BasicVideoPlayer: constructed without a StableKey")
 	}
 	if d, err := NewBasicVideoPlayer(t.Context(), testOptions("BasicVideoPlayer"), testWith(t, "BasicVideoPlayer")...); err == nil {
@@ -208,7 +208,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("BasicVideoPlayer") {
 		t.Errorf("BasicVideoPlayer: %v", err)
 	}
-	if _, err := NewBatteryStorage(t.Context(), Options{}); err == nil {
+	if _, err := NewBatteryStorage(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("BatteryStorage: constructed without a StableKey")
 	}
 	if d, err := NewBatteryStorage(t.Context(), testOptions("BatteryStorage"), testWith(t, "BatteryStorage")...); err == nil {
@@ -225,7 +225,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("BatteryStorage") {
 		t.Errorf("BatteryStorage: %v", err)
 	}
-	if _, err := NewBridgedNode(t.Context(), Options{}); err == nil {
+	if _, err := NewBridgedNode(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("BridgedNode: constructed without a StableKey")
 	}
 	if d, err := NewBridgedNode(t.Context(), testOptions("BridgedNode"), testWith(t, "BridgedNode")...); err == nil {
@@ -254,7 +254,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("BridgedNode") {
 		t.Errorf("BridgedNode: %v", err)
 	}
-	if _, err := NewCamera(t.Context(), Options{}); err == nil {
+	if _, err := NewCamera(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Camera: constructed without a StableKey")
 	}
 	if d, err := NewCamera(t.Context(), testOptions("Camera"), testWith(t, "Camera")...); err == nil {
@@ -292,7 +292,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Camera") {
 		t.Errorf("Camera: %v", err)
 	}
-	if _, err := NewCameraController(t.Context(), Options{}); err == nil {
+	if _, err := NewCameraController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("CameraController: constructed without a StableKey")
 	}
 	if d, err := NewCameraController(t.Context(), testOptions("CameraController"), testWith(t, "CameraController")...); err == nil {
@@ -312,7 +312,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("CameraController") {
 		t.Errorf("CameraController: %v", err)
 	}
-	if _, err := NewCastingVideoClient(t.Context(), Options{}); err == nil {
+	if _, err := NewCastingVideoClient(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("CastingVideoClient: constructed without a StableKey")
 	}
 	if d, err := NewCastingVideoClient(t.Context(), testOptions("CastingVideoClient"), testWith(t, "CastingVideoClient")...); err == nil {
@@ -335,7 +335,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("CastingVideoClient") {
 		t.Errorf("CastingVideoClient: %v", err)
 	}
-	if _, err := NewCastingVideoPlayer(t.Context(), Options{}); err == nil {
+	if _, err := NewCastingVideoPlayer(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("CastingVideoPlayer: constructed without a StableKey")
 	}
 	if d, err := NewCastingVideoPlayer(t.Context(), testOptions("CastingVideoPlayer"), testWith(t, "CastingVideoPlayer")...); err == nil {
@@ -394,7 +394,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("CastingVideoPlayer") {
 		t.Errorf("CastingVideoPlayer: %v", err)
 	}
-	if _, err := NewChime(t.Context(), Options{}); err == nil {
+	if _, err := NewChime(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Chime: constructed without a StableKey")
 	}
 	if d, err := NewChime(t.Context(), testOptions("Chime"), testWith(t, "Chime")...); err == nil {
@@ -414,7 +414,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Chime") {
 		t.Errorf("Chime: %v", err)
 	}
-	if _, err := NewClosure(t.Context(), Options{}); err == nil {
+	if _, err := NewClosure(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Closure: constructed without a StableKey")
 	}
 	if d, err := NewClosure(t.Context(), testOptions("Closure"), testWith(t, "Closure")...); err == nil {
@@ -434,7 +434,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Closure") {
 		t.Errorf("Closure: %v", err)
 	}
-	if _, err := NewClosureController(t.Context(), Options{}); err == nil {
+	if _, err := NewClosureController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ClosureController: constructed without a StableKey")
 	}
 	if d, err := NewClosureController(t.Context(), testOptions("ClosureController"), testWith(t, "ClosureController")...); err == nil {
@@ -454,7 +454,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ClosureController") {
 		t.Errorf("ClosureController: %v", err)
 	}
-	if _, err := NewClosurePanel(t.Context(), Options{}); err == nil {
+	if _, err := NewClosurePanel(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ClosurePanel: constructed without a StableKey")
 	}
 	if d, err := NewClosurePanel(t.Context(), testOptions("ClosurePanel"), testWith(t, "ClosurePanel")...); err == nil {
@@ -474,7 +474,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ClosurePanel") {
 		t.Errorf("ClosurePanel: %v", err)
 	}
-	if _, err := NewColorDimmerSwitch(t.Context(), Options{}); err == nil {
+	if _, err := NewColorDimmerSwitch(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ColorDimmerSwitch: constructed without a StableKey")
 	}
 	if d, err := NewColorDimmerSwitch(t.Context(), testOptions("ColorDimmerSwitch"), testWith(t, "ColorDimmerSwitch")...); err == nil {
@@ -494,7 +494,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ColorDimmerSwitch") {
 		t.Errorf("ColorDimmerSwitch: %v", err)
 	}
-	if _, err := NewColorTemperatureLight(t.Context(), Options{}); err == nil {
+	if _, err := NewColorTemperatureLight(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ColorTemperatureLight: constructed without a StableKey")
 	}
 	if d, err := NewColorTemperatureLight(t.Context(), testOptions("ColorTemperatureLight"), testWith(t, "ColorTemperatureLight")...); err == nil {
@@ -520,7 +520,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ColorTemperatureLight") {
 		t.Errorf("ColorTemperatureLight: %v", err)
 	}
-	if _, err := NewContactSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewContactSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ContactSensor: constructed without a StableKey")
 	}
 	if d, err := NewContactSensor(t.Context(), testOptions("ContactSensor"), testWith(t, "ContactSensor")...); err == nil {
@@ -543,7 +543,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ContactSensor") {
 		t.Errorf("ContactSensor: %v", err)
 	}
-	if _, err := NewContentApp(t.Context(), Options{}); err == nil {
+	if _, err := NewContentApp(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ContentApp: constructed without a StableKey")
 	}
 	if d, err := NewContentApp(t.Context(), testOptions("ContentApp"), testWith(t, "ContentApp")...); err == nil {
@@ -584,7 +584,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ContentApp") {
 		t.Errorf("ContentApp: %v", err)
 	}
-	if _, err := NewControlBridge(t.Context(), Options{}); err == nil {
+	if _, err := NewControlBridge(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ControlBridge: constructed without a StableKey")
 	}
 	if d, err := NewControlBridge(t.Context(), testOptions("ControlBridge"), testWith(t, "ControlBridge")...); err == nil {
@@ -604,7 +604,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ControlBridge") {
 		t.Errorf("ControlBridge: %v", err)
 	}
-	if _, err := NewCookSurface(t.Context(), Options{}); err == nil {
+	if _, err := NewCookSurface(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("CookSurface: constructed without a StableKey")
 	}
 	if d, err := NewCookSurface(t.Context(), testOptions("CookSurface"), testWith(t, "CookSurface")...); err == nil {
@@ -630,7 +630,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("CookSurface") {
 		t.Errorf("CookSurface: %v", err)
 	}
-	if _, err := NewCooktop(t.Context(), Options{}); err == nil {
+	if _, err := NewCooktop(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Cooktop: constructed without a StableKey")
 	}
 	if d, err := NewCooktop(t.Context(), testOptions("Cooktop"), testWith(t, "Cooktop")...); err == nil {
@@ -650,7 +650,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Cooktop") {
 		t.Errorf("Cooktop: %v", err)
 	}
-	if _, err := NewDeviceEnergyManagement(t.Context(), Options{}); err == nil {
+	if _, err := NewDeviceEnergyManagement(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DeviceEnergyManagement: constructed without a StableKey")
 	}
 	if d, err := NewDeviceEnergyManagement(t.Context(), testOptions("DeviceEnergyManagement"), testWith(t, "DeviceEnergyManagement")...); err == nil {
@@ -673,7 +673,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DeviceEnergyManagement") {
 		t.Errorf("DeviceEnergyManagement: %v", err)
 	}
-	if _, err := NewDimmableLight(t.Context(), Options{}); err == nil {
+	if _, err := NewDimmableLight(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DimmableLight: constructed without a StableKey")
 	}
 	if d, err := NewDimmableLight(t.Context(), testOptions("DimmableLight"), testWith(t, "DimmableLight")...); err == nil {
@@ -696,7 +696,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DimmableLight") {
 		t.Errorf("DimmableLight: %v", err)
 	}
-	if _, err := NewDimmablePlugInUnit(t.Context(), Options{}); err == nil {
+	if _, err := NewDimmablePlugInUnit(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DimmablePlugInUnit: constructed without a StableKey")
 	}
 	if d, err := NewDimmablePlugInUnit(t.Context(), testOptions("DimmablePlugInUnit"), testWith(t, "DimmablePlugInUnit")...); err == nil {
@@ -719,7 +719,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DimmablePlugInUnit") {
 		t.Errorf("DimmablePlugInUnit: %v", err)
 	}
-	if _, err := NewDimmerSwitch(t.Context(), Options{}); err == nil {
+	if _, err := NewDimmerSwitch(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DimmerSwitch: constructed without a StableKey")
 	}
 	if d, err := NewDimmerSwitch(t.Context(), testOptions("DimmerSwitch"), testWith(t, "DimmerSwitch")...); err == nil {
@@ -739,7 +739,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DimmerSwitch") {
 		t.Errorf("DimmerSwitch: %v", err)
 	}
-	if _, err := NewDishwasher(t.Context(), Options{}); err == nil {
+	if _, err := NewDishwasher(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Dishwasher: constructed without a StableKey")
 	}
 	if d, err := NewDishwasher(t.Context(), testOptions("Dishwasher"), testWith(t, "Dishwasher")...); err == nil {
@@ -771,7 +771,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Dishwasher") {
 		t.Errorf("Dishwasher: %v", err)
 	}
-	if _, err := NewDoorLock(t.Context(), Options{}); err == nil {
+	if _, err := NewDoorLock(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DoorLock: constructed without a StableKey")
 	}
 	if d, err := NewDoorLock(t.Context(), testOptions("DoorLock"), testWith(t, "DoorLock")...); err == nil {
@@ -791,7 +791,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DoorLock") {
 		t.Errorf("DoorLock: %v", err)
 	}
-	if _, err := NewDoorLockController(t.Context(), Options{}); err == nil {
+	if _, err := NewDoorLockController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("DoorLockController: constructed without a StableKey")
 	}
 	if d, err := NewDoorLockController(t.Context(), testOptions("DoorLockController"), testWith(t, "DoorLockController")...); err == nil {
@@ -811,7 +811,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("DoorLockController") {
 		t.Errorf("DoorLockController: %v", err)
 	}
-	if _, err := NewDoorbell(t.Context(), Options{}); err == nil {
+	if _, err := NewDoorbell(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Doorbell: constructed without a StableKey")
 	}
 	if d, err := NewDoorbell(t.Context(), testOptions("Doorbell"), testWith(t, "Doorbell")...); err == nil {
@@ -834,7 +834,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Doorbell") {
 		t.Errorf("Doorbell: %v", err)
 	}
-	if _, err := NewElectricalEnergyTariff(t.Context(), Options{}); err == nil {
+	if _, err := NewElectricalEnergyTariff(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ElectricalEnergyTariff: constructed without a StableKey")
 	}
 	if d, err := NewElectricalEnergyTariff(t.Context(), testOptions("ElectricalEnergyTariff"), testWith(t, "ElectricalEnergyTariff")...); err == nil {
@@ -860,7 +860,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ElectricalEnergyTariff") {
 		t.Errorf("ElectricalEnergyTariff: %v", err)
 	}
-	if _, err := NewElectricalMeter(t.Context(), Options{}); err == nil {
+	if _, err := NewElectricalMeter(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ElectricalMeter: constructed without a StableKey")
 	}
 	if d, err := NewElectricalMeter(t.Context(), testOptions("ElectricalMeter"), testWith(t, "ElectricalMeter")...); err == nil {
@@ -886,7 +886,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ElectricalMeter") {
 		t.Errorf("ElectricalMeter: %v", err)
 	}
-	if _, err := NewElectricalSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewElectricalSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ElectricalSensor: constructed without a StableKey")
 	}
 	if d, err := NewElectricalSensor(t.Context(), testOptions("ElectricalSensor"), testWith(t, "ElectricalSensor")...); err == nil {
@@ -912,7 +912,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ElectricalSensor") {
 		t.Errorf("ElectricalSensor: %v", err)
 	}
-	if _, err := NewElectricalUtilityMeter(t.Context(), Options{}); err == nil {
+	if _, err := NewElectricalUtilityMeter(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ElectricalUtilityMeter: constructed without a StableKey")
 	}
 	if d, err := NewElectricalUtilityMeter(t.Context(), testOptions("ElectricalUtilityMeter"), testWith(t, "ElectricalUtilityMeter")...); err == nil {
@@ -932,7 +932,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ElectricalUtilityMeter") {
 		t.Errorf("ElectricalUtilityMeter: %v", err)
 	}
-	if _, err := NewEnergyEvse(t.Context(), Options{}); err == nil {
+	if _, err := NewEnergyEvse(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("EnergyEvse: constructed without a StableKey")
 	}
 	if d, err := NewEnergyEvse(t.Context(), testOptions("EnergyEvse"), testWith(t, "EnergyEvse")...); err == nil {
@@ -958,7 +958,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("EnergyEvse") {
 		t.Errorf("EnergyEvse: %v", err)
 	}
-	if _, err := NewExtendedColorLight(t.Context(), Options{}); err == nil {
+	if _, err := NewExtendedColorLight(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ExtendedColorLight: constructed without a StableKey")
 	}
 	if d, err := NewExtendedColorLight(t.Context(), testOptions("ExtendedColorLight"), testWith(t, "ExtendedColorLight")...); err == nil {
@@ -984,7 +984,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ExtendedColorLight") {
 		t.Errorf("ExtendedColorLight: %v", err)
 	}
-	if _, err := NewExtractorHood(t.Context(), Options{}); err == nil {
+	if _, err := NewExtractorHood(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ExtractorHood: constructed without a StableKey")
 	}
 	if d, err := NewExtractorHood(t.Context(), testOptions("ExtractorHood"), testWith(t, "ExtractorHood")...); err == nil {
@@ -1010,7 +1010,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ExtractorHood") {
 		t.Errorf("ExtractorHood: %v", err)
 	}
-	if _, err := NewFan(t.Context(), Options{}); err == nil {
+	if _, err := NewFan(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Fan: constructed without a StableKey")
 	}
 	if d, err := NewFan(t.Context(), testOptions("Fan"), testWith(t, "Fan")...); err == nil {
@@ -1045,7 +1045,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("FloodlightCamera: component Camera: %v", err)
 		}
-		if _, err := NewFloodlightCamera(t.Context(), Options{}, onOffLight, camera); err == nil {
+		if _, err := NewFloodlightCamera(t.Context(), Options{Surface: testSurface}, onOffLight, camera); err == nil {
 			t.Error("FloodlightCamera: constructed without a StableKey")
 		}
 		d, err := NewFloodlightCamera(t.Context(), testOptions("FloodlightCamera"), onOffLight, camera, testWith(t, "FloodlightCamera")...)
@@ -1065,7 +1065,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 			t.Error("FloodlightCamera: Camera accessor")
 		}
 	}
-	if _, err := NewFlowSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewFlowSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("FlowSensor: constructed without a StableKey")
 	}
 	if d, err := NewFlowSensor(t.Context(), testOptions("FlowSensor"), testWith(t, "FlowSensor")...); err == nil {
@@ -1085,7 +1085,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("FlowSensor") {
 		t.Errorf("FlowSensor: %v", err)
 	}
-	if _, err := NewGenericSwitch(t.Context(), Options{}); err == nil {
+	if _, err := NewGenericSwitch(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("GenericSwitch: constructed without a StableKey")
 	}
 	if d, err := NewGenericSwitch(t.Context(), testOptions("GenericSwitch"), testWith(t, "GenericSwitch")...); err == nil {
@@ -1105,7 +1105,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("GenericSwitch") {
 		t.Errorf("GenericSwitch: %v", err)
 	}
-	if _, err := NewHeatPump(t.Context(), Options{}); err == nil {
+	if _, err := NewHeatPump(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("HeatPump: constructed without a StableKey")
 	}
 	if d, err := NewHeatPump(t.Context(), testOptions("HeatPump"), testWith(t, "HeatPump")...); err == nil {
@@ -1122,7 +1122,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("HeatPump") {
 		t.Errorf("HeatPump: %v", err)
 	}
-	if _, err := NewHumiditySensor(t.Context(), Options{}); err == nil {
+	if _, err := NewHumiditySensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("HumiditySensor: constructed without a StableKey")
 	}
 	if d, err := NewHumiditySensor(t.Context(), testOptions("HumiditySensor"), testWith(t, "HumiditySensor")...); err == nil {
@@ -1142,7 +1142,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("HumiditySensor") {
 		t.Errorf("HumiditySensor: %v", err)
 	}
-	if _, err := NewIntercom(t.Context(), Options{}); err == nil {
+	if _, err := NewIntercom(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Intercom: constructed without a StableKey")
 	}
 	if d, err := NewIntercom(t.Context(), testOptions("Intercom"), testWith(t, "Intercom")...); err == nil {
@@ -1171,7 +1171,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Intercom") {
 		t.Errorf("Intercom: %v", err)
 	}
-	if _, err := NewIrrigationSystem(t.Context(), Options{}); err == nil {
+	if _, err := NewIrrigationSystem(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("IrrigationSystem: constructed without a StableKey")
 	}
 	if d, err := NewIrrigationSystem(t.Context(), testOptions("IrrigationSystem"), testWith(t, "IrrigationSystem")...); err == nil {
@@ -1194,7 +1194,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("IrrigationSystem") {
 		t.Errorf("IrrigationSystem: %v", err)
 	}
-	if _, err := NewJointFabricAdministrator(t.Context(), Options{}); err == nil {
+	if _, err := NewJointFabricAdministrator(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("JointFabricAdministrator: constructed without a StableKey")
 	}
 	if d, err := NewJointFabricAdministrator(t.Context(), testOptions("JointFabricAdministrator"), testWith(t, "JointFabricAdministrator")...); err == nil {
@@ -1217,7 +1217,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("JointFabricAdministrator") {
 		t.Errorf("JointFabricAdministrator: %v", err)
 	}
-	if _, err := NewLaundryDryer(t.Context(), Options{}); err == nil {
+	if _, err := NewLaundryDryer(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("LaundryDryer: constructed without a StableKey")
 	}
 	if d, err := NewLaundryDryer(t.Context(), testOptions("LaundryDryer"), testWith(t, "LaundryDryer")...); err == nil {
@@ -1249,7 +1249,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("LaundryDryer") {
 		t.Errorf("LaundryDryer: %v", err)
 	}
-	if _, err := NewLaundryWasher(t.Context(), Options{}); err == nil {
+	if _, err := NewLaundryWasher(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("LaundryWasher: constructed without a StableKey")
 	}
 	if d, err := NewLaundryWasher(t.Context(), testOptions("LaundryWasher"), testWith(t, "LaundryWasher")...); err == nil {
@@ -1281,7 +1281,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("LaundryWasher") {
 		t.Errorf("LaundryWasher: %v", err)
 	}
-	if _, err := NewLightSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewLightSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("LightSensor: constructed without a StableKey")
 	}
 	if d, err := NewLightSensor(t.Context(), testOptions("LightSensor"), testWith(t, "LightSensor")...); err == nil {
@@ -1301,7 +1301,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("LightSensor") {
 		t.Errorf("LightSensor: %v", err)
 	}
-	if _, err := NewMeterReferencePoint(t.Context(), Options{}); err == nil {
+	if _, err := NewMeterReferencePoint(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("MeterReferencePoint: constructed without a StableKey")
 	}
 	if d, err := NewMeterReferencePoint(t.Context(), testOptions("MeterReferencePoint"), testWith(t, "MeterReferencePoint")...); err == nil {
@@ -1318,7 +1318,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("MeterReferencePoint") {
 		t.Errorf("MeterReferencePoint: %v", err)
 	}
-	if _, err := NewMicrowaveOven(t.Context(), Options{}); err == nil {
+	if _, err := NewMicrowaveOven(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("MicrowaveOven: constructed without a StableKey")
 	}
 	if d, err := NewMicrowaveOven(t.Context(), testOptions("MicrowaveOven"), testWith(t, "MicrowaveOven")...); err == nil {
@@ -1347,7 +1347,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("MicrowaveOven") {
 		t.Errorf("MicrowaveOven: %v", err)
 	}
-	if _, err := NewModeSelect(t.Context(), Options{}); err == nil {
+	if _, err := NewModeSelect(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ModeSelect: constructed without a StableKey")
 	}
 	if d, err := NewModeSelect(t.Context(), testOptions("ModeSelect"), testWith(t, "ModeSelect")...); err == nil {
@@ -1367,7 +1367,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ModeSelect") {
 		t.Errorf("ModeSelect: %v", err)
 	}
-	if _, err := NewMountedDimmableLoadControl(t.Context(), Options{}); err == nil {
+	if _, err := NewMountedDimmableLoadControl(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("MountedDimmableLoadControl: constructed without a StableKey")
 	}
 	if d, err := NewMountedDimmableLoadControl(t.Context(), testOptions("MountedDimmableLoadControl"), testWith(t, "MountedDimmableLoadControl")...); err == nil {
@@ -1390,7 +1390,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("MountedDimmableLoadControl") {
 		t.Errorf("MountedDimmableLoadControl: %v", err)
 	}
-	if _, err := NewMountedOnOffControl(t.Context(), Options{}); err == nil {
+	if _, err := NewMountedOnOffControl(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("MountedOnOffControl: constructed without a StableKey")
 	}
 	if d, err := NewMountedOnOffControl(t.Context(), testOptions("MountedOnOffControl"), testWith(t, "MountedOnOffControl")...); err == nil {
@@ -1413,7 +1413,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("MountedOnOffControl") {
 		t.Errorf("MountedOnOffControl: %v", err)
 	}
-	if _, err := NewNetworkInfrastructureManager(t.Context(), Options{}); err == nil {
+	if _, err := NewNetworkInfrastructureManager(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("NetworkInfrastructureManager: constructed without a StableKey")
 	}
 	if d, err := NewNetworkInfrastructureManager(t.Context(), testOptions("NetworkInfrastructureManager"), testWith(t, "NetworkInfrastructureManager")...); err == nil {
@@ -1442,7 +1442,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("NetworkInfrastructureManager") {
 		t.Errorf("NetworkInfrastructureManager: %v", err)
 	}
-	if _, err := NewOccupancySensor(t.Context(), Options{}); err == nil {
+	if _, err := NewOccupancySensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OccupancySensor: constructed without a StableKey")
 	}
 	if d, err := NewOccupancySensor(t.Context(), testOptions("OccupancySensor"), testWith(t, "OccupancySensor")...); err == nil {
@@ -1465,7 +1465,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OccupancySensor") {
 		t.Errorf("OccupancySensor: %v", err)
 	}
-	if _, err := NewOnOffLight(t.Context(), Options{}); err == nil {
+	if _, err := NewOnOffLight(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OnOffLight: constructed without a StableKey")
 	}
 	if d, err := NewOnOffLight(t.Context(), testOptions("OnOffLight"), testWith(t, "OnOffLight")...); err == nil {
@@ -1488,7 +1488,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OnOffLight") {
 		t.Errorf("OnOffLight: %v", err)
 	}
-	if _, err := NewOnOffLightSwitch(t.Context(), Options{}); err == nil {
+	if _, err := NewOnOffLightSwitch(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OnOffLightSwitch: constructed without a StableKey")
 	}
 	if d, err := NewOnOffLightSwitch(t.Context(), testOptions("OnOffLightSwitch"), testWith(t, "OnOffLightSwitch")...); err == nil {
@@ -1508,7 +1508,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OnOffLightSwitch") {
 		t.Errorf("OnOffLightSwitch: %v", err)
 	}
-	if _, err := NewOnOffPlugInUnit(t.Context(), Options{}); err == nil {
+	if _, err := NewOnOffPlugInUnit(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OnOffPlugInUnit: constructed without a StableKey")
 	}
 	if d, err := NewOnOffPlugInUnit(t.Context(), testOptions("OnOffPlugInUnit"), testWith(t, "OnOffPlugInUnit")...); err == nil {
@@ -1531,7 +1531,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OnOffPlugInUnit") {
 		t.Errorf("OnOffPlugInUnit: %v", err)
 	}
-	if _, err := NewOnOffSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewOnOffSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OnOffSensor: constructed without a StableKey")
 	}
 	if d, err := NewOnOffSensor(t.Context(), testOptions("OnOffSensor"), testWith(t, "OnOffSensor")...); err == nil {
@@ -1551,7 +1551,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OnOffSensor") {
 		t.Errorf("OnOffSensor: %v", err)
 	}
-	if _, err := NewOtaProvider(t.Context(), Options{}); err == nil {
+	if _, err := NewOtaProvider(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OtaProvider: constructed without a StableKey")
 	}
 	if d, err := NewOtaProvider(t.Context(), testOptions("OtaProvider"), testWith(t, "OtaProvider")...); err == nil {
@@ -1571,7 +1571,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OtaProvider") {
 		t.Errorf("OtaProvider: %v", err)
 	}
-	if _, err := NewOtaRequestor(t.Context(), Options{}); err == nil {
+	if _, err := NewOtaRequestor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("OtaRequestor: constructed without a StableKey")
 	}
 	if d, err := NewOtaRequestor(t.Context(), testOptions("OtaRequestor"), testWith(t, "OtaRequestor")...); err == nil {
@@ -1591,7 +1591,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("OtaRequestor") {
 		t.Errorf("OtaRequestor: %v", err)
 	}
-	if _, err := NewOven(t.Context(), Options{}); err == nil {
+	if _, err := NewOven(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Oven: constructed without a StableKey")
 	}
 	if d, err := NewOven(t.Context(), testOptions("Oven"), testWith(t, "Oven")...); err == nil {
@@ -1608,7 +1608,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Oven") {
 		t.Errorf("Oven: %v", err)
 	}
-	if _, err := NewPowerSource(t.Context(), Options{}); err == nil {
+	if _, err := NewPowerSource(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("PowerSource: constructed without a StableKey")
 	}
 	if d, err := NewPowerSource(t.Context(), testOptions("PowerSource"), testWith(t, "PowerSource")...); err == nil {
@@ -1628,7 +1628,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("PowerSource") {
 		t.Errorf("PowerSource: %v", err)
 	}
-	if _, err := NewPressureSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewPressureSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("PressureSensor: constructed without a StableKey")
 	}
 	if d, err := NewPressureSensor(t.Context(), testOptions("PressureSensor"), testWith(t, "PressureSensor")...); err == nil {
@@ -1648,7 +1648,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("PressureSensor") {
 		t.Errorf("PressureSensor: %v", err)
 	}
-	if _, err := NewPump(t.Context(), Options{}); err == nil {
+	if _, err := NewPump(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Pump: constructed without a StableKey")
 	}
 	if d, err := NewPump(t.Context(), testOptions("Pump"), testWith(t, "Pump")...); err == nil {
@@ -1683,7 +1683,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Pump") {
 		t.Errorf("Pump: %v", err)
 	}
-	if _, err := NewPumpController(t.Context(), Options{}); err == nil {
+	if _, err := NewPumpController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("PumpController: constructed without a StableKey")
 	}
 	if d, err := NewPumpController(t.Context(), testOptions("PumpController"), testWith(t, "PumpController")...); err == nil {
@@ -1703,7 +1703,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("PumpController") {
 		t.Errorf("PumpController: %v", err)
 	}
-	if _, err := NewRainSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewRainSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("RainSensor: constructed without a StableKey")
 	}
 	if d, err := NewRainSensor(t.Context(), testOptions("RainSensor"), testWith(t, "RainSensor")...); err == nil {
@@ -1726,7 +1726,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("RainSensor") {
 		t.Errorf("RainSensor: %v", err)
 	}
-	if _, err := NewRefrigerator(t.Context(), Options{}); err == nil {
+	if _, err := NewRefrigerator(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Refrigerator: constructed without a StableKey")
 	}
 	if d, err := NewRefrigerator(t.Context(), testOptions("Refrigerator"), testWith(t, "Refrigerator")...); err == nil {
@@ -1752,7 +1752,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Refrigerator") {
 		t.Errorf("Refrigerator: %v", err)
 	}
-	if _, err := NewRoboticVacuumCleaner(t.Context(), Options{}); err == nil {
+	if _, err := NewRoboticVacuumCleaner(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("RoboticVacuumCleaner: constructed without a StableKey")
 	}
 	if d, err := NewRoboticVacuumCleaner(t.Context(), testOptions("RoboticVacuumCleaner"), testWith(t, "RoboticVacuumCleaner")...); err == nil {
@@ -1781,7 +1781,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("RoboticVacuumCleaner") {
 		t.Errorf("RoboticVacuumCleaner: %v", err)
 	}
-	if _, err := NewRoomAirConditioner(t.Context(), Options{}); err == nil {
+	if _, err := NewRoomAirConditioner(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("RoomAirConditioner: constructed without a StableKey")
 	}
 	if d, err := NewRoomAirConditioner(t.Context(), testOptions("RoomAirConditioner"), testWith(t, "RoomAirConditioner")...); err == nil {
@@ -1822,7 +1822,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("RoomAirConditioner") {
 		t.Errorf("RoomAirConditioner: %v", err)
 	}
-	if _, err := newRootNode(t.Context(), Options{}); err == nil {
+	if _, err := newRootNode(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("RootNode: constructed without a StableKey")
 	}
 	if d, err := newRootNode(t.Context(), testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
@@ -1896,7 +1896,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("RootNode") {
 		t.Errorf("RootNode: %v", err)
 	}
-	if _, err := NewSecondaryNetworkInterface(t.Context(), Options{}); err == nil {
+	if _, err := NewSecondaryNetworkInterface(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("SecondaryNetworkInterface: constructed without a StableKey")
 	}
 	if d, err := NewSecondaryNetworkInterface(t.Context(), testOptions("SecondaryNetworkInterface"), testWith(t, "SecondaryNetworkInterface")...); err == nil {
@@ -1925,7 +1925,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("SecondaryNetworkInterface") {
 		t.Errorf("SecondaryNetworkInterface: %v", err)
 	}
-	if _, err := NewSmokeCoAlarm(t.Context(), Options{}); err == nil {
+	if _, err := NewSmokeCoAlarm(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("SmokeCoAlarm: constructed without a StableKey")
 	}
 	if d, err := NewSmokeCoAlarm(t.Context(), testOptions("SmokeCoAlarm"), testWith(t, "SmokeCoAlarm")...); err == nil {
@@ -1954,7 +1954,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("SmokeCoAlarm") {
 		t.Errorf("SmokeCoAlarm: %v", err)
 	}
-	if _, err := NewSnapshotCamera(t.Context(), Options{}); err == nil {
+	if _, err := NewSnapshotCamera(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("SnapshotCamera: constructed without a StableKey")
 	}
 	if d, err := NewSnapshotCamera(t.Context(), testOptions("SnapshotCamera"), testWith(t, "SnapshotCamera")...); err == nil {
@@ -1983,7 +1983,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("SnapshotCamera") {
 		t.Errorf("SnapshotCamera: %v", err)
 	}
-	if _, err := NewSoilSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewSoilSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("SoilSensor: constructed without a StableKey")
 	}
 	if d, err := NewSoilSensor(t.Context(), testOptions("SoilSensor"), testWith(t, "SoilSensor")...); err == nil {
@@ -2006,7 +2006,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("SoilSensor") {
 		t.Errorf("SoilSensor: %v", err)
 	}
-	if _, err := NewSolarPower(t.Context(), Options{}); err == nil {
+	if _, err := NewSolarPower(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("SolarPower: constructed without a StableKey")
 	}
 	if d, err := NewSolarPower(t.Context(), testOptions("SolarPower"), testWith(t, "SolarPower")...); err == nil {
@@ -2023,7 +2023,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("SolarPower") {
 		t.Errorf("SolarPower: %v", err)
 	}
-	if _, err := NewSpeaker(t.Context(), Options{}); err == nil {
+	if _, err := NewSpeaker(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Speaker: constructed without a StableKey")
 	}
 	if d, err := NewSpeaker(t.Context(), testOptions("Speaker"), testWith(t, "Speaker")...); err == nil {
@@ -2046,7 +2046,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Speaker") {
 		t.Errorf("Speaker: %v", err)
 	}
-	if _, err := NewTemperatureControlledCabinet(t.Context(), Options{}); err == nil {
+	if _, err := NewTemperatureControlledCabinet(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("TemperatureControlledCabinet: constructed without a StableKey")
 	}
 	if d, err := NewTemperatureControlledCabinet(t.Context(), testOptions("TemperatureControlledCabinet"), testWith(t, "TemperatureControlledCabinet")...); err == nil {
@@ -2081,7 +2081,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("TemperatureControlledCabinet") {
 		t.Errorf("TemperatureControlledCabinet: %v", err)
 	}
-	if _, err := NewTemperatureSensor(t.Context(), Options{}); err == nil {
+	if _, err := NewTemperatureSensor(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("TemperatureSensor: constructed without a StableKey")
 	}
 	if d, err := NewTemperatureSensor(t.Context(), testOptions("TemperatureSensor"), testWith(t, "TemperatureSensor")...); err == nil {
@@ -2104,7 +2104,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("TemperatureSensor") {
 		t.Errorf("TemperatureSensor: %v", err)
 	}
-	if _, err := NewThermostat(t.Context(), Options{}); err == nil {
+	if _, err := NewThermostat(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("Thermostat: constructed without a StableKey")
 	}
 	if d, err := NewThermostat(t.Context(), testOptions("Thermostat"), testWith(t, "Thermostat")...); err == nil {
@@ -2130,7 +2130,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("Thermostat") {
 		t.Errorf("Thermostat: %v", err)
 	}
-	if _, err := NewThermostatController(t.Context(), Options{}); err == nil {
+	if _, err := NewThermostatController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ThermostatController: constructed without a StableKey")
 	}
 	if d, err := NewThermostatController(t.Context(), testOptions("ThermostatController"), testWith(t, "ThermostatController")...); err == nil {
@@ -2150,7 +2150,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("ThermostatController") {
 		t.Errorf("ThermostatController: %v", err)
 	}
-	if _, err := NewThreadBorderRouter(t.Context(), Options{}); err == nil {
+	if _, err := NewThreadBorderRouter(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("ThreadBorderRouter: constructed without a StableKey")
 	}
 	if d, err := NewThreadBorderRouter(t.Context(), testOptions("ThreadBorderRouter"), testWith(t, "ThreadBorderRouter")...); err == nil {
@@ -2188,7 +2188,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("VideoDoorbell: component Doorbell: %v", err)
 		}
-		if _, err := NewVideoDoorbell(t.Context(), Options{}, camera, doorbell); err == nil {
+		if _, err := NewVideoDoorbell(t.Context(), Options{Surface: testSurface}, camera, doorbell); err == nil {
 			t.Error("VideoDoorbell: constructed without a StableKey")
 		}
 		d, err := NewVideoDoorbell(t.Context(), testOptions("VideoDoorbell"), camera, doorbell, testWith(t, "VideoDoorbell")...)
@@ -2208,7 +2208,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 			t.Error("VideoDoorbell: Doorbell accessor")
 		}
 	}
-	if _, err := NewVideoRemoteControl(t.Context(), Options{}); err == nil {
+	if _, err := NewVideoRemoteControl(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("VideoRemoteControl: constructed without a StableKey")
 	}
 	if d, err := NewVideoRemoteControl(t.Context(), testOptions("VideoRemoteControl"), testWith(t, "VideoRemoteControl")...); err == nil {
@@ -2228,7 +2228,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("VideoRemoteControl") {
 		t.Errorf("VideoRemoteControl: %v", err)
 	}
-	if _, err := NewWaterFreezeDetector(t.Context(), Options{}); err == nil {
+	if _, err := NewWaterFreezeDetector(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WaterFreezeDetector: constructed without a StableKey")
 	}
 	if d, err := NewWaterFreezeDetector(t.Context(), testOptions("WaterFreezeDetector"), testWith(t, "WaterFreezeDetector")...); err == nil {
@@ -2251,7 +2251,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("WaterFreezeDetector") {
 		t.Errorf("WaterFreezeDetector: %v", err)
 	}
-	if _, err := NewWaterHeater(t.Context(), Options{}); err == nil {
+	if _, err := NewWaterHeater(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WaterHeater: constructed without a StableKey")
 	}
 	if d, err := NewWaterHeater(t.Context(), testOptions("WaterHeater"), testWith(t, "WaterHeater")...); err == nil {
@@ -2277,7 +2277,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("WaterHeater") {
 		t.Errorf("WaterHeater: %v", err)
 	}
-	if _, err := NewWaterLeakDetector(t.Context(), Options{}); err == nil {
+	if _, err := NewWaterLeakDetector(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WaterLeakDetector: constructed without a StableKey")
 	}
 	if d, err := NewWaterLeakDetector(t.Context(), testOptions("WaterLeakDetector"), testWith(t, "WaterLeakDetector")...); err == nil {
@@ -2300,7 +2300,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("WaterLeakDetector") {
 		t.Errorf("WaterLeakDetector: %v", err)
 	}
-	if _, err := NewWaterValve(t.Context(), Options{}); err == nil {
+	if _, err := NewWaterValve(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WaterValve: constructed without a StableKey")
 	}
 	if d, err := NewWaterValve(t.Context(), testOptions("WaterValve"), testWith(t, "WaterValve")...); err == nil {
@@ -2323,7 +2323,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("WaterValve") {
 		t.Errorf("WaterValve: %v", err)
 	}
-	if _, err := NewWindowCovering(t.Context(), Options{}); err == nil {
+	if _, err := NewWindowCovering(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WindowCovering: constructed without a StableKey")
 	}
 	if d, err := NewWindowCovering(t.Context(), testOptions("WindowCovering"), testWith(t, "WindowCovering")...); err == nil {
@@ -2343,7 +2343,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 	} else if !refusesFixture("WindowCovering") {
 		t.Errorf("WindowCovering: %v", err)
 	}
-	if _, err := NewWindowCoveringController(t.Context(), Options{}); err == nil {
+	if _, err := NewWindowCoveringController(t.Context(), Options{Surface: testSurface}); err == nil {
 		t.Error("WindowCoveringController: constructed without a StableKey")
 	}
 	if d, err := NewWindowCoveringController(t.Context(), testOptions("WindowCoveringController"), testWith(t, "WindowCoveringController")...); err == nil {

@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -186,7 +187,7 @@ func TestChunkedACLRewriteKeepsTheFabricsSubscriptions(t *testing.T) {
 	chunk := func(more bool, w im.AttributeWrite) contract.Status {
 		t.Helper()
 		enc := tlv.NewEncoder()
-		im.WriteRequest{MoreChunkedMessages: more, Writes: []im.AttributeWrite{w}}.MarshalTLV(enc,
+		im.WriteRequest{MoreChunkedMessages: more, Writes: []im.AttributeWrite{w}}.MarshalTLV(enc, versiontest.IM(),
 			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 				v.Value.(encodeFunc).EncodeTLV(e, tag)
 				return nil

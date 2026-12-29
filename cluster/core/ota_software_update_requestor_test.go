@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -467,7 +468,7 @@ func TestOTARequestor_Initialize(t *testing.T) {
 	if v, _ := h.r.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), otadef.AttrUpdateStateProgress); v != nil {
 		t.Fatalf("progress %v", v)
 	}
-	if dt := OTARequestorDeviceType(); dt.DeviceType != 0x0012 || dt.Revision != 1 {
+	if dt := OTARequestorDeviceType(versiontest.Profile()); dt.DeviceType != 0x0012 || dt.Revision != 1 {
 		t.Fatalf("device type %+v", dt)
 	}
 	if !slices.Contains(h.r.MatterDescribe().AcceptedCommands, otadef.CmdAnnounceOtaProvider) || len(h.r.MatterDescribe().Events) != 3 {

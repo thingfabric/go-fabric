@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -30,7 +31,7 @@ func (s wireSource) MatterClusterServers() []contract.ClusterServer {
 // (im.MaskFabricScoped), as an attribute report's encoder applies it.
 func readWire(ctx context.Context, t *testing.T, srv contract.ClusterServer, attr datatype.AttributeID) []byte {
 	t.Helper()
-	ep := &endpoint.Endpoint{ID: 1, DeviceType: 0x0100, SourceKey: endpoint.StringKey("wire"), Scope: "s", Source: wireSource{srv}}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 1, DeviceType: 0x0100, SourceKey: endpoint.StringKey("wire"), Scope: "s", Source: wireSource{srv}}
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{ep}})
 	results := d.Read(ctx, contract.SubjectOf(ctx), im.ConcreteAttributePath{Endpoint: 1, Cluster: srv.MatterDescribe().ID, Attribute: attr, HasEndpoint: true, HasCluster: true, HasAttribute: true})
 	if len(results) != 1 || results[0].Status != contract.StatusSuccess {

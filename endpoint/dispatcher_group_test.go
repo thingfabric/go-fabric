@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func groupEntry(f uint8, priv datatype.Privilege, subjects []uint64, targets []contract.ACLTarget) contract.ACLEntry {
@@ -99,7 +100,8 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 	mk := func(id uint16, accepted []datatype.CommandID) *Endpoint {
 		srv := commandServer{fakeServer: fakeServer{id: 0x0006}, accepted: accepted, invoked: &invoked, ep: datatype.EndpointNumber(id)}
 		return &Endpoint{
-			ID: datatype.EndpointNumber(id), DeviceType: 0x0100, FriendlyName: "L", SourceKey: StringKey("k"),
+			Version: versiontest.Profile(),
+			ID:      datatype.EndpointNumber(id), DeviceType: 0x0100, FriendlyName: "L", SourceKey: StringKey("k"),
 			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{srv}},
 		}
 	}

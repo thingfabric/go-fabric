@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -127,7 +128,7 @@ func TestServedInvokeIsLogged(t *testing.T) {
 				Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: groups.ClusterID, Command: groups.CmdAddGroup},
 				Fields: groups.AddGroupRequest{GroupId: 1, GroupName: secretField},
 			}}}
-			return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, req, wire.CommandFieldsWriter) })
+			return encode(t, func(e *tlv.Encoder) { im.MarshalInvokeRequestTLV(e, versiontest.IM(), req, wire.CommandFieldsWriter) })
 		}
 		request := func(exchange int) string {
 			return fmt.Sprintf("fabric_index=1 node_id=%d session_id=%d exchange_id=%d message_id=%d ", 0x2222, 0x0101, exchange, s.sent)

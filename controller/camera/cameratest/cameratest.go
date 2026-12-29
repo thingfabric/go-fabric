@@ -36,6 +36,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // AllocatedVideoStream is the id of the live-view video stream the camera
@@ -51,6 +52,9 @@ type Options struct {
 	Name string
 	// Port is the camera's scripted port; [NewPort] when nil.
 	Port *Port
+	// Surface are the policies the camera is composed under, those of the
+	// node that takes it; without a Version they are at [surface.Matter16].
+	Surface surface.Policies
 }
 
 // Camera is the test camera: the device, its port and the provider its
@@ -68,6 +72,9 @@ func New(opts Options) (*Camera, error) {
 	}
 	if opts.Name == "" {
 		opts.Name = "Camera"
+	}
+	if opts.Surface.Version == "" {
+		opts.Surface.Version = surface.Matter16
 	}
 	if opts.Port == nil {
 		opts.Port = NewPort()
@@ -87,7 +94,7 @@ func New(opts Options) (*Camera, error) {
 	encoders := uint8(4)
 	pixelRate := uint32(1920 * 1080 * 30 * 4)
 	bandwidth := uint32(20_000_000)
-	dev, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey(opts.Key), Name: opts.Name, Logger: slog.New(slog.DiscardHandler)},
+	dev, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey(opts.Key), Name: opts.Name, Surface: opts.Surface, Logger: slog.New(slog.DiscardHandler)},
 		csdef.Declare{
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{

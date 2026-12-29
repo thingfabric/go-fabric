@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -143,7 +144,7 @@ func TestReadRequestRoundTrip(t *testing.T) {
 		FabricFiltered: true,
 	}
 	enc := tlv.NewEncoder()
-	in.MarshalTLV(enc)
+	in.MarshalTLV(enc, versiontest.IM())
 	wire, _ := enc.Bytes()
 	dec := tlv.NewDecoder(wire)
 	out, err := UnmarshalReadRequestTLV(dec)
@@ -322,7 +323,7 @@ func TestSubscribeRequestRoundTrip(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	in.MarshalTLV(enc)
+	in.MarshalTLV(enc, versiontest.IM())
 	wire, _ := enc.Bytes()
 	dec := tlv.NewDecoder(wire)
 	out, err := UnmarshalSubscribeRequestTLV(dec)

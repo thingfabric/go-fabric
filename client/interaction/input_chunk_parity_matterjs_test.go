@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -308,7 +309,7 @@ func TestInputChunkRelaxedIntegerTypeChecks(t *testing.T) {
 		// unsigned dataModelRevision (InputChunkTest.ts:887-907).
 		rd := im.ReportData{Reports: []im.AttributeReport{{Path: full(0, icBasic, icDataModelRev), DataVersion: 1, HasDataVersion: true}}}
 		e := tlv.NewEncoder()
-		rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutInt32(tag, 17); return nil })
+		rd.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error { e.PutInt32(tag, 17); return nil })
 		payload, err := e.Bytes()
 		if err != nil {
 			t.Fatal(err)

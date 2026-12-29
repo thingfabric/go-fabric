@@ -273,7 +273,7 @@ func (b *Bridge) keeps(r *foreignRoute) bool {
 func (b *Bridge) ServeRequest(ctx context.Context, sessionID datatype.SessionID, x ForeignExchange, opcode uint8, payload []byte) error {
 	r := b.routes.foreignSession(sessionID)
 	if r == nil {
-		body, err := EncodeStatusResponse(im.StatusResponse{Status: contract.StatusUnsupportedAccess})
+		body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: contract.StatusUnsupportedAccess})
 		if err == nil {
 			err = x.Send(ctx, im.OpcodeStatusResponse, body, ForeignSendOptions{Last: true})
 		}

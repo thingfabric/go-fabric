@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Example commissions an on/off plug in process with the module's own
@@ -29,6 +30,7 @@ func Example() {
 
 	site := fabrictest.NewSite(p, fabrictest.Options{})
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: device.StringKey("plug:1"), Name: "plug",
 	})
 	if err != nil {

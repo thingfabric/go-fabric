@@ -34,14 +34,6 @@ const (
 	// is missing is assumed; connectedhomeip reads it for printing only
 	// (src/app/MessageDef/MessageParser.cpp:39-56 at 043d5633).
 	tagInteractionModelRevision uint8 = 0xFF
-
-	// MatterInteractionModelRevision is the IM revision the bridge
-	// advertises (Matter §10.2.2.2). Mirrors matter.js
-	// packages/model/src/common/Specification.ts:127 at 2fc8945be
-	// (INTERACTION_MODEL_REVISION; capped below 13 because revision 13's only delta,
-	// WildcardFilterConfigurationVersion, is provisional). The wire
-	// fixtures in im/testdata read the same constant from matter.js.
-	MatterInteractionModelRevision uint8 = 12
 )
 
 // Errors.
@@ -109,8 +101,8 @@ type SubscribeRequest struct {
 // MaxIntervalCeiling (2) in seconds, the optional lists —
 // AttributeRequests (3), EventRequests (4), EventFilters (5) — only with
 // members, IsFabricFiltered (7), DataVersionFilters (8) only with members,
-// InteractionModelRevision (0xFF), in field order.
-func (r SubscribeRequest) MarshalTLV(enc *tlv.Encoder) {
+// rev as the InteractionModelRevision (0xFF), in field order.
+func (r SubscribeRequest) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutBool(tlv.ContextTag(tagSubReqKeepSubscriptions), r.KeepSubscriptions)
 	enc.PutUint(tlv.ContextTag(tagSubReqMinIntervalFloor), uint64(r.MinIntervalFloor))
@@ -120,7 +112,7 @@ func (r SubscribeRequest) MarshalTLV(enc *tlv.Encoder) {
 	marshalEventFilters(enc, tagSubReqEventFilters, r.EventFilters)
 	enc.PutBool(tlv.ContextTag(tagSubReqFabricFiltered), r.FabricFiltered)
 	marshalDataVersionFilters(enc, tagSubReqDataVersionFilters, r.DataVersionFilters)
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -253,7 +245,7 @@ type SubscribeResponse struct {
 	MaxInterval    uint16
 }
 
-// MarshalTLV encodes sr.
+// MarshalTLV encodes sr with rev as its InteractionModelRevision.
 //
 // SubscriptionId keeps the fixed 4-byte form Apple's MTRDevice needs
 // (by_design L5-Apple-Width). MaxInterval is encoded at the smallest
@@ -263,7 +255,7 @@ type SubscribeResponse struct {
 // src/lib/core/TLVReader.cpp:219-229 at 043d5633), so an earlier note
 // here that a narrowed MaxInterval collapses chip-tool's liveness timer
 // does not match chip's reader.
-func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder) {
+func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint32(tlv.ContextTag(tagSubRespSubscriptionID), sr.SubscriptionID)
 	// MaxInterval at the smallest fitting width: matter.js
@@ -271,6 +263,6 @@ func (sr SubscribeResponse) MarshalTLV(enc *tlv.Encoder) {
 	// 2fc8945be (TlvUInt16, length from the value). Only SubscriptionId
 	// keeps the fixed 4-byte form (by_design L5-Apple-Width).
 	enc.PutUint(tlv.ContextTag(tagSubRespMaxInterval), uint64(sr.MaxInterval))
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }

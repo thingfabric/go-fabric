@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Issue #589: a reassembly that serves a new instance behind a key the
@@ -37,7 +38,7 @@ import (
 // announcePlug builds the plug of the issue's reproduction under key.
 func announcePlug(t *testing.T, key, sw string, on bool) *device.OnOffPlugInUnit {
 	t.Helper()
-	d, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey(key), Name: "Plug"},
+	d, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: "Plug"},
 		bdbidef.Declare{Initial: bdbidef.Patch{SoftwareVersionString: &sw}})
 	if err != nil {
 		t.Fatal(err)
@@ -293,7 +294,7 @@ func TestUnrelatedReassemblyKeepsDataVersions(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := parityCtx(t)
 			r := newAnnounceRig(ctx, t, tc.mk(t))
-			lamp, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("lamp"), Name: "lamp"})
+			lamp, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("lamp"), Name: "lamp"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -399,7 +400,7 @@ func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	}
 	host := &blockingOnOff{Server: srv, entered: make(chan struct{}), release: make(chan struct{})}
 	sw := "1.0"
-	old, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "Plug"},
+	old, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plug"), Name: "Plug"},
 		bdbidef.Declare{Initial: bdbidef.Patch{SoftwareVersionString: &sw}}, onoffdef.Declare{HostServer: host})
 	if err != nil {
 		t.Fatal(err)

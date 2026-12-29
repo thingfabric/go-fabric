@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Sinks. Package-level so the report cannot be optimised away.
@@ -52,7 +53,8 @@ func newBenchBridge(tb testing.TB, snap Snapshotter) *Bridge {
 		snap,
 		nil,
 		Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		},
 		slog.New(slog.DiscardHandler),
 	)
@@ -128,7 +130,7 @@ func BenchmarkEncodeReportData(b *testing.B) {
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
-		buf, err := EncodeReportData(report)
+		buf, err := EncodeReportData(versiontest.IM(), report)
 		if err != nil {
 			b.Fatalf("EncodeReportData: %v", err)
 		}
@@ -167,7 +169,7 @@ func BenchmarkChunkInitialReportWildcard(b *testing.B) {
 			if !ok {
 				break
 			}
-			buf, err := EncodeReportData(chunk)
+			buf, err := EncodeReportData(versiontest.IM(), chunk)
 			if err != nil {
 				b.Fatalf("EncodeReportData: %v", err)
 			}

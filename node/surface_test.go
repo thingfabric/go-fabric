@@ -30,7 +30,7 @@ func surfaceNode(t *testing.T, p surface.Policies) *node.Node {
 
 func light(t *testing.T, key string, p *surface.Policies) *device.OnOffLight {
 	t.Helper()
-	d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{})})
+	d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: *cmp.Or(p, &surface.Policies{Version: surface.Matter16})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -39,9 +39,9 @@ func light(t *testing.T, key string, p *surface.Policies) *device.OnOffLight {
 
 func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 	ctx := context.Background()
-	keepAll := surface.Policies{Custom: []surface.Policy{surfacetest.KeepAll()}}
+	keepAll := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.KeepAll()}}
 
-	n := surfaceNode(t, surface.Policies{})
+	n := surfaceNode(t, surface.Policies{Version: surface.Matter16})
 	agg := n.Aggregator()
 	err := agg.Add(ctx, light(t, "foreign", &keepAll))
 	if !errors.Is(err, node.ErrPolicyMismatch) || !strings.Contains(err.Error(), `"foreign"`) {
@@ -51,7 +51,7 @@ func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 	if err := agg.Add(ctx, light(t, "nil", nil)); err != nil {
 		t.Fatal(err)
 	}
-	if err := agg.Add(ctx, light(t, "zero", &surface.Policies{})); err != nil {
+	if err := agg.Add(ctx, light(t, "zero", &surface.Policies{Version: surface.Matter16})); err != nil {
 		t.Fatal(err)
 	}
 	// Replace checks as Add does.
@@ -59,7 +59,7 @@ func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 		t.Fatalf("Replace with a device under other policies: %v", err)
 	}
 	// A part is checked like its owner.
-	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -72,7 +72,7 @@ func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 
 	// A node with policies takes devices built under the same ones only.
 	m := surfaceNode(t, keepAll)
-	if err := m.Aggregator().Add(ctx, light(t, "same", &surface.Policies{Custom: []surface.Policy{surfacetest.KeepAll()}})); err != nil {
+	if err := m.Aggregator().Add(ctx, light(t, "same", &surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.KeepAll()}})); err != nil {
 		t.Fatal(err)
 	}
 	if err := m.Aggregator().Add(ctx, light(t, "none", nil)); !errors.Is(err, node.ErrPolicyMismatch) {
@@ -85,9 +85,9 @@ func TestAddRefusesOtherSurfacePolicies(t *testing.T) {
 
 func TestNodeSurface(t *testing.T) {
 	ctx := context.Background()
-	n := surfaceNode(t, surface.Policies{})
+	n := surfaceNode(t, surface.Policies{Version: surface.Matter16})
 	agg := n.Aggregator()
-	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -100,7 +100,7 @@ func TestNodeSurface(t *testing.T) {
 		}
 	}
 	rep := n.Surface()
-	if rep.Policies != (surface.Policies{}).Digest() {
+	if rep.Policies != (surface.Policies{Version: surface.Matter16}).Digest() {
 		t.Fatal("policies digest")
 	}
 	root := rep.Effective.Root
@@ -174,7 +174,7 @@ func TestNodeSurface(t *testing.T) {
 	}
 
 	// The zero value's digest is the same on every node.
-	if other := surfaceNode(t, surface.Policies{}); other.Surface().Policies != rep.Policies {
+	if other := surfaceNode(t, surface.Policies{Version: surface.Matter16}); other.Surface().Policies != rep.Policies {
 		t.Fatal("the zero value's digest differs between two nodes")
 	}
 }

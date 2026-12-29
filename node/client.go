@@ -117,8 +117,8 @@ func (n *Node) newClientStack(cfg ClientConfig) (*clientStack, error) {
 		return nil, err
 	}
 	cs.exchanges, err = exchange.NewManager(l, exchange.Config{
-		Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
-		LocalParameters: responderSessionParams(n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
+		Version: n.version, Clock: n.cfg.Clock, Logger: n.logger, Retransmitted: n.retransmitted,
+		LocalParameters: responderSessionParams(n.version, n.cfg.Network.TCP, n.cfg.Limits.MaxPathsPerInvoke, n.cfg.Sessions),
 		// A session given up because an exchange this stack opened went
 		// unanswered may leave a camera's requestor lost
 		// ([Node.clientPeerLost], #590 item 2).

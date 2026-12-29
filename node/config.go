@@ -227,10 +227,14 @@ type Config struct {
 	// the pending credential state on its own.
 	withoutFailSafeHooks failSafeHooks
 	// Surface are the surface policies the node's devices are composed
-	// under (package surface, ADR 0030). A device carries the digest of the
-	// policies it was built with (device.Options.Surface), and
+	// under (package surface, ADR 0030), and with them the Matter version
+	// the node is built at: Surface.Version is required, one of
+	// [surface.Versions] ([surface.ErrNoVersion], [surface.ErrUnsupportedVersion]). The rest
+	// is optional. A device carries the digest of the policies it was built
+	// with (device.Options.Surface), its version included, and
 	// [Aggregator.Add] refuses one whose digest is not this one's
-	// ([ErrPolicyMismatch]). The zero value is no policy.
+	// ([ErrPolicyMismatch]). A node started at another version than the
+	// store's last one keeps its state and raises its ConfigurationVersion.
 	Surface SurfacePolicies
 	// TimeSynchronization is the root TimeSynchronization cluster
 	// (0x0038), mounted by default ([TimeSynchronization]);
@@ -1188,7 +1192,8 @@ type AggregatorIdentify struct {
 	Handler contract.IdentifyHandler
 }
 
-// Validate holds the checks the daemon applies to its flags
+// Validate holds the surface policies' own check, the Matter version first
+// ([surface.Policies.Validate]), and the checks the daemon applies to its flags
 // (main.go:108-124 at b4ea1f96^): the discriminator's 12 bits, the passcode's range
 // and the trivially-guessable list, the PBKDF iteration range and salt
 // length the SPAKE2+ verifier needs, and the identity the bridge and the
@@ -1202,6 +1207,9 @@ type AggregatorIdentify struct {
 // ProductName ([BasicInformation.defaultNodeLabel]).
 func (c *Config) Validate() error {
 	var errs []error
+	if err := c.Surface.Validate(); err != nil {
+		errs = append(errs, err)
+	}
 	if t := c.AggregatorIdentify.Type; t > identifydef.IdentifyTypeActuator {
 		errs = append(errs, fmt.Errorf("node: AggregatorIdentify.Type %d is not an IdentifyTypeEnum value", t))
 	}

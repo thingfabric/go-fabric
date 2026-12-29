@@ -6,6 +6,8 @@ package bridge
 import (
 	"net"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // addrlessConn is a reliable transport.Conn that names no peer address.
@@ -24,7 +26,7 @@ func TestRouteWithoutPeerAddress(t *testing.T) {
 	t.Parallel()
 	c := &addrlessConn{}
 	r := &connRoute{conn: c}
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if limit, ok := b.connMessageLimit(r, 1); !ok || limit != 1500 {
 		t.Errorf("connMessageLimit = %d, %v; want the channel's 1500, true", limit, ok)
 	}

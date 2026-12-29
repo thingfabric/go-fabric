@@ -1135,6 +1135,7 @@ func newFleet() *fleet {
 	vacuum := newDemoVacuum("Robot Vacuum")
 	light := newDemoLight("Desk Lamp")
 	return &fleet{
+		surface:    surface.Policies{Version: daemonVersion},
 		wifi:       newDemoWiFi(),
 		light:      light,
 		valve:      newDemoValve("Garden Tap", 600),
@@ -1189,13 +1190,14 @@ func bridged(key, name string) device.Options {
 	return device.Options{
 		StableKey: device.StringKey("demo:" + key + ":1"),
 		Name:      name,
+		Surface:   surface.Policies{Version: daemonVersion},
 	}
 }
 
 // part are the Options of a part: its own StableKey and the conditions it
 // states.
 func part(key string, conditions ...string) device.Options {
-	return device.Options{StableKey: device.StringKey(key), Conditions: conditions}
+	return device.Options{StableKey: device.StringKey(key), Conditions: conditions, Surface: surface.Policies{Version: daemonVersion}}
 }
 
 // bridged and part are the daemon's [bridged] and [part] Options under its

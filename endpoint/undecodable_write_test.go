@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestUndecodableValueReachesNoServer: an im.UndecodableValue reaches no
@@ -22,7 +23,7 @@ func TestUndecodableValueReachesNoServer(t *testing.T) {
 	bad := im.AttributeValue{Value: im.UndecodableValue{Err: errors.New("a structure to a scalar")}}
 	newDispatcher := func() (*TopologyDispatcher, *appendScopeServer) {
 		srv := &appendScopeServer{}
-		d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
+		d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 		d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(2, datatype.PrivilegeAdminister, nil), groupEntry(2, datatype.PrivilegeOperate, nil, nil)}})
 		return d, srv
 	}

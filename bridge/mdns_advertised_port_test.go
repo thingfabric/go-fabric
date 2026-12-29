@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/bridge"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -55,7 +56,8 @@ func advertisedPort(t *testing.T, noop *mdns.Noop, serviceType string) uint16 {
 func startEphemeralBridge(t *testing.T, noop *mdns.Noop) *bridge.Bridge {
 	t.Helper()
 	b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-		Listen: "127.0.0.1:0",
+		Version: versiontest.Profile(),
+		Listen:  "127.0.0.1:0",
 	}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)

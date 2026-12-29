@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -24,7 +25,7 @@ import (
 // production. The set has to be published rather than assigned, so tests
 // cannot build it in a composite literal.
 func rootEndpointWith(servers ...contract.ClusterServer) *Endpoint {
-	ep := &Endpoint{ID: 0}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 0}
 	ep.PublishClusterServers(servers)
 	return ep
 }
@@ -144,8 +145,8 @@ func makeTopology(endpoints ...*Endpoint) *Topology {
 	eps := make([]*Endpoint, 0, 2+len(endpoints))
 	eps = append(
 		eps,
-		&Endpoint{ID: 0}, // root
-		&Endpoint{ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator — nothing published → UnsupportedCluster on wildcard
+		&Endpoint{Version: versiontest.Profile(), ID: 0},                                       // root
+		&Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator — nothing published → UnsupportedCluster on wildcard
 	)
 	eps = append(eps, endpoints...)
 	return &Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000}
@@ -155,8 +156,9 @@ func makeTopology(endpoints ...*Endpoint) *Topology {
 // the supplied *fakeServerFull instances.
 func makeEndpointFull(id uint16, servers ...*fakeServerFull) *Endpoint {
 	return &Endpoint{
-		ID:     datatype.EndpointNumber(id),
-		Source: fullSource{servers: servers},
+		Version: versiontest.Profile(),
+		ID:      datatype.EndpointNumber(id),
+		Source:  fullSource{servers: servers},
 	}
 }
 
@@ -363,8 +365,9 @@ func TestRead_WildcardClusterFansOut(t *testing.T) {
 func TestRead_WildcardAttributeReturnsGlobals(t *testing.T) {
 	t.Parallel()
 	ep := &Endpoint{
-		ID:     2,
-		Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}},
+		Version: versiontest.Profile(),
+		ID:      2,
+		Source:  singleServerSource{srv: &globalAttrServer{id: 0x0006}},
 	}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
@@ -434,7 +437,7 @@ func TestRead_WildcardAttribute_GlobalsOnlyInModelOrder(t *testing.T) {
 		uint32(spec.AttrGeneratedCommandList),
 	}
 	for _, clusterID := range []uint32{0x0032, 0x0006} {
-		ep := &Endpoint{ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
+		ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: singleServerSource{srv: &globalAttrServer{id: clusterID}}}
 		d := NewTopologyDispatcher(makeTopology(ep))
 		results := d.Read(context.Background(), contract.InternalSubject(), im.ConcreteAttributePath{Endpoint: 2, Cluster: datatype.ClusterID(clusterID), HasEndpoint: true, HasCluster: true})
 		got := make([]uint32, len(results))
@@ -502,7 +505,7 @@ func TestRead_WildcardAttribute_ListerWithoutGlobalsStillGetsThem(t *testing.T) 
 		// Cluster-specific attributes only; NO global IDs.
 		attrs: []datatype.AttributeID{0x0000, 0x4001},
 	}
-	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
 		Endpoint:     2,
@@ -539,7 +542,7 @@ func TestRead_WildcardAttribute_ListerExpands(t *testing.T) {
 		// dedupe globals so we don't get two FeatureMap results.
 		attrs: []datatype.AttributeID{0x4001, 0x0000, spec.AttrFeatureMap},
 	}
-	ep := &Endpoint{ID: 2, Source: listingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: listingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := im.ConcreteAttributePath{
 		Endpoint:     2,
@@ -1334,7 +1337,7 @@ func TestCurrentDataVersion_BridgedStableAcrossCalls(t *testing.T) {
 func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 	t.Parallel()
 	srv := &dvServer{id: 0x0006, ver: 7}
-	ep := &Endpoint{ID: 2, Source: dvSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: dvSource{srv: srv}}
 	top := &Topology{
 		Endpoints: []*Endpoint{
 			{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep,
@@ -1448,7 +1451,7 @@ func TestDeviceTypeRevision_KnownType(t *testing.T) {
 	t.Parallel()
 	// OnOffLight = 0x0100 — always present in the generated schema.
 	id := uint16(0x0100)
-	got := deviceTypeRevision(datatype.DeviceTypeID(id))
+	got := deviceTypeRevision(versiontest.Profile(), datatype.DeviceTypeID(id))
 	want, ok := schema.DeviceTypeRevision(datatype.DeviceTypeID(id))
 	if !ok {
 		t.Fatal("OnOffLight 0x0100 is not in the generated schema (schema.DeviceTypeRevision): a regeneration dropped it")
@@ -1462,7 +1465,7 @@ func TestDeviceTypeRevision_KnownType(t *testing.T) {
 // falls back to revision 1.
 func TestDeviceTypeRevision_UnknownType(t *testing.T) {
 	t.Parallel()
-	got := deviceTypeRevision(0xFFFF)
+	got := deviceTypeRevision(versiontest.Profile(), 0xFFFF)
 	if got != 1 {
 		t.Errorf("deviceTypeRevision(0xFFFF) = %d, want 1", got)
 	}
@@ -1486,6 +1489,7 @@ func TestAssignOrReuseID_DeviceTypeDrift(t *testing.T) {
 	a := &Assembler{
 		store: fs,
 		cfg: Config{
+			Version:   versiontest.Profile(),
 			VendorID:  0x1234,
 			ProductID: 0x5678,
 		},

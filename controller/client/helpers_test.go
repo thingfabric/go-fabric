@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -56,7 +57,7 @@ func newScripted(t *testing.T) *scripted {
 	t.Helper()
 	conn := &fakeConn{ch: make(chan []byte, 1024)}
 	clock := newFakeClock()
-	m, err := exchange.NewManager(conn, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }})
+	m, err := exchange.NewManager(conn, exchange.Config{Version: versiontest.Profile(), Clock: clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

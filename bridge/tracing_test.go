@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/tracing/tracetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAttachTracer: attach, detach, nil bridge.
@@ -14,7 +15,7 @@ func TestAttachTracer(t *testing.T) {
 	t.Parallel()
 	var nilBridge *Bridge
 	nilBridge.AttachTracer(tracetest.New(t))
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	if b.trace().Enabled() {
 		t.Fatal("fresh bridge traces")
 	}

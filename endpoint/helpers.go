@@ -67,7 +67,7 @@ func isNotFound(err error) bool {
 // revision the bridge advertises in `Descriptor.DeviceTypeList` for
 // the supplied primary device-type ID.
 //
-// The general case delegates to [schema.DeviceTypeRevision], which is
+// The general case is the version profile's revision, which is
 // codegen'd from parity/schema.json via
 // `go generate ./schema/...`. This guarantees that matter.js HEAD
 // updates propagate automatically on the next codegen run without
@@ -83,16 +83,16 @@ func isNotFound(err error) bool {
 // parsed into a known struct" and aborted the service rebuild with
 // HAPErrorDomain Code=14 (docs/matter-ecosystem-observations.md; no public
 // source).
-func deviceTypeRevision(deviceType datatype.DeviceTypeID) uint16 {
+func deviceTypeRevision(version *schema.VersionProfile, deviceType datatype.DeviceTypeID) uint16 {
 	// Bridge-specific overrides — device types where we deliberately
 	// diverge from matter.js HEAD. Each entry must reference the
 	// notes/parity/by_design.md task that documents the divergence.
 	if rev, ok := customDeviceTypeRevision(deviceType); ok {
 		return rev
 	}
-	// General case: codegen'd from matter.js HEAD schema snapshot.
+	// General case: the Matter version's, codegen'd.
 	// Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
-	if rev, ok := schema.DeviceTypeRevision(deviceType); ok {
+	if rev, ok := version.DeviceTypeRevision(deviceType); ok {
 		return rev
 	}
 	return 1

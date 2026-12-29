@@ -40,7 +40,8 @@ func TestCASEHandshakeIsNotReachedByAnotherInitiatorOnItsExchange(t *testing.T) 
 		var caseSessions, responders atomic.Int32
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			responder := sigma.ResponderConfig{
-				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(0x2000 + responders.Add(1)),
+				SessionParameters: ownParameters(),
+				Identity:          ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(0x2000 + responders.Add(1)),
 				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
 			}
 			a := NewCaseAdapter(CaseConfig{Responder: responder})

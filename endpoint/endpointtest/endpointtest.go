@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -87,6 +88,7 @@ const (
 // assembler's validation.
 func AssemblerConfig() endpoint.Config {
 	return endpoint.Config{
+		Version:   versiontest.Profile(),
 		VendorID:  assemblerVendorID,
 		ProductID: assemblerProductID,
 		Fabrics:   EveryFabric,

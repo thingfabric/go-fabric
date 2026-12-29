@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -83,7 +84,7 @@ func reportOf(cluster datatype.ClusterID, attribute datatype.AttributeID, value 
 
 func invokeResponseOf(path im.ConcreteCommandPath, fields spec.Encodable) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
-		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, HasResponse: true, Response: fields}}}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v any) {
+		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, HasResponse: true, Response: fields}}}.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v any) {
 			v.(spec.Encodable).EncodeTLV(e, tag)
 		})
 	})
@@ -134,7 +135,7 @@ func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)
 	clock = newFakeClock()
 	dev := &scriptedDevice{session: 0x0101, inbox: make(chan []byte, 1024), stop: make(chan struct{}), handle: handle, lose: lose}
 	defer func() { flowDevices.Store(f, dev) }()
-	mgr, err := exchange.NewManager(&deviceConn{dev: dev}, exchange.Config{Clock: clock, Rand: func() float64 { return 0.5 }})
+	mgr, err := exchange.NewManager(&deviceConn{dev: dev}, exchange.Config{Version: versiontest.Profile(), Clock: clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

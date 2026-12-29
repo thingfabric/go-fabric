@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // newQuietMeterRigA7 is [newQuietMeterRig] whose meter endpoint names the
@@ -39,7 +40,7 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 			FriendlyName: "Meter", Measurement: r.src, Instance: inst.Load(),
 		}}}})
 	}
-	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
+	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: r.clk}, nil)
 	r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)

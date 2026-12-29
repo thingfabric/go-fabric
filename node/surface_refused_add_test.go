@@ -25,7 +25,7 @@ import (
 // the served one by a withheld declaration is no refusal (#585):
 // TestReplaceByAWithheldDeclaration.
 func TestRefusedAddKeepsTheServedSurface(t *testing.T) {
-	low := surface.Policies{Level: "1.4.2"}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	const key = "dup"
 	closure := func() node.Endpoint {
 		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key, Surface: low},
@@ -91,8 +91,8 @@ func TestOTAProviderKeyIsReserved(t *testing.T) {
 // serves gets it back. A replacement that fails validation leaves the
 // served endpoint in place, at its number.
 func TestReplaceByAWithheldDeclaration(t *testing.T) {
-	low := surface.Policies{Level: "1.4.2"}
-	keepAll := surface.Policies{Level: "1.4.2", Custom: []surface.Policy{surfacetest.KeepAll()}}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
+	keepAll := surface.Policies{Version: surface.Matter16, Level: "1.4.2", Custom: []surface.Policy{surfacetest.KeepAll()}}
 	const key = "k"
 	closure := func(k string) node.Endpoint {
 		d, err := device.NewClosure(context.Background(), device.Options{StableKey: endpoint.StringKey(k), Name: k, Surface: low},

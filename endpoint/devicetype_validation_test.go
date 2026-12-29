@@ -16,6 +16,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -487,7 +488,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 
 func TestTopologyFacts(t *testing.T) {
 	t.Parallel()
-	root := &Endpoint{ID: 0, DeviceType: dtRootNode}
+	root := &Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: dtRootNode}
 	root.PublishClusterServers([]contract.ClusterServer{
 		descriptorFor(t, []datatype.ClusterID{0x0029}, dtRootNode),
 		dtServer{id: clOnOff, features: uint32(1), attrs: []datatype.AttributeID{0x4000}, cmds: []datatype.CommandID{0x40}, events: []datatype.EventID{1}},
@@ -500,9 +501,9 @@ func TestTopologyFacts(t *testing.T) {
 		listedServer{dtServer{id: clIdentify}},
 		nil,
 	})
-	agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: dtAggregator}
-	orphan := &Endpoint{ID: 7, DeviceType: 0, ParentEndpointID: 9, HasParentEndpointID: true}
-	self := &Endpoint{ID: 8, ParentEndpointID: 8, HasParentEndpointID: true}
+	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: dtAggregator}
+	orphan := &Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0, ParentEndpointID: 9, HasParentEndpointID: true}
+	self := &Endpoint{Version: versiontest.Profile(), ID: 8, ParentEndpointID: 8, HasParentEndpointID: true}
 	f := newTopologyFacts(&Topology{Endpoints: []*Endpoint{root, agg, nil, orphan, self}})
 
 	if _, ok := f.parentOf(0); ok {
@@ -565,7 +566,7 @@ func TestTopologyFacts(t *testing.T) {
 // without the Lighting feature.
 func TestValidateDeviceTypesAssembledBridge(t *testing.T) {
 	t.Parallel()
-	a, err := New(&oneEndpointStore{}, Config{VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
+	a, err := New(&oneEndpointStore{}, Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, RootDeviceConditions: []string{conditionLanguage}}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -598,9 +599,9 @@ func TestValidateDeviceTypesAssembledBridge(t *testing.T) {
 func TestDeviceTypeValidatorModes(t *testing.T) {
 	t.Parallel()
 	topo := func(withSingleton bool) *Topology {
-		root := &Endpoint{ID: 0, DeviceType: dtRootNode}
+		root := &Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: dtRootNode}
 		root.PublishClusterServers([]contract.ClusterServer{descriptorFor(t, nil, dtRootNode)})
-		agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: dtAggregator}
+		agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: dtAggregator}
 		servers := []contract.ClusterServer{descriptorFor(t, nil, dtAggregator)}
 		if withSingleton {
 			servers = append(servers, dtServer{id: clBasicInfo})

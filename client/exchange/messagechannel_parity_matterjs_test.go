@@ -17,6 +17,7 @@ import (
 	"net"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -25,7 +26,7 @@ func TestMessageChannelSocketSwap(t *testing.T) {
 	one := route.FromUDPAddr(&net.UDPAddr{IP: net.ParseIP("::1"), Port: 5540})
 	t.Run("emits networkAddressChanged when the socket swaps to a different address", func(t *testing.T) {
 		t.Parallel()
-		m, conn, _ := newTestManager(t, Config{})
+		m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, err := m.NewUnsecuredSession(one, nil)
 		if err != nil {
 			t.Fatal(err)
@@ -44,7 +45,7 @@ func TestMessageChannelSocketSwap(t *testing.T) {
 	})
 	t.Run("does not emit when the socket swaps to the same address", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, err := m.NewUnsecuredSession(one, nil)
 		if err != nil {
 			t.Fatal(err)

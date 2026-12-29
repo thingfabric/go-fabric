@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ifaceNotifier is a notifier and quiescing server whose type is
@@ -48,7 +49,7 @@ func TestSameNotifierJudgesTheValue(t *testing.T) {
 // not panic on it.
 func TestReconciledLeavesOutAValueThatCannotBeCompared(t *testing.T) {
 	t.Parallel()
-	root := &endpoint.Endpoint{ID: 0}
+	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{
 		quiescingServer{ifaceNotifier: ifaceNotifier{meta: []string{"host"}}},
 		quiescingServer{ifaceNotifier: ifaceNotifier{meta: 7}},

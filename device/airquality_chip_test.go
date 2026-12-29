@@ -26,13 +26,14 @@ import (
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 const allAirQualityFeatures = aqdef.FeatureFair | aqdef.FeatureModerate | aqdef.FeatureVeryPoor | aqdef.FeatureExtremelyPoor
 
 func airQualitySensor(t *testing.T, features aqdef.Feature) *device.AirQualitySensor {
 	t.Helper()
-	d, err := device.NewAirQualitySensor(context.Background(), device.Options{StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
+	d, err := device.NewAirQualitySensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("aq"), Name: "aq"}, required("AirQualitySensor", aqdef.Declare{Features: features})...)
 	if err != nil {
 		t.Fatal(err)
 	}

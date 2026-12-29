@@ -37,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // holdTime is OnOffServerTest.ts:22 HOLD.
@@ -59,7 +60,7 @@ func setupLight(t *testing.T, initial onoffdef.Patch) *mockLight {
 	if initial.OnOff == nil {
 		initial.OnOff = new(false)
 	}
-	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light"},
+	l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light"},
 		onoffdef.Declare{Initial: initial})
 	if err != nil {
 		t.Fatal(err)

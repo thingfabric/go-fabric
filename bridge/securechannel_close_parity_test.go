@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
 	"thingfabric.dev/go-fabric/internal/memnet"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -615,7 +616,7 @@ func (a *eventAdvertiser) events() (disconnected, retransmission []string) {
 func startedEventBridge(t *testing.T, n *memnet.Network) (b *Bridge, adv *eventAdvertiser, op1, op2 string) {
 	t.Helper()
 	adv = &eventAdvertiser{Noop: mdns.NewNoop()}
-	b, err := New(wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, adv, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

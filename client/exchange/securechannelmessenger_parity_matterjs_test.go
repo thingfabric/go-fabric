@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -43,7 +44,7 @@ func TestSecureChannelMessengerStatusReportsThatMustNotBeReliable(t *testing.T) 
 		t.Parallel()
 		i2r, r2i := bytes.Repeat([]byte{0x11}, 16), bytes.Repeat([]byte{0x22}, 16)
 		conn := &secureChannelMessengerConn{}
-		m, err := exchange.NewManager(conn, exchange.Config{})
+		m, err := exchange.NewManager(conn, exchange.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

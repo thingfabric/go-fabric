@@ -19,6 +19,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The two value logs of an attribute read — the read's per-path report
@@ -53,7 +54,7 @@ func logged(site redactLogSite, r im.AttributeReport) []string {
 		},
 	} {
 		var buf bytes.Buffer
-		site.log(&Bridge{logger: slog.New(mk(&buf))}, r)
+		site.log(&Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(mk(&buf))}, r)
 		outs = append(outs, buf.String())
 	}
 	return outs

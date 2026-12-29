@@ -27,6 +27,7 @@ import (
 	timesyncdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // listedGlobals hides the globals a server lists in its AttributeList
@@ -91,7 +92,7 @@ func TestIdentifyMatchesTheGeneratedDefinition(t *testing.T) {
 // of StartUp, ShutDown and Leave through the generated codecs.
 func TestBasicInformationMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	cfg := BasicInformationConfig{VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
+	cfg := BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0x1234, ProductID: 0x5678, NodeLabel: "bridge", VendorName: "go-fabric", ProductName: "Bridge"}
 	b, err := NewBasicInformation(cfg)
 	if err != nil {
 		t.Fatal(err)

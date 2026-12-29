@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -26,7 +27,7 @@ func (sessionManagerConn) Send(*net.UDPAddr, []byte) error { return nil }
 
 func sessionManagerWith(t *testing.T, p sessionparams.Parameters) *exchange.Manager {
 	t.Helper()
-	m, err := exchange.NewManager(sessionManagerConn{}, exchange.Config{LocalParameters: &p})
+	m, err := exchange.NewManager(sessionManagerConn{}, exchange.Config{Version: versiontest.Profile(), LocalParameters: &p})
 	if err != nil {
 		t.Fatal(err)
 	}

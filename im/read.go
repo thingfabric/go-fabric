@@ -98,8 +98,7 @@ type ReadRequest struct {
 // optional lists — AttributeRequests (0), EventRequests (1), EventFilters
 // (2) — when the request has them, IsFabricFiltered (3) always,
 // DataVersionFilters (4) when it has them, and InteractionModelRevision
-// (0xFF) [MatterInteractionModelRevision]
-// (packages/model/src/common/Specification.ts:127), in field order. A list
+// (0xFF), here rev, in field order. A list
 // without members is left out here (the marshal helpers in im/client.go
 // write nothing for an empty list); Read.ts:75-89
 // sets every list that is not undefined, so an empty array its caller
@@ -108,14 +107,14 @@ type ReadRequest struct {
 // array (packages/types/src/tlv/TlvObject.ts:128-134, :143,
 // packages/types/src/tlv/TlvArray.ts:73-77). See notes/parity/by_design.md
 // BD-Matter-ReadRequest-EmptyListLeftOut.
-func (r ReadRequest) MarshalTLV(enc *tlv.Encoder) {
+func (r ReadRequest) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	marshalAttributePaths(enc, tagReadReqAttributeRequests, r.AttributeRequests)
 	marshalEventPaths(enc, tagReadReqEventRequests, r.EventRequests)
 	marshalEventFilters(enc, tagReadReqEventFilters, r.EventFilters)
 	enc.PutBool(tlv.ContextTag(tagReadReqFabricFiltered), r.FabricFiltered)
 	marshalDataVersionFilters(enc, tagReadReqDataVersionFilters, r.DataVersionFilters)
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 
@@ -409,12 +408,13 @@ type AttributeReport struct {
 // [WriteRequest.MarshalTLVWith] fails.
 type AttributeValueWriter func(enc *tlv.Encoder, tag tlv.Tag, v AttributeValue) error
 
-// MarshalTLV encodes r as a ReportDataMessage. valueWriter writes
+// MarshalTLV encodes r as a ReportDataMessage with rev as its
+// InteractionModelRevision. valueWriter writes
 // each [AttributeValue] into TLV; the IM layer does not own
 // cluster-native type encoding. Event payload writing reuses
 // valueWriter — events surface their data with the same cluster-native
 // shapes that attributes do.
-func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) {
+func (r ReportData) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision, valueWriter AttributeValueWriter) {
 	enc.StartStruct(tlv.AnonymousTag())
 	if r.HasSubscription {
 		// SubscriptionId is `TlvUInt32` per Matter §10.7.3.
@@ -468,7 +468,7 @@ func (r ReportData) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWrite
 	// emits this on every IM message
 	// (packages/types/src/protocol/messages/TlvDataReportForSend.ts:28 at
 	// 2fc8945be).
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 

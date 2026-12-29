@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // nvChimePort is a chime with one sound.
@@ -63,7 +64,7 @@ func nvCamera(t *testing.T, key string) node.Endpoint {
 	avs := cameraRequired()
 	avs.Features = csdef.FeatureAudio | csdef.FeatureVideo | csdef.FeatureSnapshot
 	avs.AudioStreamPort, avs.VideoStreamPort, avs.SnapshotStreamPort, avs.SnapshotCapturePort = nvStreams{}, nvStreams{}, nvStreams{}, nvStreams{}
-	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
+	cam, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key},
 		padef.Declare{PushTransportPort: pushPort{}}, avs)
 	if err != nil {
 		t.Fatal(err)

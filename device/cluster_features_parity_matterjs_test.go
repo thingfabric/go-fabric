@@ -42,7 +42,9 @@ import (
 
 func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
+	opts := func(key string) device.Options {
+		return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: key}
+	}
 
 	// "LevelControl enables nothing, though the spec assigns OnOff a
 	// fallback of 1" (ClusterBehaviorFeaturesTest.ts:195-201) and "do not serve Lighting elements on an
@@ -146,7 +148,7 @@ func TestClusterBehaviorFeaturesParityMatterJS(t *testing.T) {
 			{"AutoMode and Events", base | thermostatdef.FeatureEvents, true},
 			{"AutoMode without Events", base, false},
 		} {
-			p := surface.Policies{Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}
+			p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions("BD-chip-Thermostat-Events")}
 			o := opts("thermo")
 			o.Surface = p
 			d, err := device.NewThermostat(context.Background(), o, thermostatdef.Declare{Features: tc.features})

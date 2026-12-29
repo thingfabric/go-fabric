@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -61,7 +62,7 @@ func attrPath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datat
 func dataReport(t *testing.T, subscription uint32, reports []im.AttributeReport, events ...im.EventReport) []byte {
 	t.Helper()
 	return encode(t, func(e *tlv.Encoder) {
-		im.ReportData{SubscriptionID: subscription, HasSubscription: subscription != 0, Reports: reports, EventReports: events, SuppressResponse: true}.MarshalTLV(e,
+		im.ReportData{SubscriptionID: subscription, HasSubscription: subscription != 0, Reports: reports, EventReports: events, SuppressResponse: true}.MarshalTLV(e, versiontest.IM(),
 			func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 				interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
 				return nil
@@ -109,7 +110,9 @@ func startUp(number uint64) im.EventReport {
 
 func subscribeResponse(t *testing.T, id uint32) []byte {
 	t.Helper()
-	return encode(t, func(e *tlv.Encoder) { im.SubscribeResponse{SubscriptionID: id, MaxInterval: 60}.MarshalTLV(e) })
+	return encode(t, func(e *tlv.Encoder) {
+		im.SubscribeResponse{SubscriptionID: id, MaxInterval: 60}.MarshalTLV(e, versiontest.IM())
+	})
 }
 
 func readRequestOf(t *testing.T, m msg) im.ReadRequest {
@@ -422,7 +425,7 @@ func TestWriteAndInvokeForward(t *testing.T) {
 			t.Fatalf("opcode 0x%02X", w.proto.Opcode)
 		}
 		sn.reply(t, w, im.InteractionModelProtocolID, im.OpcodeWriteResponse, encode(t, func(e *tlv.Encoder) {
-			im.WriteResponse{Responses: []im.AttributeStatus{{Path: path, Status: im.StatusIB{Status: contract.StatusSuccess}}}}.MarshalTLV(e)
+			im.WriteResponse{Responses: []im.AttributeStatus{{Path: path, Status: im.StatusIB{Status: contract.StatusSuccess}}}}.MarshalTLV(e, versiontest.IM())
 		}))
 		if err := <-wrote; err != nil {
 			t.Fatal(err)
@@ -436,7 +439,9 @@ func TestWriteAndInvokeForward(t *testing.T) {
 		if inv.proto.Opcode != im.OpcodeInvokeRequest {
 			t.Fatalf("opcode 0x%02X", inv.proto.Opcode)
 		}
-		sn.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) { im.StatusResponse{Status: contract.StatusUnsupportedCommand}.MarshalTLV(e) }))
+		sn.reply(t, inv, im.InteractionModelProtocolID, im.OpcodeStatusResponse, encode(t, func(e *tlv.Encoder) {
+			im.StatusResponse{Status: contract.StatusUnsupportedCommand}.MarshalTLV(e, versiontest.IM())
+		}))
 		if err := <-invoked; err == nil {
 			t.Fatal("the refused invoke succeeded")
 		}

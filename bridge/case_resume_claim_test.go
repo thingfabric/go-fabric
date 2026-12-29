@@ -60,7 +60,7 @@ func TestR2P6Sec3320Release(t *testing.T) {
 		held:    map[string]bool{},
 	}
 	// No renewer: a resume on the finished responder keeps its id.
-	responder := sigma.ResponderConfig{Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001, Resumption: store}
+	responder := sigma.ResponderConfig{SessionParameters: ownParameters(), Identity: respID, Verifier: caseTestVerifier{}, SessionID: 0x2001, Resumption: store}
 	a := NewCaseAdapter(CaseConfig{Responder: responder})
 	installs := 0
 	a.setOnEstablished(func(sigma.Established) error { installs++; return nil })

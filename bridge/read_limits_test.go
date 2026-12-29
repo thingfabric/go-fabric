@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -44,7 +45,7 @@ func TestReadRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing.T) {
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
 		enc := tlv.NewEncoder()
-		im.ReadRequest{AttributeRequests: make([]im.ConcreteAttributePath, im.MaxReadPaths+1)}.MarshalTLV(enc)
+		im.ReadRequest{AttributeRequests: make([]im.ConcreteAttributePath, im.MaxReadPaths+1)}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("ReadRequest.MarshalTLV: %v", err)
@@ -82,7 +83,7 @@ func TestSubscribeRequestAbovePathCeilingIsRejectedWithPathsExhausted(t *testing
 		im.SubscribeRequest{
 			MaxIntervalCeiling: 60,
 			AttributeRequests:  make([]im.ConcreteAttributePath, im.MaxReadPaths+1),
-		}.MarshalTLV(enc)
+		}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)
@@ -124,7 +125,7 @@ func TestSubscribeCountsItsPathsBeforeValidatingThem(t *testing.T) {
 		// A wildcard cluster with a concrete non-global attribute: illegal.
 		paths[0] = im.ConcreteAttributePath{HasEndpoint: true, Endpoint: 0, HasAttribute: true, Attribute: 0}
 		enc := tlv.NewEncoder()
-		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc)
+		im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: paths}.MarshalTLV(enc, versiontest.IM())
 		payload, err := enc.Bytes()
 		if err != nil {
 			t.Fatalf("SubscribeRequest.MarshalTLV: %v", err)

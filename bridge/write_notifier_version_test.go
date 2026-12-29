@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -396,7 +397,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 // write's hold open.
 func TestWriteHoldScope(t *testing.T) {
 	t.Parallel()
-	ep2, ep3 := &endpoint.Endpoint{ID: 2}, &endpoint.Endpoint{ID: 3}
+	ep2, ep3 := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 2}, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 3}
 	path := func(ep datatype.EndpointNumber) []im.ConcreteAttributePath {
 		return []im.ConcreteAttributePath{{Endpoint: ep, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}}
 	}
@@ -441,7 +442,7 @@ func TestWriteHoldScope(t *testing.T) {
 // changed it — and the held path is not marked again.
 func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	t.Parallel()
-	ep := &endpoint.Endpoint{ID: 3}
+	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 3}
 	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	spy := &reachAttrReporterSpy{}
 	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
@@ -451,7 +452,7 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	first := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	second := writeScope{endpoints: []datatype.EndpointNumber{3}}
 	b.wiring.holdTable().begin(first)

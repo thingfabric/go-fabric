@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -230,7 +231,7 @@ func newTestCamera(t *testing.T, port *testCameraPort) *device.Camera {
 		MinResolution: csdef.VideoResolutionStruct{Width: 640, Height: 480}, MaxResolution: csdef.VideoResolutionStruct{Width: 1280, Height: 720},
 		MinBitRate: 100_000, MaxBitRate: 2_000_000, KeyFrameInterval: 4000, // no WatermarkEnabled, OSDEnabled: neither WMARK nor OSD
 	}}
-	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("camera"), Name: "Camera"},
+	cam, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("camera"), Name: "Camera"},
 		csdef.Declare{
 			Features: csdef.FeatureVideo | csdef.FeatureAudio | csdef.FeatureSnapshot,
 			Initial: csdef.Patch{

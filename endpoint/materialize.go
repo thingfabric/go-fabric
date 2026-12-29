@@ -569,12 +569,18 @@ func enableTags(descriptor *mattercore.Descriptor, ep *Endpoint) {
 }
 
 // descriptorDeviceTypes is ep's DeviceTypeList: [listedDeviceTypes], each
-// with the revision [deviceTypeRevision] advertises for it.
+// with the revision [deviceTypeRevision] advertises for it at the
+// endpoint's Matter version; nil for an endpoint without one, whose
+// Descriptor is not built.
 func descriptorDeviceTypes(ep *Endpoint) []descdef.DeviceTypeStruct {
+	if ep.Version == nil {
+		ep.logger().Error("endpoint: no Matter version; the endpoint is served without a Descriptor", slog.Int("endpoint", int(ep.ID)))
+		return nil
+	}
 	ids := listedDeviceTypes(ep)
 	out := make([]descdef.DeviceTypeStruct, 0, len(ids))
 	for _, id := range ids {
-		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(id)})
+		out = append(out, descdef.DeviceTypeStruct{DeviceType: id, Revision: deviceTypeRevision(ep.Version, id)})
 	}
 	return out
 }

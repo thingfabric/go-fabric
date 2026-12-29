@@ -375,7 +375,7 @@ func TestCommissioningAttemptLimitPASEFailureParity(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			r := newAttemptRig(t, newStartedBridge(t))
 			r.openOwn(t)
-			a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+			a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 			a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 			r.b.attachSharedPaseHandler(a)
 			reqBytes := buildTestPBKDFParamRequestPasscodeID(t, bytes.Repeat([]byte{0x22}, spake2.PBKDFRandomSize), 5)

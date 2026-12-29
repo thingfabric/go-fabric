@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestFanOnOffGatesTheCurrents: the ceiling fan's OnOff powers the motor
@@ -25,7 +26,7 @@ func TestFanOnOffGatesTheCurrents(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	f := newDemoFan("fan")
-	dev, err := f.device(ctx, device.Options{StableKey: device.StringKey("fan"), Name: "fan"})
+	dev, err := f.device(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("fan"), Name: "fan"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,7 +90,7 @@ func TestPurifierFanFollowsTheSetting(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := newDemoAirPurifier("purifier")
-	d, err := device.NewAirPurifier(ctx, device.Options{StableKey: endpoint.StringKey("purifier"), Name: "purifier"}, p.declarations()...)
+	d, err := device.NewAirPurifier(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("purifier"), Name: "purifier"}, p.declarations()...)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -171,7 +171,7 @@ func measureThermostat(t *testing.T, row string, with bool) surface.Cluster {
 		features |= thermostatdef.Feature(thermo.Ahead[row].Features)
 	}
 	decl.Features = features
-	p := surface.Policies{Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
+	p := surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(thermo.Ahead.IDs()...)}
 	d, err := device.NewThermostat(context.Background(), device.Options{StableKey: endpoint.StringKey("t"), Name: "t", Surface: p}, decl)
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
@@ -203,7 +203,7 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
 		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
-		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
+		Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(row)},
 	}
 	if with {
 		cfg.TimeSynchronization = node.TimeSynchronizationFeatures{Features: tsdef.Feature(core.TimeSynchronizationAhead[row].Features)}
@@ -350,7 +350,7 @@ func measureGeneralCommissioning(t *testing.T, row string, with bool) surface.Cl
 		Store:   node.StoreDB{DB: db},
 		Logger:  slog.New(slog.DiscardHandler),
 		Network: node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSOff{}},
-		Surface: surface.Policies{Extensions: surface.NewExtensions(row)},
+		Surface: surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(row)},
 	}
 	if with {
 		cfg.Commissioning.TermsAndConditions = &node.TermsAndConditions{Version: 1, Acknowledgements: 1}

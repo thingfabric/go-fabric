@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
@@ -70,7 +71,7 @@ func reportOfMany(vs ...netValue) []byte {
 
 func invokeStatusOf(path im.ConcreteCommandPath, st contract.Status) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
-		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: im.StatusIB{Status: st}}}}.MarshalTLV(e, nil)
+		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: im.StatusIB{Status: st}}}}.MarshalTLV(e, versiontest.IM(), nil)
 	})
 }
 

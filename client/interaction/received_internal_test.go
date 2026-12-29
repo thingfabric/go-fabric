@@ -10,6 +10,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gendiag "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -60,7 +61,7 @@ func TestArrivingValuesAreMarkedReceived(t *testing.T) {
 		t.Parallel()
 		rd := im.ReportData{Reports: []im.AttributeReport{{Path: im.ConcreteAttributePath{Cluster: acldef.ClusterID, Attribute: acldef.AttrExtension, HasEndpoint: true, HasCluster: true, HasAttribute: true}}}}
 		got, err := decodeReport(payload(func(e *tlv.Encoder) {
-			rd.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
+			rd.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, _ im.AttributeValue) error {
 				e.StartArray(tag)
 				e.StartStruct(tlv.AnonymousTag())
 				e.PutOctets(tlv.ContextTag(1), make([]byte, 129))

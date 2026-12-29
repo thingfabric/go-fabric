@@ -70,9 +70,9 @@ type Options struct {
 	// its MfgCode null (spec.NullOf); one with a manufacturer code needs a
 	// Label, or [New] fails.
 	Tags []SemanticTag
-	// Surface are the surface policies the device is composed under; the
-	// zero value is no policy — the same form as node.Config.Surface,
-	// which a node compares it with: it refuses a device composed under
+	// Surface are the surface policies the device is composed under, the
+	// Matter version among them, which is required (surface.ErrNoVersion) —
+	// the same value as node.Config.Surface, which a node compares it with: it refuses a device composed under
 	// policies other than its own (ADR 0025 principle 2).
 	Surface surface.Policies
 }

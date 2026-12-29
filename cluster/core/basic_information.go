@@ -16,6 +16,7 @@ import (
 	"sync"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -37,7 +38,7 @@ import (
 // Two new mandatory attributes since the Matter 1.3 baseline:
 //
 //   - SpecificationVersion (1.0+ but value bumped per spec release) —
-//     advertised as 0x01060100 (Matter 1.6.1.0, [cluster.SpecificationVersion]).
+//     the Matter version's ([BasicInformationConfig].Version).
 //   - ConfigurationVersion (1.5 mandatory) — opaque uint32 the
 //     manufacturer increments when the meta-state of the device
 //     changes meaningfully (e.g. firmware update changes endpoint
@@ -195,13 +196,15 @@ var errBasicInfoUnknown = spec.Errorf(contract.StatusUnsupportedWrite, "core: Ba
 // the Matter BasicInformation attributes; non-empty values pass
 // through to the cluster as-is.
 type BasicInformationConfig struct {
-	DataModelRevision uint16 // Matter §11.1.5.1 — 0 selects 21, the 1.6.x value (matter.js HEAD Specification.ts DATA_MODEL_REVISION)
-	VendorName        string
-	VendorID          datatype.VendorID
-	ProductName       string
-	ProductID         uint16
-	ProductLabel      string
-	ProductURL        string
+	// Version is the profile of the Matter version the node is built at;
+	// required. DataModelRevision and SpecificationVersion are its.
+	Version      *schema.VersionProfile
+	VendorName   string
+	VendorID     datatype.VendorID
+	ProductName  string
+	ProductID    uint16
+	ProductLabel string
+	ProductURL   string
 	// ProductAppearance is served when not nil (an optional attribute,
 	// Rev >= v2); a null PrimaryColor is served as null.
 	ProductAppearance  *bidef.ProductAppearanceStruct
@@ -232,9 +235,12 @@ type BasicInformationConfig struct {
 }
 
 // NewBasicInformation constructs the cluster from cfg. Returns an
-// error when the mandatory fields (VendorID, ProductID) are missing or
-// zero-valued; an empty NodeLabel is the ProductName.
+// error when the mandatory fields (Version, VendorID, ProductID) are missing
+// or zero-valued; an empty NodeLabel is the ProductName.
 func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) {
+	if cfg.Version == nil {
+		return nil, errors.New("core: BasicInformationConfig.Version is required")
+	}
 	// VendorID must be a valid device identity: non-zero and within the
 	// CSA-assignable range. Mirrors matter.js
 	// packages/node/src/behaviors/basic-information/basic-information-validators.ts:32
@@ -258,15 +264,6 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	loc := cfg.Location
 	if loc == "" {
 		loc = locationUnset
-	}
-	dmr := cfg.DataModelRevision
-	if dmr == 0 {
-		// matter.js HEAD `packages/model/src/common/Specification.ts`:
-		// `DATA_MODEL_REVISION = 21` (Matter 1.6.x), applied as the
-		// default by BasicInformationServer.ts:initialize
-		// (`setDefault("dataModelRevision", …)`). It must move in lock-step
-		// with SpecificationVersion, which implies it.
-		dmr = 21
 	}
 	maxPaths := cfg.MaxPathsPerInvoke
 	if maxPaths == 0 {
@@ -329,10 +326,10 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 	}
 	bi := &BasicInformation{
 		log:               cmp.Or(cfg.Logger, slog.Default()),
-		dataModelRevision: dmr,
-		// The release this module implements; a test stands in for an
-		// older one through internal/coreseam.SetSpecificationVersion.
-		specVersion:          cluster.SpecificationVersion,
+		dataModelRevision: cfg.Version.DataModelRevision(),
+		// The version's; a test stands in for an older release through
+		// internal/coreseam.SetSpecificationVersion.
+		specVersion:          cfg.Version.SpecificationVersion(),
 		vendorName:           cfg.VendorName,
 		vendorID:             cfg.VendorID,
 		productName:          cfg.ProductName,

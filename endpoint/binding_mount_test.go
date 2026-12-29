@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDeclaredClientMountsBinding: an endpoint that declares a bindable
@@ -36,7 +37,7 @@ import (
 func TestDeclaredClientMountsBinding(t *testing.T) {
 	t.Parallel()
 	const switchDT, onOff, webRTCProvider = 0x0103, 0x0006, 0x0553
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,7 +152,7 @@ func assembleOne(t *testing.T, spec Spec) (*Topology, *Endpoint) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1, Groups: mgr}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1, Groups: mgr}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

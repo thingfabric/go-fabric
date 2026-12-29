@@ -139,7 +139,8 @@ func (th *goTH) otaProvider(label string) (*otaTH, error) {
 		queries: map[exchange.PeerAddress][]controllerseam.QueryImageScript{}, applies: map[exchange.PeerAddress][]controllerseam.ApplyUpdateScript{},
 	}
 	c, err := gocontroller.New(th.ctx, gocontroller.Config{
-		DB: db, Attestation: attestation.TestStore(), Label: label, Logger: th.log,
+		Version: gocontroller.Matter16,
+		DB:      db, Attestation: attestation.TestStore(), Label: label, Logger: th.log,
 		OTA: &gocontroller.OTAConfig{
 			Images: o.images, AllowTestImages: true,
 		},

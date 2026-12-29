@@ -48,7 +48,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 956,
+    "line": 975,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -58,7 +58,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1001,
+    "line": 1020,
     "citation": "NodeSession.ts:445-455",
     "resolved": "packages/protocol/src/session/NodeSession.ts",
     "at": "2fc8945be",
@@ -68,7 +68,7 @@
   },
   {
     "file": "bridge/bridge.go",
-    "line": 1216,
+    "line": 1235,
     "citation": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts:243",
     "resolved": "packages/node/src/behavior/system/network/ServerNetworkRuntime.ts",
     "at": "2fc8945be",
@@ -88,7 +88,7 @@
   },
   {
     "file": "bridge/case_sigma3_after_completion_test.go",
-    "line": 309,
+    "line": 310,
     "citation": "packages/protocol/src/protocol/MessageExchange.ts:514-524",
     "resolved": "packages/protocol/src/protocol/MessageExchange.ts",
     "at": "2fc8945be",
@@ -158,7 +158,7 @@
   },
   {
     "file": "bridge/outbound_reliable_test.go",
-    "line": 183,
+    "line": 184,
     "citation": "MRP.ts:181",
     "resolved": "packages/protocol/src/protocol/MRP.ts",
     "at": "2fc8945be",
@@ -217,7 +217,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 343,
+    "line": 364,
     "citation": "ExchangeManager.ts:440-489",
     "resolved": "packages/protocol/src/protocol/ExchangeManager.ts",
     "at": "2fc8945be",
@@ -227,7 +227,7 @@
   },
   {
     "file": "client/exchange/manager.go",
-    "line": 351,
+    "line": 372,
     "citation": "SecureChannelProtocol.ts:132-134",
     "resolved": "packages/protocol/src/securechannel/SecureChannelProtocol.ts",
     "identifier": "CaseServer",
@@ -276,7 +276,7 @@
   },
   {
     "file": "client/interaction/invoke.go",
-    "line": 169,
+    "line": 168,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -303,7 +303,7 @@
   },
   {
     "file": "client/interaction/scripted_test.go",
-    "line": 87,
+    "line": 88,
     "citation": "InteractionMessenger.ts:1293-1320",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -312,7 +312,7 @@
   },
   {
     "file": "client/interaction/scripted_test.go",
-    "line": 308,
+    "line": 309,
     "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "StatusResponse",
@@ -330,7 +330,7 @@
   },
   {
     "file": "client/interaction/server_test.go",
-    "line": 479,
+    "line": 480,
     "citation": "InteractionMessenger.ts:472-474",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",
@@ -340,7 +340,7 @@
   },
   {
     "file": "client/interaction/subscribe_test.go",
-    "line": 68,
+    "line": 71,
     "citation": "InteractionMessenger.ts:1038-1075",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "SubscribeResponse",
@@ -358,7 +358,7 @@
   },
   {
     "file": "client/interaction/write_chunk.go",
-    "line": 154,
+    "line": 156,
     "citation": "InteractionMessenger.ts:1471-1507",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "identifier": "#chunkWriteRequest",
@@ -367,7 +367,7 @@
   },
   {
     "file": "client/interaction/write_test.go",
-    "line": 121,
+    "line": 122,
     "citation": "Write.ts:90",
     "resolved": "packages/protocol/src/action/request/Write.ts",
     "identifier": "AccessControl",
@@ -386,7 +386,7 @@
   },
   {
     "file": "client/peer/probe.go",
-    "line": 148,
+    "line": 149,
     "citation": "InteractionMessenger.ts:1056-1069",
     "resolved": "packages/protocol/src/interaction/InteractionMessenger.ts",
     "at": "2fc8945be",
@@ -805,7 +805,7 @@
   },
   {
     "file": "controller/commissioner/node_test.go",
-    "line": 304,
+    "line": 307,
     "citation": "ControllerCommissioningFlow.ts:2149-2155",
     "resolved": "packages/protocol/src/peer/ControllerCommissioningFlow.ts",
     "at": "2fc8945be",
@@ -891,7 +891,7 @@
   },
   {
     "file": "examples/reference-bridge/main.go",
-    "line": 625,
+    "line": 626,
     "citation": "OtaRequestorTestInstance.ts:65",
     "resolved": "support/chip-testing/src/OtaRequestorTestInstance.ts",
     "at": "2fc8945be",
@@ -1011,7 +1011,7 @@
   },
   {
     "file": "im/timed.go",
-    "line": 39,
+    "line": 40,
     "citation": "packages/node/src/node/server/InteractionServer.ts:431-441",
     "resolved": "packages/node/src/node/server/InteractionServer.ts",
     "at": "2fc8945be",
@@ -1050,7 +1050,7 @@
   },
   {
     "file": "node/config.go",
-    "line": 363,
+    "line": 367,
     "citation": "NetworkServer.ts:208-229",
     "resolved": "packages/node/src/behavior/system/network/NetworkServer.ts",
     "at": "2fc8945be",
@@ -1060,7 +1060,7 @@
   },
   {
     "file": "node/label_parity_matterjs_test.go",
-    "line": 300,
+    "line": 301,
     "citation": "UserLabelServerTest.ts:175-223",
     "resolved": "packages/node/test/behaviors/user-label/UserLabelServerTest.ts",
     "at": "2fc8945be",
@@ -1080,7 +1080,7 @@
   },
   {
     "file": "node/node_test.go",
-    "line": 838,
+    "line": 840,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "2fc8945be",
@@ -1090,7 +1090,7 @@
   },
   {
     "file": "node/root.go",
-    "line": 778,
+    "line": 780,
     "citation": "GeneralDiagnosticsServer.ts:527",
     "resolved": "packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts",
     "at": "2fc8945be",
@@ -1100,7 +1100,7 @@
   },
   {
     "file": "node/security.go",
-    "line": 1194,
+    "line": 1196,
     "citation": "packages/protocol/src/session/case/CaseServer.ts:213-226",
     "resolved": "packages/protocol/src/session/case/CaseServer.ts",
     "at": "2fc8945be",

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 const (
@@ -118,7 +119,7 @@ func TestWriteNumericListIndexParity(t *testing.T) {
 	// A group write takes the wildcard path: the element ends the group
 	// interaction, nothing written for it.
 	srv := onTimeServer()
-	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
+	d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, datatype.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, FabricFiltered: true})
 	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(indexed(wildcard), uint16(7))}}).Status; st != contract.StatusInvalidAction || srv.writes != 0 {
@@ -176,7 +177,7 @@ func TestWriteOtherNodeParity(t *testing.T) {
 
 	// A group write takes the wildcard path: dropped without a status.
 	srv := onTimeServer()
-	d := NewTopologyDispatcher(makeTopology(&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
+	d := NewTopologyDispatcher(makeTopology(&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, datatype.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2}}, LocalNodeID: datatype.NodeID(local), FabricFiltered: true})
 	if st := im.HandleGroupWrite(gctx, d, contract.SubjectOf(gctx), im.WriteRequest{SuppressResponse: true, Writes: []im.AttributeWrite{writeOf(onNode(wildcard, datatype.NodeID(other)), uint16(7))}}).Status; st != contract.StatusSuccess || srv.writes != 0 {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/surface"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -167,6 +168,10 @@ const (
 	RegulatoryOutdoor       = gencommdef.RegulatoryLocationTypeOutdoor
 	RegulatoryIndoorOutdoor = gencommdef.RegulatoryLocationTypeIndoorOutdoor
 )
+
+// Matter16 is Matter 1.6, for [Config].Surface.Version
+// ([surface.Matter16]); [surface.Versions] lists what the module serves.
+const Matter16 Version = surface.Matter16
 
 // SoftwareVersionFromString maps a version string such as "1.4.2" to the
 // BasicInformation SoftwareVersion number, for

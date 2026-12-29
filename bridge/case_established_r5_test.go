@@ -45,7 +45,8 @@ func TestCaseEstablishedIsTheStepsOwnSession(t *testing.T) {
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
 	resumeSigma1, secret, rid := buildResumeSigma1(t)
 	responder := sigma.ResponderConfig{
-		Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
 		Resumption:     resumeRecords{string(rid): secret},
 	}
@@ -123,7 +124,8 @@ func TestResumeAwaitsItsOwnInstalledSession(t *testing.T) {
 		first, secret1, rid1 := buildResumeSigma1(t)
 		second, secret2, rid2 := buildResumeSigma1(t)
 		responder := sigma.ResponderConfig{
-			Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
+			SessionParameters: ownParameters(),
+			Identity:          newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001,
 			RenewSessionID: func(prev datatype.SessionID) (datatype.SessionID, bool) { return prev + 1, true },
 			Resumption:     resumeRecords{string(rid1): secret1, string(rid2): secret2},
 		}
@@ -190,7 +192,7 @@ func TestSigma3WithoutStepValueIsNoEstablishment(t *testing.T) {
 	t.Parallel()
 	ipk := newCaseTestIPK(t)
 	initiator := newFixtureInitiator(t, newCaseTestIdentity(t, 0xAAAA, 1, ipk), caseTestVerifier{}, 0x1001)
-	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
+	a := NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), Identity: newCaseTestIdentity(t, 0xBBBB, 1, ipk), Verifier: caseTestVerifier{}, SessionID: 0x2001}})
 	s1, err := initiator.GenerateSigma1()
 	if err != nil {
 		t.Fatal(err)

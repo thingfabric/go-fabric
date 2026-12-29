@@ -15,6 +15,7 @@ import (
 	switchserver "thingfabric.dev/go-fabric/cluster/switch"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // eventLog records the ids of the events a server emits.
@@ -36,7 +37,7 @@ func (l *eventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber,
 func TestMaterialisedSwitchRunsOnTheAssemblersClock(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(time.Unix(1_700_000_000, 0))
-	a, err := New(newInternalFakeStore(), Config{VendorID: 0xFFF1, ProductID: 0x8001, Clock: fake}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, Clock: fake}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

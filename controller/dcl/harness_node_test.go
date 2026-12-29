@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/node"
 	secattestation "thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func init() { dcl.SetHarnessNode(startNode) }
@@ -31,6 +32,7 @@ func startNode(t *testing.T, chain *secattestation.Chain) *net.UDPAddr {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: 20202021, Discriminator: 3840, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},

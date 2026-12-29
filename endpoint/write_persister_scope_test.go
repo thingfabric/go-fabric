@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusingPersister refuses to store one attribute and stores the others.
@@ -33,7 +34,7 @@ func TestRefusedStoreWriteFailsOnlyItsPath(t *testing.T) {
 	t.Parallel()
 	const onTime, offWaitTime = 0x4001, 0x4002
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, onTime, offWaitTime}}
-	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}
 	topo := makeTopology(ep)
 	topo.Persister = refusingPersister{refuse: onTime}
 	d := NewTopologyDispatcher(topo)

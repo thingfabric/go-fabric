@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // A regression of #589: a controller's write of key-held state (NodeLabel)
@@ -29,7 +30,7 @@ func TestLateWriteOnSupersededInstanceAdvancesServedVersion(t *testing.T) {
 	}{{"same instance", &inst{1}, nil}, {"new instance", &inst{1}, &inst{2}}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+			a, err := endpoint.New(memstore.New(), endpoint.Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

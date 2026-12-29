@@ -772,6 +772,11 @@ func (g *GeneralDiagnostics) payloadTestRequest(ctx context.Context, fields any)
 	return resp, nil
 }
 
+// payloadTestSizingRevision stands for the node's InteractionModelRevision
+// where [payloadTestResponseFits] measures a response: the field takes one
+// byte at every revision, and the encoding is not sent.
+const payloadTestSizingRevision datatype.InteractionModelRevision = 0xFF
+
 // payloadTestResponseFits reports whether resp fits one message of the
 // request's exchange. With the exchange's bound stamped
 // ([contract.Subject.MaxPayload]) it encodes the InvokeResponse that
@@ -797,7 +802,7 @@ func payloadTestResponseFits(ctx context.Context, resp gendiagdef.PayloadTestRes
 	im.InvokeResponse{
 		MoreChunkedMessages: true,
 		Responses:           []im.InvokeResponseEntry{{Path: path, Response: resp, HasResponse: true, HasCommandRef: true}},
-	}.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
+	}.MarshalTLV(enc, payloadTestSizingRevision, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		if r, ok := v.(gendiagdef.PayloadTestResponse); ok {
 			r.EncodeTLV(enc, tag)
 		}

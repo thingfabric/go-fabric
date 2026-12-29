@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -52,7 +53,7 @@ func TestACLChunkedWriteLeavesPartialList(t *testing.T) {
 	}
 	seen := &aclChanges{}
 	ac.SetMatterEventEmitter(seen)
-	root := &endpoint.Endpoint{ID: 0, DeviceType: 0x0016}
+	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016}
 	root.PublishClusterServers([]contract.ClusterServer{ac})
 	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
 	d.SetACLLister(endpoint.UnenforcedACL{})

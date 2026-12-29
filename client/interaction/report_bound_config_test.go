@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +32,7 @@ func readPastBound(t *testing.T, s *scripted, c *interaction.Interaction) (sent,
 	value := bytes.Repeat([]byte{0xA5}, 1000)
 	chunk := encode(t, func(e *tlv.Encoder) {
 		im.ReportData{MoreChunkedMessages: true, Reports: []im.AttributeReport{{Path: path, Value: im.AttributeValue{Value: value}}}}.
-			MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+			MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 				e.PutOctets(tag, v.Value.([]byte))
 				return nil
 			})

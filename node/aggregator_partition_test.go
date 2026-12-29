@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // seedPartitions runs a node once with plug:a in partition "ccu1" and
@@ -250,7 +251,7 @@ func TestBatchRemoveUnbindsAfterTheReassembly(t *testing.T) {
 	ctx := context.Background()
 	n := startedAggNode(t)
 	key := endpoint.StringKey("light")
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: key, Name: "Light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: key, Name: "Light"})
 	if err != nil {
 		t.Fatal(err)
 	}

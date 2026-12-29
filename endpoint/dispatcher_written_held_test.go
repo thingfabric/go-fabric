@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // heldStub is a hand-written cluster server that accepts every write: what
@@ -119,7 +120,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			ep := &Endpoint{ID: 2, Source: heldSource{tc.srv}}
+			ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: heldSource{tc.srv}}
 			d := NewTopologyDispatcher(makeTopology(ep))
 			res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, datatype.ClusterID(tc.srv.id), tc.attrID), im.AttributeValue{Value: tc.value})
 			if len(res) != 1 || res[0].Status != tc.want {
@@ -142,7 +143,7 @@ func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ep := &Endpoint{ID: 2, Source: genericSource{srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: genericSource{srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	res := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, occdef.ClusterID, occdef.AttrPirUnoccupiedToOccupiedThreshold), im.AttributeValue{Value: uint64(0)})
 	if len(res) != 1 || res[0].Status != contract.StatusConstraintError {

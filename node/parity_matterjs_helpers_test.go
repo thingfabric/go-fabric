@@ -26,7 +26,9 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -192,7 +194,7 @@ func newMockPair(t *testing.T, o mockOptions) *mockPair {
 
 func newLight(t *testing.T, site *fabrictest.Site, key string) *device.OnOffLight {
 	t.Helper()
-	l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -253,7 +255,7 @@ type rawAnswer[T any] struct {
 func rawWrite(t *testing.T, m *mockPair, req im.WriteRequest) rawAnswer[im.WriteResponse] {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+	req.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 		if value, ok := v.Value.(spec.Encodable); ok {
 			value.EncodeTLV(e, tag)
 		}
@@ -318,7 +320,7 @@ func encodeInvoke(t *testing.T, req im.InvokeRequest) []byte {
 		enc.PutUint(tlv.ContextTag(1), uint64(d.DelayJitterWindowMs))
 		_ = enc.EndContainer()
 	}
-	enc.PutUint(tlv.ContextTag(0xFF), uint64(im.MatterInteractionModelRevision))
+	enc.PutUint(tlv.ContextTag(0xFF), uint64(versiontest.IM()))
 	_ = enc.EndContainer()
 	b, err := enc.Bytes()
 	if err != nil {

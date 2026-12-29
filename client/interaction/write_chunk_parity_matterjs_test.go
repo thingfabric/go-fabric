@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -530,7 +531,7 @@ func requestSize(t *testing.T, writes []interaction.WriteRequest) int {
 		req.Writes = append(req.Writes, im.AttributeWrite{Path: w.Path, Value: im.AttributeValue{Value: w.Value}})
 	}
 	return len(encode(t, func(e *tlv.Encoder) {
-		req.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+		req.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 			v.Value.(spec.Encodable).EncodeTLV(e, tag)
 			return nil
 		})
@@ -555,5 +556,5 @@ func worstResponseOf(t *testing.T, writes []im.AttributeWrite) int {
 	for _, w := range writes {
 		resp.Responses = append(resp.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: uint8(contract.StatusFailure), HasClusterStatus: true}})
 	}
-	return len(encode(t, resp.MarshalTLV))
+	return len(encode(t, versiontest.At(resp.MarshalTLV)))
 }

@@ -29,8 +29,10 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -82,7 +84,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		Prepare: func(n *node.Node) {
 			ctx := context.Background()
 			for _, ty := range device.Types() {
-				dev, err := device.New(context.Background(), ty, device.Options{StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
+				dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 				if err != nil {
 					refused++ // a type whose defaults need the host's declarations
 					continue
@@ -389,7 +391,8 @@ func scopeStubTopology() *endpoint.Topology {
 	topo := &endpoint.Topology{}
 	for i, s := range stubs {
 		topo.Endpoints = append(topo.Endpoints, &endpoint.Endpoint{
-			ID: datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
+			Version: versiontest.Profile(),
+			ID:      datatype.EndpointNumber(i + 1), DeviceType: 0x0016, SourceKey: endpoint.StringKey(fmt.Sprintf("stub:%d", i)),
 			Scope: "s", Source: scopeStubSource{s},
 		})
 	}

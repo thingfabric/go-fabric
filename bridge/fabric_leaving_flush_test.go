@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -29,7 +30,7 @@ import (
 func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	t.Parallel()
 	const invoking, other uint16 = 41, 42
-	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +93,7 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 	}{{"invoking session without subscriptions", invoking}, {"outside a command", 0}} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // nvCase is one nonvolatile attribute a controller writes: on the root
@@ -42,7 +43,7 @@ type nvCase struct {
 func nvDevice[D node.Endpoint](build func(context.Context, device.Options, ...device.Declaration) (D, error), decls ...device.Declaration) func(*testing.T, string) node.Endpoint {
 	return func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := build(t.Context(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, decls...)
+		d, err := build(t.Context(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}, decls...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -206,7 +207,7 @@ func TestBridgedUserLabelStoredBeforeTheWriteAnswers(t *testing.T) {
 	cfg.Store = node.StorePorts{Credentials: st, Endpoints: epmem.New()}
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
+		d, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -267,7 +268,7 @@ func TestBridgedUserLabelRollbackOwedUntilTheStop(t *testing.T) {
 	var veto atomic.Bool
 	tc := nvCase{key: "light", build: func(t *testing.T, key string) node.Endpoint {
 		t.Helper()
-		d, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{
+		d, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key}, userlabeldef.Declare{
 			OnWrite: func(context.Context, userlabeldef.State, datatype.AttributeID) error {
 				if !veto.Load() {
 					return nil

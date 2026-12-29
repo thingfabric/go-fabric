@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,6 +22,7 @@ import (
 func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:  versiontest.Profile(),
 		VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", HardwareVersion: 3,
 		SoftwareVersion: 1, SoftwareVersionStr: "1", Location: "DE",
 	})
@@ -59,6 +61,7 @@ func TestBasicInfo_OtaNodeInformation(t *testing.T) {
 func TestSetSoftwareVersionReportsWhatChanged(t *testing.T) {
 	t.Parallel()
 	bi, err := core.NewBasicInformation(core.BasicInformationConfig{
+		Version:  versiontest.Profile(),
 		VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, SoftwareVersionStr: "1",
 	})
 	if err != nil {

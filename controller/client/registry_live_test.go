@@ -40,9 +40,11 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -112,7 +114,7 @@ func newLiveRegistryHarness(t *testing.T) *liveRegistry {
 	}
 	lv.addr = l.LocalAddr()
 	lv.node, lv.srv = liveNodeAt(t, lv.dbPath, func() *net.UDPAddr { return lv.addr })
-	lr.mgr, err = exchange.NewManager(l, exchange.Config{Logger: discardLog()})
+	lr.mgr, err = exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: discardLog()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -498,6 +500,7 @@ func liveNodeAt(t *testing.T, path string, controllerAddr func() *net.UDPAddr) (
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	n, err := node.New(context.Background(), node.Config{
+		Surface:            surface.Policies{Version: surface.Matter16},
 		Network:            node.Network{Listen: "127.0.0.1:0", PreferIPv4: true, MDNS: node.MDNSAdvertiser{Advertiser: mdns.NewNoop()}},
 		Commissioning:      node.Commissioning{Passcode: testPasscode, Discriminator: liveDiscriminate, PBKDFIterations: 1000, Salt: []byte("SPAKE2P Key Salt")},
 		ProductDescription: node.ProductDescription{VendorID: 0xFFF1, ProductID: 0x8001},

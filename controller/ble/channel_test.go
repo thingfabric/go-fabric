@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -62,7 +63,7 @@ func TestDialRunsExchangesWithoutMRP(t *testing.T) {
 	central := bletest.NewCentral(p)
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	ch, err := ble.Dial(ctx, central, ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+	ch, err := ble.Dial(ctx, central, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +148,7 @@ func TestDialHandshakeTimeoutAndDisconnect(t *testing.T) {
 		c := &silentCentral{conn: &silent{gone: make(chan struct{})}}
 		errc := make(chan error, 1)
 		go func() {
-			_, err := ble.Dial(context.Background(), c, ble.Peripheral{Address: "x"}, ble.DialOptions{Clock: clock})
+			_, err := ble.Dial(context.Background(), c, ble.Peripheral{Address: "x"}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 			errc <- err
 		}()
 		// The handshake of each attempt arms its response timeout; nothing
@@ -165,11 +166,11 @@ func TestDialHandshakeTimeoutAndDisconnect(t *testing.T) {
 		// A connection that drops during the handshake.
 		c2 := &silentCentral{conn: &silent{gone: make(chan struct{})}, dropped: true}
 		_ = c2.conn.Disconnect()
-		if _, err := ble.Dial(context.Background(), c2, ble.Peripheral{Address: "y"}, ble.DialOptions{}); !errors.Is(err, btp.ErrDisconnected) {
+		if _, err := ble.Dial(context.Background(), c2, ble.Peripheral{Address: "y"}, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, btp.ErrDisconnected) {
 			t.Fatalf("Dial on a dropped connection = %v", err)
 		}
 		// An unknown peripheral.
-		if _, err := ble.Dial(context.Background(), bletest.NewCentral(), ble.Peripheral{Address: "z"}, ble.DialOptions{}); !errors.Is(err, bletest.ErrUnknownPeripheral) {
+		if _, err := ble.Dial(context.Background(), bletest.NewCentral(), ble.Peripheral{Address: "z"}, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, bletest.ErrUnknownPeripheral) {
 			t.Fatalf("Dial to an unknown peripheral = %v", err)
 		}
 	})
@@ -179,7 +180,7 @@ func TestChannelClosesWhenPeripheralDrops(t *testing.T) {
 	got := make(chan message.ProtocolHeader, 4)
 	p := echo(t, got)
 	central := bletest.NewCentral(p)
-	ch, err := ble.Dial(context.Background(), central, ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+	ch, err := ble.Dial(context.Background(), central, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -307,7 +308,7 @@ func TestCloseWaitsForTheRenegotiation(t *testing.T) {
 		peer.p.Faults.HangHandshakeWriteFrom = 2
 		rec := &recorder{}
 		ch, err := ble.Dial(t.Context(), bletest.NewCentral(peer.p), ble.Peripheral{Address: peer.p.Address},
-			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+			ble.DialOptions{Version: versiontest.Profile(), Clock: clock, Logger: slog.New(rec)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -327,7 +328,7 @@ func TestCloseDetachesTheC2Handler(t *testing.T) {
 	conn := &answering{silent: silent{gone: make(chan struct{})}}
 	rec := &recorder{}
 	ch, err := ble.Dial(t.Context(), &answeringConnCentral{conn: conn}, ble.Peripheral{Address: "x"},
-		ble.DialOptions{Clock: clocktest.New(time.Unix(0, 0)), Logger: slog.New(rec)})
+		ble.DialOptions{Version: versiontest.Profile(), Clock: clocktest.New(time.Unix(0, 0)), Logger: slog.New(rec)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -418,7 +419,7 @@ func TestInboundMessageAboveTheDatagramBoundEndsTheChannel(t *testing.T) {
 	}{{2048, true}, {2049, false}} {
 		p := sized(t, tc.total)
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		ch, err := ble.Dial(ctx, bletest.NewCentral(p), ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+		ch, err := ble.Dial(ctx, bletest.NewCentral(p), ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 		if err != nil {
 			cancel()
 			t.Fatal(err)
@@ -475,7 +476,7 @@ func TestCloseWithAnExpiredContextReleases(t *testing.T) {
 		rec := &recorder{}
 		central := &disconnectCentral{Central: bletest.NewCentral(peer.p)}
 		ch, err := ble.Dial(t.Context(), central, ble.Peripheral{Address: peer.p.Address},
-			ble.DialOptions{Clock: clock, Logger: slog.New(rec)})
+			ble.DialOptions{Version: versiontest.Profile(), Clock: clock, Logger: slog.New(rec)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -541,7 +542,7 @@ func TestCloseReleasesBeforeItWaitsForAHandler(t *testing.T) {
 		clock := clocktest.New(time.Unix(0, 0))
 		peer := newStallPeer(btp.MinimumATTMTU)
 		central := &disconnectCentral{Central: bletest.NewCentral(peer.p)}
-		ch, err := ble.Dial(t.Context(), central, ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Clock: clock})
+		ch, err := ble.Dial(t.Context(), central, ble.Peripheral{Address: peer.p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 		if err != nil {
 			t.Fatal(err)
 		}

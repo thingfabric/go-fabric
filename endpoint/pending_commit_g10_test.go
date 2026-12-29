@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -84,7 +85,7 @@ func TestRefusedReassemblyKeepsTheRegistry(t *testing.T) {
 		}
 		return asm.AssemblePending(ctx, []endpoint.Snapshot{{Scope: "s", Endpoints: specs}})
 	}
-	b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Listen: "127.0.0.1:0"}, nil)
+	b, err := bridge.New(snap, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

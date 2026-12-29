@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // selfAnchored is the device kit's TrustAnchors port on jcm.SelfAnchored:
@@ -53,7 +54,7 @@ func TestAnnounceThroughTheNodesCommissionerReach(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	kit := func(key string) (*device.JointFabricAdministrator, *jointfabric.Administrator) {
-		jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key},
+		jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key},
 			dsdef.Declare{Sync: nopSync{}}, jfadef.Declare{AdministratorPort: newKeyPort(t), TrustAnchors: selfAnchored{}})
 		if err != nil {
 			t.Fatal(err)

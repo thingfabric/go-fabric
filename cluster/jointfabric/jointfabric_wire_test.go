@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 const (
@@ -113,7 +114,7 @@ func newKeyPort(t *testing.T) keyPort {
 func TestJointCommissioningOverTheWire(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{StableKey: endpoint.StringKey("jfa"), Name: "jfa"},
+	jfa, err := device.NewJointFabricAdministrator(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("jfa"), Name: "jfa"},
 		dsdef.Declare{Sync: nopSync{}}, jfadef.Declare{AdministratorPort: newKeyPort(t)})
 	if err != nil {
 		t.Fatal(err)

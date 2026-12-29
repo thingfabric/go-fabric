@@ -59,7 +59,7 @@ func TestPASESessionWhoseFailSafeArmIsRefusedIsClosed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc, failSafe: role.Control()}, vc, salt, iterations, nil)
+	pa, err := buildPaseAdapterFromContext(ctx, sessions, &RootClusters{GeneralCommissioning: gc, failSafe: role.Control()}, vc, salt, iterations, versiontestParameters())
 	if err != nil {
 		t.Fatal(err)
 	}

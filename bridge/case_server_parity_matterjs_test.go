@@ -37,7 +37,8 @@ func TestParity_CaseServer_KeepsDefaultTimingForARejectedSigma1(t *testing.T) {
 	ipk := newCaseTestIPK(t)
 	ours := newCaseTestIdentity(t, 0xBBBB, 1, ipk)
 	responder := sigma.ResponderConfig{
-		Identity: ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
+		SessionParameters: ownParameters(),
+		Identity:          ours, Verifier: caseTestVerifier{}, SessionID: 0x2001,
 		Resolver: oneFabricResolver{ours: ours, rootPub: ourRootPub},
 	}
 	a := NewCaseAdapter(CaseConfig{Responder: responder})

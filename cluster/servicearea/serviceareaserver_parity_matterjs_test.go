@@ -42,6 +42,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Common Area Namespace tags (packages/node/src/tags/CommonAreaNamespaceTag.ts
@@ -67,7 +68,7 @@ func createNode(t *testing.T, cfg servicearea.Config) error {
 		return err
 	}
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	rvc, err := devicelayer.NewRoboticVacuumCleaner(context.Background(), devicelayer.Options{StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
+	rvc, err := devicelayer.NewRoboticVacuumCleaner(context.Background(), devicelayer.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("rvc:1"), Name: "rvc"},
 		sadef.Declare{HostServer: srv},
 		// createNode's run mode and operational state
 		// (ServiceAreaServerTest.ts:27-49 at 2fc8945be), which device.New

@@ -12,6 +12,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Example builds the bridge of docs/getting-started/device.md — one on/off
@@ -26,6 +27,7 @@ func Example() {
 	_, _ = rand.Read(salt) // a SPAKE2+ salt of its own per start, never a constant
 
 	n, err := node.New(ctx, node.Config{
+		Surface: surface.Policies{Version: surface.Matter16},
 		Commissioning: node.Commissioning{ // change the passcode and discriminator for anything real
 			Passcode: 20202021, Discriminator: 3840,
 			PBKDFIterations: 1000, Salt: salt,
@@ -43,7 +45,7 @@ func Example() {
 	}
 	defer func() { _ = n.Stop(ctx) }()
 
-	light, err := device.NewOnOffLight(ctx, device.Options{StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
+	light, err := device.NewOnOffLight(ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light-1"), Name: "Desk lamp"})
 	if err != nil {
 		fmt.Println(err)
 		return

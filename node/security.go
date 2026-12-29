@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
@@ -708,7 +709,8 @@ type security struct {
 
 // responderSessionParams is the SessionParameters the node's PASE and
 // CASE responders advertise (PBKDFParamResponse tag 5, Sigma2's
-// responderSessionParams): bridge.DefaultSessionParameters with the TCP
+// responderSessionParams): bridge.DefaultSessionParameters of the node's
+// Matter version with the TCP
 // roles the node serves — tcpServer for incoming, tcpClient for outgoing
 // — so a peer learns them during the handshake and may open TCP to us,
 // and a bitmap of 0 when TCP is off. Mirrors matter.js
@@ -724,7 +726,7 @@ type security struct {
 //
 // intervals are the node's MRP intervals ([Config.Sessions]); nil is the
 // defaults (ServerNetworkRuntime.ts:366 spreads sessions.intervals).
-func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, intervals *SessionIntervals) *sessionparams.Parameters {
+func responderSessionParams(version *schema.VersionProfile, tcp bridge.TCPConfig, maxPathsPerInvoke uint16, intervals *SessionIntervals) *sessionparams.Parameters {
 	var transports uint16
 	if tcp.Incoming {
 		transports |= sessionparams.TransportTCPServer
@@ -732,7 +734,7 @@ func responderSessionParams(tcp bridge.TCPConfig, maxPathsPerInvoke uint16, inte
 	if tcp.Outgoing {
 		transports |= sessionparams.TransportTCPClient
 	}
-	p := bridge.SessionParametersFor(transports, 0)
+	p := bridge.SessionParametersFor(version, transports, 0)
 	if maxPathsPerInvoke != 0 {
 		p.MaxPathsPerInvoke = maxPathsPerInvoke
 	}

@@ -27,6 +27,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -240,7 +241,7 @@ func TestDefaultCmdFieldsWriter_EmptyStruct(t *testing.T) {
 // ReportData returns non-nil bytes of length > 0 that parse as a TLV Structure.
 func TestEncodeReportData_Empty(t *testing.T) {
 	t.Parallel()
-	b, err := EncodeReportData(im.ReportData{})
+	b, err := EncodeReportData(versiontest.IM(), im.ReportData{})
 	if err != nil {
 		t.Fatalf("EncodeReportData: unexpected error: %v", err)
 	}
@@ -262,7 +263,7 @@ func TestEncodeReportData_Empty(t *testing.T) {
 // WriteResponse returns non-nil bytes of length > 0 that parse as a TLV Structure.
 func TestEncodeWriteResponse_Empty(t *testing.T) {
 	t.Parallel()
-	b, err := EncodeWriteResponse(im.WriteResponse{})
+	b, err := EncodeWriteResponse(versiontest.IM(), im.WriteResponse{})
 	if err != nil {
 		t.Fatalf("EncodeWriteResponse: unexpected error: %v", err)
 	}
@@ -285,7 +286,7 @@ func TestEncodeWriteResponse_Empty(t *testing.T) {
 // Structure.
 func TestEncodeInvokeResponse_Empty(t *testing.T) {
 	t.Parallel()
-	b, err := EncodeInvokeResponse(im.InvokeResponse{})
+	b, err := EncodeInvokeResponse(versiontest.IM(), im.InvokeResponse{})
 	if err != nil {
 		t.Fatalf("EncodeInvokeResponse: unexpected error: %v", err)
 	}
@@ -339,6 +340,7 @@ func TestSendReply_UnstartedListenerReturnsErr(t *testing.T) {
 	t.Parallel()
 	// Bare bridge — listener is nil (zero value).
 	b := &Bridge{
+		cfg:      Config{Version: versiontest.Profile()},
 		logger:   slog.Default(),
 		sessions: noopSessionLookup{},
 	}
@@ -650,7 +652,7 @@ func TestChunkReportData_SplitsOversizedList(t *testing.T) {
 	var got []uint16
 	parts := 0
 	for ci, c := range chunks {
-		body, err := EncodeReportData(c)
+		body, err := EncodeReportData(versiontest.IM(), c)
 		if err != nil {
 			t.Fatalf("EncodeReportData: %v", err)
 		}
@@ -732,7 +734,7 @@ func TestChunkReportData_OversizedSingleAttributeDowngradesToStatus(t *testing.T
 		t.Errorf("downgraded status entry lost the original path: got %+v, want %+v", got.Path, rep.Path)
 	}
 
-	body, err := EncodeReportData(chunks[0])
+	body, err := EncodeReportData(versiontest.IM(), chunks[0])
 	if err != nil {
 		t.Fatalf("EncodeReportData: %v", err)
 	}
@@ -762,7 +764,7 @@ func TestChunkReportData_OversizedSingleAttributeAmongOthers(t *testing.T) {
 
 	var sawStatus, sawEndpoint1, sawEndpoint3 bool
 	for _, c := range chunks {
-		body, err := EncodeReportData(c)
+		body, err := EncodeReportData(versiontest.IM(), c)
 		if err != nil {
 			t.Fatalf("EncodeReportData: %v", err)
 		}
@@ -823,7 +825,7 @@ func TestChunkReportData_OversizedSingleEventDowngradesToStatus(t *testing.T) {
 		t.Errorf("status=%v, want StatusResourceExhausted", got.Status.Status)
 	}
 
-	body, err := EncodeReportData(chunks[0])
+	body, err := EncodeReportData(versiontest.IM(), chunks[0])
 	if err != nil {
 		t.Fatalf("EncodeReportData: %v", err)
 	}

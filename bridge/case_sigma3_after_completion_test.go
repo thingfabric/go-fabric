@@ -111,7 +111,8 @@ func prepareCASE(t *testing.T, r *unsecuredRig, clk clock.Clock) *completedCase 
 	sessions, released := new(atomic.Int32), new(atomic.Int32)
 	newAdapter := func() *CaseAdapter {
 		responder := sigma.ResponderConfig{
-			Identity: ours, Verifier: caseTestVerifier{}, SessionID: completedCaseSessionID,
+			SessionParameters: ownParameters(),
+			Identity:          ours, Verifier: caseTestVerifier{}, SessionID: completedCaseSessionID,
 			Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
 		}
 		a := NewCaseAdapter(CaseConfig{Responder: responder})

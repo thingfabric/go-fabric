@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -40,7 +41,8 @@ func TestWithdrawFabric_RemovesAnnouncedOperationalRecord(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		noop := mdns.NewNoop()
 		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New: unexpected error: %v", err)
@@ -88,7 +90,8 @@ func TestWithdrawFabric_NeverAnnounced_NoPanic(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		noop := mdns.NewNoop()
 		b, err := bridge.New(emptySnapshotter, noop, bridge.Config{
-			Listen: "127.0.0.1:0",
+			Version: versiontest.Profile(),
+			Listen:  "127.0.0.1:0",
 		}, nil)
 		if err != nil {
 			t.Fatalf("New: unexpected error: %v", err)
@@ -133,7 +136,7 @@ func (*failingAdvertiser) Withdraw(context.Context, string, string) error { retu
 func TestAnnounceAndWithdrawFabricReturnThePublisherError(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		b, err := bridge.New(emptySnapshotter, &failingAdvertiser{mdns.NewNoop()}, bridge.Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := bridge.New(emptySnapshotter, &failingAdvertiser{mdns.NewNoop()}, bridge.Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatalf("New: %v", err)
 		}

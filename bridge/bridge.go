@@ -297,6 +297,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/restticker"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/tcp"
@@ -436,6 +437,11 @@ type Snapshotter func(ctx context.Context) (*endpoint.Topology, error)
 // [Snapshotter], and holding a second copy of them here would be a
 // setting that looks live and changes nothing.
 type Config struct {
+	// Version is the profile of the Matter version the node is built at;
+	// required ([ErrNoVersion]). Every message the bridge sends states its
+	// Interaction Model revision.
+	Version *schema.VersionProfile
+
 	// Listen is the UDP bind address. Empty defaults to ":5540" via
 	// the udp package's MatterPort default.
 	Listen string
@@ -844,10 +850,14 @@ type Bridge struct {
 // store — to build that topology — but it passes it to its assembler,
 // not here.
 //
-// New does NOT touch the network — call [Start] for that.
+// New does NOT touch the network — call [Start] for that. A cfg without a
+// Version is refused ([ErrNoVersion]).
 func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.Logger) (*Bridge, error) {
 	if snap == nil {
 		return nil, errors.New("bridge: snapshotter is required")
+	}
+	if cfg.Version == nil {
+		return nil, ErrNoVersion
 	}
 	if cfg.TCP.MaxInboundConnections < 0 {
 		return nil, fmt.Errorf("bridge: TCP.MaxInboundConnections %d is negative", cfg.TCP.MaxInboundConnections)
@@ -881,6 +891,15 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		return nil, err
 	}
 	return br, nil
+}
+
+// ErrNoVersion refuses a [Config] without a Version.
+var ErrNoVersion = errors.New("bridge: no Matter version")
+
+// imRevision is the node's Interaction Model revision, which every message
+// the bridge sends states.
+func (b *Bridge) imRevision() datatype.InteractionModelRevision {
+	return b.cfg.Version.InteractionModelRevision()
 }
 
 // isNilPort reports whether a port an interface carries is absent: a nil

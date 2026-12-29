@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -234,7 +235,7 @@ func TestJSONCompat(t *testing.T) {
 // write sets its OnTime, and the values read back render as the JSON sent.
 func TestJSONOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,7 +298,7 @@ func TestJSONOnASite(t *testing.T) {
 // hand-written cluster/core server.
 func TestJSONAccessControlOnASite(t *testing.T) {
 	t.Parallel()
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: device.StringKey("light"), Name: "light"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

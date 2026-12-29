@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestReadClusterOnARemovedEndpoint: ReadCluster's path names an endpoint
@@ -20,7 +21,7 @@ import (
 // as no values and no error, as the testing guide says.
 func TestReadClusterOnARemovedEndpoint(t *testing.T) {
 	t.Parallel()
-	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{StableKey: device.StringKey("plug"), Name: "plug"})
+	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plug"), Name: "plug"})
 	if err != nil {
 		t.Fatal(err)
 	}

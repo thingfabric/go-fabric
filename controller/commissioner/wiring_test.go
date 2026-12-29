@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
@@ -32,7 +33,7 @@ func loopbackManager(t *testing.T) (*exchange.Manager, *net.UDPAddr) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

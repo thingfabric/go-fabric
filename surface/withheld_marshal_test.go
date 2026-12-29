@@ -38,7 +38,7 @@ func TestWithheldSynthesisedClusterMarshals(t *testing.T) {
 				if el.Levels == 0 {
 					continue
 				}
-				_, _, err := surface.Evaluate([]surface.Element{el}, surface.Policies{Level: l})
+				_, _, err := surface.Evaluate([]surface.Element{el}, surface.Policies{Version: surface.Matter16, Level: l})
 				var we *surface.WithheldError
 				if !errors.As(err, &we) {
 					continue

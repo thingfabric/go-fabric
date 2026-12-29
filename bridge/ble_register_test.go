@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusingGATT is a GATT peripheral whose platform refuses the Matter GATT
@@ -41,7 +42,7 @@ func TestStartBLERegistersBeforeItAdvertises(t *testing.T) {
 			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:02", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
 			refused := errors.New("the platform refuses the service")
 			g := &refusingGATT{Radio: p.Radio(), refusal: refused}
-			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: g})
+			h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: g})
 			if err := h.bridge.StartBLE(context.Background(), bleWindow); !errors.Is(err, refused) {
 				t.Fatalf("StartBLE with a refused service = %v, want the refusal", err)
 			}
@@ -57,7 +58,7 @@ func TestStartBLERegistersBeforeItAdvertises(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			p := &bletest.Peripheral{Address: "C0:FF:EE:00:00:03", Discriminator: 3840, VendorID: 0xFFF1, ProductID: 0x8001}
-			h := newConnHarness(t, Config{Listen: "127.0.0.1:0", GATT: p.Radio()})
+			h := newConnHarness(t, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", GATT: p.Radio()})
 			if err := h.bridge.StartBLE(context.Background(), bleWindow); err != nil {
 				t.Fatalf("StartBLE: %v", err)
 			}

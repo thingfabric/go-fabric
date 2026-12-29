@@ -30,6 +30,13 @@ const (
 	rootSurfaceKey     = "basic_information.surface_digest"
 )
 
+// matterVersionKey is the setting the node's Matter version is kept under,
+// beside the root's ConfigurationVersion, as the patch the module serves of
+// it ("1.6.1"). It is read for one thing: to notice at the next start that
+// the version changed. Which version a node runs at is the host's
+// ([Config].Surface).
+const matterVersionKey = "basic_information.matter_version"
+
 // maxChanged bounds the announced changes [Node.Surface] reports.
 const maxChanged = 100
 
@@ -154,6 +161,40 @@ func (p persisted) forgetSurface(ctx context.Context, key string) {
 	}
 }
 
+// matterVersion is the Matter version stored under [matterVersionKey]; ""
+// when none is.
+func (p persisted) matterVersion(ctx context.Context) (string, error) {
+	v, _, err := p.st.GetSetting(ctx, store.Setting(matterVersionKey))
+	return v, err
+}
+
+// versionChange compares the node's Matter version with the one the store
+// keeps. The first start on a store records it and announces nothing; a
+// store that fails the read leaves the question to the next announcement.
+// changed says that the version is another than before: the revisions
+// BasicInformation states are then others at once, so the announcement
+// raises the root's ConfigurationVersion and stores the version with it.
+func (n *Node) versionChange(ctx context.Context) (before string, changed bool) {
+	now := string(n.version.Level())
+	before, err := n.persisted.matterVersion(ctx)
+	if err == nil && before == "" {
+		err = n.persisted.st.SetSetting(ctx, store.Setting(matterVersionKey), now)
+	}
+	if err != nil {
+		n.logger.WarnContext(ctx, "matter_version.persist", slog.Any("err", err))
+		return "", false
+	}
+	return before, before != "" && before != now
+}
+
+// announceVersion adds the node's Matter version to the settings an
+// announcement writes, and logs the change from before.
+func (n *Node) announceVersion(ctx context.Context, before string, values map[store.SettingKey]string) {
+	now := string(n.version.Level())
+	values[store.Setting(matterVersionKey)] = now
+	n.logger.InfoContext(ctx, "matter version changed", slog.String("from", before), slog.String("to", now))
+}
+
 // surfaceDrift is one endpoint whose effective surface differs from the
 // one persisted for it.
 type surfaceDrift struct {
@@ -174,8 +215,9 @@ type surfaceDrift struct {
 // every cluster the [surface.Diff] names, persists the raised versions and
 // the new surfaces, and logs one "surface changed" record per endpoint. A
 // change of the root's or the Aggregator's surface raises the root's
-// version alone. An endpoint without a persisted surface — its first
-// assembly — is persisted without a raise; an unchanged one writes
+// version alone, and so does another Matter version than the store's last
+// ([Node.versionChange]), with or without a changed surface. An endpoint
+// without a persisted surface — its first assembly — is persisted without a raise; an unchanged one writes
 // nothing.
 //
 // matter.js provides the raise and leaves the "when" to the application
@@ -219,7 +261,8 @@ func (n *Node) announceSurface(ctx context.Context) {
 			drifts = append(drifts, d)
 		}
 	}
-	if len(drifts) == 0 {
+	versionBefore, versionChanged := n.versionChange(ctx)
+	if len(drifts) == 0 && !versionChanged {
 		return
 	}
 	// The device of each changed bridged endpoint is raised — every
@@ -258,6 +301,9 @@ func (n *Node) announceSurface(ctx context.Context) {
 		}
 		values[store.Setting(drifts[i].storeKey)] = v
 	}
+	if versionChanged {
+		n.announceVersion(ctx, versionBefore, values)
+	}
 	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
 		n.logger.WarnContext(ctx, "configuration_version.persist", slog.Any("err", err))
 	}
@@ -279,16 +325,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 		change := SurfaceChange{Endpoint: d.key, Before: d.before, After: d.after, Changes: d.changes, At: at}
 		n.recordChange(change)
 		announced = append(announced, change)
-		lines := make([]string, 0, len(d.changes))
-		for i := range d.changes {
-			lines = append(lines, d.changes[i].String())
-		}
-		n.logger.InfoContext(ctx, "surface changed",
-			slog.String("key", d.key),
-			slog.Int("endpoint", int(d.ep.ID)),
-			slog.String("from", hex.EncodeToString(d.before[:])[:12]),
-			slog.String("to", hex.EncodeToString(d.after[:])[:12]),
-			slog.Any("changed", lines))
+		n.logDrift(ctx, d)
 	}
 	// The observers run last, once every change is recorded and logged:
 	// an observer that reads Node.Surface sees the whole announcement.
@@ -299,6 +336,20 @@ func (n *Node) announceSurface(ctx context.Context) {
 	n.deliverMu.Lock()
 	n.deliverQ = append(n.deliverQ, announced...)
 	n.deliverMu.Unlock()
+}
+
+// logDrift logs an endpoint's announced surface change.
+func (n *Node) logDrift(ctx context.Context, d *surfaceDrift) {
+	lines := make([]string, 0, len(d.changes))
+	for i := range d.changes {
+		lines = append(lines, d.changes[i].String())
+	}
+	n.logger.InfoContext(ctx, "surface changed",
+		slog.String("key", d.key),
+		slog.Int("endpoint", int(d.ep.ID)),
+		slog.String("from", hex.EncodeToString(d.before[:])[:12]),
+		slog.String("to", hex.EncodeToString(d.after[:])[:12]),
+		slog.Any("changed", lines))
 }
 
 // deliverSurfaceChanges hands the queued surface changes to the

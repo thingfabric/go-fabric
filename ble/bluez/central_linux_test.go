@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
 	"thingfabric.dev/go-fabric/controller/ble/bletest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/btp"
 )
 
@@ -222,7 +223,7 @@ func TestDialOverBlueZ(t *testing.T) {
 			if err != nil || len(devs) != 1 || devs[0].Peripheral.Address != p.Address {
 				t.Fatalf("Find: %v %v", devs, err)
 			}
-			ch, err := ble.Dial(ctx, c, devs[0].Peripheral, ble.DialOptions{})
+			ch, err := ble.Dial(ctx, c, devs[0].Peripheral, ble.DialOptions{Version: versiontest.Profile()})
 			if err != nil {
 				t.Fatalf("Dial: %v", err)
 			}
@@ -303,7 +304,7 @@ func TestConnectNeedsC1AndC2(t *testing.T) {
 		return n
 	}
 	before := connects()
-	if _, err := ble.Dial(t.Context(), c, ble.Peripheral{Address: "AA:BB:CC:DD:EE:01"}, ble.DialOptions{}); !errors.Is(err, ErrNoMatterService) {
+	if _, err := ble.Dial(t.Context(), c, ble.Peripheral{Address: "AA:BB:CC:DD:EE:01"}, ble.DialOptions{Version: versiontest.Profile()}); !errors.Is(err, ErrNoMatterService) {
 		t.Fatalf("Dial = %v, want ErrNoMatterService", err)
 	}
 	if n := connects() - before; n != 1 {
@@ -467,7 +468,7 @@ func TestDialAwaitsTheATTMTUExchange(t *testing.T) {
 			}
 			done := make(chan dialed, 1)
 			go func() {
-				ch, err := ble.Dial(ctx, c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Clock: clock})
+				ch, err := ble.Dial(ctx, c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile(), Clock: clock})
 				done <- dialed{ch, err}
 			}()
 			for !slices.Contains(clock.Armed(), ble.ATTMTUSettleTimeout) {

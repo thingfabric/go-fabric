@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // quietMeterRig is a started bridge with one metering endpoint, on a fake
@@ -54,7 +55,7 @@ func newQuietMeterRig(t *testing.T, attr datatype.AttributeID) *quietMeterRig {
 			FriendlyName: "Meter", Measurement: r.src,
 		}}}})
 	}
-	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Listen: "127.0.0.1:0", Clock: r.clk}, nil)
+	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: r.clk}, nil)
 	r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)
@@ -387,7 +388,7 @@ func TestProjectedChangeAdvancesItsVersionOnce(t *testing.T) {
 				FriendlyName: "Battery", Measurement: src,
 			}}}})
 		}
-		b := startOn(t, newTestNet(), snap, nil, Config{Listen: "127.0.0.1:0"}, nil)
+		b := startOn(t, newTestNet(), snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		attachSpied(b, subscription.NewManager(subscription.Config{}, nil))
 		ep := b.Topology().Bridged()[0]
 		const powerSource = 0x002F

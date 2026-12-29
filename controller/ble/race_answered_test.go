@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/discovery"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ble"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // deviceFeed is a discovery transport that reports each device sent on it.
@@ -48,7 +49,7 @@ func TestDialMarksTheRaceAttemptAnsweredOnConnect(t *testing.T) {
 			discovery.SessionOptions{Clock: raceClock, Timeout: 10 * time.Minute},
 			func(ctx context.Context, c discovery.Candidate, _ func() bool) (string, error) {
 				central := &silentCentral{conn: &silent{gone: make(chan struct{})}}
-				_, err := ble.Dial(ctx, central, ble.Peripheral{Address: c.Device.InstanceID}, ble.DialOptions{Clock: dialClock})
+				_, err := ble.Dial(ctx, central, ble.Peripheral{Address: c.Device.InstanceID}, ble.DialOptions{Version: versiontest.Profile(), Clock: dialClock})
 				mu.Lock()
 				ended[c.Device.InstanceID] = true
 				mu.Unlock()

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/mdns"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // countingAdvertiser counts the node's on-demand re-announcements.
@@ -42,7 +43,7 @@ func (fullWiFi) DisconnectNetwork(context.Context) error                  { retu
 func TestWiFiDriverHandedOverUnwrapped(t *testing.T) {
 	t.Parallel()
 	var host contract.WiFiDriver = fullWiFi{}
-	n := &Node{cfg: Config{Network: Network{WiFi: &WiFi{Driver: host}}}}
+	n := &Node{cfg: Config{Surface: surface.Policies{Version: surface.Matter16}, Network: Network{WiFi: &WiFi{Driver: host}}}}
 	drv := n.wifiDriver()
 	if drv != host {
 		t.Fatalf("the node hands the server %T, want the host's driver", drv)
@@ -54,7 +55,7 @@ func TestWiFiDriverHandedOverUnwrapped(t *testing.T) {
 	if !watcher || !disconnector || !reporter || !switcher {
 		t.Errorf("as handed to the server: watcher %v disconnector %v reporter %v switcher %v; want all", watcher, disconnector, reporter, switcher)
 	}
-	if (&Node{cfg: Config{Network: Network{WiFi: &WiFi{}}}}).wifiDriver() != nil {
+	if (&Node{cfg: Config{Surface: surface.Policies{Version: surface.Matter16}, Network: Network{WiFi: &WiFi{}}}}).wifiDriver() != nil {
 		t.Error("a driver without Network.WiFi.Driver")
 	}
 }

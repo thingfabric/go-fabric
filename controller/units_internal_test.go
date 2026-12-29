@@ -16,6 +16,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/sessionparams"
 )
 
@@ -26,14 +27,14 @@ import (
 func TestSessionIntervalsAreSessionparams(t *testing.T) {
 	t.Parallel()
 	s := &sessionparams.Intervals{Active: 400 * time.Millisecond}
-	p := localParameters(TCPConfig{}, s)
+	p := localParameters(versiontest.Profile(), TCPConfig{}, s)
 	if p == nil || p.SessionIdleInterval != 500 || p.SessionActiveInterval != 400 || p.SessionActiveThreshold != 4000 {
 		t.Fatalf("parameters %+v", p)
 	}
 	if validSessions(nil) != nil || validSessions(s) != nil {
 		t.Fatal("valid intervals refused")
 	}
-	if localParameters(TCPConfig{}, nil) != nil {
+	if localParameters(versiontest.Profile(), TCPConfig{}, nil) != nil {
 		t.Fatal("no intervals and no TCP: parameters")
 	}
 	for name, c := range map[string]struct {

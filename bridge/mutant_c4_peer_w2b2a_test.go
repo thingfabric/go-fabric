@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -30,7 +31,7 @@ func TestCommissioningCompleteWithoutPASESessionClosesNothingW2B2a(t *testing.T)
 	}{{name: "no session registry"}, {name: "no PASE session", registry: true}} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"}, nil)
+			b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -57,7 +58,7 @@ func peerSessionW2B2a(t *testing.T) *PeerSession {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.sessions = lostPeerLookup{sid: sid, sess: sess, fabric: 1}
 	b.sessionRegistry = &orderedRegistry{count: 1}
 	return &PeerSession{b: b, link: peerLink{sessionID: sid, addr: routeOf(&net.UDPAddr{IP: net.IPv6loopback, Port: 5540})}}
@@ -77,7 +78,7 @@ func (n octetsW2B2a) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) {
 func invokeRequestLenW2B2a(t *testing.T, fields octetsW2B2a) int {
 	t.Helper()
 	enc := tlv.NewEncoder()
-	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
+	im.MarshalInvokeRequestTLV(enc, versiontest.IM(), im.InvokeRequest{Invokes: []im.CommandInvocation{{
 		Path:   im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0029, Command: 0x00},
 		Fields: fields,
 	}}}, func(enc *tlv.Encoder, tag tlv.Tag, v any) { fields.EncodeTLV(enc, tag) })

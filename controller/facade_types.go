@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
 	"thingfabric.dev/go-fabric/thread/netdiag"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -36,6 +37,14 @@ import (
 // conversion. script/archcheck holds every exported signature of
 // controller to its own types, these aliases, controller/client and the
 // facade packages.
+
+// Matter16 is Matter 1.6, for [Config].Version ([surface.Matter16]);
+// [surface.Versions] lists what the module serves.
+const Matter16 Version = surface.Matter16
+
+// Version is the Matter version the controller speaks, [Config].Version
+// ([surface.Version]).
+type Version = surface.Version
 
 // The seams [Controller] hands out.
 type (

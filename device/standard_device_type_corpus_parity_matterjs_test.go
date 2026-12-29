@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // standardDeviceTypeNames is STANDARD_DEVICE_TYPE_NAMES
@@ -194,7 +195,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 		// validator refuses the endpoint, a warn-mode one reports it. With the
 		// tags matter.js's fixture gives it (ClosureTag.Door) nothing is owed.
 		t.Run("refuses a Closure endpoint without the tags its Descriptor TagList requires", func(t *testing.T) {
-			bare, err := newWith(ClosureType(), Options{StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
+			bare, err := newWith(ClosureType(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -216,7 +217,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 				t.Errorf("warn-mode validation refused: %v", err)
 			}
 
-			tagged, err := newWith(ClosureType(), Options{StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
+			tagged, err := newWith(ClosureType(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}

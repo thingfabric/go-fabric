@@ -1082,7 +1082,7 @@ func (b *Bridge) ackUnansweredRequest(rx inbound) {
 // replyStatus answers rx with a StatusResponse of status, which carries the
 // acknowledgement owed. op names what is refused, for the log.
 func (b *Bridge) replyStatus(rx inbound, op string, status contract.Status) error {
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+	body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: status})
 	if err != nil {
 		debugReplyError(b.logger, "encode_status_"+op, rx.src, err)
 		return err
@@ -1304,7 +1304,7 @@ func markConfigurationVersionDirty(mgr *subscription.Manager, ep datatype.Endpoi
 // ten seconds for a WriteResponse to a write it could not decode).
 func (b *Bridge) replyDecodeError(rx inbound, op string, decodeErr error) error {
 	status := im.StatusOf(decodeErr)
-	body, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+	body, err := EncodeStatusResponse(b.imRevision(), im.StatusResponse{Status: status})
 	if err != nil {
 		return err
 	}

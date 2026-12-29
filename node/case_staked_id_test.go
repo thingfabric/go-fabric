@@ -27,7 +27,7 @@ func TestCASEHandshakesThatDoNotFinishLeaveNoSessionIDReserved(t *testing.T) {
 	sessions := operational.NewManager()
 	ids := newCaseIdentities(slog.New(slog.DiscardHandler), nil)
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
-		adapter, err := buildCaseAdapter(context.Background(), sessions, ids, nil, slog.New(slog.DiscardHandler), nil)
+		adapter, err := buildCaseAdapter(context.Background(), sessions, ids, versiontestParameters(), slog.New(slog.DiscardHandler), nil)
 		if err != nil {
 			return nil
 		}
@@ -64,7 +64,7 @@ func TestAFailedCASEHandshakeReleasesOnlyItsOwnStake(t *testing.T) {
 	fx := newCaseFabricFixture(t)
 	sessions := operational.NewManager()
 	provider := bridge.NewPerExchangeCaseProvider(func() *bridge.CaseAdapter {
-		adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, nil, slog.New(slog.DiscardHandler), nil)
+		adapter, err := buildCaseAdapter(context.Background(), sessions, fx.ids, versiontestParameters(), slog.New(slog.DiscardHandler), nil)
 		if err != nil {
 			return nil
 		}

@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestObserveAfterStart: hooks registered on a started node see a
@@ -203,11 +204,11 @@ func TestNewWindowCredentials(t *testing.T) {
 // names and revisions, and its device type's revision.
 func TestTopologyClusters(t *testing.T) {
 	t.Parallel()
-	owner, err := device.NewBridgedNode(context.Background(), device.Options{StableKey: endpoint.StringKey("owner"), Name: "owner"})
+	owner, err := device.NewBridgedNode(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner"), Name: "owner"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	part, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("owner/light"), Name: "light"})
+	part, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("owner/light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}

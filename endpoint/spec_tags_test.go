@@ -16,13 +16,14 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAssembleRefusesAManufacturerTagWithoutLabel: a [endpoint.Spec] whose Tags
 // the Descriptor refuses fails the assembly, naming its key.
 func TestAssembleRefusesAManufacturerTagWithoutLabel(t *testing.T) {
 	t.Parallel()
-	a, err := endpoint.New(memstore.New(), endpoint.Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+	a, err := endpoint.New(memstore.New(), endpoint.Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

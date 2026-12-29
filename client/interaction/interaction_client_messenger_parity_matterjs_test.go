@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -145,7 +146,7 @@ func TestInteractionClientMessengerSubscribe(t *testing.T) {
 			t.Fatalf("SubscribeRequest %+v (%v)", sr, err)
 		}
 		priming := encode(t, func(e *tlv.Encoder) {
-			im.ReportData{HasSubscription: true, SubscriptionID: 1}.MarshalTLV(e, func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
+			im.ReportData{HasSubscription: true, SubscriptionID: 1}.MarshalTLV(e, versiontest.IM(), func(*tlv.Encoder, tlv.Tag, im.AttributeValue) error { return nil })
 		})
 		s.reply(t, req, im.InteractionModelProtocolID, im.OpcodeReportData, priming)
 		status := s.next(t)
@@ -291,7 +292,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		size := func(f func(*tlv.Encoder)) int { return len(encode(t, f)) }
 		requestSize := func(n int) int {
 			return size(func(e *tlv.Encoder) {
-				im.WriteRequest{Writes: small(n)}.MarshalTLV(e, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { e.PutBool(tag, true); return nil })
+				im.WriteRequest{Writes: small(n)}.MarshalTLV(e, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error { e.PutBool(tag, true); return nil })
 			})
 		}
 		count := 1
@@ -302,7 +303,7 @@ func TestInteractionClientMessengerWrites(t *testing.T) {
 		for _, w := range small(count) {
 			worst.Responses = append(worst.Responses, im.AttributeStatus{Path: w.Path, Status: im.StatusIB{Status: contract.StatusFailure, ClusterStatus: 1, HasClusterStatus: true}})
 		}
-		if size(worst.MarshalTLV) <= exchange.MaxPayloadSize {
+		if size(versiontest.At(worst.MarshalTLV)) <= exchange.MaxPayloadSize {
 			t.Fatalf("the worst WriteResponse of %d writes fits one message", count)
 		}
 		writes := make([]interaction.WriteRequest, 0, count)

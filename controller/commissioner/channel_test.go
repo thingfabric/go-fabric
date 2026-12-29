@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/controller/ca"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -45,7 +46,7 @@ func (b *blackhole) Close(context.Context) error {
 func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	t.Parallel()
 	b := &blackhole{closed: make(chan struct{})}
-	mgr, err := exchange.NewManager(b, exchange.Config{})
+	mgr, err := exchange.NewManager(b, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestCommissionOverChannelClosesItOnFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	udp, err := exchange.NewManager(b, exchange.Config{})
+	udp, err := exchange.NewManager(b, exchange.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

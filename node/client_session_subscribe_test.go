@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // labelWatch is a subscription of the controller to the device's NodeLabel
@@ -128,7 +129,7 @@ func TestSubscribeOnAClientSession(t *testing.T) {
 func TestSubscriptionFollowsAcrossStacks(t *testing.T) {
 	ctx := parityCtx(t)
 	site := tcpSite(t)
-	light, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("l:1"), Name: "l"})
+	light, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("l:1"), Name: "l"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,6 +10,7 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 )
 
@@ -34,7 +35,7 @@ func TestStopWaitsForTheSessionReannounce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		adv := &slowReannouncer{Noop: mdns.NewNoop(), entered: make(chan struct{}), release: make(chan struct{})}
-		b, err := New(wbEmptySnapshotter, adv, Config{Listen: "127.0.0.1:0"}, nil)
+		b, err := New(wbEmptySnapshotter, adv, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

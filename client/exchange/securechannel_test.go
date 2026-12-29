@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -32,7 +33,7 @@ func statusBody(general mrp.GeneralStatusCode, code mrp.SecureChannelStatusCode)
 func TestPeerCloseSession(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
-	m, conn, _ := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	s, p := newSecurePair(t, m, 0x0361, false)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	next := make(chan error, 1)
@@ -65,7 +66,7 @@ func TestPeerCloseSession(t *testing.T) {
 // acknowledged when it asks for it (ExchangeManager.ts:490-500).
 func TestPeerSecureChannelOthers(t *testing.T) {
 	t.Parallel()
-	m, conn, _ := newTestManager(t, Config{})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	s, p := newSecurePair(t, m, 0x0362, false)
 	cases := []struct {
 		name     string

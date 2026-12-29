@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -75,7 +76,7 @@ func invokeCaptured(t *testing.T, path im.ConcreteCommandPath, fields spec.Encod
 func encodedInvoke(t *testing.T, req im.InvokeRequest) im.InvokeRequest {
 	t.Helper()
 	b := encode(t, func(e *tlv.Encoder) {
-		im.MarshalInvokeRequestTLV(e, req, func(e *tlv.Encoder, tag tlv.Tag, _ any) {
+		im.MarshalInvokeRequestTLV(e, versiontest.IM(), req, func(e *tlv.Encoder, tag tlv.Tag, _ any) {
 			e.StartStruct(tag)
 			_ = e.EndContainer()
 		})

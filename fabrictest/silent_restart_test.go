@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -60,7 +61,7 @@ func sendGiveUpBudget(t *testing.T, pr *peer.Peer, s *exchange.Session) time.Dur
 	for i := range exchange.MaxTransmissions {
 		budget += max(exchange.RetransmissionInterval(i, iv, true, 1, pad), exchange.RetransmissionInterval(i, iv, false, 1, pad))
 	}
-	local := exchange.IntervalsOf(exchange.DefaultLocalParameters())
+	local := exchange.IntervalsOf(exchange.DefaultLocalParameters(versiontest.Profile()))
 	return budget + exchange.MaxPeerResponseTime(nil, false, local, exchange.DefaultExpectedProcessingTime, pad)
 }
 

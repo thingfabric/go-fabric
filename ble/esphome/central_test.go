@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/ble/esphome"
 	"thingfabric.dev/go-fabric/ble/esphome/esphometest"
 	"thingfabric.dev/go-fabric/ble/esphome/internal/wire"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 var testKey = base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32))
@@ -290,7 +291,7 @@ func TestConnectErrors(t *testing.T) {
 	}
 	// ble.Dial does not ask again for a peripheral no proxy can reach.
 	var log bytes.Buffer
-	if _, err := ble.Dial(ctx, c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Logger: slog.New(slog.NewTextHandler(&log, nil))}); !errors.Is(err, esphome.ErrUnknownPeripheral) || strings.Contains(log.String(), "matter.ble.dial_again") {
+	if _, err := ble.Dial(ctx, c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile(), Logger: slog.New(slog.NewTextHandler(&log, nil))}); !errors.Is(err, esphome.ErrUnknownPeripheral) || strings.Contains(log.String(), "matter.ble.dial_again") {
 		t.Fatalf("Dial = %v, log %q, want one attempt", err, log.String())
 	}
 	if _, err := c.Connect(ctx, ble.Peripheral{Address: "nope"}); err == nil {
@@ -372,7 +373,7 @@ func TestProxyLossDuringSession(t *testing.T) {
 	f := fake(t, esphometest.Options{}, p)
 	c := central(t, esphome.Options{}, esphome.Proxy{Addr: f.Addr()})
 	scanFor(t, c, p.Address)
-	ch, err := ble.Dial(context.Background(), c, ble.Peripheral{Address: p.Address}, ble.DialOptions{})
+	ch, err := ble.Dial(context.Background(), c, ble.Peripheral{Address: p.Address}, ble.DialOptions{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

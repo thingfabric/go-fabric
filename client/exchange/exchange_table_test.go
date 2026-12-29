@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -22,7 +23,7 @@ import (
 func TestExchangesAreKeyedBySession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		sA, pA := newSecurePair(t, m, 0x0401, false)
 		sB, pB := newSecurePair(t, m, 0x0402, false)
 		release := make(chan struct{})
@@ -55,7 +56,7 @@ func TestExchangesAreKeyedBySession(t *testing.T) {
 // (#freeExchangeIdFor) at 2fc8945be.
 func TestInitiateSkipsAnIDInUseOnTheSession(t *testing.T) {
 	t.Parallel()
-	m, _, _ := newTestManager(t, Config{})
+	m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 	sA, _ := newSecurePair(t, m, 0x0401, false)
 	sB, _ := newSecurePair(t, m, 0x0402, false)
 	first, err := m.Initiate(sA, im.InteractionModelProtocolID, Options{})
@@ -99,7 +100,7 @@ func TestNoExchangeRegistersOnAClosedSession(t *testing.T) {
 	t.Parallel()
 	t.Run("accept", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		s, _ := newSecurePair(t, m, 0x0501, false)
 		s.Close()
 		if x := m.accept(s, &Message{ExchangeID: 3, ProtocolID: im.InteractionModelProtocolID, Opcode: im.OpcodeReportData, Initiator: true}); x != nil {
@@ -119,7 +120,7 @@ func TestNoExchangeRegistersOnAClosedSession(t *testing.T) {
 	})
 	t.Run("Initiate against Close", func(t *testing.T) {
 		t.Parallel()
-		m, _, _ := newTestManager(t, Config{})
+		m, _, _ := newTestManager(t, Config{Version: versiontest.Profile()})
 		for range 200 {
 			s, err := m.NewUnsecuredSession(peerAddr, nil)
 			if err != nil {

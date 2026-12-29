@@ -126,18 +126,25 @@ type PeerActivityReader interface {
 // wall-clock step. False when the session is gone or the registry does not
 // keep it.
 func (s *PeerSession) LastActivityMonotonic() (time.Duration, bool) {
+	e, ok := s.entry()
+	if !ok {
+		return 0, false
+	}
+	return e.LastPeerActivityMonotonic()
+}
+
+// entry is the registry's entry of the session; false when the session is
+// gone or the registry keeps none.
+func (s *PeerSession) entry() (*operational.Entry, bool) {
 	s.b.mu.RLock()
 	reg := s.b.sessionRegistry
 	s.b.mu.RUnlock()
 	r, ok := reg.(PeerActivityReader)
 	if !ok {
-		return 0, false
+		return nil, false
 	}
 	e, err := r.Get(s.link.sessionID)
-	if err != nil || e == nil {
-		return 0, false
-	}
-	return e.LastPeerActivityMonotonic()
+	return e, err == nil && e != nil
 }
 
 // transport is the network of the session's route as [net.Addr.Network]
@@ -167,6 +174,16 @@ func (e *invokeStatusError) Error() string {
 
 // MatterStatusCode implements [im.StatusCodeError].
 func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status.Status }
+
+// peerRevision is the Interaction Model revision the peer stated in the
+// session's handshake; 0 when it stated none, or the session is gone.
+func (s *PeerSession) peerRevision() uint16 {
+	e, ok := s.entry()
+	if !ok {
+		return 0
+	}
+	return e.PeerInteractionModelRevision()
+}
 
 // Invoke implements [core.OTAProviderSession]: one InvokeRequest on a new
 // exchange, the InvokeResponse awaited for as long as matter.js's exchange
@@ -199,7 +216,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 	defer func() { _ = ex.Close() }()
 
 	enc := tlv.NewEncoder()
-	im.MarshalInvokeRequestTLV(enc, im.InvokeRequest{Invokes: []im.CommandInvocation{{
+	im.MarshalInvokeRequestTLVWith(enc, s.b.imRevision(), im.InvokeRequest{Invokes: []im.CommandInvocation{{
 		Path:   im.ConcreteCommandPath{Endpoint: endpoint, Cluster: clusterID, Command: commandID},
 		Fields: fields,
 	}}}, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
@@ -209,7 +226,7 @@ func (s *PeerSession) Invoke(ctx context.Context, endpoint datatype.EndpointNumb
 		}
 		enc.StartStruct(tag)
 		_ = enc.EndContainer()
-	})
+	}, im.RequestFlagsForSending(s.b.imRevision(), false, false, s.peerRevision()))
 	payload, err := enc.Bytes()
 	if err != nil {
 		return nil, err

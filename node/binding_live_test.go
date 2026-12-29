@@ -38,8 +38,10 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
@@ -326,7 +328,7 @@ func TestLiveBinding(t *testing.T) {
 		c.Logger = slog.New(dutLog)
 	}, func(n *node.Node) error {
 		var err error
-		if sw, err = device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
+		if sw, err = device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch"), Name: "switch"}); err != nil {
 			return err
 		}
 		return n.Aggregator().Add(context.Background(), sw)
@@ -354,7 +356,7 @@ func TestLiveBinding(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr, err := exchange.NewManager(l, exchange.Config{Logger: slog.New(slog.DiscardHandler)})
+	mgr, err := exchange.NewManager(l, exchange.Config{Version: versiontest.Profile(), Logger: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +544,7 @@ func TestLiveBinding(t *testing.T) {
 	// the binding manager registers it (BindingServer.ts:120-125), so the
 	// host's handler sees both entries established again without a write.
 	restarted := newNode(t, dut.cfg)
-	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch"), Name: "switch"})
+	sw2, err := device.NewOnOffLightSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch"), Name: "switch"})
 	if err != nil {
 		t.Fatal(err)
 	}

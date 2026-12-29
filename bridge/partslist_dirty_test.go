@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestReassembleMarksEveryChangedPartsList: after a reassembly
@@ -36,7 +37,7 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 				{ID: 5, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withPart {
-				eps = append(eps, &endpoint.Endpoint{ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})
+				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})
 			}
 			return &endpoint.Topology{Endpoints: eps}, nil
 		}

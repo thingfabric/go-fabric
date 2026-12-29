@@ -22,6 +22,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -87,7 +88,7 @@ func (l *tcpSessionBindingLog) has(msg string) bool {
 // session registry; logger nil leaves New's default.
 func tcpSessionBindingBridge(t *testing.T, logger *slog.Logger) (*Bridge, *fakeSessionRegistry) {
 	t.Helper()
-	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Listen: "127.0.0.1:0"}, logger)
+	b, err := New(wbEmptySnapshotter, newFakeAdvertiser(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, logger)
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	kit "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // joinedDimmer is a dimmer that ramps by itself and has a power switch; it
@@ -109,7 +110,7 @@ type joinedLight struct {
 
 func newJoinedLight(t *testing.T, dev *joinedDimmer, on bool) *joinedLight {
 	t.Helper()
-	d, err := kit.NewDimmableLight(context.Background(), kit.Options{StableKey: endpoint.StringKey("dimmer")},
+	d, err := kit.NewDimmableLight(context.Background(), kit.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("dimmer")},
 		onoffdef.Declare{Sink: dev, Initial: onoffdef.Patch{OnOff: &on}},
 		lvldef.Declare{Ramp: dev})
 	if err != nil {

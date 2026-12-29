@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // holdSink is a thermostatdef.Sink that records the holds it is told and
@@ -50,7 +51,9 @@ func (h *holdSink) SetTemperatureSetpointHold(_ context.Context, hold thermostat
 // sets neither serves neither.
 func TestThermostatDeclaresHoldAndRunningState(t *testing.T) {
 	t.Parallel()
-	opts := func(key string) device.Options { return device.Options{StableKey: device.StringKey(key), Name: key} }
+	opts := func(key string) device.Options {
+		return device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey(key), Name: key}
+	}
 	sink := &holdSink{}
 	off, heating := thermostatdef.TemperatureSetpointHoldSetpointHoldOff, thermostatdef.RelayStateHeat
 	d, err := device.NewThermostat(context.Background(), opts("thermo-hold"), thermostatdef.Declare{

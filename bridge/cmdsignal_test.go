@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport"
 )
@@ -69,7 +70,7 @@ func concrete(ep datatype.EndpointNumber, c datatype.ClusterID, a datatype.Attri
 func serveBare(b *Bridge, servers map[datatype.EndpointNumber][]contract.ClusterServer) {
 	topo := &endpoint.Topology{}
 	for id, srvs := range servers {
-		ep := &endpoint.Endpoint{ID: id}
+		ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: id}
 		ep.PublishClusterServers(srvs)
 		topo.Endpoints = append(topo.Endpoints, ep)
 	}
@@ -496,7 +497,7 @@ func TestObserveCommissioningInvoke(t *testing.T) {
 // BTP connection is reported as "ble", one over TCP or UDP as "ip".
 func TestPairingReportNamesTheTransportOfTheRoute(t *testing.T) {
 	t.Parallel()
-	b := &Bridge{}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	for _, tc := range []struct {
 		conn transport.Conn
 		want string

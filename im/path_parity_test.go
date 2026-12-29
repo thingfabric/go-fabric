@@ -22,6 +22,7 @@ package im
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -193,7 +194,7 @@ func TestPathParity_InsertionOrderPreserved(t *testing.T) {
 		},
 	}
 	enc := tlv.NewEncoder()
-	req.MarshalTLV(enc)
+	req.MarshalTLV(enc, versiontest.IM())
 	wire, err := enc.Bytes()
 	if err != nil {
 		t.Fatalf("MarshalTLV: %v", err)

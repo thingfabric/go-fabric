@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/spake2"
 	"thingfabric.dev/go-fabric/transport/mrp"
@@ -38,7 +39,8 @@ import (
 func newUnstartedBridge(t *testing.T) *Bridge {
 	t.Helper()
 	b, err := New(wbEmptySnapshotter, mdns.NewNoop(), Config{
-		Listen: "127.0.0.1:0",
+		Version: versiontest.Profile(),
+		Listen:  "127.0.0.1:0",
 	}, nil)
 	if err != nil {
 		t.Fatalf("New: %v", err)
@@ -210,7 +212,7 @@ func TestBridge_PaseLockedOutAtCap(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)
@@ -259,7 +261,7 @@ func TestBridge_PaseLockout_SurvivesInternalRestore(t *testing.T) {
 		b := newUnstartedBridge(t)
 
 		// The host's standing acceptor.
-		configured := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		configured := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		configured.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		b.attachSharedPaseHandler(configured)
 
@@ -301,7 +303,7 @@ func TestBridge_PaseInFlightSlotReleasedOnPake1Failure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, nil)})
+		a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, nil)})
 		a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 		a.rand = fixedRandom{0x11}
 		b.attachSharedPaseHandler(a)

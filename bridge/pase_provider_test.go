@@ -148,7 +148,7 @@ func TestPerExchangePaseProviderEndsWithThePairingsMinute(t *testing.T) {
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	var released []datatype.SessionID
 	p := NewPerExchangePaseProvider(func() *PaseAdapter {
-		return NewPaseAdapter(PaseConfig{SessionID: 0x3001, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
+		return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), SessionID: 0x3001, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
 	})
 	p.SetClock(clk)
 	p.Resolve(onExchange(1))
@@ -228,7 +228,7 @@ func TestPerExchangePaseProviderAfterAPairingsEnd(t *testing.T) {
 	next, released := datatype.SessionID(0x3000), []datatype.SessionID(nil)
 	p := NewPerExchangePaseProvider(func() *PaseAdapter {
 		next++
-		return NewPaseAdapter(PaseConfig{SessionID: next, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
+		return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), SessionID: next, OnUnfinished: func(id datatype.SessionID) { released = append(released, id) }})
 	})
 	p.SetClock(clk)
 	first := p.Resolve(onExchange(1))
@@ -255,7 +255,7 @@ func TestPerExchangePaseProviderAfterAPairingsEnd(t *testing.T) {
 func TestPerExchangePaseProviderTakesNothingOnceClosed(t *testing.T) {
 	t.Parallel()
 	made := 0
-	p := NewPerExchangePaseProvider(func() *PaseAdapter { made++; return NewPaseAdapter(PaseConfig{}) })
+	p := NewPerExchangePaseProvider(func() *PaseAdapter { made++; return NewPaseAdapter(PaseConfig{SessionParameters: ownParameters()}) })
 	p.SetClock(clocktest.New(time.UnixMilli(1_700_000_000_000)))
 	p.Resolve(onExchange(1))
 	p.Close()

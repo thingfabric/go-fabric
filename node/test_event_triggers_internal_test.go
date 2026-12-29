@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // triggerServer is a cluster server that takes the triggers in codes and
@@ -51,7 +52,7 @@ func TestNodeTestEventTriggersDispatch(t *testing.T) {
 		return triggerServer{name: name, codes: m, seen: &seen}
 	}
 	ep := func(id uint16, servers ...contract.ClusterServer) *endpoint.Endpoint {
-		e := &endpoint.Endpoint{ID: datatype.EndpointNumber(id)}
+		e := &endpoint.Endpoint{Version: versiontest.Profile(), ID: datatype.EndpointNumber(id)}
 		e.PublishClusterServers(servers)
 		return e
 	}

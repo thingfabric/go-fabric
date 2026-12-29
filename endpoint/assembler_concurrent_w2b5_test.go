@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gatedStoreW2B5 is an internalFakeStore safe for concurrent use whose
@@ -67,7 +68,7 @@ func TestConcurrentAssembliesShareTheFirstStateW2B5(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		st := &gatedStoreW2B5{inner: newInternalFakeStore(), gated: StringKey("b"), gate: make(chan struct{})}
-		a, err := New(st, Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+		a, err := New(st, Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -110,7 +111,7 @@ func TestAssembleWaitEndsWithContextW2B5(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		st := &gatedStoreW2B5{inner: newInternalFakeStore(), gated: StringKey("b"), gate: make(chan struct{})}
-		a, err := New(st, Config{VendorID: 0xFFF1, ProductID: 0x8001}, nil)
+		a, err := New(st, Config{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

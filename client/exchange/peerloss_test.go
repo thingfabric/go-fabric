@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -63,7 +64,7 @@ func (r *lossRecorder) count(s *Session) int {
 func TestSessionHandlePeerLoss(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
-	m, conn, _ := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	s := newFabricSession(t, m, 0x0331)
 	if s.FabricIndex() != 1 {
 		t.Fatalf("FabricIndex = %d", s.FabricIndex())
@@ -99,7 +100,7 @@ func TestSessionHandlePeerLoss(t *testing.T) {
 func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
-	m, conn, clock := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	sibling := newFabricSession(t, m, 0x0351)
 	s := newFabricSession(t, m, 0x0352)
 	clock.Advance(time.Second)
@@ -136,7 +137,7 @@ func TestExchangePeerLossClosesThePeersSessions(t *testing.T) {
 func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
-	m, conn, clock := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, clock := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	s := newFabricSession(t, m, 0x0361)
 	x, _ := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	later := newFabricSession(t, m, 0x0362)
@@ -167,7 +168,7 @@ func TestExchangePeerLossLosesItsOwnSessionAtTheSameInstant(t *testing.T) {
 func TestInitiateRefusedOnPeerLostSession(t *testing.T) {
 	t.Parallel()
 	var rec lossRecorder
-	m, conn, _ := newTestManager(t, Config{PeerLost: rec.hook})
+	m, conn, _ := newTestManager(t, Config{Version: versiontest.Profile(), PeerLost: rec.hook})
 	s := newFabricSession(t, m, 0x0371)
 	spared, err := m.Initiate(s, im.InteractionModelProtocolID, Options{})
 	if err != nil {

@@ -16,11 +16,15 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
+
+// testSurface are the policies a test device gets: the version alone.
+var testSurface = surface.Policies{Version: surface.Matter16}
 
 // testOptions are the Options a test device of a given name gets.
 func testOptions(name string) Options {
-	return Options{StableKey: endpoint.StringKey("test:" + name), Name: name, Tags: fixtureTags[name]}
+	return Options{Surface: testSurface, StableKey: endpoint.StringKey("test:" + name), Name: name, Tags: fixtureTags[name]}
 }
 
 // nopGroupStore is a group store with one fabric and nothing else, so the

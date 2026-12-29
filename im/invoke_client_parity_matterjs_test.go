@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -61,7 +63,7 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 		{Path: path, IsStatus: true, Status: StatusIB{Status: contract.StatusFailure, ClusterStatus: 3, HasClusterStatus: true}, CommandRef: 2, HasCommandRef: true},
 	}, MoreChunkedMessages: true}
 	enc := tlv.NewEncoder()
-	in.MarshalTLV(enc, func(enc *tlv.Encoder, tag tlv.Tag, v any) {
+	in.MarshalTLV(enc, versiontest.IM(), func(enc *tlv.Encoder, tag tlv.Tag, v any) {
 		enc.StartStruct(tag)
 		enc.PutUint(tlv.ContextTag(0), v.(uint64)) //nolint:forcetypeassert // test value
 		_ = enc.EndContainer()
@@ -100,24 +102,23 @@ func TestInvokeClientResponseRoundTrip(t *testing.T) {
 
 // TestInvokeClientRequestOptionsParityMatterJS: the client's InvokeRequest
 // carries a DelayReportData under tag 3, both its fields written, ahead of
-// the InteractionModelRevision, and the revision the request names — the
+// the InteractionModelRevision, the one the sender gives — the
 // field order of matter.js TlvInvokeRequest
 // (packages/types/src/protocol/messages/TlvInvokeRequest.ts:17-39 at
-// 2fc8945be) and TlvDelayReportData's two TlvFields. A request without a
-// revision carries [MatterInteractionModelRevision]; the decoder reads
-// back what the encoder wrote.
+// 2fc8945be) and TlvDelayReportData's two TlvFields. The decoder reads back what the
+// encoder wrote.
 func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {
 	t.Parallel()
-	encode := func(req InvokeRequest) []byte {
+	encode := func(req InvokeRequest, rev datatype.InteractionModelRevision) []byte {
 		enc := tlv.NewEncoder()
-		MarshalInvokeRequestTLV(enc, req, func(*tlv.Encoder, tlv.Tag, any) {})
+		MarshalInvokeRequestTLV(enc, rev, req, func(*tlv.Encoder, tlv.Tag, any) {})
 		b, err := enc.Bytes()
 		if err != nil {
 			t.Fatal(err)
 		}
 		return b
 	}
-	want := func(drd *DelayReportData, revision uint8) []byte {
+	want := func(drd *DelayReportData, revision datatype.InteractionModelRevision) []byte {
 		return encodeStruct(t, func(e *tlv.Encoder) {
 			e.PutBool(tlv.ContextTag(0), false)
 			e.PutBool(tlv.ContextTag(1), false)
@@ -136,17 +137,17 @@ func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {
 		name     string
 		req      InvokeRequest
 		drd      *DelayReportData
-		revision uint8
+		revision datatype.InteractionModelRevision
 	}{
-		{"defaults", InvokeRequest{}, nil, MatterInteractionModelRevision},
-		{"zero DelayReportData", InvokeRequest{DelayReportData: &DelayReportData{}}, &DelayReportData{}, MatterInteractionModelRevision},
+		{"defaults", InvokeRequest{}, nil, versiontest.IM()},
+		{"zero DelayReportData", InvokeRequest{DelayReportData: &DelayReportData{}}, &DelayReportData{}, versiontest.IM()},
 		{
 			"DelayReportData and revision",
-			InvokeRequest{DelayReportData: &DelayReportData{DelayMinMs: 100, DelayJitterWindowMs: 250}, InteractionModelRevision: 11},
+			InvokeRequest{DelayReportData: &DelayReportData{DelayMinMs: 100, DelayJitterWindowMs: 250}},
 			&DelayReportData{DelayMinMs: 100, DelayJitterWindowMs: 250}, 11,
 		},
 	} {
-		got := encode(c.req)
+		got := encode(c.req, c.revision)
 		if w := want(c.drd, c.revision); !bytes.Equal(got, w) {
 			t.Fatalf("%s: %s", c.name, bytesDiff(got, w))
 		}
@@ -170,7 +171,7 @@ func TestInvokeClientRequestOptionsParityMatterJS(t *testing.T) {
 		{DelayReportData{DelayMinMs: 1000, DelayJitterWindowMs: 1000}, "35032500e8032501e80318"},
 		{DelayReportData{DelayMinMs: 200, DelayJitterWindowMs: 500}, "35032400c82501f40118"},
 	} {
-		got := hex.EncodeToString(encode(InvokeRequest{DelayReportData: &c.drd}))
+		got := hex.EncodeToString(encode(InvokeRequest{DelayReportData: &c.drd}, versiontest.IM()))
 		if !strings.Contains(got, c.hex) {
 			t.Fatalf("%+v: %s does not contain matter.js's %s", c.drd, got, c.hex)
 		}

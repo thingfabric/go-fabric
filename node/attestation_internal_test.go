@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/secure/attestation"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // writeChainFiles writes a fresh test chain for 0xFFF1/0x8002 as DER files.
@@ -52,7 +53,7 @@ func writeChainFiles(t *testing.T) (files AttestationFiles, chain *attestation.C
 // the error to block with. A pointer to a variant is refused.
 func TestAttestationFilesLoad(t *testing.T) {
 	files, chain, cd := writeChainFiles(t)
-	c := Config{Attestation: AttestationFromFiles{Files: files}}
+	c := Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: AttestationFromFiles{Files: files}}
 	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil {
 		t.Fatal(blocked, err)
 	}
@@ -62,27 +63,27 @@ func TestAttestationFilesLoad(t *testing.T) {
 		t.Fatal("AttestationFromFiles did not load the chain and the CD")
 	}
 
-	c = Config{Attestation: AttestationFromFiles{}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: AttestationFromFiles{}}
 	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation != nil {
 		t.Fatalf("empty files: %v %v, attestation %v — want the test chain", blocked, err, c.Attestation)
 	}
 
 	broken := files
 	broken.PAIPath = filepath.Join(t.TempDir(), "missing.der")
-	c = Config{Attestation: AttestationFromFiles{Files: broken}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: AttestationFromFiles{Files: broken}}
 	if blocked, err := c.resolveAttestation(); err == nil || blocked != nil || !strings.Contains(err.Error(), "attestation files") {
 		t.Fatalf("missing PAI: %v %v, want an error", blocked, err)
 	}
-	c = Config{Attestation: AttestationFromFiles{Files: broken, BlockCommissioningOnError: true}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: AttestationFromFiles{Files: broken, BlockCommissioningOnError: true}}
 	if blocked, err := c.resolveAttestation(); err != nil || blocked == nil || c.Attestation != nil {
 		t.Fatalf("missing PAI, blocking: %v %v, want the error to block with and the test chain", blocked, err)
 	}
 
-	c = Config{Attestation: &AttestationMaterial{Chain: chain}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: &AttestationMaterial{Chain: chain}}
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "is not AttestationFromFiles") {
 		t.Fatalf("a pointer variant: %v, want refused", err)
 	}
-	c = Config{Attestation: AttestationProvider(nil)}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, Attestation: AttestationProvider(nil)}
 	if err := c.Validate(); err == nil || !strings.Contains(err.Error(), "AttestationProvider is nil") {
 		t.Fatalf("a nil provider: %v, want refused", err)
 	}
@@ -112,15 +113,15 @@ func TestAttestationBlocksCommissioning(t *testing.T) {
 // product (the zero description) does not judge.
 func TestAttestationFilesProduct(t *testing.T) {
 	files, _, _ := writeChainFiles(t) // VID 0xFFF1, PID 0x8002
-	c := Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8002}, Attestation: AttestationFromFiles{Files: files}}
+	c := Config{Surface: surface.Policies{Version: surface.Matter16}, ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8002}, Attestation: AttestationFromFiles{Files: files}}
 	if blocked, err := c.resolveAttestation(); err != nil || blocked != nil || c.Attestation == nil {
 		t.Fatalf("matching product: %v %v", blocked, err)
 	}
-	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files}}
 	if _, err := c.resolveAttestation(); !errors.Is(err, attestation.ErrProductMismatch) {
 		t.Fatalf("other product id: err = %v, want ErrProductMismatch", err)
 	}
-	c = Config{ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files, BlockCommissioningOnError: true}}
+	c = Config{Surface: surface.Policies{Version: surface.Matter16}, ProductDescription: ProductDescription{VendorID: 0xFFF1, ProductID: 0x8003}, Attestation: AttestationFromFiles{Files: files, BlockCommissioningOnError: true}}
 	if blocked, err := c.resolveAttestation(); err != nil || !errors.Is(blocked, attestation.ErrProductMismatch) || c.Attestation != nil {
 		t.Fatalf("other product id, blocking: blocked %v err %v", blocked, err)
 	}

@@ -38,7 +38,8 @@ func TestReplayedSigma1UnderOtherKeysEndsNoHandshake(t *testing.T) {
 		provider := NewPerExchangeCaseProvider(func() *CaseAdapter {
 			next++
 			responder := sigma.ResponderConfig{
-				Identity: ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(next),
+				SessionParameters: ownParameters(),
+				Identity:          ours, Verifier: caseTestVerifier{}, SessionID: datatype.SessionID(next),
 				Resolver: oneFabricResolver{ours: ours, rootPub: rootPub},
 			}
 			a := NewCaseAdapter(CaseConfig{Responder: responder})
@@ -102,7 +103,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
@@ -139,7 +140,7 @@ func TestCaseProviderEvictsOnlyForAHandshakeThatBegan(t *testing.T) {
 func TestCaseProviderLifetimeRunsFromTheHandshake(t *testing.T) {
 	t.Parallel()
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})
 	})
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	p.SetClock(clk)
@@ -163,7 +164,7 @@ func TestCaseProviderForgetReportsTheEviction(t *testing.T) {
 	t.Parallel()
 	var evicted []HandshakeKey
 	p := NewPerExchangeCaseProvider(func() *CaseAdapter {
-		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionID: 0x2000}})
+		return NewCaseAdapter(CaseConfig{Responder: sigma.ResponderConfig{SessionParameters: ownParameters(), SessionID: 0x2000}})
 	})
 	p.OnEvict(func(k HandshakeKey) { evicted = append(evicted, k) })
 	k := HandshakeKey{InitiatorNodeID: 0x1000, ExchangeID: 1}

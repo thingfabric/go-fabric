@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
@@ -65,7 +66,7 @@ func (l *logBufferW2B2b) lines(parts ...string) []string {
 func loggedBridgeW2B2b(t *testing.T) (*Bridge, *logBufferW2B2b) {
 	t.Helper()
 	logs := &logBufferW2B2b{}
-	b := startOnLogged(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Listen: "127.0.0.1:0"},
+	b := startOnLogged(t, newTestNet(), wbEmptySnapshotter, mdns.NewNoop(), Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"},
 		slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})), nil)
 	return b, logs
 }

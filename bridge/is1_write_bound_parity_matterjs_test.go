@@ -14,6 +14,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,7 +38,7 @@ func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 		if err != nil {
 			t.Fatalf("attributeValueReader: %v", err)
 		}
-		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
+		bi, err := mattercore.NewBasicInformation(mattercore.BasicInformationConfig{Version: versiontest.Profile(), VendorID: 0xFFF1, ProductID: 0x8001, NodeLabel: "n", VendorName: "v", ProductName: "p", SerialNumber: "s"})
 		if err != nil {
 			t.Fatalf("NewBasicInformation: %v", err)
 		}

@@ -64,7 +64,7 @@ func (timedValve) Close(context.Context) error                      { return nil
 func TestOneMatterTimePerNode(t *testing.T) {
 	t.Parallel()
 	rows := surface.NewExtensions(append([]string{"BD-chip-TimeSynchronization-Features"}, valve.Ahead.IDs()...)...)
-	waterValve, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "Valve", Surface: surface.Policies{Extensions: rows}},
+	waterValve, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "Valve", Surface: surface.Policies{Version: surface.Matter16, Extensions: rows}},
 		valvedef.Declare{Features: valvedef.FeatureTimeSync, StateSource: timedValve{}})
 	if err != nil {
 		t.Fatal(err)
@@ -160,7 +160,7 @@ func TestThermostatSuggestionsOnTheHostClock(t *testing.T) {
 	count := uint8(1)
 	types := []thermostatdef.PresetTypeStruct{{PresetScenario: thermostatdef.PresetScenarioOccupied, NumberOfPresets: 1}}
 	presets := []thermostatdef.PresetStruct{{PresetHandle: spec.ValueOf(handle), PresetScenario: thermostatdef.PresetScenarioOccupied, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(true)}}
-	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Extensions: rows}},
+	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Version: surface.Matter16, Extensions: rows}},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets | thermostatdef.FeatureThermostatSuggestions,
 			Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
@@ -234,7 +234,7 @@ func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {
 	rows := surface.NewExtensions(valve.Ahead.IDs()...)
 	newValve := func(key string, features valvedef.Feature) node.Endpoint {
 		t.Helper()
-		v, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key, Surface: surface.Policies{Extensions: rows}},
+		v, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey(key), Name: key, Surface: surface.Policies{Version: surface.Matter16, Extensions: rows}},
 			valvedef.Declare{Features: features, StateSource: timedValve{}})
 		if err != nil {
 			t.Fatal(err)
@@ -279,7 +279,7 @@ func TestTimeSyncValveNeedsTheNodesTime(t *testing.T) {
 	count := uint8(1)
 	types := []thermostatdef.PresetTypeStruct{{PresetScenario: thermostatdef.PresetScenarioOccupied, NumberOfPresets: 1}}
 	presets := []thermostatdef.PresetStruct{{PresetHandle: spec.ValueOf(handle), PresetScenario: thermostatdef.PresetScenarioOccupied, HeatingSetpoint: &heat, BuiltIn: spec.ValueOf(true)}}
-	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Extensions: rows}},
+	thermostat, err := device.NewThermostat(context.Background(), device.Options{StableKey: device.StringKey("thermostat"), Name: "Thermostat", Surface: surface.Policies{Version: surface.Matter16, Extensions: rows}},
 		thermostatdef.Declare{
 			Features: thermostatdef.FeatureHeating | thermostatdef.FeaturePresets | thermostatdef.FeatureThermostatSuggestions,
 			Initial:  thermostatdef.Patch{NumberOfPresets: &count, PresetTypes: &types, Presets: &presets},
@@ -316,7 +316,7 @@ func TestMatterTimeWatchEndsAtStop(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	rows := surface.NewExtensions(append([]string{"BD-chip-TimeSynchronization-Features"}, valve.Ahead.IDs()...)...)
-	v, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "valve", Surface: surface.Policies{Extensions: rows}},
+	v, err := device.NewWaterValve(context.Background(), device.Options{StableKey: device.StringKey("valve"), Name: "valve", Surface: surface.Policies{Version: surface.Matter16, Extensions: rows}},
 		valvedef.Declare{Features: valvedef.FeatureTimeSync, StateSource: timedValve{}})
 	if err != nil {
 		t.Fatal(err)

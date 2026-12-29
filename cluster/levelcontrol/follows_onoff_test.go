@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	kit "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestLevelFollowsEveryOnOffChange: LevelControl reacts to each change of
@@ -54,7 +55,7 @@ func TestLevelFollowsEveryOnOffChange(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				light, err := kit.NewDimmableLight(t.Context(), kit.Options{StableKey: endpoint.StringKey("light")},
+				light, err := kit.NewDimmableLight(t.Context(), kit.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light")},
 					onoffdef.Declare{Initial: onoffdef.Patch{OnOff: &tc.startOn}},
 					lvldef.Declare{Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Initial: lvldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(100)))}, Transitions: true})
 				if err != nil {

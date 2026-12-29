@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 type tlsKeys struct{}
@@ -81,7 +82,7 @@ func invokeOn(t *testing.T, srv contract.ClusterServer, cmd datatype.CommandID, 
 // PushAvStreamTransport, declared without TLS lookups, validates its
 // TLSEndpointID against them.
 func TestNodeServesTheTLSServers(t *testing.T) {
-	cam, err := device.NewCamera(context.Background(), device.Options{StableKey: endpoint.StringKey("cam"), Name: "cam"},
+	cam, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("cam"), Name: "cam"},
 		padef.Declare{PushTransportPort: pushPort{}}, cameraRequired())
 	if err != nil {
 		t.Fatal(err)

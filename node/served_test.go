@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestReadServedAttributes (issue #388): the facade reads the values a
@@ -33,6 +34,7 @@ func TestReadServedAttributes(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	label := spec.Nullable[string]{Value: "Left"}
 	light, err := device.NewOnOffLight(context.Background(), device.Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: device.StringKey("light"), Name: "Lamp",
 		Tags: []device.SemanticTag{{MfgCode: spec.Nullable[datatype.VendorID]{Null: true}, NamespaceId: 7, Tag: 1, Label: &label}},
 	}, onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(true)}})

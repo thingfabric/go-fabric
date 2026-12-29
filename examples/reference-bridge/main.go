@@ -57,8 +57,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // CSA test identity. 0xFFF1 is the Connectivity Standards Alliance's test
@@ -158,7 +158,7 @@ func parseFlags() flags {
 	flag.UintVar(&f.icdActiveMillis, "icd-active-mode-duration-ms", defaultICDActiveMillis, "with --icd-lit: the ActiveModeDuration in milliseconds (the lit-icd app's --icdActiveModeDurationMs)")
 	flag.BoolVar(&f.lightSwitch, "light-switch", false, "TESTING ONLY: add an On/Off Light Switch whose Binding entries the node resolves, and the app-pipe command SendOnOffToBindings that has it send OnOff On or Off to them, for the binding certification cases; turns on the node's client stack; see light_switch.go")
 	flag.BoolVar(&f.bridgeSim, "bridge-sim", false, "TESTING ONLY: add the bridge matter.js's bridge test instance simulates after chip's bridge-app — \"Light 1\", \"TempSensor 1\" and \"2\", a battery-powered \"Composed Device\" with two temperature sensors as its parts, \"Action Light 1\"–\"4\" — and the app-pipe commands toggleBridgedLights, warmBridgedTemperatureSensors, renameBridgedLights, addBridgedLight and removeBridgedLight, for the bridge-client certification case TC-BR-4; see bridge_sim.go")
-	flag.StringVar(&f.specLevel, "spec-level", "", "the Matter specification level to compose at (surface.Policies.Level): one of the revisions matter.js has shipped, "+levelList()+"; the default is the pin's. Optional elements the level does not know are removed, devices whose type it does not know are withheld and logged, behaviour and ClusterRevision stay the pin's; an unknown level stops the daemon with the list; see surface.go")
+	flag.StringVar(&f.specLevel, "spec-level", "", "the Matter specification level to compose at (surface.Policies.Level): one of the revisions matter.js has shipped, "+levelList()+"; the default is the newest patch of the daemon's Matter version. Optional elements the level does not know are removed, devices whose type it does not know are withheld and logged, behaviour and ClusterRevision stay the pin's; an unknown level stops the daemon with the list; see surface.go")
 	flag.StringVar(&f.profiles, "profile", "", "comma-separated controller profiles to compose for (surface.Policies.Profiles): "+profileList()+". A profile removes only what a Reproduced row of notes/parity/controller_profiles.md names and logs every other row that names a served element as a warning decision; a profile's level applies when --spec-level is not set; an unknown profile stops the daemon with the list; see surface.go")
 	flag.BoolVar(&f.tlsSim, "tls-sim", false, "TESTING ONLY: serve TlsCertificateManagement and TlsClientManagement on the root over a software P-256 key store kept in --db, for the TLS certification families and the camera's push transport; see tls.go")
 	flag.BoolVar(&f.cameraSim, "camera-sim", false, "TESTING ONLY: add a simulated Camera and Chime after chip's camera-app (no media is captured or sent), and a simulated battery PowerSource on the root, for the camera certification families; with --tls-sim its push transports reach the root's TLS clusters; see camera.go")
@@ -564,6 +564,7 @@ func nodeConfig(f flags, passcode uint32, discriminator uint16, tcp node.TCPConf
 	applier *otaApplier, actions contract.ClusterServer, logger *slog.Logger,
 ) node.Config {
 	cfg := node.Config{
+		Surface: surface.Policies{Version: daemonVersion},
 		Network: node.Network{Listen: f.listen, TCP: tcp, MDNS: mdnsConfig(f)},
 		Commissioning: node.Commissioning{
 			Passcode: passcode, Discriminator: discriminator,
@@ -743,13 +744,15 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 	return b.String()
 }
 
-// deviceTypeRevision reads a device type's revision from the generated
-// matter.js snapshot instead of restating it, so a schema regeneration
-// propagates here without an edit. A device type absent from the snapshot is
+// deviceTypeRevision reads a device type's revision from the profile of the
+// daemon's Matter version instead of restating it, so a schema regeneration
+// propagates here without an edit. A device type the version does not have is
 // a programming error in this file, not a runtime condition.
 func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
-	if rev, ok := schema.DeviceTypeRevision(id); ok {
-		return rev
+	if v, err := daemonVersion.Profile(); err == nil {
+		if rev, ok := v.DeviceTypeRevision(id); ok {
+			return rev
+		}
 	}
-	panic(fmt.Sprintf("device type %#06x is not in the matter.js schema snapshot", id))
+	panic(fmt.Sprintf("Matter %s has no device type %#06x", daemonVersion, id))
 }

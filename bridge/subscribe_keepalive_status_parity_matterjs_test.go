@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -80,7 +81,7 @@ func TestKeepAliveStatusParity(t *testing.T) {
 			if !present || suppress {
 				t.Fatalf("keep-alive SuppressResponse present=%v value=%v, want present and false: the keep-alive asks the peer for its status", present, suppress)
 			}
-			answer, err := EncodeStatusResponse(im.StatusResponse{Status: status})
+			answer, err := EncodeStatusResponse(versiontest.IM(), im.StatusResponse{Status: status})
 			if err != nil {
 				t.Fatalf("EncodeStatusResponse: %v", err)
 			}

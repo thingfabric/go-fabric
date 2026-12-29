@@ -648,7 +648,7 @@ func (b *Bridge) sendSubscribeResponse(
 		}
 	}
 	b.imTraceOf(ctx).noteSubscription(subID, req.MinIntervalFloor, maxInt)
-	respBody, err := EncodeSubscribeResponse(im.SubscribeResponse{
+	respBody, err := EncodeSubscribeResponse(b.imRevision(), im.SubscribeResponse{
 		SubscriptionID: subID,
 		MaxInterval:    maxInt,
 	})

@@ -13,6 +13,7 @@ import (
 	basicinfo "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -61,7 +62,7 @@ func TestBlockingHookDoesNotDelayStatusResponse(t *testing.T) {
 	sr.send(t, message.ProtocolHeader{Initiator: true, NeedsAck: true, Opcode: im.OpcodeReportData, ExchangeID: 0x7101, ProtocolID: im.InteractionModelProtocolID},
 		encode(t, func(e *tlv.Encoder) {
 			// A report that asks for its StatusResponse (dataReport suppresses it).
-			im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 8, tlvNode(uintNode(0xFFF2)))}}.MarshalTLV(e,
+			im.ReportData{SubscriptionID: id, HasSubscription: true, Reports: []im.AttributeReport{value(0, basicinfo.ClusterID, 2, 8, tlvNode(uintNode(0xFFF2)))}}.MarshalTLV(e, versiontest.IM(),
 				func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 					interaction.Raw(v.Value.(spec.Node)).EncodeTLV(e, tag)
 					return nil

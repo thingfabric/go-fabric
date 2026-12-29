@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -16,11 +17,11 @@ import (
 // The tags are the server side's; the shape is matter.js's TlvInvokeRequest
 // / TlvInvokeResponse (packages/types/src/protocol/messages/).
 
-// MarshalInvokeRequestTLV encodes req as an InvokeRequestMessage:
+// MarshalInvokeRequestTLV encodes req at the revision rev as an InvokeRequestMessage:
 // [MarshalInvokeRequestTLVWith] with the zero [RequestEncoding], both
 // flags written.
-func MarshalInvokeRequestTLV(enc *tlv.Encoder, req InvokeRequest, fieldsWriter CommandFieldsWriter) {
-	MarshalInvokeRequestTLVWith(enc, req, fieldsWriter, RequestEncoding{})
+func MarshalInvokeRequestTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision, req InvokeRequest, fieldsWriter CommandFieldsWriter) {
+	MarshalInvokeRequestTLVWith(enc, rev, req, fieldsWriter, RequestEncoding{})
 }
 
 // MarshalInvokeRequestTLVWith encodes req as an InvokeRequestMessage, each
@@ -29,11 +30,11 @@ func MarshalInvokeRequestTLV(enc *tlv.Encoder, req InvokeRequest, fieldsWriter C
 // at 2fc8945be): SuppressResponse (0) and TimedRequest (1), each left out
 // when it is false and how omits false flags, the DelayReportData (tag 3)
 // when req carries one, both its fields written (TlvDelayReportData.ts,
-// TlvField with a decode fallback only), then req's InteractionModelRevision — this module's
-// [MatterInteractionModelRevision] when 0. fieldsWriter is required: it
+// TlvField with a decode fallback only), then rev as the
+// InteractionModelRevision. fieldsWriter is required: it
 // is called for every command data, and a nil one panics — unlike the
 // reader of [UnmarshalInvokeResponseTLV], which may be nil.
-func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWriter CommandFieldsWriter, how RequestEncoding) {
+func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, rev datatype.InteractionModelRevision, req InvokeRequest, fieldsWriter CommandFieldsWriter, how RequestEncoding) {
 	enc.StartStruct(tlv.AnonymousTag())
 	if req.SuppressResponse || !how.OmitFalseFlags {
 		enc.PutBool(tlv.ContextTag(tagInvokeReqSuppressResponse), req.SuppressResponse)
@@ -58,11 +59,7 @@ func MarshalInvokeRequestTLVWith(enc *tlv.Encoder, req InvokeRequest, fieldsWrit
 		enc.PutUint(tlv.ContextTag(1), uint64(d.DelayJitterWindowMs))
 		_ = enc.EndContainer()
 	}
-	revision := req.InteractionModelRevision
-	if revision == 0 {
-		revision = MatterInteractionModelRevision
-	}
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(revision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 

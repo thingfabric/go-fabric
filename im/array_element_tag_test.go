@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -37,8 +38,8 @@ func TestArrayElementWithATagIsMalformed(t *testing.T) {
 	t.Parallel()
 	attrPath := []ConcreteAttributePath{{Endpoint: 1, Cluster: 6, Attribute: 0, HasEndpoint: true, HasCluster: true, HasAttribute: true}}
 	eventPath := []ConcreteEventPath{{Endpoint: 1, Cluster: 0x3B, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true}}
-	read := func(r ReadRequest) []byte { return encodeWith(r.MarshalTLV) }
-	sub := func(r SubscribeRequest) []byte { return encodeWith(r.MarshalTLV) }
+	read := func(r ReadRequest) []byte { return encodeWith(versiontest.At(r.MarshalTLV)) }
+	sub := func(r SubscribeRequest) []byte { return encodeWith(versiontest.At(r.MarshalTLV)) }
 	uintWriter := func(enc *tlv.Encoder, tag tlv.Tag, _ AttributeValue) error { enc.PutUint(tag, 1); return nil }
 	statusIB := StatusIB{Status: contract.StatusSuccess}
 	cmdPath := ConcreteCommandPath{Endpoint: 1, Cluster: 6, Command: 1}
@@ -78,13 +79,13 @@ func TestArrayElementWithATagIsMalformed(t *testing.T) {
 			return decoded{len(r.EventRequests), err}
 		}},
 		{"WriteRequest WriteRequests", encodeWith(func(enc *tlv.Encoder) {
-			WriteRequest{Writes: []AttributeWrite{{Path: attrPath[0]}}}.MarshalTLV(enc, uintWriter)
+			WriteRequest{Writes: []AttributeWrite{{Path: attrPath[0]}}}.MarshalTLV(enc, versiontest.IM(), uintWriter)
 		}), tagWriteReqWriteRequests, func(b []byte) decoded {
 			r, err := UnmarshalWriteRequestTLV(tlv.NewDecoder(b), nil)
 			return decoded{len(r.Writes), err}
 		}},
 		{"InvokeRequest InvokeRequests", encodeWith(func(enc *tlv.Encoder) {
-			MarshalInvokeRequestTLV(enc, InvokeRequest{Invokes: []CommandInvocation{{Path: cmdPath}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
+			MarshalInvokeRequestTLV(enc, versiontest.IM(), InvokeRequest{Invokes: []CommandInvocation{{Path: cmdPath}}}, func(enc *tlv.Encoder, tag tlv.Tag, _ any) {
 				enc.StartStruct(tag)
 				_ = enc.EndContainer()
 			})
@@ -92,24 +93,24 @@ func TestArrayElementWithATagIsMalformed(t *testing.T) {
 			r, err := UnmarshalInvokeRequestTLV(tlv.NewDecoder(b), nil)
 			return decoded{len(r.Invokes), err}
 		}},
-		{"WriteResponse WriteResponses", encodeWith(WriteResponse{Responses: []AttributeStatus{{Path: attrPath[0], Status: statusIB}}}.MarshalTLV), tagWriteRespResponses, func(b []byte) decoded {
+		{"WriteResponse WriteResponses", encodeWith(versiontest.At(WriteResponse{Responses: []AttributeStatus{{Path: attrPath[0], Status: statusIB}}}.MarshalTLV)), tagWriteRespResponses, func(b []byte) decoded {
 			r, err := UnmarshalWriteResponseTLV(tlv.NewDecoder(b))
 			return decoded{len(r.Responses), err}
 		}},
 		{"ReportData AttributeReports", encodeWith(func(enc *tlv.Encoder) {
-			ReportData{Reports: []AttributeReport{{Path: attrPath[0], Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, uintWriter)
+			ReportData{Reports: []AttributeReport{{Path: attrPath[0], Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, versiontest.IM(), uintWriter)
 		}), tagReportAttributeReports, func(b []byte) decoded {
 			r, err := UnmarshalReportDataTLV(tlv.NewDecoder(b), nil, nil)
 			return decoded{len(r.Reports), err}
 		}},
 		{"ReportData EventReports", encodeWith(func(enc *tlv.Encoder) {
-			ReportData{EventReports: []EventReport{{Path: eventPath[0], Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, uintWriter)
+			ReportData{EventReports: []EventReport{{Path: eventPath[0], Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, versiontest.IM(), uintWriter)
 		}), tagReportEventReports, func(b []byte) decoded {
 			r, err := UnmarshalReportDataTLV(tlv.NewDecoder(b), nil, nil)
 			return decoded{len(r.EventReports), err}
 		}},
 		{"InvokeResponse InvokeResponses", encodeWith(func(enc *tlv.Encoder) {
-			InvokeResponse{Responses: []InvokeResponseEntry{{Path: cmdPath, Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, nil)
+			InvokeResponse{Responses: []InvokeResponseEntry{{Path: cmdPath, Status: statusIB, IsStatus: true}}}.MarshalTLV(enc, versiontest.IM(), nil)
 		}), tagInvokeRespResponses, func(b []byte) decoded {
 			r, err := UnmarshalInvokeResponseTLV(tlv.NewDecoder(b), nil)
 			return decoded{len(r.Responses), err}

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/reportchunk"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -45,7 +46,7 @@ func attr(id uint32, v any) im.AttributeReport {
 
 func encodedSize(t *testing.T, rd im.ReportData) int {
 	t.Helper()
-	b, err := reportchunk.Encode(rd, reportchunk.Writer(write))
+	b, err := reportchunk.Encode(rd, versiontest.IM(), reportchunk.Writer(write))
 	if err != nil {
 		t.Fatal(err)
 	}

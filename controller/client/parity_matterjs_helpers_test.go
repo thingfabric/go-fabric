@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The helpers of the ports of packages/node/test/node/Client*Test.ts and
@@ -94,7 +95,7 @@ func newClientPair(t *testing.T, o clientPairOptions) *clientPair {
 	cp := &clientPair{site: site}
 	topo := fabrictest.Topology{Configure: o.configure}
 	if !o.rootOnly {
-		l, err := device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, o.lightDecls...)
+		l, err := device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light:1"), Name: "light:1"}, o.lightDecls...)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,7 +185,7 @@ func clustersOf(r *interaction.Report, into map[uint32]uint32) {
 
 // newLight is an OnOffLight with the stable key key.
 func newLight(site *fabrictest.Site, key string) (*device.OnOffLight, error) {
-	return device.NewOnOffLight(context.Background(), device.Options{StableKey: endpoint.StringKey(key), Name: key})
+	return device.NewOnOffLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key), Name: key})
 }
 
 // mustAddr parses an IP address.

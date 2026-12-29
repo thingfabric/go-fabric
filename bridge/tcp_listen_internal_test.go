@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/portbind"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/tcp"
 )
 
@@ -49,7 +50,7 @@ func setTCPListen(t *testing.T, fn func(tcp.Config) (*tcp.Listener, error)) {
 
 func transportsBridge(listen string) *Bridge {
 	return &Bridge{
-		cfg:    Config{Listen: listen, TCP: TCPConfig{Incoming: true}},
+		cfg:    Config{Version: versiontest.Profile(), Listen: listen, TCP: TCPConfig{Incoming: true}},
 		logger: slog.New(slog.DiscardHandler),
 	}
 }

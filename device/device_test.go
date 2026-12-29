@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // hostServer is a host's own cluster server.
@@ -140,7 +141,7 @@ func TestOptionsRefused(t *testing.T) {
 		want string
 	}{
 		"nil type":         {nil, opts, nil, "no device type"},
-		"no key":           {OnOffLightType(), Options{}, nil, "needs a StableKey"},
+		"no key":           {OnOffLightType(), Options{Surface: surface.Policies{Version: surface.Matter16}}, nil, "needs a StableKey"},
 		"nil server":       {OnOffLightType(), opts, []Declaration{mountServer(nil)}, "HostServer(nil)"},
 		"declared cluster": {OnOffLightType(), opts, []Declaration{mountServer(&hostServer{id: 6})}, "declare it, onoffdef.Declare{HostServer"},
 		"foreign cluster":  {OnOffLightType(), opts, []Declaration{withOptional(0x0201)}, "no server cluster requirement for cluster 0x0201"},
@@ -352,6 +353,7 @@ func TestParts(t *testing.T) {
 func TestSpec(t *testing.T) {
 	t.Parallel()
 	d, err := NewOnOffPlugInUnit(context.Background(), Options{
+		Surface:   surface.Policies{Version: surface.Matter16},
 		StableKey: endpoint.StringKey("k"), Name: "Plug", Vendor: "ACME", DeviceKey: KeyOf("dev-1"),
 		Conditions: []string{"Active"},
 	})

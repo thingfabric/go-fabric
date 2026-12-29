@@ -113,10 +113,10 @@ func DataVersionFilterSize(f DataVersionFilter) int {
 	return len(b)
 }
 
-// MarshalTLV encodes w as a client sends it: [WriteRequest.MarshalTLVWith]
+// MarshalTLV encodes w at the revision rev as a client sends it: [WriteRequest.MarshalTLVWith]
 // with the zero [RequestEncoding], every flag written.
-func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, valueWriter AttributeValueWriter) error {
-	return w.MarshalTLVWith(enc, valueWriter, RequestEncoding{})
+func (w WriteRequest) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision, valueWriter AttributeValueWriter) error {
+	return w.MarshalTLVWith(enc, rev, valueWriter, RequestEncoding{})
 }
 
 // RequestEncoding is how a client's Invoke or Write request flags go on
@@ -149,27 +149,19 @@ const FalseRequestFlagsOmittedFromRevision = 14
 // their absence as false. That is certain from
 // [FalseRequestFlagsOmittedFromRevision] on, on both sides; omitFalseFlags
 // claims it without looking. In a group nobody's revision is known, so group
-// requests keep them. Every client sender of an Invoke or Write takes its
-// group requests — the Write before it is chunked, so chunk sizes and sent
-// bytes agree. One sender does not yet: the OTA requestor's invokes
-// (bridge.PeerSession.Invoke, bridge/ota_provider_link.go) write the zero
-// encoding, equal on the wire while this module's revision is below 14, and
-// must take the rule when the revision is raised
-// (TestRequestFlagsForSendingParityMatterJS fails then). Mirrors matter.js
+// requests keep them unless omitFalseFlags claims it. own is the sender's
+// revision, its Matter version's; peerRevision the one the peer states in
+// its session parameters. Every client sender of an Invoke or Write takes its
+// flags from here — the Write before it is chunked, so chunk sizes and sent
+// bytes agree. Mirrors matter.js
 // InteractionClientMessenger.requestFlagsForSending
 // (packages/protocol/src/interaction/InteractionMessenger.ts:1640-1664 at
 // 2fc8945be, the rule :1647-1651), whose own revision is a defaulted parameter
-// only tests set (:1645). With this module's revision (12) only omitFalseFlags
-// omits.
-func RequestFlagsForSending(omitFalseFlags, group bool, peerRevision uint16) RequestEncoding {
-	return requestFlagsForSending(omitFalseFlags, group, peerRevision, uint16(MatterInteractionModelRevision))
-}
-
-// requestFlagsForSending is [RequestFlagsForSending] at the revision own,
-// the seam of the parity rows.
-func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) RequestEncoding {
+// only tests set (:1645); here it is the value of the node or controller that
+// sends (ADR 0039).
+func RequestFlagsForSending(own datatype.InteractionModelRevision, omitFalseFlags, group bool, peerRevision uint16) RequestEncoding {
 	return RequestEncoding{OmitFalseFlags: omitFalseFlags ||
-		(own >= FalseRequestFlagsOmittedFromRevision && !group && peer >= FalseRequestFlagsOmittedFromRevision)}
+		(own >= FalseRequestFlagsOmittedFromRevision && !group && peerRevision >= FalseRequestFlagsOmittedFromRevision)}
 }
 
 // MarshalTLVWith encodes w as a client sends it, its flags as how says.
@@ -182,13 +174,13 @@ func requestFlagsForSending(omitFalseFlags, group bool, peer, own uint16) Reques
 // through valueWriter (the attribute's own TLV schema, Write.ts:179-200
 // at 2fc8945be) — MoreChunkedMessages (3), always written, false
 // when no chunk follows (Write.ts:93-95 at 2fc8945be), and
-// InteractionModelRevision (0xFF).
+// InteractionModelRevision (0xFF), rev.
 //
 // A value valueWriter cannot encode fails the request: the error names
 // the attribute's path and wraps the writer's ([ErrUnencodableValue]),
 // and enc holds a partial request the caller discards — a client never
 // sends a value in place of the one it was asked to write.
-func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValueWriter, how RequestEncoding) error {
+func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, rev datatype.InteractionModelRevision, valueWriter AttributeValueWriter, how RequestEncoding) error {
 	enc.StartStruct(tlv.AnonymousTag())
 	if w.SuppressResponse {
 		enc.PutBool(tlv.ContextTag(tagWriteReqSuppressResponse), true)
@@ -210,19 +202,19 @@ func (w WriteRequest) MarshalTLVWith(enc *tlv.Encoder, valueWriter AttributeValu
 	}
 	_ = enc.EndContainer()
 	enc.PutBool(tlv.ContextTag(tagWriteReqMoreChunked), w.MoreChunkedMessages)
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	return enc.EndContainer()
 }
 
 // MarshalTLV encodes r as a client sends it — matter.js
 // packages/types/src/protocol/messages/TlvTimedRequest.ts:13-17 (Timeout
-// (0) in milliseconds, InteractionModelRevision (0xFF)), as
+// (0) in milliseconds, InteractionModelRevision (0xFF), here rev), as
 // InteractionClientMessenger.sendTimedRequest fills it
 // (interaction/InteractionMessenger.ts:1553-1565 at 2fc8945be).
-func (r TimedRequest) MarshalTLV(enc *tlv.Encoder) {
+func (r TimedRequest) MarshalTLV(enc *tlv.Encoder, rev datatype.InteractionModelRevision) {
 	enc.StartStruct(tlv.AnonymousTag())
 	enc.PutUint(tlv.ContextTag(tagTimedReqTimeout), uint64(r.TimeoutMs))
-	enc.PutUint(tlv.ContextTag(tagInteractionModelRevision), uint64(MatterInteractionModelRevision))
+	putRevision(enc, rev)
 	_ = enc.EndContainer()
 }
 

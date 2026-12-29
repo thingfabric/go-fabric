@@ -279,7 +279,7 @@ func TestBatchOpString(t *testing.T) {
 func TestBatchErrorWithheldHeldReplaceIsApplied(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
-	low := surface.Policies{Level: "1.4.2"}
+	low := surface.Policies{Version: surface.Matter16, Level: "1.4.2"}
 	cfg := minimalConfig(nil)
 	cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 	cfg.Surface = low

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -56,7 +57,7 @@ func TestPrimingReportAnswersADeniedConcretePath(t *testing.T) {
 	allowed := im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
 	wildcard := im.ConcreteAttributePath{Cluster: 6, HasCluster: true, Attribute: 0, HasAttribute: true}
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
-	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(slog.DiscardHandler)}
 
 	for _, status := range []contract.Status{contract.StatusUnsupportedAccess, contract.StatusAccessRestricted} {
 		d := &endpointZeroDenied{status: status}
@@ -105,7 +106,7 @@ func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im
 func TestPrimingMatchesStopsAtTheFirstMatch(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, FabricFiltered: true})
-	b := &Bridge{logger: slog.New(slog.DiscardHandler)}
+	b := &Bridge{cfg: Config{Version: versiontest.Profile()}, logger: slog.New(slog.DiscardHandler)}
 	paths := make([]im.ConcreteAttributePath, 5)
 	for i := range paths {
 		paths[i] = im.ConcreteAttributePath{Endpoint: 1, HasEndpoint: true, Cluster: 6, HasCluster: true, Attribute: datatype.AttributeID(i), HasAttribute: true}

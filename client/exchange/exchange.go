@@ -414,6 +414,12 @@ func (x *Exchange) dest() route.Route {
 	return r
 }
 
+// InteractionModelRevision is our own Interaction Model revision
+// ([Manager.InteractionModelRevision]), for the messages sent on x.
+func (x *Exchange) InteractionModelRevision() datatype.InteractionModelRevision {
+	return x.m.InteractionModelRevision()
+}
+
 // Session is the session the exchange runs on.
 func (x *Exchange) Session() *Session { return x.session }
 

@@ -105,7 +105,7 @@ func TestTLSRefusedBelowItsLevel(t *testing.T) {
 	} {
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "node.db")))
 		cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}}
-		cfg.Surface = surface.Policies{Level: tc.level}
+		cfg.Surface = surface.Policies{Version: surface.Matter16, Level: tc.level}
 		err := cfg.Validate()
 		if tc.ok {
 			if err != nil {

@@ -13,6 +13,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAssemblyRefusesBridgedInfoBeyondItsConstraint: a raw Spec's stated
@@ -27,7 +28,7 @@ func TestAssemblyRefusesBridgedInfoBeyondItsConstraint(t *testing.T) {
 	long := strings.Repeat("x", 33)
 	src := deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{dtServer{id: 0x0006}}}
 	assemble := func(s Spec) (*Topology, error) {
-		a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+		a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -77,7 +78,7 @@ func TestBridgedInfoCheckIsTheServingEndpoints(t *testing.T) {
 	src := func() contract.EndpointSource {
 		return deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{dtServer{id: 0x0006}}}
 	}
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +104,7 @@ func TestBridgedInfoCheckRefusesAnIdentity(t *testing.T) {
 	for name, p := range map[string]bdbidef.Patch{
 		"VendorID 0": {VendorId: &vid0}, "VendorID 0xFFF5": {VendorId: &vidHigh}, "ProductID 0": {ProductId: &pid0},
 	} {
-		a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+		a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -84,6 +84,7 @@ func openDB(path string) (*sql.DB, error) { return controller.OpenDB(path) }
 // set, changes the configuration first.
 func open(ctx context.Context, db *sql.DB, listen string, log *slog.Logger, edit func(*controller.Config)) (*controller.Controller, error) {
 	cfg := controller.Config{
+		Version:     controller.Matter16, // the Matter version it speaks
 		DB:          db,
 		Attestation: attestation.TestStore(),
 		Listen:      listen,

@@ -59,7 +59,7 @@ func TestPaseRefusalEndsTheTranscript(t *testing.T) {
 			inBubble(t, func(t *testing.T) {
 				b := newStartedBridge(t)
 				var built atomic.Int32
-				a := NewPaseAdapter(PaseConfig{Verifier: newVerifierFactory(t, &built)})
+				a := NewPaseAdapter(PaseConfig{SessionParameters: ownParameters(), Verifier: newVerifierFactory(t, &built)})
 				a.setPBKDFParams(failureCountTestIterations, failureCountTestSalt(), 1)
 				a.rand = fixedRandom{0x11}
 				b.AttachPaseHandlerProvider(func(HandshakeKey) PaseHandler { return a })

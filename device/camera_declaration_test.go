@@ -15,6 +15,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 type chimePort struct{}
@@ -36,7 +37,7 @@ func (ptzPort) MptzRelativeMove(context.Context, avdef.MPTZStruct) error { retur
 // packages/node/src/devices/camera-controller.ts:155-161).
 func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 	t.Parallel()
-	d, err := device.NewCameraController(context.Background(), device.Options{StableKey: device.StringKey("cam"), Name: "cam"})
+	d, err := device.NewCameraController(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("cam"), Name: "cam"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +60,7 @@ func TestCameraControllerServesTheKitRequestor(t *testing.T) {
 func TestCameraServesTheKitAvSettings(t *testing.T) {
 	t.Parallel()
 	panMax := int16(90)
-	d, err := device.NewCamera(context.Background(), device.Options{StableKey: device.StringKey("ptz"), Name: "ptz"},
+	d, err := device.NewCamera(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("ptz"), Name: "ptz"},
 		required("Camera", avdef.Declare{Features: avdef.FeatureMechanicalPan, Initial: avdef.Patch{PanMax: &panMax}, MechanicalPTZ: ptzPort{}})...)
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +80,7 @@ func TestCameraServesTheKitAvSettings(t *testing.T) {
 func TestChimeServesTheKitChimeWithItsPort(t *testing.T) {
 	t.Parallel()
 	one := uint8(1)
-	d, err := device.NewChime(context.Background(), device.Options{StableKey: device.StringKey("chime"), Name: "chime"},
+	d, err := device.NewChime(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("chime"), Name: "chime"},
 		chimedef.Declare{Initial: chimedef.Patch{SelectedChime: &one}, ChimePort: chimePort{}})
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +92,7 @@ func TestChimeServesTheKitChimeWithItsPort(t *testing.T) {
 	if c.SelectedChime() != 1 {
 		t.Fatalf("SelectedChime %d", c.SelectedChime())
 	}
-	plain, err := device.NewChime(context.Background(), device.Options{StableKey: device.StringKey("chime-plain"), Name: "chime"}, required("Chime")...)
+	plain, err := device.NewChime(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("chime-plain"), Name: "chime"}, required("Chime")...)
 	if err != nil {
 		t.Fatal(err)
 	}

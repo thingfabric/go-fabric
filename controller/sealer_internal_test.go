@@ -33,7 +33,8 @@ func (c quietConn) Close() error                         { return nil }
 
 func sealerConfig(db *sql.DB, s store.Sealer) Config {
 	return Config{
-		DB: db, Attestation: attestation.TestStore(), Listen: "127.0.0.1:0", Label: "test",
+		Version: Matter16,
+		DB:      db, Attestation: attestation.TestStore(), Listen: "127.0.0.1:0", Label: "test",
 		Logger: slog.New(slog.DiscardHandler), Sealer: s,
 		Names: func(log *slog.Logger) (*discovery.Names, error) {
 			return discovery.NewNames(quietConn{out: make(chan mdns.QueryResponse)}, log), nil

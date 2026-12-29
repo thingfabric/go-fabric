@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // recordingServer records every attribute ID passed to MatterWrite so a
@@ -69,7 +70,7 @@ func recordedWrite(calls []datatype.AttributeID, attr datatype.AttributeID) bool
 func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}} // OnOff
-	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x0000), im.AttributeValue{Value: true})
@@ -90,7 +91,7 @@ func TestWrite_ConcreteReadOnlyAttributeRejected(t *testing.T) {
 func TestWrite_ConcreteWritableAttributeProceeds(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x4001}}
-	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
@@ -114,7 +115,7 @@ func TestWrite_WildcardSkipsReadOnlyAttribute(t *testing.T) {
 	t.Parallel()
 	// OnOff cluster exposing a read-only (0x0000) and a writable (0x4001) attr.
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
-	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 
 	path := im.ConcreteAttributePath{
@@ -157,8 +158,8 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 	// Two endpoints hosting OnOff — the wildcard resolves to both.
 	srvA := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
 	srvB := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000, 0x4001}}
-	epA := &Endpoint{ID: 3, Source: recordingSource{srv: srvA}}
-	epB := &Endpoint{ID: 4, Source: recordingSource{srv: srvB}}
+	epA := &Endpoint{Version: versiontest.Profile(), ID: 3, Source: recordingSource{srv: srvA}}
+	epB := &Endpoint{Version: versiontest.Profile(), ID: 4, Source: recordingSource{srv: srvB}}
 	d := NewTopologyDispatcher(makeTopology(epA, epB))
 
 	path := im.ConcreteAttributePath{
@@ -188,7 +189,7 @@ func TestWrite_WildcardEndpointSkipsReadOnlyAttributeSilently(t *testing.T) {
 func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0006, attrs: []datatype.AttributeID{0x0000}}
-	ep := &Endpoint{ID: 2, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(2, 0x0006, 0x4001), im.AttributeValue{Value: uint16(5)})
 	if len(results) != 1 || results[0].Status != contract.StatusUnsupportedAttribute {
@@ -210,7 +211,7 @@ func TestWrite_UnlistedAttributeIsUnsupportedAttribute(t *testing.T) {
 func TestWrite_GlobalAttributesAreNeverWritable(t *testing.T) {
 	t.Parallel()
 	srv := &recordingServer{id: 0x0081, attrs: []datatype.AttributeID{0x0000}}
-	ep := &Endpoint{ID: 4, Source: recordingSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 4, Source: recordingSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	for _, attr := range []uint32{0xFFF8, 0xFFF9, 0xFFFA, 0xFFFB, 0xFFFC, 0xFFFD} {
 		results := d.Write(context.Background(), contract.InternalSubject(), concreteAttrPath(4, 0x0081, datatype.AttributeID(attr)), im.AttributeValue{Value: uint16(1)})
@@ -273,7 +274,7 @@ func (s listSource) MatterClusterServers() []contract.ClusterServer {
 func TestWrite_ListAppendAppendsToTheCurrentList(t *testing.T) {
 	t.Parallel()
 	srv := &listServer{list: []uint16{1}}
-	ep := &Endpoint{ID: 3, Source: listSource{srv: srv}}
+	ep := &Endpoint{Version: versiontest.Profile(), ID: 3, Source: listSource{srv: srv}}
 	d := NewTopologyDispatcher(makeTopology(ep))
 	path := concreteAttrPath(3, srv.MatterDescribe().ID, 0)
 	path.HasListIndex, path.ListAppend = true, true
@@ -304,8 +305,8 @@ func TestWrite_GroupListAppendOnEveryMemberEndpoint(t *testing.T) {
 	a := &gateServer{id: cl, attrs: []datatype.AttributeID{datatype.AttributeID(listAttr)}, vals: map[datatype.AttributeID]any{datatype.AttributeID(listAttr): []uint16{1, 2}}}
 	b := &gateServer{id: cl, attrs: []datatype.AttributeID{datatype.AttributeID(listAttr)}, vals: map[datatype.AttributeID]any{datatype.AttributeID(listAttr): []uint16{1, 2}}}
 	d := NewTopologyDispatcher(makeTopology(
-		&Endpoint{ID: 2, Source: gateSource{srvs: []contract.ClusterServer{a}}},
-		&Endpoint{ID: 3, Source: gateSource{srvs: []contract.ClusterServer{b}}},
+		&Endpoint{Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{a}}},
+		&Endpoint{Version: versiontest.Profile(), ID: 3, Source: gateSource{srvs: []contract.ClusterServer{b}}},
 	))
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{groupEntry(1, datatype.PrivilegeManage, nil, nil)}})
 	gctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeGroup, Fabric: 1, Group: contract.GroupSubject{GroupID: 0x0101, HasValidMapping: true, Endpoints: []datatype.EndpointNumber{2, 3}}, FabricFiltered: true})

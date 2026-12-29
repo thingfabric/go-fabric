@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -66,7 +67,7 @@ func (d *timeDevice) handle(req imRequest) (opcode uint8, payload []byte, ok boo
 		case scripted && r.silent:
 			return 0, nil, false
 		case scripted:
-			return im.OpcodeStatusResponse, encodeTLV(func(e *tlv.Encoder) { im.StatusResponse{Status: r.status.Status}.MarshalTLV(e) }), true
+			return im.OpcodeStatusResponse, encodeTLV(func(e *tlv.Encoder) { im.StatusResponse{Status: r.status.Status}.MarshalTLV(e, versiontest.IM()) }), true
 		}
 		return im.OpcodeReportData, reportOf(tsdef.ClusterID, tsdef.AttrTimeZone, uintValue(0)), true
 	}
@@ -95,7 +96,7 @@ func (d *timeDevice) handle(req imRequest) (opcode uint8, payload []byte, ok boo
 
 func statusOf(path im.ConcreteCommandPath, st im.StatusIB) []byte {
 	return encodeTLV(func(e *tlv.Encoder) {
-		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: st}}}.MarshalTLV(e, nil)
+		im.InvokeResponse{Responses: []im.InvokeResponseEntry{{Path: path, IsStatus: true, Status: st}}}.MarshalTLV(e, versiontest.IM(), nil)
 	})
 }
 

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTCPMaxMessageSizeResolves: the TCP message bound resolves as
@@ -37,11 +38,11 @@ func TestTCPMaxMessageSizeResolves(t *testing.T) {
 		if got := tc.cfg.maxMessageSize(); got != tc.want {
 			t.Errorf("%+v resolves to %d, want %d", tc.cfg, got, tc.want)
 		}
-		if p := localParameters(tc.cfg, nil); (tc.cfg.Incoming || tc.cfg.Outgoing) && (p == nil || p.MaxTCPMessageSize != uint32(tc.want)) { //nolint:gosec // test values
+		if p := localParameters(versiontest.Profile(), tc.cfg, nil); (tc.cfg.Incoming || tc.cfg.Outgoing) && (p == nil || p.MaxTCPMessageSize != uint32(tc.want)) { //nolint:gosec // test values
 			t.Errorf("%+v states %+v, want MaxTCPMessageSize %d", tc.cfg, p, tc.want)
 		}
 	}
-	if p := localParameters(TCPConfig{}, nil); p != nil && p.MaxTCPMessageSize != 0 {
+	if p := localParameters(versiontest.Profile(), TCPConfig{}, nil); p != nil && p.MaxTCPMessageSize != 0 {
 		t.Errorf("no TCP role states MaxTCPMessageSize %d", p.MaxTCPMessageSize)
 	}
 }

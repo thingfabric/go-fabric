@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/diagreport"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // TestReachRecorderEndsASubscriptionAtItsOneSignal: the bridge tells the end of
@@ -46,7 +47,7 @@ func TestReachRecorderEndsASubscriptionAtItsOneSignal(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			clk := clocktest.New(time.Date(2026, 12, 22, 12, 0, 0, 0, time.UTC))
-			rec := newReachRecorder(&Node{cfg: Config{Clock: clk}, logger: slog.New(slog.DiscardHandler)}, nil)
+			rec := newReachRecorder(&Node{cfg: Config{Surface: surface.Policies{Version: surface.Matter16}, Clock: clk}, logger: slog.New(slog.DiscardHandler)}, nil)
 			rec.signal(pairsignal.Event{Kind: pairsignal.SubscriptionEstablished, SubscriptionID: id, FabricIndex: 1, SessionID: 9, MaxInterval: 60})
 			for _, e := range c.before {
 				rec.signal(e)

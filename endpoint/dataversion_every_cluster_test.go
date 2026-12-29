@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Every cluster instance has a DataVersion: the endpoint keeps one for every
@@ -23,7 +24,7 @@ import (
 // across calls; one with its own reports that one.
 func TestRootAndAggregatorClustersHaveAVersion(t *testing.T) {
 	t.Parallel()
-	agg := &Endpoint{ID: 1, Aggregator: true, DeviceType: 0x000E}
+	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}
 	agg.PublishClusterServers([]contract.ClusterServer{&fakeServerFull{id: 0x0039}})
 	top := &Topology{
 		Endpoints: []*Endpoint{
@@ -99,7 +100,7 @@ func TestRootReadCarriesTheVersion(t *testing.T) {
 // endpoint's.
 func TestRootAndAggregatorVersionsSurviveReassembly(t *testing.T) {
 	t.Parallel()
-	a, err := New(newInternalFakeStore(), Config{VendorID: 1, ProductID: 1}, nil)
+	a, err := New(newInternalFakeStore(), Config{Version: versiontest.Profile(), VendorID: 1, ProductID: 1}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

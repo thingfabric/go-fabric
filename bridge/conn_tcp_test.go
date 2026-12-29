@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
@@ -39,8 +40,9 @@ type tcpHarness struct {
 func newTCPHarness(t *testing.T) *tcpHarness {
 	t.Helper()
 	return newConnHarness(t, Config{
-		Listen: "127.0.0.1:0",
-		TCP:    TCPConfig{Incoming: true, Outgoing: true},
+		Version: versiontest.Profile(),
+		Listen:  "127.0.0.1:0",
+		TCP:     TCPConfig{Incoming: true, Outgoing: true},
 	})
 }
 

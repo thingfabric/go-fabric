@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/bridgeseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/secure/operational"
@@ -41,7 +42,7 @@ func TestResponderSessionParamsCarryIntervals(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			p := responderSessionParams(bridge.TCPConfig{}, 0, tc.in)
+			p := responderSessionParams(versiontest.Profile(), bridge.TCPConfig{}, 0, tc.in)
 			if p.SessionIdleInterval != tc.idle || p.SessionActiveInterval != tc.active || p.SessionActiveThreshold != tc.threshold {
 				t.Fatalf("intervals %d/%d/%d, want %d/%d/%d", p.SessionIdleInterval, p.SessionActiveInterval, p.SessionActiveThreshold, tc.idle, tc.active, tc.threshold)
 			}

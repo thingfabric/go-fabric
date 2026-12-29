@@ -336,6 +336,9 @@ type Entry struct {
 	// SupportedTransports bitmap and TCP message bound (0 = not stated).
 	peerTransports        uint16
 	peerMaxTCPMessageSize uint32
+	// peerInteractionModelRevision is the InteractionModelRevision the peer
+	// stated, 0 when it stated none.
+	peerInteractionModelRevision uint16
 	// isPase marks a session established via the PASE handshake. The
 	// marker survives [Manager.AdoptFabricIndex] (the session stays a
 	// PASE session even after AddNOC rewrites its FabricIndex) so
@@ -424,8 +427,8 @@ func (e *Entry) AttestationChallenge() []byte {
 // setPeerParameters stores what the peer stated in its handshake's
 // SessionParameters, before the entry is published in the table: the MRP
 // intervals (milliseconds; 0 = not advertised, readers fall back to the
-// spec default for that field) and the transports — the SupportedTransports
-// bitmap and MaxTCPMessageSize, passed through the Matter 1.5 gate
+// spec default for that field), the Interaction Model revision, and the
+// transports — the SupportedTransports bitmap and MaxTCPMessageSize, passed through the Matter 1.5 gate
 // ([sessionparams.Parameters.EffectiveTransports]). A TCP sender bounds
 // its messages to the peer's size, as matter.js keeps
 // `maxTcpMessageSize` on the Session (Session.ts:87, :119 at 2fc8945be).
@@ -439,6 +442,7 @@ func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 	e.peerActiveThresholdMs = uint32(p.SessionActiveThreshold)
 	e.peerTransports = p.EffectiveTransports()
 	e.peerMaxTCPMessageSize = p.EffectiveMaxTCPMessageSize()
+	e.peerInteractionModelRevision = p.InteractionModelRevision
 }
 
 // setKnownParameters stores the MRP intervals the initiator knew of the
@@ -464,6 +468,12 @@ func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 func (e *Entry) PeerMRPIntervals() (idleMs, activeMs, activeThresholdMs uint32) {
 	return e.peerIdleIntervalMs, e.peerActiveIntervalMs, e.peerActiveThresholdMs
 }
+
+// PeerInteractionModelRevision is the Interaction Model revision the peer
+// stated in its handshake's SessionParameters, 0 when it stated none. It is
+// the session's for as long as the session lives. No lock, for the reason
+// [Entry.PeerMRPIntervals] gives.
+func (e *Entry) PeerInteractionModelRevision() uint16 { return e.peerInteractionModelRevision }
 
 // PeerTransportParameters returns the bitmap and the TCP message bound
 // the peer stated in its SessionParameters at session open; zero when it

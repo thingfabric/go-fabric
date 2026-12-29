@@ -81,7 +81,7 @@ func (r *simEvents) none(t *testing.T) {
 // emit into the returned recorder.
 func simCamera(t *testing.T, opts cameraOptions, edit ...func(*demoCamera)) (*demoCamera, *clocktest.Fake, *simEvents) {
 	t.Helper()
-	c := newDemoCamera(surface.Policies{}, opts, slog.New(slog.DiscardHandler))
+	c := newDemoCamera(surface.Policies{Version: surface.Matter16}, opts, slog.New(slog.DiscardHandler))
 	fake := clocktest.New(time.Date(2026, 11, 5, 12, 0, 0, 0, time.UTC))
 	c.clk = fake
 	for _, e := range edit {

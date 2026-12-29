@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/secure/sigma"
@@ -274,7 +275,7 @@ func harnessNetworks(clk clock.Clock) *NetworkProfiles {
 func newHarness(t *testing.T, edit func(*Context)) *harness {
 	t.Helper()
 	h := &harness{udp: newFakeUDP(), mdns: newFakeMDNS(), clock: newFakeClock(), fabric: testFabric(t), store: &MemoryStore{}, resume: &handshake.MemoryResumptionStore{}}
-	mgr, err := exchange.NewManager(h.udp, exchange.Config{Clock: h.clock, Rand: func() float64 { return 0.5 }})
+	mgr, err := exchange.NewManager(h.udp, exchange.Config{Version: versiontest.Profile(), Clock: h.clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {
 		t.Fatal(err)
 	}

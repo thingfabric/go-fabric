@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -64,7 +65,7 @@ func refusedChunkedWriteHoldsNothing(t *testing.T, demote func(ctx context.Conte
 		im.WriteRequest{
 			MoreChunkedMessages: true,
 			Writes:              []im.AttributeWrite{{Path: p, Value: im.AttributeValue{Value: emptyList}}},
-		}.MarshalTLV(enc, func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
+		}.MarshalTLV(enc, versiontest.IM(), func(e *tlv.Encoder, tag tlv.Tag, v im.AttributeValue) error {
 			v.Value.(encodeFunc).EncodeTLV(e, tag)
 			return nil
 		})

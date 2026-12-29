@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // syncSite is a site with daemons of --fabric-sync-sim and one controller that
@@ -102,7 +103,7 @@ func (s *syncSite) controller(fabricID datatype.FabricID) *controller.Controller
 // lamp is a device of the site with information of its own.
 func (s *syncSite) lamp(discriminator uint16, uniqueID string) *fabrictest.Device {
 	s.t.Helper()
-	light, err := device.NewOnOffLight(s.ctx, device.Options{StableKey: device.StringKey("lamp")})
+	light, err := device.NewOnOffLight(s.ctx, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("lamp")})
 	s.must("the lamp", err)
 	return s.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{light}, Configure: func(cfg *node.Config) {
 		cfg.Commissioning.Discriminator = discriminator

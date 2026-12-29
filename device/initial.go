@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // InitialRequirement is an attribute a device's kit server lists and has
@@ -57,7 +58,7 @@ func (r InitialRequirement) String() string {
 // not measured: the error is that refusal, and New with the host's
 // declarations names what is still missing. No rows and no error: the
 // type's defaults answer every attribute they list (a nil type requires
-// nothing).
+// nothing). The rows are those of the newest complete Matter version.
 func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	if t == nil {
 		return nil, nil
@@ -67,7 +68,9 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
-	d, err := buildDevice(context.Background(), t.clone(), Options{StableKey: endpoint.StringKey(s.key), Logger: s.logger}, s)
+	d, err := buildDevice(context.Background(), t.clone(), Options{
+		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: newestComplete()},
+	}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
 	}
@@ -271,4 +274,16 @@ func declarePackage(clusterName string) string {
 		name += "cluster"
 	}
 	return name + "def"
+}
+
+// newestComplete is the newest version the module serves complete
+// ([surface.Versions]).
+func newestComplete() surface.Version {
+	var v surface.Version
+	for _, i := range surface.Versions() {
+		if i.State == surface.VersionComplete {
+			v = i.Version
+		}
+	}
+	return v
 }

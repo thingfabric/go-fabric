@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
@@ -35,11 +36,11 @@ func attributePath(ep datatype.EndpointNumber, cluster datatype.ClusterID, attr 
 
 func TestKitDefaultsOverTheWire(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	light, err := device.NewDimmableLight(context.Background(), device.Options{StableKey: endpoint.StringKey("light"), Name: "light"})
+	light, err := device.NewDimmableLight(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("light"), Name: "light"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	sensor, err := device.NewContactSensor(context.Background(), device.Options{StableKey: endpoint.StringKey("door"), Name: "door"})
+	sensor, err := device.NewContactSensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("door"), Name: "door"})
 	if err != nil {
 		t.Fatal(err)
 	}

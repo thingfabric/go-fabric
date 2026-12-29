@@ -30,6 +30,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // seenEvent is an event the hook received, with the number the node had
@@ -64,7 +65,7 @@ func newSwitchPair(t *testing.T, multi bool) *switchPair {
 	if multi {
 		features |= uint32(swdef.FeatureMomentarySwitchMultiPress)
 	}
-	sw, err := device.NewGenericSwitch(context.Background(), device.Options{StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
+	sw, err := device.NewGenericSwitch(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("switch:1"), Name: "switch:1"},
 		swdef.Declare{Features: swdef.Feature(features)})
 	if err != nil {
 		t.Fatal(err)
