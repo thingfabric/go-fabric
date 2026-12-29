@@ -106,7 +106,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (69)"]
+  L8["support (70)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
@@ -153,7 +153,7 @@ flowchart TD
 
 ### support
 
-69 packages.
+70 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -178,6 +178,7 @@ flowchart TD
 | `examples/reference-controller` | Command reference-controller is the module's controller role as a command-line tool (package cli beside this file), built without BLE: pair --ble answers that this build has none. |
 | `examples/reference-controller/cli` | Package cli is the reference controller's command line: the module's controller role as a tool that pairs Matter nodes over IP or BLE, reads, writes, invokes and subscribes, creates groups and bindings and serves an OTA image. |
 | `fabrictest` | Package fabrictest runs Matter devices and controllers of this module in one test process, on an in-memory network and one test clock, so a test commissions a device and talks to it over the wire with no chip-tool, no radio and no socket. |
+| `internal/canonical` | Package canonical writes a Go value in one canonical JSON form, so that a test holds a generated definition or table to a recorded digest (\[Digest\]) whatever variable, pointer or map order it is reached through (ADR 0039: what a served version states moves only when its source does). |
 | `internal/changetest` | Package changetest is test support for one rule of the cluster servers: a value set to what it is is no change. |
 | `internal/chipdm` | Package chipdm cross-checks the matter.js schema snapshot (parity/schema.json) against connectedhomeip's spec-derived data model (data\_model/&lt;version&gt;/clusters/\*.xml, device\_types/\*.xml) — the model the CSA's Python certification cases judge a device against. |
 | `internal/chiptool` | Package chiptool is this module's real-controller guard: it drives the CSA reference commissioner (chip-tool) and the CSA certification test harness (the YAML runner and the Python TC\_\* cases) against the reference daemon in examples/reference-bridge. |

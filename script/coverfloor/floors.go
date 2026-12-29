@@ -303,6 +303,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/revocation", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/dclfetch", min: 73, why: "Fetch and FetchVendors against a fake ledger, read back through snapshot.LoadAt; the ledger-error and file-write failure paths are not driven"},
 	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
+	{pkg: "thingfabric.dev/go-fabric/internal/canonical", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/versiontest", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/versionseam", min: 0, unmeasurable: true, why: "a function variable only: schema installs it from its init, versiontest calls it"},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetest", min: 100},

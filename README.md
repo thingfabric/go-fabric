@@ -151,7 +151,7 @@ programs and the module's own tests reach package internals (`attestseam`, `brid
 two forms, a resolver or a function variable its owner installs once,
 [ADR 0035](./docs/adr/0035-module-private-seams.md)); shared
 internals behind them (`serialqueue`, `observe`, `ordered`, `changetx`, `moved`, `outbox`, `forward`, `netwatch`, `netiface`, `memnet`, `valuejson`, `attestids`, `attestcert`, `reportchunk`, `valueenc`, `aclsubject`, `caseauth`, `deepcopy`, `commissionbound`, `idvalue`, `sessionturn`, `dclguard`, `dclcert`, `revocation`, `dclfetch`, `specbase`, `serverlife`, `portbind`, `der`, `pairsignal`, `thobserve`, `diagrecord`, `hostcall`, `logattrs`, `tracing`, `metriclabel`, `aclrule`, `keysetrule`, `restticker`, `writetx`);
-and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `versiontest`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
+and test support (`paritytest`, `failsafetest`, `storeimage`, `changetest`, `versiontest`, `canonical`, `tracing/tracetest`, `chipdm`, the chip-tool suite `chiptool`). One
 package tree keeps an `internal/` of its own: `controller/internal/` holds
 the controller's update manager, the seam to the value package it
 serves, the time service's schedule (`controller/internal/timekeeper`), the round over the nodes it
