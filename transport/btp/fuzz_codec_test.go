@@ -60,12 +60,16 @@ func FuzzDecodePacket(f *testing.F) {
 // picks. It reaches what FuzzDecodePacket's single datagram cannot: the
 // continuing and ending branches, the reassembly bound and the ack-validity
 // arithmetic. Nothing may panic; a run with no acknowledgement must deliver
-// the message whole, exactly once.
+// the message whole, exactly once, and one over [maxInboundMessage] closes
+// the session with nothing delivered.
 func FuzzSessionPackets(f *testing.F) {
 	f.Add([]byte("hello"), uint8(0), []byte{})
 	f.Add(bytes.Repeat([]byte{0xA5}, 600), uint8(17), []byte{0, 1, 0, 3})
 	f.Add(bytes.Repeat([]byte{0x5A}, 2000), uint8(255), []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1})
 	f.Add([]byte{0x01}, uint8(1), []byte{0xFF})
+	// The largest message taken, and one byte more, a byte a segment.
+	f.Add(make([]byte, maxInboundMessage), uint8(0), []byte{})
+	f.Add(make([]byte, maxInboundMessage+1), uint8(0), []byte{})
 	f.Fuzz(func(t *testing.T, msg []byte, seg uint8, acks []byte) {
 		if len(msg) == 0 || len(msg) > 0x2000 {
 			return
@@ -116,6 +120,12 @@ func FuzzSessionPackets(f *testing.F) {
 			if err := s.HandleIncoming(data); err != nil {
 				return
 			}
+		}
+		if len(msg) > maxInboundMessage {
+			if len(got) != 0 || s.closeReason() != CloseProtocolError {
+				t.Fatalf("a %d-byte message, over the bound of %d: delivered %d, close reason %q", len(msg), maxInboundMessage, len(got), s.closeReason())
+			}
+			return
 		}
 		if acked {
 			return

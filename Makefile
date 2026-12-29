@@ -142,7 +142,9 @@ test: ## run the test suite
 
 .PHONY: race
 race: ## run the test suite under the race detector (needs CGO)
-	CGO_ENABLED=1 $(GO) test -race -count=1 ./...
+	@# -timeout is per package: node and two of the script guards need nine of
+	@# go test's default ten minutes on a CI runner.
+	CGO_ENABLED=1 $(GO) test -race -count=1 -timeout 20m ./...
 
 .PHONY: stress
 stress: ## run TESTS of PKG under x/tools/cmd/stress with -race, -p $(STRESS_P), -count $(STRESS_COUNT); fails on any failure

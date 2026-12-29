@@ -123,6 +123,7 @@ var environmentSkips = map[string]int{
 	"script/loggercheck/loggercheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/statuscheck/statuscheck_test.go:skipTypeCheckUnderRace":          1,
 	"script/clustergen/custom_test.go:TestHostGeneratesItsDefinitions":       2,
+	"internal/chiptool/workflow_verdict_test.go:stepBash":                    1,
 	"script/clustergen/compile_test.go:TestEveryClusterGeneratesAndCompiles": 2,
 	"script/docscheck/notices_test.go:TestNoticesListEveryLinkedModule":      1,
 

@@ -216,6 +216,16 @@ func NewFromConn(conn PacketConn) *Listener {
 	return l
 }
 
+// KernelSocket reports whether the listener's socket is one of the
+// operating system's (it has a [syscall.Conn], as a *net.UDPConn does), so
+// that the host's routing table and interfaces say where its datagrams go.
+// They say nothing about a userspace or in-memory socket [NewFromConn] was
+// given.
+func (l *Listener) KernelSocket() bool {
+	_, ok := l.conn.(syscall.Conn)
+	return ok
+}
+
 // done reports one datagram's handling ended to a counting socket.
 func (l *Listener) done() {
 	if l.handled != nil {

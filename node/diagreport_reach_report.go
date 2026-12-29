@@ -162,6 +162,21 @@ func (rec *reachRecorder) report(ctx context.Context, fabric uint8, trigger stri
 	return r.Clone(), nil
 }
 
+// observeListener is open, noting whose socket it opened; nil stays nil, the
+// bridge's own socket being the kernel's.
+func (n *Node) observeListener(open func() (*UDPListener, error)) func() (*UDPListener, error) {
+	if open == nil {
+		return nil
+	}
+	return func() (*UDPListener, error) {
+		l, err := open()
+		if err == nil && l != nil {
+			n.foreignSocket.Store(!l.KernelSocket())
+		}
+		return l, err
+	}
+}
+
 // reachFabric is a fabric of the report with its ecosystem.
 func reachFabric(index uint8, vendor uint16, present bool, info FabricInfo) diagreport.Fabric {
 	f := diagreport.Fabric{Index: index, AdminVendorID: vendor, Ecosystem: diagreport.EcosystemOf(vendor)}
@@ -173,7 +188,8 @@ func reachFabric(index uint8, vendor uint16, present bool, info FabricInfo) diag
 
 // probes are the device side's probes: the host's IPv6, the clock,
 // whether queries are observable, a route to each controller address
-// the record holds, and — on demand — the self-resolve of the fabric's
+// the record holds — asked of the kernel, so only where the node's socket
+// is the kernel's —, and — on demand — the self-resolve of the fabric's
 // own operational record over multicast.
 func (rec *reachRecorder) probes(ctx context.Context, r *diagreport.Report, b *diagreport.Reachability, selfResolve bool, info FabricInfo, peers []netip.AddrPort) []diagreport.Finding {
 	out := []diagreport.Finding{
@@ -181,7 +197,7 @@ func (rec *reachRecorder) probes(ctx context.Context, r *diagreport.Report, b *d
 		diagrecord.ClockFinding(rec.clk.Now()),
 		diagrecord.QueriesFinding(b.QueriesObservable),
 	}
-	if len(peers) > 0 {
+	if len(peers) > 0 && !rec.n.foreignSocket.Load() {
 		out = append(out, diagrecord.RouteFinding(ctx, peers))
 	}
 	if selfResolve {
