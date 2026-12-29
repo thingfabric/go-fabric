@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"thingfabric.dev/go-fabric/bridge"
+	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/store"
@@ -169,8 +170,10 @@ func (p persisted) matterVersion(ctx context.Context) (string, error) {
 }
 
 // versionChange compares the node's Matter version with the one the store
-// keeps. The first start on a store records it and announces nothing; a
-// store that fails the read leaves the question to the next announcement.
+// keeps. The first start on a store records it and announces nothing — so
+// does the first start of a store that a release without this record wrote:
+// the jump to another version in that same update is not noticed. A store that
+// fails the read leaves the question to the next announcement.
 // changed says that the version is another than before: the revisions
 // BasicInformation states are then others at once, so the announcement
 // raises the root's ConfigurationVersion and stores the version with it.
@@ -187,12 +190,55 @@ func (n *Node) versionChange(ctx context.Context) (before string, changed bool) 
 	return before, before != "" && before != now
 }
 
-// announceVersion adds the node's Matter version to the settings an
-// announcement writes, and logs the change from before.
-func (n *Node) announceVersion(ctx context.Context, before string, values map[store.SettingKey]string) {
+// announceVersion adds the node's Matter version to the values an
+// announcement of a changed version writes. root is the root's
+// ConfigurationVersion the announcement raised, 0 for none. The version is
+// raised for once a run: until the raise succeeded nothing is recorded, so
+// the next announcement, or the next start, finds the change again; after it
+// only the write is owed, and one that was refused is repeated with the
+// ConfigurationVersion topo's root serves. The caller holds announceMu.
+func (n *Node) announceVersion(ctx context.Context, topo *endpoint.Topology, before string, root uint32, values map[store.SettingKey]string) {
 	now := string(n.version.Level())
+	switch {
+	case root == 0 && !n.versionRaised:
+		return
+	case root == 0:
+		if v, ok := servedValue(topo.FindByID(0), bidef.ClusterID, bidef.AttrConfigurationVersion).(uint32); ok {
+			values[store.Setting(rootConfigVersionKey)] = strconv.FormatUint(uint64(v), 10)
+		}
+	case !n.versionRaised:
+		n.versionRaised = true
+		n.logger.InfoContext(ctx, "matter version changed", slog.String("from", before), slog.String("to", now))
+	}
 	values[store.Setting(matterVersionKey)] = now
-	n.logger.InfoContext(ctx, "matter version changed", slog.String("from", before), slog.String("to", now))
+}
+
+// raiseVersions raises, as one change, the ConfigurationVersion of the
+// device of every drift and the root's, and returns the raised versions.
+func (n *Node) raiseVersions(ctx context.Context, topo *endpoint.Topology, drifts []surfaceDrift) bridge.ConfigurationVersions {
+	// The device of each changed bridged endpoint is raised — every
+	// endpoint the host grouped under its DeviceKey, the endpoint alone
+	// without one (one entry, addressed by the key).
+	var raise []endpoint.DeviceKey
+	for i := range drifts {
+		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok {
+			if ep := topo.FindByID(id); ep != nil && !ep.DeviceKey.IsZero() && !slices.Contains(raise, ep.DeviceKey) {
+				raise = append(raise, ep.DeviceKey)
+			}
+		}
+	}
+	versions, err := n.br.IncreaseNodeConfigurationVersionWith(ctx, func(c *bridge.ConfigurationChange) error {
+		for _, d := range raise {
+			if _, err := c.IncreaseConfigurationVersion(ctx, d); err != nil {
+				n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
+			}
+		}
+		return nil
+	})
+	if err != nil {
+		n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
+	}
+	return versions
 }
 
 // surfaceDrift is one endpoint whose effective surface differs from the
@@ -226,8 +272,8 @@ type surfaceDrift struct {
 // at 2fc8945be; its documentation :35-37). Its only production caller at the pin is the bridged node's
 // coupled raise
 // (packages/node/src/behaviors/bridged-device-basic-information/BridgedDeviceBasicInformationServer.ts:86);
-// raising it on a surface change is this module's own rule, ahead of
-// matter.js.
+// raising it on a surface change, or for another Matter version, is this
+// module's own rule, ahead of matter.js.
 func (n *Node) announceSurface(ctx context.Context) {
 	topo := n.br.Topology()
 	if topo == nil {
@@ -265,27 +311,9 @@ func (n *Node) announceSurface(ctx context.Context) {
 	if len(drifts) == 0 && !versionChanged {
 		return
 	}
-	// The device of each changed bridged endpoint is raised — every
-	// endpoint the host grouped under its DeviceKey, the endpoint alone
-	// without one (one entry, addressed by the key).
-	var raise []endpoint.DeviceKey
-	for i := range drifts {
-		if id, ok := configurationVersionCarrier(topo, drifts[i].ep); ok {
-			if ep := topo.FindByID(id); ep != nil && !ep.DeviceKey.IsZero() && !slices.Contains(raise, ep.DeviceKey) {
-				raise = append(raise, ep.DeviceKey)
-			}
-		}
-	}
-	versions, err := n.br.IncreaseNodeConfigurationVersionWith(ctx, func(c *bridge.ConfigurationChange) error {
-		for _, d := range raise {
-			if _, err := c.IncreaseConfigurationVersion(ctx, d); err != nil {
-				n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
-			}
-		}
-		return nil
-	})
-	if err != nil {
-		n.logger.WarnContext(ctx, "surface.configuration_version", slog.Any("err", err))
+	var versions bridge.ConfigurationVersions
+	if len(drifts) > 0 || !n.versionRaised {
+		versions = n.raiseVersions(ctx, topo, drifts)
 	}
 	// The raised versions and the new surfaces are one write: a surface
 	// stored without its raised version would keep the next start from
@@ -302,7 +330,7 @@ func (n *Node) announceSurface(ctx context.Context) {
 		values[store.Setting(drifts[i].storeKey)] = v
 	}
 	if versionChanged {
-		n.announceVersion(ctx, versionBefore, values)
+		n.announceVersion(ctx, topo, versionBefore, versions.Node, values)
 	}
 	if err := n.persisted.st.SetSettings(ctx, values); err != nil {
 		n.logger.WarnContext(ctx, "configuration_version.persist", slog.Any("err", err))

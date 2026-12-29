@@ -132,8 +132,11 @@ type Node struct {
 	// changed are the changes it announced, the last maxChanged, under
 	// changedMu ([Node.Surface]).
 	announceMu sync.Mutex
-	changedMu  sync.Mutex
-	changed    []SurfaceChange
+	// versionRaised, under announceMu: this run raised the root's
+	// ConfigurationVersion for its Matter version ([Node.announceVersion]).
+	versionRaised bool
+	changedMu     sync.Mutex
+	changed       []SurfaceChange
 	// deliverQ holds the announced changes deliverSurfaceChanges has not
 	// yet handed to the OnSurfaceChanged observers; delivering is set
 	// while one goroutine delivers. Both under deliverMu, which no
