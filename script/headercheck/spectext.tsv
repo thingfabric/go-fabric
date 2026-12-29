@@ -502,6 +502,7 @@ bridge/pase_window_closed_test.go	d7993bb7f910	0
 bridge/peer_loss_heard_test.go	f6c5e93ba9f2	0
 bridge/peer_loss_registration_test.go	2f9d8b6b2c87	0
 bridge/peer_loss_test.go	7b77a2277acb	0
+bridge/peer_session_flags_test.go	d2a2efe8d7e8	0
 bridge/priming_denied_path_parity_matterjs_test.go	7906a3f98a23	0
 bridge/priming_report_test.go	019d3b999842	0
 bridge/privacy.go	1861ca3a999a	0
@@ -655,7 +656,7 @@ bridge/subscription_reestablish.go	9c83ab0d06e7	0
 bridge/subscription_reestablish_node_test.go	5c4687ac9e3e	0
 bridge/subscription_reestablish_order_test.go	b23159d6fdd6	0
 bridge/subscription_report_sender_test.go	d064ae3d6a9a	0
-bridge/subscription_resume_e2e_test.go	d9977970da7e	0
+bridge/subscription_resume_e2e_test.go	812c5374f19a	0
 bridge/subscription_target_race_test.go	d943752970dd	0
 bridge/supersession.go	fdf42ec6740a	0
 bridge/supersession_guard_test.go	90e8f6e75c5f	0

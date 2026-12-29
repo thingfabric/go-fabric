@@ -664,6 +664,12 @@ func (r staticResolver) ResolveOperational(_ context.Context, cfid [8]byte, _ da
 }
 
 func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) CaseInitiatorProvider {
+	return resumeInitiatorProviderWith(fab, sessions, func(*operational.CASESession) {})
+}
+
+// resumeInitiatorProviderWith is [resumeInitiatorProvider] whose sessions
+// edit changes before they are installed.
+func resumeInitiatorProviderWith(fab resumeFabric, sessions *operational.Manager, edit func(*operational.CASESession)) CaseInitiatorProvider {
 	return func(_ context.Context, fabricIndex datatype.FabricIndex, peerNodeID datatype.NodeID) (*CaseInitiation, error) {
 		stake, err := sessions.AllocateStake()
 		if err != nil {
@@ -680,7 +686,9 @@ func resumeInitiatorProvider(fab resumeFabric, sessions *operational.Manager) Ca
 			Initiator:          ini,
 			CompressedFabricID: fab.cfid,
 			OnEstablished: func(_ context.Context, res sigma.InitiatorResult, _ *sessionparams.Parameters) error {
-				_, err := sessions.OpenFromSigmaAsInitiator(stake, operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys})
+				session := operational.CASESession{FabricIndex: fabricIndex, LocalNodeID: datatype.NodeID(resumeDeviceNode), PeerNodeID: res.PeerNodeID, PeerSessionID: res.PeerSessionID, PeerCATs: res.PeerCATs, Keys: res.Keys}
+				edit(&session)
+				_, err := sessions.OpenFromSigmaAsInitiator(stake, session)
 				return err
 			},
 			OnAbandoned: func() { sessions.ReleaseStake(stake) },
