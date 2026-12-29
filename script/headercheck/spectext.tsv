@@ -20,7 +20,7 @@
 .github/workflows/nightly.yml	36a15d43dd59	0
 .github/workflows/otbr-virtual.yml	52c8d89387dd	0
 .github/workflows/pages.yml	dca4af1b1273	0
-.github/workflows/release.yml	9a68f13f490c	0
+.github/workflows/release.yml	23cc56cf3c6f	0
 .gitignore	07371a371b51	0
 .golangci.yaml	95c46a656eb2	0
 AGENTS.md	cbb80ccee8cc	0
@@ -5843,7 +5843,7 @@ script/release-notes.sh	a8cae66ae58f	0
 script/release-provenance.sh	3a6e1663b9cc	0
 script/requiredchecks/nested_release_test.go	a10293884256	0
 script/requiredchecks/pipeline_test.go	72468f397394	0
-script/requiredchecks/provenance_test.go	9bd693cc5f80	0
+script/requiredchecks/provenance_test.go	ce1cb08ba575	0
 script/requiredchecks/release_notes_test.go	f7b2a633e732	0
 script/requiredchecks/required.txt	e58cd495581f	0
 script/requiredchecks/requiredchecks_test.go	e7bf9425fbe0	0

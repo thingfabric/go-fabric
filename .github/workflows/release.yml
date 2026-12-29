@@ -14,9 +14,9 @@ name: release
 # Three jobs:
 #
 #   - verify (a root tag vX.Y.Z): where the tag points, the version, the
-#     tagged tree's build and tests, the changelog section. Read-only: the
-#     tree's code and its test dependencies run here, and no token that can
-#     write is in reach.
+#     tagged tree's build, the changelog section. The tests are those of the
+#     ci run the first step requires; none runs again here. Read-only: no
+#     token that can write is in reach.
 #   - release (needs verify): the GitHub release. The one job that may
 #     write; it builds and tests nothing.
 #   - nested (a nested tag <dir>/vX.Y.Z): where the tag points, and the
@@ -121,14 +121,13 @@ jobs:
           echo "tag ${TAG} is a valid version for module ${MODPATH}"
 
       # A tagged tree that does not compile cannot be withdrawn, only
-      # superseded. This is cheaper than that. The race detector is not
-      # repeated: the ci run the provenance step above requires ran it on
-      # this commit.
-      - name: build and test the tagged tree
-        run: |
-          make build
-          make vet
-          make test
+      # superseded: it is built here once more, without a cache. vet and the
+      # tests are not repeated. The ci run the provenance step above requires
+      # passed them on this very commit, the whole suite twice: under the race
+      # detector (`test (linux, race)`) and without it (`coverage floor`).
+      # TestProvenanceRequiredCI holds that these checks stay required.
+      - name: build the tagged tree
+        run: make build
 
       # A missing changelog section fails here, before anything is published.
       - name: the CHANGELOG section exists

@@ -30,9 +30,10 @@ var requiredOutsideCI = map[string]string{
 }
 
 // releaseRequiresCI are the checks the release relies on a ci run for:
-// the race detector runs nowhere else on the tagged commit
+// release.yml runs neither vet nor a test itself. The suite runs in two of
+// them, under the race detector and, for the coverage, without it
 // (release-provenance.sh's header, release.yml).
-var releaseRequiresCI = []string{"test (linux, race)"}
+var releaseRequiresCI = []string{"build", "vet", "test (linux, race)", "coverage floor"}
 
 // TestProvenanceRequiredCI: the checks release-provenance.sh requires of a
 // ci run are exactly the contexts of required.txt that are jobs of ci.yml,
