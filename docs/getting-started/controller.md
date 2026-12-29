@@ -177,6 +177,7 @@ func openDB(path string) (*sql.DB, error) { return controller.OpenDB(path) }
 // set, changes the configuration first.
 func open(ctx context.Context, db *sql.DB, listen string, log *slog.Logger, edit func(*controller.Config)) (*controller.Controller, error) {
 	cfg := controller.Config{
+		Version:     controller.Matter16, // the Matter version it speaks
 		DB:          db,
 		Attestation: attestation.TestStore(),
 		Listen:      listen,
@@ -597,7 +598,7 @@ trust, err := controller.Trust(attestation.Production, controller.TrustOptions{L
 report, err := trust.InstallRevocationSet(data) // the script's JSON
 outcome, err := trust.AddPAA(ctx, der, false)   // false: a root for tests
 // …
-c, err := controller.New(ctx, controller.Config{DB: db, Attestation: trust})
+c, err := controller.New(ctx, controller.Config{Version: controller.Matter16, DB: db, Attestation: trust})
 ```
 
 - **`InstallRevocationSet`** takes the JSON that connectedhomeip's
@@ -1233,7 +1234,7 @@ local image; matter.js's `allowTestOtaImages` is both of them on.
 
 ```go
 images := softwareupdate.NewImages(softwareupdate.ImagesConfig{})
-c, err := controller.New(ctx, controller.Config{ /* … */
+c, err := controller.New(ctx, controller.Config{ /* Version, … */
 	OTA: &controller.OTAConfig{Images: images, AllowLocalImages: true},
 })
 _, _ = images.Store(ctx, image, softwareupdate.ModeLocal, nil)

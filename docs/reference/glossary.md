@@ -324,8 +324,10 @@ reported by session diagnostics.
 [`secure/setup`](https://github.com/thingfabric/go-fabric/tree/main/secure/setup).
 
 **Specification revision** — The Matter release a data model describes
-(1.4, 1.5.1, 1.6.1, …). In go-fabric: the pin's revision is 1.6.1; a node
-can compose at an earlier one ([Specification levels](spec-levels.md)).
+(1.4, 1.5.1, 1.6.1, …). In go-fabric: a host names the **Matter version** of
+its node and controller, a line such as `1.6`, served at its newest patch,
+1.6.1; a node can compose at an earlier level within it
+([Specification levels](spec-levels.md)).
 
 **Subscription (min/max interval, report)** — A client's standing request
 for reports on paths: the server reports a change no sooner than the min

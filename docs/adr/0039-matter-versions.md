@@ -67,7 +67,9 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
 5. **The sender follows the peer, the receiver is tolerant.** From
    interaction model 14 on a sender may leave out a SuppressResponse or
    TimedRequest that is false, and does so only toward a peer whose revision
-   is known to be 14 or later, never in a group. A receiver reads an absent
+   is known to be 14 or later, never in a group. That is the automatic rule; a
+   caller that sets `OmitFalseFlags` claims the peer reads the absence as false,
+   in a group too, and the claim holds as before. A receiver reads an absent
    flag as false in every version, except in a group write, where an absent
    SuppressResponse counts as true, as today (matter.js
    `handleWriteRequest`,

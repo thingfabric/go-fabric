@@ -106,7 +106,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (67)"]
+  L8["support (69)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
@@ -114,15 +114,15 @@ flowchart TD
   L3["model-and-protocol (173)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (34)"]
+  L0["foundation (35)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
   L8 -->|11| L4
-  L8 -->|188| L3
+  L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|41| L0
+  L8 -->|45| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -132,10 +132,10 @@ flowchart TD
   L7 -->|14| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|282| L3
+  L6 -->|284| L3
   L6 -->|40| L2
   L6 -->|22| L1
-  L6 -->|95| L0
+  L6 -->|96| L0
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
@@ -145,7 +145,7 @@ flowchart TD
   L4 -->|132| L0
   L3 -->|26| L2
   L3 -->|13| L1
-  L3 -->|485| L0
+  L3 -->|486| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|15| L0
@@ -153,7 +153,7 @@ flowchart TD
 
 ### support
 
-67 packages.
+69 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -185,6 +185,7 @@ flowchart TD
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
 | `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure. |
+| `internal/versiontest` | Package versiontest names the Matter versions the module's tests build with: the profile of the current version, and a preview no release serves, whose revisions differ from every served version's. |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
 | `script/archcheck` | Package archcheck holds the module's layering as a test. |
@@ -216,9 +217,10 @@ flowchart TD
 | `script/slogkeys` | Package slogkeys guards the attribute-key convention of ADR 0026 principle 9 (docs/guides/observability.md): a log attribute built with slog.&lt;Type&gt;("&lt;key&gt;", …) uses a key of the table below, \`err\` is always slog.Any (the error value, not its text), and one call states a key once. |
 | `script/sqlitedsn` | Package sqlitedsn guards the one way a SQLite \`file:\` URI is built in this module: by store.OpenSQLite (store/sqlite.go), which assembles it with net/url. |
 | `script/statuscheck` | Package statuscheck guards ADR 0026 principle 8: a server spells its wire status through cluster/spec's one typed status error, and wraps the error it reports with %w. |
-| `script/surfacecheck` | Command surfacecheck regenerates the surface snapshot: what a controller sees of the reference daemon (examples/reference-bridge), composed with its default flags and the zero-value surface policies (ADR 0030). |
+| `script/surfacecheck` | Command surfacecheck regenerates the surface snapshot: what a controller sees of the reference daemon (examples/reference-bridge), composed with its default flags and the surface policies of its Matter version alone (ADR 0030). |
 | `script/testparity` | Package main is the matter.js test-porting register: which of matter.js's test files at the schema pin this module has ported to Go tests, which it has in part, which are still to do, and which it leaves out on purpose. |
 | `script/testquality` | Package testquality guards two habits that let a test pass without testing anything. |
+| `script/versioncheck` | Package versioncheck guards ADR 0039: the Matter version a host names is resolved to a profile once, and the code below reads values from the profile. |
 | `store/storetest` | Package storetest is the contract test of the persistence port \[store.Port\]. |
 | `surface/surfacetest` | Package surfacetest has the policies the tests of a surface policy chain use: one that removes, one that refuses and one that keeps the elements it matches. |
 | `thread/otbr` | Package otbr reaches an OpenThread Border Router (ot-br-posix) over its REST API and adapts it to the Thread Border Router port of the cluster servers (cluster/threadbr BorderRouter, ADR 0027 decision 4). |
@@ -269,7 +271,7 @@ flowchart TD
 | `internal/dclcert` | Package dclcert is the X.509 side of the DCL trust store, shared by the commissioner's online store (controller/dcl) and the offline snapshot (controller/dcl/snapshot, its loader, and its refresh in internal/dclfetch): what matter.js Paa.fromAsn1, Pai.fromAsn1 and Certificate.parseAsn1Certificate (packages/protocol/src/certificate/ kinds/AttestationCertificates.ts:83-89, :207-214 (parseAttestationCertificate :51-63), Certificate.ts at effbe2151) read of a trust-store certificate, a PAA or a CD signer, on crypto/x509, and Pem.asDer for the PEM the ledger returns. |
 | `internal/dclfetch` | Package dclfetch refreshes the offline DCL trust set of controller/dcl/snapshot from the ledger: the work of \`make update-dcl-snapshot\` (script/dclsnapshot). |
 | `internal/diagrecord` | Package diagrecord is what the controller's and the node's diagnostic recorders share: the log capture that copies a running operation's records at debug level whatever the host's level, the bounded lists, the secret attribute keys, the host's environment, and the keeper that holds the newest reports per kind in memory and in the store. |
-| `internal/nodeseam` | Package nodeseam carries the one-way seam to a node's configuration that is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports. |
+| `internal/nodeseam` | Package nodeseam carries the one-way seams to what of a node is not public API: the module's tests set the TESTING ONLY SpecificationVersion a node reports, and reach its sessions. |
 | `internal/revocation` | Package revocation holds what a host itself knows to be revoked, beside the ledger: the revocation set connectedhomeip's generate\_revocation\_set.py writes (ParseSet), the entries installed from it (Installed) and the match of a certificate against an entry (Entry, SameName), which the entries of a CRL share. |
 
 ### endpoints
@@ -556,7 +558,7 @@ flowchart TD
 
 ### foundation
 
-34 packages.
+35 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -589,6 +591,7 @@ flowchart TD
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
+| `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve: a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile (ADR 0039). |
 | `logring` | Package logring keeps the newest log records of a process in memory so a host can show them, for example in a diagnostics page of its own UI. |
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
 | `schema` | Package schema exposes typed Go lookups for Matter cluster and device-type metadata extracted from matter.js HEAD. |

@@ -10,12 +10,28 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+A host names the Matter version of its nodes and controllers (ADR 0039). The module serves one, 1.6 at 1.6.1, so what a node says on the wire is what v0.51.0 said; an update of the module no longer decides it alone.
+
 ### Changed
 
+- **Breaking:** a node, a device and a controller are built at a Matter version the host names, and refused without one. Migration: `node.Config{Surface: policies}` and `device.Options{Surface: policies}` with `policies := node.SurfacePolicies{Version: node.Matter16}`, the same value for the node and each of its devices; `controller.Config{Version: controller.Matter16}`. `device.New` and every generated constructor, `node.New` and `controller.New` return `surface.ErrNoVersion` for none and `surface.ErrUnsupportedVersion` for one the module does not serve, both with the list of the versions served. `node.Config.Validate` checks the surface policies too.
+- **Breaking:** `surface`: `Policies.Version` is required by `Policies.Validate` and part of `Policies.Digest`, so every digest is another than before. `Policies.Level` keeps its meaning, a limit on optional elements within the version. `PinLevel` is gone: the newest patch of a version is the `Level` of its entry in `surface.Versions()`. `ErrLevelAbovePin` is `ErrLevelAboveVersion`.
+- **Breaking:** `im`: every message encoder takes the InteractionModelRevision it states, a `datatype.InteractionModelRevision`, after the `tlv.Encoder`; without one (0) the encoder's `Bytes` returns `im.ErrNoRevision`. `MatterInteractionModelRevision` is gone; the revision is `InteractionModelRevision()` of the version's profile. `RequestFlagsForSending` takes the sender's revision first.
+- **Breaking:** `bridge`: `Config.Version` is required, and `DefaultSessionParameters`, `SessionParametersFor` and the `Encode…` functions take the version's profile or revision first. A `PaseAdapter` or `CaseAdapter` without session parameters refuses the handshake with `ErrSessionParametersMissing` instead of stating defaults; set `PaseConfig.SessionParameters` and `sigma.ResponderConfig.SessionParameters` from `DefaultSessionParameters`.
+- **Breaking:** `client/exchange`: `Config.Version` is required (`ErrNoVersion`) and decides the three revisions of `Config.LocalParameters`; `DefaultLocalParameters` takes the profile. `controller/ble`: `DialOptions.Version` is required.
+- **Breaking:** `endpoint`: `Config.Version` is required, and an `Endpoint` built by hand carries `Version`; without one it is served without a Descriptor. A host with an assembler of its own passes the profile of its node's version.
+- **Breaking:** `cluster/core`: `BasicInformationConfig.Version` is required and replaces `DataModelRevision`; `OTARequestorDeviceType` takes the profile. `cluster.SpecificationVersion` is gone; the value is `SpecificationVersion()` of the profile.
+- **Breaking:** `groups`: a `Manager` sends once `SetInteractionModelRevision` was called; a node and a controller do it.
+- **Breaking:** `controller/camera/cameratest`: `Options` has a field `Surface` and no longer compares with `==`.
+- A command a node sends (its OTA requestor's, `bridge.PeerSession.Invoke`) leaves its false request flags out under the same rule as a controller's request: between two sides at interaction model 14 or later. At 1.6 nothing changes.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.51.0` (was `v0.50.0`) and are tagged `ble/bluez/v0.51.0`, `ble/esphome/v0.51.0` and `wifi/wpasupplicant/v0.51.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.51.0`. Their own code is the one of `v0.50.0`.
 
 ### Added
 
+- `surface`: `Version`, `Matter16`, `Versions` (what the module serves, each complete or a preview, with its newest patch) and `Version.Profile`; `Report.Version` and `Report.VersionState`, `version` and `version_state` in its JSON. `node` and `controller` name the type and the constant too.
+- `schema`: `VersionProfile`, the SpecificationVersion, DataModelRevision, InteractionModelRevision, cluster revisions and device type revisions of a Matter version; `VersionProfiles`, `VersionProfileOf`.
+- A node that starts at another Matter version than before raises its ConfigurationVersion and keeps its fabrics, endpoint numbers and state.
+- `client/exchange`: `Manager.InteractionModelRevision`, `Exchange.InteractionModelRevision`; `secure/operational`: `Entry.PeerInteractionModelRevision`; `tlv`: `Encoder.Fail`; `fabrictest`: `Options.Version`, `ControllerOptions.Version`, 1.6 when empty.
 - `transport/udp`: `Listener.KernelSocket` reports whether the listener's socket is the operating system's.
 
 ### Fixed

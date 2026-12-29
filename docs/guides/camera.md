@@ -597,7 +597,7 @@ streams after matterjs-server (`BD-matterjs-server-CameraStreamManagement`
 in `notes/parity/by_design.md`):
 
 ```go
-ctrl, _ := controller.New(ctx, controller.Config{ /* … */
+ctrl, _ := controller.New(ctx, controller.Config{ /* Version, … */
 	Camera: &controller.CameraConfig{}, TCP: controller.TCPConfig{Outgoing: true},
 })
 svc, _ := camera.New(ctx, ctrl, camera.Config{Observer: obs}) // observes ctrl.Registry() until svc.Close

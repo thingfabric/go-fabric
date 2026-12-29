@@ -1,12 +1,41 @@
 # Specification levels
 
+## Matter version and level
+
+A node, each of its devices and a controller are built at a **Matter
+version** the host names: `surface.Policies.Version` (`node.Config.Surface`,
+`device.Options.Surface`) and `controller.Config.Version`, a line such as
+`surface.Matter16`, `"1.6"`
+([ADR 0039](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0039-matter-versions.md)).
+There is no default. `surface.Versions` lists what the module serves, each
+with its state, complete or preview, and the newest patch it implements; a
+missing or an unsupported version is refused with that list
+(`surface.ErrNoVersion`, `surface.ErrUnsupportedVersion`).
+
+The version decides what the node says about itself: SpecificationVersion and
+DataModelRevision in BasicInformation, the device type revisions in every
+Descriptor, the revisions in the session parameters, and the
+InteractionModelRevision in every message. They come from one table
+(`schema.VersionProfiles`). A `ClusterRevision` is still the one of the
+cluster's definition, of which there is one for all versions.
+
+A node that starts at another version than before raises its
+ConfigurationVersion. Its fabrics, endpoint numbers and state stay; a session
+opened before the change keeps its parameters while it lives, and the next
+one, resumed or new, states the new version.
+
+The **level** is the other setting, and it is optional: a limit on optional
+elements within the version, for a controller that does not cope with them.
+
+## Selecting a level
+
 A **specification level** is a Matter revision matter.js has shipped a
 release for. A host selects one with `surface.Policies.Level` (the
 reference daemon: `--spec-level`); the built-in level policy then composes
 every device as that revision's model knows it — while the behaviour, and
-every `ClusterRevision`, stay the pin's
-([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md)). The zero value of `Level` is the pin's level and changes
-nothing.
+every `ClusterRevision`, stay the version's
+([ADR 0030](https://github.com/thingfabric/go-fabric/blob/main/docs/adr/0030-the-served-surface-is-a-value-under-policies.md)). Without a `Level` the version's newest patch applies, which changes
+nothing; a level above it is refused (`surface.ErrLevelAboveVersion`).
 
 What exists at each level is generated from matter.js's tagged releases,
 whose `Specification.REVISION` names the revision each tag models:

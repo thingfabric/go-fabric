@@ -33,6 +33,7 @@ if err != nil {
 defer wifi.Close()
 
 n, err := node.New(ctx, node.Config{
+	Surface: node.SurfacePolicies{Version: node.Matter16},
 	Network: node.Network{BLE: radio, WiFi: &node.WiFi{Driver: wifi}},
 	// …
 })

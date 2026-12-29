@@ -123,7 +123,7 @@ transport/udp → transport/message → transport/mrp → secure/channel
 
 `parity/schema.json` is the embedded matter.js HEAD extract, the single copy.
 `schema/` is **generated** from it — never hand-edit; use
-`schema.DeviceTypeRevision(id)` at runtime rather than a hand-written switch,
+the Matter version's `schema.VersionProfile` at runtime rather than a hand-written switch,
 so the next regeneration propagates without a second edit. `cluster/` holds
 the hand-written servers by device surface; `cluster/core/` is the system set
 the root or every bridged endpoint mandates; `cluster/wire/` the wire types

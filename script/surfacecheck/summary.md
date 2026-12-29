@@ -1,7 +1,7 @@
 # Surface snapshot summary
 
 What a controller sees of the reference daemon (`examples/reference-bridge --dump-surface`,
-default flags, zero-value surface policies). `make surface` regenerates it; `make surface-check`
+default flags, surface policies of its Matter version alone). `make surface` regenerates it; `make surface-check`
 fails when it moved. It is the assembled topology: the clusters the endpoint assembler mounts on a
 bridged endpoint (Descriptor, BridgedDeviceBasicInformation, Identify, Groups, ScenesManagement,
 Binding) and the BridgedNode device type are part of it.
@@ -11,7 +11,7 @@ without endpoint numbers, so a change of that encoding moves it as well.
 | Metric | Value |
 |---|---|
 | Effective surface digest | `1a9469285bd03733372e11efb13e5f43e53816f2a78b74862f56201d3a0ff5ce` |
-| Policies digest | `fc6822f08d6c5d98a1632f05ea480c2666bc0701ab657f56500011c73e050c24` |
+| Policies digest | `eee7e39e0c7be67d56bb7de8c5a44ec728d372674692799a820426a09aaa4781` |
 | Specification level | 1.6.1 |
 | Endpoints (the root included) | 50 |
 | Clusters | 264 |

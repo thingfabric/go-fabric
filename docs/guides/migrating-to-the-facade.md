@@ -949,6 +949,22 @@ other and code written against the old names compiles.
 now end after `Options.Wait` (default `fabrictest.DefaultWait`, 30 s on the
 wall clock) with `fabrictest.ErrWaited` instead of waiting forever.
 
+## Changed in the release after v0.51.0: the Matter version is named
+
+| Up to v0.51.0 | Now |
+| --- | --- |
+| `node.Config{…}` | `node.Config{Surface: policies, …}` with `policies := node.SurfacePolicies{Version: node.Matter16}` |
+| `device.Options{StableKey: …}`, every constructor of a device or a part | `device.Options{StableKey: …, Surface: policies}`, the node's value |
+| `controller.Config{…}` | `controller.Config{Version: controller.Matter16, …}` |
+| `surface.PinLevel()` | the `Level` of the version's entry in `surface.Versions()`, or `schema.VersionProfile.Level` |
+| `surface.ErrLevelAbovePin` | `surface.ErrLevelAboveVersion` |
+| `im.MatterInteractionModelRevision`, `cluster.SpecificationVersion` | `InteractionModelRevision()`, `SpecificationVersion()` of the version's profile (`surface.Matter16.Profile()`) |
+| an `im` encoder, `MarshalTLV(enc, …)` | `MarshalTLV(enc, rev, …)`, `rev` from the profile |
+| `bridge.New`, `exchange.NewManager`, `endpoint.New`, `core.NewBasicInformation`, `ble.Dial` with their configuration | the same with its `Version`, the profile |
+
+What a host that leaves the choice to its user offers, and what the version
+decides: [Matter versions](../reference/spec-levels.md#matter-version-and-level).
+
 ## Moved in v0.25.0: the module path
 
 From `v0.25.0` on, the module is `thingfabric.dev/go-fabric`; the last version under `github.com/SukramJ/go-fabric` is `v0.24.1`, and `go get` and `go list -m -u` report it as deprecated. Only the prefix moves: every package keeps its name and its API, so rewriting the imports is the whole migration. The nested modules move with the root (`thingfabric.dev/go-fabric/ble/bluez`, `…/ble/esphome`, `…/wifi/wpasupplicant`).

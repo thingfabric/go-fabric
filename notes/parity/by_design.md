@@ -2086,7 +2086,7 @@ Management. The text below is kept as the record of the former decision.
 
 ### BD-Matter-InteractionModelRevision — go-fabric emits interactionModelRevision on every IM response
 
-matter.js HEAD commit `47e7f2f78` (`#3751`, 2026-05-17) marks `interactionModelRevision` (tag 0xFF) as `TlvOptionalField` in 10 IM message schemas. go-fabric emits this field on every response (`im/subscribe.go:37-45`, `MatterInteractionModelRevision = 12`, matter.js `Specification.INTERACTION_MODEL_REVISION`).
+matter.js HEAD commit `47e7f2f78` (`#3751`, 2026-05-17) marks `interactionModelRevision` (tag 0xFF) as `TlvOptionalField` in 10 IM message schemas. go-fabric emits this field on every message (`putRevision`, `im/revision.go:19-27`): the revision of the Matter version the node or controller is built at (ADR 0039), for 1.6 matter.js' `Specification.INTERACTION_MODEL_REVISION`, 12.
 
 This is by design: matter.js' own send-path (`TlvDataReportForSend`, `TlvInvokeResponseForSend`) continues to emit the field (`packages/types/src/protocol/messages/TlvDataReportForSend.ts:28` at `2fc8945be`, there not optional). Emitting it unconditionally matches both the prior spec requirement and the actual matter.js wire output. connectedhomeip reads it for printing only (`src/app/MessageDef/MessageParser.cpp:39-56` at `043d5633`); that Apple Home needs it has no record. No code change is planned.
 
@@ -4020,11 +4020,12 @@ matter.js's `Invoke()` defaults the request's revision to
 `SessionParameters.ts:160` at `db021da0`), the value assumed for a peer
 whose revision is unknown; its Read and Subscribe stamp
 `Specification.INTERACTION_MODEL_REVISION`, 12 (`action/request/Read.ts:40`,
-`Specification.ts:124`). `im.InvokeRequest`'s client encoder stamps 12, as
+`Specification.ts:124`). `im.InvokeRequest`'s client encoder stamps the revision of the
+controller's Matter version, 12 at 1.6, as
 every message this module sends (`BD-Matter-InteractionModelRevision`).
 
-By design. One revision per module; the fallback is not the controller's
-own.
+By design. One revision per node or controller; the fallback is not the
+controller's own.
 
 ---
 

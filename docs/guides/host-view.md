@@ -46,6 +46,10 @@ type key string
 
 func (k key) String() string { return string(k) }
 
+// policies name the Matter version; the node and each of its devices take
+// the same value.
+var policies = node.SurfacePolicies{Version: node.Matter16}
+
 // bridge is the host's two devices.
 type bridge struct {
 	light *device.DimmableLight
@@ -55,13 +59,13 @@ type bridge struct {
 // newBridge declares the devices. switched hears every change of the
 // light's OnOff that a controller made — not the host's own.
 func newBridge(ctx context.Context, switched func(on bool)) (*bridge, error) {
-	light, err := device.NewDimmableLight(ctx, device.Options{StableKey: key("light"), Name: "Kitchen light"},
+	light, err := device.NewDimmableLight(ctx, device.Options{StableKey: key("light"), Name: "Kitchen light", Surface: policies},
 		onoffdef.Declare{Initial: onoffdef.Patch{OnOff: new(false)}},
 		levelcontroldef.Declare{Initial: levelcontroldef.Patch{CurrentLevel: new(spec.ValueOf(uint8(128)))}})
 	if err != nil {
 		return nil, err
 	}
-	door, err := device.NewContactSensor(ctx, device.Options{StableKey: key("door"), Name: "Front door"},
+	door, err := device.NewContactSensor(ctx, device.Options{StableKey: key("door"), Name: "Front door", Surface: policies},
 		booleanstatedef.Declare{Initial: booleanstatedef.Patch{StateValue: new(true)}})
 	if err != nil {
 		return nil, err
@@ -107,6 +111,7 @@ func randomSalt() []byte {
 // commissioning values for anything real.
 func config(path string) node.Config {
 	return node.Config{
+		Surface: policies,
 		Commissioning: node.Commissioning{
 			Passcode: 20202021, Discriminator: 3840,
 			PBKDFIterations: 1000, Salt: randomSalt(),
