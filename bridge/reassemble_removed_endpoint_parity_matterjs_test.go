@@ -35,9 +35,9 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			eps := []*endpoint.Endpoint{
-				{ID: 0},
-				{ID: 2, Aggregator: true},
-				{ID: 6, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 0},
+				{Version: versiontest.Profile(), ID: 2, Aggregator: true},
+				{Version: versiontest.Profile(), ID: 6, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withFive {
 				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})

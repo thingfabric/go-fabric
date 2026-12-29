@@ -127,6 +127,22 @@ func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
 	return nil
 }
 
+// foreignVersion returns an [ErrEndpointVersion] that names the first
+// endpoint of topo without a Matter version or at another than the
+// bridge's; nil when every endpoint, the parts included, is at it.
+func (b *Bridge) foreignVersion(topo *endpoint.Topology) error {
+	for _, ep := range topo.Endpoints {
+		switch {
+		case ep == nil || ep.Version == b.cfg.Version:
+		case ep.Version == nil:
+			return fmt.Errorf("%w: endpoint %d has none", ErrEndpointVersion, ep.ID)
+		default:
+			return fmt.Errorf("%w: endpoint %d is at %s, the bridge at %s", ErrEndpointVersion, ep.ID, ep.Version.Line(), b.cfg.Version.Line())
+		}
+	}
+	return nil
+}
+
 // unattachedRootGeneralCommissioning returns
 // [ErrRootGeneralCommissioningUnattached] when topo's root serves a
 // GeneralCommissioning server and attached is false — no
@@ -351,7 +367,8 @@ func (b *Bridge) Start(ctx context.Context) error {
 // cluster and no group messaging is attached, and
 // [ErrRootGeneralCommissioningUnattached] when its root serves a
 // GeneralCommissioning server that did not come through
-// [Bridge.AttachRootClusters]; the served topology stays then.
+// [Bridge.AttachRootClusters], and [ErrEndpointVersion] when an endpoint is
+// not at the bridge's Matter version; the served topology stays then.
 //
 // Concurrent Reassembles run one at a time from the snapshot to the swap:
 // the one whose snapshot is taken later is installed later, so the live

@@ -31,10 +31,10 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			eps := []*endpoint.Endpoint{
-				{ID: 0},
-				{ID: 2, Aggregator: true},
-				{ID: 3, HasParentEndpointID: true, ParentEndpointID: 2},
-				{ID: 5, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 0},
+				{Version: versiontest.Profile(), ID: 2, Aggregator: true},
+				{Version: versiontest.Profile(), ID: 3, HasParentEndpointID: true, ParentEndpointID: 2},
+				{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2},
 			}
 			if withPart {
 				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})

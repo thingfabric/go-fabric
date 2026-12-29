@@ -30,7 +30,7 @@ type Config struct {
 	// Version is the profile of the Matter version the topology is built
 	// for; required. Every Descriptor lists its device types at its
 	// revisions. A node passes its own; a host with an assembler of its own
-	// passes that of its node's version.
+	// passes that of its node's version, which the bridge holds it to.
 	Version *schema.VersionProfile
 	// VendorID is the bridge's IANA-assigned vendor identifier.
 	VendorID datatype.VendorID

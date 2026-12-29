@@ -89,8 +89,9 @@ type Endpoint struct {
 	DeviceType datatype.DeviceTypeID
 	// Version is the profile of the Matter version the endpoint is served
 	// at; the [Assembler] sets its [Config].Version. The Descriptor lists the
-	// device types at its revisions, so an endpoint a host builds itself
-	// names one, or is served without a Descriptor.
+	// device types at its revisions, and
+	// a bridge refuses a topology with an endpoint that has none or another
+	// than its own (bridge.ErrEndpointVersion).
 	Version *schema.VersionProfile
 	// Reachable mirrors the underlying device's availability. Maps
 	// to BridgedDeviceBasicInformation.Reachable (Matter §9.13.3).

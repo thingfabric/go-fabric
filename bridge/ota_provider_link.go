@@ -175,8 +175,9 @@ func (e *invokeStatusError) Error() string {
 // MatterStatusCode implements [im.StatusCodeError].
 func (e *invokeStatusError) MatterStatusCode() contract.Status { return e.status.Status }
 
-// peerRevision is the Interaction Model revision the peer stated in the
-// session's handshake; 0 when it stated none, or the session is gone.
+// peerRevision is the Interaction Model revision of the session's peer
+// ([operational.Entry.PeerInteractionModelRevision]); 0 when none is known,
+// or the session is gone.
 func (s *PeerSession) peerRevision() uint16 {
 	e, ok := s.entry()
 	if !ok {

@@ -365,6 +365,12 @@ var (
 	// ends neither the window nor the PASE sessions, and a CASE arm is not
 	// refused while a window is open.
 	ErrRootGeneralCommissioningUnattached = fmt.Errorf("%w: AttachRootClusters (a GeneralCommissioning server is assembled on the root)", ErrPortMissing)
+	// ErrEndpointVersion: the topology Start or a Reassemble assembles holds
+	// an endpoint — a part, the root and the Aggregator included — without a
+	// Matter version, or at another than the bridge's ([Config].Version): its
+	// Descriptor would be missing, or list device types at revisions the node
+	// does not state elsewhere. The error names the endpoint.
+	ErrEndpointVersion = errors.New("bridge: an endpoint is not at the bridge's Matter version")
 	// ErrRequiredPortFixed is returned by the Attach call of a required
 	// port — AttachACLLister, AttachSessionLookup, AttachSessionRegistry,
 	// AttachAckTracker, AttachSubscriptionManager,
@@ -406,6 +412,11 @@ var (
 // swaps it in, so one it refuses — a device-type refusal, a Stop meanwhile
 // — leaves the assembler's per-key state as the served topology's. A
 // topology from [endpoint.Assembler.Assemble] is committed already.
+//
+// Every endpoint of the topology is at the bridge's Matter version
+// ([Config].Version), as those of an assembler with the same
+// [endpoint.Config].Version are; another topology is refused
+// ([ErrEndpointVersion]).
 //
 // The topology must come from an [endpoint.Assembler] over the host's
 // [endpoint.Spec]s: a host's "own assembler" is its own Spec producer, not

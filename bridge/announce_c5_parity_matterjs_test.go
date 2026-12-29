@@ -45,7 +45,7 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		snap := func(context.Context) (*endpoint.Topology, error) {
 			mu.Lock()
 			defer mu.Unlock()
-			eps := []*endpoint.Endpoint{{ID: 0}, {ID: 2, Aggregator: true}}
+			eps := []*endpoint.Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 2, Aggregator: true}}
 			if withPlug {
 				eps = append(eps, plug)
 			}

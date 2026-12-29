@@ -31,15 +31,19 @@ func TestPeerSessionInvokeFalseFlags(t *testing.T) {
 		return &p
 	}
 	for name, tc := range map[string]struct {
-		own   *schema.VersionProfile
-		peer  *sessionparams.Parameters
-		flags bool
+		own         *schema.VersionProfile
+		peer, known *sessionparams.Parameters
+		flags       bool
 	}{
-		"1.6 to 1.6":                 {versiontest.Profile(), stated(versiontest.Profile()), true},
-		"1.6 to the preview":         {versiontest.Profile(), stated(preview), true},
-		"the preview to 1.6":         {preview, stated(versiontest.Profile()), true},
-		"the preview to one unknown": {preview, nil, true},
-		"the preview to the preview": {preview, stated(preview), false},
+		"1.6 to 1.6":                 {versiontest.Profile(), stated(versiontest.Profile()), nil, true},
+		"1.6 to the preview":         {versiontest.Profile(), stated(preview), nil, true},
+		"the preview to 1.6":         {preview, stated(versiontest.Profile()), nil, true},
+		"the preview to one unknown": {preview, nil, nil, true},
+		"the preview to the preview": {preview, stated(preview), nil, false},
+		// A resumption whose answer states nothing: the record's.
+		"resumed, the record at the preview":              {preview, nil, stated(preview), false},
+		"resumed, the record at 1.6":                      {preview, nil, stated(versiontest.Profile()), true},
+		"resumed, the answer at 1.6 replaces the preview": {preview, stated(versiontest.Profile()), stated(preview), true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -59,7 +63,8 @@ func TestPeerSessionInvokeFalseFlags(t *testing.T) {
 				peer.fakeController.mu.Unlock()
 				dev := startResumeDevice(t, nw, newMemSubscriptionStore(), func(br *Bridge, sessions *operational.Manager) {
 					br.cfg.Version = tc.own
-					br.AttachCaseInitiatorProvider(statingInitiatorProvider(fab, sessions, tc.peer))
+					br.snapshotter = snapshotAt(tc.own)
+					br.AttachCaseInitiatorProvider(statingInitiatorProvider(fab, sessions, tc.peer, tc.known))
 					br.AttachOperationalResolver(staticResolver{addr: peer.addr})
 				})
 				peer.setBridge(dev.addr(t))
@@ -97,7 +102,7 @@ func TestPeerSessionInvokeFalseFlags(t *testing.T) {
 }
 
 // statingInitiatorProvider is [resumeInitiatorProvider] with a peer that
-// states params of itself.
-func statingInitiatorProvider(fab resumeFabric, sessions *operational.Manager, params *sessionparams.Parameters) CaseInitiatorProvider {
-	return resumeInitiatorProviderWith(fab, sessions, func(c *operational.CASESession) { c.PeerParameters = params })
+// states params of itself, and of which the node knew known.
+func statingInitiatorProvider(fab resumeFabric, sessions *operational.Manager, params, known *sessionparams.Parameters) CaseInitiatorProvider {
+	return resumeInitiatorProviderWith(fab, sessions, func(c *operational.CASESession) { c.PeerParameters, c.KnownParameters = params, known })
 }
