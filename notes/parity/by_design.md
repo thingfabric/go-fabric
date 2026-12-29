@@ -134,7 +134,7 @@ unit removes the line with the row.
 | BD-chip-JointFabricDatastore-RulesInServer | `JointFabricDatastoreServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-datastore/JointFabricDatastoreServer.ts` | `"export class JointFabricDatastoreServer extends JointFabricDatastoreBehavior {}"` | connectedhomeip `src/app/server/JointFabricDatastore.cpp` at `043d5633` (the refresh :546-1711, the operations :1738-3328, the sync queue :2855-2906), `JointFabricDatastore.h` (the capacities :683-688, the delegate :305-441, the queue bound :303), `src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp` (the 20 commands :294-786), tests `src/app/server/tests/TestJointFabricDatastore.cpp`, `examples/jf-admin-app/jfa-common/src/JFADatastoreSync.cpp` (the merge of one binding into the endpoint's list :1710-1748) | no |
 | BD-chip-JointFabricAdministrator-RulesInServer | `JointFabricAdministratorServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/joint-fabric-administrator/JointFabricAdministratorServer.ts` | `"export class JointFabricAdministratorServer extends JointFabricAdministratorBehavior {}"` | connectedhomeip `src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp` at `043d5633` (the handlers :190-760; one joint commissioning per node, a limit chip gives as its example's, :111-113, and Core §11.25.6.9 does not have; here it ends with the joined fabric), `JCMAttemptOwner.h`, `JCMCommissionee.{h,cpp}`, `src/app/server/JointFabricAdministrator.h`, `src/credentials/jcm/` (`TrustVerification.cpp`, `VendorIdVerificationClient.cpp`), tests `joint-fabric-administrator-server/tests/TestJCMCommissionee.cpp`, `TestJCMAttemptOwner.cpp`, `src/credentials/tests/jcm/` | no |
 | BD-chip-JCM-Commissioner | `ControllerCommissioningFlow.ts:604-611` at `db91886c` runs `OperationalCredentials.Certificates` right after `OperationalCredentials.DeviceAttestation`, no Joint Commissioning step between (absence: the two step pushes, :601-613) | `packages/protocol/src/peer/ControllerCommissioningFlow.ts` | `"name: \"OperationalCredentials.DeviceAttestation\",\n            stepLogic: () => this.#deviceAttestation(),\n        });\n\n        this.commissioningSteps.push({\n            stepNumber: 11, // includes 11-13"` | connectedhomeip `src/controller/jcm/DeviceCommissioner.cpp` at `6170af84` (:45-550), `src/controller/jcm/AutoCommissioner.{h,cpp}` (the read paths `.h:56-66`), `src/controller/AutoCommissioner.cpp:522-531` (the stage after attestation), tests `src/controller/tests/jcm/TestJCMCommissioner.cpp` | no |
-| BD-Matter-SurfaceChange-ConfigurationVersion | `BasicInformationServer.ts:35-37` leaves the "when" to the application: the version starts at 1 and never falls, and the application raises it by `increaseConfigurationVersion` (`:132`); the only production caller at the pin is the bridged-to-root coupling, `BridgedDeviceBasicInformationServer.ts:86` | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts` | `"bump it with {@link increaseConfigurationVersion},"` | this module (ADR 0030 decision 6): the node persists each endpoint's effective surface next to its ConfigurationVersion and raises the bridged and the root ConfigurationVersion (one change, matter.js's coupling) when the surface of a returning endpoint differs (`node/surface_stability.go`) | no |
+| BD-Matter-SurfaceChange-ConfigurationVersion | `BasicInformationServer.ts:35-37` leaves the "when" to the application: the version starts at 1 and never falls, and the application raises it by `increaseConfigurationVersion` (`:132`); the only production caller at the pin is the bridged-to-root coupling, `BridgedDeviceBasicInformationServer.ts:86` | `packages/node/src/behaviors/basic-information/BasicInformationServer.ts` | `"bump it with {@link increaseConfigurationVersion},"` | this module (ADR 0030 decision 6): the node persists each endpoint's effective surface next to its ConfigurationVersion and raises the bridged and the root ConfigurationVersion (one change, matter.js's coupling) when the surface of a returning endpoint differs, and the root's when the node starts at another Matter version than before (`node/surface_stability.go`) | no |
 | BD-chip-FailSafeOfTheAccessingFabric | `OperationalCredentialsServer.ts:603-605` reads the one `failsafeContext` without asking for whose fabric it was armed (presence) | `packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts` | `"get #failsafeContext() {\n        return this.env.get(DeviceCommissioner).failsafeContext;\n    }"` | connectedhomeip `src/app/FailSafeContext.h:76-79` at `6170af84` (`IsFailSafeArmed(accessingFabricIndex)`), its callers `OperationalCredentialsCluster.cpp:341, :472, :760`, `ThreadBorderRouterManagementCluster.cpp:212`, `joint-fabric-administrator-server.cpp:325, :369`, `NetworkCommissioningCluster.cpp:155-172, :380, :568, :609` | no |
 | BD-chip-ClosureControl-RulesInServer | `ClosureControlServer.ts:17` is the empty subclass (absence: the class line, 17 lines in all) | `packages/node/src/behaviors/closure-control/ClosureControlServer.ts` | `"export class ClosureControlServer extends ClosureControlBehavior {}"` | connectedhomeip `src/app/clusters/closure-control-server/ClosureControlCluster.cpp` at `6170af84` (`HandleStop` :531-551, `HandleMoveTo` :554-639, `HandleCalibrate` :642-665, the feature checks :45-66, :81, :107-117) | yes |
 | BD-chip-Valve-RulesInServer | `ValveConfigurationAndControlServer.ts:14` is the empty subclass (absence: the class line, 14 lines in all) | `packages/node/src/behaviors/valve-configuration-and-control/ValveConfigurationAndControlServer.ts` | `"export class ValveConfigurationAndControlServer extends ValveConfigurationAndControlBehavior {}"` | connectedhomeip `src/app/clusters/valve-configuration-and-control-server/ValveConfigurationAndControlCluster.cpp` at `6170af84` (`WriteImpl` :150-196, `CloseValve` :237-264, `HandleOpenCommand` :266-345, `OpenValve` :347-388, `SetAutoCloseTime` :391-413) | yes |
@@ -1217,6 +1217,21 @@ diff in `Report.Changed` and logs one `surface changed` record per
 endpoint. A first assembly persists without raising; a withheld endpoint's
 stored surface is dropped, so its return is a first assembly. The host's
 own `IncreaseConfigurationVersion(s)` is unchanged and adds to it.
+
+A node that starts at another Matter version than the one its store records
+(`basic_information.matter_version`, ADR 0039) raises the root's
+`ConfigurationVersion` too, with or without a changed surface: the revisions
+BasicInformation states are others at once. It raises for it once a run; a
+refused write is repeated without another raise. Neither reference detects a
+change of version. In matter.js the raise itself is
+`increaseConfigurationVersion` (`BasicInformationServer.ts:132-138` at
+`2fc8945be`). The class documentation asks the application to call
+`increaseConfigurationVersion` (`BasicInformationServer.ts:35-37` at
+`2fc8945be`), and the only production caller is the bridged node's coupled
+raise, `basicInformation.increaseConfigurationVersion()`
+(`BridgedDeviceBasicInformationServer.ts:86` at `2fc8945be`). Pinned by
+`fabrictest:TestVersionChangeOfAPersistedNode` and
+`node:TestVersionRecordRefused`.
 
 The node delivers the changes to `OnSurfaceChanged` after the reassembly's
 locks (`reassembleMu`, `announceMu`) are released, one change at a time in
@@ -4013,16 +4028,17 @@ acknowledgement — the point matter.js's iterator has drained.
 By design. A Go callback that receives the whole report is the iterator's
 equivalent surface; the order of acknowledgement is matter.js's.
 
-### BD-Matter-Controller-InvokeRevision12 — the client's InvokeRequest stamps InteractionModelRevision 12
+### BD-Matter-Controller-InvokeRevision — the client's InvokeRequest stamps the controller's own InteractionModelRevision
 
-matter.js's `Invoke()` defaults the request's revision to
-`SessionParameters.fallbacks.interactionModelRevision`, 11 (`Invoke.ts:102`,
-`SessionParameters.ts:160` at `db021da0`), the value assumed for a peer
+matter.js's `Invoke()` defaults `interactionModelRevision` to the fallback
+(`Invoke.ts:103` at `2fc8945be`), which is 11 (`interactionModelRevision: 11`,
+`SessionParameters.ts:160` at `2fc8945be`), the value assumed for a peer
 whose revision is unknown; its Read and Subscribe stamp
-`Specification.INTERACTION_MODEL_REVISION`, 12 (`action/request/Read.ts:40`,
-`Specification.ts:124`). `im.InvokeRequest`'s client encoder stamps the revision of the
-controller's Matter version, 12 at 1.6, as
-every message this module sends (`BD-Matter-InteractionModelRevision`).
+`INTERACTION_MODEL_REVISION` (`action/request/Read.ts:40` at `2fc8945be`),
+which is 12 (`INTERACTION_MODEL_REVISION`, `Specification.ts:127` at
+`2fc8945be`). `im.InvokeRequest`'s client encoder stamps the revision of the
+controller's Matter version, 12 at 1.6, as every message this module sends
+(`BD-Matter-InteractionModelRevision`).
 
 By design. One revision per node or controller; the fallback is not the
 controller's own.

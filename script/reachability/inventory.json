@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13467,
+  "entry_points": 13472,
   "initializers": 446,
   "entry_packages": [
     ".",
@@ -359,9 +359,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30769,
-    "reachable": 23254,
-    "whitelisted": 7499,
+    "total_exported": 30772,
+    "reachable": 23255,
+    "whitelisted": 7501,
     "unreachable": 16
   },
   "by_package": [
@@ -445,7 +445,7 @@
       "package": "bridge",
       "identifier": "Bridge.ControllerRTT",
       "file": "bridge/bridge.go",
-      "line": 1293,
+      "line": 1304,
       "kind": "method"
     },
     {
@@ -9835,7 +9835,7 @@
       "identifier": "TestSubscriptionPassMaterialisesEachEndpointOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/subscribe_request_surface_test.go",
-      "line": 76
+      "line": 77
     },
     {
       "package": "bridge",
@@ -10200,6 +10200,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/mutant_c4_acks_routes_w2b2b_test.go",
       "line": 136
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestTopologyOfAnotherVersionIsRefused",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/endpoint_version_test.go",
+      "line": 32
     },
     {
       "package": "bridge",
@@ -46019,6 +46026,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "node/resumption_update_internal_parity_matterjs_test.go",
       "line": 30
+    },
+    {
+      "package": "node",
+      "identifier": "TestVersionIsRecordedWithItsRaise",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "node/version_raise_internal_test.go",
+      "line": 18
     },
     {
       "package": "node",
