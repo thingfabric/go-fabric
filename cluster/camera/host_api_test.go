@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -126,7 +127,7 @@ func TestChimeHostAPI(t *testing.T) {
 	if err := c.SoundsChanged(context.Background()); err != nil || c.MatterDataVersion() == v {
 		t.Fatalf("SoundsChanged: %v", err)
 	}
-	if _, err := camera.NewChime(camera.ChimeConfig{}); !errors.Is(err, camera.ErrNoChimePort) {
+	if _, err := camera.NewChime(camera.ChimeConfig{Version: versiontest.Profile()}); !errors.Is(err, camera.ErrNoChimePort) {
 		t.Fatalf("a Chime without a port: %v", err)
 	}
 }

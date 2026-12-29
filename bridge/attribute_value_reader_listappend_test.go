@@ -13,6 +13,7 @@ import (
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -60,7 +61,7 @@ func TestAttributeValueReader_ListAppendOfAScalarEntry(t *testing.T) {
 		}
 		dec := tlv.NewDecoder(b)
 		path := im.ConcreteAttributePath{HasCluster: true, HasAttribute: true, Cluster: listAppendCluster.ID, Attribute: attr, ListAppend: true}
-		v, err := attributeValueReader(path, advanceToContent(t, dec), dec)
+		v, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, advanceToContent(t, dec), dec)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -112,7 +113,7 @@ func TestScalarAppendedToAStructListEndsTheWrite(t *testing.T) {
 				{Path: list, Value: im.AttributeValue{Value: spec.Node{El: tlv.Element{Type: tlv.TypeArray, IsContainer: true}}}},
 				{Path: add, Value: im.AttributeValue{Value: spec.Node{El: tlv.Element{Type: tlv.TypeUnsignedInt1, Uint: 5}}}},
 			}})
-			req, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(b), attributeValueReader)
+			req, err := im.UnmarshalWriteRequestTLV(tlv.NewDecoder(b), attributeValueReader(spec.DefinitionsOf(versiontest.Profile())))
 			if err != nil {
 				t.Fatal(err)
 			}

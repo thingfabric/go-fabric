@@ -11,11 +11,16 @@ import (
 	unitdef "thingfabric.dev/go-fabric/cluster/spec/unitlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // UnitLocalizationConfig carries the construction parameters of a
 // UnitLocalization server.
 type UnitLocalizationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// TemperatureUnit is the unit the node starts with: the one the host
 	// persisted from an earlier write, say. nil is nothing configured:
 	// Celsius when SupportedTemperatureUnits holds it, else its first
@@ -57,6 +62,9 @@ type UnitLocalizationConfig struct {
 // constraint.ts:157-168 at 2fc8945be) and by the generated runtime before
 // the sink sees the value (specserver.Elements.ValidateWrite).
 func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.UnitLocalizationConfig"); err != nil {
+		return nil, err
+	}
 	supported := slices.Clone(cfg.SupportedTemperatureUnits)
 	if len(supported) == 0 {
 		supported = []unitdef.TempUnitEnum{unitdef.TempUnitCelsius, unitdef.TempUnitFahrenheit}
@@ -81,7 +89,7 @@ func NewUnitLocalization(cfg UnitLocalizationConfig) (*specserver.Server, error)
 	default:
 		unit = supported[0]
 	}
-	srv, err := specserver.New(unitdef.Definition, specserver.Selection{Features: uint32(unitdef.FeatureTemperatureUnit)}, specserver.Config{
+	srv, err := specserver.New(unitdef.Definition(cfg.Version), specserver.Selection{Features: uint32(unitdef.FeatureTemperatureUnit)}, specserver.Config{
 		Sink: unitSink{onWrite: cfg.OnWrite},
 		Initial: map[datatype.AttributeID]any{
 			unitdef.AttrTemperatureUnit:           unit,

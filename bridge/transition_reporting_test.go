@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // transitioningServer is a LevelControl-shaped server that reports
@@ -75,6 +76,9 @@ type levelDispatcher struct {
 	paritytest.DispatcherCapabilities
 	level, onLevel uint8
 }
+
+// Version implements [im.Dispatcher].
+func (*levelDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *levelDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
@@ -160,7 +164,7 @@ func TestQuiescedOnRemovalAndStop(t *testing.T) {
 		b.mu.Lock()
 		b.topology.Endpoints = append(b.topology.Endpoints, keptEP)
 		b.snapshotter = func(context.Context) (*endpointpkg.Topology, error) {
-			return &endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{
+			return &endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: []*endpointpkg.Endpoint{
 				{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, keptEP,
 			}}, nil
 		}

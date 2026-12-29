@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -25,6 +27,9 @@ const (
 type aclLabelDispatcher struct {
 	labelDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (*aclLabelDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *aclLabelDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	if subject.NodeID == holdRefused {

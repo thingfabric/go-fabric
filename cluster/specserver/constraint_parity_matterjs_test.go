@@ -11,6 +11,7 @@ import (
 	cddef "thingfabric.dev/go-fabric/cluster/spec/closuredimension"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -95,7 +96,7 @@ func TestConstraintParityMatterJS(t *testing.T) {
 	// ClosureDimension's Resolution.
 	t.Run("percentage bound", func(t *testing.T) {
 		t.Parallel()
-		resolution := cddef.Definition.Attribute(cddef.AttrResolution)
+		resolution := cddef.Definition(versiontest.Profile()).Attribute(cddef.AttrResolution)
 		if resolution == nil || resolution.Constraint.Min == nil || resolution.Constraint.Min.Int != 1 || resolution.Constraint.Max.Int != 10000 {
 			t.Fatalf("generated percent bound %+v", resolution)
 		}

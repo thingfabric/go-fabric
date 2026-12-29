@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -58,10 +59,10 @@ func newTSUIC(t *testing.T, cfg thermo.ThermostatUIConfig) *thermo.ThermostatUIS
 // the cluster.
 func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, newTSUIC(t, thermo.ThermostatUIConfig{}), tsuic.Definition, 0)
+	spectest.CheckServer(t, newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile()}), tsuic.Definition(versiontest.Profile()), 0)
 	denied := tsuic.ScheduleProgrammingVisibilityScheduleProgrammingDenied
-	srv := newTSUIC(t, thermo.ThermostatUIConfig{ScheduleProgrammingVisibility: &denied})
-	spectest.CheckServer(t, srv, tsuic.Definition, 0)
+	srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), ScheduleProgrammingVisibility: &denied})
+	spectest.CheckServer(t, srv, tsuic.Definition(versiontest.Profile()), 0)
 	if !srv.Serves(tsuic.AttrScheduleProgrammingVisibility) {
 		t.Error("ScheduleProgrammingVisibility not served when configured")
 	}
@@ -90,7 +91,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 // the host says otherwise, and KeypadLockout NoLockout.
 func TestThermostatUIInitialValues(t *testing.T) {
 	t.Parallel()
-	srv := newTSUIC(t, thermo.ThermostatUIConfig{})
+	srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile()})
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeCelsius) {
 		t.Errorf("TemperatureDisplayMode = %v, want Celsius", v)
 	}
@@ -101,7 +102,7 @@ func TestThermostatUIInitialValues(t *testing.T) {
 		t.Error("ScheduleProgrammingVisibility read without being served")
 	}
 	f := tsuic.TemperatureDisplayModeFahrenheit
-	srv = newTSUIC(t, thermo.ThermostatUIConfig{TemperatureDisplayMode: &f})
+	srv = newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), TemperatureDisplayMode: &f})
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsuic.AttrTemperatureDisplayMode); v != uint8(tsuic.TemperatureDisplayModeFahrenheit) {
 		t.Errorf("TemperatureDisplayMode = %v, want Fahrenheit", v)
 	}
@@ -118,6 +119,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	unit := func(u unitdef.TempUnitEnum) *specserver.Server {
 		t.Helper()
 		srv, err := core.NewUnitLocalization(core.UnitLocalizationConfig{
+			Version:                   versiontest.Profile(),
 			TemperatureUnit:           &u,
 			SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius, unitdef.TempUnitKelvin},
 		})
@@ -132,11 +134,11 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 		cfg  thermo.ThermostatUIConfig
 		want tsuic.TemperatureDisplayModeEnum
 	}{
-		{"no UnitLocalization", thermo.ThermostatUIConfig{}, tsuic.TemperatureDisplayModeCelsius},
-		{"UnitLocalization Fahrenheit", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeFahrenheit},
-		{"UnitLocalization Celsius", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitCelsius)}, tsuic.TemperatureDisplayModeCelsius},
-		{"UnitLocalization Kelvin", thermo.ThermostatUIConfig{UnitLocalization: unit(unitdef.TempUnitKelvin)}, tsuic.TemperatureDisplayModeCelsius},
-		{"configured mode wins", thermo.ThermostatUIConfig{TemperatureDisplayMode: &celsius, UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeCelsius},
+		{"no UnitLocalization", thermo.ThermostatUIConfig{Version: versiontest.Profile()}, tsuic.TemperatureDisplayModeCelsius},
+		{"UnitLocalization Fahrenheit", thermo.ThermostatUIConfig{Version: versiontest.Profile(), UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeFahrenheit},
+		{"UnitLocalization Celsius", thermo.ThermostatUIConfig{Version: versiontest.Profile(), UnitLocalization: unit(unitdef.TempUnitCelsius)}, tsuic.TemperatureDisplayModeCelsius},
+		{"UnitLocalization Kelvin", thermo.ThermostatUIConfig{Version: versiontest.Profile(), UnitLocalization: unit(unitdef.TempUnitKelvin)}, tsuic.TemperatureDisplayModeCelsius},
+		{"configured mode wins", thermo.ThermostatUIConfig{Version: versiontest.Profile(), TemperatureDisplayMode: &celsius, UnitLocalization: unit(unitdef.TempUnitFahrenheit)}, tsuic.TemperatureDisplayModeCelsius},
 	}
 	for _, tc := range cases {
 		srv := newTSUIC(t, tc.cfg)
@@ -148,7 +150,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 	// Once, at construction: a later change of the unit leaves the
 	// display mode alone.
 	ul := unit(unitdef.TempUnitCelsius)
-	srv := newTSUIC(t, thermo.ThermostatUIConfig{UnitLocalization: ul})
+	srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), UnitLocalization: ul})
 	if err := ul.Set(context.Background(), unitdef.AttrTemperatureUnit, unitdef.TempUnitFahrenheit); err != nil {
 		t.Fatalf("Set TemperatureUnit: %v", err)
 	}
@@ -163,7 +165,7 @@ func TestThermostatUIDisplayModeFromUnitLocalization(t *testing.T) {
 func TestThermostatUIWrites(t *testing.T) {
 	t.Parallel()
 	sink := &recordingSink{}
-	srv := newTSUIC(t, thermo.ThermostatUIConfig{Sink: sink})
+	srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), Sink: sink})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	if _, err := srv.MatterWrite(ctx, tsuic.AttrKeypadLockout, uint64(tsuic.KeypadLockoutLockout3)); err != nil {
 		t.Fatalf("KeypadLockout write: %v", err)
@@ -192,7 +194,7 @@ func TestThermostatUIWrites(t *testing.T) {
 func TestThermostatUIRefusesAnUndefinedInitialValue(t *testing.T) {
 	t.Parallel()
 	bad := tsuic.TemperatureDisplayModeEnum(7)
-	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{TemperatureDisplayMode: &bad}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if _, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile(), TemperatureDisplayMode: &bad}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("TemperatureDisplayMode 7: %v, want ErrInvalidValue", err)
 	}
 }
@@ -223,7 +225,7 @@ func (f *flakySettings) SetSetting(_ context.Context, key store.SettingKey, valu
 func TestThermostatUISetKeepsKeypadLockoutWhenTheSaveFails(t *testing.T) {
 	t.Parallel()
 	settings := &flakySettings{values: map[string]string{}}
-	srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
+	srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings})
 	settings.fail = true
 	if err := srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1); err == nil {
 		t.Fatal("a KeypadLockout whose save failed was accepted")

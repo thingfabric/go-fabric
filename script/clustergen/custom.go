@@ -343,7 +343,18 @@ func (g *generator) held() string {
 	if g.c.Extension {
 		return "added"
 	}
-	return "Definition"
+	if g.custom() {
+		return "Definition"
+	}
+	return "Definition(p)"
+}
+
+// described is the descriptor a generated test hands to spectest.
+func (g *generator) described(di *dataInfo) string {
+	if g.custom() {
+		return di.goName + "Def"
+	}
+	return di.goName + "Def(p)"
 }
 
 // hasNamedValues reports whether the package declares an enum or a bitmap.

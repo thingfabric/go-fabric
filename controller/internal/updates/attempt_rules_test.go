@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ended waits for the end of a transfer.
@@ -76,6 +77,7 @@ func TestOTAAdmissionStandaloneAndManagerAgree(t *testing.T) {
 		r := &attemptRig{managerRig: newManagerRig(t, nil), bdx: bdx.NewResponder(nil)}
 		r.bdx.SetClock(r.clock)
 		p, err := mattercore.NewOTAProvider(mattercore.OTAProviderConfig{
+			Version:     versiontest.Profile(),
 			ImageSource: attemptSource{img: bytes.Repeat([]byte{0x42}, 3000)}, BDX: r.bdx, Clock: r.clock,
 			NodeID: func(datatype.FabricIndex) (datatype.NodeID, bool) { return 1, true },
 		})

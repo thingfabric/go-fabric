@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -21,6 +22,7 @@ func TestReadServesOnlyDefinedEnumValues(t *testing.T) {
 	t.Parallel()
 	d := &device{}
 	srv, err := alarm.New(alarm.Config{
+		Version:    versiontest.Profile(),
 		Source:     d,
 		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 		Attributes: everyOptional,

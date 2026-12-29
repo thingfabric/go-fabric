@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -31,7 +32,7 @@ func TestGroupKeyMappingRemovalClearsTheMarkA1(t *testing.T) {
 	if err := st.SetGroupKeyMapping(ctx, store.GroupKeyMapping{FabricIndex: f, GroupID: 0x101, GroupKeySetID: 0x42}); err != nil {
 		t.Fatal(err)
 	}
-	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: st})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

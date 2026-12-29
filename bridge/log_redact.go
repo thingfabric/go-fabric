@@ -36,6 +36,7 @@ const redactedValue = "(redacted)"
 // whose wire form is another type than its model is redacted whole
 // ([spec.Redact]). A null stays null.
 type loggedAttributeValue struct {
+	defs      *spec.Definitions
 	cluster   datatype.ClusterID
 	attribute datatype.AttributeID
 	v         im.AttributeValue
@@ -43,7 +44,7 @@ type loggedAttributeValue struct {
 
 // LogValue implements [slog.LogValuer].
 func (l loggedAttributeValue) LogValue() slog.Value {
-	field := secretBearingAttribute(l.cluster, l.attribute)
+	field := secretBearingAttribute(l.defs, l.cluster, l.attribute)
 	if field == nil || l.v.IsNull || l.v.Value == nil {
 		return slog.AnyValue(l.v.Value)
 	}
@@ -67,8 +68,8 @@ func (l loggedAttributeValue) LogValue() slog.Value {
 // without a secret and for a path no registered definition describes (no
 // model, nothing to redact: SecretRedaction.redact without a model,
 // matter.js packages/model/src/logic/SecretRedaction.ts:32-37 at 2fc8945be).
-func secretBearingAttribute(cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Field {
-	def := spec.Lookup(cluster)
+func secretBearingAttribute(defs *spec.Definitions, cluster datatype.ClusterID, attribute datatype.AttributeID) *spec.Field {
+	def := defs.Cluster(cluster)
 	if def == nil {
 		return nil
 	}

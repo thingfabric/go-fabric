@@ -7,6 +7,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -18,6 +20,9 @@ type timedProviderDispatcher struct {
 	timed map[uint32]bool
 	asked int
 }
+
+// Version implements [im.Dispatcher].
+func (*timedProviderDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *timedProviderDispatcher) IsTimedCommand(_ datatype.EndpointNumber, _ datatype.ClusterID, cmdID datatype.CommandID) bool {
 	d.asked++

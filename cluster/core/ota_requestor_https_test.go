@@ -17,6 +17,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
 	otadef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdaterequestor"
@@ -548,7 +549,7 @@ func TestOTARequestorHTTPS_BDXOfferStillWorks(t *testing.T) {
 // requestor's own copy.
 func TestOTARequestorHTTPS_Config(t *testing.T) {
 	t.Parallel()
-	base := OTARequestorConfig{NodeInformation: func() OTANodeInformation { return OTANodeInformation{} }, DownloadDir: t.TempDir()}
+	base := OTARequestorConfig{Version: versiontest.Profile(), NodeInformation: func() OTANodeInformation { return OTANodeInformation{} }, DownloadDir: t.TempDir()}
 	for _, p := range []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxAsynchronous, provdef.DownloadProtocolVendorSpecific} {
 		cfg := base
 		cfg.TransferProtocols = []provdef.DownloadProtocolEnum{provdef.DownloadProtocolBdxSynchronous, p}

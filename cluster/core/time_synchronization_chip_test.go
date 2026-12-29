@@ -29,6 +29,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -193,7 +194,7 @@ func TestChipTimeSyncAttributeTest(t *testing.T) {
 			tsdef.AttrTimeZoneListMaxSize, tsdef.AttrDstOffsetListMaxSize,
 		}},
 	} {
-		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tc.features})
+		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tc.features})
 		var got []datatype.AttributeID
 		for _, id := range srv.MatterDescribe().Attributes {
 			if id < 0xF000 {
@@ -215,7 +216,7 @@ func TestChipTimeSyncAttributeTest(t *testing.T) {
 func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tsdef.Feature{0, tsdef.FeatureTimeSyncClient, tsdef.FeatureNtpClient, tsdef.FeatureNtpServer, tsdef.FeatureTimeZone} {
-		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: f})
+		srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: f})
 		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("features 0x%X: FeatureMap %v", uint32(f), fm)
 		}
@@ -225,7 +226,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 			}
 		}
 	}
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	for id, want := range map[datatype.AttributeID]any{
 		tsdef.AttrTimeZoneListMaxSize:  uint8(2),
 		tsdef.AttrDstOffsetListMaxSize: uint8(2),
@@ -249,7 +250,7 @@ func TestChipTimeSyncReadAttributeTest(t *testing.T) {
 // clears it and emits MissingTrustedTimeSource, one event.
 func TestChipTimeSyncSetTrustedTimeSource(t *testing.T) {
 	t.Parallel()
-	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient})
+	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 2})
 	req := tsdef.SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(tsdef.FabricScopedTrustedTimeSourceStruct{NodeId: 1234, Endpoint: 0})}
 	if _, err := tsInvoke(ctx, srv, tsdef.CmdSetTrustedTimeSource, req); err != nil {

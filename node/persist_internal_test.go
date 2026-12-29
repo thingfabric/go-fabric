@@ -13,6 +13,7 @@ import (
 	"time"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	_ "modernc.org/sqlite"
 
@@ -75,7 +76,7 @@ func TestCountBootAndOperationalTime(t *testing.T) {
 		if _, err := loadOperationalTime(ctx, st); err == nil {
 			t.Error("a corrupt legacy count was accepted")
 		}
-		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, OperationalTime: 90 * time.Second}))
+		g := mustNew(mattercore.NewGeneralDiagnostics(mattercore.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, OperationalTime: 90 * time.Second}))
 		if err := storeOperationalTime(ctx, st, g); err != nil {
 			t.Fatal(err)
 		}

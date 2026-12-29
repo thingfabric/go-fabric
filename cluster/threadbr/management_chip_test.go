@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
@@ -31,7 +32,7 @@ const waitFor = 5 * time.Second
 
 func newManagement(t *testing.T, br *fakeBorderRouter, features tbrm.Feature, armed bool, bc *breadcrumbs) *threadbr.ManagementServer {
 	t.Helper()
-	s, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: br, Features: features})
+	s, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br, Features: features})
 	mustT(t, err)
 	var crumb func(uint64)
 	if bc != nil {
@@ -82,8 +83,8 @@ func awaitStarted(t *testing.T, br *fakeBorderRouter) []byte {
 func TestThreadBorderRouterManagementCluster_TestReadClusterRevision(t *testing.T) {
 	t.Parallel()
 	s := newManagement(t, newFake(), tbrm.FeaturePanChange, false, nil)
-	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); v != tbrm.Revision {
-		t.Errorf("ClusterRevision = %v, want %d", v, tbrm.Revision)
+	if v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); v != tbrm.Definition(versiontest.Profile()).Revision {
+		t.Errorf("ClusterRevision = %v, want %d", v, tbrm.Definition(versiontest.Profile()).Revision)
 	}
 }
 
@@ -137,7 +138,7 @@ func TestThreadBorderRouterManagementCluster_TestReadBorderAgentID_InvalidLength
 	t.Parallel()
 	br := newFake()
 	br.agentID = make([]byte, 10)
-	_, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: br})
+	_, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: br})
 	if !errors.Is(err, threadbr.ErrBorderAgentID) {
 		t.Errorf("NewManagement = %v, want ErrBorderAgentID", err)
 	}

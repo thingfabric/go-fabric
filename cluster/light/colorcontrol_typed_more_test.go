@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -22,6 +23,7 @@ import (
 func fullColorControl(t *testing.T) (*ccdef.Server, *light.ColorControlServer) {
 	t.Helper()
 	srv, err := light.New(light.Config{
+		Version: versiontest.Profile(),
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,

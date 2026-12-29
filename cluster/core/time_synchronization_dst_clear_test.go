@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -46,7 +47,7 @@ func TestSetDSTOffsetEmptyStoreFailureIsConstraintError(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &refusingSettings{vals: map[string]string{}}
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

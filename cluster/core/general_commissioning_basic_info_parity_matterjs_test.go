@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -32,6 +33,7 @@ func TestGencommBasicCommissioningInfoParityMatterJS(t *testing.T) {
 		{"equal", 900, 900, 900, 900},
 	} {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                      versiontest.Profile(),
 			LocationCapability:           gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds:  tc.expiry,
 			MaxCumulativeFailsafeSeconds: tc.cumulative,

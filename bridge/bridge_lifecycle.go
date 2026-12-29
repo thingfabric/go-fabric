@@ -131,13 +131,15 @@ func (b *Bridge) missingGroupMessaging(topo *endpoint.Topology) error {
 // endpoint of topo without a Matter version or at another than the
 // bridge's; nil when every endpoint, the parts included, is at it.
 func (b *Bridge) foreignVersion(topo *endpoint.Topology) error {
+	if err := b.cfg.Version.Holds(topo.Version); err != nil {
+		return fmt.Errorf("%w: the topology: %w", ErrEndpointVersion, err)
+	}
 	for _, ep := range topo.Endpoints {
-		switch {
-		case ep == nil || ep.Version == b.cfg.Version:
-		case ep.Version == nil:
-			return fmt.Errorf("%w: endpoint %d has none", ErrEndpointVersion, ep.ID)
-		default:
-			return fmt.Errorf("%w: endpoint %d is at %s, the bridge at %s", ErrEndpointVersion, ep.ID, ep.Version.Line(), b.cfg.Version.Line())
+		if ep == nil {
+			continue
+		}
+		if err := b.cfg.Version.Holds(ep.Version); err != nil {
+			return fmt.Errorf("%w: endpoint %d: %w", ErrEndpointVersion, ep.ID, err)
 		}
 	}
 	return nil

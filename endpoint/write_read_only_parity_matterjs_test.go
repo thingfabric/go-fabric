@@ -72,7 +72,8 @@ func readOnlyRig(clusterID datatype.ClusterID, attrs []datatype.AttributeID, pri
 	bare := &Endpoint{Version: versiontest.Profile(), ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{other})
 	d = NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(root), {ID: 1, Aggregator: true, DeviceType: 0x000E}, bare},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(root), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, bare},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	var entries []contract.ACLEntry

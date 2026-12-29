@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
@@ -37,7 +38,7 @@ func TestFanControlServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		half := uint8(50)
 		host := &device{st: fandef.State{FanMode: fandef.FanModeOn, PercentSetting: &half, PercentCurrent: 50}}
-		srv, err := fan.New(fan.Config{Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+		srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: host, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}

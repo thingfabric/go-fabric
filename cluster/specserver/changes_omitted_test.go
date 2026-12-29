@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestChangesOmittedIsNotReported: a change of a changes-omitted attribute
@@ -25,7 +26,7 @@ import (
 // 2fc8945be).
 func TestChangesOmittedIsNotReported(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(eth.Definition, specserver.Selection{
+	srv, err := specserver.New(eth.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(eth.FeaturePacketCounts),
 		Attributes: []datatype.AttributeID{eth.AttrPhyRate},
 		Commands:   []datatype.CommandID{eth.CmdResetCounts},

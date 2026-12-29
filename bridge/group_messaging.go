@@ -242,7 +242,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 	var status contract.Status
 	switch proto.Opcode {
 	case im.OpcodeInvokeRequest:
-		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
+		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader(b.definitions()))
 		if err != nil {
 			t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 			return fmt.Errorf("group invoke: %w", err)
@@ -259,7 +259,7 @@ func (b *Bridge) serveGroupRequest(ctx context.Context, msg *groups.Message, pro
 			port.ReportGroupMessage(ev)
 		}
 	case im.OpcodeWriteRequest:
-		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
+		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader(b.definitions()))
 		if err != nil {
 			t.noteDecodeErrorStatus(contract.StatusInvalidAction)
 			return fmt.Errorf("group write: %w", err)

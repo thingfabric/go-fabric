@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package networkcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0031
 	Name                         = "NetworkCommissioning"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -91,8 +91,7 @@ const (
 	NetworkCommissioningStatusUnknownError           NetworkCommissioningStatusEnum = 12 // M
 )
 
-// NetworkCommissioningStatusEnumDef describes NetworkCommissioningStatusEnum.
-var NetworkCommissioningStatusEnumDef = &spec.Enum{Name: "NetworkCommissioningStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defNetworkCommissioningStatusEnum = &spec.Enum{Name: "NetworkCommissioningStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "OutOfRange", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "BoundsExceeded", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -107,6 +106,11 @@ var NetworkCommissioningStatusEnumDef = &spec.Enum{Name: "NetworkCommissioningSt
 	{Value: 11, Name: "IpBindFailed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 12, Name: "UnknownError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NetworkCommissioningStatusEnumDef describes NetworkCommissioningStatusEnum in the Matter version of p.
+func NetworkCommissioningStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNetworkCommissioningStatusEnum)
+}
 
 // NetworkInfoStruct is the NetworkInfoStruct struct.
 type NetworkInfoStruct struct {
@@ -146,11 +150,15 @@ func (v NetworkInfoStruct) Clone() NetworkInfoStruct {
 	return c
 }
 
-// NetworkInfoStructDef describes NetworkInfoStruct.
-var NetworkInfoStructDef = &spec.Struct{Name: "NetworkInfoStruct", Fields: []spec.Field{
+var defNetworkInfoStruct = &spec.Struct{Name: "NetworkInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NetworkId", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 32", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 32}}},
 	{ID: 1, Name: "Connected", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NetworkInfoStructDef describes NetworkInfoStruct in the Matter version of p.
+func NetworkInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defNetworkInfoStruct)
+}
 
 // ThreadCapabilitiesBitmap is the ThreadCapabilitiesBitmap map16.
 type ThreadCapabilitiesBitmap uint16
@@ -164,14 +172,18 @@ const (
 	ThreadCapabilitiesIsSynchronizedSleepyEndDeviceCapable ThreadCapabilitiesBitmap = 1 << 4 // O
 )
 
-// ThreadCapabilitiesBitmapDef describes ThreadCapabilitiesBitmap.
-var ThreadCapabilitiesBitmapDef = &spec.Bitmap{Name: "ThreadCapabilitiesBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defThreadCapabilitiesBitmap = &spec.Bitmap{Name: "ThreadCapabilitiesBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "IsBorderRouterCapable", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Name: "IsRouterCapable", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Name: "IsSleepyEndDeviceCapable", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Name: "IsFullThreadDevice", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Name: "IsSynchronizedSleepyEndDeviceCapable", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ThreadCapabilitiesBitmapDef describes ThreadCapabilitiesBitmap in the Matter version of p.
+func ThreadCapabilitiesBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defThreadCapabilitiesBitmap)
+}
 
 // ThreadInterfaceScanResultStruct is the ThreadInterfaceScanResultStruct struct.
 type ThreadInterfaceScanResultStruct struct {
@@ -229,8 +241,7 @@ func (v ThreadInterfaceScanResultStruct) Clone() ThreadInterfaceScanResultStruct
 	return c
 }
 
-// ThreadInterfaceScanResultStructDef describes ThreadInterfaceScanResultStruct.
-var ThreadInterfaceScanResultStructDef = &spec.Struct{Name: "ThreadInterfaceScanResultStruct", Fields: []spec.Field{
+var defThreadInterfaceScanResultStruct = &spec.Struct{Name: "ThreadInterfaceScanResultStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PanId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
 	{ID: 1, Name: "ExtendedPanId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "NetworkName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
@@ -240,6 +251,11 @@ var ThreadInterfaceScanResultStructDef = &spec.Struct{Name: "ThreadInterfaceScan
 	{ID: 6, Name: "Rssi", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 7, Name: "Lqi", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThreadInterfaceScanResultStructDef describes ThreadInterfaceScanResultStruct in the Matter version of p.
+func ThreadInterfaceScanResultStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defThreadInterfaceScanResultStruct)
+}
 
 // WiFiBandEnum is the WiFiBandEnum enum8.
 type WiFiBandEnum uint8
@@ -254,8 +270,7 @@ const (
 	WiFiBandV1G   WiFiBandEnum = 5 // O.b+
 )
 
-// WiFiBandEnumDef describes WiFiBandEnum.
-var WiFiBandEnumDef = &spec.Enum{Name: "WiFiBandEnum", Bits: 8, Values: []spec.EnumValue{
+var defWiFiBandEnum = &spec.Enum{Name: "WiFiBandEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "2G4", Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Value: 1, Name: "3G65", Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Value: 2, Name: "5G", Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -263,6 +278,9 @@ var WiFiBandEnumDef = &spec.Enum{Name: "WiFiBandEnum", Bits: 8, Values: []spec.E
 	{Value: 4, Name: "60G", Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Value: 5, Name: "1G", Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 }}
+
+// WiFiBandEnumDef describes WiFiBandEnum in the Matter version of p.
+func WiFiBandEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defWiFiBandEnum) }
 
 // WiFiInterfaceScanResultStruct is the WiFiInterfaceScanResultStruct struct.
 type WiFiInterfaceScanResultStruct struct {
@@ -336,15 +354,19 @@ func (v WiFiInterfaceScanResultStruct) Clone() WiFiInterfaceScanResultStruct {
 	return c
 }
 
-// WiFiInterfaceScanResultStructDef describes WiFiInterfaceScanResultStruct.
-var WiFiInterfaceScanResultStructDef = &spec.Struct{Name: "WiFiInterfaceScanResultStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Security", Type: spec.Type{Name: "WiFiSecurityBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WiFiSecurityBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defWiFiInterfaceScanResultStruct = &spec.Struct{Name: "WiFiInterfaceScanResultStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Security", Type: spec.Type{Name: "WiFiSecurityBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defWiFiSecurityBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Ssid", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 	{ID: 2, Name: "Bssid", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "6", Value: &spec.Bound{Int: 6}}},
 	{ID: 3, Name: "Channel", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 4, Name: "WiFiBand", Type: spec.Type{Name: "WiFiBandEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiFiBandEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 4, Name: "WiFiBand", Type: spec.Type{Name: "WiFiBandEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiFiBandEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 5, Name: "Rssi", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// WiFiInterfaceScanResultStructDef describes WiFiInterfaceScanResultStruct in the Matter version of p.
+func WiFiInterfaceScanResultStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defWiFiInterfaceScanResultStruct)
+}
 
 // WiFiSecurityBitmap is the WiFiSecurityBitmap map8.
 type WiFiSecurityBitmap uint8
@@ -358,14 +380,18 @@ const (
 	WiFiSecurityWpa3Personal WiFiSecurityBitmap = 1 << 4 // M
 )
 
-// WiFiSecurityBitmapDef describes WiFiSecurityBitmap.
-var WiFiSecurityBitmapDef = &spec.Bitmap{Name: "WiFiSecurityBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defWiFiSecurityBitmap = &spec.Bitmap{Name: "WiFiSecurityBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Unencrypted", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Wep", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "WpaPersonal", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Wpa2Personal", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Wpa3Personal", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WiFiSecurityBitmapDef describes WiFiSecurityBitmap in the Matter version of p.
+func WiFiSecurityBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defWiFiSecurityBitmap)
+}
 
 // ScanNetworksRequest is the ScanNetworks command payload.
 type ScanNetworksRequest struct {
@@ -905,9 +931,8 @@ func decodeAttrNetworks(n spec.Node) (any, error) {
 	return spec.List[NetworkInfoStruct](v), err
 }
 
-// Definition is the NetworkCommissioning cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "WI", Title: "WiFiNetworkInterface", Bit: 0, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "TH", Title: "ThreadNetworkInterface", Bit: 1, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -924,7 +949,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNetworks, Name: "Networks",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkInfoStruct", Kind: spec.KindStruct, Struct: NetworkInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkInfoStruct", Kind: spec.KindStruct, Struct: defNetworkInfoStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Constraint:  spec.Constraint{Text: "max maxNetworks", Max: &spec.Bound{Ref: "maxNetworks"}},
@@ -957,7 +982,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLastNetworkingStatus, Name: "LastNetworkingStatus",
-			Type:        spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkCommissioningStatusEnumDef},
+			Type:        spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkCommissioningStatusEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{Nullable: true},
@@ -982,7 +1007,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedWiFiBands, Name: "SupportedWiFiBands",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiFiBandEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiFiBandEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiFiBandEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiFiBandEnum}}},
 			Conformance: schema.Conformance{Text: "WI", Op: schema.ConfName, Name: "WI"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -990,7 +1015,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedThreadFeatures, Name: "SupportedThreadFeatures",
-			Type:        spec.Type{Name: "ThreadCapabilitiesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ThreadCapabilitiesBitmapDef},
+			Type:        spec.Type{Name: "ThreadCapabilitiesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defThreadCapabilitiesBitmap},
 			Conformance: schema.Conformance{Text: "TH", Op: schema.ConfName, Name: "TH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1020,10 +1045,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "WI | TH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WI"}, {Op: schema.ConfName, Name: "TH"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkCommissioningStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkCommissioningStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
-				{ID: 2, Name: "WiFiScanResults", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiFiInterfaceScanResultStruct", Kind: spec.KindStruct, Struct: WiFiInterfaceScanResultStructDef}}}, Conformance: schema.Conformance{Text: "WI", Op: schema.ConfName, Name: "WI"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "ThreadScanResults", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadInterfaceScanResultStruct", Kind: spec.KindStruct, Struct: ThreadInterfaceScanResultStructDef}}}, Conformance: schema.Conformance{Text: "TH", Op: schema.ConfName, Name: "TH"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "WiFiScanResults", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiFiInterfaceScanResultStruct", Kind: spec.KindStruct, Struct: defWiFiInterfaceScanResultStruct}}}, Conformance: schema.Conformance{Text: "WI", Op: schema.ConfName, Name: "WI"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "ThreadScanResults", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThreadInterfaceScanResultStruct", Kind: spec.KindStruct, Struct: defThreadInterfaceScanResultStruct}}}, Conformance: schema.Conformance{Text: "TH", Op: schema.ConfName, Name: "TH"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeScanNetworksResponse,
 		},
@@ -1066,7 +1091,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "WI | TH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WI"}, {Op: schema.ConfName, Name: "TH"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkCommissioningStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkCommissioningStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 512", Max: &spec.Bound{Int: 512}}},
 				{ID: 2, Name: "NetworkIndex", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "NetworkingStatus == Success", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "NetworkingStatus"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max maxNetworks - 1", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundSub, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "maxNetworks"}, {Op: spec.BoundNumber, Num: 1}}}}}},
 			},
@@ -1088,7 +1113,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "WI | TH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WI"}, {Op: schema.ConfName, Name: "TH"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkCommissioningStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "NetworkingStatus", Type: spec.Type{Name: "NetworkCommissioningStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkCommissioningStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 2, Name: "ErrorValue", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
@@ -1109,4 +1134,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the NetworkCommissioning cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

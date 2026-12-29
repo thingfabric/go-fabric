@@ -66,6 +66,7 @@ func ambientSupported() []acsdef.Semtag {
 
 func newDemoAmbient() (*demoAmbient, error) {
 	srv, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{
+		Version: daemonProfile(),
 		Features: acsdef.FeatureHumanActivity | acsdef.FeatureObjectCounting |
 			acsdef.FeatureObjectIdentification | acsdef.FeatureSoundIdentification,
 		ServeObjectCount: true,

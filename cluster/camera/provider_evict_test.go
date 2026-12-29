@@ -23,6 +23,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The eviction at the session bounds (issue #634): with
@@ -79,7 +80,7 @@ func newEvictRig(t *testing.T, edit func(*camera.ProviderConfig)) *evictRig {
 	t.Helper()
 	port := &evictPort{mockProvider: &mockProvider{}}
 	clk := clocktest.New(time.Unix(1_000_000, 0))
-	cfg := camera.ProviderConfig{Port: port, Streams: cameraStreams(), EvictIdle: evictIdle, Logger: slog.New(slog.DiscardHandler), Clock: clk}
+	cfg := camera.ProviderConfig{Version: versiontest.Profile(), Port: port, Streams: cameraStreams(), EvictIdle: evictIdle, Logger: slog.New(slog.DiscardHandler), Clock: clk}
 	edit(&cfg)
 	p, err := camera.NewProvider(cfg)
 	if err != nil {
@@ -624,7 +625,7 @@ func TestProviderEvictFreshStampForAReusedID(t *testing.T) {
 // TestProviderEvictNegative: a negative EvictIdle is refused.
 func TestProviderEvictNegative(t *testing.T) {
 	t.Parallel()
-	_, err := camera.NewProvider(camera.ProviderConfig{Port: &mockProvider{}, EvictIdle: -time.Second})
+	_, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: &mockProvider{}, EvictIdle: -time.Second})
 	if !errors.Is(err, camera.ErrNegativeEvictIdle) {
 		t.Fatalf("NewProvider = %v, want ErrNegativeEvictIdle", err)
 	}

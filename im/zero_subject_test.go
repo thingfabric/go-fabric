@@ -9,6 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // The zero contract.Subject is no one, and the node itself
@@ -153,6 +155,9 @@ type recordingACL struct {
 	grant    bool
 	subjects []contract.Subject
 }
+
+// Version implements [im.Dispatcher].
+func (*recordingACL) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *recordingACL) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	d.subjects = append(d.subjects, subject)

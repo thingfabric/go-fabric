@@ -13,6 +13,7 @@ import (
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of Condition and
@@ -20,6 +21,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := filter.NewHepaFilterMonitoring(filter.Config{
+		Version:  versiontest.Profile(),
 		Features: hepa.FeatureCondition | hepa.FeatureWarning, DegradationDirection: hepa.DegradationDirectionDown,
 	})
 	if err != nil {

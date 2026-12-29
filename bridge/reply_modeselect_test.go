@@ -16,6 +16,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 	"thingfabric.dev/go-fabric/datatype"
@@ -40,7 +41,7 @@ func (modeListSource) ChangeToMode(context.Context, uint8) error                
 // reads for modes — what the bridge hands the writer.
 func supportedModesValue(t *testing.T, modes []msdef.ModeOptionStruct) im.AttributeValue {
 	t.Helper()
-	srv := mustServer(mattermodeselect.New(mattermodeselect.Config{Source: modeListSource{modes: modes}}))
+	srv := mustServer(mattermodeselect.New(mattermodeselect.Config{Version: versiontest.Profile(), Source: modeListSource{modes: modes}}))
 	v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 	if !ok {
 		t.Fatal("SupportedModes not read")
@@ -235,11 +236,11 @@ func TestDefaultAttrWriter_ModeSelectSupportedModes(t *testing.T) {
 func TestDefaultAttrWriter_ModeSelectListAsGiven(t *testing.T) {
 	t.Parallel()
 
-	modes := make([]msdef.ModeOptionStruct, msdef.Definition.Attribute(msdef.AttrSupportedModes).Constraint.Max.Int+1)
+	modes := make([]msdef.ModeOptionStruct, msdef.Definition(versiontest.Profile()).Attribute(msdef.AttrSupportedModes).Constraint.Max.Int+1)
 	for i := range modes {
 		modes[i] = msdef.ModeOptionStruct{Label: "m", Mode: uint8(i)} //nolint:gosec // index bounded by the 256-entry list
 	}
-	modes[0].SemanticTags = make([]msdef.SemanticTagStruct, msdef.ModeOptionStructDef.Fields[2].Constraint.Max.Int+1)
+	modes[0].SemanticTags = make([]msdef.SemanticTagStruct, msdef.ModeOptionStructDef(versiontest.Profile()).Fields[2].Constraint.Max.Int+1)
 
 	got := decodeSupportedModes(t, supportedModesValue(t, modes))
 

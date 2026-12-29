@@ -59,44 +59,48 @@ func CommandFieldsWriter(enc *tlv.Encoder, tag tlv.Tag, fields any) {
 	_ = enc.EndContainer()
 }
 
-// CommandFieldsReader is an [im.CommandFieldsReader]: the request decoder
-// of the command's generated definition ([spec.DecodeRequest]), else the
+// CommandFieldsReader is the [im.CommandFieldsReader] of defs: the request
+// decoder of the command's definition ([spec.Definitions.DecodeRequest]), else the
 // generic context-tag map a server without a typed decoder takes
 // ([DecodeGenericTagMap]).
-func CommandFieldsReader(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if fields, ok, err := spec.DecodeRequest(path.ClusterID(), path.CommandID(), dec, el); ok {
-		return fields, err
+func CommandFieldsReader(defs *spec.Definitions) im.CommandFieldsReader {
+	return func(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+		if fields, ok, err := defs.DecodeRequest(path.ClusterID(), path.CommandID(), dec, el); ok {
+			return fields, err
+		}
+		return DecodeGenericTagMap(dec)
 	}
-	return DecodeGenericTagMap(dec)
 }
 
-// AttributeValueReader is an [im.AttributeValueReader]: a written value
-// decoded by the attribute's generated definition ([spec.DecodeAttribute]),
+// AttributeValueReader is the [im.AttributeValueReader] of defs: a written
+// value decoded by the attribute's definition ([spec.DecodeAttribute]),
 // a container read whole first; a cluster or attribute without a
 // definition keeps the raw [spec.Node], which a server without a typed
 // decoder refuses. A value comes without any FabricIndex the client gave
 // ([spec.DropWrittenFabricIndex]), as the bridge reads one; the dispatcher sets
 // the writer's in the entries of a fabric-scoped attribute.
-func AttributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
-	n := spec.Node{El: el}
-	if el.IsContainer {
-		var err error
-		if n, err = spec.ReadContainer(dec, el); err != nil {
+func AttributeValueReader(defs *spec.Definitions) im.AttributeValueReader {
+	return func(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
+		n := spec.Node{El: el}
+		if el.IsContainer {
+			var err error
+			if n, err = spec.ReadContainer(dec, el); err != nil {
+				return im.AttributeValue{}, err
+			}
+		}
+		if el.IsNull {
+			return im.AttributeValue{IsNull: true}, nil
+		}
+		n = spec.DropWrittenFabricIndex(n)
+		v, err := spec.DecodeAttribute(defs.Cluster(path.Cluster), path.Attribute, n)
+		if err != nil {
+			if errors.Is(err, spec.ErrUntyped) {
+				return im.AttributeValue{Value: n}, nil
+			}
 			return im.AttributeValue{}, err
 		}
+		return im.AttributeValue{Value: v}, nil
 	}
-	if el.IsNull {
-		return im.AttributeValue{IsNull: true}, nil
-	}
-	n = spec.DropWrittenFabricIndex(n)
-	v, err := spec.DecodeAttribute(spec.Lookup(path.Cluster), path.Attribute, n)
-	if err != nil {
-		if errors.Is(err, spec.ErrUntyped) {
-			return im.AttributeValue{Value: n}, nil
-		}
-		return im.AttributeValue{}, err
-	}
-	return im.AttributeValue{Value: v}, nil
 }
 
 // ResponseCommandOf sets ent's command id from a response that names its

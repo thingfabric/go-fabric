@@ -129,6 +129,7 @@ func opstateServer[D any](build func(opstate.Config) (*opstate.Server, error), p
 			return nil, notServed(fmt.Errorf("%s: %w", b.def.Name, errNoPort))
 		}
 		cfg := opstate.Config{
+			Version: b.version,
 			Handler: h, DeviceType: b.deviceType, Clock: b.clock,
 			Commands: slices.Clone(b.opts.Commands), Attributes: slices.Clone(b.opts.Attributes), Events: slices.Clone(b.opts.Events),
 		}

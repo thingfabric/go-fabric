@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -71,6 +72,7 @@ func TestOperationalStateOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &washer{}
 		srv, err := opstate.NewOperationalState(opstate.Config{
+			Version:  versiontest.Profile(),
 			Handler:  dev,
 			Commands: []datatype.CommandID{operationalstate.CmdPause, operationalstate.CmdResume, operationalstate.CmdStart, operationalstate.CmdStop},
 			States: []opstate.StateEntry{
@@ -165,6 +167,7 @@ func TestRvcOperationalStateOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &washer{}
 		srv, err := opstate.NewRvcOperationalState(opstate.Config{
+			Version:  versiontest.Profile(),
 			Handler:  dev,
 			Commands: []datatype.CommandID{operationalstate.CmdPause, operationalstate.CmdResume, rvcoperationalstate.CmdGoHome},
 			States: []opstate.StateEntry{
@@ -238,6 +241,7 @@ func (d *modeDevice) ChangeToMode(_ context.Context, mode uint8) (modebase.Statu
 func newRunMode(t *testing.T, d *modeDevice) *modebase.Server {
 	t.Helper()
 	srv, err := modebase.NewRvcRunMode(modebase.Config{
+		Version: versiontest.Profile(),
 		Changer: d,
 		SupportedModes: []modebase.ModeOption{
 			{Label: "Idle", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagIdle}}},
@@ -269,6 +273,7 @@ func TestModeBaseOverTheWire(t *testing.T) {
 		runDev, cleanDev := &modeDevice{}, &modeDevice{}
 		run := newRunMode(t, runDev)
 		clean, err := modebase.NewRvcCleanMode(modebase.Config{
+			Version: versiontest.Profile(),
 			Changer: cleanDev, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange), CurrentMode: 1,
 			SupportedModes: []modebase.ModeOption{
 				{Label: "Vacuum", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagVacuum}}},
@@ -279,6 +284,7 @@ func TestModeBaseOverTheWire(t *testing.T) {
 			t.Fatal(err)
 		}
 		rvc, err := opstate.NewRvcOperationalState(opstate.Config{
+			Version:    versiontest.Profile(),
 			States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}, {ID: opstate.StateDocked}},
 			DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 		})
@@ -347,6 +353,7 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &modeDevice{}
 		mode, err := modebase.NewLaundryWasherMode(modebase.Config{
+			Version: versiontest.Profile(),
 			Changer: dev,
 			SupportedModes: []modebase.ModeOption{
 				{Label: "Normal", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.LaundryTagNormal}}},
@@ -357,7 +364,8 @@ func TestLaundryWasherModeOverTheWire(t *testing.T) {
 			t.Fatal(err)
 		}
 		state, err := opstate.NewOperationalState(opstate.Config{
-			States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}}, DeviceType: opstate.DeviceTypeLaundryDryer,
+			Version: versiontest.Profile(),
+			States:  []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}}, DeviceType: opstate.DeviceTypeLaundryDryer,
 		})
 		if err != nil {
 			t.Fatal(err)
@@ -381,6 +389,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		srv, err := opstate.NewOperationalState(opstate.Config{
+			Version:    versiontest.Profile(),
 			States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}},
 			Attributes: []datatype.AttributeID{operationalstate.AttrCountdownTime},
 		})

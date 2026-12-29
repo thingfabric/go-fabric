@@ -21,6 +21,7 @@ import (
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // fakeStreams is a StreamSource.
@@ -64,12 +65,12 @@ func solicit(usage wpdef.StreamUsageEnum, edit ...func(*wpdef.SolicitOfferReques
 }
 
 func TestProviderConfig(t *testing.T) {
-	if _, err := camera.NewProvider(camera.ProviderConfig{}); !errors.Is(err, camera.ErrNoProviderPort) {
+	if _, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile()}); !errors.Is(err, camera.ErrNoProviderPort) {
 		t.Fatal(err)
 	}
 	// A negative session bound is a construction error (issue #590); 0 is
 	// no bound.
-	for _, cfg := range []camera.ProviderConfig{{Port: &mockProvider{}, MaxSessions: -1}, {Port: &mockProvider{}, MaxSessionsPerFabric: -1}} {
+	for _, cfg := range []camera.ProviderConfig{{Version: versiontest.Profile(), Port: &mockProvider{}, MaxSessions: -1}, {Version: versiontest.Profile(), Port: &mockProvider{}, MaxSessionsPerFabric: -1}} {
 		if _, err := camera.NewProvider(cfg); !errors.Is(err, camera.ErrNegativeMaxSessions) {
 			t.Fatalf("%+v: %v, want ErrNegativeMaxSessions", cfg, err)
 		}

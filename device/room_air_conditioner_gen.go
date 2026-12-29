@@ -41,53 +41,53 @@ var typeRoomAirConditioner = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory: true,
 			Features:  0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0201, Name: "Thermostat", Conformance: "M",
 			Mandatory:  true,
-			Definition: thermostatdef.Definition,
+			Definition: thermostatdef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-			Definition: scenesmanagementdef.Definition,
+			Definition: scenesmanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
-			Definition: hepafiltermonitoringdef.Definition,
+			Definition: hepafiltermonitoringdef.Definition(matter16),
 		},
 		{
 			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
-			Definition: activatedcarbonfiltermonitoringdef.Definition,
+			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
 		},
 		{
 			ID: 0x0202, Name: "FanControl", Conformance: "O",
-			Definition: fancontroldef.Definition,
+			Definition: fancontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
 			},
-			Definition: thermostatuserinterfaceconfigurationdef.Definition,
+			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-			Definition: relativehumiditymeasurementdef.Definition,
+			Definition: relativehumiditymeasurementdef.Definition(matter16),
 		},
 	},
 }

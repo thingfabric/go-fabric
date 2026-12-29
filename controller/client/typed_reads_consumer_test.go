@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -115,7 +116,7 @@ func TestTypedReadsConsumer(t *testing.T) {
 		st, _ := levelcontroldef.StateFrom(ep.Cluster(levelcontroldef.ClusterID))
 		return st
 	}
-	if st, absent := onoffdef.StateFrom(ep.Cluster(onoffdef.ClusterID)); !st.OnOff || len(absent) == len(onoffdef.Definition.Attributes) {
+	if st, absent := onoffdef.StateFrom(ep.Cluster(onoffdef.ClusterID)); !st.OnOff || len(absent) == len(onoffdef.Definition(versiontest.Profile()).Attributes) {
 		t.Fatalf("primed OnOff %+v, absent %v", st, absent)
 	}
 	if l := level().CurrentLevel; l == nil || *l != 10 {

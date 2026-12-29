@@ -428,7 +428,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\tif s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {")
 	w.p("\t\tt.Errorf(\"a typed server of no server: %%v, %%v\", s, err)")
 	w.p("\t}")
-	w.p("\tsrv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})")
+	w.p("\tsrv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})")
 	w.p("\tif err != nil {")
 	w.p("\t\tt.Fatal(err)")
 	w.p("\t}")
@@ -437,7 +437,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 	w.p("\t\tt.Error(\"the typed server does not hold its server\")")
 	w.p("\t}")
 	w.p("\t// A server of another cluster is refused, never typed as this one.")
-	w.p("\tother, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})")
+	w.p("\tother, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})")
 	w.p("\tif err != nil {")
 	w.p("\t\tt.Fatal(err)")
 	w.p("\t}")
@@ -578,22 +578,22 @@ func (g *generator) stateValues(w *writer, fields []hullField) {
 }
 
 // stateFrom renders StateFrom, the controller's typed read: a peer's
-// values of the cluster decoded by Definition into State through the
+// values of the cluster decoded by their definition into State through the
 // FromAttributeValues above (spec.StateFrom).
 func (g *generator) stateFrom(w *writer) {
 	w.p("// StateFrom is the State of a peer's values of the %s cluster —", g.c.Name)
 	w.p("// a controller's client image of it (client.Cluster), one cluster of a")
 	w.p("// report (client.Report.Values) — each attribute decoded by")
 	if g.definitionOnly {
-		w.p("// [Definition] and converted to its field's type as a server's state")
+		w.p("// values.Definition and converted to its field's type as a server's state")
 		w.p("// converts a stored one (spec.StateFrom). absent lists the attributes")
 	} else {
-		w.p("// [Definition] and converted to its field's type as [Server.Get]")
+		w.p("// values.Definition and converted to its field's type as [Server.Get]")
 		w.p("// converts a stored one (spec.StateFrom). absent lists the attributes")
 	}
 	w.p("// of State the values do not hold; their fields stay at the zero value.")
 	w.p("func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {")
-	w.p("	return spec.StateFrom[State](Definition, values)")
+	w.p("	return spec.StateFrom[State](values)")
 	w.p("}")
 	w.p("")
 }
@@ -702,7 +702,7 @@ func (g *generator) patchValuesTest(w *writer) {
 	w.p("\tstored := sample.AttributeValues()")
 	w.p("\tvar device State")
 	w.p("\tdevice.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })")
-	w.p("\tpeer, absent := StateFrom(spectest.WireValues(t, stored))")
+	w.p("\tpeer, absent := StateFrom(spectest.WireValues(t, Definition(%s), stored))", versionsOf(g.v.have()[len(g.v.have())-1:]))
 	w.p("\tspectest.EqualState(t, peer, device)")
 	w.p("\t// Each State holds the patch it was read from, so a value")
 	w.p("\t// FromAttributeValues reads but does not store fails here.")

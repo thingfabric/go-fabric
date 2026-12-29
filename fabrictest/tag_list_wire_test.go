@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -70,7 +71,7 @@ func TestTagListOverTheWire(t *testing.T) {
 		if !ok {
 			t.Fatalf("0x%04X/%d: not in the image", c.cluster, c.attr)
 		}
-		got, err := client.DecodeJSON(client.AttributeField(c.cluster, c.attr), v, client.NameBased)
+		got, err := client.DecodeJSON(client.AttributeField(versiontest.Profile(), c.cluster, c.attr), v, client.NameBased)
 		if err != nil {
 			t.Fatal(err)
 		}

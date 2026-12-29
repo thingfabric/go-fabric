@@ -11,6 +11,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // synthetic builds a one-cluster snapshot around the given members.
@@ -139,7 +141,7 @@ func TestGenerateShapes(t *testing.T) {
 	src := string(o.Source)
 	for _, want := range []string{
 		"type AnonEntry struct", "spec.DecodeIntIn[int8](8, -5, 5)", "[]spec.Nullable[uint8]", "spec.DecodeBytesIn(4, 4)",
-		"Single float32", "Double float64", "Struct: PairDef", "spec.NumberDefault(1.5)", "PairResponseCommand", "EncodeTLVField",
+		"Single float32", "Double float64", "Struct: defPair", "spec.NumberDefault(1.5)", "PairResponseCommand", "EncodeTLVField",
 		"spec.DecodeUintIn[uint8](8, 50, 255)", "spec.DecodeStringIn(0, 8)", "spec.PriorityDebug", `Base: "Base"`,
 		"spec.DecodeOptional(spec.DecodeNullable(spec.DecodeStruct[Pair]))", "decodeAttrRec", "spec.DecodeInt[int16](16)",
 		"type Inline struct", "spec.DecodeBytes)",
@@ -152,7 +154,7 @@ func TestGenerateShapes(t *testing.T) {
 		t.Error("a global attribute was generated")
 	}
 	for _, want := range []string{
-		"spectest.RoundTripAttribute(t, Definition, AttrRec", "spectest.RoundTripEvent", "[]byte{1, 1, 1, 1}",
+		"spectest.RoundTripAttribute(t, Definition(p), AttrRec", "spectest.RoundTripEvent", "[]byte{1, 1, 1, 1}",
 		"func TestTypedServer(t *testing.T)", "s.HandleAsk(func(context.Context, AskRequest) (PairResponseCommand, error)",
 		"_ = s.RecordEv(t.Context(), EvEvent{})",
 	} {
@@ -212,7 +214,7 @@ func TestParseSnapshot(t *testing.T) {
 	if _, err := parseSnapshot([]byte(`{"clusters":[{"id":1,"name":"A","attributes":[{"id":0,"name":"X"}]}]}`)); err == nil {
 		t.Error("a snapshot without the resolved layer parsed")
 	}
-	if _, err := loadSnapshot(filepath.Join(t.TempDir(), "none.json")); err == nil {
+	if _, err := versioninput.Read(t.TempDir()); err == nil {
 		t.Error("a missing file loaded")
 	}
 	dir := t.TempDir()
@@ -236,7 +238,7 @@ func TestEmitWritesNothingWhenAClusterFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := t.TempDir()
-	if err := emit(io.Discard, dir, s, []string{"A", "B"}); err == nil || !strings.Contains(err.Error(), "unsupported metatype") {
+	if err := emit(io.Discard, dir, &unionSnapshot{versions: []version{{line: "1.6", snap: s}}, merged: s}, []string{"A", "B"}); err == nil || !strings.Contains(err.Error(), "unsupported metatype") {
 		t.Fatalf("emit = %v, want B's refusal", err)
 	}
 	entries, err := os.ReadDir(dir)

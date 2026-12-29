@@ -30,6 +30,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/store"
@@ -56,6 +58,15 @@ import (
 // The cluster keeps no in-memory fabric list — every read goes
 // through [store.Store] so the persisted state is the source of truth.
 type OperationalCredentials struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+	// description is [OperationalCredentials.MatterDescribe]'s value, inst's
+	// with the global attributes, which nothing changes; debugTextMax the
+	// bound of a NOCResponse's DebugText.
+	description  contract.ClusterDescription
+	debugTextMax int
+
 	// initialFabricLabel is [OpcredsConfig.InitialFabricLabel].
 	initialFabricLabel string
 	store              StoreFacade
@@ -444,11 +455,7 @@ const (
 
 // opcredsInst is the definition bound to what the server serves: every
 // element of it is mandatory.
-var opcredsInst = mustInstance(opcredsdef.Definition, specserver.Selection{})
-
-// opcredsDescription is [OperationalCredentials.MatterDescribe]'s value,
-// built once: the cluster serves the same elements on every node.
-var opcredsDescription = describeWithGlobals(opcredsInst, opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex)
+var opcredsInst = derived(opcredsdef.Definition, specserver.Selection{})
 
 // Errors.
 
@@ -470,6 +477,9 @@ var errOpcredsInvalidArg error = spec.Errorf(contract.StatusInvalidCommand, "cor
 
 // OpcredsConfig drives [NewOperationalCredentials].
 type OpcredsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Store is the fabric and credential store; required.
 	Store StoreFacade
 	// InitialFabricLabel is the Label a fabric gets when AddNOC installs
@@ -583,6 +593,13 @@ type OpcredsConfig struct {
 
 // NewOperationalCredentials constructs the cluster.
 func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, error) {
+	if err := versiondef.Check(cfg.Version, "core.OpcredsConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := opcredsInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	s := cfg.Store
 	if s == nil {
 		return nil, errors.New("core: OperationalCredentials store is required")
@@ -593,7 +610,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 	if len(cfg.InitialFabricLabel) > 32 {
 		return nil, fmt.Errorf("core: OperationalCredentials InitialFabricLabel %q exceeds 32 bytes", cfg.InitialFabricLabel)
 	}
-	if b := opcredsdef.Definition.Attribute(opcredsAttrSupportedFabrics).Constraint; cfg.SupportedFabrics != 0 && (int64(cfg.SupportedFabrics) < b.Min.Int || int64(cfg.SupportedFabrics) > b.Max.Int) {
+	if b := opcredsdef.Definition(cfg.Version).Attribute(opcredsAttrSupportedFabrics).Constraint; cfg.SupportedFabrics != 0 && (int64(cfg.SupportedFabrics) < b.Min.Int || int64(cfg.SupportedFabrics) > b.Max.Int) {
 		return nil, fmt.Errorf("core: OperationalCredentials SupportedFabrics %d is not within %s", cfg.SupportedFabrics, b.Text)
 	}
 	if cfg.SupportedFabrics == 0 {
@@ -613,6 +630,9 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		}
 	}
 	o := &OperationalCredentials{
+		inst:                inst,
+		description:         describeWithGlobals(inst, opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex),
+		debugTextMax:        maxLength(inst.Definition().Command(opcredsdef.CmdNocResponse, spec.Response).Fields, "DebugText"),
 		log:                 cmp.Or(cfg.Logger, slog.Default()),
 		store:               s,
 		supportedFabrics:    cfg.SupportedFabrics,
@@ -1344,7 +1364,7 @@ func (o *OperationalCredentials) readPlain(ctx context.Context, attrID datatype.
 		return current, true
 	}
 	// The global lists are served whole: they are mandatory on every cluster.
-	return readGlobal(opcredsInst, opcredsDescription, attrID)
+	return readGlobal(o.inst, o.description, attrID)
 }
 
 // readScoped is MatterRead's read by its reader.
@@ -1527,6 +1547,7 @@ func (o *OperationalCredentials) MatterInvoke(ctx context.Context, cmdID datatyp
 		slog.String("command_name", cmdName),
 		slog.String("command", fmt.Sprintf("0x%02X", cmdID)))
 	resp, err := o.dispatchCmd(ctx, cmdID, fields)
+	resp = o.fitted(resp)
 	if err != nil {
 		o.logger().WarnContext(ctx, "matter.opcreds.cmd_err",
 			slog.String("command_name", cmdName),
@@ -1625,8 +1646,8 @@ func opcredsCmdName(cmdID datatype.CommandID) string {
 // InvokePrivilege: every OperationalCredentials command requires Administer (5) per
 // Matter §11.18 (access "A" / "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/operational-credentials.element.ts.
-func (*OperationalCredentials) MatterDescribe() contract.ClusterDescription {
-	return opcredsDescription
+func (o *OperationalCredentials) MatterDescribe() contract.ClusterDescription {
+	return o.description
 }
 
 func (o *OperationalCredentials) handleAttestationRequest(ctx context.Context, fields any) (any, error) {

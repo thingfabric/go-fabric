@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // cancelAwareContact is a contact source that honours its caller's ctx,
@@ -52,7 +53,7 @@ func (s *cancelAwareContact) notify(ctx context.Context) {
 func TestCancelledHostNotificationKeepsStateValue(t *testing.T) {
 	t.Parallel()
 	s := &cancelAwareContact{}
-	h, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Source: s})
+	h, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Source: s})
 	if err != nil {
 		t.Fatal(err)
 	}

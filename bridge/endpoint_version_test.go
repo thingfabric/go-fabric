@@ -19,7 +19,7 @@ import (
 // eps beside them.
 func snapshotAt(version *schema.VersionProfile, eps ...*endpoint.Endpoint) Snapshotter {
 	return func(context.Context) (*endpoint.Topology, error) {
-		return &endpoint.Topology{Endpoints: append([]*endpoint.Endpoint{
+		return &endpoint.Topology{Version: version, Endpoints: append([]*endpoint.Endpoint{
 			{Version: version, ID: 0, DeviceType: 0x0016},
 			{Version: version, ID: 1, Aggregator: true, DeviceType: 0x000E, HasParentEndpointID: true},
 		}, eps...)}, nil
@@ -40,11 +40,12 @@ func TestTopologyOfAnotherVersionIsRefused(t *testing.T) {
 		snap  Snapshotter
 		names string
 	}{
-		"no version":               {snapshotAt(own, &endpoint.Endpoint{ID: 5, HasParentEndpointID: true, ParentEndpointID: 1}), "endpoint 5 has none"},
-		"another version":          {snapshotAt(own, &endpoint.Endpoint{Version: preview, ID: 5, HasParentEndpointID: true, ParentEndpointID: 1}), "endpoint 5 is at 99.0"},
-		"a part without one":       {snapshotAt(own, device, part(nil)), "endpoint 6 has none"},
-		"a part at another":        {snapshotAt(own, device, part(preview)), "endpoint 6 is at 99.0"},
-		"all at another, a node's": {snapshotAt(preview), "endpoint 0 is at 99.0"},
+		"no version":               {snapshotAt(own, &endpoint.Endpoint{ID: 5, HasParentEndpointID: true, ParentEndpointID: 1}), "endpoint 5: it has no Matter version"},
+		"another version":          {snapshotAt(own, &endpoint.Endpoint{Version: preview, ID: 5, HasParentEndpointID: true, ParentEndpointID: 1}), "endpoint 5: it is at Matter 99.0, not 1.6"},
+		"a part without one":       {snapshotAt(own, device, part(nil)), "endpoint 6: it has no Matter version"},
+		"a part at another":        {snapshotAt(own, device, part(preview)), "endpoint 6: it is at Matter 99.0, not 1.6"},
+		"all at another, a node's": {snapshotAt(preview), "the topology: it is at Matter 99.0, not 1.6"},
+		"a topology without one":   {snapshotAt(nil), "the topology: it has no Matter version"},
 	} {
 		refused := func(t *testing.T, err error) {
 			t.Helper()

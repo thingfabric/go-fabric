@@ -11,6 +11,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestRestoreAppliesStartUpCurrentLevelWhereNewDid: a restored
@@ -29,6 +30,7 @@ func TestRestoreAppliesStartUpCurrentLevelWhereNewDid(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+				Version:      versiontest.Profile(),
 				Features:     lvldef.FeatureOnOff | lvldef.FeatureLighting,
 				CurrentLevel: &level, Bridged: c.bridged,
 			}))

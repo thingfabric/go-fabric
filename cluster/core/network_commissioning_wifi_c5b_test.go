@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -42,7 +43,8 @@ func TestWiFiNetworkCommandAfterTheWindowExpired(t *testing.T) {
 			var w *WiFiNetworkCommissioning
 			expireNext := false
 			w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-				Driver: &simDriver{}, Store: st, Clock: clocktest.New(time.Unix(0, 0)),
+				Version: versiontest.Profile(),
+				Driver:  &simDriver{}, Store: st, Clock: clocktest.New(time.Unix(0, 0)),
 			}, func() (datatype.FabricIndex, bool) {
 				if expireNext {
 					expireNext = false

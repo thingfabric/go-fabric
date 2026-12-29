@@ -22,6 +22,10 @@ const Current = "1.6"
 // Profile is [Current]'s profile.
 func Profile() *schema.VersionProfile { return mustProfile(Current) }
 
+// Of is the profile of a served line. A generated test names the lines its
+// cluster has a definition in.
+func Of(line string) *schema.VersionProfile { return mustProfile(line) }
+
 // IM is [Current]'s Interaction Model revision.
 func IM() datatype.InteractionModelRevision { return Profile().InteractionModelRevision() }
 

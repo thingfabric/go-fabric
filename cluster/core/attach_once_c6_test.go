@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -21,7 +22,7 @@ import (
 // and the first stays.
 func TestAttachWindowControllerIsOnce(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: neverArmed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,7 +74,7 @@ func (valueSessions) CloseCommissioningSessions()                               
 // the two interface values.
 func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	t.Parallel()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: core.NewTestFailSafe()})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: core.NewTestBasicInformation(), FailSafeContext: core.NewTestFailSafe()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 	if err := gc.AttachCommissioningSessions(valueSessions{f: func() {}}); !errors.Is(err, contract.ErrCommissioningSessionsAttached) {
 		t.Fatalf("second non-comparable sessions port: %v, want ErrCommissioningSessionsAttached", err)
 	}
-	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{FailSafeArmed: neverArmed})
+	ac, err := core.NewAdministratorCommissioning(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), FailSafeArmed: neverArmed})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestAttachOfANonComparablePortIsRefusedNotPanicking(t *testing.T) {
 func TestExpiryClosesTheSessionsWhenTheRolePanics(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestExpiryClosesTheSessionsWhenTheRolePanics(t *testing.T) {
 func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
+	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -155,7 +156,7 @@ func TestFailSafeControlCloseEndsTheArms(t *testing.T) {
 func TestCredentialsAreTheControls(t *testing.T) {
 	t.Parallel()
 	role := core.NewTestFailSafe()
-	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role}); err != nil {
+	if _, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: core.NewTestBasicInformation(), FailSafeContext: role}); err != nil {
 		t.Fatal(err)
 	}
 	ctl := role.Control()
@@ -165,10 +166,10 @@ func TestCredentialsAreTheControls(t *testing.T) {
 	if !committed {
 		t.Fatal("CommitCredentials without an OperationalCredentials server: want complete with a nil commit")
 	}
-	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err != nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: ctl}); err == nil {
 		t.Fatal("a second OperationalCredentials server was built with the same control")
 	}
 	var commit func(context.Context) error

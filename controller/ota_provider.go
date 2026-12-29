@@ -62,6 +62,7 @@ func (c *Controller) newOTAProvider(ctx context.Context, mgr *updates.Manager, b
 	}
 	ours := c.fabricIndex()
 	srv, err := mattercore.NewOTAProvider(mattercore.OTAProviderConfig{
+		Version:     c.version,
 		ImageSource: p.ImageSource, Consent: p.Consent,
 		// The manager owns the update attempts with its queue and decides a
 		// scripted refusal; the apply delay is the provider's

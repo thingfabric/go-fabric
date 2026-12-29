@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -26,7 +27,7 @@ func (e *nopEmitter) MatterEmitEvent(context.Context, datatype.EndpointNumber, d
 
 func lightingServer(t *testing.T, sink onoff.Sink) *onoff.Server {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink, TimeSource: newFakeClock()})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink, TimeSource: newFakeClock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,7 +115,7 @@ func TestTypedOnOffServer(t *testing.T) {
 // accepted, so its handler is refused at registration.
 func TestHandleRefusesAnUnacceptedCommand(t *testing.T) {
 	t.Parallel()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureOffOnly})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureOffOnly})
 	if err != nil {
 		t.Fatal(err)
 	}

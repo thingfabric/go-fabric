@@ -13,6 +13,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // stuckRadio is a radio, or a border router, whose every call takes until its
@@ -66,7 +67,7 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 	}
 	wifi := func(t *testing.T, clk *clocktest.Fake, r stuckRadio) *WiFiNetworkCommissioning {
 		t.Helper()
-		w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: r, Clock: clk, ScanMaxTimeSeconds: 5, ConnectMaxTimeSeconds: 5}, armed, nil)
+		w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: r, Clock: clk, ScanMaxTimeSeconds: 5, ConnectMaxTimeSeconds: 5}, armed, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -98,6 +99,7 @@ func TestHostCallsAreBoundedOnTheConfiguredClock(t *testing.T) {
 		"Thread connect": func(t *testing.T, clk *clocktest.Fake, r stuckRadio) func() {
 			t.Helper()
 			n, err := NewThreadNetworkCommissioning(t.Context(), ThreadNetworkCommissioningConfig{
+				Version:      versiontest.Profile(),
 				BorderRouter: stuckBorderRouter{&simBorderRouter{enabled: true}, r}, ConnectMaxTimeSeconds: 5, Clock: clk,
 			})
 			if err != nil {

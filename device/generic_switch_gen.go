@@ -32,12 +32,12 @@ var typeGenericSwitch = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x003B, Name: "Switch", Conformance: "M",
 			Mandatory:  true,
-			Definition: switchclusterdef.Definition,
+			Definition: switchclusterdef.Definition(matter16),
 		},
 	},
 }

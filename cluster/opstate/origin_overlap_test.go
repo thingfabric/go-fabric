@@ -11,6 +11,7 @@ import (
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	"thingfabric.dev/go-fabric/contract"
@@ -48,6 +49,7 @@ func TestACommandThatEndsKeepsAnotherCommandsOrigin(t *testing.T) {
 	t.Parallel()
 	h := &overlapHost{entered: make(chan struct{}), release: make(chan struct{})}
 	srv, err := opstate.NewOperationalState(opstate.Config{
+		Version: versiontest.Profile(),
 		Handler: h, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStop},
 		States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StatePaused}, {ID: opstate.StateError}},
 		State:  opstate.StateRunning,

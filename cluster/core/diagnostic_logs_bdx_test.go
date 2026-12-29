@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 
 	"thingfabric.dev/go-fabric/bdx"
@@ -198,7 +199,7 @@ func dlStatusOf(t *testing.T, err error) contract.Status {
 // intent or protocol outside its enum InvalidCommand (DiagnosticLogsCluster.cpp:194-197).
 func TestDiagLogsBDX_RequestRules(t *testing.T) {
 	t.Parallel()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: bytes.Repeat([]byte{1}, 5000)}}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: &dlCollector{logs: bytes.Repeat([]byte{1}, 5000)}}))
 	ctx, _ := invokeCtx(newDLOpener())
 	req := bdxRequest("x")
 	req.TransferFileDesignator = nil
@@ -224,17 +225,17 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	t.Parallel()
 	opener := newDLOpener()
 	ctx, _ := invokeCtx(opener)
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), BDX: true}))
 	resp, err := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt"))
 	if err != nil || resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no collector: %+v %v", resp, err)
 	}
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true, Collector: &dlCollector{}}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), BDX: true, Collector: &dlCollector{}}))
 	if resp, _ := d.MatterInvoke(ctx, 0x00, bdxRequest("logs.txt")); resp.(diaglogsdef.RetrieveLogsResponse).Status != diaglogsdef.StatusNoLogs {
 		t.Fatalf("no logs: %+v", resp)
 	}
 	small := bytes.Repeat([]byte("s"), 100)
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{BDX: true, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), BDX: true, Collector: &dlCollector{logs: small, utc: ptr64(7)}}))
 	r := mustResp(t, d, ctx, bdxRequest("logs.txt"))
 	if r.Status != diaglogsdef.StatusExhausted || !bytes.Equal(r.LogContent, small) || deref(r.UtcTimeStamp) != 7 {
 		t.Fatalf("100 bytes: %+v", r)
@@ -247,7 +248,7 @@ func TestDiagLogsBDX_WithoutTransfer(t *testing.T) {
 	}
 
 	big := append(bytes.Repeat([]byte("b"), 2000), []byte("end")...)
-	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: big}}))
+	d2 := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: &dlCollector{logs: big}}))
 	r = mustResp(t, d2, ctx, bdxRequest("logs.txt"))
 	if r.Status != diaglogsdef.StatusExhausted || len(r.LogContent) != 1024 || !bytes.HasSuffix(r.LogContent, []byte("end")) {
 		t.Fatalf("no BDX support: status %d, %d bytes", r.Status, len(r.LogContent))
@@ -287,7 +288,7 @@ func TestDiagLogsBDX_Transfer(t *testing.T) {
 	gate := make(chan struct{})
 	c := &dlCollector{logs: logs, utc: ptr64(1234), boot: ptr64(99), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: c, BDX: true}))
 
 	ctx, after := invokeCtx(opener)
 	type answer struct {
@@ -360,7 +361,7 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 
 	c := &dlCollector{logs: logs, ended: make(chan error, 1)}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: c, BDX: true}))
 	ctx, _ := invokeCtx(opener)
 	answered := make(chan diaglogsdef.RetrieveLogsResponse, 1)
 	go func() {
@@ -379,14 +380,14 @@ func TestDiagLogsBDX_Denied(t *testing.T) {
 		"start fails": {logs: logs, startErr: errors.New("no log store")},
 		"size fails":  {logs: logs, sizeErr: errors.New("no log store")},
 	} {
-		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: coll, BDX: true}))
+		d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: coll, BDX: true}))
 		if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 			t.Errorf("%s: %+v", name, r)
 		}
 	}
 	noExchange := newDLOpener()
 	noExchange.err = errors.New("session gone")
-	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: &dlCollector{logs: logs}, BDX: true}))
+	d = mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: &dlCollector{logs: logs}, BDX: true}))
 	ctx, _ = invokeCtx(noExchange)
 	if r := mustResp(t, d, ctx, bdxRequest("logs.txt")); r.Status != diaglogsdef.StatusDenied {
 		t.Errorf("no exchange: %+v", r)
@@ -418,7 +419,7 @@ func (c *dlDeafCollector) StartLogCollection(ctx context.Context, intent diaglog
 func TestDiagLogsBDX_CloseEndsWithItsContext(t *testing.T) {
 	t.Parallel()
 	c := &dlDeafCollector{&dlCollector{logs: make([]byte, 5*1024)}, make(chan struct{}), make(chan struct{})}
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: c, BDX: true}))
 	ctx, _ := invokeCtx(newDLOpener())
 	answered := make(chan struct{})
 	go func() {

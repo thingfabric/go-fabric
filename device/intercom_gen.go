@@ -36,25 +36,25 @@ var typeIntercom = Type{
 			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"ADO"},
-			Definition: cameraavstreammanagementdef.Definition,
+			Definition: cameraavstreammanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
 			Mandatory:  true,
-			Definition: webrtctransportproviderdef.Definition,
+			Definition: webrtctransportproviderdef.Definition(matter16),
 		},
 		{
 			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
 			Mandatory:  true,
-			Definition: webrtctransportrequestordef.Definition,
+			Definition: webrtctransportrequestordef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-			Definition: cameraavsettingsuserlevelmanagementdef.Definition,
+			Definition: cameraavsettingsuserlevelmanagementdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

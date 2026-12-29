@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -24,6 +25,7 @@ func ptrOf[T any](v T) *T { return &v }
 func typedColorControl(t *testing.T) *ccdef.Server {
 	t.Helper()
 	srv, err := light.New(light.Config{
+		Version:   versiontest.Profile(),
 		Features:  ccdef.FeatureHueSaturation | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 500, InitialMireds: 250,
 	})

@@ -43,6 +43,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // State is the cluster's changing state.
@@ -73,6 +75,9 @@ type LastChangedTimeWriter interface {
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features hepa.Feature
 	// Attributes lists the optional attributes the server serves:
 	// InPlaceIndicator and LastChangedTime (writable "RW VO"); every other
@@ -110,6 +115,9 @@ var (
 // its embedded [specserver.Elements]'s. What stays here are the cluster's rules:
 // the values the host sets, and ResetCondition.
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	// SelfHeld is the typed server's command handlers, event path and
 	// write veto over srv (typed.go).
@@ -138,12 +146,20 @@ var (
 )
 
 // NewHepaFilterMonitoring builds a HepaFilterMonitoring (0x0071) server.
-func NewHepaFilterMonitoring(cfg Config) (*Server, error) { return newServer(hepa.Definition, cfg) }
+func NewHepaFilterMonitoring(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "filter.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(hepa.Definition(cfg.Version), cfg)
+}
 
 // NewActivatedCarbonFilterMonitoring builds an
 // ActivatedCarbonFilterMonitoring (0x0072) server.
 func NewActivatedCarbonFilterMonitoring(cfg Config) (*Server, error) {
-	return newServer(carbon.Definition, cfg)
+	if err := versiondef.Check(cfg.Version, "filter.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(carbon.Definition(cfg.Version), cfg)
 }
 
 func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
@@ -165,7 +181,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 	if cfg.LastChangedTimeWriter != nil {
 		sc.Sink = lastChangedSink{cfg.LastChangedTimeWriter}
 	}
-	s := &Server{cfg: cfg}
+	s := &Server{profile: cfg.Version, cfg: cfg}
 	if reset {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{hepa.CmdResetCondition: s.resetCondition}
 	}
@@ -174,7 +190,7 @@ func newServer(def *spec.Cluster, cfg Config) (*Server, error) {
 		return nil, fmt.Errorf("filter: %w", err)
 	}
 	s.Elements, s.srv, s.SelfHeld = srv.Elements, srv, specserver.NewSelfHeld(srv)
-	if !s.EnumSupported(hepa.DegradationDirectionEnumDef, uint64(cfg.DegradationDirection)) {
+	if !s.EnumSupported(hepa.DegradationDirectionEnumDef(cfg.Version), uint64(cfg.DegradationDirection)) {
 		return nil, fmt.Errorf("%w: DegradationDirection %d", ErrInvalidValue, cfg.DegradationDirection)
 	}
 	if err := s.checkProducts(); err != nil {
@@ -216,7 +232,7 @@ func (s *Server) check(st State) error {
 	switch {
 	case st.Condition > 100:
 		return fmt.Errorf("%w: Condition %d%% > 100", ErrInvalidValue, st.Condition)
-	case !s.EnumSupported(hepa.ChangeIndicationEnumDef, uint64(st.ChangeIndication)):
+	case !s.EnumSupported(hepa.ChangeIndicationEnumDef(s.profile), uint64(st.ChangeIndication)):
 		return fmt.Errorf("%w: ChangeIndication %d", ErrInvalidValue, st.ChangeIndication)
 	case st.LastChangedTime != nil && *st.LastChangedTime == math.MaxUint32: // null on the wire
 		return fmt.Errorf("%w: LastChangedTime is the null value", ErrInvalidValue)

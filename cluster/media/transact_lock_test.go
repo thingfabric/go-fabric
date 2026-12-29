@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/media"
 	mpdef "thingfabric.dev/go-fabric/cluster/spec/mediaplayback"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // reportingTransport reports the device's state through SetAttributes from
@@ -33,14 +34,14 @@ func (r *reportingTransport) Play(ctx context.Context, st *mpdef.State) (mpdef.P
 func TestPortMayCallSetAttributes(t *testing.T) {
 	t.Parallel()
 	port := &reportingTransport{}
-	srv, err := media.NewPlayback(media.PlaybackConfig{Port: port, Initial: mpdef.State{CurrentState: mpdef.PlaybackStatePaused}})
+	srv, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile(), Port: port, Initial: mpdef.State{CurrentState: mpdef.PlaybackStatePaused}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	port.srv = srv
 	done := make(chan error, 1)
 	go func() {
-		_, err := invoke(t, srv, mpdef.Definition, mpdef.CmdPlay, mpdef.PlayRequest{})
+		_, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdPlay, mpdef.PlayRequest{})
 		done <- err
 	}()
 	select {
@@ -61,12 +62,12 @@ func TestPortMayCallSetAttributes(t *testing.T) {
 func TestACommandKeepsAHostSetItDoesNotTouch(t *testing.T) {
 	t.Parallel()
 	port := &sleepingTransport{}
-	srv, err := media.NewPlayback(media.PlaybackConfig{Port: port, Initial: mpdef.State{CurrentState: mpdef.PlaybackStatePaused}})
+	srv, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile(), Port: port, Initial: mpdef.State{CurrentState: mpdef.PlaybackStatePaused}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	port.srv = srv
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdPlay, mpdef.PlayRequest{}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdPlay, mpdef.PlayRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.State(context.Background()).CurrentState; got != mpdef.PlaybackStateBuffering {

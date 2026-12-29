@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package channel
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0504
 	Name                         = "Channel"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -143,16 +143,20 @@ func (v ChannelInfoStruct) Clone() ChannelInfoStruct {
 	return c
 }
 
-// ChannelInfoStructDef describes ChannelInfoStruct.
-var ChannelInfoStructDef = &spec.Struct{Name: "ChannelInfoStruct", Fields: []spec.Field{
+var defChannelInfoStruct = &spec.Struct{Name: "ChannelInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MajorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "MinorNumber", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 3, Name: "CallSign", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 4, Name: "AffiliateCallSign", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 5, Name: "Identifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{ID: 6, Name: "Type", Type: spec.Type{Name: "ChannelTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChannelTypeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 6, Name: "Type", Type: spec.Type{Name: "ChannelTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defChannelTypeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ChannelInfoStructDef describes ChannelInfoStruct in the Matter version of p.
+func ChannelInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defChannelInfoStruct)
+}
 
 // ChannelTypeEnum is the ChannelTypeEnum enum8.
 type ChannelTypeEnum uint8
@@ -165,13 +169,15 @@ const (
 	ChannelTypeOtt         ChannelTypeEnum = 3 // M
 )
 
-// ChannelTypeEnumDef describes ChannelTypeEnum.
-var ChannelTypeEnumDef = &spec.Enum{Name: "ChannelTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defChannelTypeEnum = &spec.Enum{Name: "ChannelTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Satellite", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Cable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Terrestrial", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Ott", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ChannelTypeEnumDef describes ChannelTypeEnum in the Matter version of p.
+func ChannelTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defChannelTypeEnum) }
 
 // ChannelPagingStruct is the ChannelPagingStruct struct.
 type ChannelPagingStruct struct {
@@ -217,11 +223,15 @@ func (v ChannelPagingStruct) Clone() ChannelPagingStruct {
 	return c
 }
 
-// ChannelPagingStructDef describes ChannelPagingStruct.
-var ChannelPagingStructDef = &spec.Struct{Name: "ChannelPagingStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PreviousToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: PageTokenStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 1, Name: "NextToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: PageTokenStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+var defChannelPagingStruct = &spec.Struct{Name: "ChannelPagingStruct", Fields: []spec.Field{
+	{ID: 0, Name: "PreviousToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: defPageTokenStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 1, Name: "NextToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: defPageTokenStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 }}
+
+// ChannelPagingStructDef describes ChannelPagingStruct in the Matter version of p.
+func ChannelPagingStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defChannelPagingStruct)
+}
 
 // PageTokenStruct is the PageTokenStruct struct.
 type PageTokenStruct struct {
@@ -277,12 +287,16 @@ func (v PageTokenStruct) Clone() PageTokenStruct {
 	return c
 }
 
-// PageTokenStructDef describes PageTokenStruct.
-var PageTokenStructDef = &spec.Struct{Name: "PageTokenStruct", Fields: []spec.Field{
+var defPageTokenStruct = &spec.Struct{Name: "PageTokenStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Limit", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
 	{ID: 1, Name: "After", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 	{ID: 2, Name: "Before", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 }}
+
+// PageTokenStructDef describes PageTokenStruct in the Matter version of p.
+func PageTokenStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defPageTokenStruct)
+}
 
 // LineupInfoStruct is the LineupInfoStruct struct.
 type LineupInfoStruct struct {
@@ -334,13 +348,17 @@ func (v LineupInfoStruct) Clone() LineupInfoStruct {
 	return c
 }
 
-// LineupInfoStructDef describes LineupInfoStruct.
-var LineupInfoStructDef = &spec.Struct{Name: "LineupInfoStruct", Fields: []spec.Field{
+var defLineupInfoStruct = &spec.Struct{Name: "LineupInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "OperatorName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "LineupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 2, Name: "PostalCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{ID: 3, Name: "LineupInfoType", Type: spec.Type{Name: "LineupInfoTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LineupInfoTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 3, Name: "LineupInfoType", Type: spec.Type{Name: "LineupInfoTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defLineupInfoTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
+
+// LineupInfoStructDef describes LineupInfoStruct in the Matter version of p.
+func LineupInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLineupInfoStruct)
+}
 
 // LineupInfoTypeEnum is the LineupInfoTypeEnum enum8.
 type LineupInfoTypeEnum uint8
@@ -350,10 +368,14 @@ const (
 	LineupInfoTypeMso LineupInfoTypeEnum = 0 // M
 )
 
-// LineupInfoTypeEnumDef describes LineupInfoTypeEnum.
-var LineupInfoTypeEnumDef = &spec.Enum{Name: "LineupInfoTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defLineupInfoTypeEnum = &spec.Enum{Name: "LineupInfoTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Mso", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// LineupInfoTypeEnumDef describes LineupInfoTypeEnum in the Matter version of p.
+func LineupInfoTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defLineupInfoTypeEnum)
+}
 
 // ProgramCastStruct is the ProgramCastStruct struct.
 type ProgramCastStruct struct {
@@ -377,11 +399,15 @@ func (v *ProgramCastStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ProgramCastStructDef describes ProgramCastStruct.
-var ProgramCastStructDef = &spec.Struct{Name: "ProgramCastStruct", Fields: []spec.Field{
+var defProgramCastStruct = &spec.Struct{Name: "ProgramCastStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 	{ID: 1, Name: "Role", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
+
+// ProgramCastStructDef describes ProgramCastStruct in the Matter version of p.
+func ProgramCastStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defProgramCastStruct)
+}
 
 // ProgramCategoryStruct is the ProgramCategoryStruct struct.
 type ProgramCategoryStruct struct {
@@ -420,11 +446,15 @@ func (v ProgramCategoryStruct) Clone() ProgramCategoryStruct {
 	return c
 }
 
-// ProgramCategoryStructDef describes ProgramCategoryStruct.
-var ProgramCategoryStructDef = &spec.Struct{Name: "ProgramCategoryStruct", Fields: []spec.Field{
+var defProgramCategoryStruct = &spec.Struct{Name: "ProgramCategoryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Category", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 	{ID: 1, Name: "SubCategory", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
+
+// ProgramCategoryStructDef describes ProgramCategoryStruct in the Matter version of p.
+func ProgramCategoryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defProgramCategoryStruct)
+}
 
 // ProgramStruct is the ProgramStruct struct.
 type ProgramStruct struct {
@@ -643,10 +673,9 @@ func (v ProgramStruct) Clone() ProgramStruct {
 	return c
 }
 
-// ProgramStructDef describes ProgramStruct.
-var ProgramStructDef = &spec.Struct{Name: "ProgramStruct", Fields: []spec.Field{
+var defProgramStruct = &spec.Struct{Name: "ProgramStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Identifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
-	{ID: 1, Name: "Channel", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: ChannelInfoStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Channel", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: defChannelInfoStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "EndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 4, Name: "Title", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
@@ -659,12 +688,15 @@ var ProgramStructDef = &spec.Struct{Name: "ProgramStruct", Fields: []spec.Field{
 	{ID: 11, Name: "DvbiUrl", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 	{ID: 12, Name: "ReleaseDate", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 30", Max: &spec.Bound{Int: 30}}},
 	{ID: 13, Name: "ParentalGuidanceText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
-	{ID: 14, Name: "RecordingFlag", Type: spec.Type{Name: "RecordingFlagBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RecordingFlagBitmapDef}, Conformance: schema.Conformance{Text: "RP", Op: schema.ConfName, Name: "RP"}},
-	{ID: 15, Name: "SeriesInfo", Type: spec.Type{Name: "SeriesInfoStruct", Kind: spec.KindStruct, Struct: SeriesInfoStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 16, Name: "CategoryList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramCategoryStruct", Kind: spec.KindStruct, Struct: ProgramCategoryStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
-	{ID: 17, Name: "CastList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramCastStruct", Kind: spec.KindStruct, Struct: ProgramCastStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
-	{ID: 18, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+	{ID: 14, Name: "RecordingFlag", Type: spec.Type{Name: "RecordingFlagBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defRecordingFlagBitmap}, Conformance: schema.Conformance{Text: "RP", Op: schema.ConfName, Name: "RP"}},
+	{ID: 15, Name: "SeriesInfo", Type: spec.Type{Name: "SeriesInfoStruct", Kind: spec.KindStruct, Struct: defSeriesInfoStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 16, Name: "CategoryList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramCategoryStruct", Kind: spec.KindStruct, Struct: defProgramCategoryStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+	{ID: 17, Name: "CastList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramCastStruct", Kind: spec.KindStruct, Struct: defProgramCastStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+	{ID: 18, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: defAdditionalInfoStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
 }}
+
+// ProgramStructDef describes ProgramStruct in the Matter version of p.
+func ProgramStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defProgramStruct) }
 
 // RecordingFlagBitmap is the RecordingFlagBitmap map8.
 type RecordingFlagBitmap uint8
@@ -676,12 +708,16 @@ const (
 	RecordingFlagRecorded     RecordingFlagBitmap = 1 << 2 // M
 )
 
-// RecordingFlagBitmapDef describes RecordingFlagBitmap.
-var RecordingFlagBitmapDef = &spec.Bitmap{Name: "RecordingFlagBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defRecordingFlagBitmap = &spec.Bitmap{Name: "RecordingFlagBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Scheduled", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "RecordSeries", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Recorded", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RecordingFlagBitmapDef describes RecordingFlagBitmap in the Matter version of p.
+func RecordingFlagBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defRecordingFlagBitmap)
+}
 
 // SeriesInfoStruct is the SeriesInfoStruct struct.
 type SeriesInfoStruct struct {
@@ -705,11 +741,15 @@ func (v *SeriesInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// SeriesInfoStructDef describes SeriesInfoStruct.
-var SeriesInfoStructDef = &spec.Struct{Name: "SeriesInfoStruct", Fields: []spec.Field{
+var defSeriesInfoStruct = &spec.Struct{Name: "SeriesInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Season", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 	{ID: 1, Name: "Episode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
+
+// SeriesInfoStructDef describes SeriesInfoStruct in the Matter version of p.
+func SeriesInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSeriesInfoStruct)
+}
 
 // AdditionalInfoStruct is the AdditionalInfoStruct struct.
 type AdditionalInfoStruct struct {
@@ -733,11 +773,15 @@ func (v *AdditionalInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AdditionalInfoStructDef describes AdditionalInfoStruct.
-var AdditionalInfoStructDef = &spec.Struct{Name: "AdditionalInfoStruct", Fields: []spec.Field{
+var defAdditionalInfoStruct = &spec.Struct{Name: "AdditionalInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 	{ID: 1, Name: "Value", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8192", Max: &spec.Bound{Int: 8192}}},
 }}
+
+// AdditionalInfoStructDef describes AdditionalInfoStruct in the Matter version of p.
+func AdditionalInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAdditionalInfoStruct)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -749,12 +793,14 @@ const (
 	StatusNoMatches       StatusEnum = 2 // M
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "MultipleMatches", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "NoMatches", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
 
 // ChangeChannelRequest is the ChangeChannel command payload.
 type ChangeChannelRequest struct {
@@ -1216,9 +1262,8 @@ func decodeAttrCurrentChannel(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ChannelInfoStruct](n)
 }
 
-// Definition is the Channel cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "CL", Title: "ChannelList", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "LI", Title: "LineupInfo", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -1228,7 +1273,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrChannelList, Name: "ChannelList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: ChannelInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: defChannelInfoStruct}}},
 			Conformance: schema.Conformance{Text: "CL", Op: schema.ConfName, Name: "CL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.EmptyListDefault{},
@@ -1236,7 +1281,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLineup, Name: "Lineup",
-			Type:        spec.Type{Name: "LineupInfoStruct", Kind: spec.KindStruct, Struct: LineupInfoStructDef},
+			Type:        spec.Type{Name: "LineupInfoStruct", Kind: spec.KindStruct, Struct: defLineupInfoStruct},
 			Conformance: schema.Conformance{Text: "LI", Op: schema.ConfName, Name: "LI"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -1246,7 +1291,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCurrentChannel, Name: "CurrentChannel",
-			Type:        spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: ChannelInfoStructDef},
+			Type:        spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: defChannelInfoStruct},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -1271,7 +1316,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CL | LI", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CL"}, {Op: schema.ConfName, Name: "LI"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeChangeChannelResponse,
@@ -1305,10 +1350,10 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "EndTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ChannelList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: ChannelInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
-				{ID: 3, Name: "PageToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: PageTokenStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-				{ID: 5, Name: "RecordingFlag", Type: spec.Type{Name: "RecordingFlagBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RecordingFlagBitmapDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-				{ID: 6, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+				{ID: 2, Name: "ChannelList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChannelInfoStruct", Kind: spec.KindStruct, Struct: defChannelInfoStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+				{ID: 3, Name: "PageToken", Type: spec.Type{Name: "PageTokenStruct", Kind: spec.KindStruct, Struct: defPageTokenStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+				{ID: 5, Name: "RecordingFlag", Type: spec.Type{Name: "RecordingFlagBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defRecordingFlagBitmap}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+				{ID: 6, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: defAdditionalInfoStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
 				{ID: 7, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8092", Max: &spec.Bound{Int: 8092}}},
 			},
 			Decode: decodeGetProgramGuideRequest,
@@ -1318,8 +1363,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "EG", Op: schema.ConfName, Name: "EG"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Paging", Type: spec.Type{Name: "ChannelPagingStruct", Kind: spec.KindStruct, Struct: ChannelPagingStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ProgramList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramStruct", Kind: spec.KindStruct, Struct: ProgramStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
+				{ID: 0, Name: "Paging", Type: spec.Type{Name: "ChannelPagingStruct", Kind: spec.KindStruct, Struct: defChannelPagingStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ProgramList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgramStruct", Kind: spec.KindStruct, Struct: defProgramStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
 			},
 			Decode: decodeProgramGuideResponse,
 		},
@@ -1331,7 +1376,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ProgramIdentifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
 				{ID: 1, Name: "ShouldRecordSeries", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+				{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: defAdditionalInfoStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
 				{ID: 3, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8092", Max: &spec.Bound{Int: 8092}}},
 			},
 			Decode: decodeRecordProgramRequest,
@@ -1344,7 +1389,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ProgramIdentifier", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
 				{ID: 1, Name: "ShouldRecordSeries", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: AdditionalInfoStructDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
+				{ID: 2, Name: "ExternalIdList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ContentLauncher.AdditionalInfoStruct", Kind: spec.KindStruct, Struct: defAdditionalInfoStruct}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}, Default: spec.EmptyListDefault{}},
 				{ID: 3, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 8092", Max: &spec.Bound{Int: 8092}}},
 			},
 			Decode: decodeCancelRecordProgramRequest,
@@ -1352,4 +1397,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Channel cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

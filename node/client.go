@@ -668,7 +668,7 @@ func (n *Node) persistBindings(ctx context.Context, t *endpoint.Topology) error 
 			}
 			if !n.bindSync.persisted[b] {
 				key := bindingKey(ep)
-				if err := b.Persist(ctx, n.persisted.bindingConfig(context.WithoutCancel(ctx), key)); err != nil {
+				if err := b.Persist(ctx, n.persisted.bindingConfig(context.WithoutCancel(ctx), n.version, key)); err != nil {
 					n.logger.WarnContext(ctx, "binding.restore", slog.String("key", key), slog.Any("err", err))
 					if n.bindSync.persisted == nil {
 						n.bindSync.persisted = map[*mattercore.Binding]bool{}

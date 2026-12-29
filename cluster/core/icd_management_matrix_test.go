@@ -13,6 +13,7 @@ import (
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestICDCommandOutcomes holds, for every way the registration commands can
@@ -52,7 +53,7 @@ func TestICDCommandOutcomes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			s := newICDServer(t, core.ICDManagementConfig{ClientsSupportedPerFabric: 2, Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
+			s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), ClientsSupportedPerFabric: 2, Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
 			if err := s.Start(t.Context()); err != nil {
 				t.Fatal(err)
 			}
@@ -87,7 +88,7 @@ func TestICDCommandOutcomes(t *testing.T) {
 // is reported, the attribute has quality C.
 func TestICDCounterAdvancesTheDataVersion(t *testing.T) {
 	t.Parallel()
-	s := newICDServer(t, core.ICDManagementConfig{Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

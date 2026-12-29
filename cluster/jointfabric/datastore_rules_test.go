@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -394,18 +395,18 @@ func (m *memStore) SetSetting(_ context.Context, key store.SettingKey, value str
 func TestDatastorePersists(t *testing.T) {
 	ctx := t.Context()
 	st := &memStore{}
-	d, err := NewDatastore(ctx, DatastoreConfig{Sync: newTrackingSync(), Store: st, Key: "ep1"})
+	d, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Sync: newTrackingSync(), Store: st, Key: "ep1"})
 	mustOK(t, err)
 	mustOK(t, d.SetAnchorNodeID(ctx, 0x77))
 	mustOK(t, d.AddPendingNode(ctx, 5, "n"))
 	mustOK(t, d.AddACLToNode(ctx, 5, viewCASE))
 	mustOK(t, d.AddGroupKeySetEntry(ctx, keySet(3)))
-	again, err := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "ep1"})
+	again, err := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "ep1"})
 	mustOK(t, err)
 	if again.AnchorNodeID() != 0x77 || len(again.NodeList()) != 1 || len(again.NodeACLList()) != 1 || len(again.GroupKeySetList()) != 1 {
 		t.Fatalf("reloaded %d %v %v %v", again.AnchorNodeID(), again.NodeList(), again.NodeACLList(), again.GroupKeySetList())
 	}
-	if other, _ := NewDatastore(ctx, DatastoreConfig{Store: st, Key: "ep2"}); len(other.NodeList()) != 0 {
+	if other, _ := NewDatastore(ctx, DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "ep2"}); len(other.NodeList()) != 0 {
 		t.Fatal("another key loaded the record")
 	}
 }
@@ -447,7 +448,7 @@ func (*failingStore) SetSetting(context.Context, store.SettingKey, string) error
 // TestDatastoreSaveFailureRestores: a save that fails leaves the tables as
 // they were and answers FAILURE, as the TLS servers do.
 func TestDatastoreSaveFailureRestores(t *testing.T) {
-	d, err := NewDatastore(t.Context(), DatastoreConfig{Sync: newTrackingSync(), Store: &failingStore{}, Key: "ep"})
+	d, err := NewDatastore(t.Context(), DatastoreConfig{Version: versiontest.Profile(), Sync: newTrackingSync(), Store: &failingStore{}, Key: "ep"})
 	mustOK(t, err)
 	if err := d.AddPendingNode(t.Context(), 5, "n"); !errors.Is(err, ErrStore) {
 		t.Fatalf("AddPendingNode = %v, want ErrStore", err)

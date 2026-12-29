@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -27,7 +28,7 @@ func heldExtensionStore(t *testing.T) (*p7ExtStore, *core.AccessControl) {
 		settingsACLStore: settingsACLStore{settings: map[string]string{key: hex.EncodeToString(encodeExtensionTLV(t))}},
 		fabrics:          []mstore.FabricRecord{{FabricIndex: 2}},
 	}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -61,7 +62,7 @@ func TestDropFabricOwesAFailedClearOfAHeldExtension(t *testing.T) {
 		if v := st.settings[key]; v != "" {
 			t.Errorf("the setting still holds %q", v)
 		}
-		again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+		again, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}

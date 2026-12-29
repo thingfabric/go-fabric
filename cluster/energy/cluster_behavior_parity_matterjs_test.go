@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/energy"
 	cp "thingfabric.dev/go-fabric/cluster/spec/commodityprice"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_ClusterBehaviorNullableStructDefault ports
@@ -21,7 +22,7 @@ import (
 // with PowerForecastReporting.
 func TestParityMatterJS_ClusterBehaviorNullableStructDefault(t *testing.T) {
 	t.Parallel()
-	price, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{})
+	price, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,6 +33,7 @@ func TestParityMatterJS_ClusterBehaviorNullableStructDefault(t *testing.T) {
 		t.Errorf("CurrentPrice() = %+v, want nil", got)
 	}
 	management, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: dem.FeaturePowerForecastReporting, Manager: energy.NopDemManager{},
 	})
 	if err != nil {

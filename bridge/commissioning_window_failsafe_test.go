@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -22,7 +23,7 @@ import (
 // node wires them (node/commissioning.go).
 func windowOverGC(t *testing.T) (*bridge.CommissioningWindow, *core.GeneralCommissioning) {
 	t.Helper()
-	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	w := bridge.MustCommissioningWindowForTest(bridge.CommissioningWindowConfig{FailSafeChecker: gc, FailSafeExpirer: gcRole.Control()})
 	return w, gc
 }

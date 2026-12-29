@@ -11,6 +11,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -147,24 +148,25 @@ const plainClusterID datatype.ClusterID = 0x0201
 // a cluster with no elevated-privilege requirements at all.
 func privilegeTestTopology(t *testing.T) *Topology {
 	t.Helper()
-	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: stubACLStore{}})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: stubACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: stubOpCredsStore{}, FailSafe: failsafetest.Control(t)})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Version: versiontest.Profile(), Store: stubOpCredsStore{}, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
-	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
+	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
 	if err != nil {
 		t.Fatalf("NewGeneralCommissioning: %v", err)
 	}
 	plain := &fakeServerFull{id: uint32(plainClusterID)}
 
 	return &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(acl, opc, gc, plain),
-			{ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
@@ -458,14 +460,15 @@ func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing
 func TestHandleWriteRequest_RejectsWildcardAttributePath(t *testing.T) {
 	t.Parallel()
 	aclStore := &recordingACLStore{}
-	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: aclStore})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: aclStore})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
 	topo := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(acl),
-			{ID: 1, Aggregator: true, DeviceType: 0x000E},
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E},
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
@@ -508,10 +511,11 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 	rootSrv := &recordingServer{id: uint32(plainClusterID), attrs: []datatype.AttributeID{0x0012}}
 	bridgedSrv := &recordingServer{id: uint32(plainClusterID), attrs: []datatype.AttributeID{0x0012}}
 	topo := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(rootSrv),
-			{ID: 1, Aggregator: true, DeviceType: 0x000E},
-			{ID: 3, Source: recordingSource{srv: bridgedSrv}},
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E},
+			{Version: versiontest.Profile(), ID: 3, Source: recordingSource{srv: bridgedSrv}},
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}

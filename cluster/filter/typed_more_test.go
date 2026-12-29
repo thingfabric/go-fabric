@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
@@ -46,7 +47,7 @@ func TestTypedSetRefusalsAndFixedValues(t *testing.T) {
 // of the WRN feature; without it the host's Set of Warning is refused.
 func TestTypedChangeIndicationNeedsItsFeature(t *testing.T) {
 	t.Parallel()
-	srv, err := filter.NewHepaFilterMonitoring(filter.Config{DegradationDirection: hepa.DegradationDirectionDown})
+	srv, err := filter.NewHepaFilterMonitoring(filter.Config{Version: versiontest.Profile(), DegradationDirection: hepa.DegradationDirectionDown})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,6 +75,7 @@ func TestTypedReplacementProductList(t *testing.T) {
 	}
 
 	carbonSrv, err := filter.NewActivatedCarbonFilterMonitoring(filter.Config{
+		Version:              versiontest.Profile(),
 		Features:             hepa.FeatureReplacementProductList,
 		DegradationDirection: hepa.DegradationDirectionDown, ReplacementProducts: products,
 	})

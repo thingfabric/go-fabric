@@ -82,7 +82,7 @@ var (
 // scopeDispatcher is a topology of one endpoint serving servers.
 func scopeDispatcher(servers ...contract.ClusterServer) im.Dispatcher {
 	ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 1, DeviceType: 0x0100, SourceKey: endpointpkg.StringKey("scope"), Scope: "s", Source: scopeSource{servers}}
-	return endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{ep}})
+	return endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: []*endpointpkg.Endpoint{ep}})
 }
 
 // hostDispatcher serves both lists from host servers holding fabrics 1 and 2.
@@ -385,7 +385,7 @@ func TestFabricScopedEntryWithoutAnOwnerFailsThePath(t *testing.T) {
 func TestDispatcherScopesTheGeneratedServersSensitiveList(t *testing.T) {
 	t.Parallel()
 	list := spec.List[tcldef.TLSEndpointStruct]{tlsEndpointOf(1), tlsEndpointOf(2)}
-	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true, Initial: map[datatype.AttributeID]any{tcldef.AttrProvisionedEndpoints: list}})
+	srv, err := specserver.New(tcldef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Unimplemented: true, Initial: map[datatype.AttributeID]any{tcldef.AttrProvisionedEndpoints: list}})
 	if err != nil {
 		t.Fatal(err)
 	}

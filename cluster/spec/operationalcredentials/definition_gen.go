@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package operationalcredentials
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x003E
 	Name                         = "OperationalCredentials"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -65,11 +65,15 @@ const (
 	CertificateChainTypePaiCertificate CertificateChainTypeEnum = 2 // M
 )
 
-// CertificateChainTypeEnumDef describes CertificateChainTypeEnum.
-var CertificateChainTypeEnumDef = &spec.Enum{Name: "CertificateChainTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defCertificateChainTypeEnum = &spec.Enum{Name: "CertificateChainTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "DacCertificate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "PaiCertificate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// CertificateChainTypeEnumDef describes CertificateChainTypeEnum in the Matter version of p.
+func CertificateChainTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCertificateChainTypeEnum)
+}
 
 // FabricDescriptorStruct is the FabricDescriptorStruct struct.
 type FabricDescriptorStruct struct {
@@ -138,8 +142,7 @@ func (v FabricDescriptorStruct) Clone() FabricDescriptorStruct {
 	return c
 }
 
-// FabricDescriptorStructDef describes FabricDescriptorStruct.
-var FabricDescriptorStructDef = &spec.Struct{Name: "FabricDescriptorStruct", Fields: []spec.Field{
+var defFabricDescriptorStruct = &spec.Struct{Name: "FabricDescriptorStruct", Fields: []spec.Field{
 	{ID: 1, Name: "RootPublicKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "65", Value: &spec.Bound{Int: 65}}},
 	{ID: 2, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 3, Name: "FabricId", Type: spec.Type{Name: "fabric-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -148,6 +151,11 @@ var FabricDescriptorStructDef = &spec.Struct{Name: "FabricDescriptorStruct", Fie
 	{ID: 6, Name: "VidVerificationStatement", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "85", Value: &spec.Bound{Int: 85}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// FabricDescriptorStructDef describes FabricDescriptorStruct in the Matter version of p.
+func FabricDescriptorStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defFabricDescriptorStruct)
+}
 
 // NOCStruct is the NOCStruct struct.
 type NOCStruct struct {
@@ -215,13 +223,15 @@ func (v NOCStruct) Clone() NOCStruct {
 	return c
 }
 
-// NOCStructDef describes NOCStruct.
-var NOCStructDef = &spec.Struct{Name: "NOCStruct", Fields: []spec.Field{
+var defNOCStruct = &spec.Struct{Name: "NOCStruct", Fields: []spec.Field{
 	{ID: 1, Name: "Noc", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
 	{ID: 2, Name: "Icac", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
 	{ID: 3, Name: "Vvsc", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// NOCStructDef describes NOCStruct in the Matter version of p.
+func NOCStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defNOCStruct) }
 
 // NodeOperationalCertStatusEnum is the NodeOperationalCertStatusEnum enum8.
 type NodeOperationalCertStatusEnum uint8
@@ -240,8 +250,7 @@ const (
 	NodeOperationalCertStatusInvalidFabricIndex  NodeOperationalCertStatusEnum = 11 // M
 )
 
-// NodeOperationalCertStatusEnumDef describes NodeOperationalCertStatusEnum.
-var NodeOperationalCertStatusEnumDef = &spec.Enum{Name: "NodeOperationalCertStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defNodeOperationalCertStatusEnum = &spec.Enum{Name: "NodeOperationalCertStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "InvalidPublicKey", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidNodeOpId", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -253,6 +262,11 @@ var NodeOperationalCertStatusEnumDef = &spec.Enum{Name: "NodeOperationalCertStat
 	{Value: 10, Name: "LabelConflict", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 11, Name: "InvalidFabricIndex", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NodeOperationalCertStatusEnumDef describes NodeOperationalCertStatusEnum in the Matter version of p.
+func NodeOperationalCertStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNodeOperationalCertStatusEnum)
+}
 
 // AttestationRequestRequest is the AttestationRequest command payload.
 type AttestationRequestRequest struct {
@@ -1007,13 +1021,12 @@ func decodeAttrFabrics(n spec.Node) (any, error) {
 	return spec.List[FabricDescriptorStruct](v), err
 }
 
-// Definition is the OperationalCredentials cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrNocs, Name: "Nocs",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NOCStruct", Kind: spec.KindStruct, Struct: NOCStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NOCStruct", Kind: spec.KindStruct, Struct: defNOCStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true, ChangesOmitted: true},
@@ -1022,7 +1035,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrFabrics, Name: "Fabrics",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "FabricDescriptorStruct", Kind: spec.KindStruct, Struct: FabricDescriptorStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "FabricDescriptorStruct", Kind: spec.KindStruct, Struct: defFabricDescriptorStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1088,7 +1101,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CertificateType", Type: spec.Type{Name: "CertificateChainTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CertificateChainTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "CertificateType", Type: spec.Type{Name: "CertificateChainTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCertificateChainTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Check:  spec.RequestCheck{Refusal: 0x85, Ref: "matter.js packages/node/src/behaviors/operational-credentials/OperationalCredentialsServer.ts:635-638 at 2fc8945be"},
 			Decode: decodeCertificateChainRequestRequest,
@@ -1153,7 +1166,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "NodeOperationalCertStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: NodeOperationalCertStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "NodeOperationalCertStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNodeOperationalCertStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "StatusCode == Ok, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "StatusCode"}, {Op: schema.ConfName, Name: "Ok"}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 				{ID: 2, Name: "DebugText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 			},
@@ -1226,4 +1239,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OperationalCredentials cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

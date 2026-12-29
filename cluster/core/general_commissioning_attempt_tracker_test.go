@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -38,6 +39,7 @@ func (l *trackerLog) get() []string {
 func newTrackedGC(t *testing.T) (*core.GeneralCommissioning, *trackerLog) {
 	t.Helper()
 	gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		BasicInformation:   core.NewTestBasicInformation(),
 		FailSafeContext:    core.NewTestFailSafe(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900,

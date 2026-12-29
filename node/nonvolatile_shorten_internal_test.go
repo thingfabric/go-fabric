@@ -15,6 +15,7 @@ import (
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -101,7 +102,7 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 		t.Parallel()
 		// PushAvStreamTransport's CurrentConnections, nonvolatile and
 		// read-only: a URL longer than its "13 to 2000" is cut to 2000.
-		a := padef.Definition.Attribute(padef.AttrCurrentConnections)
+		a := padef.Definition(versiontest.Profile()).Attribute(padef.AttrCurrentConnections)
 		long := "https://camera.example/" + strings.Repeat("p", 2000)
 		raw, err := bridge.AttributeValueTLV(spec.List[padef.TransportConfigurationStruct]{{
 			ConnectionId: 1, TransportStatus: padef.TransportStatusInactive, FabricIndex: 1,
@@ -122,7 +123,7 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 
 	t.Run("a fabric-sensitive list with an entry of no fabric", func(t *testing.T) {
 		t.Parallel()
-		a := padef.Definition.Attribute(padef.AttrCurrentConnections)
+		a := padef.Definition(versiontest.Profile()).Attribute(padef.AttrCurrentConnections)
 		for _, index := range []uint64{1, 0} {
 			v, _, err := decodeNonVolatile(a, stored(t, func(e *tlv.Encoder) {
 				e.StartArray(tlv.AnonymousTag())
@@ -145,7 +146,7 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 		t.Parallel()
 		// CameraAvStreamManagement's StreamUsagePriorities has no
 		// generated decoder.
-		a := csdef.Definition.Attribute(csdef.AttrStreamUsagePriorities)
+		a := csdef.Definition(versiontest.Profile()).Attribute(csdef.AttrStreamUsagePriorities)
 		raw, err := bridge.AttributeValueTLV([]csdef.StreamUsageEnum{csdef.StreamUsageRecording, csdef.StreamUsageLiveView})
 		if err != nil {
 			t.Fatal(err)
@@ -187,13 +188,13 @@ func TestRestoreShortensStoredStrings(t *testing.T) {
 func TestShortenStoredLabels(t *testing.T) {
 	t.Parallel()
 	in := []userlabeldef.LabelStruct{{Label: strings.Repeat("é", 9), Value: "v"}, {Label: "k", Value: "a" + strings.Repeat("é", 8)}}
-	got := shortenStoredLabels(slog.New(slog.DiscardHandler), "k", in)
+	got := shortenStoredLabels(versiontest.Profile(), slog.New(slog.DiscardHandler), "k", in)
 	want := []userlabeldef.LabelStruct{{Label: strings.Repeat("é", 8), Value: "v"}, {Label: "k", Value: "a" + strings.Repeat("é", 7)}}
 	if !slices.Equal(got, want) {
 		t.Fatalf("restored %+v, want %+v", got, want)
 	}
 	ok := []userlabeldef.LabelStruct{{Label: strings.Repeat("é", 8), Value: "v"}}
-	if got := shortenStoredLabels(slog.New(slog.DiscardHandler), "k", ok); !slices.Equal(got, ok) {
+	if got := shortenStoredLabels(versiontest.Profile(), slog.New(slog.DiscardHandler), "k", ok); !slices.Equal(got, ok) {
 		t.Fatalf("restored %+v, want it unchanged", got)
 	}
 }

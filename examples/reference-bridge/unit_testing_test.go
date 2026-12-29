@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/tlv"
@@ -216,7 +217,7 @@ func TestUnitTestingListAppend(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	dir := t.TempDir()
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), logger: logger}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: newFleet().actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: newFleet().actions})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -305,7 +305,7 @@ func TestStackClustersMountWhereTheEndpointOptsIn(t *testing.T) {
 func TestScenesMountWiresOnOffScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
+	light, err := onoffsrv.New(onoffsrv.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

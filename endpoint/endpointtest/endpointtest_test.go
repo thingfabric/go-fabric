@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // recorder is a testing.TB that records failures instead of failing.
@@ -51,7 +52,7 @@ func TestAssertDeviceTypeConformance(t *testing.T) {
 	}
 
 	r = &recorder{TB: t}
-	if got := endpointtest.AssertDeviceTypeConformance(r, &endpoint.Topology{}); len(got) != 0 || len(r.errs) != 0 {
+	if got := endpointtest.AssertDeviceTypeConformance(r, &endpoint.Topology{Version: versiontest.Profile()}); len(got) != 0 || len(r.errs) != 0 {
 		t.Errorf("an empty topology: %v / %v", got, r.errs)
 	}
 }

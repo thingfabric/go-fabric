@@ -12,6 +12,8 @@ import (
 	pscfgdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // PowerSourceConfigurationMaxSources is the most endpoints Sources lists:
@@ -45,6 +47,9 @@ type PowerSourceConfiguration struct {
 // PowerSourceConfigurationConfig is a PowerSourceConfiguration server's
 // configuration.
 type PowerSourceConfigurationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Sources holds the PowerSource endpoint ids in priority order (the
 	// first is the most preferred); entries past the sixth are dropped.
 	// [PowerSourceConfiguration.SetSourcesProvider] answers it instead
@@ -55,9 +60,12 @@ type PowerSourceConfigurationConfig struct {
 // NewPowerSourceConfiguration builds the server with Sources holding
 // cfg.Sources.
 func NewPowerSourceConfiguration(cfg PowerSourceConfigurationConfig) (*PowerSourceConfiguration, error) {
+	if err := versiondef.Check(cfg.Version, "core.PowerSourceConfigurationConfig"); err != nil {
+		return nil, err
+	}
 	sources := cfg.Sources
 	p := &PowerSourceConfiguration{}
-	srv, err := specserver.New(pscfgdef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(pscfgdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Source: pscfgSource{p},
 		Initial: map[datatype.AttributeID]any{
 			pscfgdef.AttrSources: boundSources(sources),

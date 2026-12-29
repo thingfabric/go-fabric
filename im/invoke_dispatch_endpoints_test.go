@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,6 +21,9 @@ type gateDispatcher struct {
 	testCapabilities
 	invoked []uint16
 }
+
+// Version implements [im.Dispatcher].
+func (*gateDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (*gateDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil

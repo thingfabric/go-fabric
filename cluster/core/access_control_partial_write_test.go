@@ -40,7 +40,7 @@ func TestACLChunkedWriteLeavesPartialList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -55,7 +55,7 @@ func TestACLChunkedWriteLeavesPartialList(t *testing.T) {
 	ac.SetMatterEventEmitter(seen)
 	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016}
 	root.PublishClusterServers([]contract.ClusterServer{ac})
-	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
+	d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root}})
 	d.SetACLLister(endpoint.UnenforcedACL{})
 	list := im.ConcreteAttributePath{Endpoint: 0, Cluster: acldef.ClusterID, Attribute: acldef.AttrAcl, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	item := list

@@ -16,6 +16,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestWiFiConnectNetworkSwitchesADisabledInterfaceOn: a ConnectNetwork on
@@ -31,8 +32,9 @@ func TestWiFiConnectNetworkSwitchesADisabledInterfaceOn(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d,
-		Clock:  clocktest.New(time.Unix(0, 0)),
+		Version: versiontest.Profile(),
+		Driver:  d,
+		Clock:   clocktest.New(time.Unix(0, 0)),
 	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(uint64) {})
 	if err != nil {
 		t.Fatal(err)
@@ -110,8 +112,9 @@ func TestWiFiConnectNetworkReportsTheSwitchOn(t *testing.T) {
 	ctx := contract.WithSubject(t.Context(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	d := &switchDriver{simDriver: &simDriver{}}
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d,
-		Clock:  clocktest.New(time.Unix(0, 0)),
+		Version: versiontest.Profile(),
+		Driver:  d,
+		Clock:   clocktest.New(time.Unix(0, 0)),
 	}, func() (datatype.FabricIndex, bool) { return 0, true }, func(uint64) {})
 	if err != nil {
 		t.Fatal(err)

@@ -34,19 +34,19 @@ var typeSecondaryNetworkInterface = Type{
 		{
 			ID: 0x0031, Name: "NetworkCommissioning", Conformance: "M",
 			Mandatory:  true,
-			Definition: networkcommissioningdef.Definition,
+			Definition: networkcommissioningdef.Definition(matter16),
 		},
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
-			Definition: threadnetworkdiagnosticsdef.Definition,
+			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
-			Definition: wifinetworkdiagnosticsdef.Definition,
+			Definition: wifinetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
-			Definition: ethernetnetworkdiagnosticsdef.Definition,
+			Definition: ethernetnetworkdiagnosticsdef.Definition(matter16),
 		},
 	},
 }

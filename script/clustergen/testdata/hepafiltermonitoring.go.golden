@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package hepafiltermonitoring
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0071
 	Name                         = "HepaFilterMonitoring"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -68,12 +68,16 @@ const (
 	ChangeIndicationCritical ChangeIndicationEnum = 2 // M
 )
 
-// ChangeIndicationEnumDef describes ChangeIndicationEnum.
-var ChangeIndicationEnumDef = &spec.Enum{Name: "ChangeIndicationEnum", Bits: 8, Values: []spec.EnumValue{
+var defChangeIndicationEnum = &spec.Enum{Name: "ChangeIndicationEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Warning", Conformance: schema.Conformance{Text: "WRN", Op: schema.ConfName, Name: "WRN"}},
 	{Value: 2, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ChangeIndicationEnumDef describes ChangeIndicationEnum in the Matter version of p.
+func ChangeIndicationEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defChangeIndicationEnum)
+}
 
 // DegradationDirectionEnum is the DegradationDirectionEnum enum8.
 type DegradationDirectionEnum uint8
@@ -84,11 +88,15 @@ const (
 	DegradationDirectionDown DegradationDirectionEnum = 1 // M
 )
 
-// DegradationDirectionEnumDef describes DegradationDirectionEnum.
-var DegradationDirectionEnumDef = &spec.Enum{Name: "DegradationDirectionEnum", Bits: 8, Values: []spec.EnumValue{
+var defDegradationDirectionEnum = &spec.Enum{Name: "DegradationDirectionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Up", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Down", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DegradationDirectionEnumDef describes DegradationDirectionEnum in the Matter version of p.
+func DegradationDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDegradationDirectionEnum)
+}
 
 // ProductIdentifierTypeEnum is the ProductIdentifierTypeEnum enum8.
 type ProductIdentifierTypeEnum uint8
@@ -102,14 +110,18 @@ const (
 	ProductIdentifierTypeOem    ProductIdentifierTypeEnum = 4 // M
 )
 
-// ProductIdentifierTypeEnumDef describes ProductIdentifierTypeEnum.
-var ProductIdentifierTypeEnumDef = &spec.Enum{Name: "ProductIdentifierTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defProductIdentifierTypeEnum = &spec.Enum{Name: "ProductIdentifierTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Upc", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Gtin8", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Ean", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Gtin14", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Oem", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ProductIdentifierTypeEnumDef describes ProductIdentifierTypeEnum in the Matter version of p.
+func ProductIdentifierTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defProductIdentifierTypeEnum)
+}
 
 // ReplacementProductStruct is the ReplacementProductStruct struct.
 type ReplacementProductStruct struct {
@@ -133,11 +145,15 @@ func (v *ReplacementProductStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ReplacementProductStructDef describes ReplacementProductStruct.
-var ReplacementProductStructDef = &spec.Struct{Name: "ReplacementProductStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ProductIdentifierType", Type: spec.Type{Name: "ProductIdentifierTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ProductIdentifierTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+var defReplacementProductStruct = &spec.Struct{Name: "ReplacementProductStruct", Fields: []spec.Field{
+	{ID: 0, Name: "ProductIdentifierType", Type: spec.Type{Name: "ProductIdentifierTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defProductIdentifierTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 1, Name: "ProductIdentifierValue", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 20", Max: &spec.Bound{Int: 20}}},
 }}
+
+// ReplacementProductStructDef describes ReplacementProductStruct in the Matter version of p.
+func ReplacementProductStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defReplacementProductStruct)
+}
 
 // ResetConditionRequest is the ResetCondition command payload.
 type ResetConditionRequest struct{}
@@ -167,9 +183,8 @@ func decodeAttrReplacementProductList(n spec.Node) (any, error) {
 	return spec.List[ReplacementProductStruct](v), err
 }
 
-// Definition is the HepaFilterMonitoring cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Base: "ResourceMonitoring",
 	Features: []spec.Feature{
 		{Name: "CON", Title: "Condition", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -186,7 +201,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrDegradationDirection, Name: "DegradationDirection",
-			Type:        spec.Type{Name: "DegradationDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: DegradationDirectionEnumDef},
+			Type:        spec.Type{Name: "DegradationDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDegradationDirectionEnum},
 			Conformance: schema.Conformance{Text: "CON", Op: schema.ConfName, Name: "CON"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -194,7 +209,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrChangeIndication, Name: "ChangeIndication",
-			Type:        spec.Type{Name: "ChangeIndicationEnum", Kind: spec.KindEnum, Bits: 8, Enum: ChangeIndicationEnumDef},
+			Type:        spec.Type{Name: "ChangeIndicationEnum", Kind: spec.KindEnum, Bits: 8, Enum: defChangeIndicationEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -214,7 +229,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrReplacementProductList, Name: "ReplacementProductList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ReplacementProductStruct", Kind: spec.KindStruct, Struct: ReplacementProductStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ReplacementProductStruct", Kind: spec.KindStruct, Struct: defReplacementProductStruct}}},
 			Conformance: schema.Conformance{Text: "REP", Op: schema.ConfName, Name: "REP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -233,4 +248,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the HepaFilterMonitoring cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

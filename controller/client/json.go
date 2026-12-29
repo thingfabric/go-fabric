@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -89,30 +90,30 @@ type Field struct {
 }
 
 // AttributeField is the type of an attribute's value: a global attribute's
-// (FeatureMap, ClusterRevision, the id lists) for any cluster, else the
-// cluster definition's.
-func AttributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) Field {
-	f, _ := specjson.AttributeField(cluster, attribute)
+// (FeatureMap, ClusterRevision, the id lists) for any cluster, else that of
+// version's definition of the cluster. A node's version is [Node.Version].
+func AttributeField(version *schema.VersionProfile, cluster datatype.ClusterID, attribute datatype.AttributeID) Field {
+	f, _ := specjson.AttributeField(spec.DefinitionsOf(version), cluster, attribute)
 	return Field{f: f}
 }
 
 // CommandField is the type of a request command's fields: a struct of
 // them.
-func CommandField(cluster datatype.ClusterID, command datatype.CommandID) Field {
-	req, _, _ := specjson.CommandFields(cluster, command)
+func CommandField(version *schema.VersionProfile, cluster datatype.ClusterID, command datatype.CommandID) Field {
+	req, _, _ := specjson.CommandFields(spec.DefinitionsOf(version), cluster, command)
 	return Field{f: req, request: req != nil}
 }
 
 // ResponseField is the type of a response command's fields ([Result].Fields
 // of its Command).
-func ResponseField(cluster datatype.ClusterID, command datatype.CommandID) Field {
-	f, _ := specjson.ResponseField(cluster, command)
+func ResponseField(version *schema.VersionProfile, cluster datatype.ClusterID, command datatype.CommandID) Field {
+	f, _ := specjson.ResponseField(spec.DefinitionsOf(version), cluster, command)
 	return Field{f: f}
 }
 
 // EventField is the type of an event's data: a struct of its fields.
-func EventField(cluster datatype.ClusterID, event datatype.EventID) Field {
-	f, _ := specjson.EventField(cluster, event)
+func EventField(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID) Field {
+	f, _ := specjson.EventField(spec.DefinitionsOf(version), cluster, event)
 	return Field{f: f}
 }
 

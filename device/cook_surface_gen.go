@@ -33,16 +33,16 @@ var typeCookSurface = Type{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "O",
 			Features: 0x4, FeatureNames: []string{"OFFONLY"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0056, Name: "TemperatureControl", Conformance: "O.a+",
 			Features: 0x2, FeatureNames: []string{"TL"},
-			Definition: temperaturecontroldef.Definition,
+			Definition: temperaturecontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O.a+",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 	},
 }

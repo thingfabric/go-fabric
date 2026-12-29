@@ -46,12 +46,13 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // mschConfig is chip's ThermostatSchedulesTestFixture
 // (TestThermostatClusterSchedules.cpp:81-99) on the module's default limits.
 func mschConfig(edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Features = tdef.FeatureHeating | tdef.FeatureMatterScheduleConfiguration
 	perDay := uint8(2)
 	cfg.ScheduleTypes = []tdef.ScheduleTypeStruct{{

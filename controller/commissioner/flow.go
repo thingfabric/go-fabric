@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/tracing"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Timing of the flow. Mirrors matter.js
@@ -697,14 +698,28 @@ func (f *flow) ensureOperationalCredentialsSuccess(command datatype.CommandID, r
 	return newError(ErrCommissioning, fmt.Sprintf("Commission error for %q: %s (%d)%s", what, nocStatusName(r.status), r.status, suffix), nil)
 }
 
-// enumName is the matter.js enum lookup Enum[value].
-func enumName(e *spec.Enum, v uint64) string {
-	for i := range e.Values {
-		if e.Values[i].Value == v {
-			return e.Values[i].Name
+// enumName is the matter.js enum lookup Enum[value], over the served Matter
+// versions: a value has one name in every version that has it (the generator
+// of cluster/spec refuses another), so what a device answered is named
+// without its version.
+func enumName(def func(*schema.VersionProfile) *spec.Enum, v uint64) string {
+	for _, p := range schema.VersionProfiles() {
+		e := def(p)
+		if e == nil {
+			continue
+		}
+		for i := range e.Values {
+			if e.Values[i].Value == v {
+				return e.Values[i].Name
+			}
 		}
 	}
 	return "undefined"
+}
+
+// peerVersion is the Matter version the device's data is described in.
+func (f *flow) peerVersion() *schema.VersionProfile {
+	return interaction.PeerVersion(f.interaction().Session())
 }
 
 // getInitialData is step 0.1 (ControllerCommissioningFlow.ts:753-866): one read of the fabrics, the root
@@ -800,7 +815,7 @@ func (f *flow) getInitialData(ctx context.Context) (stepResult, error) {
 			}
 			d.networkFeatures = append(d.networkFeatures, networkFeature{endpoint: a.Path.Endpoint, featureMap: fm})
 		case netcomm.AttrNetworks:
-			nets, err := decodeNetworks(a.Value)
+			nets, err := decodeNetworks(report.Version, a.Value)
 			if err != nil {
 				// A value whose shape does not decode is skipped and the
 				// read goes on.
@@ -916,7 +931,7 @@ func (f *flow) armFailsafe(ctx context.Context, d time.Duration) (stepResult, er
 			return 0, err
 		}
 		// By shape, a malformed value absent.
-		def := gencomm.BasicCommissioningInfoDef
+		def := gencomm.BasicCommissioningInfoDef(f.peerVersion())
 		var fields map[uint32]any
 		if ok[0] {
 			fields, ok[0] = reportedStruct(f.log, "BasicCommissioningInfo", def, v[0])

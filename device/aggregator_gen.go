@@ -33,15 +33,15 @@ var typeAggregator = Type{
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0025, Name: "Actions", Conformance: "O",
-			Definition: actionsdef.Definition,
+			Definition: actionsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0751, Name: "CommissionerControl", Conformance: "FabricSynchronization",
-			Definition: commissionercontroldef.Definition,
+			Definition: commissionercontroldef.Definition(matter16),
 		},
 	},
 }

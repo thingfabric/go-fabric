@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
@@ -98,7 +99,7 @@ func userLabelDecl(t *testing.T, maxLabels int) userlabeldef.Declare {
 	t.Helper()
 	decl := userlabeldef.Declare{}
 	if maxLabels != 0 {
-		srv, err := core.NewUserLabel(core.UserLabelConfig{MaxLabels: maxLabels})
+		srv, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile(), MaxLabels: maxLabels})
 		if err != nil {
 			t.Fatal(err)
 		}

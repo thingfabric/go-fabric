@@ -12,6 +12,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -35,13 +36,14 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	// Initial instead (TestConfigFillLeavesAValueItsFieldCannotHold).
 	sdl := uint8(200)
 	b := defaultBuild{
-		def: acsdef.Definition, initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
+		version: versiontest.Profile(),
+		def:     acsdef.Definition(versiontest.Profile()), initial: map[datatype.AttributeID]any{acsdef.AttrSimultaneousDetectionLimit: sdl},
 	}
 	b.opts.Features = uint32(acsdef.FeatureHumanActivity)
 	if _, err := newAmbientContextServer(b); err == nil || errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing SimultaneousDetectionLimit 200: %v, want a configuration error", err)
 	}
-	b = defaultBuild{def: acsdef.Definition, initial: map[datatype.AttributeID]any{}}
+	b = defaultBuild{version: versiontest.Profile(), def: acsdef.Definition(versiontest.Profile()), initial: map[datatype.AttributeID]any{}}
 	if _, err := newAmbientContextServer(b); !errors.Is(err, ErrSelectionNotServed) {
 		t.Errorf("AmbientContextSensing without HA, OC, OI, AUD: %v, want ErrSelectionNotServed", err)
 	}

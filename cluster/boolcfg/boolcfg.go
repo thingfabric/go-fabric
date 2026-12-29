@@ -37,6 +37,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // allKnownAlarmModes is every AlarmModeBitmap member (chip
@@ -53,6 +55,9 @@ const (
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features def.Feature
 	// Attributes lists the optional attributes the server serves, the
 	// set chip's OptionalAttributesSet names
@@ -144,6 +149,9 @@ var (
 
 // New builds a BooleanStateConfiguration server.
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "boolcfg.Config"); err != nil {
+		return nil, err
+	}
 	features := uint32(cfg.Features)
 	alarms := cfg.Features&(def.FeatureVisual|def.FeatureAudible) != 0
 	// SPRS needs VIS or AUD (conformance "[VIS | AUD]"; chip refuses the
@@ -189,7 +197,7 @@ func New(cfg Config) (*Server, error) {
 		def.CmdEnableDisableAlarm: s.enableDisableAlarm,
 		def.CmdSuppressAlarm:      s.suppressAlarm,
 	}
-	srv, err := specserver.New(def.Definition, opts, specserver.Config{Handlers: handlers, Sink: sensitivitySink{s}})
+	srv, err := specserver.New(def.Definition(cfg.Version), opts, specserver.Config{Handlers: handlers, Sink: sensitivitySink{s}})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -66,7 +67,7 @@ func TestGroupKeyMapEveryWriterHoldsWriteMu(t *testing.T) {
 		t.Fatal(err)
 	}
 	probe := &gkmWriteLockProbe{Store: mem}
-	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: probe})
+	g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: probe})
 	if err != nil {
 		t.Fatal(err)
 	}

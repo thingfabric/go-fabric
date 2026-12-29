@@ -10,12 +10,13 @@ import (
 	bsdef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestHeldBooleanStateSetAttributesIsOneCommit: one host set of one attribute is one commit.
 func TestHeldBooleanStateSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Features: bsdef.FeatureChangeEvent})
+	srv, err := measurement.NewHeldBooleanState(measurement.HeldBooleanStateConfig{Version: versiontest.Profile(), Features: bsdef.FeatureChangeEvent})
 	if err != nil {
 		t.Fatal(err)
 	}

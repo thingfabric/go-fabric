@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,52 +26,56 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureAdvancedSeek, FeatureVariableSpeed, FeatureTextTracks, FeatureAudioTracks, FeatureAudioAdvance)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureAdvancedSeek, FeatureVariableSpeed, FeatureTextTracks, FeatureAudioTracks, FeatureAudioAdvance)
 	for _, f := range []spec.FeatureBit{FeatureAdvancedSeek, FeatureVariableSpeed, FeatureTextTracks, FeatureAudioTracks, FeatureAudioAdvance} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[CharacteristicEnum](t, CharacteristicEnumDef, CharacteristicForcedSubtitles, CharacteristicDescribesVideo, CharacteristicEasyToRead, CharacteristicFrameBased, CharacteristicMainProgram, CharacteristicOriginalContent, CharacteristicVoiceOverTranslation, CharacteristicCaption, CharacteristicSubtitle, CharacteristicAlternate, CharacteristicSupplementary, CharacteristicCommentary, CharacteristicDubbedTranslation, CharacteristicDescription, CharacteristicMetadata, CharacteristicEnhancedAudioIntelligibility, CharacteristicEmergency, CharacteristicKaraoke)
-	spectest.CheckEnum[PlaybackStateEnum](t, PlaybackStateEnumDef, PlaybackStatePlaying, PlaybackStatePaused, PlaybackStateNotPlaying, PlaybackStateBuffering)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusInvalidStateForCommand, StatusNotAllowed, StatusNotActive, StatusSpeedOutOfRange, StatusSeekOutOfRange)
+	spectest.CheckEnum[CharacteristicEnum](t, CharacteristicEnumDef(p), CharacteristicForcedSubtitles, CharacteristicDescribesVideo, CharacteristicEasyToRead, CharacteristicFrameBased, CharacteristicMainProgram, CharacteristicOriginalContent, CharacteristicVoiceOverTranslation, CharacteristicCaption, CharacteristicSubtitle, CharacteristicAlternate, CharacteristicSupplementary, CharacteristicCommentary, CharacteristicDubbedTranslation, CharacteristicDescription, CharacteristicMetadata, CharacteristicEnhancedAudioIntelligibility, CharacteristicEmergency, CharacteristicKaraoke)
+	spectest.CheckEnum[PlaybackStateEnum](t, PlaybackStateEnumDef(p), PlaybackStatePlaying, PlaybackStatePaused, PlaybackStateNotPlaying, PlaybackStateBuffering)
+	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusInvalidStateForCommand, StatusNotAllowed, StatusNotActive, StatusSpeedOutOfRange, StatusSeekOutOfRange)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))}, spec.DecodeStruct[PlaybackPositionStruct])
 	spectest.RoundTrip(t, TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}, spec.DecodeStruct[TrackAttributesStruct])
 	spectest.RoundTrip(t, TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}, spec.DecodeStruct[TrackStruct])
-	spectest.RoundTripCommand(t, Definition, CmdPlay, spec.Request, PlayRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdPause, spec.Request, PauseRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStop, spec.Request, StopRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStartOver, spec.Request, StartOverRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdPrevious, spec.Request, PreviousRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdNext, spec.Request, NextRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdRewind, spec.Request, RewindRequest{AudioAdvanceUnmuted: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdFastForward, spec.Request, FastForwardRequest{AudioAdvanceUnmuted: spectest.Ptr(true)})
-	spectest.RoundTripCommand(t, Definition, CmdSkipForward, spec.Request, SkipForwardRequest{DeltaPositionMilliseconds: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdSkipBackward, spec.Request, SkipBackwardRequest{DeltaPositionMilliseconds: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdPlaybackResponse, spec.Response, PlaybackResponse{Status: StatusEnum(0), Data: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition, CmdSeek, spec.Request, SeekRequest{Position: uint64(1)})
-	spectest.RoundTripCommand(t, Definition, CmdActivateAudioTrack, spec.Request, ActivateAudioTrackRequest{TrackId: "x", AudioOutputIndex: spectest.Ptr(spec.ValueOf(uint8(1)))})
-	spectest.RoundTripCommand(t, Definition, CmdActivateTextTrack, spec.Request, ActivateTextTrackRequest{TrackId: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdDeactivateTextTrack, spec.Request, DeactivateTextTrackRequest{})
-	spectest.RoundTripEvent(t, Definition, EventStateChanged, StateChangedEvent{CurrentState: PlaybackStateEnum(0), StartTime: spectest.Ptr(uint64(1)), Duration: spectest.Ptr(uint64(1)), SampledPosition: spectest.Ptr(PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))}), PlaybackSpeed: spectest.Ptr(float32(1.5)), SeekRangeEnd: spectest.Ptr(uint64(1)), SeekRangeStart: spectest.Ptr(uint64(1)), Data: spectest.Ptr([]byte{1}), AudioAdvanceUnmuted: spectest.Ptr(true)})
-	spectest.RoundTripAttribute(t, Definition, AttrSampledPosition, PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrActiveAudioTrack, TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})
-	spectest.RoundTripAttribute(t, Definition, AttrAvailableAudioTracks, spec.List[TrackStruct]([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}))
-	spectest.RoundTripAttribute(t, Definition, AttrActiveTextTrack, TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})
-	spectest.RoundTripAttribute(t, Definition, AttrAvailableTextTracks, spec.List[TrackStruct]([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}))
+	spectest.RoundTripCommand(t, Definition(p), CmdPlay, spec.Request, PlayRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdPause, spec.Request, PauseRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdStop, spec.Request, StopRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdStartOver, spec.Request, StartOverRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdPrevious, spec.Request, PreviousRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdNext, spec.Request, NextRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdRewind, spec.Request, RewindRequest{AudioAdvanceUnmuted: spectest.Ptr(true)})
+	spectest.RoundTripCommand(t, Definition(p), CmdFastForward, spec.Request, FastForwardRequest{AudioAdvanceUnmuted: spectest.Ptr(true)})
+	spectest.RoundTripCommand(t, Definition(p), CmdSkipForward, spec.Request, SkipForwardRequest{DeltaPositionMilliseconds: uint64(1)})
+	spectest.RoundTripCommand(t, Definition(p), CmdSkipBackward, spec.Request, SkipBackwardRequest{DeltaPositionMilliseconds: uint64(1)})
+	spectest.RoundTripCommand(t, Definition(p), CmdPlaybackResponse, spec.Response, PlaybackResponse{Status: StatusEnum(0), Data: spectest.Ptr("x")})
+	spectest.RoundTripCommand(t, Definition(p), CmdSeek, spec.Request, SeekRequest{Position: uint64(1)})
+	spectest.RoundTripCommand(t, Definition(p), CmdActivateAudioTrack, spec.Request, ActivateAudioTrackRequest{TrackId: "x", AudioOutputIndex: spectest.Ptr(spec.ValueOf(uint8(1)))})
+	spectest.RoundTripCommand(t, Definition(p), CmdActivateTextTrack, spec.Request, ActivateTextTrackRequest{TrackId: "x"})
+	spectest.RoundTripCommand(t, Definition(p), CmdDeactivateTextTrack, spec.Request, DeactivateTextTrackRequest{})
+	spectest.RoundTripEvent(t, Definition(p), EventStateChanged, StateChangedEvent{CurrentState: PlaybackStateEnum(0), StartTime: spectest.Ptr(uint64(1)), Duration: spectest.Ptr(uint64(1)), SampledPosition: spectest.Ptr(PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))}), PlaybackSpeed: spectest.Ptr(float32(1.5)), SeekRangeEnd: spectest.Ptr(uint64(1)), SeekRangeStart: spectest.Ptr(uint64(1)), Data: spectest.Ptr([]byte{1}), AudioAdvanceUnmuted: spectest.Ptr(true)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrSampledPosition, PlaybackPositionStruct{UpdatedAt: uint64(1), Position: spec.ValueOf(uint64(1))})
+	spectest.RoundTripAttribute(t, Definition(p), AttrActiveAudioTrack, TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})
+	spectest.RoundTripAttribute(t, Definition(p), AttrAvailableAudioTracks, spec.List[TrackStruct]([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}))
+	spectest.RoundTripAttribute(t, Definition(p), AttrActiveTextTrack, TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}})
+	spectest.RoundTripAttribute(t, Definition(p), AttrAvailableTextTracks, spec.List[TrackStruct]([]TrackStruct{TrackStruct{Id: "x", TrackAttributes: TrackAttributesStruct{LanguageCode: "x", Characteristics: spectest.Ptr(spec.ValueOf([]CharacteristicEnum{CharacteristicEnum(0)})), DisplayName: spectest.Ptr(spec.ValueOf("x"))}}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -97,7 +103,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +112,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +185,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

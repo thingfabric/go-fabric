@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/valve"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifyingHost is the test source with a change notifier.
@@ -26,7 +27,7 @@ func (n *notifyingHost) OnMatterValueChanged(cb func(context.Context)) func() {
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingHost{fakeHost: fullyObservedHost()}
-	srv := mustServer(valve.New(valve.Config{Source: src}))
+	srv := mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: src}))
 	before := srv.MatterDataVersion()
 	heard := false
 	srv.OnMatterValueChanged(func(context.Context) { heard = true })

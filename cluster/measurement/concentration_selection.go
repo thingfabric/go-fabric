@@ -26,7 +26,6 @@ import (
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
-	"thingfabric.dev/go-fabric/datatype"
 )
 
 // The concentration attributes the selection gates; the ten clusters
@@ -84,13 +83,13 @@ func concentrationFeatures(sel contract.ConcentrationSelection) uint32 {
 	return uint32(f)
 }
 
-// concInstKey names one bound concentration definition.
+// concInstKey names one bound definition of one version.
 type concInstKey struct {
-	cluster  datatype.ClusterID
+	def      *spec.Cluster
 	features uint32
 }
 
-// concInsts holds one instance per cluster and selection; the servers are
+// concInsts holds one instance per definition and selection; the servers are
 // rebuilt on every dispatch, their instances are not.
 var concInsts = struct {
 	sync.Mutex
@@ -101,7 +100,12 @@ var concInsts = struct {
 // selection is one the definition admits: MED and CRI come with LEV, PEA
 // and AVG with MEA.
 func concInstance(def *spec.Cluster, sel contract.ConcentrationSelection) (*specserver.Elements, error) {
-	key := concInstKey{def.ID, concentrationFeatures(sel)}
+	return boundOnce(def, concentrationFeatures(sel))
+}
+
+// boundOnce is def bound to features, once.
+func boundOnce(def *spec.Cluster, features uint32) (*specserver.Elements, error) {
+	key := concInstKey{def, features}
 	concInsts.Lock()
 	defer concInsts.Unlock()
 	if inst := concInsts.bound[key]; inst != nil {
@@ -152,16 +156,6 @@ func concentrationValue(v float64, observed bool) any {
 }
 
 // --- AirQuality grades ---------------------------------------------------
-
-// airQualityInsts holds the AirQuality definition bound to each of the
-// sixteen grade selections.
-var airQualityInsts = func() [16]*specserver.Elements {
-	var insts [16]*specserver.Elements
-	for f := range insts {
-		insts[f] = mustInstance(aqdef.Definition, specserver.Selection{Features: uint32(f)}) //nolint:gosec // 0..15
-	}
-	return insts
-}()
 
 // airQualityBand is one grade of a pollutant's scale: readings up to
 // upTo (inclusive, in the source's unit) take level.

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // hsDevice is a host whose device takes hue and saturation only (issue
@@ -70,6 +71,7 @@ func TestIssue79_MoveToColorOnAnHSDevice(t *testing.T) {
 			t.Parallel()
 			start := light.ColorModeHueSaturation
 			srv := mustServer(light.New(light.Config{
+				Version:  versiontest.Profile(),
 				Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
 			}))
 			dev := &hsDevice{srv: srv}
@@ -105,6 +107,7 @@ func TestIssue79_ConfirmationWithinQuantisation(t *testing.T) {
 	start := light.ColorModeHueSaturation
 	var inflightHue, inflightSat uint8
 	srv := mustServer(light.New(light.Config{
+		Version:  versiontest.Profile(),
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureXy, InitialColorMode: &start,
 	}))
 	w := &hookWriter{onCol: func(c ccdef.Color) {

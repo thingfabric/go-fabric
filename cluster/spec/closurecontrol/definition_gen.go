@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package closurecontrol
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0104
 	Name                         = "ClosureControl"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -88,8 +88,7 @@ const (
 	ClosureErrorInternalInterference ClosureErrorEnum = 4 // M
 )
 
-// ClosureErrorEnumDef describes ClosureErrorEnum.
-var ClosureErrorEnumDef = &spec.Enum{Name: "ClosureErrorEnum", Bits: 8, Values: []spec.EnumValue{
+var defClosureErrorEnum = &spec.Enum{Name: "ClosureErrorEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "PhysicallyBlocked", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "BlockedBySensor", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "TemperatureLimited", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -98,6 +97,11 @@ var ClosureErrorEnumDef = &spec.Enum{Name: "ClosureErrorEnum", Bits: 8, Values: 
 }, Ranges: []spec.EnumRange{
 	{Name: "ManufacturerError", Min: 128, Max: 191},
 }}
+
+// ClosureErrorEnumDef describes ClosureErrorEnum in the Matter version of p.
+func ClosureErrorEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defClosureErrorEnum)
+}
 
 // CurrentPositionEnum is the CurrentPositionEnum enum8.
 type CurrentPositionEnum uint8
@@ -112,8 +116,7 @@ const (
 	CurrentPositionOpenedAtSignature    CurrentPositionEnum = 5 // M
 )
 
-// CurrentPositionEnumDef describes CurrentPositionEnum.
-var CurrentPositionEnumDef = &spec.Enum{Name: "CurrentPositionEnum", Bits: 8, Values: []spec.EnumValue{
+var defCurrentPositionEnum = &spec.Enum{Name: "CurrentPositionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "FullyClosed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "FullyOpened", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "PartiallyOpened", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -121,6 +124,11 @@ var CurrentPositionEnumDef = &spec.Enum{Name: "CurrentPositionEnum", Bits: 8, Va
 	{Value: 4, Name: "OpenedForVentilation", Conformance: schema.Conformance{Text: "VT", Op: schema.ConfName, Name: "VT"}},
 	{Value: 5, Name: "OpenedAtSignature", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// CurrentPositionEnumDef describes CurrentPositionEnum in the Matter version of p.
+func CurrentPositionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCurrentPositionEnum)
+}
 
 // LatchControlModesBitmap is the LatchControlModesBitmap map8.
 type LatchControlModesBitmap uint8
@@ -131,11 +139,15 @@ const (
 	LatchControlModesRemoteUnlatching LatchControlModesBitmap = 1 << 1 // LT
 )
 
-// LatchControlModesBitmapDef describes LatchControlModesBitmap.
-var LatchControlModesBitmapDef = &spec.Bitmap{Name: "LatchControlModesBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defLatchControlModesBitmap = &spec.Bitmap{Name: "LatchControlModesBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "RemoteLatching", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}},
 	{Name: "RemoteUnlatching", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}},
 }}
+
+// LatchControlModesBitmapDef describes LatchControlModesBitmap in the Matter version of p.
+func LatchControlModesBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defLatchControlModesBitmap)
+}
 
 // MainStateEnum is the MainStateEnum enum8.
 type MainStateEnum uint8
@@ -152,8 +164,7 @@ const (
 	MainStateSetupRequired    MainStateEnum = 7 // M
 )
 
-// MainStateEnumDef describes MainStateEnum.
-var MainStateEnumDef = &spec.Enum{Name: "MainStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defMainStateEnum = &spec.Enum{Name: "MainStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Stopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Moving", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "WaitingForMotion", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -163,6 +174,9 @@ var MainStateEnumDef = &spec.Enum{Name: "MainStateEnum", Bits: 8, Values: []spec
 	{Value: 6, Name: "Disengaged", Conformance: schema.Conformance{Text: "MO", Op: schema.ConfName, Name: "MO"}},
 	{Value: 7, Name: "SetupRequired", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MainStateEnumDef describes MainStateEnum in the Matter version of p.
+func MainStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMainStateEnum) }
 
 // OverallCurrentStateStruct is the OverallCurrentStateStruct struct.
 type OverallCurrentStateStruct struct {
@@ -221,13 +235,17 @@ func (v OverallCurrentStateStruct) Clone() OverallCurrentStateStruct {
 	return c
 }
 
-// OverallCurrentStateStructDef describes OverallCurrentStateStruct.
-var OverallCurrentStateStructDef = &spec.Struct{Name: "OverallCurrentStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Position", Type: spec.Type{Name: "CurrentPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: CurrentPositionEnumDef}, Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
+var defOverallCurrentStateStruct = &spec.Struct{Name: "OverallCurrentStateStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Position", Type: spec.Type{Name: "CurrentPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCurrentPositionEnum}, Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
 	{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
-	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "SP", Op: schema.ConfName, Name: "SP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThreeLevelAutoEnum}, Conformance: schema.Conformance{Text: "SP", Op: schema.ConfName, Name: "SP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 3, Name: "SecureState", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NullDefault{}},
 }}
+
+// OverallCurrentStateStructDef describes OverallCurrentStateStruct in the Matter version of p.
+func OverallCurrentStateStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defOverallCurrentStateStruct)
+}
 
 // ThreeLevelAutoEnum is the ThreeLevelAutoEnum enum8.
 type ThreeLevelAutoEnum uint8
@@ -240,13 +258,17 @@ const (
 	ThreeLevelAutoHigh   ThreeLevelAutoEnum = 3 // M
 )
 
-// ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum.
-var ThreeLevelAutoEnumDef = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
+var defThreeLevelAutoEnum = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Auto", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Medium", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum in the Matter version of p.
+func ThreeLevelAutoEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defThreeLevelAutoEnum)
+}
 
 // OverallTargetStateStruct is the OverallTargetStateStruct struct.
 type OverallTargetStateStruct struct {
@@ -302,12 +324,16 @@ func (v OverallTargetStateStruct) Clone() OverallTargetStateStruct {
 	return c
 }
 
-// OverallTargetStateStructDef describes OverallTargetStateStruct.
-var OverallTargetStateStructDef = &spec.Struct{Name: "OverallTargetStateStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Position", Type: spec.Type{Name: "TargetPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: TargetPositionEnumDef}, Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+var defOverallTargetStateStruct = &spec.Struct{Name: "OverallTargetStateStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Position", Type: spec.Type{Name: "TargetPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTargetPositionEnum}, Conformance: schema.Conformance{Text: "PS", Op: schema.ConfName, Name: "PS"}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
-	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "SP", Op: schema.ConfName, Name: "SP"}},
+	{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThreeLevelAutoEnum}, Conformance: schema.Conformance{Text: "SP", Op: schema.ConfName, Name: "SP"}},
 }}
+
+// OverallTargetStateStructDef describes OverallTargetStateStruct in the Matter version of p.
+func OverallTargetStateStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defOverallTargetStateStruct)
+}
 
 // TargetPositionEnum is the TargetPositionEnum enum8.
 type TargetPositionEnum uint8
@@ -321,14 +347,18 @@ const (
 	TargetPositionMoveToSignaturePosition   TargetPositionEnum = 4 // M
 )
 
-// TargetPositionEnumDef describes TargetPositionEnum.
-var TargetPositionEnumDef = &spec.Enum{Name: "TargetPositionEnum", Bits: 8, Values: []spec.EnumValue{
+var defTargetPositionEnum = &spec.Enum{Name: "TargetPositionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "MoveToFullyClosed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "MoveToFullyOpen", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "MoveToPedestrianPosition", Conformance: schema.Conformance{Text: "PD", Op: schema.ConfName, Name: "PD"}},
 	{Value: 3, Name: "MoveToVentilationPosition", Conformance: schema.Conformance{Text: "VT", Op: schema.ConfName, Name: "VT"}},
 	{Value: 4, Name: "MoveToSignaturePosition", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TargetPositionEnumDef describes TargetPositionEnum in the Matter version of p.
+func TargetPositionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTargetPositionEnum)
+}
 
 // StopRequest is the Stop command payload.
 type StopRequest struct{}
@@ -546,9 +576,8 @@ func decodeAttrOverallTargetState(n spec.Node) (any, error) {
 	return spec.DecodeStruct[OverallTargetStateStruct](n)
 }
 
-// Definition is the ClosureControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "PS", Title: "Positioning", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "LT", Title: "MotionLatching", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -573,20 +602,20 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMainState, Name: "MainState",
-			Type:        spec.Type{Name: "MainStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: MainStateEnumDef},
+			Type:        spec.Type{Name: "MainStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMainStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrCurrentErrorList, Name: "CurrentErrorList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ClosureErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClosureErrorEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ClosureErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defClosureErrorEnum}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 10[all]", Max: &spec.Bound{Int: 10}},
 		},
 		{
 			ID: AttrOverallCurrentState, Name: "OverallCurrentState",
-			Type:        spec.Type{Name: "OverallCurrentStateStruct", Kind: spec.KindStruct, Struct: OverallCurrentStateStructDef},
+			Type:        spec.Type{Name: "OverallCurrentStateStruct", Kind: spec.KindStruct, Struct: defOverallCurrentStateStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -595,7 +624,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOverallTargetState, Name: "OverallTargetState",
-			Type:        spec.Type{Name: "OverallTargetStateStruct", Kind: spec.KindStruct, Struct: OverallTargetStateStructDef},
+			Type:        spec.Type{Name: "OverallTargetStateStruct", Kind: spec.KindStruct, Struct: defOverallTargetStateStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -604,7 +633,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLatchControlModes, Name: "LatchControlModes",
-			Type:        spec.Type{Name: "LatchControlModesBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: LatchControlModesBitmapDef},
+			Type:        spec.Type{Name: "LatchControlModesBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defLatchControlModesBitmap},
 			Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -624,9 +653,9 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Position", Type: spec.Type{Name: "TargetPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: TargetPositionEnumDef}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
+				{ID: 0, Name: "Position", Type: spec.Type{Name: "TargetPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTargetPositionEnum}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 				{ID: 1, Name: "Latch", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
-				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Default: spec.NumberDefault(0)},
+				{ID: 2, Name: "Speed", Type: spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThreeLevelAutoEnum}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Default: spec.NumberDefault(0)},
 			},
 			Decode: decodeMoveToRequest,
 		},
@@ -644,7 +673,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ClosureErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClosureErrorEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 10[all]", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}},
+				{ID: 0, Name: "ErrorState", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ClosureErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defClosureErrorEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 10[all]", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}},
 			},
 			Decode: decodeOperationalErrorEvent,
 		},
@@ -675,4 +704,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ClosureControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

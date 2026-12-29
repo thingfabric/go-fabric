@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -107,6 +109,9 @@ type EvseHost interface {
 
 // EvseConfig carries the construction parameters.
 type EvseConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features evse.Feature
 	// The optional attributes (EnergyEvseCluster.cpp:406-433,
 	// OptionalAttributes) and the optional StartDiagnostics command.
@@ -132,6 +137,9 @@ type evseSession struct {
 
 // EvseServer implements [contract.ClusterServer] for EnergyEvse.
 type EvseServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	// nodeTime is the node's Matter time the server's epoch-s times
 	// are read from (mattertime.go).
@@ -204,6 +212,9 @@ var (
 // Disabled, NoError, MinimumChargeCurrent 6000 mA, RandomizationDelayWindow
 // 600 s, every other number 0 and every nullable null.
 func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.EvseConfig"); err != nil {
+		return nil, err
+	}
 	opts := specserver.Selection{Features: uint32(cfg.Features)}
 	if cfg.UserMaximumChargeCurrent {
 		opts.Attributes = append(opts.Attributes, evse.AttrUserMaximumChargeCurrent)
@@ -220,7 +231,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 	if cfg.StartDiagnostics {
 		opts.Commands = append(opts.Commands, evse.CmdStartDiagnostics)
 	}
-	s := &EvseServer{host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
+	s := &EvseServer{profile: cfg.Version, host: cfg.Host, clock: clock.Or(cfg.Clock), nominalVoltage: evseDefaultMainsVoltage}
 	s.now = s.clock.Now
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		evse.CmdDisable:           s.disable,
@@ -231,7 +242,7 @@ func NewEnergyEvse(cfg EvseConfig) (*EvseServer, error) {
 		evse.CmdGetTargets:        s.getTargets,
 		evse.CmdClearTargets:      s.clearTargets,
 	}
-	srv, err := specserver.New(evse.Definition, opts, specserver.Config{Handlers: handlers, Sink: s})
+	srv, err := specserver.New(evse.Definition(cfg.Version), opts, specserver.Config{Handlers: handlers, Sink: s})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
@@ -778,7 +789,7 @@ func (s *EvseServer) SetFault(ctx context.Context, fault evse.FaultStateEnum) er
 	if s.FaultState() == fault {
 		return demFailure("FaultState is already %d", fault)
 	}
-	if !slices.ContainsFunc(evse.FaultStateEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(fault) }) {
+	if !slices.ContainsFunc(evse.FaultStateEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(fault) }) {
 		return demConstraint("FaultState %d", fault)
 	}
 	s.emitFaultLocked(ctx, fault)

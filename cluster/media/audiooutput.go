@@ -9,6 +9,8 @@ import (
 	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func outputValues(st outputdef.State) map[datatype.AttributeID]any {
@@ -21,6 +23,9 @@ func outputValues(st outputdef.State) map[datatype.AttributeID]any {
 // OutputsConfig carries the construction parameters of an AudioOutput
 // server.
 type OutputsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port outputdef.Outputs
 	// Features is the FeatureMap (NU).
@@ -37,6 +42,9 @@ type OutputsServer struct {
 
 // NewOutputs builds an AudioOutput server over cfg.Port.
 func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.OutputsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: AudioOutput", ErrNilPort)
 	}
@@ -48,7 +56,7 @@ func NewOutputs(cfg OutputsConfig) (*OutputsServer, error) {
 	if canRename {
 		handleState(h, &s.stateful, outputdef.CmdRenameOutput, statusOnly(renamer.RenameOutput))
 	}
-	srv, err := newServer(outputdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := newServer(outputdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: AudioOutput: %w", err)

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -31,6 +32,7 @@ func TestParityMatterJS_ApplianceServers(t *testing.T) {
 		for _, more := range [][]datatype.CommandID{nil, {mwo.CmdAddMoreTime}} {
 			for _, wr := range []*uint16{nil, &rating} {
 				srv, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
+					Version:  versiontest.Profile(),
 					Features: f, Oven: &oven{}, Commands: more, WattRating: wr,
 					MaxCookTime: 3600, PowerSetting: 100, MinPower: 10, MaxPower: 100, PowerStep: 10,
 					SupportedWatts: []uint16{600, 800}, SelectedWattIndex: 1,
@@ -38,24 +40,25 @@ func TestParityMatterJS_ApplianceServers(t *testing.T) {
 				if err != nil {
 					t.Fatalf("0x%X: %v", f, err)
 				}
-				spectest.CheckServer(t, srv, mwo.Definition, uint32(f))
+				spectest.CheckServer(t, srv, mwo.Definition(versiontest.Profile()), uint32(f))
 			}
 		}
 	}
 	for _, f := range []lwc.Feature{lwc.FeatureSpin, lwc.FeatureRinse, lwc.FeatureSpin | lwc.FeatureRinse} {
 		srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+			Version:  versiontest.Profile(),
 			Features: f, SpinSpeeds: []string{"Off", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 		})
 		if err != nil {
 			t.Fatalf("0x%X: %v", f, err)
 		}
-		spectest.CheckServer(t, srv, lwc.Definition, uint32(f))
+		spectest.CheckServer(t, srv, lwc.Definition(versiontest.Profile()), uint32(f))
 	}
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelNormal}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelNormal}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, dryer, ldc.Definition, 0)
+	spectest.CheckServer(t, dryer, ldc.Definition(versiontest.Profile()), 0)
 }
 
 // TestParityMatterJS_ApplianceSnapshot pins the snapshot facts the servers
@@ -111,7 +114,7 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 		t.Error("chip's kDefaultCookTimeSec is 30")
 	}
 	// The snapshot's CookTime field default agrees with chip's.
-	for _, f := range mwo.Definition.Command(mwo.CmdSetCookingParameters, spec.Request).Fields {
+	for _, f := range mwo.Definition(versiontest.Profile()).Command(mwo.CmdSetCookingParameters, spec.Request).Fields {
 		if f.Name == "CookTime" && f.Default != spec.NumberDefault(appliance.DefaultCookTime) {
 			t.Errorf("CookTime default %v", f.Default)
 		}

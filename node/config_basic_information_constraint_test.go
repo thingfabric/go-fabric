@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -30,7 +31,7 @@ func TestValidateRefusesBasicInformationBeyondItsConstraint(t *testing.T) {
 		uint32(basicdef.AttrHardwareVersionString): func(b *node.BasicInformation, v string) { b.HardwareVersionString = v },
 		uint32(basicdef.AttrSoftwareVersionString): func(b *node.BasicInformation, v string) { b.SoftwareVersionString = v },
 	} {
-		a := basicdef.Definition.Attribute(datatype.AttributeID(attr))
+		a := basicdef.Definition(versiontest.Profile()).Attribute(datatype.AttributeID(attr))
 		limit := maxLength(t, a)
 		t.Run(a.Name, func(t *testing.T) {
 			t.Parallel()

@@ -32,7 +32,7 @@ var typeElectricalUtilityMeter = Type{
 		{
 			ID: 0x0B06, Name: "MeterIdentification", Conformance: "M",
 			Mandatory:  true,
-			Definition: meteridentificationdef.Definition,
+			Definition: meteridentificationdef.Definition(matter16),
 		},
 	},
 }

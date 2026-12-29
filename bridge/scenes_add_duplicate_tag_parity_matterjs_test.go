@@ -9,11 +9,13 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -92,7 +94,7 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := im.ConcreteCommandPath{Endpoint: 1, Cluster: scenesdef.ClusterID, Command: scenesdef.CmdAddScene}
-	fields, err := commandFieldsReader(path, dec, el)
+	fields, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(path, dec, el)
 	if err != nil {
 		t.Fatalf("AddScene with a value tag sent twice: %v, want it decoded", err)
 	}
@@ -106,7 +108,8 @@ func TestParityMatterJS_AddSceneDuplicateValueTag(t *testing.T) {
 
 	onoff := &sceneableOnOff{}
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
-		State:       mustNew(mattercore.NewScenesState(mattercore.ScenesStateConfig{})),
+		Version:     versiontest.Profile(),
+		State:       mustNew(mattercore.NewScenesState(mattercore.ScenesStateConfig{Version: versiontest.Profile()})),
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{onoff} },
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
 	})

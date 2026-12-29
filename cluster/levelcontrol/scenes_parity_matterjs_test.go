@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -148,7 +149,7 @@ func TestHandOffCommandsInvalidateTheScene(t *testing.T) {
 		t.Errorf("MoveToLevel with ExecuteIfOff over a NativeSource invalidated the scene %d times, want 1", n)
 	}
 
-	host := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: newDevice(100, false), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
+	host := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: newDevice(100, false), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting}))
 	host.SetScenes(port)
 	if err := invoke(t, host, lvldef.CmdStop, lvldef.StopRequest{}); err != nil {
 		t.Fatal(err)

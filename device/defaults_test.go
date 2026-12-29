@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
 	"thingfabric.dev/go-fabric/cluster/appliance"
@@ -110,7 +111,7 @@ func TestSelfHeldDefaults(t *testing.T) {
 			if reflect.TypeOf(srv) != reflect.TypeOf(tc.want) {
 				t.Fatalf("mounts %T, want the self-held %T", srv, tc.want)
 			}
-			def := spec.Lookup(tc.cluster)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(tc.cluster)
 			if req, listed := d.Type().Server(tc.cluster); listed {
 				def = req.Definition
 			}

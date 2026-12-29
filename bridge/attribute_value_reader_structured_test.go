@@ -16,8 +16,10 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -87,7 +89,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
 
-	av, err := attributeValueReader(path, el, dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
@@ -99,7 +101,7 @@ func TestAttributeValueReader_GroupKeyMap_DecodesAndClusterAccepts(t *testing.T)
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	g, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: fakeGroupStore{}})
+	g, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fakeGroupStore{}})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -141,7 +143,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 	dec := tlv.NewDecoder(raw)
 	el := advanceToContent(t, dec)
 
-	av, err := attributeValueReader(path, el, dec)
+	av, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if err != nil {
 		t.Fatalf("attributeValueReader: %v", err)
 	}
@@ -153,7 +155,7 @@ func TestAttributeValueReader_Extension_DecodesAndClusterAccepts(t *testing.T) {
 		t.Fatalf("decoded entry mismatch: %+v", list)
 	}
 
-	a, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: fakeACLStore{}})
+	a, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: fakeACLStore{}})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}

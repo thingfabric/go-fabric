@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/filter"
 	hepa "thingfabric.dev/go-fabric/cluster/spec/hepafiltermonitoring"
@@ -27,6 +28,7 @@ import (
 
 func conditionConfig(condition uint8) filter.Config {
 	return filter.Config{
+		Version:              versiontest.Profile(),
 		Features:             hepa.FeatureCondition,
 		DegradationDirection: hepa.DegradationDirectionDown,
 		Initial:              filter.State{Condition: condition, ChangeIndication: hepa.ChangeIndicationOk},

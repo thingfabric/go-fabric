@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package groupcast
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0065
 	Name                         = "Groupcast"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -77,12 +77,16 @@ const (
 	GroupcastTestingEnableSenderTesting   GroupcastTestingEnum = 2 // SD
 )
 
-// GroupcastTestingEnumDef describes GroupcastTestingEnum.
-var GroupcastTestingEnumDef = &spec.Enum{Name: "GroupcastTestingEnum", Bits: 8, Values: []spec.EnumValue{
+var defGroupcastTestingEnum = &spec.Enum{Name: "GroupcastTestingEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "DisableTesting", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "EnableListenerTesting", Conformance: schema.Conformance{Text: "LN", Op: schema.ConfName, Name: "LN"}},
 	{Value: 2, Name: "EnableSenderTesting", Conformance: schema.Conformance{Text: "SD", Op: schema.ConfName, Name: "SD"}},
 }}
+
+// GroupcastTestingEnumDef describes GroupcastTestingEnum in the Matter version of p.
+func GroupcastTestingEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defGroupcastTestingEnum)
+}
 
 // GroupcastTestResultEnum is the GroupcastTestResultEnum enum8.
 type GroupcastTestResultEnum uint8
@@ -97,8 +101,7 @@ const (
 	GroupcastTestResultSendFailure    GroupcastTestResultEnum = 5 // M
 )
 
-// GroupcastTestResultEnumDef describes GroupcastTestResultEnum.
-var GroupcastTestResultEnumDef = &spec.Enum{Name: "GroupcastTestResultEnum", Bits: 8, Values: []spec.EnumValue{
+var defGroupcastTestResultEnum = &spec.Enum{Name: "GroupcastTestResultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "GeneralError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "MessageReplay", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -106,6 +109,11 @@ var GroupcastTestResultEnumDef = &spec.Enum{Name: "GroupcastTestResultEnum", Bit
 	{Value: 4, Name: "NoAvailableKey", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "SendFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// GroupcastTestResultEnumDef describes GroupcastTestResultEnum in the Matter version of p.
+func GroupcastTestResultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defGroupcastTestResultEnum)
+}
 
 // MembershipStruct is the MembershipStruct struct.
 type MembershipStruct struct {
@@ -170,15 +178,19 @@ func (v MembershipStruct) Clone() MembershipStruct {
 	return c
 }
 
-// MembershipStructDef describes MembershipStruct.
-var MembershipStructDef = &spec.Struct{Name: "MembershipStruct", Fields: []spec.Field{
+var defMembershipStruct = &spec.Struct{Name: "MembershipStruct", Fields: []spec.Field{
 	{ID: 0, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "LN", Op: schema.ConfName, Name: "LN"}, Constraint: spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}}},
 	{ID: 2, Name: "KeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}, FabricSensitive: true},
 	{ID: 3, Name: "HasAuxiliaryAcl", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "LN", Op: schema.ConfName, Name: "LN"}},
-	{ID: 4, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: MulticastAddrPolicyEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+	{ID: 4, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMulticastAddrPolicyEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// MembershipStructDef describes MembershipStruct in the Matter version of p.
+func MembershipStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMembershipStruct)
+}
 
 // MulticastAddrPolicyEnum is the MulticastAddrPolicyEnum enum8.
 type MulticastAddrPolicyEnum uint8
@@ -189,11 +201,15 @@ const (
 	MulticastAddrPolicyPerGroup MulticastAddrPolicyEnum = 1 // PGA
 )
 
-// MulticastAddrPolicyEnumDef describes MulticastAddrPolicyEnum.
-var MulticastAddrPolicyEnumDef = &spec.Enum{Name: "MulticastAddrPolicyEnum", Bits: 8, Values: []spec.EnumValue{
+var defMulticastAddrPolicyEnum = &spec.Enum{Name: "MulticastAddrPolicyEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "IanaAddr", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "PerGroup", Conformance: schema.Conformance{Text: "PGA", Op: schema.ConfName, Name: "PGA"}},
 }}
+
+// MulticastAddrPolicyEnumDef describes MulticastAddrPolicyEnum in the Matter version of p.
+func MulticastAddrPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMulticastAddrPolicyEnum)
+}
 
 // JoinGroupRequest is the JoinGroup command payload.
 type JoinGroupRequest struct {
@@ -650,9 +666,8 @@ func decodeAttrMembership(n spec.Node) (any, error) {
 	return spec.List[MembershipStruct](v), err
 }
 
-// Definition is the Groupcast cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "LN", Title: "Listener", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "SD", Title: "Sender", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -661,7 +676,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMembership, Name: "Membership",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MembershipStruct", Kind: spec.KindStruct, Struct: MembershipStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MembershipStruct", Kind: spec.KindStruct, Struct: defMembershipStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -711,7 +726,7 @@ var Definition = &spec.Cluster{
 				{ID: 3, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 				{ID: 4, Name: "UseAuxiliaryAcl", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "[LN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LN"}}}},
 				{ID: 5, Name: "ReplaceEndpoints", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "[LN]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LN"}}}},
-				{ID: 6, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: MulticastAddrPolicyEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 6, Name: "McastAddrPolicy", Type: spec.Type{Name: "MulticastAddrPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMulticastAddrPolicyEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeJoinGroupRequest,
 		},
@@ -765,7 +780,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TestOperation", Type: spec.Type{Name: "GroupcastTestingEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupcastTestingEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "TestOperation", Type: spec.Type{Name: "GroupcastTestingEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGroupcastTestingEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "DurationSeconds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "10 to 1200", Min: &spec.Bound{Int: 10}, Max: &spec.Bound{Int: 1200}}, Default: spec.NumberDefault(60)},
 			},
 			Decode: decodeGroupcastTestingRequest,
@@ -784,7 +799,7 @@ var Definition = &spec.Cluster{
 				{ID: 4, Name: "ClusterId", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, FabricSensitive: true},
 				{ID: 5, Name: "ElementId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, FabricSensitive: true},
 				{ID: 6, Name: "AccessAllowed", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, FabricSensitive: true},
-				{ID: 7, Name: "GroupcastTestResult", Type: spec.Type{Name: "GroupcastTestResultEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupcastTestResultEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+				{ID: 7, Name: "GroupcastTestResult", Type: spec.Type{Name: "GroupcastTestResultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGroupcastTestResultEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeGroupcastTestingEvent,
@@ -792,4 +807,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Groupcast cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

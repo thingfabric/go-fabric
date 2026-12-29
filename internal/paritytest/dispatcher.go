@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -84,6 +85,9 @@ type Dispatcher struct{ DispatcherCapabilities }
 func (Dispatcher) Read(context.Context, contract.Subject, im.ConcreteAttributePath) []im.ReadResult {
 	return nil
 }
+
+// Version is [versiontest.Profile].
+func (Dispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 // Write writes nothing.
 func (Dispatcher) Write(context.Context, contract.Subject, im.ConcreteAttributePath, im.AttributeValue) []im.WriteResult {

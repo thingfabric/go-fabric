@@ -39,7 +39,7 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 			if withPart {
 				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 4, Part: true, HasParentEndpointID: true, ParentEndpointID: 3})
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var got []uint16

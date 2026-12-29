@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -61,7 +62,7 @@ func TestAccessControlFabricDropReportsWhatShrank(t *testing.T) {
 	setup := func(t *testing.T) (*AccessControl, *dropACLStore, *heardAttrs) {
 		t.Helper()
 		st := &dropACLStore{acl: map[uint8][]store.ACLEntry{1: {dropAdmin(1)}, 2: {dropAdmin(2)}}, fabrics: []datatype.FabricIndex{1, 2}}
-		a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
+		a, err := NewAccessControl(context.Background(), AccessControlConfig{Version: versiontest.Profile(), Store: st})
 		if err != nil {
 			t.Fatal(err)
 		}

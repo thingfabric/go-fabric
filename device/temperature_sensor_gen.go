@@ -33,19 +33,19 @@ var typeTemperatureSensor = Type{
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
 			},
-			Definition: thermostatuserinterfaceconfigurationdef.Definition,
+			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
 		},
 	},
 }

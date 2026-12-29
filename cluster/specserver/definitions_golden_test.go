@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	_ "thingfabric.dev/go-fabric/controller/client" // links every generated definition
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -59,7 +60,7 @@ func definitions(t *testing.T) []*spec.Cluster {
 	t.Helper()
 	var out []*spec.Cluster
 	for _, id := range slices.Sorted(maps.Keys(maps.Collect(schema.Clusters()))) {
-		if def := spec.Lookup(id); def != nil {
+		if def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id); def != nil {
 			out = append(out, def)
 		}
 	}

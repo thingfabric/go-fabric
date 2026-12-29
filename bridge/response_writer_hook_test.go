@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -116,7 +117,7 @@ func dropFirstMandatory(resp *spec.Command) im.CommandFieldsWriter {
 func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 	t.Parallel()
 	for _, c := range handResponses {
-		def := spec.Lookup(c.cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(c.cluster)
 		req := def.CommandByName(c.request)
 		if req == nil || req.Direction != spec.Request {
 			t.Fatalf("%s has no request %s", def.Name, c.request)
@@ -140,8 +141,8 @@ func TestHandWrittenResponseIsJudgedAsTheBridgeWritesIt(t *testing.T) {
 				t.Fatalf("synthesised request: %v", err)
 			}
 			invoke := func(write im.CommandFieldsWriter, set bool) contract.Status {
-				d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Endpoints: []*endpoint.Endpoint{
-					{ID: 0}, {ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{answering{uint32(c.cluster), c.resp}}}},
+				d := endpoint.NewTopologyDispatcher(&endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{
+					{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{answering{uint32(c.cluster), c.resp}}}},
 				}})
 				if set {
 					d.SetResponseWriter(write)

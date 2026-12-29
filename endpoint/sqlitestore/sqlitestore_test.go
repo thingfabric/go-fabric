@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	_ "modernc.org/sqlite"
 
@@ -184,7 +185,7 @@ func (l lamp) MatterClusterServers() []contract.ClusterServer {
 
 func lampSource(t *testing.T) lamp {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 	if err != nil {
 		t.Fatalf("onoff.New: %v", err)
 	}

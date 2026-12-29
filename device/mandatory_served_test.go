@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -38,7 +39,7 @@ func unserved(t *testing.T) []string {
 			continue // a type whose default selection the host must make
 		}
 		for _, srv := range d.Servers() {
-			def := spec.Lookup(srv.MatterDescribe().ID)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)
 			for _, a := range srv.MatterDescribe().Attributes {
 				if _, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a); ok {
 					continue

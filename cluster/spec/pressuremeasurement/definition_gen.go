@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package pressuremeasurement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0403
 	Name                         = "PressureMeasurement"
-	Revision  uint16             = 5
 )
 
 // Attribute ids.
@@ -53,9 +53,8 @@ func (f Feature) FeatureMask() uint32 { return uint32(f) }
 // FeatureCluster implements spec.FeatureBit: the PressureMeasurement cluster.
 func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }
 
-// Definition is the PressureMeasurement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 5,
 	Features: []spec.Feature{
 		{Name: "EXT", Title: "Extended", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
@@ -137,4 +136,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the PressureMeasurement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
@@ -66,8 +67,8 @@ func TestChipAirQualityAttributesAndFeatureMap(t *testing.T) {
 		if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(f) {
 			t.Errorf("FeatureMap %v, want 0x%X", fm, uint32(f))
 		}
-		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != aqdef.Revision {
-			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Revision)
+		if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != aqdef.Definition(versiontest.Profile()).Revision {
+			t.Errorf("ClusterRevision %v, want %d", rev, aqdef.Definition(versiontest.Profile()).Revision)
 		}
 		if attrs := srv.MatterDescribe().Attributes; len(attrs) != 1 || attrs[0] != aqdef.AttrAirQuality {
 			t.Errorf("attributes %v", attrs)

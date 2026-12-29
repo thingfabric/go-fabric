@@ -66,6 +66,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 	r.b = b
 	r.sessions = operational.NewManager()
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: r.clk,
 	})
 	r.gc = gc

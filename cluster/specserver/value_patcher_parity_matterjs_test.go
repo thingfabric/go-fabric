@@ -29,6 +29,7 @@ import (
 	tstatdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -90,7 +91,7 @@ func patchWidget(t *testing.T, features uint32, w widget) widget {
 
 func patchPreset(t *testing.T, features tstatdef.Feature) tstatdef.PresetStruct {
 	t.Helper()
-	inst, err := specserver.NewElements(tstatdef.Definition, specserver.Selection{Features: uint32(tstatdef.FeaturePresets | features)})
+	inst, err := specserver.NewElements(tstatdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(tstatdef.FeaturePresets | features)})
 	if err != nil {
 		t.Fatal(err)
 	}

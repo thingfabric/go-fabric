@@ -11,17 +11,18 @@ import (
 	lwc "thingfabric.dev/go-fabric/cluster/spec/laundrywashercontrols"
 	mwo "thingfabric.dev/go-fabric/cluster/spec/microwaveovencontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestWrappersForwardTheLifecycle: the three servers start and close the
 // specserver.Server they wrap.
 func TestWrappersForwardTheLifecycle(t *testing.T) {
 	t.Parallel()
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
+	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Version: versiontest.Profile(), Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
 	if err != nil {
 		t.Fatal(err)
 	}

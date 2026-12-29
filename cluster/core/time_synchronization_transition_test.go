@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,7 +25,7 @@ import (
 func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	h := uint64(time.Hour / time.Microsecond)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDstOffset, tsdef.SetDstOffsetRequest{DstOffset: []tsdef.DSTOffsetStruct{{Offset: 3600, ValidUntil: spec.ValueOf(epochUs(tsNow) + h)}}}); err != nil {
 		t.Fatal(err)
@@ -72,7 +73,7 @@ func TestTimeSyncReadChangesNothingTheTimerSettles(t *testing.T) {
 func TestTimeSyncSetUTCTimeRearmsTheTransition(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone})
+	srv, rec, clk := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone})
 	h := uint64(time.Hour / time.Microsecond)
 	start := epochUs(tsNow)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600}, {Offset: 7200, ValidAt: start + 10*h}}}); err != nil {

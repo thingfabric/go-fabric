@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
 	"thingfabric.dev/go-fabric/cluster/spec/energyevsemode"
@@ -188,7 +189,7 @@ func rebuild(t *testing.T, name string, c *changer) *modebase.Server {
 	if !ok {
 		t.Fatalf("no fixture for %s", name)
 	}
-	srv, err := f.build(modebase.Config{Changer: c, SupportedModes: f.modes, CurrentMode: f.modes[0].Mode})
+	srv, err := f.build(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: f.modes, CurrentMode: f.modes[0].Mode})
 	if err != nil {
 		t.Fatal(err)
 	}

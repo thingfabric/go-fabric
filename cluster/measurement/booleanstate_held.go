@@ -12,11 +12,16 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/outbox"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // HeldBooleanStateConfig carries the construction parameters of a
 // [HeldBooleanState].
 type HeldBooleanStateConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap; ChangeEvent (CHGEVENT) emits StateChange.
 	Features bsdef.Feature
 	// Source, optional, is the reading StateValue follows: the host's
@@ -76,6 +81,9 @@ var (
 
 // NewHeldBooleanState builds the server, StateValue false.
 func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.HeldBooleanStateConfig"); err != nil {
+		return nil, err
+	}
 	h := &HeldBooleanState{}
 	sc := specserver.Config{AroundStore: h.aroundStore}
 	if cfg.Source != nil {
@@ -85,7 +93,7 @@ func NewHeldBooleanState(cfg HeldBooleanStateConfig) (*HeldBooleanState, error) 
 			_ = h.Set(ctx, bsdef.AttrStateValue, stateValueOf(ctx, cfg.Source))
 		}}
 	}
-	srv, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, sc)
+	srv, err := specserver.New(bsdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, sc)
 	if err != nil {
 		return nil, fmt.Errorf("measurement: BooleanState: %w", err)
 	}

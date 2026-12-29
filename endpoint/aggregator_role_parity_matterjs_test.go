@@ -23,7 +23,7 @@ func TestAggregatorRoleParity(t *testing.T) {
 	t.Run("a host endpoint numbered 1 keeps its own clusters", func(t *testing.T) {
 		t.Parallel()
 		device := &Endpoint{Version: versiontest.Profile(), ID: 1, DeviceType: 0x010A, Source: singleServerSource{srv: &globalAttrServer{id: 0x0006}}}
-		topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, device}}
+		topo := &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, device}}
 		if device.IsAggregator() || topo.Aggregator() != nil {
 			t.Fatal("endpoint 1 without the role was taken for the Aggregator")
 		}

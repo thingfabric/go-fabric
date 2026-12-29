@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/parity"
@@ -24,6 +26,9 @@ type fabricScopedRecorder struct {
 	version uint32
 	written []ConcreteAttributePath
 }
+
+// Version implements [im.Dispatcher].
+func (*fabricScopedRecorder) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *fabricScopedRecorder) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: d.missing}}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/im"
@@ -53,7 +54,7 @@ func TestSetpointRaiseLowerDeadbandRefusals(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			s := mustServer(NewThermostat(DefaultThermostatConfig()))
+			s := mustServer(NewThermostat(DefaultThermostatConfig(versiontest.Profile())))
 			c.spoil(s)
 			before := s.setpoints
 			_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tdef.CmdSetpointRaiseLower,

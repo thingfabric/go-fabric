@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
 
@@ -28,8 +29,9 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 	stored := []bindingdef.TargetStruct{{Node: new(datatype.NodeID(2)), FabricIndex: 1}, {Node: new(datatype.NodeID(3)), FabricIndex: 2}}
 	refused := errors.New("disk full")
 	if err := b.Persist(context.Background(), core.BindingConfig{
-		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return stored, nil },
-		Save: func(context.Context, []bindingdef.TargetStruct) error { return refused },
+		Version: versiontest.Profile(),
+		Load:    func(_ context.Context) ([]bindingdef.TargetStruct, error) { return stored, nil },
+		Save:    func(context.Context, []bindingdef.TargetStruct) error { return refused },
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -58,8 +60,9 @@ func TestBindingDropFabricReportsTheSaveError(t *testing.T) {
 func TestScenesDropFabricForgetsTheSceneInfo(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	state := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+	state := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 	srv, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       state,
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1, 2, 3}, nil },
 	})

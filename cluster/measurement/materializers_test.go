@@ -9,6 +9,7 @@ import (
 
 	aqdef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	co2def "thingfabric.dev/go-fabric/cluster/spec/carbondioxideconcentrationmeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
@@ -98,7 +99,7 @@ func TestFromMeasurementClassRunsAHostRegisteredKind(t *testing.T) {
 	}
 
 	src := struct{}{}
-	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{})
+	got := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{Version: versiontest.Current})
 	if len(got) != 1 || got[0] != want {
 		t.Fatalf("FromMeasurementClass(host class) = %v, want the registered kind's own server", got)
 	}
@@ -158,7 +159,7 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 // the ServerList keeps and the comment states.
 func TestAirQualityServersOrder(t *testing.T) {
 	t.Parallel()
-	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{})
+	srvs := measurement.FromMeasurementClass(contract.MeasurementCO2, fakeFloat{class: contract.MeasurementCO2, val: 400, obs: true}, contract.MeasurementContext{Version: versiontest.Current})
 	if len(srvs) != 2 || srvs[0].MatterDescribe().ID != aqdef.ClusterID || srvs[1].MatterDescribe().ID != co2def.ClusterID {
 		ids := make([]uint32, len(srvs))
 		for i, s := range srvs {

@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -173,12 +174,12 @@ func (p Policies) Digest() [32]byte {
 
 // chain is every policy, in the order they judge: the built-in reference
 // policy, the built-in level policy — built over the candidates, so it
-// judges each cluster's features as a set — one built-in profile policy
+// judges each cluster's features as a set, by the definitions of v, p's version — one built-in profile policy
 // per selected profile, sorted by name, then the custom ones.
-func (p Policies) chain(candidates []Element) []Policy {
+func (p Policies) chain(v *schema.VersionProfile, candidates []Element) []Policy {
 	profiles := p.selectedProfiles()
 	chain := make([]Policy, 0, 2+len(profiles)+len(p.Custom))
-	chain = append(chain, referencePolicy{enabled: p.Extensions}, newLevelPolicy(p.EffectiveLevel(), p.EffectiveLevel() == p.newestLevel(), candidates))
+	chain = append(chain, referencePolicy{enabled: p.Extensions}, newLevelPolicy(spec.DefinitionsOf(v), p.EffectiveLevel(), p.EffectiveLevel() == p.newestLevel(), candidates))
 	for _, q := range profiles {
 		chain = append(chain, profilePolicy{profile: q})
 	}
@@ -244,7 +245,11 @@ func Evaluate(candidates []Element, p Policies) (kept []Element, decisions []Dec
 	if err := p.Validate(); err != nil {
 		return nil, nil, err
 	}
-	chain := p.chain(candidates)
+	v, err := p.Version.Profile()
+	if err != nil {
+		return nil, nil, err
+	}
+	chain := p.chain(v, candidates)
 	for i, pol := range chain {
 		if pol == nil {
 			return nil, nil, fmt.Errorf("surface: policy %d of the chain is nil", i)

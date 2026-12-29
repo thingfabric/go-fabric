@@ -9,6 +9,8 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // noACLDispatcher serves everything and counts what it runs; it has no
@@ -17,6 +19,9 @@ type noACLDispatcher struct {
 	testCapabilities
 	reads, writes, invokes int
 }
+
+// Version implements [im.Dispatcher].
+func (*noACLDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *noACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.reads++
@@ -95,6 +100,9 @@ type noResponseDispatcher struct {
 	noACLDispatcher
 }
 
+// Version implements [im.Dispatcher].
+func (*noResponseDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (*noResponseDispatcher) Invoke(_ context.Context, subject contract.Subject, p ConcreteCommandPath, _ any) InvokeResult {
 	return InvokeResult{Path: p, Status: contract.StatusSuccess, Response: NoResponse{}}
 }
@@ -116,6 +124,9 @@ type wildcardNoResponseDispatcher struct {
 	testCapabilities
 	noACLDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (*wildcardNoResponseDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (*wildcardNoResponseDispatcher) InvokeAuthorized(_ context.Context, subject contract.Subject, p WildcardCommandPath, _ any, _ CommandAuthorizer) []InvokeResult {
 	a, b := p.At(0), p.At(1)

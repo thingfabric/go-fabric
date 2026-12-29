@@ -84,7 +84,7 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 		}
 	}
 	if !mounted && baseMandatesBinding(listedDeviceTypes(ep), ep.ClientClusters) {
-		out = append(out, ep.endpointState().bindingServer())
+		out = append(out, ep.endpointState().bindingServer(ep.Version))
 	}
 	// Every Binding server the endpoint serves — the stack's or one a
 	// device supplies — checks a request's write against the node's
@@ -103,11 +103,11 @@ func mountBinding(ep *Endpoint, inner []contract.ClusterServer) []contract.Clust
 // server, the one [mountBinding] mounts.
 //
 //nolint:contextcheck // assembly-time construction with the zero config: nothing is restored, no request is behind it
-func (s *endpointState) bindingServer() *mattercore.Binding {
+func (s *endpointState) bindingServer(version *schema.VersionProfile) *mattercore.Binding {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.binding == nil {
-		b, err := mattercore.NewBinding(mattercore.BindingConfig{})
+		b, err := mattercore.NewBinding(mattercore.BindingConfig{Version: version})
 		if err != nil {
 			panic("endpoint: " + err.Error()) // unreachable: the zero config is valid
 		}

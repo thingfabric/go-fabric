@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -470,7 +471,7 @@ func TestKindString(t *testing.T) {
 // sourcedBinding is NewBinding with every fabric as its source (a Binding
 // without one refuses every request write).
 func sourcedBinding() *mattercore.Binding {
-	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
+	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))
 	b.SetFabricSource(endpointtest.EveryFabric)
 	return b
 }

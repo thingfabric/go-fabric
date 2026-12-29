@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -66,7 +67,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 	}
 	t.Run("host report", func(t *testing.T) {
 		t.Parallel()
-		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
+		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()}))
 		onceListener(o, occdef.AttrOccupancy, func() {
 			_ = o.SetAttributes(context.Background(), specbase.Values{occdef.AttrOccupancy: occdef.OccupancyBitmap(0)})
 		})
@@ -87,7 +88,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 	t.Run("hold timer", func(t *testing.T) {
 		t.Parallel()
 		clk := newFake()
-		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Clock: clk}))
+		o, em := newOcc(t, cfg(sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: clk}))
 		setOccupied(t, o, true)
 		setOccupied(t, o, false) // arms the 5-s hold timer
 		onceListener(o, occdef.AttrOccupancy, func() {
@@ -104,7 +105,7 @@ func TestOccupancyListenerSetsTheServerAgain(t *testing.T) {
 	})
 	t.Run("controller HoldTime write", func(t *testing.T) {
 		t.Parallel()
-		o, _ := newOcc(t, cfg(sensing.OccupancyConfig{Clock: newFake()}))
+		o, _ := newOcc(t, cfg(sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()}))
 		onceListener(o, occdef.AttrHoldTime, func() {
 			_ = o.SetAttributes(context.Background(), specbase.Values{occdef.AttrHoldTime: uint16(8)})
 		})

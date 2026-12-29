@@ -32,12 +32,12 @@ var typeLightSensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0400, Name: "IlluminanceMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: illuminancemeasurementdef.Definition,
+			Definition: illuminancemeasurementdef.Definition(matter16),
 		},
 	},
 }

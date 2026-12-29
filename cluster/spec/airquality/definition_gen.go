@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package airquality
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x005B
 	Name                         = "AirQuality"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -62,8 +62,7 @@ const (
 	AirQualityExtremelyPoor AirQualityEnum = 6 // XPOOR
 )
 
-// AirQualityEnumDef describes AirQualityEnum.
-var AirQualityEnumDef = &spec.Enum{Name: "AirQualityEnum", Bits: 8, Values: []spec.EnumValue{
+var defAirQualityEnum = &spec.Enum{Name: "AirQualityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Good", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Fair", Conformance: schema.Conformance{Text: "FAIR", Op: schema.ConfName, Name: "FAIR"}},
@@ -73,9 +72,11 @@ var AirQualityEnumDef = &spec.Enum{Name: "AirQualityEnum", Bits: 8, Values: []sp
 	{Value: 6, Name: "ExtremelyPoor", Conformance: schema.Conformance{Text: "XPOOR", Op: schema.ConfName, Name: "XPOOR"}},
 }}
 
-// Definition is the AirQuality cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// AirQualityEnumDef describes AirQualityEnum in the Matter version of p.
+func AirQualityEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defAirQualityEnum) }
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "FAIR", Title: "Fair", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "MOD", Title: "Moderate", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -85,7 +86,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAirQuality, Name: "AirQuality",
-			Type:        spec.Type{Name: "AirQualityEnum", Kind: spec.KindEnum, Bits: 8, Enum: AirQualityEnumDef},
+			Type:        spec.Type{Name: "AirQualityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAirQualityEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -93,4 +94,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the AirQuality cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

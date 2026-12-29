@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -27,7 +28,7 @@ import (
 
 func newGKM(t *testing.T) *core.GroupKeyManagement {
 	t.Helper()
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -56,7 +57,7 @@ func TestGKM_ClusterRevision(t *testing.T) {
 
 func TestGKM_NewGroupKeyManagement_NilStore(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: nil})
+	_, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: nil})
 	if err == nil {
 		t.Fatal("expected error for nil store, got nil")
 	}
@@ -66,7 +67,7 @@ func TestGKM_MaxGroupsPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 22
 	// (GroupKeyManagementServer.ts:789 at 2fc8945be, override maxGroupsPerFabric = 22).
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 0})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupsPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -83,7 +84,7 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 	t.Parallel()
 	// cfg value 0 → matter.js default 20
 	// (GroupKeyManagementServer.ts:788 at 2fc8945be, override maxGroupKeysPerFabric = 20).
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: 0})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -98,7 +99,7 @@ func TestGKM_MaxGroupKeysPerFabric_Default(t *testing.T) {
 
 func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 	t.Parallel()
-	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupsPerFabric: 32})
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupsPerFabric: 32})
 	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0002)
 	if !ok {
 		t.Fatal("MaxGroupsPerFabric: ok=false")
@@ -110,7 +111,7 @@ func TestGKM_ReadMaxGroupsPerFabric(t *testing.T) {
 
 func TestGKM_ReadMaxGroupKeysPerFabric(t *testing.T) {
 	t.Parallel()
-	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 8})
+	gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: 8})
 	v, ok := gkm.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0003)
 	if !ok {
 		t.Fatal("MaxGroupKeysPerFabric: ok=false")
@@ -657,7 +658,7 @@ func mustBeResourceExhausted(t *testing.T, err error) {
 func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -687,7 +688,7 @@ func TestGKM_KeySetWriteBudget_CapReached(t *testing.T) {
 func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -719,7 +720,7 @@ func TestGKM_KeySetWriteBudget_UpdateAtCapSucceeds(t *testing.T) {
 func TestGKM_KeySetWriteBudget_CrossFabricIsolation(t *testing.T) {
 	t.Parallel()
 	const budgetCap = 3
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: budgetCap})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -771,7 +772,7 @@ func TestGKM_MatterReadFiltered_GroupKeyMap_FabricScoped(t *testing.T) {
 	t.Parallel()
 
 	fs := newFakeStore()
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs})
 	if err != nil {
 		t.Fatalf("NewGroupKeyManagement: %v", err)
 	}
@@ -977,7 +978,7 @@ func TestGKM_StoredMappingToKeySet0_DroppedAtConstruction(t *testing.T) {
 		}
 	}
 	var logs bytes.Buffer
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, Logger: slog.New(slog.NewTextHandler(&logs, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

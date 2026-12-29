@@ -11,6 +11,7 @@ import (
 
 	tlscertificatemanagement "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
 	tlsclientmanagement "thingfabric.dev/go-fabric/cluster/spec/tlsclientmanagement"
+	"thingfabric.dev/go-fabric/schema"
 
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/cluster/tls"
@@ -88,7 +89,7 @@ func orFive(v uint8) uint8 {
 }
 
 // buildTLS builds the root's two TLS servers of cfg.TLS.
-func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
+func buildTLS(ctx context.Context, version *schema.VersionProfile, cfg *TLSConfig, st StorePort) (cm *TLSCertificateManagementServer, cl *TLSClientManagementServer, err error) {
 	if cfg.CertificatePort == nil {
 		return nil, nil, errNoCertificatePort
 	}
@@ -100,6 +101,7 @@ func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertifi
 		epStore = st
 	}
 	certs, err := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{
+		Version:             version,
 		MaxRootCertificates: orFive(cfg.MaxRootCertificates), MaxClientCertificates: orFive(cfg.MaxClientCertificates),
 		Port: cfg.CertificatePort, Store: certStore, Key: tlsKey,
 	})
@@ -107,6 +109,7 @@ func buildTLS(ctx context.Context, cfg *TLSConfig, st StorePort) (cm *TLSCertifi
 		return nil, nil, fmt.Errorf("tls certificate management: %w", err)
 	}
 	client, err := tls.NewClientManagement(ctx, tls.ClientManagementConfig{
+		Version:        version,
 		MaxProvisioned: orFive(cfg.MaxProvisioned), Certificates: certs, Store: epStore, Key: tlsKey,
 	})
 	if err != nil {

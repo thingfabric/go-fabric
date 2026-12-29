@@ -42,7 +42,7 @@ func TestReassembleRemovingAnEndpointEndsNoSubscription(t *testing.T) {
 			if withFive {
 				eps = append(eps, &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5, HasParentEndpointID: true, ParentEndpointID: 2})
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath

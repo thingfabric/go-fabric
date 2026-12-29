@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file have the behaviour of connectedhomeip:
@@ -107,17 +109,14 @@ var (
 
 // ecoInst is the definition bound: no features, both attributes
 // mandatory, no commands or events.
-var ecoInst = func() *specserver.Elements {
-	inst, err := specserver.NewElements(ecodef.Definition, specserver.Selection{})
-	if err != nil {
-		panic("core: EcosystemInformation: " + err.Error())
-	}
-	return inst
-}()
+var ecoInst = derived(ecodef.Definition, specserver.Selection{})
 
 // EcosystemInformationConfig is an EcosystemInformation server's
 // configuration.
 type EcosystemInformationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Directory is the host's directory of devices and locations the
 	// server serves; required.
 	Directory EcosystemDirectory
@@ -125,10 +124,17 @@ type EcosystemInformationConfig struct {
 
 // NewEcosystemInformation builds the server over cfg.Directory.
 func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformation, error) {
+	if err := versiondef.Check(cfg.Version, "core.EcosystemInformationConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Directory == nil {
 		return nil, errors.New("core: EcosystemInformation: a directory is required")
 	}
-	return &EcosystemInformation{Elements: ecoInst, dir: cfg.Directory}, nil
+	inst, err := ecoInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
+	return &EcosystemInformation{Elements: inst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both

@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package meteridentification
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0B06
 	Name                         = "MeterIdentification"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -60,12 +60,14 @@ const (
 	MeterTypeGeneric MeterTypeEnum = 2 // M
 )
 
-// MeterTypeEnumDef describes MeterTypeEnum.
-var MeterTypeEnumDef = &spec.Enum{Name: "MeterTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defMeterTypeEnum = &spec.Enum{Name: "MeterTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Utility", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Private", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Generic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MeterTypeEnumDef describes MeterTypeEnum in the Matter version of p.
+func MeterTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMeterTypeEnum) }
 
 // PowerThresholdStruct is the PowerThresholdStruct struct.
 type PowerThresholdStruct struct {
@@ -114,12 +116,16 @@ func (v PowerThresholdStruct) Clone() PowerThresholdStruct {
 	return c
 }
 
-// PowerThresholdStructDef describes PowerThresholdStruct.
-var PowerThresholdStructDef = &spec.Struct{Name: "PowerThresholdStruct", Fields: []spec.Field{
+var defPowerThresholdStruct = &spec.Struct{Name: "PowerThresholdStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PowerThreshold", Type: spec.Type{Name: "power-mW", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{ID: 1, Name: "ApparentPowerThreshold", Type: spec.Type{Name: "power-mVA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "O.b", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
-	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerThresholdSourceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 2, Name: "PowerThresholdSource", Type: spec.Type{Name: "PowerThresholdSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPowerThresholdSourceEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// PowerThresholdStructDef describes PowerThresholdStruct in the Matter version of p.
+func PowerThresholdStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defPowerThresholdStruct)
+}
 
 // PowerThresholdSourceEnum is the PowerThresholdSourceEnum enum8.
 type PowerThresholdSourceEnum uint8
@@ -131,12 +137,16 @@ const (
 	PowerThresholdSourceEquipment PowerThresholdSourceEnum = 2 // M
 )
 
-// PowerThresholdSourceEnumDef describes PowerThresholdSourceEnum.
-var PowerThresholdSourceEnumDef = &spec.Enum{Name: "PowerThresholdSourceEnum", Bits: 8, Values: []spec.EnumValue{
+var defPowerThresholdSourceEnum = &spec.Enum{Name: "PowerThresholdSourceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Contract", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Regulator", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Equipment", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PowerThresholdSourceEnumDef describes PowerThresholdSourceEnum in the Matter version of p.
+func PowerThresholdSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defPowerThresholdSourceEnum)
+}
 
 func decodeAttrPowerThreshold(n spec.Node) (any, error) {
 	if n.El.Type == tlv.TypeNull {
@@ -145,16 +155,15 @@ func decodeAttrPowerThreshold(n spec.Node) (any, error) {
 	return spec.DecodeStruct[PowerThresholdStruct](n)
 }
 
-// Definition is the MeterIdentification cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "PWRTHLD", Title: "PowerThreshold", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMeterType, Name: "MeterType",
-			Type:        spec.Type{Name: "MeterTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeterTypeEnumDef},
+			Type:        spec.Type{Name: "MeterTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMeterTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -185,7 +194,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPowerThreshold, Name: "PowerThreshold",
-			Type:        spec.Type{Name: "PowerThresholdStruct", Kind: spec.KindStruct, Struct: PowerThresholdStructDef},
+			Type:        spec.Type{Name: "PowerThresholdStruct", Kind: spec.KindStruct, Struct: defPowerThresholdStruct},
 			Conformance: schema.Conformance{Text: "PWRTHLD", Op: schema.ConfName, Name: "PWRTHLD"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -194,4 +203,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the MeterIdentification cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

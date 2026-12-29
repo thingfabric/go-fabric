@@ -11,6 +11,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/schema"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -90,7 +91,7 @@ func (s labelSource) MatterClusterServers() []contract.ClusterServer {
 func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		labels, err := core.NewUserLabel(core.UserLabelConfig{})
+		labels, err := core.NewUserLabel(core.UserLabelConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -149,7 +150,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 func TestUnchangedWriteOverTheWireIsNotReported(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -176,6 +177,9 @@ type invokeChangeDispatcher struct {
 
 	breadcrumb uint64
 }
+
+// Version implements [im.Dispatcher].
+func (*invokeChangeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *invokeChangeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	mk := func(attr datatype.AttributeID, v any) im.ReadResult {
@@ -347,7 +351,7 @@ func TestHostChangeInsideAWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -483,7 +487,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		sink := &conditionSink{}
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Sink: sink, Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -556,7 +560,7 @@ func TestHostChangeInsideARootWriteAdvancesOnce(t *testing.T) {
 func TestWrittenAttributeIsNotReportedBeforeTheWriteAdvances(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := specserver.New(hepadef.Definition, specserver.Selection{
+		srv, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})
@@ -612,7 +616,7 @@ func (noReportViewServer) OnAttributeReport() {}
 func TestWrittenAttributeOfAServerWithoutReportViewWaitsForTheAdvance(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		inner, err := specserver.New(hepadef.Definition, specserver.Selection{
+		inner, err := specserver.New(hepadef.Definition(versiontest.Profile()), specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition),
 			Attributes: []datatype.AttributeID{hepadef.AttrLastChangedTime},
 		}, specserver.Config{Initial: map[datatype.AttributeID]any{hepadef.AttrCondition: uint8(40)}})

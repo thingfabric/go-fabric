@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestZeroSubjectIsRefusedByTheDispatcher: the zero contract.Subject is no
@@ -22,7 +23,8 @@ func TestZeroSubjectIsRefusedByTheDispatcher(t *testing.T) {
 	t.Parallel()
 	srv := &fakeServerFull{id: 0x0006, readVal: true, readOK: true}
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(srv), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(srv), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -351,7 +352,7 @@ func interfacesReportFor(t *testing.T, ifaces []gendiag.NetworkInterface, proven
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &deviceNetworkReport{}
+	r := &deviceNetworkReport{version: versiontest.Profile()}
 	r.addInterfaceList(spec.Received(n, spec.InReport), proven)
 	return r
 }
@@ -367,9 +368,9 @@ func interfacesReportFor(t *testing.T, ifaces []gendiag.NetworkInterface, proven
 // the attribute is left out.
 func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 	t.Parallel()
-	def := gendiag.Definition.Attribute(gendiag.AttrNetworkInterfaces)
+	def := gendiag.Definition(versiontest.Profile()).Attribute(gendiag.AttrNetworkInterfaces)
 	listMax := func(name string) int {
-		for _, f := range gendiag.NetworkInterfaceDef.Fields {
+		for _, f := range gendiag.NetworkInterfaceDef(versiontest.Profile()).Fields {
 			if f.Name == name && f.Constraint.Max.IsInt() {
 				return int(f.Constraint.Max.Int)
 			}
@@ -381,10 +382,10 @@ func TestReconnectProbeBoundsReportedAddresses(t *testing.T) {
 		t.Fatal("the generated NetworkInterfaces has no list bound")
 	}
 	v4, v6 := listMax("IPv4Addresses"), listMax("IPv6Addresses")
-	if maxProbedInterfaces() != 8 || v4 != 4 || v6 != 8 {
-		t.Fatalf("bounds %d interfaces, %d IPv4, %d IPv6; want 8, 4, 8", maxProbedInterfaces(), v4, v6)
+	if maxProbedInterfaces(versiontest.Profile()) != 8 || v4 != 4 || v6 != 8 {
+		t.Fatalf("bounds %d interfaces, %d IPv4, %d IPv6; want 8, 4, 8", maxProbedInterfaces(versiontest.Profile()), v4, v6)
 	}
-	if got := maxProbedInterfaces() * (v4 + v6); got != peer.MaxHintedAddresses {
+	if got := maxProbedInterfaces(versiontest.Profile()) * (v4 + v6); got != peer.MaxHintedAddresses {
 		t.Fatalf("peer.MaxHintedAddresses is %d, the definition allows %d", peer.MaxHintedAddresses, got)
 	}
 

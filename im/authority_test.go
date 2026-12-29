@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -19,6 +21,9 @@ type authorityProbe struct {
 
 	granted map[datatype.Privilege]bool // privilege → CheckACL grants
 }
+
+// Version implements [im.Dispatcher].
+func (*authorityProbe) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *authorityProbe) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return nil
@@ -36,6 +41,9 @@ func (d *authorityProbe) Invoke(ctx context.Context, subject contract.Subject, p
 type authorityProbeACL struct {
 	*authorityProbe
 }
+
+// Version implements [im.Dispatcher].
+func (authorityProbeACL) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d authorityProbeACL) CheckACL(_ context.Context, subject contract.Subject, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, privilege datatype.Privilege) contract.Status {
 	fabric, node := subject.Fabric, subject.NodeID

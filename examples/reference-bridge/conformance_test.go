@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	valveconfigurationandcontrol "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -115,7 +116,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		}
 		{
 			lister := srv
-			for _, id := range onoff.LightingAttributes() {
+			for _, id := range onoff.LightingAttributes(versiontest.Profile()) {
 				if !slices.Contains(lister.MatterDescribe().Attributes, id) {
 					t.Errorf("%s (endpoint %d): OnOff attribute %#06x is missing from the attribute list (LT)", ep.SourceKey, ep.ID, id)
 				}
@@ -123,7 +124,7 @@ func assertOnOffLighting(t *testing.T, ep *endpoint.Endpoint, servers []contract
 		}
 		{
 			cmds := srv
-			for _, id := range onoff.LightingCommands() {
+			for _, id := range onoff.LightingCommands(versiontest.Profile()) {
 				if !slices.Contains(cmds.MatterDescribe().AcceptedCommands, id) {
 					t.Errorf("%s (endpoint %d): OnOff command %#04x is missing from AcceptedCommandList (LT)", ep.SourceKey, ep.ID, id)
 				}
@@ -454,7 +455,7 @@ func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
 	heater := mountedEndpoint(t, br, "demo:waterheater:1")
 	thermostat := mountedEndpoint(t, br, "demo:thermostat:1")
 	meter := mountedEndpoint(t, br, "demo:meter:1")
-	endpointtest.AssertDeviceTypeConformance(t, &endpoint.Topology{Endpoints: []*endpoint.Endpoint{heater, thermostat, meter}})
+	endpointtest.AssertDeviceTypeConformance(t, &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{heater, thermostat, meter}})
 	if v := readMounted(t, meter, mtriddef.ClusterID, mtriddef.AttrMeterSerialNumber); v != "DEMO-0001" {
 		t.Errorf("meter serial number %v", v)
 	}

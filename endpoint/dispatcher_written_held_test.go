@@ -137,7 +137,7 @@ func TestWrittenValueIsHeldByTheDefinition(t *testing.T) {
 // same check.
 func TestWrittenValueIsHeldOnAGenericServer(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(occdef.Definition, specserver.Selection{
+	srv, err := specserver.New(occdef.Definition(versiontest.Profile()), specserver.Selection{
 		Features: uint32(occdef.FeaturePassiveInfrared), Attributes: []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedDelay, occdef.AttrPirUnoccupiedToOccupiedThreshold},
 	}, specserver.Config{})
 	if err != nil {

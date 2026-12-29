@@ -12,8 +12,10 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	clientpeer "thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -110,7 +112,7 @@ func ReportChunkCharge(payload []byte) int {
 
 // InvokeChunkCharge is ReportChunkCharge for an InvokeResponse chunk.
 func InvokeChunkCharge(payload []byte) int {
-	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), readFields)
+	resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(payload), readFields(spec.DefinitionsOf(versiontest.Profile())))
 	if err != nil {
 		panic(err)
 	}

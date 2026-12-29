@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -108,6 +109,9 @@ func TestInvokeIsLogged(t *testing.T) {
 
 // refusingDispatcher answers every command ConstraintError.
 type refusingDispatcher struct{ fakeDispatcher }
+
+// Version implements [im.Dispatcher].
+func (*refusingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (*refusingDispatcher) Invoke(_ context.Context, _ contract.Subject, p im.ConcreteCommandPath, _ any) im.InvokeResult {
 	return im.InvokeResult{Path: p, Status: contract.StatusConstraintError}

@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/camera"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestKitSettingsBesideHostServerOrWithoutPortRefused (issue #600): a
@@ -27,7 +28,7 @@ func TestKitSettingsBesideHostServerOrWithoutPortRefused(t *testing.T) {
 	}
 	host := func(t *testing.T) *camera.Provider {
 		t.Helper()
-		srv, err := camera.NewProvider(camera.ProviderConfig{Port: boundProvider{}})
+		srv, err := camera.NewProvider(camera.ProviderConfig{Version: versiontest.Profile(), Port: boundProvider{}})
 		if err != nil {
 			t.Fatal(err)
 		}

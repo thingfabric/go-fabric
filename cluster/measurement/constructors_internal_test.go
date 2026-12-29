@@ -12,6 +12,7 @@ import (
 	ptdef "thingfabric.dev/go-fabric/cluster/spec/powertopology"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestElectricalSensorMaterialiser: a readings source mounts
@@ -19,11 +20,11 @@ import (
 // ElectricalEnergyMeasurement; any other source mounts nothing.
 func TestElectricalSensorMaterialiser(t *testing.T) {
 	t.Parallel()
-	servers := electricalSensorServers(specReadings{stubFloatSrc(1)}, contract.MeasurementContext{})
+	servers := electricalSensorServers(specReadings{stubFloatSrc(1)}, contract.MeasurementContext{Version: versiontest.Current})
 	if len(servers) != 3 {
 		t.Fatalf("servers = %d, want power, topology and energy", len(servers))
 	}
-	if got := electricalSensorServers(stubFloatSrc(1), contract.MeasurementContext{}); got != nil {
+	if got := electricalSensorServers(stubFloatSrc(1), contract.MeasurementContext{Version: versiontest.Current}); got != nil {
 		t.Errorf("a source without readings mounted %d servers", len(got))
 	}
 	e := energyOf{r: specReadings{stubFloatSrc(1)}}
@@ -40,7 +41,7 @@ func TestElectricalSensorMaterialiser(t *testing.T) {
 // globals only, refuses writes and has no commands.
 func TestPowerTopologyServesTheNodeSurface(t *testing.T) {
 	t.Parallel()
-	s, err := NewPowerTopology(PowerTopologyConfig{})
+	s, err := NewPowerTopology(PowerTopologyConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,25 +69,37 @@ func TestPowerTopologyServesTheNodeSurface(t *testing.T) {
 // PowerSupply.
 func TestConstructorsRefuseAMissingInput(t *testing.T) {
 	t.Parallel()
-	if _, err := NewPowerSource(PowerSourceConfig{}); !errors.Is(err, ErrNoSupply) {
+	if _, err := NewPowerSource(PowerSourceConfig{Version: versiontest.Profile()}); !errors.Is(err, ErrNoSupply) {
 		t.Errorf("PowerSource err = %v, want ErrNoSupply", err)
 	}
-	if _, err := NewSoilMeasurement(SoilMeasurementConfig{}); !errors.Is(err, ErrNoSource) {
+	if _, err := NewSoilMeasurement(SoilMeasurementConfig{Version: versiontest.Profile()}); !errors.Is(err, ErrNoSource) {
 		t.Errorf("SoilMeasurement err = %v, want ErrNoSource", err)
 	}
 	for name, build := range map[string]func() error{
-		"Temperature":        func() error { _, err := NewTemperature(TemperatureConfig{}); return err },
-		"Humidity":           func() error { _, err := NewHumidity(HumidityConfig{}); return err },
-		"Illuminance":        func() error { _, err := NewIlluminance(IlluminanceConfig{}); return err },
-		"Pressure":           func() error { _, err := NewPressure(PressureConfig{}); return err },
-		"Flow":               func() error { _, err := NewFlow(FlowConfig{}); return err },
-		"ElectricalPower":    func() error { _, err := NewElectricalPower(ElectricalPowerConfig{}); return err },
-		"ElectricalEnergy":   func() error { _, err := NewElectricalEnergy(ElectricalEnergyConfig{}); return err },
-		"AirQuality":         func() error { _, err := NewAirQuality(AirQualityConfig{}); return err },
-		"CO2Concentration":   func() error { _, err := NewCO2Concentration(ConcentrationConfig{}); return err },
-		"BatteryChargeLevel": func() error { _, err := NewPowerSource(PowerSourceConfig{Supply: BatteryChargeLevel{}}); return err },
+		"Temperature": func() error { _, err := NewTemperature(TemperatureConfig{Version: versiontest.Profile()}); return err },
+		"Humidity":    func() error { _, err := NewHumidity(HumidityConfig{Version: versiontest.Profile()}); return err },
+		"Illuminance": func() error { _, err := NewIlluminance(IlluminanceConfig{Version: versiontest.Profile()}); return err },
+		"Pressure":    func() error { _, err := NewPressure(PressureConfig{Version: versiontest.Profile()}); return err },
+		"Flow":        func() error { _, err := NewFlow(FlowConfig{Version: versiontest.Profile()}); return err },
+		"ElectricalPower": func() error {
+			_, err := NewElectricalPower(ElectricalPowerConfig{Version: versiontest.Profile()})
+			return err
+		},
+		"ElectricalEnergy": func() error {
+			_, err := NewElectricalEnergy(ElectricalEnergyConfig{Version: versiontest.Profile()})
+			return err
+		},
+		"AirQuality": func() error { _, err := NewAirQuality(AirQualityConfig{Version: versiontest.Profile()}); return err },
+		"CO2Concentration": func() error {
+			_, err := NewCO2Concentration(ConcentrationConfig{Version: versiontest.Profile()})
+			return err
+		},
+		"BatteryChargeLevel": func() error {
+			_, err := NewPowerSource(PowerSourceConfig{Version: versiontest.Profile(), Supply: BatteryChargeLevel{}})
+			return err
+		},
 		"BatteryPercentRemaining": func() error {
-			_, err := NewPowerSource(PowerSourceConfig{Supply: BatteryPercentRemaining{}})
+			_, err := NewPowerSource(PowerSourceConfig{Version: versiontest.Profile(), Supply: BatteryPercentRemaining{}})
 			return err
 		},
 	} {

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -36,7 +37,7 @@ func (r *recorder) MatterEmitEvent(_ context.Context, endpoint datatype.Endpoint
 // hand-written typed test, defines no event at the matter.js pin.)
 func TestTypedRecord(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(booleanstatedef.Definition, specserver.Selection{Features: uint32(booleanstatedef.FeatureChangeEvent)}, specserver.Config{})
+	srv, err := specserver.New(booleanstatedef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(booleanstatedef.FeatureChangeEvent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +53,7 @@ func TestTypedRecord(t *testing.T) {
 		t.Errorf("emitted %+v, want %+v", rec.events, want)
 	}
 
-	plain, err := specserver.New(booleanstatedef.Definition, specserver.Selection{}, specserver.Config{})
+	plain, err := specserver.New(booleanstatedef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

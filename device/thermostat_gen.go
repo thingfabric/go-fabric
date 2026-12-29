@@ -35,24 +35,24 @@ var typeThermostat = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0201, Name: "Thermostat", Conformance: "M",
 			Mandatory:  true,
-			Definition: thermostatdef.Definition,
+			Definition: thermostatdef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "Active",
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x009B, Name: "EnergyPreference", Conformance: "O",
-			Definition: energypreferencedef.Definition,
+			Definition: energypreferencedef.Definition(matter16),
 		},
 		{
 			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
-			Definition: thermostatuserinterfaceconfigurationdef.Definition,
+			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/client"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -394,7 +395,7 @@ func (b *blockingOnOff) MatterInvoke(ctx context.Context, cmdID datatype.Command
 // follows, with the new instance's values.
 func TestInvokeInFlightAtTheSwapCompletesOnTheOldInstance(t *testing.T) {
 	ctx := parityCtx(t)
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

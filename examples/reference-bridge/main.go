@@ -57,6 +57,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -333,7 +334,7 @@ func compose(ctx context.Context, f flags, logger *slog.Logger, passcode uint32,
 	}
 	// Actions on the Aggregator (Aggregator: optional), over the demo
 	// scenes (fleet_node.go).
-	actions, err := node.NewActions(node.ActionsConfig{Host: devices.actions})
+	actions, err := node.NewActions(node.ActionsConfig{Version: daemonProfile(), Host: devices.actions})
 	if err != nil {
 		return nil, nil, fmt.Errorf("aggregator actions: %w", err)
 	}
@@ -744,15 +745,24 @@ func topologyBlock(endpoints []node.EndpointInfo) string {
 	return b.String()
 }
 
-// deviceTypeRevision reads a device type's revision from the profile of the
-// daemon's Matter version instead of restating it, so a schema regeneration
-// propagates here without an edit. A device type the version does not have is
-// a programming error in this file, not a runtime condition.
-func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
-	if v, err := daemonVersion.Profile(); err == nil {
-		if rev, ok := v.DeviceTypeRevision(id); ok {
-			return rev
-		}
+// daemonProfile is the profile of the daemon's Matter version. A version the
+// module does not serve is a programming error in this program.
+func daemonProfile() *schema.VersionProfile {
+	p, err := daemonVersion.Profile()
+	if err != nil {
+		panic(err)
 	}
-	panic(fmt.Sprintf("Matter %s has no device type %#06x", daemonVersion, id))
+	return p
+}
+
+// deviceTypeRevision reads a device type's revision from the daemon's
+// profile instead of restating it, so a schema regeneration propagates here
+// without an edit. A device type the version does not have is a programming
+// error in this file, not a runtime condition.
+func deviceTypeRevision(id datatype.DeviceTypeID) uint16 {
+	rev, ok := daemonProfile().DeviceTypeRevision(id)
+	if !ok {
+		panic(fmt.Sprintf("Matter %s has no device type %#06x", daemonVersion, id))
+	}
+	return rev
 }

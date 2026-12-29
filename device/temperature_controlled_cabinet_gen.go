@@ -38,30 +38,30 @@ var typeTemperatureControlledCabinet = Type{
 			ID: 0x0056, Name: "TemperatureControl", Conformance: "M",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"TN"},
-			Definition: temperaturecontroldef.Definition,
+			Definition: temperaturecontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "[Cooler]",
-			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition,
+			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0049, Name: "OvenMode", Conformance: "[Heater]",
-			Definition: ovenmodedef.Definition,
+			Definition: ovenmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0048, Name: "OvenCavityOperationalState", Conformance: "[Heater]",
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
 			},
-			Definition: ovencavityoperationalstatedef.Definition,
+			Definition: ovencavityoperationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0064, Name: "TemperatureAlarm", Conformance: "P, O",
-			Definition: temperaturealarmdef.Definition,
+			Definition: temperaturealarmdef.Definition(matter16),
 		},
 	},
 }

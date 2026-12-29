@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -27,7 +28,7 @@ import (
 
 func newOpcreds(t *testing.T) *core.OperationalCredentials {
 	t.Helper()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -81,24 +82,9 @@ func TestOpcreds_MinReadPrivilege_OtherAttributesAreView(t *testing.T) {
 	}
 }
 
-// TestOpcreds_MinReadPrivilege_NilReceiver asserts that MatterDescribe
-// never dereferences its receiver, so the read-privilege table is also
-// there on a nil *OperationalCredentials — no server construction
-// required to determine it.
-func TestOpcreds_MinReadPrivilege_NilReceiver(t *testing.T) {
-	t.Parallel()
-	var oc *core.OperationalCredentials
-	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0000]); got != 5 {
-		t.Fatalf("read privilege of NOCs on nil receiver = %d, want 5", got)
-	}
-	if got := max(datatype.PrivilegeView, oc.MatterDescribe().ReadPrivilege[0x0001]); got != 1 {
-		t.Fatalf("read privilege of Fabrics on nil receiver = %d, want 1", got)
-	}
-}
-
 func TestOpcreds_NewOperationalCredentials_NilStore(t *testing.T) {
 	t.Parallel()
-	_, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: nil, FailSafe: core.FixedFailSafe(0, false)})
+	_, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: nil, FailSafe: core.FixedFailSafe(0, false)})
 	if err == nil {
 		t.Fatal("expected error for nil store, got nil")
 	}
@@ -109,7 +95,7 @@ func TestOpcreds_NewOperationalCredentials_NilStore(t *testing.T) {
 // node.Config.Validate read without asking whether they are there.
 func TestOpcreds_SupportedFabricsConstraint(t *testing.T) {
 	t.Parallel()
-	c := opcredsdef.Definition.Attribute(opcredsdef.AttrSupportedFabrics).Constraint
+	c := opcredsdef.Definition(versiontest.Profile()).Attribute(opcredsdef.AttrSupportedFabrics).Constraint
 	if c.Min == nil || c.Max == nil || c.Min.Int != 5 || c.Max.Int != 254 {
 		t.Errorf("constraint %q with bounds %+v, %+v; want 5 to 254", c.Text, c.Min, c.Max)
 	}
@@ -120,7 +106,7 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 	// cfg.SupportedFabrics == 0 (unset) → matter.js default 254
 	// (OperationalCredentialsServer.ts:88-89). Configured values
 	// pass through unchanged — see TestOpcreds_SupportedFabricsRespectsConfig.
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -139,7 +125,7 @@ func TestOpcreds_SupportedFabricsDefault(t *testing.T) {
 func TestOpcreds_SupportedFabricsRespectsConfig(t *testing.T) {
 	t.Parallel()
 	for _, n := range []uint8{1, 4, 5, 6, 254, 255} {
-		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: n})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: n})
 		if refused := n < 5 || n > 254; refused || err != nil {
 			if !refused || err == nil {
 				t.Errorf("SupportedFabrics %d: err %v, want refused %v", n, err, refused)
@@ -459,7 +445,7 @@ func TestOpcreds_UpdateNOCConsumesTheCSRFromAnySessionOfTheFabric(t *testing.T) 
 	setup := func(t *testing.T) (*core.OperationalCredentials, context.Context, datatype.FabricIndex) {
 		t.Helper()
 		ctx := context.Background()
-		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+		oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -648,7 +634,7 @@ func TestAddNOC_InstallsIPKInGroupKeyManagement(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -718,7 +704,7 @@ func TestAddNOC_RejectsMismatchedCSRSession(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -787,6 +773,7 @@ func TestRemoveFabric_FiresCleanupCallbacks(t *testing.T) {
 
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            fs,
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
@@ -873,7 +860,7 @@ func TestAddTrustedRoot_AfterNOCCommandRejected(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -1006,6 +993,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 
 	fs := newFakeStore()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            fs,
 		FailSafe:         armedFailSafe(0),
 		SupportedFabrics: 5,
@@ -1064,7 +1052,7 @@ func TestUpdateNOC_FiresOnFabricUpdatedHook(t *testing.T) {
 func TestOpcreds_TrustedRootCertificates_ServesFullRCAC(t *testing.T) {
 	t.Parallel()
 	store := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: store, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}
@@ -1414,6 +1402,7 @@ func TestOpcreds_CSRForAddNOCRejectedByUpdateNOC(t *testing.T) {
 func TestOpcreds_CSRRequestRequiresArmedFailSafe(t *testing.T) {
 	t.Parallel()
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            newFakeStore(),
 		SupportedFabrics: 5,
 		FailSafe:         core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, false }), // FailSafe NOT armed
@@ -1469,7 +1458,7 @@ func TestAddNOC_ReportsTheAdminEntryToAccessControl(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModePASE})
 	fs := newFakeStore()
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -63,7 +64,7 @@ func TestSupportedModesMatchMatterJS(t *testing.T) {
 				}
 				src.modes = append(src.modes, opt)
 			}
-			srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+			srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), msdef.AttrSupportedModes)
 			if !ok {
 				t.Fatal("SupportedModes not read")

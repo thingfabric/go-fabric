@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -213,7 +214,7 @@ func TestDecodeRequest(t *testing.T) {
 		return dec, open
 	}
 	dec, open := payload(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 3) })
-	fields, ok, err := spec.DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, dec, open)
+	fields, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, dec, open)
 	if !ok || err != nil || fields != (rvcrunmode.ChangeToModeRequest{NewMode: 3}) {
 		t.Errorf("ChangeToMode: %v %v %v", fields, ok, err)
 	}
@@ -221,7 +222,7 @@ func TestDecodeRequest(t *testing.T) {
 		t.Error("the container was not consumed")
 	}
 	dec, open = payload(func(e *tlv.Encoder) { e.PutUint(tlv.ContextTag(0), 300) })
-	if _, ok, err := spec.DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, dec, open); !ok {
+	if _, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, dec, open); !ok {
 		t.Error("not decoded")
 	} else {
 		wantStatus(t, "NewMode overflow", err, contract.StatusConstraintError)
@@ -231,18 +232,14 @@ func TestDecodeRequest(t *testing.T) {
 		cmd     datatype.CommandID
 	}{{0xFFFFFF, 0}, {rvcrunmode.ClusterID, rvcrunmode.CmdChangeToModeResponse}, {rvcrunmode.ClusterID, 9}} {
 		dec, open = payload(func(*tlv.Encoder) {})
-		if _, ok, err := spec.DecodeRequest(c.cluster, c.cmd, dec, open); ok || err != nil {
+		if _, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(c.cluster, c.cmd, dec, open); ok || err != nil {
 			t.Errorf("0x%04X/0x%02X decoded: %v", c.cluster, c.cmd, err)
 		}
 	}
 	broken := tlv.NewDecoder([]byte{0x15, 0x24, 0x00})
 	open, _ = broken.Next()
-	if _, ok, err := spec.DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, broken, open); !ok || err == nil {
+	if _, ok, err := spec.DefinitionsOf(versiontest.Profile()).DecodeRequest(rvcrunmode.ClusterID, rvcrunmode.CmdChangeToMode, broken, open); !ok || err == nil {
 		t.Errorf("truncated payload: %v %v", ok, err)
-	}
-	spec.Register(rvcrunmode.Definition)
-	if spec.Lookup(rvcrunmode.ClusterID) != rvcrunmode.Definition {
-		t.Error("re-register")
 	}
 }
 

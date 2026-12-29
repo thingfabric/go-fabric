@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -20,7 +21,7 @@ import (
 // an armed one resets the Breadcrumb and advances it.
 func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	v0 := gc.MatterDataVersion()
 	resp, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 0, Breadcrumb: 4})
@@ -49,7 +50,7 @@ func TestDisarmOfAnUnarmedFailSafeKeepsTheDataVersion(t *testing.T) {
 // as it is.
 func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
 	if _, err := gc.MatterInvoke(ctx, 0x00, gencommdef.ArmFailSafeRequest{ExpiryLengthSeconds: 60}); err != nil {
 		t.Fatal(err)
@@ -69,7 +70,7 @@ func TestArmFailSafeForRefusesAnotherFabricsWindow(t *testing.T) {
 // fail-safe was disarmed, as the PASE auto-arm does.
 func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 	if _, err := gc.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000, uint64(5)); err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestArmFailSafeForKeepsTheBreadcrumb(t *testing.T) {
 func TestSetCurrentFabricWhileDisarmedStampsNothing(t *testing.T) {
 	t.Parallel()
 	var got core.FailSafeExpiry
-	gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600})
 	gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = e })
 	gc.Ctl().SetCurrentFabric(3)
 	if fabric, armed := gc.FailSafeFabric(); armed || fabric != 0 {

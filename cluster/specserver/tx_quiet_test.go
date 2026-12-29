@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTxMarkQuietChanged: a quieter attribute's computed change made
@@ -23,7 +24,7 @@ import (
 func TestTxMarkQuietChanged(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
-	srv, err := specserver.New(powersource.Definition, specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []datatype.AttributeID{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
+	srv, err := specserver.New(powersource.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(powersource.FeatureBattery), Attributes: []datatype.AttributeID{powersource.AttrBatPercentRemaining}}, specserver.Config{Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}

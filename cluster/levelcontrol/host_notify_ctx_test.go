@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // cancelAwareHost is a level source that honours its caller's ctx, as a
@@ -42,7 +43,7 @@ func (h *cancelAwareHost) OnMatterValueChanged(cb func(context.Context)) func() 
 func TestCancelledHostNotificationKeepsCurrentLevel(t *testing.T) {
 	t.Parallel()
 	host := &cancelAwareHost{fakeHost: observedHost()}
-	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 	var told int
 	defer srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
 		if slices.Contains(c.Attributes, lvldef.AttrCurrentLevel) {

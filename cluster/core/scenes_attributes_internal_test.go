@@ -9,7 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
-	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSceneableAttributesParityMatterJS pins the scene-able attributes and
@@ -17,7 +17,7 @@ import (
 // regenerated schema that moves one shows here.
 func TestSceneableAttributesParityMatterJS(t *testing.T) {
 	t.Parallel()
-	want := map[datatype.ClusterID][]sceneAttr{
+	want := sceneAttrs{
 		0x0006: {{id: 0x0000, boolean: true, max: 1}},
 		0x0008: {
 			{id: 0x0000, nullable: true, max: 254},
@@ -37,8 +37,8 @@ func TestSceneableAttributesParityMatterJS(t *testing.T) {
 			{id: 0x4004, wide: true, max: 0xFFFF},
 		},
 	}
-	if !reflect.DeepEqual(sceneableAttributes, want) {
-		t.Fatalf("scene-able attributes\n got %+v\nwant %+v", sceneableAttributes, want)
+	if got := sceneableAttributes(versiontest.Profile()); !reflect.DeepEqual(got, want) {
+		t.Fatalf("scene-able attributes\n got %+v\nwant %+v", got, want)
 	}
 }
 

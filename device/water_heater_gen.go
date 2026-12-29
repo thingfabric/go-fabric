@@ -34,22 +34,22 @@ var typeWaterHeater = Type{
 		{
 			ID: 0x0094, Name: "WaterHeaterManagement", Conformance: "M",
 			Mandatory:  true,
-			Definition: waterheatermanagementdef.Definition,
+			Definition: waterheatermanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x009E, Name: "WaterHeaterMode", Conformance: "M",
 			Mandatory:  true,
-			Definition: waterheatermodedef.Definition,
+			Definition: waterheatermodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0201, Name: "Thermostat", Conformance: "M",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"HEAT"},
-			Definition: thermostatdef.Definition,
+			Definition: thermostatdef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 	},
 }

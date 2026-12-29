@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestRequestorSignalNeedsAPeer holds every signal to a peer's node
@@ -19,7 +20,7 @@ import (
 // session and fails, as the node itself and a group message do.
 func TestRequestorSignalNeedsAPeer(t *testing.T) {
 	t.Parallel()
-	r, err := camera.NewRequestor(camera.RequestorConfig{Port: &recorder{}})
+	r, err := camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: &recorder{}})
 	if err != nil {
 		t.Fatal(err)
 	}

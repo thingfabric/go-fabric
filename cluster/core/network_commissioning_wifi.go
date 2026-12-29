@@ -24,6 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -165,6 +167,9 @@ type wifiNetwork struct {
 
 // WiFiNetworkCommissioningConfig drives [NewWiFiNetworkCommissioning].
 type WiFiNetworkCommissioningConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Driver scans and connects. Required.
 	Driver contract.WiFiDriver
 	// MaxNetworks is the number of networks the list holds; 0 is 1, the
@@ -213,7 +218,7 @@ type storedWiFiNetwork struct {
 }
 
 // wifiNetcommInst is the definition bound to the Wi-Fi feature.
-var wifiNetcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureWiFi})
+var wifiNetcommInst = derived(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureWiFi})
 
 // Wi-Fi limits: kMaxWiFiSSIDLength
 // (src/include/platform/internal/DeviceNetworkInfo.h:35), kMaxNetworkIDLen
@@ -235,15 +240,22 @@ const (
 // id and connect error null (NetworkCommissioningCluster.cpp:200-214 at
 // 043d5633). [WiFiNetworkCommissioning.Start] reconnects.
 func NewWiFiNetworkCommissioning(cfg WiFiNetworkCommissioningConfig) (*WiFiNetworkCommissioning, error) {
+	if err := versiondef.Check(cfg.Version, "core.WiFiNetworkCommissioningConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Driver == nil {
 		return nil, errors.New("core: Wi-Fi NetworkCommissioning needs a driver")
+	}
+	inst, err := wifiNetcommInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
 	}
 	w := &WiFiNetworkCommissioning{
 		driver: cfg.Driver, caps: wifiCapsOf(cfg.Driver), onConnected: cfg.OnConnected,
 		store: cfg.Store, logger: cfg.Logger,
 		life: context.Background(),
 	}
-	w.kind, w.inst, w.backend = "Wi-Fi", wifiNetcommInst, w
+	w.kind, w.inst, w.backend = "Wi-Fi", inst, w
 	w.hooks = netcommHooks{yieldLocked: w.yieldLocked, freedLocked: w.rejoinNowLocked, beforeConnect: w.enableForConnect}
 	w.clk = clock.Or(cfg.Clock)
 	w.enabled = true
@@ -761,7 +773,7 @@ func (w *WiFiNetworkCommissioning) MatterWrite(ctx context.Context, attrID datat
 // driver and the listeners see the entered context.
 func (w *WiFiNetworkCommissioning) SetAttributes(ctx context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
-	enabled, set, err := netcommInterfaceEnabledOf(wifiNetcommInst, values)
+	enabled, set, err := netcommInterfaceEnabledOf(w.inst, values)
 	if err != nil || !set {
 		return err
 	}

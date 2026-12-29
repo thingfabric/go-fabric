@@ -17,6 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
@@ -39,6 +41,9 @@ var (
 // ZonesConfig carries the construction parameters of a [Zones]. The field
 // names are the attributes' they set.
 type ZonesConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features zmdef.Feature
 	// MaxUserDefinedZones (USERDEFINED) is at least 5 and at most
 	// MaxZones; MaxZones is at least 1; SensitivityMax is 2 to 10 — the
@@ -124,6 +129,9 @@ var (
 // The last assigned zone ID is cfg.LastZoneID, else the port's
 // [LastZoneIDSource] answer, read once here.
 func NewZones(cfg ZonesConfig) (*Zones, error) {
+	if err := versiondef.Check(cfg.Version, "camera.ZonesConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, ErrNoZonePort
 	}
@@ -165,7 +173,7 @@ func NewZones(cfg ZonesConfig) (*Zones, error) {
 		zmdef.CmdCreateOrUpdateTrigger:   serial(&z.op, z.createOrUpdateTrigger),
 		zmdef.CmdRemoveTrigger:           serial(&z.op, z.removeTrigger),
 	}
-	srv, err := specserver.New(zmdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
+	srv, err := specserver.New(zmdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Handlers: handlers, WriteRule: z.writeRule, Sink: zonesSink{z},
 	})
 	if err != nil {

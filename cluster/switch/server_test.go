@@ -17,6 +17,7 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestNewRefusesWhatTheModelRefuses: the definition's feature conformance,
@@ -25,14 +26,14 @@ import (
 func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]Config{
-		"LS and MS":             {Features: swdef.FeatureLatchingSwitch | swdef.FeatureMomentarySwitch},
-		"neither LS nor MS":     {},
-		"MSR with AS":           {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchMultiPress},
-		"one position":          {Features: swdef.FeatureMomentarySwitch, NumberOfPositions: 1},
-		"MultiPressMax 1":       {Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchMultiPress, MultiPressMax: 1},
-		"start out of range":    {Features: swdef.FeatureMomentarySwitch, CurrentPosition: 2},
-		"neutral out of range":  {Features: swdef.FeatureMomentarySwitch, MomentaryNeutralPosition: 2},
-		"AS without MSM (M/AS)": {Features: swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch},
+		"LS and MS":             {Version: versiontest.Profile(), Features: swdef.FeatureLatchingSwitch | swdef.FeatureMomentarySwitch},
+		"neither LS nor MS":     {Version: versiontest.Profile()},
+		"MSR with AS":           {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchMultiPress},
+		"one position":          {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch, NumberOfPositions: 1},
+		"MultiPressMax 1":       {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchMultiPress, MultiPressMax: 1},
+		"start out of range":    {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch, CurrentPosition: 2},
+		"neutral out of range":  {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch, MomentaryNeutralPosition: 2},
+		"AS without MSM (M/AS)": {Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch},
 	} {
 		if _, err := New(cfg); !errors.Is(err, ErrConfig) {
 			t.Errorf("%s: err = %v, want ErrConfig", name, err)
@@ -44,7 +45,7 @@ func TestNewRefusesWhatTheModelRefuses(t *testing.T) {
 // :465-475) and the attributes they serve.
 func TestDefaultsAreMatterJSs(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,11 +83,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
 		swdef.FeatureMomentarySwitch | swdef.FeatureActionSwitch | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress,
 	} {
-		s, err := New(Config{Features: f})
+		s, err := New(Config{Version: versiontest.Profile(), Features: f})
 		if err != nil {
 			t.Fatal(err)
 		}
-		spectest.CheckServer(t, s, swdef.Definition, uint32(f))
+		spectest.CheckServer(t, s, swdef.Definition(versiontest.Profile()), uint32(f))
 	}
 }
 
@@ -96,7 +97,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // AttributeWriteResponse.ts:238-241 at 2fc8945be).
 func TestWireWriteIsRefused(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func (e *emitted) MatterEmitEvent(_ context.Context, ep datatype.EndpointNumber,
 // to the pressed position and back to the neutral one.
 func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease, Endpoint: 4})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease, Endpoint: 4})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -195,7 +196,7 @@ func TestGesturesEmitAndMoveTheCurrentPosition(t *testing.T) {
 // TestTimersRunOnTheSystemClock: with no Clock the timers are the system's.
 func TestTimersRunOnTheSystemClock(t *testing.T) {
 	t.Parallel()
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, LongPressDelay: 5 * time.Millisecond})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, LongPressDelay: 5 * time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -228,7 +229,7 @@ func (f emitFunc) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, 
 func TestStaleTimerRunDoesNothing(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +270,7 @@ func TestInputsWhileADeliveryRuns(t *testing.T) {
 // judges the rest).
 func TestConcurrentInputs(t *testing.T) {
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress, Clock: clk, DebounceDelay: time.Millisecond})
+	s, err := New(Config{Version: versiontest.Profile(), Features: swdef.FeatureMomentarySwitch | swdef.FeatureMomentarySwitchRelease | swdef.FeatureMomentarySwitchLongPress | swdef.FeatureMomentarySwitchMultiPress, Clock: clk, DebounceDelay: time.Millisecond})
 	if err != nil {
 		t.Fatal(err)
 	}

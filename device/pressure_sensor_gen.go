@@ -32,12 +32,12 @@ var typePressureSensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0403, Name: "PressureMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: pressuremeasurementdef.Definition,
+			Definition: pressuremeasurementdef.Definition(matter16),
 		},
 	},
 }

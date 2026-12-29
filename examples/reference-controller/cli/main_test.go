@@ -19,6 +19,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"github.com/miekg/dns"
 
@@ -105,7 +106,7 @@ func startHarness(t *testing.T, edit func(*node.Config)) *harness {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

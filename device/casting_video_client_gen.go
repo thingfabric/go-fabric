@@ -33,11 +33,11 @@ var typeCastingVideoClient = Type{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
 			Mandatory:    true,
 			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+			Definition:   bindingdef.Definition(matter16),
 		},
 		{
 			ID: 0x0510, Name: "ContentAppObserver", Conformance: "O",
-			Definition: contentappobserverdef.Definition,
+			Definition: contentappobserverdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Attribute ids (thermostat-cluster.element.ts).
@@ -42,7 +43,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	t.Run("a limit inside the absolute range is accepted", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		if _, err := s.MatterWrite(ctx, attrMinHeatLimit, int16(701)); err != nil {
 			t.Fatalf("MinHeatSetpointLimit=701: %v", err)
 		}
@@ -53,7 +54,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a limit outside the absolute range is a ConstraintError", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		for _, w := range []struct {
 			id datatype.AttributeID
 			v  int16
@@ -66,7 +67,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a min limit above the max limit drags the max along", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		if _, err := s.MatterWrite(ctx, attrMaxHeatLimit, int16(1500)); err != nil {
 			t.Fatal(err)
 		}
@@ -80,7 +81,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a raised max heat limit pushes the max cool limit by the deadband", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		if _, err := s.MatterWrite(ctx, attrMaxCoolLimit, int16(2800)); err != nil {
 			t.Fatal(err)
 		}
@@ -94,7 +95,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a heating setpoint inside the deadband pushes the cooling setpoint", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		var reported [][]datatype.AttributeID
 		s.OnAttributeChange(func(_ context.Context, change contract.Change) {
 			ids := change.Attributes
@@ -115,7 +116,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a lowered max heat limit crops the heating setpoint", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		if _, err := s.MatterWrite(ctx, attrMaxHeatLimit, int16(1800)); err != nil {
 			t.Fatal(err)
 		}
@@ -126,7 +127,7 @@ func TestParityMatterJS_Thermostat_SetpointLimitWrites(t *testing.T) {
 
 	t.Run("a setpoint outside its limits stays a ConstraintError", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+		s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 		if _, err := s.MatterWrite(ctx, attrOccupiedHeating, int16(699)); !isConstraintError(err) {
 			t.Errorf("OccupiedHeatingSetpoint=699: %v, want ConstraintError", err)
 		}
@@ -186,7 +187,7 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := thermo.DefaultThermostatConfig()
+			cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 			if c.cfg != nil {
 				c.cfg(&cfg)
 			}
@@ -212,7 +213,7 @@ func TestParityMatterJS_Thermostat_ReconcileSequences(t *testing.T) {
 // a non-numeric value are refused before any reconcile.
 func TestThermostat_SetpointWriteRefusals(t *testing.T) {
 	t.Parallel()
-	heatOnly := thermo.DefaultThermostatConfig()
+	heatOnly := thermo.DefaultThermostatConfig(versiontest.Profile())
 	heatOnly.Features = tdef.FeatureHeating
 	s := mustServer(thermo.NewThermostat(heatOnly))
 	if _, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinCoolLimit, int16(1700)); err == nil {
@@ -231,7 +232,7 @@ func TestThermostat_SetpointWriteRefusals(t *testing.T) {
 func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	s := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 	const csoo, deadband uint32 = 0x001B, 0x0019
 	before, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(csoo))
 	if _, err := s.MatterWrite(ctx, datatype.AttributeID(csoo), uint8(4)); err != nil {
@@ -257,7 +258,7 @@ func TestParityMatterJS_Thermostat_IgnoredWrites(t *testing.T) {
 			t.Errorf("MinSetpointDeadBand=%d: %v, want ConstraintError", bad, err)
 		}
 	}
-	heatOnly := thermo.DefaultThermostatConfig()
+	heatOnly := thermo.DefaultThermostatConfig(versiontest.Profile())
 	heatOnly.Features = tdef.FeatureHeating
 	if _, err := mustServer(thermo.NewThermostat(heatOnly)).MatterWrite(ctx, datatype.AttributeID(deadband), int16(5)); specserver.StatusOf(err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("MinSetpointDeadBand written without AUTO: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusUnsupportedAttribute)
@@ -322,7 +323,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			cfg := thermo.DefaultThermostatConfig()
+			cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 			tc.edit(&cfg)
 			s, err := thermo.NewThermostat(cfg)
 			if err != nil {
@@ -342,6 +343,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 	t.Run("a heating-only setpoint above its limit is cropped", func(t *testing.T) {
 		t.Parallel()
 		s, err := thermo.NewThermostat(thermo.ThermostatConfig{
+			Version:                 versiontest.Profile(),
 			Features:                tdef.FeatureHeating,
 			AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 			InitialHeatingSetpoint: 3500,
@@ -356,7 +358,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 
 	t.Run("fails with the violated condition when the absolute limits leave no room for the deadband", func(t *testing.T) {
 		t.Parallel()
-		cfg := thermo.DefaultThermostatConfig()
+		cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 		cfg.AbsMinHeatSetpointLimit, cfg.AbsMaxCoolSetpointLimit = 2900, 3000
 		cfg.InitialHeatingSetpoint, cfg.InitialCoolingSetpoint = 2900, 3000
 		_, err := thermo.NewThermostat(cfg)
@@ -371,7 +373,7 @@ func TestParityMatterJS_Thermostat_StartupReconciliation(t *testing.T) {
 
 	t.Run("fails for unordered absolute limits", func(t *testing.T) {
 		t.Parallel()
-		cfg := thermo.DefaultThermostatConfig()
+		cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 		cfg.AbsMinHeatSetpointLimit, cfg.AbsMaxHeatSetpointLimit = 2500, 2000
 		_, err := thermo.NewThermostat(cfg)
 		if !errors.Is(err, thermo.ErrSetpoints) {

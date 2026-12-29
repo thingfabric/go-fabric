@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/thread"
@@ -228,9 +229,9 @@ func measureTimeSynchronization(t *testing.T, row string, with bool) surface.Clu
 func measureNetworkCommissioning(t *testing.T, row string, with bool) surface.Cluster {
 	t.Helper()
 	if !with {
-		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{})))
+		return endpoint.ClusterSurface(mustNew(core.NewNetworkCommissioning(core.NetworkCommissioningConfig{Version: versiontest.Profile()})))
 	}
-	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{BorderRouter: silentBorderRouter{}})
+	srv, err := core.NewThreadNetworkCommissioning(context.Background(), core.ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: silentBorderRouter{}})
 	if err != nil {
 		t.Fatalf("%s: %v", row, err)
 	}

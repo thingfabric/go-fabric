@@ -9,6 +9,7 @@ import (
 	"time"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 )
@@ -19,7 +20,7 @@ import (
 // stops the monotonic clock) still counts; never below a value already
 // reported, so a backward wall-clock step cannot lower it; never negative.
 func TestGeneralDiagnosticsUpTimeCountsSuspendNeverLowered(t *testing.T) {
-	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot}))
+	g := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot}))
 	steps := []struct {
 		name       string
 		mono, wall time.Duration
@@ -35,7 +36,7 @@ func TestGeneralDiagnosticsUpTimeCountsSuspendNeverLowered(t *testing.T) {
 			t.Errorf("%s: upTime = %v, want %v", s.name, got, s.want)
 		}
 	}
-	if got := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot})).upTimeFrom(-time.Second, -time.Minute); got != 0 {
+	if got := mustNew(NewGeneralDiagnostics(GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot})).upTimeFrom(-time.Second, -time.Minute); got != 0 {
 		t.Errorf("negative elapsed times: upTime = %v, want 0", got)
 	}
 	if v, ok := g.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), gendiagAttrUpTime); !ok || v.(uint64) < uint64((2*time.Hour).Seconds()) {

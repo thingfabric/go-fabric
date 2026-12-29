@@ -19,10 +19,12 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func validBridgedConfig() core.BridgedConfig {
 	return core.BridgedConfig{
+		Version:   versiontest.Profile(),
 		UniqueID:  "HM-42:1",
 		NodeLabel: "Living Room Light",
 		Reachable: true,
@@ -93,6 +95,7 @@ func TestBridgedBasicInfo_ClusterRevision(t *testing.T) {
 func TestBridgedBasicInfo_ReadAllAttributes(t *testing.T) {
 	t.Parallel()
 	cfg := core.BridgedConfig{
+		Version:   versiontest.Profile(),
 		UniqueID:  "HM-1:2",
 		NodeLabel: "Test Device",
 		Stated: bdbidef.Patch{
@@ -427,6 +430,7 @@ func TestBridgedBasicInfo_MatterEventsNotEmpty(t *testing.T) {
 func newMinimalBridged(t *testing.T) *core.BridgedDeviceBasicInformation {
 	t.Helper()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
+		Version:   versiontest.Profile(),
 		UniqueID:  "min-unique-id",
 		NodeLabel: "Minimal",
 		Reachable: true,
@@ -489,6 +493,7 @@ func TestBridgedBasicInfo_MatterRead_UnknownAttr(t *testing.T) {
 func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 	t.Parallel()
 	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{
+		Version:   versiontest.Profile(),
 		UniqueID:  "ua-001",
 		NodeLabel: "Fancy Device",
 		Reachable: true,
@@ -510,7 +515,7 @@ func TestBridgedBasicInfo_MatterAttributes_WithProductAppearance(t *testing.T) {
 // attribute 0x0018 (ConfigurationVersion) returns the enabling value 1.
 func TestBridgedBasicInfo_MatterRead_ConfigurationVersion(t *testing.T) {
 	t.Parallel()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u", Reachable: true, ConfigurationVersion: 1})
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u", Reachable: true, ConfigurationVersion: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

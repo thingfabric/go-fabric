@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/wire"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
@@ -42,9 +43,9 @@ func TestGeneratedResponsePayload(t *testing.T) {
 // registers the definition under a cluster id no switch case claims.
 func TestGeneratedRequestDecoding(t *testing.T) {
 	t.Parallel()
-	alias := *rvcrunmode.Definition
+	alias := *rvcrunmode.Definition(versiontest.Profile())
 	alias.ID = 0xFFF5_0054
-	if spec.Lookup(alias.ID) == nil { // a second run (-count) keeps the first's: Register panics on a duplicate
+	if spec.DefinitionsOf(versiontest.Profile()).Cluster(alias.ID) == nil { // a second run (-count) keeps the first's: Register panics on a duplicate
 		spec.Register(&alias)
 	}
 	got := decodeCommandFields(t, alias.ID, rvcrunmode.CmdChangeToMode, "1524000718")
@@ -58,7 +59,7 @@ func TestGeneratedRequestDecoding(t *testing.T) {
 	b, _ := enc.Bytes()
 	dec := tlv.NewDecoder(b)
 	open, _ := dec.Next()
-	if _, err := commandFieldsReader(im.WildcardCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, contract.StatusConstraintError) {
+	if _, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: alias.ID, Command: rvcrunmode.CmdChangeToMode}, dec, open); !isStatus(err, contract.StatusConstraintError) {
 		t.Errorf("NewMode 300: %v", err)
 	}
 }

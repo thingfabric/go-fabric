@@ -7,9 +7,11 @@ import (
 	"reflect"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -69,7 +71,7 @@ func TestScenesAddSceneCarriesTheRequestW2B2a(t *testing.T) {
 				t.Fatal(err)
 			}
 			path := im.ConcreteCommandPath{Endpoint: 1, Cluster: scenesdef.ClusterID, Command: tc.cmd}
-			fields, err := commandFieldsReader(path, dec, el)
+			fields, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(path, dec, el)
 			if err != nil {
 				t.Fatalf("refused: %v", err)
 			}

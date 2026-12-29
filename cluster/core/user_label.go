@@ -14,6 +14,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // DefaultUserLabelMaxLabels is the LabelList length a UserLabel server
@@ -29,6 +31,9 @@ var ErrUserLabelConfig = errors.New("core: UserLabel: labels exceed MaxLabels")
 // UserLabelConfig carries the construction parameters of a UserLabel
 // server.
 type UserLabelConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Labels is the LabelList the server starts with — what the host
 	// persisted from an earlier write.
 	Labels []userlabeldef.LabelStruct
@@ -58,6 +63,9 @@ type UserLabelConfig struct {
 // (endpoint.appendListValue), so the cap holds for it too, the status
 // chip answers an append beyond its capacity with (UserLabelCluster.cpp:87-91).
 func NewUserLabel(cfg UserLabelConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.UserLabelConfig"); err != nil {
+		return nil, err
+	}
 	limit := cfg.MaxLabels
 	if limit <= 0 {
 		limit = DefaultUserLabelMaxLabels
@@ -65,7 +73,7 @@ func NewUserLabel(cfg UserLabelConfig) (*specserver.Server, error) {
 	if len(cfg.Labels) > limit {
 		return nil, fmt.Errorf("%w: %d labels, at most %d", ErrUserLabelConfig, len(cfg.Labels), limit)
 	}
-	srv, err := specserver.New(userlabeldef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(userlabeldef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Sink: userLabelSink{limit: limit, onWrite: cfg.OnWrite},
 		Initial: map[datatype.AttributeID]any{
 			userlabeldef.AttrLabelList: spec.List[userlabeldef.LabelStruct](slices.Clone(cfg.Labels)),

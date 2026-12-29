@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -69,7 +70,7 @@ func lampPair(t *testing.T) (*fabrictest.Site, *fabrictest.Pair, *onoff.Server, 
 func lampPairWith(t *testing.T, ctrl fabrictest.ControllerOptions) (*fabrictest.Site, *fabrictest.Pair, *onoff.Server, *hostSink, datatype.EndpointNumber) {
 	t.Helper()
 	sink := &hostSink{}
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink})
 	if err != nil {
 		t.Fatal(err)
 	}

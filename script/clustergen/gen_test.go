@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 var update = flag.Bool("update", false, "rewrite the golden files")
@@ -23,7 +25,15 @@ var loadOnce = sync.OnceValues(func() (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	return loadSnapshot(filepath.Join(root, snapshotPath))
+	in, err := versioninput.Read(root)
+	if err != nil {
+		return nil, err
+	}
+	versions, err := loadVersions(in)
+	if err != nil {
+		return nil, err
+	}
+	return versions[0].snap, nil
 })
 
 func testSnapshot(t *testing.T) *snapshot {
@@ -326,7 +336,7 @@ func TestLiterals(t *testing.T) {
 	if got := accessLiteral(&access{Fabric: "S", Timed: true}); got != "spec.Access{Fabric: spec.FabricSensitive, Timed: true}" {
 		t.Errorf("accessLiteral %q", got)
 	}
-	if confLiteral(nil) != "schema.Conformance{}" || confText(nil) != "O" || confComment(nil) != "" || confField(nil) != "" {
+	if confLiteral(nil) != "schema.Conformance{}" || confText(nil) != "O" || confComment(nil, "") != "" || confField(nil) != "" {
 		t.Error("empty conformance")
 	}
 	// An unknown node fails the generation, not a silent "desc".
@@ -427,7 +437,7 @@ func TestDefinitionEnumsAreDeclared(t *testing.T) {
 				}
 				refs++
 				goName := exportName(d.Name)
-				for _, want := range []string{"type " + goName + " ", "var " + goName + "Def = "} {
+				for _, want := range []string{"type " + goName + " ", "func " + goName + "Def("} {
 					if !bytes.Contains(o.Source, []byte(want)) {
 						t.Errorf("%s references %s.%s but does not declare %q", name, def.Name, d.Name, want)
 					}

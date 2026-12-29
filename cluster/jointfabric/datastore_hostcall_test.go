@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -32,7 +33,7 @@ func (s *subjectStore) SetSetting(ctx context.Context, key store.SettingKey, val
 // them.
 func TestDatastoreSetterEntersTheHostsContext(t *testing.T) {
 	st := &subjectStore{}
-	d, err := NewDatastore(t.Context(), DatastoreConfig{Store: st, Key: "ep"})
+	d, err := NewDatastore(t.Context(), DatastoreConfig{Version: versiontest.Profile(), Store: st, Key: "ep"})
 	if err != nil {
 		t.Fatal(err)
 	}

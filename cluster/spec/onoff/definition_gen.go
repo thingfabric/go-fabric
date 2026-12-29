@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package onoff
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0006
 	Name                         = "OnOff"
-	Revision  uint16             = 6
 )
 
 // Attribute ids.
@@ -72,12 +72,16 @@ const (
 	DelayedAllOffEffectVariantDelayedOffSlowFade DelayedAllOffEffectVariantEnum = 2 // M
 )
 
-// DelayedAllOffEffectVariantEnumDef describes DelayedAllOffEffectVariantEnum.
-var DelayedAllOffEffectVariantEnumDef = &spec.Enum{Name: "DelayedAllOffEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
+var defDelayedAllOffEffectVariantEnum = &spec.Enum{Name: "DelayedAllOffEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "DelayedOffFastFade", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "NoFade", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "DelayedOffSlowFade", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DelayedAllOffEffectVariantEnumDef describes DelayedAllOffEffectVariantEnum in the Matter version of p.
+func DelayedAllOffEffectVariantEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDelayedAllOffEffectVariantEnum)
+}
 
 // DyingLightEffectVariantEnum is the DyingLightEffectVariantEnum enum8.
 type DyingLightEffectVariantEnum uint8
@@ -87,10 +91,14 @@ const (
 	DyingLightEffectVariantDyingLightFadeOff DyingLightEffectVariantEnum = 0 // M
 )
 
-// DyingLightEffectVariantEnumDef describes DyingLightEffectVariantEnum.
-var DyingLightEffectVariantEnumDef = &spec.Enum{Name: "DyingLightEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
+var defDyingLightEffectVariantEnum = &spec.Enum{Name: "DyingLightEffectVariantEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "DyingLightFadeOff", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DyingLightEffectVariantEnumDef describes DyingLightEffectVariantEnum in the Matter version of p.
+func DyingLightEffectVariantEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDyingLightEffectVariantEnum)
+}
 
 // EffectIdentifierEnum is the EffectIdentifierEnum enum8.
 type EffectIdentifierEnum uint8
@@ -101,11 +109,15 @@ const (
 	EffectIdentifierDyingLight    EffectIdentifierEnum = 1 // M
 )
 
-// EffectIdentifierEnumDef describes EffectIdentifierEnum.
-var EffectIdentifierEnumDef = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
+var defEffectIdentifierEnum = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "DelayedAllOff", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "DyingLight", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EffectIdentifierEnumDef describes EffectIdentifierEnum in the Matter version of p.
+func EffectIdentifierEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEffectIdentifierEnum)
+}
 
 // OnOffControlBitmap is the OnOffControlBitmap map8.
 type OnOffControlBitmap uint8
@@ -115,10 +127,14 @@ const (
 	OnOffControlAcceptOnlyWhenOn OnOffControlBitmap = 1 << 0 // M
 )
 
-// OnOffControlBitmapDef describes OnOffControlBitmap.
-var OnOffControlBitmapDef = &spec.Bitmap{Name: "OnOffControlBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOnOffControlBitmap = &spec.Bitmap{Name: "OnOffControlBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "AcceptOnlyWhenOn", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OnOffControlBitmapDef describes OnOffControlBitmap in the Matter version of p.
+func OnOffControlBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOnOffControlBitmap)
+}
 
 // StartUpOnOffEnum is the StartUpOnOffEnum enum8.
 type StartUpOnOffEnum uint8
@@ -130,12 +146,16 @@ const (
 	StartUpOnOffToggle StartUpOnOffEnum = 2 // M
 )
 
-// StartUpOnOffEnumDef describes StartUpOnOffEnum.
-var StartUpOnOffEnumDef = &spec.Enum{Name: "StartUpOnOffEnum", Bits: 8, Values: []spec.EnumValue{
+var defStartUpOnOffEnum = &spec.Enum{Name: "StartUpOnOffEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "On", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Toggle", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StartUpOnOffEnumDef describes StartUpOnOffEnum in the Matter version of p.
+func StartUpOnOffEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStartUpOnOffEnum)
+}
 
 // OffRequest is the Off command payload.
 type OffRequest struct{}
@@ -282,9 +302,8 @@ func decodeOnWithTimedOffRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[OnWithTimedOffRequest](n)
 }
 
-// Definition is the OnOff cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 6,
 	Features: []spec.Feature{
 		{Name: "LT", Title: "Lighting", Bit: 0, Conformance: schema.Conformance{Text: "[!OFFONLY]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}}}}},
 		{Name: "DF", Title: "DeadFrontBehavior", Bit: 1, Conformance: schema.Conformance{Text: "[!OFFONLY]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OFFONLY"}}}}}},
@@ -318,7 +337,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStartUpOnOff, Name: "StartUpOnOff",
-			Type:        spec.Type{Name: "StartUpOnOffEnum", Kind: spec.KindEnum, Bits: 8, Enum: StartUpOnOffEnumDef},
+			Type:        spec.Type{Name: "StartUpOnOffEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStartUpOnOffEnum},
 			Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
@@ -353,7 +372,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: EffectIdentifierEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "EffectIdentifier", Type: spec.Type{Name: "EffectIdentifierEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEffectIdentifierEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "EffectVariant", Type: spec.Type{Name: "enum8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeOffWithEffectRequest,
@@ -371,7 +390,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "LT", Op: schema.ConfName, Name: "LT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OnOffControl", Type: spec.Type{Name: "OnOffControlBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OnOffControlBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}}},
+				{ID: 0, Name: "OnOffControl", Type: spec.Type{Name: "OnOffControlBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOnOffControlBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}}},
 				{ID: 1, Name: "OnTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
 				{ID: 2, Name: "OffWaitTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
 			},
@@ -380,4 +399,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OnOff cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

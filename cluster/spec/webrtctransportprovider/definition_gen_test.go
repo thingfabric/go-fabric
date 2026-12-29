@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,38 +26,42 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureMetadata)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureMetadata)
 	for _, f := range []spec.FeatureBit{FeatureMetadata} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef, StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
-	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef, WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
+	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef(p), WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[WebRTCSessionStruct])
 	spectest.RoundTrip(t, ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ICEServerStruct])
 	spectest.RoundTrip(t, ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}, spec.DecodeStruct[ICECandidateStruct])
-	spectest.RoundTripCommand(t, Definition, CmdSolicitOffer, spec.Request, SolicitOfferRequest{StreamUsage: StreamUsageEnum(0), OriginatingEndpointId: datatype.EndpointNumber(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
-	spectest.RoundTripCommand(t, Definition, CmdSolicitOfferResponse, spec.Response, SolicitOfferResponse{WebRtcSessionId: uint16(1), DeferredOffer: true, VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
-	spectest.RoundTripCommand(t, Definition, CmdProvideOffer, spec.Request, ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: "x", StreamUsage: spectest.Ptr(StreamUsageEnum(0)), OriginatingEndpointId: spectest.Ptr(datatype.EndpointNumber(1)), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
-	spectest.RoundTripCommand(t, Definition, CmdProvideOfferResponse, spec.Response, ProvideOfferResponse{WebRtcSessionId: uint16(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
-	spectest.RoundTripCommand(t, Definition, CmdProvideAnswer, spec.Request, ProvideAnswerRequest{WebRtcSessionId: uint16(1), Sdp: "x"})
-	spectest.RoundTripCommand(t, Definition, CmdProvideIceCandidates, spec.Request, ProvideIceCandidatesRequest{WebRtcSessionId: uint16(1), IceCandidates: []ICECandidateStruct{ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}}})
-	spectest.RoundTripCommand(t, Definition, CmdEndSession, spec.Request, EndSessionRequest{WebRtcSessionId: uint16(1), Reason: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripCommand(t, Definition(p), CmdSolicitOffer, spec.Request, SolicitOfferRequest{StreamUsage: StreamUsageEnum(0), OriginatingEndpointId: datatype.EndpointNumber(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
+	spectest.RoundTripCommand(t, Definition(p), CmdSolicitOfferResponse, spec.Response, SolicitOfferResponse{WebRtcSessionId: uint16(1), DeferredOffer: true, VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
+	spectest.RoundTripCommand(t, Definition(p), CmdProvideOffer, spec.Request, ProvideOfferRequest{WebRtcSessionId: spec.ValueOf(uint16(1)), Sdp: "x", StreamUsage: spectest.Ptr(StreamUsageEnum(0)), OriginatingEndpointId: spectest.Ptr(datatype.EndpointNumber(1)), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x"), MetadataEnabled: spectest.Ptr(true), VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)})})
+	spectest.RoundTripCommand(t, Definition(p), CmdProvideOfferResponse, spec.Response, ProvideOfferResponse{WebRtcSessionId: uint16(1), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1)))})
+	spectest.RoundTripCommand(t, Definition(p), CmdProvideAnswer, spec.Request, ProvideAnswerRequest{WebRtcSessionId: uint16(1), Sdp: "x"})
+	spectest.RoundTripCommand(t, Definition(p), CmdProvideIceCandidates, spec.Request, ProvideIceCandidatesRequest{WebRtcSessionId: uint16(1), IceCandidates: []ICECandidateStruct{ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}}})
+	spectest.RoundTripCommand(t, Definition(p), CmdEndSession, spec.Request, EndSessionRequest{WebRtcSessionId: uint16(1), Reason: uint8(1)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -83,7 +89,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +98,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +128,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

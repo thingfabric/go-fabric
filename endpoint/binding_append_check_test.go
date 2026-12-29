@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBindingEntryAppendedOverTheWireIsApplied: a Binding entry a
@@ -25,8 +26,8 @@ import (
 func TestBindingEntryAppendedOverTheWireIsApplied(t *testing.T) {
 	t.Parallel()
 	srv := sourcedBinding()
-	eps := []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
-	d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
+	eps := []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, {Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
+	d := NewTopologyDispatcher(&Topology{Version: versiontest.Profile(), Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
 	d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
 	list := concreteAttrPath(2, bindingdef.ClusterID, bindingdef.AttrBinding)
 	item := list

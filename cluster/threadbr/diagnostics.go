@@ -14,6 +14,8 @@ import (
 
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -70,6 +72,9 @@ var macCountAttrs = []datatype.AttributeID{
 // DiagnosticsConfig carries the ThreadNetworkDiagnostics server's
 // construction parameters.
 type DiagnosticsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// BorderRouter is the border router the server reads; required.
 	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection, a subset of
@@ -112,6 +117,9 @@ var (
 // (DirectThreadNetworkDiagnosticsProvider.cpp:65-92), and the error is
 // logged.
 func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsServer, error) {
+	if err := versiondef.Check(cfg.Version, "threadbr.DiagnosticsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.BorderRouter == nil {
 		return nil, ErrNoBorderRouter
 	}
@@ -140,7 +148,7 @@ func NewDiagnostics(ctx context.Context, cfg DiagnosticsConfig) (*DiagnosticsSer
 	if cfg.Features&tnd.FeatureErrorCounts != 0 {
 		handlers = map[datatype.CommandID]specserver.CommandHandler{tnd.CmdResetCounts: s.resetCounts}
 	}
-	srv, err := specserver.New(tnd.Definition, specserver.Selection{Features: uint32(cfg.Features), Attributes: optional}, specserver.Config{
+	srv, err := specserver.New(tnd.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features), Attributes: optional}, specserver.Config{
 		Initial:  initial,
 		Handlers: handlers,
 	})

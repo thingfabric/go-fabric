@@ -9,6 +9,8 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/im"
@@ -24,6 +26,9 @@ func (openStructValue) EncodeTLV(enc *tlv.Encoder, tag tlv.Tag) { enc.StartStruc
 // command 30 of the served cluster answered by a value whose encoder
 // fails.
 type failingValueDispatcher struct{ *fakeDispatcher }
+
+// Version implements [im.Dispatcher].
+func (failingValueDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d failingValueDispatcher) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	if p.Cluster == servedCluster && p.Attribute == 30 {

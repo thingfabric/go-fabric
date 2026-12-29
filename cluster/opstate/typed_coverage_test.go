@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/opstate"
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
@@ -115,6 +116,7 @@ func TestSetAttributesOvenCavityHoldsThePhasesToTheCluster(t *testing.T) {
 	t.Parallel()
 
 	srv, err := opstate.NewOvenCavityOperationalState(opstate.Config{
+		Version: versiontest.Profile(),
 		Handler: &device{}, States: washerStates, State: opstate.StateStopped,
 	})
 	if err != nil {
@@ -245,6 +247,7 @@ func TestDerivationsBuildTheirOwnGeneratedTypes(t *testing.T) {
 			t.Parallel()
 			rec := &recorder{}
 			srv, err := c.build(opstate.Config{
+				Version: versiontest.Profile(),
 				Handler: &device{}, Commands: c.cmds, States: washerStates, State: opstate.StateRunning,
 				Events: []datatype.EventID{opdef.EventOperationCompletion},
 			})

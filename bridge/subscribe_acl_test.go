@@ -23,6 +23,7 @@ import (
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	core "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -89,7 +90,7 @@ func newACLTestBridge(t *testing.T, fake *aclStoreFake) *Bridge {
 func newACLTestBridgeNet(t *testing.T, fake *aclStoreFake) (*Bridge, *memnet.Network) {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: fake})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: fake})
 	if err != nil {
 		t.Fatalf("NewAccessControl: %v", err)
 	}
@@ -190,6 +191,9 @@ type fakeReadOnlyDispatcher struct {
 	results []im.ReadResult
 }
 
+// Version implements [im.Dispatcher].
+func (*fakeReadOnlyDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (f *fakeReadOnlyDispatcher) Read(_ context.Context, subject contract.Subject, _ im.ConcreteAttributePath) []im.ReadResult {
 	return f.results
 }
@@ -242,6 +246,9 @@ type grantingDispatcher struct {
 	fakeReadOnlyDispatcher
 	asked []uint8
 }
+
+// Version implements [im.Dispatcher].
+func (*grantingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *grantingDispatcher) CheckACL(_ context.Context, subject contract.Subject, _ datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	fabricIndex := subject.Fabric

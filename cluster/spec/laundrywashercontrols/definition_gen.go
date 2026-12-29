@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package laundrywashercontrols
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0053
 	Name                         = "LaundryWasherControls"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -60,17 +60,20 @@ const (
 	NumberOfRinsesMax    NumberOfRinsesEnum = 3 // RINSE
 )
 
-// NumberOfRinsesEnumDef describes NumberOfRinsesEnum.
-var NumberOfRinsesEnumDef = &spec.Enum{Name: "NumberOfRinsesEnum", Bits: 8, Values: []spec.EnumValue{
+var defNumberOfRinsesEnum = &spec.Enum{Name: "NumberOfRinsesEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "None", Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
 	{Value: 1, Name: "Normal", Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
 	{Value: 2, Name: "Extra", Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
 	{Value: 3, Name: "Max", Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"}},
 }}
 
-// Definition is the LaundryWasherControls cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// NumberOfRinsesEnumDef describes NumberOfRinsesEnum in the Matter version of p.
+func NumberOfRinsesEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNumberOfRinsesEnum)
+}
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "SPIN", Title: "Spin", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "RINSE", Title: "Rinse", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -93,7 +96,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNumberOfRinses, Name: "NumberOfRinses",
-			Type:        spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: NumberOfRinsesEnumDef},
+			Type:        spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNumberOfRinsesEnum},
 			Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -101,7 +104,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedRinses, Name: "SupportedRinses",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: NumberOfRinsesEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NumberOfRinsesEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNumberOfRinsesEnum}}},
 			Conformance: schema.Conformance{Text: "RINSE", Op: schema.ConfName, Name: "RINSE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}},
@@ -109,4 +112,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the LaundryWasherControls cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -31,7 +31,7 @@ var typeOtaProvider = Type{
 		{
 			ID: 0x0029, Name: "OtaSoftwareUpdateProvider", Conformance: "M",
 			Mandatory:  true,
-			Definition: otasoftwareupdateproviderdef.Definition,
+			Definition: otasoftwareupdateproviderdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

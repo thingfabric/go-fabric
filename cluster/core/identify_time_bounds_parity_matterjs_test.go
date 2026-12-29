@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_IdentifyTimeBounds: an IdentifyTime write above
@@ -28,7 +29,7 @@ import (
 func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 	t.Cleanup(id.Close)
 	for _, c := range []struct {
 		value any
@@ -60,7 +61,7 @@ func TestParityMatterJS_IdentifyTimeBounds(t *testing.T) {
 func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 	t.Cleanup(id.Close)
 	if _, err := id.MatterInvoke(ctx, 0x00, map[uint8]any{0: uint64(30)}); err != nil {
 		t.Fatalf("Identify(30): %v", err)
@@ -91,7 +92,7 @@ func TestParityMatterJS_IdentifyCommandTimeBounds(t *testing.T) {
 func TestParityMatterJS_IdentifyCountdownZeroReported(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
-	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile(), Clock: clk}))
 	t.Cleanup(id.Close)
 	var (
 		mu      sync.Mutex

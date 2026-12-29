@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	matterid "thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -352,7 +353,7 @@ func checkSensitivePaths(paths []sensitivePath, row, walked func(cluster matteri
 // walkSelects reports whether the node walk selects the list: its
 // generated definition's spectest.FabricSensitiveLists names it.
 func walkSelects(cluster matterid.ClusterID, attribute matterid.AttributeID) bool {
-	def := spec.Lookup(cluster)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 	if def == nil {
 		return false
 	}
@@ -405,7 +406,7 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 	}
 	compared := 0
 	for id := range schema.Clusters() {
-		def := spec.Lookup(id)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			continue
 		}

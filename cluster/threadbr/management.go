@@ -24,6 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/serverlife"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -47,6 +49,9 @@ var (
 // ManagementConfig carries the ThreadBorderRouterManagement server's
 // construction parameters.
 type ManagementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// BorderRouter is the border router the server manages; required.
 	BorderRouter tbrm.BorderRouter
 	// Features is the FeatureMap selection: FeaturePanChange serves
@@ -153,6 +158,9 @@ func (s *ManagementServer) MatterClose(ctx context.Context) error {
 // reads them. The FeatureMap is the selection; the attribute list the
 // mandatory set.
 func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer, error) {
+	if err := versiondef.Check(cfg.Version, "threadbr.ManagementConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.BorderRouter == nil {
 		return nil, ErrNoBorderRouter
 	}
@@ -174,7 +182,7 @@ func NewManagement(ctx context.Context, cfg ManagementConfig) (*ManagementServer
 	if cfg.Features&tbrm.FeaturePanChange != 0 {
 		handlers[tbrm.CmdSetPendingDatasetRequest] = s.setPendingDataset
 	}
-	srv, err := specserver.New(tbrm.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
+	srv, err := specserver.New(tbrm.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Initial:  initial,
 		Handlers: handlers,
 	})

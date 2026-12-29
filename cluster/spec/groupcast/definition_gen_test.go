@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,37 +26,41 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureListener, FeatureSender, FeaturePerGroup)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureListener, FeatureSender, FeaturePerGroup)
 	for _, f := range []spec.FeatureBit{FeatureListener, FeatureSender, FeaturePerGroup} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[GroupcastTestingEnum](t, GroupcastTestingEnumDef, GroupcastTestingDisableTesting, GroupcastTestingEnableListenerTesting, GroupcastTestingEnableSenderTesting)
-	spectest.CheckEnum[GroupcastTestResultEnum](t, GroupcastTestResultEnumDef, GroupcastTestResultSuccess, GroupcastTestResultGeneralError, GroupcastTestResultMessageReplay, GroupcastTestResultFailedAuth, GroupcastTestResultNoAvailableKey, GroupcastTestResultSendFailure)
-	spectest.CheckEnum[MulticastAddrPolicyEnum](t, MulticastAddrPolicyEnumDef, MulticastAddrPolicyIanaAddr, MulticastAddrPolicyPerGroup)
+	spectest.CheckEnum[GroupcastTestingEnum](t, GroupcastTestingEnumDef(p), GroupcastTestingDisableTesting, GroupcastTestingEnableListenerTesting, GroupcastTestingEnableSenderTesting)
+	spectest.CheckEnum[GroupcastTestResultEnum](t, GroupcastTestResultEnumDef(p), GroupcastTestResultSuccess, GroupcastTestResultGeneralError, GroupcastTestResultMessageReplay, GroupcastTestResultFailedAuth, GroupcastTestResultNoAvailableKey, GroupcastTestResultSendFailure)
+	spectest.CheckEnum[MulticastAddrPolicyEnum](t, MulticastAddrPolicyEnumDef(p), MulticastAddrPolicyIanaAddr, MulticastAddrPolicyPerGroup)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, MembershipStruct{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[MembershipStruct])
-	spectest.RoundTripCommand(t, Definition, CmdJoinGroup, spec.Request, JoinGroupRequest{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}, KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), UseAuxiliaryAcl: spectest.Ptr(true), ReplaceEndpoints: spectest.Ptr(true), McastAddrPolicy: spectest.Ptr(MulticastAddrPolicyEnum(0))})
-	spectest.RoundTripCommand(t, Definition, CmdLeaveGroup, spec.Request, LeaveGroupRequest{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)})})
-	spectest.RoundTripCommand(t, Definition, CmdLeaveGroupResponse, spec.Response, LeaveGroupResponse{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}})
-	spectest.RoundTripCommand(t, Definition, CmdUpdateGroupKey, spec.Request, UpdateGroupKeyRequest{GroupId: datatype.GroupID(1), KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
-	spectest.RoundTripCommand(t, Definition, CmdConfigureAuxiliaryAcl, spec.Request, ConfigureAuxiliaryAclRequest{GroupId: datatype.GroupID(1), UseAuxiliaryAcl: true})
-	spectest.RoundTripCommand(t, Definition, CmdGroupcastTesting, spec.Request, GroupcastTestingRequest{TestOperation: GroupcastTestingEnum(0), DurationSeconds: spectest.Ptr(uint16(10))})
-	spectest.RoundTripEvent(t, Definition, EventGroupcastTesting, GroupcastTestingEvent{SourceIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), DestinationIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), GroupId: spectest.Ptr(datatype.GroupID(1)), EndpointId: spectest.Ptr(datatype.EndpointNumber(1)), ClusterId: spectest.Ptr(datatype.ClusterID(1)), ElementId: spectest.Ptr(uint32(1)), AccessAllowed: spectest.Ptr(true), GroupcastTestResult: GroupcastTestResultEnum(0), FabricIndex: datatype.FabricIndex(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrMembership, spec.List[MembershipStruct]([]MembershipStruct{MembershipStruct{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: datatype.FabricIndex(1)}}))
+	spectest.RoundTripCommand(t, Definition(p), CmdJoinGroup, spec.Request, JoinGroupRequest{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}, KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), UseAuxiliaryAcl: spectest.Ptr(true), ReplaceEndpoints: spectest.Ptr(true), McastAddrPolicy: spectest.Ptr(MulticastAddrPolicyEnum(0))})
+	spectest.RoundTripCommand(t, Definition(p), CmdLeaveGroup, spec.Request, LeaveGroupRequest{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)})})
+	spectest.RoundTripCommand(t, Definition(p), CmdLeaveGroupResponse, spec.Response, LeaveGroupResponse{GroupId: datatype.GroupID(1), Endpoints: []datatype.EndpointNumber{datatype.EndpointNumber(1)}})
+	spectest.RoundTripCommand(t, Definition(p), CmdUpdateGroupKey, spec.Request, UpdateGroupKeyRequest{GroupId: datatype.GroupID(1), KeySetId: uint16(1), Key: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1})})
+	spectest.RoundTripCommand(t, Definition(p), CmdConfigureAuxiliaryAcl, spec.Request, ConfigureAuxiliaryAclRequest{GroupId: datatype.GroupID(1), UseAuxiliaryAcl: true})
+	spectest.RoundTripCommand(t, Definition(p), CmdGroupcastTesting, spec.Request, GroupcastTestingRequest{TestOperation: GroupcastTestingEnum(0), DurationSeconds: spectest.Ptr(uint16(10))})
+	spectest.RoundTripEvent(t, Definition(p), EventGroupcastTesting, GroupcastTestingEvent{SourceIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), DestinationIpAddress: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}), GroupId: spectest.Ptr(datatype.GroupID(1)), EndpointId: spectest.Ptr(datatype.EndpointNumber(1)), ClusterId: spectest.Ptr(datatype.ClusterID(1)), ElementId: spectest.Ptr(uint32(1)), AccessAllowed: spectest.Ptr(true), GroupcastTestResult: GroupcastTestResultEnum(0), FabricIndex: datatype.FabricIndex(1)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrMembership, spec.List[MembershipStruct]([]MembershipStruct{MembershipStruct{GroupId: datatype.GroupID(1), Endpoints: spectest.Ptr([]datatype.EndpointNumber{datatype.EndpointNumber(1)}), KeySetId: uint16(1), HasAuxiliaryAcl: spectest.Ptr(true), McastAddrPolicy: MulticastAddrPolicyEnum(0), FabricIndex: datatype.FabricIndex(1)}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -82,7 +88,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +97,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +130,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

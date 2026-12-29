@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAfterOpClosedTellsAtOnce: a change made under a holder's ctx after
@@ -20,7 +21,7 @@ import (
 // commits; it is told when its own tell runs.
 func TestAfterOpClosedTellsAtOnce(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(chimedef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(chimedef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{
 			chimedef.CmdPlayChimeSound: func(context.Context, any) (any, error) { return nil, nil },
 		},

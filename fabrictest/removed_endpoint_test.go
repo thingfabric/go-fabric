@@ -30,13 +30,13 @@ func TestReadClusterOnARemovedEndpoint(t *testing.T) {
 	ep, _ := plug.EndpointNumber()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	if v, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID); err != nil || len(v) == 0 {
-		t.Fatalf("before the removal: %d values, %v", len(v), err)
+	if v, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID); err != nil || len(v.Nodes) == 0 {
+		t.Fatalf("before the removal: %d values, %v", len(v.Nodes), err)
 	}
 	if err := pair.Device.Act(func(n *node.Node) error { return n.Aggregator().Remove(ctx, device.StringKey("plug")) }); err != nil {
 		t.Fatal(err)
 	}
-	if v, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID); err != nil || len(v) != 0 {
-		t.Fatalf("after the removal: %d values, %v; want none and no error", len(v), err)
+	if v, err := fabrictest.ReadCluster(ctx, pair, ep, onoffdef.ClusterID); err != nil || len(v.Nodes) != 0 {
+		t.Fatalf("after the removal: %d values, %v; want none and no error", len(v.Nodes), err)
 	}
 }

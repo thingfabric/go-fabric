@@ -45,63 +45,63 @@ var typeCastingVideoPlayer = Type{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory:  true,
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
 			Mandatory:  true,
-			Definition: mediaplaybackdef.Definition,
+			Definition: mediaplaybackdef.Definition(matter16),
 		},
 		{
 			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
 			Mandatory:  true,
-			Definition: keypadinputdef.Definition,
+			Definition: keypadinputdef.Definition(matter16),
 		},
 		{
 			ID: 0x050A, Name: "ContentLauncher", Conformance: "M",
 			Mandatory:  true,
-			Definition: contentlauncherdef.Definition,
+			Definition: contentlauncherdef.Definition(matter16),
 		},
 		{
 			ID: 0x0097, Name: "Messages", Conformance: "[Rev >= v2]",
-			Definition: messagesdef.Definition,
+			Definition: messagesdef.Definition(matter16),
 		},
 		{
 			ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
-			Definition: wakeonlandef.Definition,
+			Definition: wakeonlandef.Definition(matter16),
 		},
 		{
 			ID: 0x0504, Name: "Channel", Conformance: "O",
-			Definition: channeldef.Definition,
+			Definition: channeldef.Definition(matter16),
 		},
 		{
 			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-			Definition: targetnavigatordef.Definition,
+			Definition: targetnavigatordef.Definition(matter16),
 		},
 		{
 			ID: 0x0507, Name: "MediaInput", Conformance: "PhysicalInputs",
-			Definition: mediainputdef.Definition,
+			Definition: mediainputdef.Definition(matter16),
 		},
 		{
 			ID: 0x0508, Name: "LowPower", Conformance: "O",
-			Definition: lowpowerdef.Definition,
+			Definition: lowpowerdef.Definition(matter16),
 		},
 		{
 			ID: 0x050B, Name: "AudioOutput", Conformance: "O",
-			Definition: audiooutputdef.Definition,
+			Definition: audiooutputdef.Definition(matter16),
 		},
 		{
 			ID: 0x050C, Name: "ApplicationLauncher", Conformance: "ContentAppPlatform",
 			Features: 0x1, FeatureNames: []string{"AP"},
-			Definition: applicationlauncherdef.Definition,
+			Definition: applicationlauncherdef.Definition(matter16),
 		},
 		{
 			ID: 0x050E, Name: "AccountLogin", Conformance: "O",
-			Definition: accountlogindef.Definition,
+			Definition: accountlogindef.Definition(matter16),
 		},
 		{
 			ID: 0x050F, Name: "ContentControl", Conformance: "P, [Rev >= v2]",
-			Definition: contentcontroldef.Definition,
+			Definition: contentcontroldef.Definition(matter16),
 		},
 	},
 }

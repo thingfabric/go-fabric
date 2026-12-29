@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/outbox"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -887,6 +888,17 @@ func (n *Node) ConnectionState() ConnectionState {
 
 // ID is the node's local id.
 func (n *Node) ID() string { return n.cfg.ID }
+
+// Version is the profile of the Matter version the node's data is described
+// in — its clusters' definitions, the names and types of its values — from the
+// SpecificationVersion its BasicInformation states: the served version nearest
+// to it ([schema.VersionProfileNearest]). It says how the node's data is read,
+// not what the node can do: that its own lists say.
+func (n *Node) Version() *schema.VersionProfile {
+	n.mu.RLock()
+	defer n.mu.RUnlock()
+	return n.s.version
+}
 
 // bind sets the node's peer and interaction — a [Registry] binds a node
 // it created unbound once the node is commissioned

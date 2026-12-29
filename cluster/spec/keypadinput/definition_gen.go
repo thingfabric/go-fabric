@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package keypadinput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0509
 	Name                         = "KeypadInput"
-	Revision  uint16             = 1
 )
 
 // Command ids.
@@ -141,8 +141,7 @@ const (
 	CecKeyCodeData                      CecKeyCodeEnum = 118 // M
 )
 
-// CecKeyCodeEnumDef describes CecKeyCodeEnum.
-var CecKeyCodeEnumDef = &spec.Enum{Name: "CecKeyCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defCecKeyCodeEnum = &spec.Enum{Name: "CecKeyCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Select", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Up", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Down", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -230,6 +229,9 @@ var CecKeyCodeEnumDef = &spec.Enum{Name: "CecKeyCodeEnum", Bits: 8, Values: []sp
 	{Value: 118, Name: "Data", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// CecKeyCodeEnumDef describes CecKeyCodeEnum in the Matter version of p.
+func CecKeyCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defCecKeyCodeEnum) }
+
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
 
@@ -240,12 +242,14 @@ const (
 	StatusInvalidKeyInCurrentState StatusEnum = 2 // M
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "UnsupportedKey", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidKeyInCurrentState", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
 
 // SendKeyRequest is the SendKey command payload.
 type SendKeyRequest struct {
@@ -299,9 +303,8 @@ func decodeSendKeyRequest(n spec.Node) (any, error) { return spec.DecodeStruct[S
 
 func decodeSendKeyResponse(n spec.Node) (any, error) { return spec.DecodeStruct[SendKeyResponse](n) }
 
-// Definition is the KeypadInput cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "NV", Title: "NavigationKeyCodes", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "LK", Title: "LocationKeys", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -314,7 +317,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "KeyCode", Type: spec.Type{Name: "CecKeyCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CecKeyCodeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "KeyCode", Type: spec.Type{Name: "CecKeyCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCecKeyCodeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSendKeyRequest,
 		},
@@ -323,11 +326,24 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSendKeyResponse,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the KeypadInput cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

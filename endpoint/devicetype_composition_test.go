@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -121,7 +122,7 @@ func TestDeviceTypeOutsideNodeScope(t *testing.T) {
 	if slices.Contains(p.nodeScopeOf(datatype.EndpointNumber(root.id)), datatype.EndpointNumber(deep.id)) || slices.Contains(p.of(datatype.EndpointNumber(root.id)).compositionScope(), datatype.EndpointNumber(inner.id)) {
 		t.Error("the outer node scope or composition enters the inner node")
 	}
-	if got := ValidateDeviceTypes(&Topology{Endpoints: []*Endpoint{nil}}); got != nil {
+	if got := ValidateDeviceTypes(&Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{nil}}); got != nil {
 		t.Errorf("a topology of nil endpoints has violations %v", got)
 	}
 }

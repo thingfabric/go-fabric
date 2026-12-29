@@ -14,6 +14,7 @@ import (
 	tma "thingfabric.dev/go-fabric/cluster/spec/temperaturealarm"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -48,14 +49,14 @@ func TestParityMatterJS_AlarmBaseServers(t *testing.T) {
 		features []uint32
 		modify   []bool
 	}{
-		{dwa.Definition, func(f uint32, m bool) (*alarmbase.Server, error) {
-			return alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Features: dwa.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m)})
+		{dwa.Definition(versiontest.Profile()), func(f uint32, m bool) (*alarmbase.Server, error) {
+			return alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Version: versiontest.Profile(), Features: dwa.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m)})
 		}, []uint32{0, uint32(dwa.FeatureReset)}, []bool{false, true}},
-		{rfa.Definition, func(uint32, bool) (*alarmbase.Server, error) {
-			return alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Supported: 1, Mask: 1})
+		{rfa.Definition(versiontest.Profile()), func(uint32, bool) (*alarmbase.Server, error) {
+			return alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Version: versiontest.Profile(), Supported: 1, Mask: 1})
 		}, []uint32{0}, []bool{false}},
-		{tma.Definition, func(f uint32, m bool) (*alarmbase.Server, error) {
-			return alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m), Thresholds: allThresholds})
+		{tma.Definition(versiontest.Profile()), func(f uint32, m bool) (*alarmbase.Server, error) {
+			return alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Version: versiontest.Profile(), Features: tma.Feature(f), Supported: 1, Latch: 1, Mask: 1, Commands: commands(m), Thresholds: allThresholds})
 		}, temperatureSelections(), []bool{false, true}},
 	} {
 		for _, f := range d.features {
@@ -79,7 +80,7 @@ func temperatureSelections() []uint32 {
 		for _, side := range []uint32{uint32(tma.FeatureOverTemperature), uint32(tma.FeatureUnderTemperature), uint32(tma.FeatureOverTemperature | tma.FeatureUnderTemperature)} {
 			for _, lvl := range []uint32{0, uint32(tma.FeatureMajorThreshold), uint32(tma.FeatureMajorThreshold | tma.FeatureMinorThreshold)} {
 				f := r | side | lvl
-				if spec.CheckFeatures(tma.Definition, f) == nil {
+				if spec.CheckFeatures(tma.Definition(versiontest.Profile()), f) == nil {
 					out = append(out, f)
 				}
 			}
@@ -95,7 +96,7 @@ func temperatureSelections() []uint32 {
 // feature.
 func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{})
+	srv, err := alarmbase.NewRefrigeratorAlarm(alarmbase.RefrigeratorAlarmConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestParityMatterJS_AlarmBaseDisallowed(t *testing.T) {
 	if cmds := srv.MatterDescribe().AcceptedCommands; len(cmds) != 0 {
 		t.Errorf("RefrigeratorAlarm accepts %v, want none", cmds)
 	}
-	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: tma.FeatureOverTemperature | tma.FeatureOverCriticalAdjustable, Thresholds: allThresholds}); err == nil {
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Version: versiontest.Profile(), Features: tma.FeatureOverTemperature | tma.FeatureOverCriticalAdjustable, Thresholds: allThresholds}); err == nil {
 		t.Error("TemperatureAlarm with OCRIADJ built")
 	}
 }

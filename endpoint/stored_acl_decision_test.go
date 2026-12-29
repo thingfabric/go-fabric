@@ -13,6 +13,7 @@ import (
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -77,7 +78,7 @@ func storedACLDecisions(t *testing.T) string {
 			for _, subj := range [][]uint64{nil, {listed}} {
 				for _, ts := range targetSets {
 					row := storedRows{{FabricIndex: fabric, Privilege: priv, AuthMode: auth, Subjects: subj, Targets: ts.targets}}
-					d := &TopologyDispatcher{topology: &Topology{}}
+					d := &TopologyDispatcher{topology: &Topology{Version: versiontest.Profile()}}
 					d.SetACLLister(mattercore.StoredACL{Store: row})
 					for _, s := range subjects {
 						for req := datatype.PrivilegeView; req <= datatype.PrivilegeAdminister; req++ {
@@ -136,7 +137,7 @@ func storedACLAuxiliaryDecisions(b *strings.Builder) {
 	}
 	for priv := datatype.PrivilegeView; priv <= datatype.PrivilegeAdminister; priv++ {
 		for _, stored := range []storedRows{nil, {{FabricIndex: fabric, Privilege: datatype.PrivilegeOperate, AuthMode: datatype.AuthModeGroup, Subjects: []uint64{7}}}} {
-			d := &TopologyDispatcher{topology: &Topology{}}
+			d := &TopologyDispatcher{topology: &Topology{Version: versiontest.Profile()}}
 			d.SetACLLister(mattercore.StoredACL{Store: stored})
 			d.SetAuxiliaryACL(auxRows{auxGroupEntry(priv, 1)})
 			for _, s := range subjects {

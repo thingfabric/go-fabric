@@ -8,6 +8,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -26,7 +27,7 @@ func (everyFabricSource) ListFabrics(context.Context) ([]store.FabricRecord, err
 
 // sourcedBinding is NewBinding with every fabric as its source.
 func sourcedBinding() *mattercore.Binding {
-	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))
+	b := mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))
 	b.SetFabricSource(everyFabricSource{})
 	return b
 }

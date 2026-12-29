@@ -506,17 +506,17 @@ func (s *DoorLockServer) findUserIndexForCredential(credType uint8, index uint16
 // always takes the credential added before it with it — this module's
 // transaction boundary, not a matter.js line.
 func (s *DoorLockServer) checkUserRecord(u *store.DoorLockUser) error {
-	if err := s.checkEnumValue("UserStatus", lockdef.UserStatusEnumDef, u.UserStatus); err != nil {
+	if err := s.checkEnumValue("UserStatus", lockdef.UserStatusEnumDef(s.profile), u.UserStatus); err != nil {
 		return err
 	}
-	if err := s.checkEnumValue("UserType", lockdef.UserTypeEnumDef, u.UserType); err != nil {
+	if err := s.checkEnumValue("UserType", lockdef.UserTypeEnumDef(s.profile), u.UserType); err != nil {
 		return err
 	}
-	if err := s.checkEnumValue("CredentialRule", lockdef.CredentialRuleEnumDef, u.CredentialRule); err != nil {
+	if err := s.checkEnumValue("CredentialRule", lockdef.CredentialRuleEnumDef(s.profile), u.CredentialRule); err != nil {
 		return err
 	}
 	for _, c := range u.Credentials {
-		if err := s.checkEnumValue("Credentials.CredentialType", lockdef.CredentialTypeEnumDef, c.Type); err != nil {
+		if err := s.checkEnumValue("Credentials.CredentialType", lockdef.CredentialTypeEnumDef(s.profile), c.Type); err != nil {
 			return err
 		}
 	}

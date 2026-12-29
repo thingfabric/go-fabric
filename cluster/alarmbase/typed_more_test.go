@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/alarmbase"
@@ -24,7 +25,7 @@ import (
 // and a patch that sets only a fixed attribute to its value changes nothing.
 func TestTypedSetRefusals(t *testing.T) {
 	t.Parallel()
-	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Features: dwa.FeatureReset, Supported: 0x3, Latch: 0x1})
+	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{Version: versiontest.Profile(), Features: dwa.FeatureReset, Supported: 0x3, Latch: 0x1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestTypedSetRefusals(t *testing.T) {
 func TestTypedSetThresholds(t *testing.T) {
 	t.Parallel()
 	f := tma.FeatureOverTemperature | tma.FeatureMajorThreshold
-	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: f, Supported: 0x1, Thresholds: allThresholds})
+	srv, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Version: versiontest.Profile(), Features: f, Supported: 0x1, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +78,7 @@ func TestGeneratedRequestsByPointer(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	f := tma.FeatureReset | tma.FeatureOverTemperature
-	temp, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Features: f, Supported: 0x1, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Thresholds: allThresholds})
+	temp, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Version: versiontest.Profile(), Features: f, Supported: 0x1, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms}, Thresholds: allThresholds})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +103,7 @@ func TestGeneratedRequestsByPointer(t *testing.T) {
 // UNDER (conformance O.a+); the definition refuses the empty selection.
 func TestTemperatureAlarmWithoutADirection(t *testing.T) {
 	t.Parallel()
-	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{}); err == nil {
+	if _, err := alarmbase.NewTemperatureAlarm(alarmbase.TemperatureAlarmConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("a TemperatureAlarm without OVER or UNDER was built")
 	}
 }

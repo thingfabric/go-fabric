@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -26,7 +27,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 			t.Errorf("keptElsewhere 0x%04X/0x%04X: no such attribute in the schema", ca.cluster, ca.attribute)
 			continue
 		}
-		def := spec.Lookup(ca.cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(ca.cluster)
 		if def == nil {
 			t.Errorf("keptElsewhere 0x%04X/0x%04X: no generated definition of the cluster", ca.cluster, ca.attribute)
 			continue
@@ -34,7 +35,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 		if a := def.Attribute(ca.attribute); a == nil || !a.Quality.NonVolatile {
 			t.Errorf("keptElsewhere 0x%04X/0x%04X: not a nonvolatile attribute of the definition", ca.cluster, ca.attribute)
 		}
-		if nonVolatileKept(ca.cluster, ca.attribute) {
+		if nonVolatileKept(spec.DefinitionsOf(versiontest.Profile()), ca.cluster, ca.attribute) {
 			t.Errorf("keptElsewhere 0x%04X/0x%04X: still kept by the persister", ca.cluster, ca.attribute)
 		}
 	}
@@ -43,7 +44,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 			t.Errorf("keptElsewhereClusters 0x%04X: no such cluster in the schema", c)
 			continue
 		}
-		def := spec.Lookup(c)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(c)
 		if def == nil {
 			t.Errorf("keptElsewhereClusters 0x%04X: no generated definition", c)
 			continue
@@ -52,7 +53,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 		for _, a := range def.Attributes {
 			if a.Quality.NonVolatile {
 				found = true
-				if nonVolatileKept(c, a.ID) {
+				if nonVolatileKept(spec.DefinitionsOf(versiontest.Profile()), c, a.ID) {
 					t.Errorf("keptElsewhereClusters 0x%04X: attribute 0x%04X still kept by the persister", c, a.ID)
 				}
 			}
@@ -71,13 +72,13 @@ func TestKeptListsHaveADecoder(t *testing.T) {
 	t.Parallel()
 	restored := map[string]bool{"CameraAvStreamManagement.StreamUsagePriorities": true}
 	for clusterID := range schema.Clusters() {
-		def := spec.Lookup(clusterID)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(clusterID)
 		if def == nil {
 			continue
 		}
 		for i := range def.Attributes {
 			a := &def.Attributes[i]
-			if a.Type.Kind == spec.KindList && a.Decode == nil && nonVolatileKept(clusterID, a.ID) && !restored[def.Name+"."+a.Name] {
+			if a.Type.Kind == spec.KindList && a.Decode == nil && nonVolatileKept(spec.DefinitionsOf(versiontest.Profile()), clusterID, a.ID) && !restored[def.Name+"."+a.Name] {
 				t.Errorf("%s.%s: no decoder, and no server is named that restores it", def.Name, a.Name)
 			}
 		}

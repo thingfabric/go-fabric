@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // panel is a host device: it records the commands it is handed.
@@ -63,6 +64,7 @@ func latch(v bool) *spec.Nullable[bool] { return &spec.Nullable[bool]{Value: v} 
 func chipPanel(p *panel) closure.DimensionConfig {
 	auto := cd.ThreeLevelAutoAuto
 	return closure.DimensionConfig{
+		Version: versiontest.Profile(),
 		Features: cd.FeaturePositioning | cd.FeatureMotionLatching | cd.FeatureUnit |
 			cd.FeatureLimitation | cd.FeatureSpeed | cd.FeatureRotation,
 		Handler: p, Resolution: 100, StepValue: 1000,
@@ -122,6 +124,7 @@ func TestDimensionConstruction(t *testing.T) {
 	}
 	// Degrees: a span of at most 360 within -360..360.
 	deg := closure.DimensionConfig{
+		Version:  versiontest.Profile(),
 		Features: cd.FeaturePositioning | cd.FeatureUnit | cd.FeatureRotation,
 		Handler:  &panel{}, Resolution: 1, StepValue: 1, Unit: cd.ClosureUnitDegree,
 	}
@@ -134,14 +137,14 @@ func TestDimensionConstruction(t *testing.T) {
 	deg.UnitRange = &cd.UnitRangeStruct{Min: -180, Max: 180}
 	newDimension(t, deg)
 	// Fields of features the server lacks.
-	lt := closure.DimensionConfig{Features: cd.FeatureMotionLatching, Handler: &panel{}}
+	lt := closure.DimensionConfig{Version: versiontest.Profile(), Features: cd.FeatureMotionLatching, Handler: &panel{}}
 	for _, st := range []cd.DimensionStateStruct{{Position: pos(0)}, {Speed: speedOf(0)}} {
 		lt.CurrentState = &st
 		if _, err := closure.NewDimension(lt); !errors.Is(err, closure.ErrDimensionValue) {
 			t.Errorf("LT-only state %+v: %v", st, err)
 		}
 	}
-	ps := closure.DimensionConfig{Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{}, Resolution: 1, StepValue: 1}
+	ps := closure.DimensionConfig{Version: versiontest.Profile(), Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{}, Resolution: 1, StepValue: 1}
 	ps.CurrentState = &cd.DimensionStateStruct{Latch: latch(true)}
 	if _, err := closure.NewDimension(ps); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("PS-only latch: %v", err)
@@ -186,6 +189,7 @@ func TestDimensionReads(t *testing.T) {
 		t.Error("a write to LimitRange was accepted")
 	}
 	tr := newDimension(t, closure.DimensionConfig{
+		Version:  versiontest.Profile(),
 		Features: cd.FeaturePositioning | cd.FeatureTranslation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, TranslationDirection: cd.TranslationDirectionUpward,
 	})
@@ -196,6 +200,7 @@ func TestDimensionReads(t *testing.T) {
 		t.Errorf("a null CurrentState reads %v", v)
 	}
 	md := newDimension(t, closure.DimensionConfig{
+		Version:  versiontest.Profile(),
 		Features: cd.FeaturePositioning | cd.FeatureModulation, Handler: &panel{},
 		Resolution: 1, StepValue: 1, ModulationType: cd.ModulationTypeOpacity,
 	})
@@ -269,6 +274,7 @@ func TestSetTarget(t *testing.T) {
 	// Rounding to the grid can leave 100 %: TargetState refuses it, and
 	// chip answers FAILURE (ClosureDimensionCluster.cpp:564).
 	coarse := newDimension(t, closure.DimensionConfig{
+		Version:  versiontest.Profile(),
 		Features: cd.FeaturePositioning | cd.FeatureRotation, Handler: &panel{},
 		Resolution: 6000, StepValue: 6000, CurrentState: &cd.DimensionStateStruct{Position: pos(0)},
 	})
@@ -289,6 +295,7 @@ func TestSetTargetLatchModes(t *testing.T) {
 	t.Parallel()
 	p := &panel{}
 	srv := newDimension(t, closure.DimensionConfig{
+		Version:  versiontest.Profile(),
 		Features: cd.FeatureMotionLatching, Handler: p,
 		LatchControlModes: cd.LatchControlModesRemoteLatching,
 		CurrentState:      &cd.DimensionStateStruct{Latch: latch(false)},
@@ -490,7 +497,7 @@ func TestDimensionSetters(t *testing.T) {
 	if err := srv.SetTargetState(context.Background(), &cd.DimensionStateStruct{Position: pos(10100)}); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("target above 100 %%: %v", err)
 	}
-	lt := newDimension(t, closure.DimensionConfig{Features: cd.FeatureMotionLatching, Handler: &panel{}})
+	lt := newDimension(t, closure.DimensionConfig{Version: versiontest.Profile(), Features: cd.FeatureMotionLatching, Handler: &panel{}})
 	if err := lt.SetUnitRange(context.Background(), nil); !errors.Is(err, closure.ErrDimensionValue) {
 		t.Errorf("UnitRange without UT: %v", err)
 	}

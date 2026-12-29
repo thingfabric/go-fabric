@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package icdmanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0046
 	Name                         = "IcdManagement"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -76,11 +76,13 @@ const (
 	ClientTypeEphemeral ClientTypeEnum = 1 // M
 )
 
-// ClientTypeEnumDef describes ClientTypeEnum.
-var ClientTypeEnumDef = &spec.Enum{Name: "ClientTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defClientTypeEnum = &spec.Enum{Name: "ClientTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Permanent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Ephemeral", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ClientTypeEnumDef describes ClientTypeEnum in the Matter version of p.
+func ClientTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defClientTypeEnum) }
 
 // MonitoringRegistrationStruct is the MonitoringRegistrationStruct struct.
 type MonitoringRegistrationStruct struct {
@@ -135,14 +137,18 @@ func (v MonitoringRegistrationStruct) Clone() MonitoringRegistrationStruct {
 	return c
 }
 
-// MonitoringRegistrationStructDef describes MonitoringRegistrationStruct.
-var MonitoringRegistrationStructDef = &spec.Struct{Name: "MonitoringRegistrationStruct", Fields: []spec.Field{
+var defMonitoringRegistrationStruct = &spec.Struct{Name: "MonitoringRegistrationStruct", Fields: []spec.Field{
 	{ID: 1, Name: "CheckInNodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
 	{ID: 2, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true},
 	{ID: 3, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}, Quality: spec.Quality{NonVolatile: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
-	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: spec.NumberDefault(0)},
+	{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defClientTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{NonVolatile: true}, FabricSensitive: true, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// MonitoringRegistrationStructDef describes MonitoringRegistrationStruct in the Matter version of p.
+func MonitoringRegistrationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMonitoringRegistrationStruct)
+}
 
 // OperatingModeEnum is the OperatingModeEnum enum8.
 type OperatingModeEnum uint8
@@ -153,11 +159,15 @@ const (
 	OperatingModeLit OperatingModeEnum = 1 // M
 )
 
-// OperatingModeEnumDef describes OperatingModeEnum.
-var OperatingModeEnumDef = &spec.Enum{Name: "OperatingModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defOperatingModeEnum = &spec.Enum{Name: "OperatingModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Sit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Lit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OperatingModeEnumDef describes OperatingModeEnum in the Matter version of p.
+func OperatingModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOperatingModeEnum)
+}
 
 // UserActiveModeTriggerBitmap is the UserActiveModeTriggerBitmap map32.
 type UserActiveModeTriggerBitmap uint32
@@ -183,8 +193,7 @@ const (
 	UserActiveModeTriggerAppDefinedButton         UserActiveModeTriggerBitmap = 1 << 16 // M
 )
 
-// UserActiveModeTriggerBitmapDef describes UserActiveModeTriggerBitmap.
-var UserActiveModeTriggerBitmapDef = &spec.Bitmap{Name: "UserActiveModeTriggerBitmap", Bits: 32, Members: []spec.BitmapMember{
+var defUserActiveModeTriggerBitmap = &spec.Bitmap{Name: "UserActiveModeTriggerBitmap", Bits: 32, Members: []spec.BitmapMember{
 	{Name: "PowerCycle", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "SettingsMenu", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "CustomInstruction", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -203,6 +212,11 @@ var UserActiveModeTriggerBitmapDef = &spec.Bitmap{Name: "UserActiveModeTriggerBi
 	{Name: "SetupButtonTimes", Bit: 15, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "AppDefinedButton", Bit: 16, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// UserActiveModeTriggerBitmapDef describes UserActiveModeTriggerBitmap in the Matter version of p.
+func UserActiveModeTriggerBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defUserActiveModeTriggerBitmap)
+}
 
 // RegisterClientRequest is the RegisterClient command payload.
 type RegisterClientRequest struct {
@@ -418,9 +432,8 @@ func decodeAttrRegisteredClients(n spec.Node) (any, error) {
 	return spec.List[MonitoringRegistrationStruct](v), err
 }
 
-// Definition is the IcdManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "CIP", Title: "CheckInProtocolSupport", Bit: 0, Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
 		{Name: "UAT", Title: "UserActiveModeTrigger", Bit: 1, Conformance: schema.Conformance{Text: "LITS, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LITS"}, {Op: schema.ConfOptional}}}},
@@ -455,7 +468,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRegisteredClients, Name: "RegisteredClients",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MonitoringRegistrationStruct", Kind: spec.KindStruct, Struct: MonitoringRegistrationStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MonitoringRegistrationStruct", Kind: spec.KindStruct, Struct: defMonitoringRegistrationStruct}}},
 			Conformance: schema.Conformance{Text: "CIP", Op: schema.ConfName, Name: "CIP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -482,7 +495,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrUserActiveModeTriggerHint, Name: "UserActiveModeTriggerHint",
-			Type:        spec.Type{Name: "UserActiveModeTriggerBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: UserActiveModeTriggerBitmapDef},
+			Type:        spec.Type{Name: "UserActiveModeTriggerBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: defUserActiveModeTriggerBitmap},
 			Conformance: schema.Conformance{Text: "UAT", Op: schema.ConfName, Name: "UAT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -499,7 +512,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperatingMode, Name: "OperatingMode",
-			Type:        spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperatingModeEnumDef},
+			Type:        spec.Type{Name: "OperatingModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperatingModeEnum},
 			Conformance: schema.Conformance{Text: "LITS", Op: schema.ConfName, Name: "LITS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -524,7 +537,7 @@ var Definition = &spec.Cluster{
 				{ID: 1, Name: "MonitoredSubject", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Key", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 				{ID: 3, Name: "VerificationKey", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true, Relaxed: "matter.js packages/node/src/behaviors/icd-management/IcdManagementServer.ts:58-69 at 2fc8945be"},
-				{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ClientTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "ClientType", Type: spec.Type{Name: "ClientTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defClientTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRegisterClientRequest,
 		},
@@ -570,4 +583,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the IcdManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bdx/otaimage"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -36,7 +37,7 @@ func TestOTAPushToTheReferenceDaemon(t *testing.T) {
 	logger := slog.New(slog.DiscardHandler)
 	dir := t.TempDir()
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), harness: true, logger: logger}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: newFleet().actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: newFleet().actions})
 	if err != nil {
 		t.Fatal(err)
 	}

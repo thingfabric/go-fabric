@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 )
 
 // The resolved layer of parity/schema.json, as script/extract-from-matter-js.ts
@@ -26,6 +25,8 @@ type snapshot struct {
 	// other clusters reference by "Owner.Name": WebRtcTransportDefinitions
 	// at the pin.
 	Definitions []*cluster `json:"definitions"`
+	// name is the file the snapshot was read from.
+	name string
 }
 
 type cluster struct {
@@ -44,12 +45,16 @@ type cluster struct {
 	// Extension is set for an entry of a host's "extensions": the
 	// elements a source adds to the standard cluster of this id and name.
 	Extension bool `json:"-"`
+	// note is the version note of a cluster of a union that not every
+	// version has ([versioninput.Note]).
+	note string
 }
 
 type element struct {
 	ID        uint32     `json:"id"`
 	Name      string     `json:"name"`
 	Effective *effective `json:"effective"`
+	note      string     // as cluster.note
 }
 
 // effective is an element's resolved description. Attributes use the value
@@ -81,7 +86,11 @@ type value struct {
 	// IsSecret is matter.js's mark for a key, passcode or credential
 	// whose value its logs redact, read through the base chain at
 	// extraction (effectiveIsSecret) and present only when true.
-	IsSecret bool `json:"isSecret"`
+	IsSecret bool   `json:"isSecret"`
+	note     string // as cluster.note
+	// optional is set in a union on a field one version requires and
+	// another does not require or have.
+	optional bool
 }
 
 type conformance struct {
@@ -116,6 +125,7 @@ type feature struct {
 		Title       string       `json:"title"`
 		Conformance *conformance `json:"conformance"`
 	} `json:"effective"`
+	note string // as cluster.note
 }
 
 type datatype struct {
@@ -134,7 +144,8 @@ type datatype struct {
 	// raw is the datatype's whole JSON object, every key included: the
 	// structural comparison of a derived cluster's datatype with its
 	// base's ([generator.sameAsBase]) reads it, not the decoded subset.
-	raw json.RawMessage
+	raw  json.RawMessage
+	note string // as cluster.note
 }
 
 // UnmarshalJSON decodes a datatype and keeps its raw JSON.
@@ -145,14 +156,6 @@ func (d *datatype) UnmarshalJSON(b []byte) error {
 	}
 	d.raw = append(json.RawMessage(nil), b...)
 	return nil
-}
-
-func loadSnapshot(path string) (*snapshot, error) {
-	raw, err := os.ReadFile(path) //nolint:gosec // the module's own snapshot
-	if err != nil {
-		return nil, err
-	}
-	return parseSnapshot(raw)
 }
 
 func parseSnapshot(raw []byte) (*snapshot, error) {

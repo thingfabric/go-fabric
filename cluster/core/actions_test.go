@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type actionsStub struct {
@@ -52,7 +53,7 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 	for i := range 300 {
 		host.lists = append(host.lists, actionsdef.EndpointListStruct{EndpointListId: uint16(i), Name: "x"})
 	}
-	a, err := NewActions(ActionsConfig{Host: host})
+	a, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: host})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +65,7 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 	if l, ok := v.(spec.List[actionsdef.EndpointListStruct]); !ok || len(l) != actionsMaxListLength {
 		t.Errorf("EndpointLists has %d entries, want the first 256", len(v.(spec.List[actionsdef.EndpointListStruct])))
 	}
-	if _, err := actionsdef.Definition.Attribute(actionsdef.AttrActionList).Decode(spectest.Decode(t, spectest.Encode(t, spec.List[actionsdef.ActionStruct](host.actions)))); err != nil {
+	if _, err := actionsdef.Definition(versiontest.Profile()).Attribute(actionsdef.AttrActionList).Decode(spectest.Decode(t, spectest.Encode(t, spec.List[actionsdef.ActionStruct](host.actions)))); err != nil {
 		t.Errorf("ActionList does not decode: %v", err)
 	}
 	var changed []datatype.AttributeID
@@ -87,7 +88,7 @@ func TestActionsListsAreTheHosts(t *testing.T) {
 func TestActionsCommandStatuses(t *testing.T) {
 	t.Parallel()
 	host := newActionsStub()
-	a, err := NewActions(ActionsConfig{Host: host})
+	a, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: host})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +162,7 @@ func TestActionsRequestShapes(t *testing.T) {
 
 func TestActionsEvents(t *testing.T) {
 	t.Parallel()
-	a, err := NewActions(ActionsConfig{Host: newActionsStub()})
+	a, err := NewActions(ActionsConfig{Version: versiontest.Profile(), Host: newActionsStub()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/client/jcm"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // resultOf is the result of one step.
@@ -43,7 +44,7 @@ func TestErrorDuringStagePropagatesToCompletion(t *testing.T) {
 
 // TestStoreEndpointIdSuccess is TestJCMCommissionee.cpp:486-509.
 func TestStoreEndpointIdSuccess(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	if r := resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID); r != jcm.Success {
 		t.Fatalf("result %s", r)
 	}
@@ -54,7 +55,7 @@ func TestStoreEndpointIdSuccess(t *testing.T) {
 
 // TestStoreEndpointIdError is TestJCMCommissionee.cpp:511-534.
 func TestStoreEndpointIdError(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	_ = resultOf(t, fx.a.newCommissionee(3, 55).storeEndpointID)
 	if r := resultOf(t, fx.a.newCommissionee(3, jcm.InvalidEndpointID).storeEndpointID); r != jcm.InvalidAdministratorEndpointID {
 		t.Fatalf("result %s", r)
@@ -66,7 +67,7 @@ func TestStoreEndpointIdError(t *testing.T) {
 
 // TestReadCommissionerAdminFabricIndexSuccess is TestJCMCommissionee.cpp:536-550.
 func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	fx.a.reach = &fakeReach{f: fx.f, adminIndex: 1}
 	c := fx.a.newCommissionee(3, 77)
 	if r := resultOf(t, c.readCommissionerAdminFabricIndex); r != jcm.Success || c.info.AdminFabricIndex != 1 {
@@ -88,7 +89,7 @@ func TestReadCommissionerAdminFabricIndexSuccess(t *testing.T) {
 
 // TestReadAdminFabricsPopulatesCommissionerInfo is TestJCMCommissionee.cpp:552-583.
 func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	c := fx.a.newCommissionee(3, 78)
 	c.info.AdminFabricIndex = 3
 	if err := c.readAdminFabrics(t.Context()); err != nil {
@@ -105,7 +106,7 @@ func TestReadAdminFabricsPopulatesCommissionerInfo(t *testing.T) {
 
 // TestReadAdminCertsPopulatesCommissionerRcac is TestJCMCommissionee.cpp:615-642.
 func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	c := fx.a.newCommissionee(3, 79)
 	c.info.RootPublicKey = fx.f.rootPub
 	if err := c.readAdminCerts(t.Context()); err != nil {
@@ -122,7 +123,7 @@ func TestReadAdminCertsPopulatesCommissionerRcac(t *testing.T) {
 
 // TestReadAdminNOCsPopulatesCommissionerCerts is TestJCMCommissionee.cpp:644-676.
 func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	c := fx.a.newCommissionee(3, 80)
 	c.info.AdminFabricIndex = 3
 	if err := c.readAdminNOCs(t.Context()); err != nil {
@@ -135,7 +136,7 @@ func TestReadAdminNOCsPopulatesCommissionerCerts(t *testing.T) {
 
 // TestValidateAdministratorIdsMatch is TestJCMCommissionee.cpp:678-717.
 func TestValidateAdministratorIdsMatch(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	c := fx.a.newCommissionee(3, 92)
 	const fabricID = 0x0123456789ABCDEF
 	key := make([]byte, 65)
@@ -178,7 +179,7 @@ func TestPerformVendorIdVerificationCompletesOnceOnReadFailure(t *testing.T) {
 // is TestJCMCommissionee.cpp:784-801: after the failure nothing of the
 // verification runs on; the commissioner is not asked to sign.
 func TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, fabricsErr: errors.New("read")}
 	fx.a.reach = reach
 	if r := resultOf(t, fx.a.newCommissionee(3, 41).performVendorIDVerification); r != jcm.VendorIDVerificationFailed || reach.signs != 0 {
@@ -190,7 +191,7 @@ func TestPerformVendorIdVerificationDoesNotUseFreedCommissioneeOnReadFailure(t *
 // fail-safe ends an announcement whose read is in flight; the late answer
 // completes nothing and the fabric's VID stays unverified.
 func TestFailSafeAsyncReadUseAfterFree(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, block: true, waiting: make(chan struct{})}
 	fx.a.reach = reach
 	done := make(chan error, 1)

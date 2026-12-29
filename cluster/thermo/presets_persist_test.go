@@ -12,6 +12,7 @@ import (
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/cluster/thermo"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gatedPresetStore records every save; when armed, the next save waits for
@@ -107,7 +108,7 @@ func TestPresetStoreHoldsThePairAfterAConcurrentClear(t *testing.T) {
 				}
 				<-cleared
 
-				stored, err := thermo.DecodePresets(ps.presets)
+				stored, err := thermo.DecodePresets(versiontest.Profile(), ps.presets)
 				if err != nil {
 					t.Fatal(err)
 				}

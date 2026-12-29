@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -70,7 +71,8 @@ func TestFanWriteVerdictIsTheWrittenValueAgainstTheHeldOne(t *testing.T) {
 			t.Parallel()
 			host := &laterFan{st: held}
 			srv, err := fan.New(fan.Config{
-				Source: host, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
+				Version: versiontest.Profile(),
+				Source:  host, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
 				SpeedMax: 10, RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
 			if err != nil {
@@ -138,7 +140,8 @@ func TestFanWriteCommitNamesTheSiblings(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			srv, err := fan.New(fan.Config{
-				Source: &laterFan{st: tc.held}, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 10,
+				Version: versiontest.Profile(),
+				Source:  &laterFan{st: tc.held}, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 10,
 				RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 			})
 			if err != nil {

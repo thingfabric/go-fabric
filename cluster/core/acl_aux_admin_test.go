@@ -13,6 +13,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // deferAuxSource is an auxiliary ACL source whose entries a test sets and
@@ -67,7 +68,7 @@ func (e *deferAuxEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointN
 // the node of fabric 2's own request, never fabric 1's administrator.
 func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +99,7 @@ func TestAuxiliaryEventOfADeferredChangeNamesItsOwnNode(t *testing.T) {
 // names the command's node.
 func TestAuxiliaryChangeWithoutARequestKeepsTheBatchsNode(t *testing.T) {
 	t.Parallel()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

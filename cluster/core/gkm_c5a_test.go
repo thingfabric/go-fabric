@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -53,7 +54,7 @@ func TestGroupTableMarkFollowsTheLastChangeA1(t *testing.T) {
 		t.Fatal(err)
 	}
 	hs := &holdTableStoreA1{Store: st, entered: make(chan struct{}), release: make(chan struct{})}
-	g, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: hs, Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+	g, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: hs, Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 	if err != nil {
 		t.Fatal(err)
 	}

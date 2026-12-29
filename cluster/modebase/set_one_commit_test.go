@@ -11,12 +11,13 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of one attribute is one commit.
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
-	srv, err := modebase.NewLaundryWasherMode(modebase.Config{Changer: &changer{}, SupportedModes: laundryModes})
+	srv, err := modebase.NewLaundryWasherMode(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: laundryModes})
 	if err != nil {
 		t.Fatal(err)
 	}

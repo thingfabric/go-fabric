@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/pump"
 )
@@ -28,7 +29,7 @@ func (n *notifyingDevice) OnMatterValueChanged(cb func(context.Context)) func() 
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingDevice{device: &device{}}
-	srv, err := pump.New(pump.Config{Source: src, Features: pumpdef.FeatureConstantSpeed})
+	srv, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: src, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		t.Fatal(err)
 	}

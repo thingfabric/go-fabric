@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -30,6 +32,9 @@ import (
 // HoldTime and HoldTimeLimits are the values the host persisted or fixed
 // (the declaration's Initial).
 type OccupancyConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: at least one detector type (OTHER, PIR,
 	// US, PHY, AIR, RAD, RFS, VIS: "O.a+"), and OccupancyEvent (OCCEVENT)
 	// for the OccupancyChanged event.
@@ -216,13 +221,16 @@ func OccupancySensorTypeFor(features occdef.Feature) (kind occdef.OccupancySenso
 // matter.js validates it) and matter.js
 // OccupancySensingServer.ts:22-86 (initialize).
 func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
+	if err := versiondef.Check(cfg.Version, "sensing.OccupancyConfig"); err != nil {
+		return nil, err
+	}
 	opts := specserver.Selection{Features: uint32(cfg.Features), Attributes: slices.Clone(cfg.Attributes), Events: slices.Clone(cfg.Events)}
 	if slices.Contains(opts.Attributes, occdef.AttrHoldTime) && !slices.Contains(opts.Attributes, occdef.AttrHoldTimeLimits) {
 		// HoldTimeLimits' conformance is "HoldTime".
 		opts.Attributes = append(opts.Attributes, occdef.AttrHoldTimeLimits)
 	}
 	o := &Occupancy{clock: clock.Or(cfg.Clock), event: cfg.Features&occdef.FeatureOccupancyEvent != 0}
-	srv, err := specserver.New(occdef.Definition, opts, specserver.Config{
+	srv, err := specserver.New(occdef.Definition(cfg.Version), opts, specserver.Config{
 		Source: occSource{o}, Sink: occSink{o},
 	})
 	if err != nil {
@@ -260,7 +268,7 @@ func NewOccupancy(cfg OccupancyConfig) (*Occupancy, error) {
 		if cfg.HoldTime != nil {
 			if h := *cfg.HoldTime; h < o.limits[0] || h > o.limits[1] {
 				return nil, spec.Errorf(contract.StatusConstraintError, "sensing: OccupancySensing: HoldTime %d outside %s (%d to %d)",
-					h, occdef.Definition.Attribute(occdef.AttrHoldTime).Constraint.Text, o.limits[0], o.limits[1])
+					h, occdef.Definition(cfg.Version).Attribute(occdef.AttrHoldTime).Constraint.Text, o.limits[0], o.limits[1])
 			}
 			o.holdTime = *cfg.HoldTime
 		}

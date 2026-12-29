@@ -14,6 +14,7 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -28,11 +29,11 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 	t.Parallel()
 	for features := range cp.Feature(1 << 1) {
 		for _, optional := range []bool{false, true} {
-			srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: features, DetailedPrice: optional, DetailedForecast: optional})
+			srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile(), Features: features, DetailedPrice: optional, DetailedForecast: optional})
 			if err != nil {
 				t.Fatalf("CommodityPrice 0x%X: %v", features, err)
 			}
-			spectest.CheckServer(t, srv, cp.Definition, uint32(features))
+			spectest.CheckServer(t, srv, cp.Definition(versiontest.Profile()), uint32(features))
 			accepted := srv.MatterDescribe().AcceptedCommands
 			if got, want := len(accepted), map[bool]int{false: 0, true: 1 + int(features)}[optional]; got != want {
 				t.Errorf("CommodityPrice 0x%X optional=%v accepts %v", features, optional, accepted)
@@ -40,21 +41,21 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 		}
 	}
 	for features := range egc.Feature(1 << 1) {
-		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: features})
+		srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile(), Features: features})
 		if err != nil {
 			t.Fatalf("ElectricalGridConditions 0x%X: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, egc.Definition, uint32(features))
+		spectest.CheckServer(t, srv, egc.Definition(versiontest.Profile()), uint32(features))
 	}
-	meter, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	meter, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, meter, commtr.Definition, 0)
+	spectest.CheckServer(t, meter, commtr.Definition(versiontest.Profile()), 0)
 	built := 0
 	for features := range ct.Feature(1 << 6) {
-		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: features})
-		if ferr := spec.CheckFeatures(ct.Definition, uint32(features)); ferr != nil {
+		srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: features})
+		if ferr := spec.CheckFeatures(ct.Definition(versiontest.Profile()), uint32(features)); ferr != nil {
 			if err == nil {
 				t.Errorf("CommodityTariff 0x%02X built, the definition refuses it: %v", features, ferr)
 			}
@@ -63,7 +64,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("CommodityTariff 0x%02X: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, ct.Definition, uint32(features))
+		spectest.CheckServer(t, srv, ct.Definition(versiontest.Profile()), uint32(features))
 		built++
 	}
 	if built == 0 {

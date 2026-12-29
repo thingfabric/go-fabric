@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The cases of matterjs-server's
@@ -39,7 +40,7 @@ func refusalText(t *testing.T, err error) string {
 // providerRefusal is the text checkRequest refuses req with.
 func providerRefusal(t *testing.T, name string, req spec.Encodable) string {
 	t.Helper()
-	_, err := checkRequest(name, req, "")
+	_, err := testModel.checkRequest(name, req, "")
 	return refusalText(t, err)
 }
 
@@ -47,7 +48,7 @@ func providerRefusal(t *testing.T, name string, req spec.Encodable) string {
 // log capture collects the boundary's warnings.
 func providerNotices(t *testing.T, name string, req spec.Encodable, target string) []string {
 	t.Helper()
-	notices, err := checkRequest(name, req, target)
+	notices, err := testModel.checkRequest(name, req, target)
 	if err != nil {
 		t.Fatalf("%s %+v: %v", name, req, err)
 	}
@@ -75,11 +76,11 @@ func firstOffer() wpdef.ProvideOfferRequest {
 func TestProviderArgumentsBothRoutesParityMatterjsServer(t *testing.T) {
 	t.Run("refuses the same malformed ice_servers entry on either route", func(t *testing.T) {
 		for _, s := range []wpdef.ICEServerStruct{
-			{Urls: []string{strings.Repeat("x", iceServerLimits.maxURLLength+1)}},
+			{Urls: []string{strings.Repeat("x", testModel.ice.maxURLLength+1)}},
 			{Urls: []string{"stun:a.example"}, Username: ptr("")},
 			{},
 		} {
-			managed := refusalText(t, validateICEServers([]wpdef.ICEServerStruct{s}))
+			managed := refusalText(t, testModel.ice.validateServers([]wpdef.ICEServerStruct{s}))
 			req := firstOffer()
 			req.IceServers = &[]wpdef.ICEServerStruct{s}
 			raw := providerRefusal(t, cmdProvideOffer, req)
@@ -193,7 +194,7 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 			// The session id is unknown while the session starts: any
 			// value of its type is the model's.
 			req := wpdef.ProvideIceCandidatesRequest{IceCandidates: tc.candidates}
-			err := CheckProviderRequest(req)
+			err := CheckProviderRequest(versiontest.Profile(), req)
 			if tc.refusal == "" {
 				if err != nil {
 					t.Fatalf("refused: %v", err)
@@ -209,7 +210,7 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 			// The raw route refuses the same request in the same words
 			// and sends nothing: one rule set.
 			f := newPSFixture()
-			p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+			p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 			req.WebRtcSessionId = 1
 			if err := p.ProvideICECandidates(t.Context(), req); err == nil || err.Error() != tc.refusal {
 				t.Errorf("Provider.ProvideICECandidates = %v, want %q", err, tc.refusal)
@@ -229,7 +230,7 @@ func TestProviderICECandidatesParityMatterjsServer(t *testing.T) {
 func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 	t.Run("drops a client-supplied originatingEndpointId", func(t *testing.T) {
 		f := newPSFixture()
-		p := &Provider{s: f.svc, t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
+		p := &Provider{s: f.svc, node: cmdErrNode(t), t: target{datatype.NodeID(psCamera), datatype.EndpointNumber(psEndpoint)}}
 		if _, err := p.SolicitOffer(t.Context(), wpdef.SolicitOfferRequest{StreamUsage: 3, OriginatingEndpointId: 99, VideoStreams: &[]uint16{1}}); err != nil {
 			t.Fatal(err)
 		}
@@ -253,7 +254,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 			t.Errorf("refusal %q", msg)
 		}
 		req = firstOffer()
-		servers := make([]wpdef.ICEServerStruct, iceServerLimits.maxServers+1)
+		servers := make([]wpdef.ICEServerStruct, testModel.ice.maxServers+1)
 		req.IceServers = &servers
 		if msg := providerRefusal(t, cmdProvideOffer, req); msg != "iceServers takes 0 to 10 entries" {
 			t.Errorf("refusal %q", msg)
@@ -267,7 +268,7 @@ func TestProviderArgumentsFieldsParityMatterjsServer(t *testing.T) {
 		}
 		req = firstOffer()
 		req.Sdp = ""
-		if _, err := checkRequest(cmdProvideOffer, req, ""); err != nil {
+		if _, err := testModel.checkRequest(cmdProvideOffer, req, ""); err != nil {
 			t.Errorf("refused an empty sdp: %v", err)
 		}
 	})

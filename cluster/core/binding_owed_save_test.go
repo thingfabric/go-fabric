@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -27,7 +28,8 @@ type owedBindingStore struct {
 
 func (s *owedBindingStore) config() BindingConfig {
 	return BindingConfig{
-		Load: func(_ context.Context) ([]bindingdef.TargetStruct, error) { return s.stored, nil },
+		Version: versiontest.Profile(),
+		Load:    func(_ context.Context) ([]bindingdef.TargetStruct, error) { return s.stored, nil },
 		Save: func(_ context.Context, l []bindingdef.TargetStruct) error {
 			s.saves++
 			if s.failNext {
@@ -42,7 +44,7 @@ func (s *owedBindingStore) config() BindingConfig {
 
 func persistedBinding(t *testing.T, s *owedBindingStore) *Binding {
 	t.Helper()
-	b := mustNew(NewBinding(BindingConfig{}))
+	b := mustNew(NewBinding(BindingConfig{Version: versiontest.Profile()}))
 	if err := b.Persist(context.Background(), s.config()); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +147,7 @@ func TestBindingUnchangedWritesSettleAnOwedSave(t *testing.T) {
 			s := &owedBindingStore{}
 			cfg := s.config()
 			cfg.Fabrics = owedFabrics{1}
-			b := mustNew(NewBinding(BindingConfig{}))
+			b := mustNew(NewBinding(BindingConfig{Version: versiontest.Profile()}))
 			if err := b.Persist(context.Background(), cfg); err != nil {
 				t.Fatal(err)
 			}
@@ -193,7 +195,7 @@ func TestBindingIndexReuseAfterTwoFailedDrops(t *testing.T) {
 		return inner(context.Background(), l)
 	}
 	cfg.Fabrics = owedFabrics{3}
-	b := mustNew(NewBinding(BindingConfig{}))
+	b := mustNew(NewBinding(BindingConfig{Version: versiontest.Profile()}))
 	if err := b.Persist(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}

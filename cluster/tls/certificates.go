@@ -22,6 +22,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -55,6 +57,9 @@ var (
 // CertificateManagementConfig carries the construction parameters of a
 // [CertificateManagement].
 type CertificateManagementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// MaxRootCertificates and MaxClientCertificates are the per-fabric
 	// capacities, at least 5 each (chip
 	// TLSCertificateManagementCluster.cpp:76-77;
@@ -165,6 +170,9 @@ var (
 // cfg.Port with the tables the store saved for cfg.Key. Mirrors chip's
 // constructor and Startup (TLSCertificateManagementCluster.cpp:67-96).
 func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConfig) (*CertificateManagement, error) {
+	if err := versiondef.Check(cfg.Version, "tls.CertificateManagementConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, ErrNoCertificatePort
 	}
@@ -194,7 +202,7 @@ func NewCertificateManagement(ctx context.Context, cfg CertificateManagementConf
 		tcmdef.CmdLookupClientCertificate:    c.lookupClient,
 		tcmdef.CmdRemoveClientCertificate:    c.removeClient,
 	}
-	srv, err := specserver.New(tcmdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(tcmdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrCertificateConfig, err)
 	}

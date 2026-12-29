@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
@@ -39,7 +40,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			base | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions,
 			base | tdef.FeatureEvents | tdef.FeaturePresets | tdef.FeatureThermostatSuggestions,
 		} {
-			cfg := thermo.DefaultThermostatConfig()
+			cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 			cfg.Features = f
 			cfg.NumberOfPresets = 1
 			cfg.PresetTypes = []tdef.PresetTypeStruct{{PresetScenario: tdef.PresetScenarioOccupied, NumberOfPresets: 1}}
@@ -53,7 +54,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			if err != nil {
 				t.Fatalf("features 0x%X: %v", f, err)
 			}
-			spectest.CheckServer(t, srv, tdef.Definition, uint32(f))
+			spectest.CheckServer(t, srv, tdef.Definition(versiontest.Profile()), uint32(f))
 		}
 	}
 }
@@ -69,13 +70,13 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestFeaturesTheServerDoesNotServeAreRefused(t *testing.T) {
 	t.Parallel()
 	for _, f := range []tdef.Feature{tdef.FeatureSetback, tdef.FeatureThermostatSuggestions} {
-		cfg := thermo.DefaultThermostatConfig()
+		cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 		cfg.Features |= f
 		if _, err := thermo.NewThermostat(cfg); !errors.Is(err, thermo.ErrFeatures) {
 			t.Errorf("feature 0x%X: New error %v, want ErrFeatures", uint32(f), err)
 		}
 	}
-	if _, err := thermo.NewThermostat(thermo.ThermostatConfig{}); err == nil {
+	if _, err := thermo.NewThermostat(thermo.ThermostatConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("NewThermostat accepted an empty configuration")
 	}
 }

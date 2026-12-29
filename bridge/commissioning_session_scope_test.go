@@ -51,9 +51,9 @@ func TestCommissioningSessionOnlyForTheRootsOperationalCredentials(t *testing.T)
 		sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &rootOpCreds},
 		sessionSeeingServer{cluster: generalCommissioningClusterID, saw: &rootGC},
 	})
-	d := endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{
+	d := endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: []*endpointpkg.Endpoint{
 		root,
-		{ID: 1, Source: answeringSource{srvs: []contract.ClusterServer{
+		{Version: versiontest.Profile(), ID: 1, Source: answeringSource{srvs: []contract.ClusterServer{
 			sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &otherOpCreds},
 			sessionSeeingServer{cluster: 0x0006, saw: &otherCluster},
 		}}},
@@ -90,13 +90,13 @@ func TestCommissioningSessionForAWildcardAddNOCOnTheRoot(t *testing.T) {
 	root.PublishClusterServers([]contract.ClusterServer{
 		sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &rootOpCreds},
 	})
-	d := endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Endpoints: []*endpointpkg.Endpoint{
+	d := endpointpkg.NewTopologyDispatcher(&endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: []*endpointpkg.Endpoint{
 		root,
-		{ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{
+		{Version: versiontest.Profile(), ID: 2, Source: answeringSource{srvs: []contract.ClusterServer{
 			sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &otherOpCreds},
 			sessionSeeingServer{cluster: 0x0006, saw: &otherCluster},
 		}}},
-		{ID: 3, Source: answeringSource{srvs: []contract.ClusterServer{
+		{Version: versiontest.Profile(), ID: 3, Source: answeringSource{srvs: []contract.ClusterServer{
 			sessionSeeingServer{cluster: opcredsdef.ClusterID, saw: &deniedOpCreds},
 		}}},
 	}})

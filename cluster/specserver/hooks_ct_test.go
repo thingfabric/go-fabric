@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -27,7 +28,7 @@ import (
 
 func TestMarkChangedRefusalsAndReport(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 	for _, c := range []struct {
 		def *spec.Cluster
 		id  datatype.AttributeID
-	}{{identify.Definition, identify.AttrIdentifyTime}, {gendiagdef.Definition, gendiagdef.AttrUpTime}} {
+	}{{identify.Definition(versiontest.Profile()), identify.AttrIdentifyTime}, {gendiagdef.Definition(versiontest.Profile()), gendiagdef.AttrUpTime}} {
 		s, err := specserver.New(c.def, specserver.Selection{}, specserver.Config{Unimplemented: true})
 		if err != nil {
 			t.Fatal(err)
@@ -67,7 +68,7 @@ func TestMarkChangedRefusalsAndReport(t *testing.T) {
 
 func TestUnimplementedMandatoryCommands(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(tcdef.Definition, specserver.Selection{Features: uint32(tcdef.FeatureTemperatureNumber)}, specserver.Config{Unimplemented: true})
+	srv, err := specserver.New(tcdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(tcdef.FeatureTemperatureNumber)}, specserver.Config{Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -12,6 +12,7 @@ import (
 	acsdef "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -21,7 +22,7 @@ import (
 func acsType() *Type {
 	t := *ContactSensorType()
 	t.Servers = append(slices.Clone(t.Servers), ClusterRequirement{
-		ID: acsdef.ClusterID, Name: acsdef.Name, Conformance: "O", Definition: acsdef.Definition,
+		ID: acsdef.ClusterID, Name: acsdef.Name, Conformance: "O", Definition: acsdef.Definition(versiontest.Profile()),
 	})
 	return &t
 }
@@ -79,7 +80,7 @@ func TestAmbientContextKit(t *testing.T) {
 		t.Error("PRED alone accepted")
 	}
 
-	own, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{Features: acsdef.FeatureSoundIdentification})
+	own, err := sensing.NewAmbientContext(sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: acsdef.FeatureSoundIdentification})
 	if err != nil {
 		t.Fatal(err)
 	}

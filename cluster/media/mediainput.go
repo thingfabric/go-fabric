@@ -10,6 +10,8 @@ import (
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func inputValues(st inputdef.State) map[datatype.AttributeID]any {
@@ -21,6 +23,9 @@ func inputValues(st inputdef.State) map[datatype.AttributeID]any {
 
 // InputsConfig carries the construction parameters of a MediaInput server.
 type InputsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port inputdef.Inputs
 	// Features is the FeatureMap (NU).
@@ -37,6 +42,9 @@ type InputsServer struct {
 
 // NewInputs builds a MediaInput server over cfg.Port.
 func NewInputs(cfg InputsConfig) (*InputsServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.InputsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: MediaInput", ErrNilPort)
 	}
@@ -60,7 +68,7 @@ func NewInputs(cfg InputsConfig) (*InputsServer, error) {
 	if canRename {
 		handleState(h, &s.stateful, inputdef.CmdRenameInput, statusOnly(renamer.RenameInput))
 	}
-	srv, err := newServer(inputdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := newServer(inputdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: MediaInput: %w", err)

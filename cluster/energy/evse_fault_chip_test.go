@@ -19,6 +19,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // evseBench is an EVSE of 32 A on a clock the test moves, a vehicle not
@@ -35,6 +36,7 @@ func newEvseBench(t *testing.T) *evseBench {
 	t.Helper()
 	b := &evseBench{t: t, ev: &energyEvents{}, host: &evseHost{}, clk: clocktest.New(time.Unix(1700000000, 0))}
 	srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+		Version:  versiontest.Profile(),
 		Features: evse.FeatureChargingPreferences | evse.FeatureV2X, UserMaximumChargeCurrent: true, StartDiagnostics: true, Host: b.host, Clock: b.clk,
 	})
 	if err != nil {

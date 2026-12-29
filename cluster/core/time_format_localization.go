@@ -12,12 +12,17 @@ import (
 	tfldef "thingfabric.dev/go-fabric/cluster/spec/timeformatlocalization"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
 // TimeFormatLocalizationConfig carries the construction parameters of a
 // TimeFormatLocalization server.
 type TimeFormatLocalizationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// HourFormat is the hour format the node starts with: the host's
 	// detected one, or the one it persisted. Required: nil is refused
 	// with [ErrLocalizationConfig] — matter.js takes its detected hour
@@ -84,6 +89,9 @@ type TimeFormatLocalizationConfig struct {
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9). HourFormat takes any value of its
 // enum (TimeFormatLocalizationCluster.cpp:127-131).
 func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.TimeFormatLocalizationConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.HourFormat == nil {
 		return nil, fmt.Errorf("%w: TimeFormatLocalization: no HourFormat", ErrLocalizationConfig)
 	}
@@ -113,7 +121,7 @@ func NewTimeFormatLocalization(cfg TimeFormatLocalizationConfig) (*specserver.Se
 		initial[tfldef.AttrActiveCalendarType] = active
 		initial[tfldef.AttrSupportedCalendarTypes] = enumList[tfldef.CalendarTypeEnum](supported)
 	}
-	srv, err := specserver.New(tfldef.Definition, specserver.Selection{Features: features}, specserver.Config{
+	srv, err := specserver.New(tfldef.Definition(cfg.Version), specserver.Selection{Features: features}, specserver.Config{
 		Sink:    calendarSink{onWrite: cfg.OnWrite},
 		Initial: initial,
 	})

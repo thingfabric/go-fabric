@@ -17,13 +17,14 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAvStreamConfigRules holds chip's ValidateConfiguration
 // (CameraAVStreamManagementCluster.cpp:103-220 at 043d5633).
 func TestAvStreamConfigRules(t *testing.T) {
 	m := &mockStreams{}
-	base := camera.AvStreamConfig{Video: m, Audio: m, Snapshot: m, Capture: m}
+	base := camera.AvStreamConfig{Version: versiontest.Profile(), Video: m, Audio: m, Snapshot: m, Capture: m}
 	cases := []struct {
 		name string
 		edit func(*camera.AvStreamConfig)

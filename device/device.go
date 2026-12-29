@@ -53,9 +53,12 @@ type Device struct {
 	bridgedInfo bdbidef.Patch
 	// identifyType is the declared IdentifyType ([endpoint.Spec.IdentifyType]).
 	identifyType identifydef.IdentifyTypeEnum
-	typ          *Type
-	opts         Options
-	servers      []contract.ClusterServer
+	// version is the Matter version the device is built at, that of
+	// [Options].Surface.
+	version *schema.VersionProfile
+	typ     *Type
+	opts    Options
+	servers []contract.ClusterServer
 	// source is what Spec hands the assembler: the device itself, or the
 	// device with the host's change notifier ([WithChangeNotifier]).
 	source contract.EndpointSource
@@ -189,6 +192,11 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s := newSettings()
+	version, err := opts.Surface.Version.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", t.Name, err)
+	}
+	s.version = version
 	if opts.StableKey != nil {
 		s.key = opts.StableKey.String()
 	}
@@ -201,11 +209,16 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 			return nil, fmt.Errorf("%s: %w", t.Name, err)
 		}
 	}
-	if err := checkBridgedInfoOptions(opts, s.bridgedInfo); err != nil {
+	if err := checkBridgedInfoOptions(version, opts, s.bridgedInfo); err != nil {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
 	}
 	s.clock = &deviceClock{}
 	return buildDevice(ctx, t, opts, s)
+}
+
+// definitions are the cluster definitions of the device's Matter version.
+func (d *Device) definitions() *spec.Definitions {
+	return spec.DefinitionsOf(d.version)
 }
 
 // buildDevice is New's construction once the declarations are collected; t is
@@ -224,7 +237,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	if err != nil {
 		return nil, err
 	}
-	opts.Name = endpoint.ComposeNodeLabel(opts.Name, "")
+	opts.Name = endpoint.ComposeNodeLabel(s.version, opts.Name, "")
 	for _, id := range opts.DeviceTypes {
 		if _, ok := schema.DeviceTypeRevision(id); !ok {
 			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in the schema", t.Name, uint32(id))
@@ -239,7 +252,7 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 		opts.Conditions = append(slices.Clone(opts.Conditions), ConditionBridgedPowerSourceInfo)
 	}
 	d := &Device{
-		typ: t, opts: opts, clients: slices.Clone(s.clients), measured: m,
+		version: s.version, typ: t, opts: opts, clients: slices.Clone(s.clients), measured: m,
 		clock: clk, queue: newQueue(clk, s.logger), bridgedPowerSource: bridgedPS,
 	}
 	if s.bridgedInfo != nil {
@@ -468,7 +481,7 @@ func defaultServer(ctx context.Context, t *Type, r *ClusterRequirement, s *setti
 		heldInitial := maps.Clone(initial)
 		var bindings []func() func()
 		srv, err := factory(defaultBuild{
-			ctx: ctx, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
+			ctx: ctx, version: s.version, def: def, opts: opts, clock: s.clock, sibling: sibling, deviceType: t.ID, key: s.key, logger: s.logger,
 			ports: c.ports, transitions: c.transitions, initial: heldInitial,
 			bind: func(subscribe func() func()) { bindings = append(bindings, subscribe) },
 		})
@@ -1036,7 +1049,7 @@ func (d *Device) Spec() endpoint.Spec {
 	// A declared NodeLabel is the name while no Rename gave another
 	// (Options.Name is refused beside it).
 	if name == "" && d.bridgedInfo.NodeLabel != nil {
-		name = endpoint.ComposeNodeLabel(*d.bridgedInfo.NodeLabel, "")
+		name = endpoint.ComposeNodeLabel(d.version, *d.bridgedInfo.NodeLabel, "")
 	}
 	s := endpoint.Spec{
 		BridgedBasicInformation: copyPatch(d.bridgedInfo),

@@ -79,7 +79,7 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		var calls atomic.Int32
 		snap := func(context.Context) (*endpoint.Topology, error) {
-			return &endpoint.Topology{Endpoints: []*endpoint.Endpoint{
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{
 				{Version: versiontest.Profile(), ID: 0},
 				{Version: versiontest.Profile(), ID: surfaceEndpoint, Source: countingSurfaceSource{calls: &calls}},
 			}}, nil

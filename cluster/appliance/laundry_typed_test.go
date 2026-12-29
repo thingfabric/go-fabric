@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -27,6 +28,7 @@ func ptrTo[T any](v T) *T { return &v }
 func TestTypedLaundryWasherControls(t *testing.T) {
 	t.Parallel()
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:    versiontest.Profile(),
 		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800", "1200"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,
@@ -68,7 +70,7 @@ func TestTypedLaundryWasherControls(t *testing.T) {
 // supported ones; the supported list is fixed.
 func TestTypedLaundryDryerControls(t *testing.T) {
 	t.Parallel()
-	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 	if err != nil {
 		t.Fatal(err)
 	}

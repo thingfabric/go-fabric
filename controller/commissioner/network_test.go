@@ -673,7 +673,7 @@ func TestDecodeNetworksReadsAReportedValueByShape(t *testing.T) {
 	}
 	t.Run("an empty NetworkID", func(t *testing.T) {
 		t.Parallel()
-		nets, err := decodeNetworks(node(t, func(enc *tlv.Encoder) {
+		nets, err := decodeNetworks(versiontest.Profile(), node(t, func(enc *tlv.Encoder) {
 			enc.StartArray(tlv.AnonymousTag())
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(0), nil)
@@ -691,7 +691,7 @@ func TestDecodeNetworksReadsAReportedValueByShape(t *testing.T) {
 	t.Run("a NetworkID longer than 32 bytes and an unknown field", func(t *testing.T) {
 		t.Parallel()
 		id := bytes.Repeat([]byte{0xA5}, 40)
-		nets, err := decodeNetworks(node(t, func(enc *tlv.Encoder) {
+		nets, err := decodeNetworks(versiontest.Profile(), node(t, func(enc *tlv.Encoder) {
 			enc.StartArray(tlv.AnonymousTag())
 			enc.StartStruct(tlv.AnonymousTag())
 			enc.PutOctets(tlv.ContextTag(0), id)
@@ -729,7 +729,7 @@ func TestDecodeNetworksReadsAReportedValueByShape(t *testing.T) {
 				_ = enc.EndContainer()
 			},
 		} {
-			if nets, err := decodeNetworks(node(t, build)); err == nil {
+			if nets, err := decodeNetworks(versiontest.Profile(), node(t, build)); err == nil {
 				t.Errorf("%s: decoded %+v, want an error", name, nets)
 			}
 		}

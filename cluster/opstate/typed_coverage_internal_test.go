@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsWholeOrNothing: the values of one set are judged and
@@ -31,8 +32,9 @@ func TestSetAttributesIsWholeOrNothing(t *testing.T) {
 	newServer := func(tb testing.TB) *Server {
 		tb.Helper()
 		srv, err := NewOperationalState(Config{
-			States: []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
-			Phases: []string{"wash"}, CurrentPhase: ptrTo(uint8(0)), Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
+			Version: versiontest.Profile(),
+			States:  []StateEntry{{ID: StateStopped}, {ID: StateRunning}, {ID: StateError}},
+			Phases:  []string{"wash"}, CurrentPhase: ptrTo(uint8(0)), Attributes: []datatype.AttributeID{opdef.AttrCountdownTime},
 		})
 		if err != nil {
 			tb.Fatal(err)
@@ -103,6 +105,10 @@ func TestErrorStateOfEveryDerivation(t *testing.T) {
 func TestEveryAcceptedSelectionBinds(t *testing.T) {
 	t.Parallel()
 	for _, v := range []variant{baseVariant, rvcVariant, ovenVariant} {
+		v, err := v.at(versiontest.Profile())
+		if err != nil {
+			t.Fatal(err)
+		}
 		var states []StateEntry
 		for _, e := range v.states.Values {
 			states = append(states, StateEntry{ID: State(e.Value)}) //nolint:gosec // an enum8
@@ -110,7 +116,7 @@ func TestEveryAcceptedSelectionBinds(t *testing.T) {
 		built := 0
 		for set := range 1 << len(commandIDs) {
 			for optional := range 2 {
-				cfg := Config{Handler: noHandler{}, States: states, State: StateStopped}
+				cfg := Config{Version: versiontest.Profile(), Handler: noHandler{}, States: states, State: StateStopped}
 				var cmds Command
 				for i, c := range commandIDs {
 					if set&(1<<i) != 0 {

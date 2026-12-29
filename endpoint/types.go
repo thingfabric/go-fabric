@@ -422,7 +422,7 @@ func (e *Endpoint) clusterTracker(clusterID datatype.ClusterID) *contract.DataVe
 // instance owned by the endpoint
 // (packages/node/src/behaviors/identify/IdentifyServer.ts).
 func (e *Endpoint) identifyServer() *mattercore.Identify {
-	srv := e.endpointState().identifyServer()
+	srv := e.endpointState().identifyServer(e.Version)
 	// The host's Identify and TriggerEffect handler, when its source
 	// offers one (contract.IdentifyHandler); set on every materialisation,
 	// so a reassembled source's handler replaces the former one.
@@ -597,11 +597,11 @@ func (s *endpointState) tracker(clusterID datatype.ClusterID) *contract.DataVers
 // identifyServer returns (lazily creating) the Identify cluster server,
 // serving the key's IdentifyType ([keyState.setIdentifyType]). The server
 // is the key's: a running countdown survives a new instance under the key.
-func (s *endpointState) identifyServer() *mattercore.Identify {
+func (s *endpointState) identifyServer(version *schema.VersionProfile) *mattercore.Identify {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.identify == nil {
-		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: s.identifyType, Clock: s.clock})
+		identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Version: version, Type: s.identifyType, Clock: s.clock})
 		if err != nil {
 			panic("endpoint: " + err.Error()) // unreachable: setIdentifyType keeps an IdentifyTypeEnum value
 		}
@@ -804,7 +804,7 @@ func (e *Endpoint) BumpDataVersionOf(clusterID datatype.ClusterID) {
 // statement the server refuses.
 func (e *Endpoint) bridgedInfo() *mattercore.BridgedDeviceBasicInformation {
 	return e.endpointState().bridgedServer(func() mattercore.BridgedConfig {
-		cfg := bridgedDescription(e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
+		cfg := bridgedDescription(e.Version, e.uniqueIDSalt, e.SourceKey, e.VendorName, e.BridgedBasicInformation, e.FriendlyName, e.labelStore(), e.logger())
 		cfg.Reachable = true
 		if e.Availability != nil {
 			cfg.Reachable = e.Availability()
@@ -834,7 +834,7 @@ func (e *Endpoint) NodeLabel() string {
 // masked), it is the context the change's listeners see.
 func (e *Endpoint) SetHostName(ctx context.Context, name string) (served bool) {
 	if srv := e.bridgedInfo(); srv != nil {
-		return srv.SetHostName(ctx, truncateLabel(name))
+		return srv.SetHostName(ctx, truncateLabel(e.Version, name))
 	}
 	return false
 }
@@ -914,7 +914,7 @@ func (e *Endpoint) SetNodeLabel(ctx context.Context, label string) error {
 	if srv == nil {
 		return nil
 	}
-	_, err := srv.SetNodeLabel(ctx, truncateLabel(label))
+	_, err := srv.SetNodeLabel(ctx, truncateLabel(e.Version, label))
 	return err
 }
 
@@ -940,6 +940,9 @@ func (e *Endpoint) IsAggregator() bool { return e.Aggregator }
 // Topology is the assembled output: an ordered list of endpoints, and the
 // bridge metadata for the root endpoint's BasicInformation.
 type Topology struct {
+	// Version is the profile of the Matter version the topology is served
+	// at, that of its endpoints; the [Assembler] sets its [Config].Version.
+	Version *schema.VersionProfile
 	// Endpoints is the assembled list. Index 0 is always the root
 	// bridge endpoint; the rest are bridged endpoints sorted by
 	// endpoint_id ascending.
@@ -1053,7 +1056,7 @@ func (e *Endpoint) scenesState() *mattercore.ScenesState {
 	if st.scenes != nil {
 		return st.scenes
 	}
-	cfg := mattercore.ScenesStateConfig{Logger: e.logger()}
+	cfg := mattercore.ScenesStateConfig{Version: e.Version, Logger: e.logger()}
 	if e.persistence != nil && e.SourceKey != nil {
 		p, key := e.persistence, e.SourceKey
 		cfg.Load = func(ctx context.Context) ([]byte, error) { return p.LoadScenes(ctx, key) }

@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	def "thingfabric.dev/go-fabric/cluster/spec/ambientcontextsensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAmbientContextMatterClose: the bridge's MatterClose cancels the
@@ -26,6 +27,7 @@ func TestAmbientContextMatterClose(t *testing.T) {
 	t.Parallel()
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
 	var q contract.Lifecycle = c

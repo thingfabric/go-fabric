@@ -36,6 +36,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -53,6 +55,9 @@ const (
 
 // MicrowaveConfig carries the construction parameters.
 type MicrowaveConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features: [mwo.FeaturePowerAsNumber] (optionally with
 	// [mwo.FeaturePowerNumberLimits]) or [mwo.FeaturePowerInWatts].
 	Features mwo.Feature
@@ -111,6 +116,9 @@ var (
 
 // NewMicrowaveOvenControl builds a MicrowaveOvenControl server.
 func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
+	if err := versiondef.Check(cfg.Version, "appliance.MicrowaveConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Oven == nil {
 		return nil, ErrNoOven
 	}
@@ -129,7 +137,7 @@ func NewMicrowaveOvenControl(cfg MicrowaveConfig) (*MicrowaveServer, error) {
 		mwo.CmdSetCookingParameters: s.setCookingParameters,
 		mwo.CmdAddMoreTime:          s.addMoreTime,
 	}
-	srv, err := specserver.New(mwo.Definition, opts, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(mwo.Definition(cfg.Version), opts, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("appliance: %w", err)
 	}

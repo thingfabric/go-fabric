@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // movingLevelPort is a LevelControl port whose CurrentLevel the device
@@ -52,7 +53,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			port := &movingLevelPort{notifyingLevelPort: &notifyingLevelPort{}}
 			port.level.Store(100)
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
@@ -75,7 +76,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			port := &movingLevelPort{notifyingLevelPort: &notifyingLevelPort{}}
 			port.level.Store(100)
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port}))
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}}, hostNotifier: &port.hostNotifier}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x0101]
@@ -89,7 +90,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			src := &movingLock{hostNotifier: &hostNotifier{}}
-			srv := mustServer(lock.New(context.Background(), lock.Config{Source: src}))
+			srv := mustServer(lock.New(context.Background(), lock.Config{Version: versiontest.Profile(), Source: src}))
 			h := newAppHarness(t, appDevice{deviceType: 0x000A, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x000A]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lockdef.ClusterID)
@@ -101,7 +102,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 	t.Run("ColorControl, the host's Set beside the endpoint source's notifier", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv := mustServer(light.New(light.Config{InitialMireds: 250}))
+			srv := mustServer(light.New(light.Config{Version: versiontest.Profile(), InitialMireds: 250}))
 			d := notifyingAppDevice{appDevice: appDevice{deviceType: 0x010C, servers: []contract.ClusterServer{srv}}, hostNotifier: &hostNotifier{}}
 			h := newNotifyingAppHarness(t, d)
 			epID := h.endpoints[0x010C]
@@ -118,7 +119,7 @@ func TestHostChangeAdvancesOnceOnAHandOffServer(t *testing.T) {
 	t.Run("a generated server's Set beside the endpoint source's notifier", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := specserver.New(hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)},
+			srv, err := specserver.New(hepa.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(hepa.FeatureCondition)},
 				specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(40), hepa.AttrChangeIndication: hepa.ChangeIndicationOk}})
 			if err != nil {
 				t.Fatal(err)

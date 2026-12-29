@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -29,7 +30,7 @@ func TestAFailedJoinKeepsTheReportedLinkConnected(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, MaxNetworks: 2, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, MaxNetworks: 2, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestALabelForAStandardStateIsRefused: a label belongs to a
@@ -22,11 +23,11 @@ import (
 // admitted.
 func TestALabelForAStandardStateIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
+	_, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: []opstate.StateEntry{{ID: opstate.StateStopped, Label: "idle"}, {ID: opstate.StateError}}})
 	if !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("a label for Stopped: %v, want specserver.ErrInvalidValue", err)
 	}
-	if _, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: 0x80, Label: ""}, {ID: 0x81, Label: "drying"}, {ID: opstate.StateError}}, State: opstate.StateError}); err != nil {
+	if _, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: []opstate.StateEntry{{ID: 0x80, Label: ""}, {ID: 0x81, Label: "drying"}, {ID: opstate.StateError}}, State: opstate.StateError}); err != nil {
 		t.Errorf("manufacturer states with and without a label: %v", err)
 	}
 }
@@ -37,7 +38,7 @@ func TestALabelForAStandardStateIsRefused(t *testing.T) {
 // event announces an error the state then clears.
 func TestAnErrorBesideAnotherStateIsRefused(t *testing.T) {
 	t.Parallel()
-	srv, err := opstate.NewOperationalState(opstate.Config{States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}}, State: opstate.StateRunning})
+	srv, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateRunning}, {ID: opstate.StateError}}, State: opstate.StateRunning})
 	if err != nil {
 		t.Fatal(err)
 	}

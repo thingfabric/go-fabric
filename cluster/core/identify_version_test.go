@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 )
@@ -19,7 +20,7 @@ import (
 // does, and not for the held value.
 func TestIdentifyCommandAdvancesTheVersionOnChangeOnly(t *testing.T) {
 	t.Parallel()
-	i := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+	i := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 	t.Cleanup(i.Close)
 	// Without a running countdown the held value stays: 0 → 0.
 	before := i.MatterDataVersion()
@@ -50,7 +51,7 @@ func (*blockingIdentify) MatterTriggerEffect(context.Context, uint8, uint8) erro
 func TestIdentifyWaitForTheQueueHonoursTheContext(t *testing.T) {
 	t.Parallel()
 	h := &blockingIdentify{entered: make(chan struct{}, 1), release: make(chan struct{})}
-	i := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+	i := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 	i.SetHandler(h)
 	go func() {
 		_, _ = i.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(5))

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // refusingOnOff is a notifyingOnOff that refuses a switch off.
@@ -44,7 +45,8 @@ func TestCouplingErrorsReachTheCommand(t *testing.T) {
 	t.Run("the switch off at the minimum", func(t *testing.T) {
 		o := refusingOnOff{&notifyingOnOff{on: true}}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: newDevice(100, true), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  newDevice(100, true), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: o},
 		}))
 		err := invoke(t, srv, lvldef.CmdMoveToLevelWithOnOff, lvldef.MoveToLevelWithOnOffRequest{Level: 1, TransitionTime: nullable(u16(0))})
@@ -58,7 +60,8 @@ func TestCouplingErrorsReachTheCommand(t *testing.T) {
 	t.Run("the colour temperature", func(t *testing.T) {
 		o := &notifyingOnOff{on: true}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-			Source: newDevice(100, true), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+			Version: versiontest.Profile(),
+			Source:  newDevice(100, true), Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 			Transitions: &levelcontrol.Transitions{OnOff: o, ColorTemperature: refusingCT{}},
 		}))
 		couple := lvldef.OptionsBitmap(levelcontrol.OptionCoupleColorTempToLevel)
@@ -84,7 +87,8 @@ func TestAnOnOverAPortLeavesOnLevelToTheHost(t *testing.T) {
 	d := newDevice(50, false)
 	d.onLevel = u8(200)
 	srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
+		Version: versiontest.Profile(),
+		Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting,
 		Transitions: &levelcontrol.Transitions{OnOff: o},
 	}))
 	_ = o.SetOnOff(context.Background(), true)

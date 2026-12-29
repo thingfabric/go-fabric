@@ -23,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/caseauth"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -47,6 +49,9 @@ const maxSSIDLen = 32
 // WiFiManagementConfig carries the WiFiNetworkManagement server's
 // construction parameters.
 type WiFiManagementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Clock is the real-time clock the PassphraseSurrogate follows
 	// (WiFiNetworkManagementCluster.cpp:95-99); the system clock when nil.
 	Clock clock.Clock
@@ -98,11 +103,14 @@ var (
 // (WiFiNetworkManagementCluster.cpp:105-121), NetworkPassphraseRequest
 // accepted (:152-159).
 func NewWiFiManagement(cfg WiFiManagementConfig) (*WiFiManagementServer, error) {
+	if err := versiondef.Check(cfg.Version, "netinfra.WiFiManagementConfig"); err != nil {
+		return nil, err
+	}
 	s := &WiFiManagementServer{clock: cfg.Clock}
 	if s.clock == nil {
 		s.clock = clock.System{}
 	}
-	srv, err := specserver.New(wdef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(wdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Initial:  map[datatype.AttributeID]any{wdef.AttrSsid: nil, wdef.AttrPassphraseSurrogate: nil},
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{wdef.CmdNetworkPassphraseRequest: s.networkPassphraseRequest},
 	})

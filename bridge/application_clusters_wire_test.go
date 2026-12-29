@@ -18,8 +18,10 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	pumpdef "thingfabric.dev/go-fabric/cluster/spec/pumpconfigurationandcontrol"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/datatype"
@@ -196,6 +198,7 @@ func TestSmokeCoAlarmOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &smokeDevice{st: smokedef.State{SmokeSensitivityLevel: smokedef.SensitivityStandard}}
 		srv, err := matteralarm.New(matteralarm.Config{
+			Version:    versiontest.Profile(),
 			Source:     dev,
 			Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 			Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel},
@@ -337,6 +340,7 @@ func TestFanControlOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &fanDevice{}
 		srv, err := matterfan.New(matterfan.Config{
+			Version:  versiontest.Profile(),
 			Source:   dev,
 			Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 			Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -446,7 +450,7 @@ func TestFanStepDecoderRejectsMalformedFields(t *testing.T) {
 		}
 		dec := tlv.NewDecoder(b)
 		open, _ := dec.Next()
-		_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}, dec, open)
+		_, err = commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}, dec, open)
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != tc.want {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
@@ -463,7 +467,7 @@ func TestFanStepDecoderRejectsMalformedFields(t *testing.T) {
 	b, _ := enc.Bytes()
 	dec := tlv.NewDecoder(b)
 	open, _ := dec.Next()
-	got, err := commandFieldsReader(im.WildcardCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}, dec, open)
+	got, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: fandef.ClusterID, Command: fandef.CmdStep}, dec, open)
 	if req, ok := got.(fandef.StepRequest); err != nil || !ok || req.Direction != 1 || req.Wrap != nil || req.LowestOff != nil {
 		t.Errorf("Step with extra fields = %+v, %v", got, err)
 	}
@@ -514,6 +518,7 @@ func TestPumpOverTheWire(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		dev := &pumpDevice{}
 		srv, err := matterpump.New(matterpump.Config{
+			Version:  versiontest.Profile(),
 			Source:   dev,
 			Features: pumpdef.FeatureConstantSpeed,
 			Limits:   matterpump.Limits{MaxSpeed: new(uint16)},

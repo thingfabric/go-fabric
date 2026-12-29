@@ -30,9 +30,11 @@
 //     the results of matter.js
 //     packages/model/src/logic/cluster-variance/IllegalFeatureCombinations.ts.
 //   - The TLV codecs generated structs are built from ([Node], the Put* and
-//     Decode* helpers, [Nullable]), the JSON form ([EncodeJSON]) and the
-//     registry ([Register], [DecodeRequest]) the bridge decodes generated
-//     command payloads through.
+//     Decode* helpers, [Nullable]) and the JSON form ([EncodeJSON]).
+//   - The definitions of a Matter version ([DefinitionsOf], [Definitions]):
+//     what a bridge decodes a request with and a controller reads a peer's
+//     values by. A generated package states its cluster once a served version;
+//     a vendor's definition ([Register]) belongs to every one.
 //   - The value forms (decoded → [Stored] → typed: [DecodeAttribute],
 //     [Convert], [Assign]) and the status a server answers with
 //     ([StatusError], [Errorf]; the status an error answers, StatusOf, is the runtime's).

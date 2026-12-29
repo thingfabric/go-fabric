@@ -10,6 +10,7 @@ import (
 	"time"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/contract"
@@ -28,7 +29,7 @@ import (
 // Datasource.ts:845-854), which OperationalStateServer declares none of.
 func TestCountdownTimeIsReportedAsAQuieterAttribute(t *testing.T) {
 	t.Parallel()
-	srv, err := NewOperationalState(Config{States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})
+	srv, err := NewOperationalState(Config{Version: versiontest.Profile(), States: []StateEntry{{ID: StateStopped}, {ID: StateError}}, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -14,6 +14,7 @@ import (
 	tc "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gatedSetter holds the first SetTemperature it hears until release
@@ -48,6 +49,7 @@ func TestTemperatureControlCommandsStoreInTheOrderTheSetterHeard(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedSetter{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newTC(t, thermo.TemperatureControlConfig{
+			Version:  versiontest.Profile(),
 			Features: tc.FeatureTemperatureNumber | tc.FeatureTemperatureStep,
 			Setter:   g, MinTemperature: -2000, MaxTemperature: 500, Step: 100, TemperatureSetpoint: -1800,
 		})
@@ -83,6 +85,7 @@ func TestTemperatureControlWaitingCommandEndsWithItsContext(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		g := &gatedSetter{entered: make(chan struct{}), release: make(chan struct{})}
 		srv := newTC(t, thermo.TemperatureControlConfig{
+			Version:  versiontest.Profile(),
 			Features: tc.FeatureTemperatureNumber,
 			Setter:   g, MinTemperature: -2000, MaxTemperature: 500, TemperatureSetpoint: -1800,
 		})

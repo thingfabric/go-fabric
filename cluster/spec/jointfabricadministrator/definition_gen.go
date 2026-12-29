@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package jointfabricadministrator
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0753
 	Name                         = "JointFabricAdministrator"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -58,8 +58,7 @@ const (
 	ICACCSRResponseStatusCodeInvalidAdministratorFabricIndex ICACCSRResponseStatusCodeEnum = 5 // M
 )
 
-// ICACCSRResponseStatusCodeEnumDef describes ICACCSRResponseStatusCodeEnum.
-var ICACCSRResponseStatusCodeEnumDef = &spec.Enum{Name: "ICACCSRResponseStatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defICACCSRResponseStatusCodeEnum = &spec.Enum{Name: "ICACCSRResponseStatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Busy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "PakeParameterError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -67,6 +66,11 @@ var ICACCSRResponseStatusCodeEnumDef = &spec.Enum{Name: "ICACCSRResponseStatusCo
 	{Value: 4, Name: "VidNotVerified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "InvalidAdministratorFabricIndex", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ICACCSRResponseStatusCodeEnumDef describes ICACCSRResponseStatusCodeEnum in the Matter version of p.
+func ICACCSRResponseStatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defICACCSRResponseStatusCodeEnum)
+}
 
 // ICACResponseStatusEnum is the ICACResponseStatusEnum enum8.
 type ICACResponseStatusEnum uint8
@@ -78,12 +82,16 @@ const (
 	ICACResponseStatusInvalidIcac      ICACResponseStatusEnum = 2 // M
 )
 
-// ICACResponseStatusEnumDef describes ICACResponseStatusEnum.
-var ICACResponseStatusEnumDef = &spec.Enum{Name: "ICACResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defICACResponseStatusEnum = &spec.Enum{Name: "ICACResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "InvalidPublicKey", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidIcac", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ICACResponseStatusEnumDef describes ICACResponseStatusEnum in the Matter version of p.
+func ICACResponseStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defICACResponseStatusEnum)
+}
 
 // TransferAnchorResponseStatusEnum is the TransferAnchorResponseStatusEnum enum8.
 type TransferAnchorResponseStatusEnum uint8
@@ -95,12 +103,16 @@ const (
 	TransferAnchorResponseStatusTransferAnchorStatusNoUserConsent TransferAnchorResponseStatusEnum = 2 // M
 )
 
-// TransferAnchorResponseStatusEnumDef describes TransferAnchorResponseStatusEnum.
-var TransferAnchorResponseStatusEnumDef = &spec.Enum{Name: "TransferAnchorResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defTransferAnchorResponseStatusEnum = &spec.Enum{Name: "TransferAnchorResponseStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "TransferAnchorStatusDatastoreBusy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "TransferAnchorStatusNoUserConsent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TransferAnchorResponseStatusEnumDef describes TransferAnchorResponseStatusEnum in the Matter version of p.
+func TransferAnchorResponseStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTransferAnchorResponseStatusEnum)
+}
 
 // IcaccsrRequestRequest is the IcaccsrRequest command payload.
 type IcaccsrRequestRequest struct{}
@@ -410,9 +422,8 @@ func decodeAnnounceJointFabricAdministratorRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[AnnounceJointFabricAdministratorRequest](n)
 }
 
-// Definition is the JointFabricAdministrator cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAdministratorFabricIndex, Name: "AdministratorFabricIndex",
@@ -436,7 +447,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACCSRResponseStatusCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACCSRResponseStatusCodeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACCSRResponseStatusCodeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defICACCSRResponseStatusCodeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Icaccsr", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "StatusCode == Ok, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "StatusCode"}, {Op: schema.ConfName, Name: "Ok"}}}, {Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 600", Max: &spec.Bound{Int: 600}}},
 			},
 			Decode: decodeIcaccsrResponse,
@@ -456,7 +467,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: ICACResponseStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "ICACResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defICACResponseStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeIcacResponse,
 		},
@@ -486,7 +497,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "TransferAnchorResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransferAnchorResponseStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "TransferAnchorResponseStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransferAnchorResponseStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeTransferAnchorResponse,
 		},
@@ -510,4 +521,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the JointFabricAdministrator cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

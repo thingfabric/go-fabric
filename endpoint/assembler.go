@@ -268,6 +268,7 @@ func (a *Assembler) assemble(ctx context.Context, snapshots []Snapshot) (*Topolo
 		state:      a.aggregatorState,
 	}
 	topology := &Topology{
+		Version:   a.cfg.Version,
 		Endpoints: []*Endpoint{root, aggregator},
 		VendorID:  a.cfg.VendorID,
 		ProductID: a.cfg.ProductID,
@@ -385,7 +386,7 @@ func (a *Assembler) buildEndpointTree(ctx context.Context, run *assemblyRun, sco
 	if err := run.claimKey(spec.StableKey); err != nil {
 		return nil, err
 	}
-	if err := checkBridgedInfo(spec, part); err != nil {
+	if err := checkBridgedInfo(a.cfg.Version, spec, part); err != nil {
 		return nil, err
 	}
 	if servesBridgedInfo(spec, part) {
@@ -473,7 +474,7 @@ func (a *Assembler) buildEndpoint(ctx context.Context, run *assemblyRun, scope s
 		Reachable:  reachable,
 		// The 32-byte NodeLabel cap is Matter's constraint, so the
 		// assembly enforces it however the label was produced.
-		FriendlyName: truncateLabel(spec.FriendlyName),
+		FriendlyName: truncateLabel(a.cfg.Version, spec.FriendlyName),
 		Availability: spec.Availability,
 		Source:       spec.Source,
 		Measurement:  spec.Measurement,
@@ -546,7 +547,7 @@ func (r *assemblyRun) claimKey(key SourceKey) error {
 func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, uniqueID string, part bool) *endpointState {
 	label, identifyType := spec.NodeLabel, spec.IdentifyType
 	bridged := servesBridgedInfo(spec, part)
-	description := bridgedDescription(a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
+	description := bridgedDescription(a.cfg.Version, a.cfg.UniqueIDSalt, spec.StableKey, spec.VendorName, spec.BridgedBasicInformation, spec.FriendlyName, labelStoreFor(a.cfg.persistence(), spec.StableKey), a.logger)
 	description.ConfigurationVersion = spec.ConfigurationVersion
 	if reachable := spec.Availability; reachable != nil {
 		description.Reachable = reachable()
@@ -566,7 +567,7 @@ func (a *Assembler) restoredState(run *assemblyRun, spec *Spec, instance any, un
 		// a name set live (Endpoint.SetHostName) is what the Spec carries
 		// by now, and a stale one must not outlive the device that set it.
 		if bridged {
-			st.describeBridged(description, truncateLabel(label))
+			st.describeBridged(description, truncateLabel(a.cfg.Version, label))
 		}
 	}
 	if first {

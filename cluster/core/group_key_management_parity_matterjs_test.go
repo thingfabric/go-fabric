@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -54,7 +55,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 
 	t.Run("keySetWrite ignores GroupKeyMulticastPolicy (452d6f5c)", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		if err := write(gkm, 7, 1 /* AllNodes */); err != nil {
 			t.Fatalf("KeySetWrite with AllNodes policy: %v", err)
 		}
@@ -62,7 +63,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 
 	t.Run("keySetRead reports PerGroupID", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		if err := write(gkm, 7, 1); err != nil {
 			t.Fatal(err)
 		}
@@ -78,7 +79,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 
 	t.Run("keySetReadAllIndices lists key set 0 first", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		for _, id := range []uint16{9, 3} {
 			if err := write(gkm, id, 0); err != nil {
 				t.Fatal(err)
@@ -98,7 +99,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 
 	t.Run("keySetWrite counts the implicit IPK against maxGroupKeysPerFabric", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore(), MaxGroupKeysPerFabric: 2})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore(), MaxGroupKeysPerFabric: 2})
 		if err := write(gkm, 1, 0); err != nil {
 			t.Fatalf("first key set: %v", err)
 		}
@@ -130,7 +131,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 		}
 		for _, tc := range cases {
 			fs := newFakeStore()
-			gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupsPerFabric: tc.max})
+			gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, MaxGroupsPerFabric: tc.max})
 			if err := write(gkm, 1, 0); err != nil {
 				t.Fatal(err)
 			}
@@ -147,7 +148,7 @@ func TestGroupKeyManagementParityMatterJS(t *testing.T) {
 	// meets the same "1 to 65535" constraint (group-key-management.element.ts:109).
 	t.Run("a Groupcast binding to key set 0 is refused", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		if got := gkmStatus(t, gkm.CheckGroupKeyMapping(ctx, 1, 5, 0)); got != contract.StatusConstraintError {
 			t.Fatalf("binding to key set 0 = %v, want ConstraintError", got)
 		}
@@ -190,7 +191,7 @@ func TestGroupKeyMapWriteWithoutAccessingFabricIsUnsupportedAccess(t *testing.T)
 	t.Run("a request without a fabric", func(t *testing.T) {
 		t.Parallel()
 		fs := newFakeStore()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs})
 		keySet(t, gkm, 1)
 		noFabric := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE})
 		for _, list := range [][]gkmdef.GroupKeyMapStruct{
@@ -243,7 +244,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
+		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, Groups: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -264,7 +265,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 	t.Run("a disabled first slot leaves an existing key set as it was", func(t *testing.T) {
 		t.Parallel()
 		fs := newFakeStore()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs})
 		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
 			t.Fatalf("first KeySetWrite: %v", err)
 		}
@@ -290,7 +291,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 		t.Parallel()
 		fs := newFakeStore()
 		// The implicit IPK and key set 7 fill a budget of 2.
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, MaxGroupKeysPerFabric: 2})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, MaxGroupKeysPerFabric: 2})
 		if _, err := gkm.MatterInvoke(ctx, 0x00, keySetWrite(validCoreKeySet(7))); err != nil {
 			t.Fatalf("first KeySetWrite: %v", err)
 		}
@@ -307,7 +308,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 	t.Run("a null EpochKey1 with EpochStartTime1 at the sentinel is a disabled slot and accepted", func(t *testing.T) {
 		t.Parallel()
 		fs := newFakeStore()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs})
 		req := validKeySet(7)
 		req.GroupKeySet.EpochStartTime1 = spec.Nullable[uint64]{Value: max64}
 		if _, err := gkm.MatterInvoke(ctx, 0x00, req); err != nil {
@@ -324,7 +325,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 
 	t.Run("a keyed slot 2 beside a disabled slot 1 is refused", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		gks := validCoreKeySet(7)
 		gks.EpochKey1, gks.EpochStartTime1 = make([]byte, 16), max64
 		gks.EpochKey2, gks.EpochStartTime2 = make([]byte, 16), 3000
@@ -336,7 +337,7 @@ func TestParityMatterJS_KeySetWriteDisablesBeforeTheChecks(t *testing.T) {
 
 	t.Run("the generated request by pointer is the same request", func(t *testing.T) {
 		t.Parallel()
-		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: newFakeStore()})
+		gkm, _ := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 		req := validKeySet(7)
 		if _, err := gkm.MatterInvoke(ctx, 0x00, &req); err != nil {
 			t.Fatalf("KeySetWrite by pointer: %v, want it accepted as by value", err)
@@ -390,7 +391,7 @@ func TestParityMatterJS_FabricGroupsFollowTheCommittedState(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: mgr})
+		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, Groups: mgr})
 		if err != nil {
 			t.Fatal(err)
 		}

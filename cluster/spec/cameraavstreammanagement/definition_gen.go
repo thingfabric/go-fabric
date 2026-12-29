@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package cameraavstreammanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0551
 	Name                         = "CameraAvStreamManagement"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -175,13 +175,17 @@ func (v AudioCapabilitiesStruct) Clone() AudioCapabilitiesStruct {
 	return c
 }
 
-// AudioCapabilitiesStructDef describes AudioCapabilitiesStruct.
-var AudioCapabilitiesStructDef = &spec.Struct{Name: "AudioCapabilitiesStruct", Fields: []spec.Field{
+var defAudioCapabilitiesStruct = &spec.Struct{Name: "AudioCapabilitiesStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MaxNumberOfChannels", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 1, Name: "SupportedCodecs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 1, Name: "SupportedCodecs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAudioCodecEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 2, Name: "SupportedSampleRates", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "SupportedBitDepths", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// AudioCapabilitiesStructDef describes AudioCapabilitiesStruct in the Matter version of p.
+func AudioCapabilitiesStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAudioCapabilitiesStruct)
+}
 
 // AudioCodecEnum is the AudioCodecEnum enum8.
 type AudioCodecEnum uint8
@@ -192,11 +196,13 @@ const (
 	AudioCodecAacLc AudioCodecEnum = 1 // O
 )
 
-// AudioCodecEnumDef describes AudioCodecEnum.
-var AudioCodecEnumDef = &spec.Enum{Name: "AudioCodecEnum", Bits: 8, Values: []spec.EnumValue{
+var defAudioCodecEnum = &spec.Enum{Name: "AudioCodecEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Opus", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AacLc", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// AudioCodecEnumDef describes AudioCodecEnum in the Matter version of p.
+func AudioCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defAudioCodecEnum) }
 
 // AudioStreamStruct is the AudioStreamStruct struct.
 type AudioStreamStruct struct {
@@ -238,17 +244,21 @@ func (v *AudioStreamStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AudioStreamStructDef describes AudioStreamStruct.
-var AudioStreamStructDef = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
+var defAudioStreamStruct = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AudioStreamId", Type: spec.Type{Name: "AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAudioCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
 	{ID: 4, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 5, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 6, Name: "BitDepth", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "8, 16, 24, 32", Parts: []spec.Constraint{{Text: "8", Value: &spec.Bound{Int: 8}}, {Text: "16", Value: &spec.Bound{Int: 16}}, {Text: "24", Value: &spec.Bound{Int: 24}}, {Text: "32", Value: &spec.Bound{Int: 32}}}}},
 	{ID: 7, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AudioStreamStructDef describes AudioStreamStruct in the Matter version of p.
+func AudioStreamStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAudioStreamStruct)
+}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
 type StreamUsageEnum uint8
@@ -261,13 +271,15 @@ const (
 	StreamUsageLiveView  StreamUsageEnum = 3 // M
 )
 
-// StreamUsageEnumDef describes StreamUsageEnum.
-var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
+var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Internal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Recording", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Analysis", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "LiveView", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStreamUsageEnum) }
 
 // AVMetadataStruct is the AVMetadataStruct struct.
 type AVMetadataStruct struct {
@@ -340,13 +352,17 @@ func (v AVMetadataStruct) Clone() AVMetadataStruct {
 	return c
 }
 
-// AVMetadataStructDef describes AVMetadataStruct.
-var AVMetadataStructDef = &spec.Struct{Name: "AVMetadataStruct", Fields: []spec.Field{
+var defAVMetadataStruct = &spec.Struct{Name: "AVMetadataStruct", Fields: []spec.Field{
 	{ID: 1, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "MotionZonesActive", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "BlackAndWhiteActive", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 4, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
+
+// AVMetadataStructDef describes AVMetadataStruct in the Matter version of p.
+func AVMetadataStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAVMetadataStruct)
+}
 
 // ImageCodecEnum is the ImageCodecEnum enum8.
 type ImageCodecEnum uint8
@@ -357,11 +373,13 @@ const (
 	ImageCodecHeic ImageCodecEnum = 1 // O
 )
 
-// ImageCodecEnumDef describes ImageCodecEnum.
-var ImageCodecEnumDef = &spec.Enum{Name: "ImageCodecEnum", Bits: 8, Values: []spec.EnumValue{
+var defImageCodecEnum = &spec.Enum{Name: "ImageCodecEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Jpeg", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Heic", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ImageCodecEnumDef describes ImageCodecEnum in the Matter version of p.
+func ImageCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defImageCodecEnum) }
 
 // RateDistortionTradeOffPointsStruct is the RateDistortionTradeOffPointsStruct struct.
 type RateDistortionTradeOffPointsStruct struct {
@@ -388,12 +406,16 @@ func (v *RateDistortionTradeOffPointsStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// RateDistortionTradeOffPointsStructDef describes RateDistortionTradeOffPointsStruct.
-var RateDistortionTradeOffPointsStructDef = &spec.Struct{Name: "RateDistortionTradeOffPointsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Codec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defRateDistortionTradeOffPointsStruct = &spec.Struct{Name: "RateDistortionTradeOffPointsStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Codec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defVideoCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// RateDistortionTradeOffPointsStructDef describes RateDistortionTradeOffPointsStruct in the Matter version of p.
+func RateDistortionTradeOffPointsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defRateDistortionTradeOffPointsStruct)
+}
 
 // VideoCodecEnum is the VideoCodecEnum enum8.
 type VideoCodecEnum uint8
@@ -406,13 +428,15 @@ const (
 	VideoCodecAv1  VideoCodecEnum = 3 // O
 )
 
-// VideoCodecEnumDef describes VideoCodecEnum.
-var VideoCodecEnumDef = &spec.Enum{Name: "VideoCodecEnum", Bits: 8, Values: []spec.EnumValue{
+var defVideoCodecEnum = &spec.Enum{Name: "VideoCodecEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "H264", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Hevc", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Vvc", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "Av1", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// VideoCodecEnumDef describes VideoCodecEnum in the Matter version of p.
+func VideoCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defVideoCodecEnum) }
 
 // VideoResolutionStruct is the VideoResolutionStruct struct.
 type VideoResolutionStruct struct {
@@ -436,11 +460,15 @@ func (v *VideoResolutionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// VideoResolutionStructDef describes VideoResolutionStruct.
-var VideoResolutionStructDef = &spec.Struct{Name: "VideoResolutionStruct", Fields: []spec.Field{
+var defVideoResolutionStruct = &spec.Struct{Name: "VideoResolutionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Width", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "Height", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// VideoResolutionStructDef describes VideoResolutionStruct in the Matter version of p.
+func VideoResolutionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defVideoResolutionStruct)
+}
 
 // SnapshotCapabilitiesStruct is the SnapshotCapabilitiesStruct struct.
 type SnapshotCapabilitiesStruct struct {
@@ -488,14 +516,18 @@ func (v SnapshotCapabilitiesStruct) Clone() SnapshotCapabilitiesStruct {
 	return c
 }
 
-// SnapshotCapabilitiesStructDef describes SnapshotCapabilitiesStruct.
-var SnapshotCapabilitiesStructDef = &spec.Struct{Name: "SnapshotCapabilitiesStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defSnapshotCapabilitiesStruct = &spec.Struct{Name: "SnapshotCapabilitiesStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 2, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defImageCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "RequiresEncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 4, Name: "RequiresHardwareEncoder", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "RequiresEncodedPixels == true", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RequiresEncodedPixels"}, {Op: schema.ConfValue, Value: "true"}}}},
 }}
+
+// SnapshotCapabilitiesStructDef describes SnapshotCapabilitiesStruct in the Matter version of p.
+func SnapshotCapabilitiesStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSnapshotCapabilitiesStruct)
+}
 
 // SnapshotStreamStruct is the SnapshotStreamStruct struct.
 type SnapshotStreamStruct struct {
@@ -568,13 +600,12 @@ func (v SnapshotStreamStruct) Clone() SnapshotStreamStruct {
 	return c
 }
 
-// SnapshotStreamStructDef describes SnapshotStreamStruct.
-var SnapshotStreamStructDef = &spec.Struct{Name: "SnapshotStreamStruct", Fields: []spec.Field{
+var defSnapshotStreamStruct = &spec.Struct{Name: "SnapshotStreamStruct", Fields: []spec.Field{
 	{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defImageCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "FrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 3, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 4, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 5, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
 	{ID: 6, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 7, Name: "EncodedPixels", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -582,6 +613,11 @@ var SnapshotStreamStructDef = &spec.Struct{Name: "SnapshotStreamStruct", Fields:
 	{ID: 9, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}},
 	{ID: 10, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}},
 }}
+
+// SnapshotStreamStructDef describes SnapshotStreamStruct in the Matter version of p.
+func SnapshotStreamStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSnapshotStreamStruct)
+}
 
 // TriStateAutoEnum is the TriStateAutoEnum enum8.
 type TriStateAutoEnum uint8
@@ -593,12 +629,16 @@ const (
 	TriStateAutoAuto TriStateAutoEnum = 2 // M
 )
 
-// TriStateAutoEnumDef describes TriStateAutoEnum.
-var TriStateAutoEnumDef = &spec.Enum{Name: "TriStateAutoEnum", Bits: 8, Values: []spec.EnumValue{
+var defTriStateAutoEnum = &spec.Enum{Name: "TriStateAutoEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "On", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Auto", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TriStateAutoEnumDef describes TriStateAutoEnum in the Matter version of p.
+func TriStateAutoEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTriStateAutoEnum)
+}
 
 // TwoWayTalkSupportTypeEnum is the TwoWayTalkSupportTypeEnum enum8.
 type TwoWayTalkSupportTypeEnum uint8
@@ -610,12 +650,16 @@ const (
 	TwoWayTalkSupportTypeFullDuplex   TwoWayTalkSupportTypeEnum = 2 // M
 )
 
-// TwoWayTalkSupportTypeEnumDef describes TwoWayTalkSupportTypeEnum.
-var TwoWayTalkSupportTypeEnumDef = &spec.Enum{Name: "TwoWayTalkSupportTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defTwoWayTalkSupportTypeEnum = &spec.Enum{Name: "TwoWayTalkSupportTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NotSupported", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "HalfDuplex", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "FullDuplex", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TwoWayTalkSupportTypeEnumDef describes TwoWayTalkSupportTypeEnum in the Matter version of p.
+func TwoWayTalkSupportTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTwoWayTalkSupportTypeEnum)
+}
 
 // VideoSensorParamsStruct is the VideoSensorParamsStruct struct.
 type VideoSensorParamsStruct struct {
@@ -660,13 +704,17 @@ func (v VideoSensorParamsStruct) Clone() VideoSensorParamsStruct {
 	return c
 }
 
-// VideoSensorParamsStructDef describes VideoSensorParamsStruct.
-var VideoSensorParamsStructDef = &spec.Struct{Name: "VideoSensorParamsStruct", Fields: []spec.Field{
+var defVideoSensorParamsStruct = &spec.Struct{Name: "VideoSensorParamsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "SensorWidth", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
 	{ID: 1, Name: "SensorHeight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 64", Min: &spec.Bound{Int: 64}}},
 	{ID: 2, Name: "MaxFps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "MaxHdrfps", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "HDR", Op: schema.ConfName, Name: "HDR"}, Constraint: spec.Constraint{Text: "1 to maxFps", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFps"}}},
 }}
+
+// VideoSensorParamsStructDef describes VideoSensorParamsStruct in the Matter version of p.
+func VideoSensorParamsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defVideoSensorParamsStruct)
+}
 
 // VideoStreamStruct is the VideoStreamStruct struct.
 type VideoStreamStruct struct {
@@ -745,15 +793,14 @@ func (v VideoStreamStruct) Clone() VideoStreamStruct {
 	return c
 }
 
-// VideoStreamStructDef describes VideoStreamStruct.
-var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
+var defVideoStreamStruct = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
 	{ID: 0, Name: "VideoStreamId", Type: spec.Type{Name: "VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defVideoCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
 	{ID: 4, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-	{ID: 5, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 6, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 6, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 7, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
 	{ID: 8, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 9, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
@@ -761,6 +808,11 @@ var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spe
 	{ID: 11, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}, Default: spec.BoolDefault(false)},
 	{ID: 12, Name: "ReferenceCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 }}
+
+// VideoStreamStructDef describes VideoStreamStruct in the Matter version of p.
+func VideoStreamStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defVideoStreamStruct)
+}
 
 // ViewportStruct is the ViewportStruct struct.
 type ViewportStruct struct {
@@ -790,13 +842,15 @@ func (v *ViewportStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ViewportStructDef describes ViewportStruct.
-var ViewportStructDef = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
+var defViewportStruct = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Field{
 	{ID: 0, Name: "X1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Y1", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "X2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Y2", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ViewportStructDef describes ViewportStruct in the Matter version of p.
+func ViewportStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defViewportStruct) }
 
 // ThreeLevelAutoEnum is the ThreeLevelAutoEnum enum8.
 type ThreeLevelAutoEnum uint8
@@ -809,13 +863,17 @@ const (
 	ThreeLevelAutoHigh   ThreeLevelAutoEnum = 3 // M
 )
 
-// ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum.
-var ThreeLevelAutoEnumDef = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
+var defThreeLevelAutoEnum = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Auto", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Medium", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum in the Matter version of p.
+func ThreeLevelAutoEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defThreeLevelAutoEnum)
+}
 
 // AudioStreamAllocateRequest is the AudioStreamAllocate command payload.
 type AudioStreamAllocateRequest struct {
@@ -1458,9 +1516,8 @@ func decodeAttrViewport(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ViewportStruct](n)
 }
 
-// Definition is the CameraAvStreamManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "ADO", Title: "Audio", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "VDO", Title: "Video", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -1491,7 +1548,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrVideoSensorParams, Name: "VideoSensorParams",
-			Type:        spec.Type{Name: "VideoSensorParamsStruct", Kind: spec.KindStruct, Struct: VideoSensorParamsStructDef},
+			Type:        spec.Type{Name: "VideoSensorParamsStruct", Kind: spec.KindStruct, Struct: defVideoSensorParamsStruct},
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1506,7 +1563,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMinViewportResolution, Name: "MinViewportResolution",
-			Type:        spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef},
+			Type:        spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct},
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1514,7 +1571,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRateDistortionTradeOffPoints, Name: "RateDistortionTradeOffPoints",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RateDistortionTradeOffPointsStruct", Kind: spec.KindStruct, Struct: RateDistortionTradeOffPointsStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RateDistortionTradeOffPointsStruct", Kind: spec.KindStruct, Struct: defRateDistortionTradeOffPointsStruct}}},
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1529,7 +1586,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMicrophoneCapabilities, Name: "MicrophoneCapabilities",
-			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: AudioCapabilitiesStructDef},
+			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: defAudioCapabilitiesStruct},
 			Conformance: schema.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1537,7 +1594,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSpeakerCapabilities, Name: "SpeakerCapabilities",
-			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: AudioCapabilitiesStructDef},
+			Type:        spec.Type{Name: "AudioCapabilitiesStruct", Kind: spec.KindStruct, Struct: defAudioCapabilitiesStruct},
 			Conformance: schema.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1545,14 +1602,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTwoWayTalkSupport, Name: "TwoWayTalkSupport",
-			Type:        spec.Type{Name: "TwoWayTalkSupportTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TwoWayTalkSupportTypeEnumDef},
+			Type:        spec.Type{Name: "TwoWayTalkSupportTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTwoWayTalkSupportTypeEnum},
 			Conformance: schema.Conformance{Text: "SPKR", Op: schema.ConfName, Name: "SPKR"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrSnapshotCapabilities, Name: "SnapshotCapabilities",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotCapabilitiesStruct", Kind: spec.KindStruct, Struct: SnapshotCapabilitiesStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotCapabilitiesStruct", Kind: spec.KindStruct, Struct: defSnapshotCapabilitiesStruct}}},
 			Conformance: schema.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1580,14 +1637,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedStreamUsages, Name: "SupportedStreamUsages",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrAllocatedVideoStreams, Name: "AllocatedVideoStreams",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: VideoStreamStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: defVideoStreamStruct}}},
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1595,7 +1652,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAllocatedAudioStreams, Name: "AllocatedAudioStreams",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: AudioStreamStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: defAudioStreamStruct}}},
 			Conformance: schema.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1603,7 +1660,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAllocatedSnapshotStreams, Name: "AllocatedSnapshotStreams",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotStreamStruct", Kind: spec.KindStruct, Struct: SnapshotStreamStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SnapshotStreamStruct", Kind: spec.KindStruct, Struct: defSnapshotStreamStruct}}},
 			Conformance: schema.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1611,7 +1668,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStreamUsagePriorities, Name: "StreamUsagePriorities",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1639,21 +1696,21 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNightVision, Name: "NightVision",
-			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriStateAutoEnumDef},
+			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTriStateAutoEnum},
 			Conformance: schema.Conformance{Text: "NV", Op: schema.ConfName, Name: "NV"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrNightVisionIllum, Name: "NightVisionIllum",
-			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriStateAutoEnumDef},
+			Type:        spec.Type{Name: "TriStateAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTriStateAutoEnum},
 			Conformance: schema.Conformance{Text: "[NV]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "NV"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrViewport, Name: "Viewport",
-			Type:        spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: ViewportStructDef},
+			Type:        spec.Type{Name: "ViewportStruct", Kind: spec.KindStruct, Struct: defViewportStruct},
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1773,7 +1830,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStatusLightBrightness, Name: "StatusLightBrightness",
-			Type:        spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThreeLevelAutoEnumDef},
+			Type:        spec.Type{Name: "ThreeLevelAutoEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThreeLevelAutoEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1795,8 +1852,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "ADO", Op: schema.ConfName, Name: "ADO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
-				{ID: 1, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: AudioCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
+				{ID: 1, Name: "AudioCodec", Type: spec.Type{Name: "AudioCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAudioCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "ChannelCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 8", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 8}}},
 				{ID: 3, Name: "SampleRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 				{ID: 4, Name: "BitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
@@ -1829,12 +1886,12 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "VDO", Op: schema.ConfName, Name: "VDO"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
-				{ID: 1, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: VideoCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "recording, analysis, liveView", Parts: []spec.Constraint{{Text: "recording", Value: &spec.Bound{Ref: "recording"}}, {Text: "analysis", Value: &spec.Bound{Ref: "analysis"}}, {Text: "liveView", Value: &spec.Bound{Ref: "liveView"}}}}},
+				{ID: 1, Name: "VideoCodec", Type: spec.Type{Name: "VideoCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defVideoCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "MinFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxFrameRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxFrameRate"}}},
 				{ID: 3, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 4, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 5, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 5, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 6, Name: "MinBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to maxBitRate", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "maxBitRate"}}},
 				{ID: 7, Name: "MaxBitRate", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 				{ID: 8, Name: "KeyFrameInterval", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65500", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65500}}},
@@ -1880,10 +1937,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "SNP", Op: schema.ConfName, Name: "SNP"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defImageCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "MaxFrameRate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
-				{ID: 2, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "MinResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "MaxResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 4, Name: "Quality", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 100", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 100}}},
 				{ID: 5, Name: "WatermarkEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "WMARK", Op: schema.ConfName, Name: "WMARK"}},
 				{ID: 6, Name: "OsdEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "OSD", Op: schema.ConfName, Name: "OSD"}},
@@ -1927,7 +1984,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StreamPriorities", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Relaxed: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697 at 043d5633 (BD-chip-CameraAvStreamManagement-RulesInServer)"}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "StreamPriorities", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Relaxed: "connectedhomeip src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697 at 043d5633 (BD-chip-CameraAvStreamManagement-RulesInServer)"}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeSetStreamPrioritiesRequest,
 		},
@@ -1938,7 +1995,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SnapshotStreamId", Type: spec.Type{Name: "SnapshotStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "RequestedResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "RequestedResolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCaptureSnapshotRequest,
 		},
@@ -1948,12 +2005,25 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: ImageCodecEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: VideoResolutionStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "ImageCodec", Type: spec.Type{Name: "ImageCodecEnum", Kind: spec.KindEnum, Bits: 8, Enum: defImageCodecEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Resolution", Type: spec.Type{Name: "VideoResolutionStruct", Kind: spec.KindStruct, Struct: defVideoResolutionStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeCaptureSnapshotResponse,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the CameraAvStreamManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

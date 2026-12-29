@@ -133,7 +133,7 @@ func adReport(t *testing.T, entries ...adEntry) []byte {
 // returns the report.
 func adAssemble(t *testing.T, payloads ...[]byte) *Report {
 	t.Helper()
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, slog.New(slog.DiscardHandler))
 	for _, p := range payloads {
 		rd, err := decodeReport(p)
 		if err != nil {

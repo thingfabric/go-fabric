@@ -288,6 +288,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -912,6 +913,10 @@ var ErrNoVersion = errors.New("bridge: no Matter version")
 func (b *Bridge) imRevision() datatype.InteractionModelRevision {
 	return b.cfg.Version.InteractionModelRevision()
 }
+
+// definitions are the cluster definitions of the bridge's Matter version:
+// every payload it decodes, checks or redacts is described by them.
+func (b *Bridge) definitions() *spec.Definitions { return spec.DefinitionsOf(b.cfg.Version) }
 
 // isNilPort reports whether a port an interface carries is absent: a nil
 // interface, or a typed nil — a nil pointer, map, slice, func or channel

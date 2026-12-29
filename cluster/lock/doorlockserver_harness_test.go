@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/cluster/lock"
@@ -184,6 +185,7 @@ func newLockFixture(t *testing.T, cfg lock.Config) *lockFixture {
 func lockState() lock.Config {
 	locked := lockdef.LockStateLocked
 	return lock.Config{
+		Version:                             versiontest.Profile(),
 		Features:                            lockdef.FeatureUser | lockdef.FeaturePinCredential,
 		LockState:                           &locked,
 		LockType:                            lockdef.LockTypeDeadBolt,
@@ -241,6 +243,7 @@ func scheduledUser(userType lockdef.UserTypeEnum, expiresAt *int64) store.DoorLo
 func scheduledLockState(users ...store.DoorLockUser) lock.Config {
 	locked := lockdef.LockStateLocked
 	return lock.Config{
+		Version: versiontest.Profile(),
 		Features: lockdef.FeaturePinCredential | lockdef.FeatureUser | lockdef.FeatureCredentialOverTheAirAccess | lockdef.FeatureUnbolting |
 			lockdef.FeatureWeekDayAccessSchedules | lockdef.FeatureYearDayAccessSchedules | lockdef.FeatureHolidaySchedules,
 		LockState:                                &locked,
@@ -283,7 +286,7 @@ func setUpScheduledLock(t *testing.T, edit func(*lock.Config), users ...store.Do
 func (f *lockFixture) invoke(cmd datatype.CommandID, req spec.Encodable) (interaction.Result, error) {
 	f.t.Helper()
 	path := im.ConcreteCommandPath{Endpoint: f.ep, Cluster: lockdef.ClusterID, Command: cmd}
-	if c := lockdef.Definition.Command(cmd, spec.Request); c != nil && c.Access.Timed {
+	if c := lockdef.Definition(versiontest.Profile()).Command(cmd, spec.Request); c != nil && c.Access.Timed {
 		return fabrictest.InvokeTimed(f.ctx, f.pair, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: req})
 	}
 	return fabrictest.Invoke(f.ctx, f.pair, path.Endpoint, spec.CustomRequest{Cluster: path.Cluster, Command: path.Command, Fields: req})

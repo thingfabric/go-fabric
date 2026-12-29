@@ -11,6 +11,7 @@ import (
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -22,8 +23,8 @@ import (
 func TestAggregatorServersRefuseADuplicateCluster(t *testing.T) {
 	t.Parallel()
 	for name, servers := range map[string][]contract.ClusterServer{
-		"the Aggregator's Identify": {mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{}))},
-		"one cluster twice":         {mustNew(mattercore.NewBinding(mattercore.BindingConfig{})), mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))},
+		"the Aggregator's Identify": {mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{Version: versiontest.Profile()}))},
+		"one cluster twice":         {mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()})), mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))},
 	} {
 		cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "agg.db")))
 		cfg.AggregatorServers = servers
@@ -38,6 +39,6 @@ func TestAggregatorServersRefuseADuplicateCluster(t *testing.T) {
 		}
 	}
 	cfg := minimalConfig(openDB(t, filepath.Join(t.TempDir(), "agg-ok.db")))
-	cfg.AggregatorServers = []contract.ClusterServer{mustNew(mattercore.NewBinding(mattercore.BindingConfig{}))}
+	cfg.AggregatorServers = []contract.ClusterServer{mustNew(mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile()}))}
 	newNode(t, cfg)
 }

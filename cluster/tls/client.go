@@ -20,6 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -72,6 +74,9 @@ type CertificateLookup interface {
 // ClientManagementConfig carries the construction parameters of a
 // [ClientManagement].
 type ClientManagementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// MaxProvisioned is the per-fabric capacity, 5 to 254 (chip
 	// TLSClientManagementCluster.cpp:64-65).
 	MaxProvisioned uint8
@@ -150,6 +155,9 @@ var (
 // ([CertificateLookup.SetDependencyChecker]); a refusal is the
 // constructor's error.
 func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*ClientManagement, error) {
+	if err := versiondef.Check(cfg.Version, "tls.ClientManagementConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.MaxProvisioned < 5 || cfg.MaxProvisioned > 254 {
 		return nil, fmt.Errorf("%w: MaxProvisioned %d", ErrClientConfig, cfg.MaxProvisioned)
 	}
@@ -166,7 +174,7 @@ func NewClientManagement(ctx context.Context, cfg ClientManagementConfig) (*Clie
 		tcldef.CmdFindEndpoint:      m.find,
 		tcldef.CmdRemoveEndpoint:    m.remove,
 	}
-	srv, err := specserver.New(tcldef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(tcldef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrClientConfig, err)
 	}

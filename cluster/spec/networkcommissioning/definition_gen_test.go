@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,42 +26,46 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureWiFiNetworkInterface, FeatureThreadNetworkInterface, FeatureEthernetNetworkInterface)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureWiFiNetworkInterface, FeatureThreadNetworkInterface, FeatureEthernetNetworkInterface)
 	for _, f := range []spec.FeatureBit{FeatureWiFiNetworkInterface, FeatureThreadNetworkInterface, FeatureEthernetNetworkInterface} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[NetworkCommissioningStatusEnum](t, NetworkCommissioningStatusEnumDef, NetworkCommissioningStatusSuccess, NetworkCommissioningStatusOutOfRange, NetworkCommissioningStatusBoundsExceeded, NetworkCommissioningStatusNetworkIdNotFound, NetworkCommissioningStatusDuplicateNetworkId, NetworkCommissioningStatusNetworkNotFound, NetworkCommissioningStatusRegulatoryError, NetworkCommissioningStatusAuthFailure, NetworkCommissioningStatusUnsupportedSecurity, NetworkCommissioningStatusOtherConnectionFailure, NetworkCommissioningStatusIpv6Failed, NetworkCommissioningStatusIpBindFailed, NetworkCommissioningStatusUnknownError)
-	spectest.CheckBitmap[ThreadCapabilitiesBitmap](t, ThreadCapabilitiesBitmapDef, ThreadCapabilitiesIsBorderRouterCapable, ThreadCapabilitiesIsRouterCapable, ThreadCapabilitiesIsSleepyEndDeviceCapable, ThreadCapabilitiesIsFullThreadDevice, ThreadCapabilitiesIsSynchronizedSleepyEndDeviceCapable)
-	spectest.CheckEnum[WiFiBandEnum](t, WiFiBandEnumDef, WiFiBandV2G4, WiFiBandV3G65, WiFiBandV5G, WiFiBandV6G, WiFiBandV60G, WiFiBandV1G)
-	spectest.CheckBitmap[WiFiSecurityBitmap](t, WiFiSecurityBitmapDef, WiFiSecurityUnencrypted, WiFiSecurityWep, WiFiSecurityWpaPersonal, WiFiSecurityWpa2Personal, WiFiSecurityWpa3Personal)
+	spectest.CheckEnum[NetworkCommissioningStatusEnum](t, NetworkCommissioningStatusEnumDef(p), NetworkCommissioningStatusSuccess, NetworkCommissioningStatusOutOfRange, NetworkCommissioningStatusBoundsExceeded, NetworkCommissioningStatusNetworkIdNotFound, NetworkCommissioningStatusDuplicateNetworkId, NetworkCommissioningStatusNetworkNotFound, NetworkCommissioningStatusRegulatoryError, NetworkCommissioningStatusAuthFailure, NetworkCommissioningStatusUnsupportedSecurity, NetworkCommissioningStatusOtherConnectionFailure, NetworkCommissioningStatusIpv6Failed, NetworkCommissioningStatusIpBindFailed, NetworkCommissioningStatusUnknownError)
+	spectest.CheckBitmap[ThreadCapabilitiesBitmap](t, ThreadCapabilitiesBitmapDef(p), ThreadCapabilitiesIsBorderRouterCapable, ThreadCapabilitiesIsRouterCapable, ThreadCapabilitiesIsSleepyEndDeviceCapable, ThreadCapabilitiesIsFullThreadDevice, ThreadCapabilitiesIsSynchronizedSleepyEndDeviceCapable)
+	spectest.CheckEnum[WiFiBandEnum](t, WiFiBandEnumDef(p), WiFiBandV2G4, WiFiBandV3G65, WiFiBandV5G, WiFiBandV6G, WiFiBandV60G, WiFiBandV1G)
+	spectest.CheckBitmap[WiFiSecurityBitmap](t, WiFiSecurityBitmapDef(p), WiFiSecurityUnencrypted, WiFiSecurityWep, WiFiSecurityWpaPersonal, WiFiSecurityWpa2Personal, WiFiSecurityWpa3Personal)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, NetworkInfoStruct{NetworkId: []byte{1}, Connected: true}, spec.DecodeStruct[NetworkInfoStruct])
 	spectest.RoundTrip(t, ThreadInterfaceScanResultStruct{PanId: uint16(1), ExtendedPanId: uint64(1), NetworkName: "x", Channel: uint16(1), Version: uint8(1), ExtendedAddress: []byte{1}, Rssi: int8(1), Lqi: uint8(1)}, spec.DecodeStruct[ThreadInterfaceScanResultStruct])
 	spectest.RoundTrip(t, WiFiInterfaceScanResultStruct{Security: WiFiSecurityBitmap(1 << 0), Ssid: []byte{1}, Bssid: []byte{1, 1, 1, 1, 1, 1}, Channel: uint16(1), WiFiBand: spectest.Ptr(WiFiBandEnum(0)), Rssi: spectest.Ptr(int8(1))}, spec.DecodeStruct[WiFiInterfaceScanResultStruct])
-	spectest.RoundTripCommand(t, Definition, CmdScanNetworks, spec.Request, ScanNetworksRequest{Ssid: spectest.Ptr(spec.ValueOf([]byte{1})), Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdScanNetworksResponse, spec.Response, ScanNetworksResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), WiFiScanResults: spectest.Ptr([]WiFiInterfaceScanResultStruct{WiFiInterfaceScanResultStruct{Security: WiFiSecurityBitmap(1 << 0), Ssid: []byte{1}, Bssid: []byte{1, 1, 1, 1, 1, 1}, Channel: uint16(1), WiFiBand: spectest.Ptr(WiFiBandEnum(0)), Rssi: spectest.Ptr(int8(1))}}), ThreadScanResults: spectest.Ptr([]ThreadInterfaceScanResultStruct{ThreadInterfaceScanResultStruct{PanId: uint16(1), ExtendedPanId: uint64(1), NetworkName: "x", Channel: uint16(1), Version: uint8(1), ExtendedAddress: []byte{1}, Rssi: int8(1), Lqi: uint8(1)}})})
-	spectest.RoundTripCommand(t, Definition, CmdAddOrUpdateWiFiNetwork, spec.Request, AddOrUpdateWiFiNetworkRequest{Ssid: []byte{1}, Credentials: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdAddOrUpdateThreadNetwork, spec.Request, AddOrUpdateThreadNetworkRequest{OperationalDataset: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdRemoveNetwork, spec.Request, RemoveNetworkRequest{NetworkId: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdNetworkConfigResponse, spec.Response, NetworkConfigResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), NetworkIndex: spectest.Ptr(uint8(1))})
-	spectest.RoundTripCommand(t, Definition, CmdConnectNetwork, spec.Request, ConnectNetworkRequest{NetworkId: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripCommand(t, Definition, CmdConnectNetworkResponse, spec.Response, ConnectNetworkResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), ErrorValue: spec.ValueOf(int32(1))})
-	spectest.RoundTripCommand(t, Definition, CmdReorderNetwork, spec.Request, ReorderNetworkRequest{NetworkId: []byte{1}, NetworkIndex: uint8(1), Breadcrumb: spectest.Ptr(uint64(1))})
-	spectest.RoundTripAttribute(t, Definition, AttrNetworks, spec.List[NetworkInfoStruct]([]NetworkInfoStruct{NetworkInfoStruct{NetworkId: []byte{1}, Connected: true}}))
+	spectest.RoundTripCommand(t, Definition(p), CmdScanNetworks, spec.Request, ScanNetworksRequest{Ssid: spectest.Ptr(spec.ValueOf([]byte{1})), Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdScanNetworksResponse, spec.Response, ScanNetworksResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), WiFiScanResults: spectest.Ptr([]WiFiInterfaceScanResultStruct{WiFiInterfaceScanResultStruct{Security: WiFiSecurityBitmap(1 << 0), Ssid: []byte{1}, Bssid: []byte{1, 1, 1, 1, 1, 1}, Channel: uint16(1), WiFiBand: spectest.Ptr(WiFiBandEnum(0)), Rssi: spectest.Ptr(int8(1))}}), ThreadScanResults: spectest.Ptr([]ThreadInterfaceScanResultStruct{ThreadInterfaceScanResultStruct{PanId: uint16(1), ExtendedPanId: uint64(1), NetworkName: "x", Channel: uint16(1), Version: uint8(1), ExtendedAddress: []byte{1}, Rssi: int8(1), Lqi: uint8(1)}})})
+	spectest.RoundTripCommand(t, Definition(p), CmdAddOrUpdateWiFiNetwork, spec.Request, AddOrUpdateWiFiNetworkRequest{Ssid: []byte{1}, Credentials: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdAddOrUpdateThreadNetwork, spec.Request, AddOrUpdateThreadNetworkRequest{OperationalDataset: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdRemoveNetwork, spec.Request, RemoveNetworkRequest{NetworkId: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdNetworkConfigResponse, spec.Response, NetworkConfigResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), NetworkIndex: spectest.Ptr(uint8(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdConnectNetwork, spec.Request, ConnectNetworkRequest{NetworkId: []byte{1}, Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdConnectNetworkResponse, spec.Response, ConnectNetworkResponse{NetworkingStatus: NetworkCommissioningStatusEnum(0), DebugText: spectest.Ptr("x"), ErrorValue: spec.ValueOf(int32(1))})
+	spectest.RoundTripCommand(t, Definition(p), CmdReorderNetwork, spec.Request, ReorderNetworkRequest{NetworkId: []byte{1}, NetworkIndex: uint8(1), Breadcrumb: spectest.Ptr(uint64(1))})
+	spectest.RoundTripAttribute(t, Definition(p), AttrNetworks, spec.List[NetworkInfoStruct]([]NetworkInfoStruct{NetworkInfoStruct{NetworkId: []byte{1}, Connected: true}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -92,7 +98,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -101,7 +107,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -162,7 +168,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

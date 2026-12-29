@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 
@@ -52,7 +53,7 @@ func TestCoreResponsesDecodeByTheirDefinitions(t *testing.T) {
 		scenesdef.CopySceneResponse{GroupIdentifierFrom: 1, SceneIdentifierFrom: 2},
 	} {
 		cluster, cmdID := r.ResponseCommand()
-		def := spec.Lookup(cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 		if def == nil {
 			t.Fatalf("%T: cluster 0x%04X has no definition", r, cluster)
 		}

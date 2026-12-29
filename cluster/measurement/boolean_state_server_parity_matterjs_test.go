@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	booldef "thingfabric.dev/go-fabric/cluster/spec/booleanstate"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBooleanStateServerParityMatterJS ports BooleanStateServerTest.ts:12-17.
@@ -27,7 +28,7 @@ func TestBooleanStateServerParityMatterJS(t *testing.T) {
 	t.Parallel()
 	t.Run("enables the ChangeEvent feature by default", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.SourcedBooleanState(fakeBool{class: contract.MeasurementContact, val: false, obs: true}))
+		s := mustServer(measurement.SourcedBooleanState(versiontest.Profile(), fakeBool{class: contract.MeasurementContact, val: false, obs: true}))
 		fm, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if v, isU32 := fm.(uint32); !ok || !isU32 || v&uint32(booldef.FeatureChangeEvent) == 0 {
 			t.Errorf("FeatureMap %v, want ChangeEvent set", fm)

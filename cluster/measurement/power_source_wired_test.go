@@ -13,6 +13,7 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // mainsSource is a mains-powered device's power source: it states the
@@ -42,7 +43,7 @@ func (lowBattery) MatterPowerSourceSelection() contract.PowerSourceSelection {
 // selection is a battery.
 func TestPowerSourceProjectionWired(t *testing.T) {
 	t.Parallel()
-	mc := contract.MeasurementContext{EndpointID: 7}
+	mc := contract.MeasurementContext{Version: versiontest.Current, EndpointID: 7}
 	for _, c := range []struct {
 		src  contract.PowerSourceSelectionSource
 		want psdef.WiredCurrentTypeEnum
@@ -95,7 +96,7 @@ func (b replaceableBattery) MatterPowerSourceSelection() contract.PowerSourceSel
 // statement on its selection, user replaceable when it states none.
 func TestPowerSourceBatteryReplaceability(t *testing.T) {
 	t.Parallel()
-	mc := contract.MeasurementContext{EndpointID: 7}
+	mc := contract.MeasurementContext{Version: versiontest.Current, EndpointID: 7}
 	for _, c := range []struct {
 		src  any
 		want psdef.BatReplaceabilityEnum
@@ -127,7 +128,7 @@ func TestNewPowerSourceReplaceability(t *testing.T) {
 		measurement.BatteryChargeLevel{Source: fakeBool{class: contract.MeasurementBattery}},
 		measurement.BatteryPercentRemaining{Source: fakeFloat{class: contract.MeasurementBattery}},
 	} {
-		ps, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: supply, Replaceability: contract.BatteryFactoryReplaceable})
+		ps, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: supply, Replaceability: contract.BatteryFactoryReplaceable})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -135,7 +136,7 @@ func TestNewPowerSourceReplaceability(t *testing.T) {
 			t.Errorf("%T: BatReplaceability %v, want FactoryReplaceable", supply, v)
 		}
 	}
-	wired, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.WiredSupply{}, Replaceability: contract.BatteryNotReplaceable})
+	wired, err := measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: measurement.WiredSupply{}, Replaceability: contract.BatteryNotReplaceable})
 	if err != nil {
 		t.Fatal(err)
 	}

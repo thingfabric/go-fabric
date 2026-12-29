@@ -32,6 +32,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -78,7 +79,7 @@ func (c *computedServer) seen() []datatype.AttributeID {
 func newComputedServer(t *testing.T) *computedServer {
 	t.Helper()
 	c := &computedServer{computed: &computedOnOff{}}
-	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{}, specserver.Config{Source: c.computed, Unimplemented: true})
+	srv, err := specserver.New(onoffdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Source: c.computed, Unimplemented: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -221,14 +222,14 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 	})
 
 	t.Run("refuses a quieter attribute, which reports through its own throttled event", func(t *testing.T) {
-		srv := serverOf(t, identify.Definition)
+		srv := serverOf(t, identify.Definition(versiontest.Profile()))
 		if err := srv.MarkChanged(context.Background(), identify.AttrIdentifyTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "so its throttle applies") {
 			t.Fatalf("MarkChanged(IdentifyTime) = %v, want ErrNotReportable, so its throttle applies", err)
 		}
 	})
 
 	t.Run("refuses an attribute the specification omits change reporting for", func(t *testing.T) {
-		srv := serverOf(t, gendiagdef.Definition)
+		srv := serverOf(t, gendiagdef.Definition(versiontest.Profile()))
 		if err := srv.MarkChanged(context.Background(), gendiagdef.AttrUpTime); !errors.Is(err, specserver.ErrNotReportable) || !refusedWith(err, "never reports a change") {
 			t.Fatalf("MarkChanged(UpTime) = %v, want ErrNotReportable, omits change reporting", err)
 		}
@@ -238,7 +239,7 @@ func TestMarkChangedParityMatterJS(t *testing.T) {
 		// A self-held server owns no specserver.Server's version: the typed route
 		// refuses it, as BehaviorBacking.markChanged refuses a backing that
 		// is not a server's (BehaviorBacking.ts:463-467 at 2fc8945be).
-		self, err := onoff.New(onoff.Config{})
+		self, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

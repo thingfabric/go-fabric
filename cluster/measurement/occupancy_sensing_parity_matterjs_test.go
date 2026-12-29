@@ -27,6 +27,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestOccupancySensingServerParityMatterJS ports the describe
@@ -40,7 +41,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// nothing is asserted beyond it.
 	t.Run("instantiates", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.SourcedOccupancy(src))
+		s := mustServer(measurement.SourcedOccupancy(versiontest.Profile(), src))
 		if v, ok := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrOccupancySensorType); !ok || v != uint8(occdef.OccupancySensorTypeEnumPir) {
 			t.Errorf("OccupancySensorType %v, %v, want Pir", v, ok)
 		}
@@ -49,7 +50,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// OccupancySensingServerTest.ts:25-31.
 	t.Run("chooses correct defaults", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.SourcedOccupancy(src))
+		s := mustServer(measurement.SourcedOccupancy(versiontest.Profile(), src))
 		if slices.Contains(s.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
@@ -64,7 +65,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// (TestSourcedServersEmitOncePerChange).
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
 		t.Parallel()
-		s := mustServer(measurement.SourcedOccupancy(fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}))
+		s := mustServer(measurement.SourcedOccupancy(versiontest.Profile(), fakeBool{class: contract.MeasurementOccupancy, val: false, obs: true}))
 		fm, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap)
 		if fm != uint32(occdef.FeaturePassiveInfrared|occdef.FeatureOccupancyEvent) {
 			t.Errorf("FeatureMap %v, want PassiveInfrared|OccupancyEvent", fm)

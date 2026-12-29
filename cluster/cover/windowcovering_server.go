@@ -49,6 +49,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ServedFeatures is the default feature set the server serves: Lift and
@@ -172,6 +174,9 @@ func openOrClose(pct uint16, both func(uint16) command) command {
 // Config carries the initial state and type-specific attributes for a
 // [WindowCoveringServer].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Type is the Matter WindowCovering Type attribute value (enum8).
 	Type uint8
 	// EndProductType is the Matter WindowCovering EndProductType
@@ -234,6 +239,9 @@ const moveSteps = 6
 // cluster without a device behind it. With a Mover the commands reach the
 // device.
 type WindowCoveringServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// log is the server's logger ([Config.Logger]; slog.Default() when nil).
 	log *slog.Logger
 	// op serialises the commands while a Mover runs, so a command
@@ -361,6 +369,9 @@ func (s *WindowCoveringServer) OnAttributeChange(cb func(ctx context.Context, ch
 // [specserver.ErrInvalidValue], as a host's report is held to the attribute's
 // "max 10000".
 func New(cfg Config) (*WindowCoveringServer, error) {
+	if err := versiondef.Check(cfg.Version, "cover.Config"); err != nil {
+		return nil, err
+	}
 	features := uint32(cfg.Features)
 	if features == 0 {
 		features = uint32(ServedFeatures)
@@ -376,7 +387,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 	}
 	// Each served selection satisfies "O.a+" and "[LF]" / "[TL]", and its
 	// optional attributes are allowed under it, so specserver.New cannot refuse it.
-	inst, _ := specserver.NewElements(wcdef.Definition, specserver.Selection{Features: features, Attributes: servedOptional(features), Commands: servedOptionalCommands(features)})
+	inst, _ := specserver.NewElements(wcdef.Definition(cfg.Version), specserver.Selection{Features: features, Attributes: servedOptional(features), Commands: servedOptionalCommands(features)})
 	// The initial state conforms to the schema or the server is not built:
 	// a TypeEnum or EndProductTypeEnum member whose conformance the features
 	// disallow is refused (window-covering-cluster.element.ts:150-192).
@@ -409,6 +420,7 @@ func New(cfg Config) (*WindowCoveringServer, error) {
 		}
 	}
 	s := &WindowCoveringServer{
+		profile:        cfg.Version,
 		log:            cmp.Or(cfg.Logger, slog.Default()),
 		inst:           inst,
 		features:       features,
@@ -591,7 +603,7 @@ func (s *WindowCoveringServer) MatterWrite(ctx context.Context, attrID datatype.
 	}
 	// The veto hears the Mode the write stores — normalised, the value a
 	// read answers after it.
-	if err := s.veto.Check(ctx, attrID, spec.Stored(wcdef.Definition.Attribute(attrID).Type, mode)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(wcdef.Definition(s.profile).Attribute(attrID).Type, mode)); err != nil {
 		return nil, err
 	}
 	s.mu.Lock()

@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: the generic server stores a host set in
@@ -195,7 +196,7 @@ func TestStoresHandTheirTellingOver(t *testing.T) {
 	t.Parallel()
 	set := changetx.Set.(func(*specserver.Server, context.Context, contract.Origin, map[datatype.AttributeID]any, func(func())) error)               //nolint:forcetypeassert // its documented type
 	write := changetx.Write.(func(*specserver.Server, context.Context, datatype.AttributeID, any, changetx.Telling) ([]datatype.AttributeID, error)) //nolint:forcetypeassert // its documented type
-	srv, err := specserver.New(hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition), Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}}, specserver.Config{})
+	srv, err := specserver.New(hepa.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(hepa.FeatureCondition), Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ct "thingfabric.dev/go-fabric/cluster/spec/commoditytariff"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDEMQuiesceStopsItsTimers holds contract.Lifecycle for
@@ -28,6 +29,7 @@ func TestDEMQuiesceStopsItsTimers(t *testing.T) {
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	host := &demHost{}
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host, Clock: clk,
 	})
@@ -86,7 +88,7 @@ func TestTariffRemountResumesTheTimeSync(t *testing.T) {
 	t.Parallel()
 	const interval = 30 * time.Second
 	clk := clocktest.New(time.Unix(1748736000, 0))
-	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: allTariffFeatures, Clock: clk, SyncInterval: interval})
+	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: allTariffFeatures, Clock: clk, SyncInterval: interval})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,6 +126,7 @@ func TestDEMCommandAfterQuiesceArmsNoTimer(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: &demHost{}, Clock: clk,
 	})
@@ -168,6 +171,7 @@ func TestDEMAFinishedAdjustmentIsNotResumed(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Unix(1700000000, 0))
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: demPFRSet, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: &demHost{}, Clock: clk,
 	})

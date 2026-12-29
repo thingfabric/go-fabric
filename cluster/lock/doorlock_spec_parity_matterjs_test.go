@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -22,8 +23,8 @@ import (
 // its one selected feature.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{}}))
-	spectest.CheckServer(t, srv, lockdef.Definition, uint32(lockdef.FeatureUnbolting))
+	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Version: versiontest.Profile(), Features: lockdef.FeatureUnbolting, Source: &stubSource{}}))
+	spectest.CheckServer(t, srv, lockdef.Definition(versiontest.Profile()), uint32(lockdef.FeatureUnbolting))
 }
 
 // TestRequestsTakeTheGeneratedStructs pins the shapes the bridge hands
@@ -34,7 +35,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 func TestRequestsTakeTheGeneratedStructs(t *testing.T) {
 	t.Parallel()
 	src := &stubSource{}
-	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: src}))
+	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Version: versiontest.Profile(), Features: lockdef.FeatureUnbolting, Source: src}))
 	// No PINCode: the lock holds no PIN credential, and a PIN it carried
 	// would be refused as a wrong code (TestLockCommandPinIsCheckedWithoutCOTA).
 	for cmd, req := range map[datatype.CommandID]any{

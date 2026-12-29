@@ -43,12 +43,13 @@ func (p levelOnOff) SetOnOff(ctx context.Context, on bool) error {
 func TestScenesMountWiresLevelControlScenesPort(t *testing.T) {
 	t.Parallel()
 	mgr, _ := groups.NewManager(oneFabricGroupStore{}, nil)
-	light, err := onoffsrv.New(onoffsrv.Config{Features: onoffdef.FeatureLighting})
+	light, err := onoffsrv.New(onoffsrv.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
 	lvl := uint8(100)
 	level, err := levelcontrol.New(levelcontrol.HeldConfig{
+		Version:  versiontest.Profile(),
 		Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, CurrentLevel: &lvl,
 		OnOff: levelOnOff{light}, Bridged: true,
 	})

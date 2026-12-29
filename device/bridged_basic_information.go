@@ -14,6 +14,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // bridgedInfoAssembler are the BridgedDeviceBasicInformation attributes a
@@ -47,10 +48,10 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 	}
 	for _, id := range slices.Sorted(maps.Keys(decl.Initial)) {
 		if slices.Contains(bridgedInfoAssembler, id) {
-			name := bdbidef.Definition.Attribute(id).Name
+			name := bdbidef.Definition(s.version).Attribute(id).Name
 			return fmt.Errorf("%w: BridgedDeviceBasicInformation %s (0x%04X) is not the declaration's to state", ErrConfiguration, name, id)
 		}
-		if err := checkBridgedInfoValue(id, decl.Initial[id]); err != nil {
+		if err := checkBridgedInfoValue(s.version, id, decl.Initial[id]); err != nil {
 			return err
 		}
 	}
@@ -66,8 +67,8 @@ func (s *settings) declareBridgedBasicInformation(d Declaration, decl specserver
 // assembler serves a stated value as stated, so one the device could
 // not serve within its constraint is refused here rather than served
 // over-long or cut.
-func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
-	err := specserver.CheckWrite(bdbidef.Definition, 0, id, v, nil)
+func checkBridgedInfoValue(version *schema.VersionProfile, id datatype.AttributeID, v any) error {
+	err := specserver.CheckWrite(bdbidef.Definition(version), 0, id, v, nil)
 	if err == nil {
 		// A VendorID, ProductID or UniqueID is a device identity
 		// (core.ErrBridgedIdentity).
@@ -87,7 +88,7 @@ func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 		}
 	}
 	if err != nil {
-		name := bdbidef.Definition.Attribute(id).Name
+		name := bdbidef.Definition(version).Attribute(id).Name
 		return fmt.Errorf("%w: BridgedDeviceBasicInformation %s (0x%04X): %w", ErrConfiguration, name, id, err)
 	}
 	return nil
@@ -97,9 +98,9 @@ func checkBridgedInfoValue(id datatype.AttributeID, v any) error {
 // a declared NodeLabel, Options.Vendor beside a declared VendorName; and
 // an Options.Vendor beyond VendorName's constraint, which the device
 // serves as its VendorName ([checkBridgedInfoValue]).
-func checkBridgedInfoOptions(opts Options, p *bdbidef.Patch) error {
+func checkBridgedInfoOptions(version *schema.VersionProfile, opts Options, p *bdbidef.Patch) error {
 	if opts.Vendor != "" {
-		if err := specserver.CheckWrite(bdbidef.Definition, 0, bdbidef.AttrVendorName, opts.Vendor, nil); err != nil {
+		if err := specserver.CheckWrite(bdbidef.Definition(version), 0, bdbidef.AttrVendorName, opts.Vendor, nil); err != nil {
 			return fmt.Errorf("%w: Options.Vendor, served as BridgedDeviceBasicInformation VendorName: %w", ErrConfiguration, err)
 		}
 	}

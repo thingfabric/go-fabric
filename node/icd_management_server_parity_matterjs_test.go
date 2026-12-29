@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/icd"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -595,6 +596,7 @@ func TestIcdManagementServer(t *testing.T) {
 			// The facade states the mode itself; the server's own configuration
 			// refuses one without it.
 			_, err := mattercore.NewICDManagement(mattercore.ICDManagementConfig{
+				Version:             versiontest.Profile(),
 				Features:            icddef.FeatureCheckInProtocolSupport | icddef.FeatureLongIdleTimeSupport | icddef.FeatureUserActiveModeTrigger,
 				ActiveModeThreshold: 5000,
 			})
@@ -675,7 +677,7 @@ func TestIcdManagementServer(t *testing.T) {
 			// module's stores cascade a fabric's registrations away, so the
 			// stale entry is planted under the server directly.
 			st := &staleICDStore{Store: memstore.New(), stale: store.ICDRegistration{FabricIndex: 7, CheckInNodeID: 0x1234, MonitoredSubject: 0x1234, Key: icdKeyA}}
-			srv, err := mattercore.NewICDManagement(mattercore.ICDManagementConfig{Store: st})
+			srv, err := mattercore.NewICDManagement(mattercore.ICDManagementConfig{Version: versiontest.Profile(), Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -887,6 +889,7 @@ func TestIcdManagementServer(t *testing.T) {
 			t.Parallel()
 			sit := icddef.OperatingModeSit
 			_, err := mattercore.NewICDManagement(mattercore.ICDManagementConfig{
+				Version:  versiontest.Profile(),
 				Features: icddef.FeatureLongIdleTimeSupport, ActiveModeThreshold: 5000, OperatingMode: &sit,
 				IdleModeDuration: 3600, ActiveModeDuration: 1000, MaximumCheckInBackoff: 3600,
 			})

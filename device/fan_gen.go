@@ -34,21 +34,21 @@ var typeFan = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "M",
 			Mandatory:  true,
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0202, Name: "FanControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: fancontroldef.Definition,
+			Definition: fancontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 	},
 }

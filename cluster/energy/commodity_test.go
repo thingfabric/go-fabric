@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func ptrTo[T any](v T) *T { return &v }
@@ -55,6 +56,7 @@ func triggerPrice(start uint32) cp.CommodityPriceStruct {
 func TestCommodityPrice(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{
+		Version:  versiontest.Profile(),
 		Features: cp.FeatureForecasting, DetailedPrice: true, DetailedForecast: true,
 	})
 	if err != nil {
@@ -163,7 +165,7 @@ func TestCommodityPrice(t *testing.T) {
 		t.Errorf("a forecast entry without price: status %v (%v), want %v", specserver.StatusOf(err), err, contract.StatusConstraintError)
 	}
 
-	plain, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{})
+	plain, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -185,7 +187,7 @@ func TestCommodityPrice(t *testing.T) {
 
 func TestElectricalGridConditions(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile(), Features: egc.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -233,7 +235,7 @@ func TestElectricalGridConditions(t *testing.T) {
 	if got := read(t, srv, egc.AttrForecastConditions).(spec.List[egc.ElectricalGridConditionsStruct]); len(got) != 1 {
 		t.Errorf("ForecastConditions %v", got)
 	}
-	plain, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{})
+	plain, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -248,7 +250,7 @@ func TestElectricalGridConditions(t *testing.T) {
 
 func TestCommodityMetering(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +377,7 @@ func newTariff(t *testing.T) (*energy.CommodityTariffServer, *clocktest.Fake) {
 	// The preset's TariffTestTimestamp, 01-Jun-2025 00:00 UTC
 	// (CommodityTariffSamples.h:413).
 	clock := clocktest.New(time.Unix(1748736000, 0))
-	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: allTariffFeatures, Clock: clock})
+	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: allTariffFeatures, Clock: clock})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -658,7 +660,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		}
 	}
 	// Without PRICE a Currency is refused; without the feature fields are.
-	plain, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: ct.FeatureFriendlyCredit})
+	plain, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: ct.FeatureFriendlyCredit})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +673,7 @@ func TestCommodityTariffRules(t *testing.T) { //nolint:funlen // a table
 		t.Errorf("Price without PRICE: %v", err)
 	}
 	for _, f := range []ct.Feature{ct.FeaturePricing | ct.FeatureFriendlyCredit, ct.FeaturePricing | ct.FeatureAuxiliaryLoad} {
-		srv, _ := energy.NewCommodityTariff(energy.CommodityTariffConfig{Features: f})
+		srv, _ := energy.NewCommodityTariff(energy.CommodityTariffConfig{Version: versiontest.Profile(), Features: f})
 		if err := srv.UpdateTariff(context.Background(), sample2()); !errors.Is(err, energy.ErrTariffInvalid) {
 			t.Errorf("features 0x%X: %v", f, err)
 		}
@@ -701,7 +703,7 @@ func TestCommodityMeteringEqualListPassesTheChecks(t *testing.T) {
 		"another list, the maximum null":   {3, nil, 4, energy.ErrMeteringNoMaximum},
 		"another list, the maximum passed": {3, ptrTo(uint16(1)), 4, energy.ErrMeteringListLength},
 	} {
-		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+		srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

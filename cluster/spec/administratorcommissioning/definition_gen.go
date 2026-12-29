@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package administratorcommissioning
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x003C
 	Name                         = "AdministratorCommissioning"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -65,12 +65,16 @@ const (
 	CommissioningWindowStatusBasicWindowOpen    CommissioningWindowStatusEnum = 2 // BC
 )
 
-// CommissioningWindowStatusEnumDef describes CommissioningWindowStatusEnum.
-var CommissioningWindowStatusEnumDef = &spec.Enum{Name: "CommissioningWindowStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defCommissioningWindowStatusEnum = &spec.Enum{Name: "CommissioningWindowStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "WindowNotOpen", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "EnhancedWindowOpen", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "BasicWindowOpen", Conformance: schema.Conformance{Text: "BC", Op: schema.ConfName, Name: "BC"}},
 }}
+
+// CommissioningWindowStatusEnumDef describes CommissioningWindowStatusEnum in the Matter version of p.
+func CommissioningWindowStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCommissioningWindowStatusEnum)
+}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
@@ -82,12 +86,14 @@ const (
 	StatusCodeWindowNotOpen      StatusCodeEnum = 4 // M
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "Busy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "PakeParameterError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "WindowNotOpen", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
 
 // OpenCommissioningWindowRequest is the OpenCommissioningWindow command payload.
 type OpenCommissioningWindowRequest struct {
@@ -208,16 +214,15 @@ func decodeRevokeCommissioningRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[RevokeCommissioningRequest](n)
 }
 
-// Definition is the AdministratorCommissioning cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "BC", Title: "Basic", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrWindowStatus, Name: "WindowStatus",
-			Type:        spec.Type{Name: "CommissioningWindowStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: CommissioningWindowStatusEnumDef},
+			Type:        spec.Type{Name: "CommissioningWindowStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCommissioningWindowStatusEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -271,4 +276,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the AdministratorCommissioning cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

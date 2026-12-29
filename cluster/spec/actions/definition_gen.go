@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package actions
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0025
 	Name                         = "Actions"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -65,11 +65,13 @@ const (
 	ActionErrorInterrupted ActionErrorEnum = 1 // M
 )
 
-// ActionErrorEnumDef describes ActionErrorEnum.
-var ActionErrorEnumDef = &spec.Enum{Name: "ActionErrorEnum", Bits: 8, Values: []spec.EnumValue{
+var defActionErrorEnum = &spec.Enum{Name: "ActionErrorEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Interrupted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ActionErrorEnumDef describes ActionErrorEnum in the Matter version of p.
+func ActionErrorEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionErrorEnum) }
 
 // ActionStateEnum is the ActionStateEnum enum8.
 type ActionStateEnum uint8
@@ -82,13 +84,15 @@ const (
 	ActionStateDisabled ActionStateEnum = 3 // M
 )
 
-// ActionStateEnumDef describes ActionStateEnum.
-var ActionStateEnumDef = &spec.Enum{Name: "ActionStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defActionStateEnum = &spec.Enum{Name: "ActionStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Inactive", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Active", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Paused", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Disabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ActionStateEnumDef describes ActionStateEnum in the Matter version of p.
+func ActionStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionStateEnum) }
 
 // ActionStruct is the ActionStruct struct.
 type ActionStruct struct {
@@ -124,15 +128,17 @@ func (v *ActionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ActionStructDef describes ActionStruct.
-var ActionStructDef = &spec.Struct{Name: "ActionStruct", Fields: []spec.Field{
+var defActionStruct = &spec.Struct{Name: "ActionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
-	{ID: 2, Name: "Type", Type: spec.Type{Name: "ActionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Type", Type: spec.Type{Name: "ActionTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defActionTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 4, Name: "SupportedCommands", Type: spec.Type{Name: "CommandBits", Kind: spec.KindBitmap, Bits: 16, Bitmap: CommandBitsDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}},
-	{ID: 5, Name: "State", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "SupportedCommands", Type: spec.Type{Name: "CommandBits", Kind: spec.KindBitmap, Bits: 16, Bitmap: defCommandBits}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 4095", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 4095}}},
+	{ID: 5, Name: "State", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defActionStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ActionStructDef describes ActionStruct in the Matter version of p.
+func ActionStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defActionStruct) }
 
 // ActionTypeEnum is the ActionTypeEnum enum8.
 type ActionTypeEnum uint8
@@ -148,8 +154,7 @@ const (
 	ActionTypeAlarm        ActionTypeEnum = 6 // M
 )
 
-// ActionTypeEnumDef describes ActionTypeEnum.
-var ActionTypeEnumDef = &spec.Enum{Name: "ActionTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defActionTypeEnum = &spec.Enum{Name: "ActionTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Scene", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Sequence", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -158,6 +163,9 @@ var ActionTypeEnumDef = &spec.Enum{Name: "ActionTypeEnum", Bits: 8, Values: []sp
 	{Value: 5, Name: "Notification", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "Alarm", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ActionTypeEnumDef describes ActionTypeEnum in the Matter version of p.
+func ActionTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionTypeEnum) }
 
 // CommandBits is the CommandBits map16.
 type CommandBits uint16
@@ -178,8 +186,7 @@ const (
 	CommandBitsDisableActionWithDuration   CommandBits = 1 << 11
 )
 
-// CommandBitsDef describes CommandBits.
-var CommandBitsDef = &spec.Bitmap{Name: "CommandBits", Bits: 16, Members: []spec.BitmapMember{
+var defCommandBits = &spec.Bitmap{Name: "CommandBits", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "InstantAction", Bit: 0, Width: 1},
 	{Name: "InstantActionWithTransition", Bit: 1, Width: 1},
 	{Name: "StartAction", Bit: 2, Width: 1},
@@ -193,6 +200,9 @@ var CommandBitsDef = &spec.Bitmap{Name: "CommandBits", Bits: 16, Members: []spec
 	{Name: "DisableAction", Bit: 10, Width: 1},
 	{Name: "DisableActionWithDuration", Bit: 11, Width: 1},
 }}
+
+// CommandBitsDef describes CommandBits in the Matter version of p.
+func CommandBitsDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defCommandBits) }
 
 // EndpointListStruct is the EndpointListStruct struct.
 type EndpointListStruct struct {
@@ -238,13 +248,17 @@ func (v EndpointListStruct) Clone() EndpointListStruct {
 	return c
 }
 
-// EndpointListStructDef describes EndpointListStruct.
-var EndpointListStructDef = &spec.Struct{Name: "EndpointListStruct", Fields: []spec.Field{
+var defEndpointListStruct = &spec.Struct{Name: "EndpointListStruct", Fields: []spec.Field{
 	{ID: 0, Name: "EndpointListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128{32}", Max: &spec.Bound{Int: 128}, CpMax: 32}},
-	{ID: 2, Name: "Type", Type: spec.Type{Name: "EndpointListTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndpointListTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "Type", Type: spec.Type{Name: "EndpointListTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEndpointListTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 }}
+
+// EndpointListStructDef describes EndpointListStruct in the Matter version of p.
+func EndpointListStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defEndpointListStruct)
+}
 
 // EndpointListTypeEnum is the EndpointListTypeEnum enum8.
 type EndpointListTypeEnum uint8
@@ -256,12 +270,16 @@ const (
 	EndpointListTypeZone  EndpointListTypeEnum = 2 // M
 )
 
-// EndpointListTypeEnumDef describes EndpointListTypeEnum.
-var EndpointListTypeEnumDef = &spec.Enum{Name: "EndpointListTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defEndpointListTypeEnum = &spec.Enum{Name: "EndpointListTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Room", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Zone", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EndpointListTypeEnumDef describes EndpointListTypeEnum in the Matter version of p.
+func EndpointListTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEndpointListTypeEnum)
+}
 
 // InstantActionRequest is the InstantAction command payload.
 type InstantActionRequest struct {
@@ -901,13 +919,12 @@ func decodeAttrEndpointLists(n spec.Node) (any, error) {
 	return spec.List[EndpointListStruct](v), err
 }
 
-// Definition is the Actions cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrActionList, Name: "ActionList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ActionStruct", Kind: spec.KindStruct, Struct: ActionStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ActionStruct", Kind: spec.KindStruct, Struct: defActionStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}},
@@ -916,7 +933,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEndpointLists, Name: "EndpointLists",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EndpointListStruct", Kind: spec.KindStruct, Struct: EndpointListStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EndpointListStruct", Kind: spec.KindStruct, Struct: defEndpointListStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}},
@@ -1078,7 +1095,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defActionStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeStateChangedEvent,
 		},
@@ -1089,12 +1106,25 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ActionId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "InvokeId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "Error", Type: spec.Type{Name: "ActionErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: ActionErrorEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "NewState", Type: spec.Type{Name: "ActionStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defActionStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 3, Name: "Error", Type: spec.Type{Name: "ActionErrorEnum", Kind: spec.KindEnum, Bits: 8, Enum: defActionErrorEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeActionFailedEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Actions cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

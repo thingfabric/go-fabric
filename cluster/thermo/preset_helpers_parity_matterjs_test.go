@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -82,6 +83,7 @@ func filled(n int, b byte) []byte {
 func thermostatConfig(numberOfPresets uint8, presets []tdef.PresetStruct) thermo.ThermostatConfig {
 	deadband := int8(25)
 	cfg := thermo.ThermostatConfig{
+		Version:                 versiontest.Profile(),
 		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode | tdef.FeaturePresets,
 		AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000,
 		AbsMinCoolSetpointLimit: 1600, AbsMaxCoolSetpointLimit: 3200,
@@ -265,7 +267,7 @@ func (p *thermostatPair) writePresets(ctx context.Context, q *fabrictest.Pair, p
 // decodePresets decodes a Presets value of a report.
 func decodePresets(t *testing.T, n spec.Node) []tdef.PresetStruct {
 	t.Helper()
-	v, err := tdef.Definition.Attribute(presetsAttribute).Decode(n)
+	v, err := tdef.Definition(versiontest.Profile()).Attribute(presetsAttribute).Decode(n)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -313,7 +315,7 @@ func (p *thermostatPair) subscribePresets(ctx context.Context, t *testing.T) *pr
 				if rep.Attributes[i].Path.Attribute != presetsAttribute {
 					continue
 				}
-				v, err := tdef.Definition.Attribute(presetsAttribute).Decode(rep.Attributes[i].Value)
+				v, err := tdef.Definition(versiontest.Profile()).Attribute(presetsAttribute).Decode(rep.Attributes[i].Value)
 				if err != nil {
 					continue
 				}

@@ -149,7 +149,7 @@ func makeTopology(endpoints ...*Endpoint) *Topology {
 		&Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator — nothing published → UnsupportedCluster on wildcard
 	)
 	eps = append(eps, endpoints...)
-	return &Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000}
+	return &Topology{Version: versiontest.Profile(), Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000}
 }
 
 // makeEndpointFull returns a bridged Endpoint whose cluster servers are
@@ -1339,8 +1339,9 @@ func TestCurrentDataVersion_BridgedIgnoresInstanceTracker(t *testing.T) {
 	srv := &dvServer{id: 0x0006, ver: 7}
 	ep := &Endpoint{Version: versiontest.Profile(), ID: 2, Source: dvSource{srv: srv}}
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
-			{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep,
+			{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, ep,
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}
@@ -1365,9 +1366,10 @@ func TestCurrentDataVersion_RootUsesInstanceTracker(t *testing.T) {
 	zero := &dvServer{id: 0x0007, ver: 0}
 	seven := &dvServer{id: 0x0008, ver: 7}
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(noIface, zero, seven),
-			{ID: 1, Aggregator: true, DeviceType: 0x000E},
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E},
 		},
 		VendorID: 0xFFF1, ProductID: 0x8000,
 	}

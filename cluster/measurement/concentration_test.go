@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFurtherConcentrationServers covers the seven concentration servers
@@ -27,25 +28,25 @@ func TestFurtherConcentrationServers(t *testing.T) {
 		mk   func(contract.FloatMeasurementSource) contract.ClusterServer
 	}{
 		{"CO", 0x040C, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewCOConcentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewCOConcentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"NO2", 0x0413, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewNO2Concentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewNO2Concentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"Ozone", 0x0415, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewOzoneConcentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewOzoneConcentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"Formaldehyde", 0x042B, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewFormaldehydeConcentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewFormaldehydeConcentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"PM1", 0x042C, 4, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewPM1Concentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewPM1Concentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"TVOC", 0x042E, 0, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewTVOCConcentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewTVOCConcentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 		{"Radon", 0x042F, 7, func(f contract.FloatMeasurementSource) contract.ClusterServer {
-			return mustServer(measurement.NewRadonConcentration(measurement.ConcentrationConfig{Source: f}))
+			return mustServer(measurement.NewRadonConcentration(measurement.ConcentrationConfig{Version: versiontest.Profile(), Source: f}))
 		}},
 	}
 	for _, tc := range cases {

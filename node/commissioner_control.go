@@ -42,6 +42,7 @@ func (n *Node) buildCommissionerControl() (*mattercore.CommissionerControl, erro
 		return nil, nil
 	}
 	cc, err := mattercore.NewCommissionerControl(mattercore.CommissionerControlConfig{
+		Version:  n.version,
 		Approver: cfg.Approver, Commissioner: cfg.Commissioner, SupportedDeviceCategories: cfg.SupportedDeviceCategories,
 		ApprovalTimeout: cfg.ApprovalTimeout, ApprovalValidity: cfg.ApprovalValidity, Logger: n.logger,
 		Clock: n.cfg.Clock,

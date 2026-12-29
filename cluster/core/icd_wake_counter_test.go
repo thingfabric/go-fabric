@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -66,6 +67,7 @@ func TestICDWakeStepsTheCounterBeforeTheMessage(t *testing.T) {
 				st := &gatedCounterStore{Store: icdStore(t), refusal: tc.refusal}
 				rec := &icdRecorder{}
 				s := newICDServer(t, core.ICDManagementConfig{
+					Version:          versiontest.Profile(),
 					IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 					ClientsSupportedPerFabric: 2, Store: st, Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-wake")),
 				})
@@ -146,7 +148,7 @@ func TestICDStopFromTheWakesObserver(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		rec := &icdRecorder{}
-		s := newICDServer(t, core.ICDManagementConfig{Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
+		s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: icdStore(t), Clock: clocktest.New(icdEpoch)})
 		s.SetCheckInSender(rec.send)
 		if err := s.Start(t.Context()); err != nil {
 			t.Fatal(err)
@@ -183,6 +185,7 @@ func TestICDCounterStaysWhereARestartResumes(t *testing.T) {
 		st := &gatedCounterStore{Store: icdStore(t)}
 		rec := &icdRecorder{}
 		cfg := core.ICDManagementConfig{
+			Version:          versiontest.Profile(),
 			IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 			ClientsSupportedPerFabric: 2, Store: st, Clock: clocktest.New(icdEpoch), Logger: slog.New(slog.DiscardHandler),
 		}

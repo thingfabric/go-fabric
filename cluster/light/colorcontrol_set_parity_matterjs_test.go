@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // hookWriter is a ColorWriter and ColorTemperatureWriter that hands every
@@ -227,7 +228,7 @@ func TestSetIgnoresAnUnservedMode(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
 	defer slog.SetDefault(prev)
 
-	srv := mustServer(light.New(light.DefaultConfig())) // CT only
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile()))) // CT only
 	r := watch(srv, ccdef.AttrColorTemperatureMireds)
 	before := srv.Color()
 	srv.Set(context.Background(), ccdef.Color{Mode: light.ColorModeXY, X: 100, Y: 100})
@@ -306,6 +307,7 @@ func TestSetFromInsideTheWriter(t *testing.T) {
 	})
 	t.Run("from a transition step", func(t *testing.T) {
 		srv, err := light.New(light.Config{
+			Version:   versiontest.Profile(),
 			MinMireds: 153, MaxMireds: 370, InitialMireds: 250, ManageTransitions: true,
 			TransitionStepInterval: 10 * time.Millisecond,
 		})

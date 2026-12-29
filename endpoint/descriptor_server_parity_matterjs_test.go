@@ -39,6 +39,7 @@ import (
 	"testing"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -242,7 +243,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	t.Parallel()
 	createTagged := func(t *testing.T) *core.Descriptor {
 		t.Helper()
-		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
+		d, err := core.NewDescriptor(core.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -294,7 +295,7 @@ func TestDescriptorServerAddTags(t *testing.T) {
 	})
 	t.Run("requires the TagList feature", func(t *testing.T) {
 		t.Parallel()
-		d, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
+		d, err := core.NewDescriptor(core.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 1, Revision: 1}}})
 		if err != nil {
 			t.Fatal(err)
 		}

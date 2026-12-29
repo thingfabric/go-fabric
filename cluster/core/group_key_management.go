@@ -24,6 +24,8 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/keysetrule"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -36,6 +38,13 @@ import (
 // The cluster is a thin facade over [store.Store] — every read goes
 // through the store, every write commits to it.
 type GroupKeyManagement struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+	// description is [GroupKeyManagement.MatterDescribe]'s value, inst's with
+	// the global attributes, which nothing changes.
+	description contract.ClusterDescription
+
 	store GroupStoreFacade
 
 	// maxGroupsPerFabric and maxGroupKeysPerFabric are the limits, fixed at
@@ -169,13 +178,7 @@ const (
 
 // groupKeyMgmtInst is the definition bound to what the server serves: no
 // feature, the mandatory elements.
-var groupKeyMgmtInst = mustInstance(gkmdef.Definition, specserver.Selection{})
-
-// groupKeyMgmtDescription is [GroupKeyManagement.MatterDescribe]'s value,
-// built once: the cluster serves the same elements on every node. A
-// GroupKeyMap change is reported where it is made: by its write, or through
-// OnAttributeChange.
-var groupKeyMgmtDescription = describeWithGlobals(groupKeyMgmtInst, groupKeyMgmtAttrGroupTable)
+var groupKeyMgmtInst = derived(gkmdef.Definition, specserver.Selection{})
 
 // Errors.
 // errGroupKeyMgmtInvalidArg is returned for a payload of the wrong Go type
@@ -192,6 +195,9 @@ var errGroupKeyMgmtInvalidValue error = spec.Errorf(contract.StatusInvalidDataTy
 // per Matter §11.2.4 are maxGroupKeysPerFabric ≥ 3 and
 // maxGroupsPerFabric ≥ 4.
 type GroupKeyMgmtConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Store is the group key store; required.
 	Store GroupStoreFacade
 
@@ -229,6 +235,13 @@ const (
 
 // NewGroupKeyManagement constructs the cluster.
 func NewGroupKeyManagement(cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) {
+	if err := versiondef.Check(cfg.Version, "core.GroupKeyMgmtConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := groupKeyMgmtInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	s := cfg.Store
 	if s == nil {
 		return nil, errors.New("core: GroupKeyManagement store is required")
@@ -244,6 +257,8 @@ func NewGroupKeyManagement(cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) 
 		logger = slog.Default()
 	}
 	g := &GroupKeyManagement{
+		inst:                  inst,
+		description:           describeWithGlobals(inst, groupKeyMgmtAttrGroupTable),
 		store:                 s,
 		groups:                cfg.Groups,
 		maxGroupsPerFabric:    cfg.MaxGroupsPerFabric,
@@ -734,7 +749,7 @@ func (g *GroupKeyManagement) read(ctx context.Context, attrID datatype.Attribute
 	case groupKeyMgmtAttrMaxGroupKeysPerFabric:
 		return g.maxGroupKeysPerFabric, true
 	}
-	return readGlobal(groupKeyMgmtInst, groupKeyMgmtDescription, attrID)
+	return readGlobal(g.inst, g.description, attrID)
 }
 
 // readFabrics returns the fabrics whose entries a GroupKeyMap / GroupTable
@@ -1219,8 +1234,8 @@ func (g *GroupKeyManagement) MatterInvoke(ctx context.Context, cmdID datatype.Co
 // InvokePrivilege: every GroupKeyManagement command requires Administer (5) per Matter
 // §11.2.7 (access "F A"). Mirrors matter.js
 // packages/model/src/standard/elements/group-key-management.element.ts:58,64,75,81.
-func (*GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
-	return groupKeyMgmtDescription
+func (g *GroupKeyManagement) MatterDescribe() contract.ClusterDescription {
+	return g.description
 }
 
 // handleKeySetWrite stores a key set the fabric may have ([keySetToStore]) and

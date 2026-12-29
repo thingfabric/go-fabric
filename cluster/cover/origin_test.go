@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	wcdef "thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestWindowCoveringWriteOrigins is the controller-write row of the
@@ -20,7 +21,7 @@ func TestWindowCoveringWriteOrigins(t *testing.T) {
 	t.Parallel()
 	spectest.CheckOrigins(t, func(tb testing.TB) contract.ClusterServer {
 		tb.Helper()
-		srv, err := cover.New(cover.Config{Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
+		srv, err := cover.New(cover.Config{Version: versiontest.Profile(), Features: wcdef.FeatureLift | wcdef.FeaturePositionAwareLift})
 		if err != nil {
 			tb.Fatal(err)
 		}

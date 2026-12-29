@@ -19,6 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Parts of this file are ported from connectedhomeip:
@@ -29,6 +31,9 @@ var ErrNoChimePort = errors.New("camera: Chime needs a ChimePort")
 
 // ChimeConfig carries the construction parameters of a [Chime].
 type ChimeConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port is the device's chime; required.
 	Port chimedef.ChimePort
 	// SelectedChime is the value the host persisted; chip starts at 0
@@ -67,12 +72,15 @@ var (
 // NewChime builds a Chime server on cfg.Port. FeatureMap is 0 and the
 // attributes are the mandatory three (ChimeCluster.cpp:75-81, :113-114).
 func NewChime(cfg ChimeConfig) (*Chime, error) {
+	if err := versiondef.Check(cfg.Version, "camera.ChimeConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, ErrNoChimePort
 	}
 	c := &Chime{port: cfg.Port}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{chimedef.CmdPlayChimeSound: c.playChimeSound}
-	srv, err := specserver.New(chimedef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(chimedef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Handlers: handlers, Source: chimeSounds{c}, WriteRule: c.checkWrite,
 		Initial: map[datatype.AttributeID]any{
 			chimedef.AttrSelectedChime: cfg.SelectedChime,

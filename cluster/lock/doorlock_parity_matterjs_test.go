@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	doorlockcluster "thingfabric.dev/go-fabric/cluster/lock"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
@@ -74,6 +75,7 @@ func TestParityMatterJS_DoorLockClusterRevision(t *testing.T) {
 	}
 
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{
+		Version:  versiontest.Profile(),
 		Features: lockdef.FeatureUnbolting,
 		Source:   &stubSource{observed: true},
 	}))
@@ -98,6 +100,7 @@ func TestParityMatterJS_DoorLockMandatoryAttributes(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{
+		Version:  versiontest.Profile(),
 		Features: lockdef.FeatureUnbolting,
 		Source:   &stubSource{locked: true, observed: true},
 	}))
@@ -167,7 +170,7 @@ func TestParityMatterJS_DoorLockLockStateMapping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			src := tc.src
-			srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &src}))
+			srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Version: versiontest.Profile(), Features: lockdef.FeatureUnbolting, Source: &src}))
 			val, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lockdef.AttrLockState)
 			if !ok {
 				t.Fatal("MatterRead returned ok=false")
@@ -202,7 +205,7 @@ func TestParityMatterJS_DoorLockCommandDispatch(t *testing.T) {
 		t.Run(t.Name(), func(t *testing.T) {
 			t.Parallel()
 			src := &stubSource{observed: true}
-			srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: src}))
+			srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Version: versiontest.Profile(), Features: lockdef.FeatureUnbolting, Source: src}))
 			dvBefore := srv.MatterDataVersion()
 
 			_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}), datatype.CommandID(cmdID), nil)
@@ -225,6 +228,7 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 	t.Parallel()
 
 	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{
+		Version:  versiontest.Profile(),
 		Features: lockdef.FeatureUnbolting,
 		Source:   &stubSource{},
 	}))
@@ -258,7 +262,7 @@ func TestParityMatterJS_DoorLockAcceptedCommands(t *testing.T) {
 // one outside OperatingModeEnum.
 func TestParityMatterJS_DoorLock_OperatingModeWritable(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Features: lockdef.FeatureUnbolting, Source: &stubSource{observed: true}}))
+	srv := mustServer(doorlockcluster.New(context.Background(), doorlockcluster.Config{Version: versiontest.Profile(), Features: lockdef.FeatureUnbolting, Source: &stubSource{observed: true}}))
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, mode := range []uint8{0, 3} {
 		if _, err := srv.MatterWrite(ctx, lockdef.AttrOperatingMode, mode); err != nil {

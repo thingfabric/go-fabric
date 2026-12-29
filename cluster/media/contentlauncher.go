@@ -10,6 +10,8 @@ import (
 	launchdef "thingfabric.dev/go-fabric/cluster/spec/contentlauncher"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func contentLauncherValues(st launchdef.State) map[datatype.AttributeID]any {
@@ -26,6 +28,9 @@ func contentLauncherValues(st launchdef.State) map[datatype.AttributeID]any {
 // ContentLauncherConfig carries the construction parameters of a
 // ContentLauncher server.
 type ContentLauncherConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port launchdef.ContentLauncher
 	// Features is the FeatureMap (CS, UP, AS, TT, AT).
@@ -42,6 +47,9 @@ type ContentLauncherServer struct {
 
 // NewContentLauncher builds a ContentLauncher server over cfg.Port.
 func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.ContentLauncherConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: ContentLauncher", ErrNilPort)
 	}
@@ -54,7 +62,7 @@ func NewContentLauncher(cfg ContentLauncherConfig) (*ContentLauncherServer, erro
 	handleState(h, &s.stateful, launchdef.CmdLaunchUrl, func(ctx context.Context, st *launchdef.State, req launchdef.LaunchUrlRequest) (any, error) {
 		return port.LaunchURL(ctx, st, req)
 	})
-	srv, err := newServer(launchdef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := newServer(launchdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: ContentLauncher: %w", err)

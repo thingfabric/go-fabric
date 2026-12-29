@@ -33,11 +33,11 @@ var typeDeviceEnergyManagement = Type{
 		{
 			ID: 0x0098, Name: "DeviceEnergyManagement", Conformance: "M",
 			Mandatory:  true,
-			Definition: deviceenergymanagementdef.Definition,
+			Definition: deviceenergymanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x009F, Name: "DeviceEnergyManagementMode", Conformance: "ControllableEsa, O",
-			Definition: deviceenergymanagementmodedef.Definition,
+			Definition: deviceenergymanagementmodedef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

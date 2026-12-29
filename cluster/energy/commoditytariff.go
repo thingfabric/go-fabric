@@ -20,6 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -175,6 +177,9 @@ type delayedTariff struct {
 
 // CommodityTariffConfig carries the construction parameters.
 type CommodityTariffConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features ct.Feature
 	// Clock is the clock the tariff's current day and day entry are read
 	// from, and the time sync runs on. Nil is [clock.System]. Inside a
@@ -246,6 +251,9 @@ var (
 // CommodityTariffAttrsDataMgmt.h:538, and the current attributes are reset,
 // commodity-tariff-server.cpp:575-586).
 func NewCommodityTariff(cfg CommodityTariffConfig) (*CommodityTariffServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.CommodityTariffConfig"); err != nil {
+		return nil, err
+	}
 	initial := map[datatype.AttributeID]any{}
 	for _, id := range tariffAttrs {
 		initial[id] = nil
@@ -266,7 +274,7 @@ func NewCommodityTariff(cfg CommodityTariffConfig) (*CommodityTariffServer, erro
 		ct.CmdGetTariffComponent: s.getTariffComponent,
 		ct.CmdGetDayEntry:        s.getDayEntry,
 	}
-	srv, err := specserver.New(ct.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := specserver.New(ct.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: handlers, Initial: initial})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)

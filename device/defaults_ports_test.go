@@ -27,6 +27,7 @@ import (
 	whmdef "thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // fakeFan is a fan host port in the generated types.
@@ -229,7 +230,7 @@ func TestPortServersNeedTheirPort(t *testing.T) {
 	if _, ok := d.Server(fandef.ClusterID).(*specserver.Server); !ok {
 		t.Errorf("Fan without a StateSource mounts %T, want the generated server", d.Server(fandef.ClusterID))
 	}
-	_, err = selfHeldDefaults[lwmdef.ClusterID](defaultBuild{def: lwmdef.Definition, sibling: noSiblings})
+	_, err = selfHeldDefaults[lwmdef.ClusterID](defaultBuild{def: lwmdef.Definition(versiontest.Profile()), sibling: noSiblings})
 	if !errors.Is(err, ErrSelectionNotServed) || !errors.Is(err, errNoPort) {
 		t.Errorf("LaundryWasherMode without a ModeChanger: %v, want errNoPort", err)
 	}

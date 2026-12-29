@@ -39,37 +39,37 @@ var typeContentApp = Type{
 		{
 			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
 			Mandatory:  true,
-			Definition: keypadinputdef.Definition,
+			Definition: keypadinputdef.Definition(matter16),
 		},
 		{
 			ID: 0x050C, Name: "ApplicationLauncher", Conformance: "M",
 			Mandatory:  true,
-			Definition: applicationlauncherdef.Definition,
+			Definition: applicationlauncherdef.Definition(matter16),
 		},
 		{
 			ID: 0x050D, Name: "ApplicationBasic", Conformance: "M",
 			Mandatory:  true,
-			Definition: applicationbasicdef.Definition,
+			Definition: applicationbasicdef.Definition(matter16),
 		},
 		{
 			ID: 0x0504, Name: "Channel", Conformance: "O",
-			Definition: channeldef.Definition,
+			Definition: channeldef.Definition(matter16),
 		},
 		{
 			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-			Definition: targetnavigatordef.Definition,
+			Definition: targetnavigatordef.Definition(matter16),
 		},
 		{
 			ID: 0x0506, Name: "MediaPlayback", Conformance: "O",
-			Definition: mediaplaybackdef.Definition,
+			Definition: mediaplaybackdef.Definition(matter16),
 		},
 		{
 			ID: 0x050A, Name: "ContentLauncher", Conformance: "O",
-			Definition: contentlauncherdef.Definition,
+			Definition: contentlauncherdef.Definition(matter16),
 		},
 		{
 			ID: 0x050E, Name: "AccountLogin", Conformance: "O",
-			Definition: accountlogindef.Definition,
+			Definition: accountlogindef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

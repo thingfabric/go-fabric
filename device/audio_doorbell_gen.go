@@ -37,37 +37,37 @@ var typeAudioDoorbell = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x003B, Name: "Switch", Conformance: "M",
 			Mandatory:  true,
-			Definition: switchclusterdef.Definition,
+			Definition: switchclusterdef.Definition(matter16),
 		},
 		{
 			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"ADO"},
-			Definition: cameraavstreammanagementdef.Definition,
+			Definition: cameraavstreammanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
 			Mandatory:  true,
-			Definition: webrtctransportproviderdef.Definition,
+			Definition: webrtctransportproviderdef.Definition(matter16),
 		},
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
 			Mandatory:    true,
 			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+			Definition:   bindingdef.Definition(matter16),
 		},
 		{
 			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "O",
-			Definition: webrtctransportrequestordef.Definition,
+			Definition: webrtctransportrequestordef.Definition(matter16),
 		},
 		{
 			ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
-			Definition: pushavstreamtransportdef.Definition,
+			Definition: pushavstreamtransportdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

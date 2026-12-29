@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -46,7 +47,8 @@ func TestPortInTheGeneratedTypes(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	p := &genPort{state: fandef.State{FanMode: fandef.FanModeLow, PercentCurrent: 33}}
 	srv, err := fan.New(fan.Config{
-		Source: p, Stepper: p,
+		Version: versiontest.Profile(),
+		Source:  p, Stepper: p,
 		Features:    fandef.FeatureRocking | fandef.FeatureWind | fandef.FeatureAirflowDirection | fandef.FeatureStep | fandef.FeatureAuto,
 		Sequence:    fandef.FanModeSequenceOffLowMedHighAuto,
 		RockSupport: fandef.RockRockLeftRight, WindSupport: fandef.WindSleepWind,
@@ -108,7 +110,7 @@ func TestPortMayKeepItsPatch(t *testing.T) {
 	t.Parallel()
 	half := uint8(50)
 	p := &scribblingPort{genPort{state: fandef.State{FanMode: fandef.FanModeLow, PercentSetting: &half}}}
-	srv, err := fan.New(fan.Config{Source: p, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: p, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

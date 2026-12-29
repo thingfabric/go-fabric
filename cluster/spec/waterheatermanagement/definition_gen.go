@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package waterheatermanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0094
 	Name                         = "WaterHeaterManagement"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -73,11 +73,13 @@ const (
 	BoostStateActive   BoostStateEnum = 1 // M
 )
 
-// BoostStateEnumDef describes BoostStateEnum.
-var BoostStateEnumDef = &spec.Enum{Name: "BoostStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defBoostStateEnum = &spec.Enum{Name: "BoostStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Inactive", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Active", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BoostStateEnumDef describes BoostStateEnum in the Matter version of p.
+func BoostStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defBoostStateEnum) }
 
 // WaterHeaterBoostInfoStruct is the WaterHeaterBoostInfoStruct struct.
 type WaterHeaterBoostInfoStruct struct {
@@ -156,8 +158,7 @@ func (v WaterHeaterBoostInfoStruct) Clone() WaterHeaterBoostInfoStruct {
 	return c
 }
 
-// WaterHeaterBoostInfoStructDef describes WaterHeaterBoostInfoStruct.
-var WaterHeaterBoostInfoStructDef = &spec.Struct{Name: "WaterHeaterBoostInfoStruct", Fields: []spec.Field{
+var defWaterHeaterBoostInfoStruct = &spec.Struct{Name: "WaterHeaterBoostInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Duration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "OneShot", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "[!TP], [TP].a-", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}}}, Default: spec.BoolDefault(false)},
 	{ID: 2, Name: "EmergencyBoost", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(false)},
@@ -165,6 +166,11 @@ var WaterHeaterBoostInfoStructDef = &spec.Struct{Name: "WaterHeaterBoostInfoStru
 	{ID: 4, Name: "TargetPercentage", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "TargetReheat, [TP]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TargetReheat"}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 	{ID: 5, Name: "TargetReheat", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "[TP].a-", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: true}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TP"}}}}}, Constraint: spec.Constraint{Text: "max targetPercentage", Max: &spec.Bound{Ref: "targetPercentage"}}},
 }}
+
+// WaterHeaterBoostInfoStructDef describes WaterHeaterBoostInfoStruct in the Matter version of p.
+func WaterHeaterBoostInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defWaterHeaterBoostInfoStruct)
+}
 
 // WaterHeaterHeatSourceBitmap is the WaterHeaterHeatSourceBitmap map8.
 type WaterHeaterHeatSourceBitmap uint8
@@ -178,14 +184,18 @@ const (
 	WaterHeaterHeatSourceOther             WaterHeaterHeatSourceBitmap = 1 << 4 // M
 )
 
-// WaterHeaterHeatSourceBitmapDef describes WaterHeaterHeatSourceBitmap.
-var WaterHeaterHeatSourceBitmapDef = &spec.Bitmap{Name: "WaterHeaterHeatSourceBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defWaterHeaterHeatSourceBitmap = &spec.Bitmap{Name: "WaterHeaterHeatSourceBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "ImmersionElement1", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "ImmersionElement2", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "HeatPump", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Boiler", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Other", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WaterHeaterHeatSourceBitmapDef describes WaterHeaterHeatSourceBitmap in the Matter version of p.
+func WaterHeaterHeatSourceBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defWaterHeaterHeatSourceBitmap)
+}
 
 // BoostRequest is the Boost command payload.
 type BoostRequest struct {
@@ -289,9 +299,8 @@ func decodeBoostStartedEvent(n spec.Node) (any, error) {
 
 func decodeBoostEndedEvent(n spec.Node) (any, error) { return spec.DecodeStruct[BoostEndedEvent](n) }
 
-// Definition is the WaterHeaterManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "EM", Title: "EnergyManagement", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "TP", Title: "TankPercent", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -299,14 +308,14 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrHeaterTypes, Name: "HeaterTypes",
-			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WaterHeaterHeatSourceBitmapDef},
+			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defWaterHeaterHeatSourceBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrHeatDemand, Name: "HeatDemand",
-			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: WaterHeaterHeatSourceBitmapDef},
+			Type:        spec.Type{Name: "WaterHeaterHeatSourceBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defWaterHeaterHeatSourceBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -332,7 +341,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBoostState, Name: "BoostState",
-			Type:        spec.Type{Name: "BoostStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: BoostStateEnumDef},
+			Type:        spec.Type{Name: "BoostStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBoostStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -344,7 +353,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: defWaterHeaterBoostInfoStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBoostRequest,
 		},
@@ -362,7 +371,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: WaterHeaterBoostInfoStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "BoostInfo", Type: spec.Type{Name: "WaterHeaterBoostInfoStruct", Kind: spec.KindStruct, Struct: defWaterHeaterBoostInfoStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBoostStartedEvent,
 		},
@@ -375,4 +384,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the WaterHeaterManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

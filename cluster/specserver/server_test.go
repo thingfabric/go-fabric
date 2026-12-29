@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type sink struct {
@@ -73,7 +74,7 @@ func hepaServer(t *testing.T, cfg specserver.Config) *specserver.Server {
 		// it register with Handle.
 		cfg.Unimplemented = true
 	}
-	srv, err := specserver.New(hepa.Definition, specserver.Selection{
+	srv, err := specserver.New(hepa.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(hepa.FeatureCondition | hepa.FeatureReplacementProductList),
 		Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime},
 		Commands:   []datatype.CommandID{hepa.CmdResetCondition},
@@ -94,13 +95,13 @@ func TestNewServerRefuses(t *testing.T) {
 		want error
 	}{
 		{"no definition", nil, specserver.Selection{}, specserver.Config{}, specserver.ErrNoDefinition},
-		{"unknown feature", hepa.Definition, specserver.Selection{Features: 1 << 3}, specserver.Config{}, spec.ErrUnknownFeature},
-		{"fabric-scoped", binding.Definition, specserver.Selection{}, specserver.Config{}, specserver.ErrFabricScoped},
-		{"fabric-scoped by feature", icdmanagement.Definition, specserver.Selection{Features: uint32(icdmanagement.FeatureCheckInProtocolSupport)}, specserver.Config{}, specserver.ErrFabricScoped},
-		{"initial list too long", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureReplacementProductList)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrReplacementProductList: slices.Repeat(products, 6)}}, specserver.ErrInvalidValue},
-		{"initial not served", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1)}}, specserver.ErrNotServed},
-		{"initial out of constraint", hepa.Definition, specserver.Selection{Features: uint32(hepa.FeatureCondition)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(101)}}, specserver.ErrInvalidValue},
-		{"initial enum without its feature", hepa.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrChangeIndication: hepa.ChangeIndicationWarning}}, specserver.ErrInvalidValue},
+		{"unknown feature", hepa.Definition(versiontest.Profile()), specserver.Selection{Features: 1 << 3}, specserver.Config{}, spec.ErrUnknownFeature},
+		{"fabric-scoped", binding.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{}, specserver.ErrFabricScoped},
+		{"fabric-scoped by feature", icdmanagement.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(icdmanagement.FeatureCheckInProtocolSupport)}, specserver.Config{}, specserver.ErrFabricScoped},
+		{"initial list too long", hepa.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(hepa.FeatureReplacementProductList)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrReplacementProductList: slices.Repeat(products, 6)}}, specserver.ErrInvalidValue},
+		{"initial not served", hepa.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(1)}}, specserver.ErrNotServed},
+		{"initial out of constraint", hepa.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(hepa.FeatureCondition)}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrCondition: uint8(101)}}, specserver.ErrInvalidValue},
+		{"initial enum without its feature", hepa.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{hepa.AttrChangeIndication: hepa.ChangeIndicationWarning}}, specserver.ErrInvalidValue},
 	}
 	for _, tc := range cases {
 		if _, err := specserver.New(tc.def, tc.opts, tc.cfg); !errors.Is(err, tc.want) {
@@ -114,7 +115,7 @@ func TestServerRead(t *testing.T) {
 	srv := hepaServer(t, specserver.Config{Source: source{hepa.AttrCondition: uint8(7)}})
 	want := map[datatype.AttributeID]any{
 		spec.AttrFeatureMap:       uint32(hepa.FeatureCondition | hepa.FeatureReplacementProductList),
-		spec.AttrClusterRevision:  hepa.Revision,
+		spec.AttrClusterRevision:  hepa.Definition(versiontest.Profile()).Revision,
 		hepa.AttrCondition:        uint8(7), // the Source ahead of the stored 40
 		hepa.AttrChangeIndication: uint8(hepa.ChangeIndicationCritical),
 	}
@@ -258,7 +259,7 @@ func TestServerSet(t *testing.T) {
 // signed value to the width of its type.
 func TestServerSetPeers(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(temperaturemeasurement.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(temperaturemeasurement.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
 			temperaturemeasurement.AttrMinMeasuredValue: int16(-1000),
 			temperaturemeasurement.AttrMaxMeasuredValue: int16(4000),
@@ -304,7 +305,7 @@ func TestServerInvoke(t *testing.T) {
 		t.Errorf("not accepted, handler registered: %v", err)
 	}
 
-	minimal, err := specserver.New(hepa.Definition, specserver.Selection{}, specserver.Config{})
+	minimal, err := specserver.New(hepa.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -319,7 +320,7 @@ func TestServerInvoke(t *testing.T) {
 // definition's priority, one outside EventList is refused.
 func TestServerEvents(t *testing.T) {
 	t.Parallel()
-	srv, err := specserver.New(smokecoalarm.Definition, specserver.Selection{
+	srv, err := specserver.New(smokecoalarm.Definition(versiontest.Profile()), specserver.Selection{
 		Features: uint32(smokecoalarm.FeatureSmokeAlarm),
 		Commands: []datatype.CommandID{smokecoalarm.CmdSelfTestRequest},
 	}, specserver.Config{Unimplemented: true})

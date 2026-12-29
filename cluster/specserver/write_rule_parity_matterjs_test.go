@@ -13,13 +13,14 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // identifyWithRule is an Identify server holding IdentifyTime 5, its own
 // rule refusing 7 and counting its calls.
 func identifyWithRule(t *testing.T, ruleCalls *int, snk *sink) *specserver.Server {
 	t.Helper()
-	srv, err := specserver.New(identify.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(identify.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{
 		Initial:  map[datatype.AttributeID]any{identify.AttrIdentifyTime: uint16(5)},
 		Handlers: map[datatype.CommandID]specserver.CommandHandler{identify.CmdIdentify: func(context.Context, any) (any, error) { return nil, nil }},
 		Sink:     snk,

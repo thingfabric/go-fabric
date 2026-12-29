@@ -48,17 +48,6 @@ func presentOctets(b []byte) *[]byte {
 	return &b
 }
 
-// nocDebugTextMax is the length the definition bounds DebugText to, in
-// bytes.
-var nocDebugTextMax = func() int {
-	for _, f := range opcredsdef.Definition.Command(opcredsdef.CmdNocResponse, spec.Response).Fields {
-		if f.Name == "DebugText" {
-			return int(f.Constraint.Max.Int)
-		}
-	}
-	panic("core: NOCResponse has no DebugText")
-}()
-
 // acceptNOC is the success of a NOC command on fabric.
 func acceptNOC(fabric datatype.FabricIndex) opcredsdef.NocResponse {
 	return opcredsdef.NocResponse{StatusCode: opcredsdef.NodeOperationalCertStatusOk, FabricIndex: &fabric}
@@ -66,9 +55,9 @@ func acceptNOC(fabric datatype.FabricIndex) opcredsdef.NocResponse {
 
 // refuseNOC is the refusal of a NOC command with status, for the reason
 // text names: a fact of the request or its certificates. A text the
-// response cannot hold is cut.
+// response cannot hold is cut where the command answers ([OperationalCredentials.fitted]).
 func refuseNOC(status opcredsdef.NodeOperationalCertStatusEnum, text string) *opcredsdef.NocResponse {
-	return &opcredsdef.NocResponse{StatusCode: status, DebugText: debugText(cutText(text, nocDebugTextMax))}
+	return &opcredsdef.NocResponse{StatusCode: status, DebugText: debugText(text)}
 }
 
 // failNOC is the refusal of a NOC command this node could not carry out:
@@ -76,6 +65,17 @@ func refuseNOC(status opcredsdef.NodeOperationalCertStatusEnum, text string) *op
 func (o *OperationalCredentials) failNOC(ctx context.Context, status opcredsdef.NodeOperationalCertStatusEnum, step string, err error) *opcredsdef.NocResponse {
 	o.logger().WarnContext(ctx, "matter.opcreds.noc.failed", slog.String("step", step), slog.Any("err", err))
 	return refuseNOC(status, step)
+}
+
+// fitted is a command's answer with a NOCResponse's DebugText cut to the
+// length the definition of the server's version bounds it to.
+func (o *OperationalCredentials) fitted(resp any) any {
+	r, ok := resp.(opcredsdef.NocResponse)
+	if ok && r.DebugText != nil {
+		r.DebugText = debugText(cutText(*r.DebugText, o.debugTextMax))
+		return r
+	}
+	return resp
 }
 
 // cutText is s as valid UTF-8 of at most limit bytes, cut between two

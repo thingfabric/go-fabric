@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -83,7 +84,7 @@ func TestCheckRequestShapes(t *testing.T) {
 		t.Errorf("InvokeHeld of a refused request: %v, %d handler calls", err, calls)
 	}
 
-	b, err := specserver.New(bsdef.Definition, specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
+	b, err := specserver.New(bsdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(bsdef.FeatureChangeEvent)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestCheckRequestShapes(t *testing.T) {
 		t.Errorf("SelfHeld.SetEndpoint: %v, %+v", err, em.events)
 	}
 
-	p, err := specserver.New(powersource.Definition, specserver.Selection{Features: uint32(powersource.FeatureBattery)}, specserver.Config{})
+	p, err := specserver.New(powersource.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(powersource.FeatureBattery)}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

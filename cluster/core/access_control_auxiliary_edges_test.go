@@ -13,6 +13,7 @@ import (
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -53,7 +54,7 @@ func auxUpdates(e *gcRecordingEmitter) []acldef.AuxiliaryAccessUpdatedEvent {
 
 func newAuxACL(t *testing.T, src core.AuxiliaryACLSource) (*core.AccessControl, *gcRecordingEmitter) {
 	t.Helper()
-	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: newFakeStore()})
+	acl, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: newFakeStore()})
 	if err != nil {
 		t.Fatal(err)
 	}

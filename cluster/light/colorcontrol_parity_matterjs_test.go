@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	matterparity "thingfabric.dev/go-fabric/parity"
 )
 
@@ -53,9 +54,9 @@ func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 	if !ok {
 		t.Fatalf("matter.js schema has no ColorControl cluster (0x%04X)", ccdef.ClusterID)
 	}
-	if ccdef.Revision != rev {
+	if ccdef.Definition(versiontest.Profile()).Revision != rev {
 		t.Errorf("ColorControl Revision = %d, want %d (matter.js HEAD)",
-			ccdef.Revision, rev)
+			ccdef.Definition(versiontest.Profile()).Revision, rev)
 	}
 }
 
@@ -65,7 +66,7 @@ func TestParityMatterJS_ColorControlClusterRevision(t *testing.T) {
 // in the list.
 func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	present := make(map[uint32]bool, 16)
 	for _, id := range srv.MatterDescribe().Attributes {
 		present[uint32(id)] = true
@@ -104,7 +105,7 @@ func TestParityMatterJS_ColorControlMandatoryAttributes(t *testing.T) {
 // from them in initialize (ColorControlServer.ts:409-410).
 func TestParityMatterJS_ColorControlColorCapabilitiesBits(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ccdef.AttrColorCapabilities)
 	if !ok {
 		t.Fatal("MatterRead(ColorCapabilities) returned ok=false")
@@ -131,7 +132,7 @@ func TestParityMatterJS_ColorControlColorCapabilitiesBits(t *testing.T) {
 // device this is always 2.
 func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	for _, tc := range []struct {
 		id   uint32
 		name string
@@ -161,7 +162,7 @@ func TestParityMatterJS_ColorControlColorModeDefault(t *testing.T) {
 // AcceptedCommandList (0xFFF9) is correct during commissioning.
 func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	got := make(map[uint32]bool)
 	for _, id := range srv.MatterDescribe().AcceptedCommands {
 		got[uint32(id)] = true
@@ -187,7 +188,7 @@ func TestParityMatterJS_ColorControlAcceptedCommands(t *testing.T) {
 // clear: the server lacks the attributes they make mandatory.
 func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	raw, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC) // spec.AttrFeatureMap
 	if !ok {
 		t.Fatal("MatterRead(FeatureMap 0xFFFC) returned ok=false")
@@ -217,7 +218,7 @@ func TestColorControl_FeatureMap_CTOnlyBit4(t *testing.T) {
 func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testing.T) {
 	t.Parallel()
 
-	cfg := light.DefaultConfig() // min=153 max=500
+	cfg := light.DefaultConfig(versiontest.Profile()) // min=153 max=500
 	srv := mustServer(light.New(cfg))
 	ctx := context.Background()
 
@@ -257,7 +258,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureCropsToRange(t *testi
 // through the definition, then handed over as the generated request.
 func TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig()
+	cfg := light.DefaultConfig(versiontest.Profile())
 	srv := mustServer(light.New(cfg))
 	ctx := context.Background()
 
@@ -281,7 +282,7 @@ func TestParityMatterJS_ColorControl_MoveToColorTemperatureTagMapPayload(t *test
 // CT-only mode — they have HS and XY conformance respectively.
 func TestColorControl_NoHSXYAttributes(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 
 	haveAttrs := make(map[uint32]bool)
 	for _, id := range srv.MatterDescribe().Attributes {
@@ -312,7 +313,7 @@ func TestColorControl_NoHSXYAttributes(t *testing.T) {
 // "1 to 65279", nullable (matter.js color-control.element.ts:187-188).
 func TestParityMatterJS_ColorControlStartUpColorTemperatureMireds(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(light.New(light.DefaultConfig()))
+	srv := mustServer(light.New(light.DefaultConfig(versiontest.Profile())))
 	attr := ccdef.AttrStartUpColorTemperatureMireds
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attr); !ok || v != nil {
 		t.Fatalf("initial read = %v, %v; want null", v, ok)

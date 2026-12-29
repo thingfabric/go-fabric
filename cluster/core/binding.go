@@ -23,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Binding implements the Matter Binding cluster (0x001E) per Matter
@@ -37,6 +39,10 @@ import (
 // 120-158). The binding manager (package binding) resolves the entries
 // into peers; the server itself originates no traffic.
 type Binding struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+
 	// writeMu serialises the list's changes with their persistence, so the
 	// saves land in the order the changes commit; mu guards the list for
 	// readers, which a save never blocks.
@@ -142,8 +148,7 @@ func cloneTargets(l []bindingdef.TargetStruct) []bindingdef.TargetStruct {
 
 // Cluster ID + revision per Matter §9.6.
 const (
-	bindingClusterID       = bindingdef.ClusterID
-	bindingClusterRevision = bindingdef.Revision
+	bindingClusterID = bindingdef.ClusterID
 
 	bindingAttrBinding = bindingdef.AttrBinding
 )
@@ -172,14 +177,21 @@ const bindingMaxEntriesPerFabric = bindingMaxEntries / 4
 // matter.js binding.element.ts): the attribute list and the status of a
 // write to anything but Binding come from it, and every written list is
 // checked against it.
-var bindingInst = mustInstance(bindingdef.Definition, specserver.Selection{})
+var bindingInst = derived(bindingdef.Definition, specserver.Selection{})
 
 // NewBinding returns a Binding cluster server: an empty list, or the one
 // cfg.Load restores, kept through cfg.Save and checked against
 // cfg.Fabrics ([Binding.Persist]); the zero config keeps the list in
 // memory and has no fabric source yet.
 func NewBinding(cfg BindingConfig) (*Binding, error) {
-	b := &Binding{bindings: []bindingdef.TargetStruct{}}
+	if err := versiondef.Check(cfg.Version, "core.BindingConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := bindingInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
+	b := &Binding{inst: inst, bindings: []bindingdef.TargetStruct{}}
 	if cfg.Load != nil || cfg.Save != nil || cfg.Fabrics != nil {
 		// No request: the constructor restores at assembly time.
 		if err := b.Persist(context.Background(), cfg); err != nil {
@@ -194,6 +206,9 @@ func NewBinding(cfg BindingConfig) (*Binding, error) {
 // packages/model/src/standard/elements/binding.element.ts:21-25), and
 // matter.js persists it as every nonvolatile behaviour state.
 type BindingConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Load returns the stored list: nil when none is stored (the server
 	// keeps its list), a non-nil list — empty included — to restore. ctx
 	// is the one [Binding.Persist] entered (none at [NewBinding]).
@@ -309,7 +324,7 @@ func (b *Binding) readPlain(attrID datatype.AttributeID) (any, bool) {
 	case bindingAttrBinding:
 		return b.entries(), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return bindingInst.ReadGlobal(attrID)
+		return b.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -362,7 +377,7 @@ func (b *Binding) entries() []bindingdef.TargetStruct {
 // :1695 at 2fc8945be); only a save a fabric's drop still owes is made.
 func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != bindingAttrBinding {
-		_, err := bindingInst.ValidateWrite(attrID, value, nil)
+		_, err := b.inst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite(fmt.Errorf("core: Binding has no writable attribute 0x%04X", attrID), err)
 	}
 	// The accessing fabric is a peer's only: a subject that is neither a
@@ -371,7 +386,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 	if request && fabric == 0 {
 		return false, spec.Errorf(contract.StatusUnsupportedAccess, "core: Binding is fabric-scoped; the session has no fabric")
 	}
-	w := bindingWriter{fabric: fabric, request: request}
+	w := bindingWriter{inst: b.inst, fabric: fabric, request: request}
 	list, err := w.decode(value)
 	if err != nil {
 		return false, err
@@ -410,6 +425,7 @@ func (b *Binding) writeChanged(ctx context.Context, attrID datatype.AttributeID,
 // alone it reads and replaces, or, without a request, the node itself,
 // whose list is the whole one.
 type bindingWriter struct {
+	inst    *specserver.Elements
 	fabric  datatype.FabricIndex
 	request bool
 }
@@ -458,7 +474,7 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 	}
 	list, ok := value.([]bindingdef.TargetStruct)
 	if !ok {
-		_, err := bindingInst.ValidateWrite(bindingAttrBinding, value, nil)
+		_, err := w.inst.ValidateWrite(bindingAttrBinding, value, nil)
 		return nil, refusedWrite(fmt.Errorf("core: Binding write expected []bindingdef.TargetStruct, got %T", value), err)
 	}
 	list = cloneTargets(list)
@@ -469,7 +485,7 @@ func (w bindingWriter) decode(value any) ([]bindingdef.TargetStruct, error) {
 			list[i].FabricIndex = w.fabric
 		}
 	}
-	if _, err := bindingInst.ValidateWrite(bindingAttrBinding, list, nil); err != nil {
+	if _, err := w.inst.ValidateWrite(bindingAttrBinding, list, nil); err != nil {
 		return nil, refusedWrite(errBindingWriteRefused, err)
 	}
 	return list, nil
@@ -597,12 +613,12 @@ func (b *Binding) SetAttributes(ctx context.Context, patch specserver.Patch) err
 	set := false
 	for _, id := range slices.Sorted(maps.Keys(values)) {
 		if id != bindingAttrBinding {
-			if _, err := bindingInst.CheckSet(id, values[id], nil); err != nil {
+			if _, err := b.inst.CheckSet(id, values[id], nil); err != nil {
 				return err
 			}
 			return fmt.Errorf("%w: matter: Binding attribute 0x%04X", specserver.ErrNotHeld, id)
 		}
-		l, err := bindingWriter{}.decode(values[id])
+		l, err := bindingWriter{inst: b.inst}.decode(values[id])
 		if err != nil {
 			return fmt.Errorf("%w: %w", specserver.ErrInvalidValue, err)
 		}
@@ -618,13 +634,13 @@ func (b *Binding) SetAttributes(ctx context.Context, patch specserver.Patch) err
 // Handle implements [specserver.CommandRegistrar]. Binding has no command, so
 // every handler is refused with [specserver.ErrNotAccepted].
 func (b *Binding) Handle(cmdID datatype.CommandID, fn specserver.CommandHandler) error {
-	return b.host.Register(bindingInst, cmdID, fn)
+	return b.host.Register(b.inst, cmdID, fn)
 }
 
 // EmitEvent implements [specserver.EventEmitting]. Binding defines no event, so
 // every event is refused with [specserver.ErrNotEmitted].
 func (b *Binding) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
-	return b.events.EmitEvent(ctx, bindingInst, eventID, data)
+	return b.events.EmitEvent(ctx, b.inst, eventID, data)
 }
 
 // SetMatterEventEmitter implements [contract.EventReceiver].
@@ -802,7 +818,7 @@ func (b *Binding) MatterInvoke(_ context.Context, cmdID datatype.CommandID, _ an
 //
 // The description's Reportable lists the subscribe-able attributes.
 func (b *Binding) MatterDescribe() contract.ClusterDescription {
-	d := bindingInst.MatterDescribe()
+	d := b.inst.MatterDescribe()
 	d.ID = bindingClusterID
 	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{bindingAttrBinding}

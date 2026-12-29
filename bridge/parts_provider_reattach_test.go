@@ -46,7 +46,7 @@ func TestReattachedDescriptorServesTheLivePartsList(t *testing.T) {
 				}
 				t.Cleanup(func() { _ = b.Stop(context.Background()) })
 				descriptor := func() *mattercore.Descriptor {
-					d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
+					d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: ep.deviceType, Revision: 1}}, ServerList: []datatype.ClusterID{0x001D}})
 					if err != nil {
 						t.Fatalf("NewDescriptor: %v", err)
 					}

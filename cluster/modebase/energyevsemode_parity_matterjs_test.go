@@ -15,6 +15,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 )
@@ -35,7 +36,7 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 	// local mode tags: the server builds with them and is in mode 0.
 	t.Run("accepts local mode tags", func(t *testing.T) {
 		t.Parallel()
-		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: &changer{}, SupportedModes: evseTestModes, CurrentMode: 0})
+		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: evseTestModes, CurrentMode: 0})
 		if err != nil {
 			t.Fatalf("building the server: %v", err)
 		}
@@ -49,7 +50,7 @@ func TestEnergyEvseModeServerParityMatterJS(t *testing.T) {
 	t.Run("supports inherited commands", func(t *testing.T) {
 		t.Parallel()
 		c := &changer{}
-		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: c, SupportedModes: evseTestModes, CurrentMode: 0})
+		srv, err := modebase.NewEnergyEvseMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: evseTestModes, CurrentMode: 0})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -15,6 +15,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTypedNilDeclarationIsRefused: a typed nil *<cluster>def.Declare
@@ -46,7 +47,7 @@ func TestTypedNilDeclarationIsRefused(t *testing.T) {
 // cluster unserved.
 func TestTypedHostServerOfAnotherClusterIsRefused(t *testing.T) {
 	t.Parallel()
-	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: mustNew(core.NewBinding(core.BindingConfig{}))})
+	_, err := NewOnOffLight(context.Background(), testOptions("other"), onoffdef.Declare{HostServer: mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))})
 	if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), "0x001E") {
 		t.Fatalf("OnOff declared with a Binding server: %v, want ErrConfiguration naming 0x001E", err)
 	}

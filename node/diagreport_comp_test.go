@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -46,7 +47,7 @@ func subscribeParts(t *testing.T, site *fabrictest.Site, p *fabrictest.Pair) {
 
 func lamp(t *testing.T, key string) node.Endpoint {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -258,7 +259,7 @@ func TestNodeCompositionAcrossARestart(t *testing.T) {
 	ctx := parityCtx(t)
 	var extra atomic.Bool
 	site := quietSite(t)
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package pushavstreamtransport
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0555
 	Name                         = "PushAvStreamTransport"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -88,11 +88,15 @@ func (v *AudioStreamStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AudioStreamStructDef describes AudioStreamStruct.
-var AudioStreamStructDef = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
+var defAudioStreamStruct = &spec.Struct{Name: "AudioStreamStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AudioStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 	{ID: 1, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AudioStreamStructDef describes AudioStreamStruct in the Matter version of p.
+func AudioStreamStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAudioStreamStruct)
+}
 
 // CMAFContainerOptionsStruct is the CMAFContainerOptionsStruct struct.
 type CMAFContainerOptionsStruct struct {
@@ -157,15 +161,19 @@ func (v CMAFContainerOptionsStruct) Clone() CMAFContainerOptionsStruct {
 	return c
 }
 
-// CMAFContainerOptionsStructDef describes CMAFContainerOptionsStruct.
-var CMAFContainerOptionsStructDef = &spec.Struct{Name: "CMAFContainerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "CmafInterface", Type: spec.Type{Name: "CMAFInterfaceEnum", Kind: spec.KindEnum, Bits: 8, Enum: CMAFInterfaceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defCMAFContainerOptionsStruct = &spec.Struct{Name: "CMAFContainerOptionsStruct", Fields: []spec.Field{
+	{ID: 0, Name: "CmafInterface", Type: spec.Type{Name: "CMAFInterfaceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCMAFInterfaceEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "SegmentDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "500 to 65500", Min: &spec.Bound{Int: 500}, Max: &spec.Bound{Int: 65500}}},
 	{ID: 2, Name: "ChunkDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max segmentDuration / 2", Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundDiv, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "segmentDuration"}, {Op: spec.BoundNumber, Num: 2}}}}}},
 	{ID: 3, Name: "SessionGroup", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}},
 	{ID: 4, Name: "TrackName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 	{ID: 7, Name: "MetadataEnabled", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "[METADATA]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "METADATA"}}}},
 }}
+
+// CMAFContainerOptionsStructDef describes CMAFContainerOptionsStruct in the Matter version of p.
+func CMAFContainerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defCMAFContainerOptionsStruct)
+}
 
 // CMAFInterfaceEnum is the CMAFInterfaceEnum enum8.
 type CMAFInterfaceEnum uint8
@@ -177,12 +185,16 @@ const (
 	CMAFInterfaceInterface2Hls  CMAFInterfaceEnum = 2 // P, M
 )
 
-// CMAFInterfaceEnumDef describes CMAFInterfaceEnum.
-var CMAFInterfaceEnumDef = &spec.Enum{Name: "CMAFInterfaceEnum", Bits: 8, Values: []spec.EnumValue{
+var defCMAFInterfaceEnum = &spec.Enum{Name: "CMAFInterfaceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Interface1", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Interface2Dash", Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 	{Value: 2, Name: "Interface2Hls", Conformance: schema.Conformance{Text: "P, M", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfMandatory}}}},
 }}
+
+// CMAFInterfaceEnumDef describes CMAFInterfaceEnum in the Matter version of p.
+func CMAFInterfaceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCMAFInterfaceEnum)
+}
 
 // ContainerFormatEnum is the ContainerFormatEnum enum8.
 type ContainerFormatEnum uint8
@@ -192,10 +204,14 @@ const (
 	ContainerFormatCmaf ContainerFormatEnum = 0 // M
 )
 
-// ContainerFormatEnumDef describes ContainerFormatEnum.
-var ContainerFormatEnumDef = &spec.Enum{Name: "ContainerFormatEnum", Bits: 8, Values: []spec.EnumValue{
+var defContainerFormatEnum = &spec.Enum{Name: "ContainerFormatEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Cmaf", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ContainerFormatEnumDef describes ContainerFormatEnum in the Matter version of p.
+func ContainerFormatEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defContainerFormatEnum)
+}
 
 // ContainerOptionsStruct is the ContainerOptionsStruct struct.
 type ContainerOptionsStruct struct {
@@ -234,11 +250,15 @@ func (v ContainerOptionsStruct) Clone() ContainerOptionsStruct {
 	return c
 }
 
-// ContainerOptionsStructDef describes ContainerOptionsStruct.
-var ContainerOptionsStructDef = &spec.Struct{Name: "ContainerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "CmafContainerOptions", Type: spec.Type{Name: "CMAFContainerOptionsStruct", Kind: spec.KindStruct, Struct: CMAFContainerOptionsStructDef}, Conformance: schema.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
+var defContainerOptionsStruct = &spec.Struct{Name: "ContainerOptionsStruct", Fields: []spec.Field{
+	{ID: 0, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defContainerFormatEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "CmafContainerOptions", Type: spec.Type{Name: "CMAFContainerOptionsStruct", Kind: spec.KindStruct, Struct: defCMAFContainerOptionsStruct}, Conformance: schema.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 }}
+
+// ContainerOptionsStructDef describes ContainerOptionsStruct in the Matter version of p.
+func ContainerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defContainerOptionsStruct)
+}
 
 // IngestMethodsEnum is the IngestMethodsEnum enum8.
 type IngestMethodsEnum uint8
@@ -248,10 +268,14 @@ const (
 	IngestMethodsCmafIngest IngestMethodsEnum = 0 // M
 )
 
-// IngestMethodsEnumDef describes IngestMethodsEnum.
-var IngestMethodsEnumDef = &spec.Enum{Name: "IngestMethodsEnum", Bits: 8, Values: []spec.EnumValue{
+var defIngestMethodsEnum = &spec.Enum{Name: "IngestMethodsEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "CmafIngest", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// IngestMethodsEnumDef describes IngestMethodsEnum in the Matter version of p.
+func IngestMethodsEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defIngestMethodsEnum)
+}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
@@ -272,8 +296,7 @@ const (
 	StatusCodeDuplicateStreamValues  StatusCodeEnum = 13 // Rev >= v2
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "InvalidTlsEndpoint", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "InvalidStream", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "InvalidUrl", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -287,6 +310,9 @@ var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 	{Value: 12, Name: "InvalidPreRollLength", Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 	{Value: 13, Name: "DuplicateStreamValues", Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
 
 // SupportedFormatStruct is the SupportedFormatStruct struct.
 type SupportedFormatStruct struct {
@@ -310,11 +336,15 @@ func (v *SupportedFormatStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// SupportedFormatStructDef describes SupportedFormatStruct.
-var SupportedFormatStructDef = &spec.Struct{Name: "SupportedFormatStruct", Fields: []spec.Field{
-	{ID: 0, Name: "ContainerFormat", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defSupportedFormatStruct = &spec.Struct{Name: "SupportedFormatStruct", Fields: []spec.Field{
+	{ID: 0, Name: "ContainerFormat", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defContainerFormatEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: defIngestMethodsEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SupportedFormatStructDef describes SupportedFormatStruct in the Matter version of p.
+func SupportedFormatStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSupportedFormatStruct)
+}
 
 // TransportConfigurationStruct is the TransportConfigurationStruct struct.
 type TransportConfigurationStruct struct {
@@ -359,13 +389,17 @@ func (v TransportConfigurationStruct) Clone() TransportConfigurationStruct {
 	return c
 }
 
-// TransportConfigurationStructDef describes TransportConfigurationStruct.
-var TransportConfigurationStructDef = &spec.Struct{Name: "TransportConfigurationStruct", Fields: []spec.Field{
+var defTransportConfigurationStruct = &spec.Struct{Name: "TransportConfigurationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+	{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransportStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: defTransportOptionsStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// TransportConfigurationStructDef describes TransportConfigurationStruct in the Matter version of p.
+func TransportConfigurationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTransportConfigurationStruct)
+}
 
 // TransportStatusEnum is the TransportStatusEnum enum8.
 type TransportStatusEnum uint8
@@ -376,11 +410,15 @@ const (
 	TransportStatusInactive TransportStatusEnum = 1 // M
 )
 
-// TransportStatusEnumDef describes TransportStatusEnum.
-var TransportStatusEnumDef = &spec.Enum{Name: "TransportStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defTransportStatusEnum = &spec.Enum{Name: "TransportStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Active", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Inactive", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TransportStatusEnumDef describes TransportStatusEnum in the Matter version of p.
+func TransportStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTransportStatusEnum)
+}
 
 // TransportOptionsStruct is the TransportOptionsStruct struct.
 type TransportOptionsStruct struct {
@@ -492,20 +530,24 @@ func (v TransportOptionsStruct) Clone() TransportOptionsStruct {
 	return c
 }
 
-// TransportOptionsStructDef describes TransportOptionsStruct.
-var TransportOptionsStructDef = &spec.Struct{Name: "TransportOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: StreamUsageEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defTransportOptionsStruct = &spec.Struct{Name: "TransportOptionsStruct", Fields: []spec.Field{
+	{ID: 0, Name: "StreamUsage", Type: spec.Type{Name: "StreamUsageEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStreamUsageEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "AudioStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.AudioStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfDeprecated}}}, Quality: spec.Quality{Nullable: true}},
 	{ID: 3, Name: "TlsEndpointId", Type: spec.Type{Name: "TlsClientManagement.TLSEndpointID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
 	{ID: 4, Name: "Url", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "13 to 2000", Min: &spec.Bound{Int: 13}, Max: &spec.Bound{Int: 2000}}},
-	{ID: 5, Name: "TriggerOptions", Type: spec.Type{Name: "TransportTriggerOptionsStruct", Kind: spec.KindStruct, Struct: TransportTriggerOptionsStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 6, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: IngestMethodsEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 7, Name: "ContainerOptions", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: ContainerOptionsStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "TriggerOptions", Type: spec.Type{Name: "TransportTriggerOptionsStruct", Kind: spec.KindStruct, Struct: defTransportTriggerOptionsStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 6, Name: "IngestMethod", Type: spec.Type{Name: "IngestMethodsEnum", Kind: spec.KindEnum, Bits: 8, Enum: defIngestMethodsEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "ContainerOptions", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: defContainerOptionsStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 8, Name: "ExpiryTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-	{ID: 9, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: VideoStreamStructDef}}}, Conformance: schema.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
-	{ID: 10, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: AudioStreamStructDef}}}, Conformance: schema.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
+	{ID: 9, Name: "VideoStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "VideoStreamStruct", Kind: spec.KindStruct, Struct: defVideoStreamStruct}}}, Conformance: schema.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
+	{ID: 10, Name: "AudioStreams", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AudioStreamStruct", Kind: spec.KindStruct, Struct: defAudioStreamStruct}}}, Conformance: schema.Conformance{Text: "O, [Rev >= v2].a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptional}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfRevision, Rev: 2}}}}}}}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:856-862 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
 }}
+
+// TransportOptionsStructDef describes TransportOptionsStruct in the Matter version of p.
+func TransportOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTransportOptionsStruct)
+}
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
 type StreamUsageEnum uint8
@@ -518,13 +560,15 @@ const (
 	StreamUsageLiveView  StreamUsageEnum = 3 // M
 )
 
-// StreamUsageEnumDef describes StreamUsageEnum.
-var StreamUsageEnumDef = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
+var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Internal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Recording", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Analysis", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "LiveView", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStreamUsageEnum) }
 
 // TransportTriggerOptionsStruct is the TransportTriggerOptionsStruct struct.
 type TransportTriggerOptionsStruct struct {
@@ -603,14 +647,18 @@ func (v TransportTriggerOptionsStruct) Clone() TransportTriggerOptionsStruct {
 	return c
 }
 
-// TransportTriggerOptionsStructDef describes TransportTriggerOptionsStruct.
-var TransportTriggerOptionsStructDef = &spec.Struct{Name: "TransportTriggerOptionsStruct", Fields: []spec.Field{
-	{ID: 0, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "MotionZones", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportZoneOptionsStruct", Kind: spec.KindStruct, Struct: TransportZoneOptionsStructDef}}}, Conformance: schema.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}, Quality: spec.Quality{Nullable: true}},
+var defTransportTriggerOptionsStruct = &spec.Struct{Name: "TransportTriggerOptionsStruct", Fields: []spec.Field{
+	{ID: 0, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransportTriggerTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "MotionZones", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportZoneOptionsStruct", Kind: spec.KindStruct, Struct: defTransportZoneOptionsStruct}}}, Conformance: schema.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "MotionSensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "TriggerType == Motion & !PERZONESENS", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PERZONESENS"}}}}}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761 at 043d5633 (BD-chip-PushAvStreamTransport-RulesInServer)"},
-	{ID: 3, Name: "MotionTimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: schema.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}},
+	{ID: 3, Name: "MotionTimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: defTransportMotionTriggerTimeControlStruct}, Conformance: schema.Conformance{Text: "TriggerType == Motion", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}},
 	{ID: 4, Name: "MaxPreRollLen", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "TriggerType == Command | TriggerType == Motion", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Command"}}}, {Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Motion"}}}}}},
 }}
+
+// TransportTriggerOptionsStructDef describes TransportTriggerOptionsStruct in the Matter version of p.
+func TransportTriggerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTransportTriggerOptionsStruct)
+}
 
 // TransportTriggerTypeEnum is the TransportTriggerTypeEnum enum8.
 type TransportTriggerTypeEnum uint8
@@ -622,12 +670,16 @@ const (
 	TransportTriggerTypeContinuous TransportTriggerTypeEnum = 2 // M
 )
 
-// TransportTriggerTypeEnumDef describes TransportTriggerTypeEnum.
-var TransportTriggerTypeEnumDef = &spec.Enum{Name: "TransportTriggerTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defTransportTriggerTypeEnum = &spec.Enum{Name: "TransportTriggerTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Command", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Motion", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Continuous", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TransportTriggerTypeEnumDef describes TransportTriggerTypeEnum in the Matter version of p.
+func TransportTriggerTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTransportTriggerTypeEnum)
+}
 
 // TransportZoneOptionsStruct is the TransportZoneOptionsStruct struct.
 type TransportZoneOptionsStruct struct {
@@ -666,11 +718,15 @@ func (v TransportZoneOptionsStruct) Clone() TransportZoneOptionsStruct {
 	return c
 }
 
-// TransportZoneOptionsStructDef describes TransportZoneOptionsStruct.
-var TransportZoneOptionsStructDef = &spec.Struct{Name: "TransportZoneOptionsStruct", Fields: []spec.Field{
+var defTransportZoneOptionsStruct = &spec.Struct{Name: "TransportZoneOptionsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Zone", Type: spec.Type{Name: "ZoneManagement.ZoneID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 1, Name: "Sensitivity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "PERZONESENS", Op: schema.ConfName, Name: "PERZONESENS"}, Constraint: spec.Constraint{Text: "1 to 10", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 10}}},
 }}
+
+// TransportZoneOptionsStructDef describes TransportZoneOptionsStruct in the Matter version of p.
+func TransportZoneOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTransportZoneOptionsStruct)
+}
 
 // TransportMotionTriggerTimeControlStruct is the TransportMotionTriggerTimeControlStruct struct.
 type TransportMotionTriggerTimeControlStruct struct {
@@ -700,13 +756,17 @@ func (v *TransportMotionTriggerTimeControlStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// TransportMotionTriggerTimeControlStructDef describes TransportMotionTriggerTimeControlStruct.
-var TransportMotionTriggerTimeControlStructDef = &spec.Struct{Name: "TransportMotionTriggerTimeControlStruct", Fields: []spec.Field{
+var defTransportMotionTriggerTimeControlStruct = &spec.Struct{Name: "TransportMotionTriggerTimeControlStruct", Fields: []spec.Field{
 	{ID: 0, Name: "InitialDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "AugmentationDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MaxDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min initialDuration", Min: &spec.Bound{Ref: "initialDuration"}}},
 	{ID: 3, Name: "BlindDuration", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TransportMotionTriggerTimeControlStructDef describes TransportMotionTriggerTimeControlStruct in the Matter version of p.
+func TransportMotionTriggerTimeControlStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTransportMotionTriggerTimeControlStruct)
+}
 
 // VideoStreamStruct is the VideoStreamStruct struct.
 type VideoStreamStruct struct {
@@ -730,11 +790,15 @@ func (v *VideoStreamStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// VideoStreamStructDef describes VideoStreamStruct.
-var VideoStreamStructDef = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
+var defVideoStreamStruct = &spec.Struct{Name: "VideoStreamStruct", Fields: []spec.Field{
 	{ID: 0, Name: "VideoStreamName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 16", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 16}}},
 	{ID: 1, Name: "VideoStreamId", Type: spec.Type{Name: "CameraAvStreamManagement.VideoStreamID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// VideoStreamStructDef describes VideoStreamStruct in the Matter version of p.
+func VideoStreamStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defVideoStreamStruct)
+}
 
 // TriggerActivationReasonEnum is the TriggerActivationReasonEnum enum8.
 type TriggerActivationReasonEnum uint8
@@ -747,13 +811,17 @@ const (
 	TriggerActivationReasonDoorbellPressed TriggerActivationReasonEnum = 3 // Rev >= v2
 )
 
-// TriggerActivationReasonEnumDef describes TriggerActivationReasonEnum.
-var TriggerActivationReasonEnumDef = &spec.Enum{Name: "TriggerActivationReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defTriggerActivationReasonEnum = &spec.Enum{Name: "TriggerActivationReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "UserInitiated", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Automation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Emergency", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "DoorbellPressed", Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 }}
+
+// TriggerActivationReasonEnumDef describes TriggerActivationReasonEnum in the Matter version of p.
+func TriggerActivationReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTriggerActivationReasonEnum)
+}
 
 // AllocatePushTransportRequest is the AllocatePushTransport command payload.
 type AllocatePushTransportRequest struct {
@@ -1193,9 +1261,8 @@ func decodeAttrCurrentConnections(n spec.Node) (any, error) {
 	return spec.List[TransportConfigurationStruct](v), err
 }
 
-// Definition is the PushAvStreamTransport cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "PERZONESENS", Title: "PerZoneSensitivity", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "METADATA", Title: "Metadata", Bit: 1, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
@@ -1203,7 +1270,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedFormats, Name: "SupportedFormats",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SupportedFormatStruct", Kind: spec.KindStruct, Struct: SupportedFormatStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SupportedFormatStruct", Kind: spec.KindStruct, Struct: defSupportedFormatStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -1212,7 +1279,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCurrentConnections, Name: "CurrentConnections",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}, FabricSensitive: true}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: defTransportConfigurationStruct}, FabricSensitive: true}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricSensitive},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1227,7 +1294,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: defTransportOptionsStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAllocatePushTransportRequest,
 		},
@@ -1236,7 +1303,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportConfiguration", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "TransportConfiguration", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: defTransportConfigurationStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAllocatePushTransportResponse,
 		},
@@ -1257,7 +1324,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: TransportOptionsStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TransportOptions", Type: spec.Type{Name: "TransportOptionsStruct", Kind: spec.KindStruct, Struct: defTransportOptionsStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeModifyPushTransportRequest,
 		},
@@ -1268,7 +1335,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "TransportStatus", Type: spec.Type{Name: "TransportStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransportStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetTransportStatusRequest,
 		},
@@ -1279,8 +1346,8 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "TimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: TransportMotionTriggerTimeControlStructDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 1, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTriggerActivationReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "TimeControl", Type: spec.Type{Name: "TransportMotionTriggerTimeControlStruct", Kind: spec.KindStruct, Struct: defTransportMotionTriggerTimeControlStruct}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "UserDefined", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[METADATA]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "METADATA"}}}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeManuallyTriggerTransportRequest,
@@ -1300,7 +1367,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TransportConfigurations", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: TransportConfigurationStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "TransportConfigurations", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TransportConfigurationStruct", Kind: spec.KindStruct, Struct: defTransportConfigurationStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeFindTransportResponse,
 		},
@@ -1312,9 +1379,9 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TransportTriggerTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: TriggerActivationReasonEnumDef}, Conformance: schema.Conformance{Text: "TriggerType == Command", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Command"}}}},
-				{ID: 3, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
+				{ID: 1, Name: "TriggerType", Type: spec.Type{Name: "TransportTriggerTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTransportTriggerTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "ActivationReason", Type: spec.Type{Name: "TriggerActivationReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTriggerActivationReasonEnum}, Conformance: schema.Conformance{Text: "TriggerType == Command", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TriggerType"}, {Op: schema.ConfName, Name: "Command"}}}},
+				{ID: 3, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defContainerFormatEnum}, Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 				{ID: 4, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 			},
 			Decode: decodePushTransportBeginEvent,
@@ -1325,7 +1392,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "ConnectionId", Type: spec.Type{Name: "PushTransportConnectionID", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "0 to 65534", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 1, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ContainerFormatEnumDef}, Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
+				{ID: 1, Name: "ContainerType", Type: spec.Type{Name: "ContainerFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defContainerFormatEnum}, Conformance: schema.Conformance{Text: "Rev >= v2", Op: schema.ConfRevision, Rev: 2}},
 				{ID: 2, Name: "CmafSessionNumber", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "ContainerType == CMAF", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "ContainerType"}, {Op: schema.ConfName, Name: "CMAF"}}}},
 			},
 			Decode: decodePushTransportEndEvent,
@@ -1333,4 +1400,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the PushAvStreamTransport cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

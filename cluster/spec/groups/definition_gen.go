@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package groups
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0004
 	Name                         = "Groups"
-	Revision  uint16             = 4
 )
 
 // Attribute ids.
@@ -69,10 +69,14 @@ const (
 	NameSupportGroupNames NameSupportBitmap = 1 << 7 // M
 )
 
-// NameSupportBitmapDef describes NameSupportBitmap.
-var NameSupportBitmapDef = &spec.Bitmap{Name: "NameSupportBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defNameSupportBitmap = &spec.Bitmap{Name: "NameSupportBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "GroupNames", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NameSupportBitmapDef describes NameSupportBitmap in the Matter version of p.
+func NameSupportBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defNameSupportBitmap)
+}
 
 // AddGroupRequest is the AddGroup command payload.
 type AddGroupRequest struct {
@@ -400,16 +404,15 @@ func decodeAddGroupIfIdentifyingRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[AddGroupIfIdentifyingRequest](n)
 }
 
-// Definition is the Groups cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 4,
 	Features: []spec.Feature{
 		{Name: "GN", Title: "GroupNames", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrNameSupport, Name: "NameSupport",
-			Type:        spec.Type{Name: "NameSupportBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: NameSupportBitmapDef},
+			Type:        spec.Type{Name: "NameSupportBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defNameSupportBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -520,4 +523,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Groups cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

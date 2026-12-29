@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,37 +26,41 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureLift, FeatureTilt, FeaturePositionAwareLift, FeaturePositionAwareTilt)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureLift, FeatureTilt, FeaturePositionAwareLift, FeaturePositionAwareTilt)
 	for _, f := range []spec.FeatureBit{FeatureLift, FeatureTilt, FeaturePositionAwareLift, FeaturePositionAwareTilt} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckBitmap[ConfigStatusBitmap](t, ConfigStatusBitmapDef, ConfigStatusOperational, ConfigStatusOnlineReserved, ConfigStatusLiftMovementReversed, ConfigStatusLiftPositionAware, ConfigStatusTiltPositionAware, ConfigStatusLiftEncoderControlled, ConfigStatusTiltEncoderControlled)
-	spectest.CheckEnum[EndProductTypeEnum](t, EndProductTypeEnumDef, EndProductTypeRollerShade, EndProductTypeRomanShade, EndProductTypeBalloonShade, EndProductTypeWovenWood, EndProductTypePleatedShade, EndProductTypeCellularShade, EndProductTypeLayeredShade, EndProductTypeLayeredShade2D, EndProductTypeSheerShade, EndProductTypeTiltOnlyInteriorBlind, EndProductTypeInteriorBlind, EndProductTypeVerticalBlindStripCurtain, EndProductTypeInteriorVenetianBlind, EndProductTypeExteriorVenetianBlind, EndProductTypeLateralLeftCurtain, EndProductTypeLateralRightCurtain, EndProductTypeCentralCurtain, EndProductTypeRollerShutter, EndProductTypeExteriorVerticalScreen, EndProductTypeAwningTerracePatio, EndProductTypeAwningVerticalScreen, EndProductTypeTiltOnlyPergola, EndProductTypeSwingingShutter, EndProductTypeSlidingShutter, EndProductTypeUnknown)
-	spectest.CheckBitmap[ModeBitmap](t, ModeBitmapDef, ModeMotorDirectionReversed, ModeCalibrationMode, ModeMaintenanceMode, ModeLedFeedback)
-	spectest.CheckEnum[MovementStatus](t, MovementStatusDef, MovementStatusStopped, MovementStatusOpening, MovementStatusClosing)
-	spectest.CheckBitmap[OperationalStatusBitmap](t, OperationalStatusBitmapDef, OperationalStatusGlobal, OperationalStatusLift, OperationalStatusTilt)
-	spectest.CheckBitmap[SafetyStatusBitmap](t, SafetyStatusBitmapDef, SafetyStatusRemoteLockout, SafetyStatusTamperDetection, SafetyStatusFailedCommunication, SafetyStatusPositionFailure, SafetyStatusThermalProtection, SafetyStatusObstacleDetected, SafetyStatusPower, SafetyStatusStopInput, SafetyStatusMotorJammed, SafetyStatusHardwareFailure, SafetyStatusManualOperation, SafetyStatusProtection)
-	spectest.CheckEnum[TypeEnum](t, TypeEnumDef, TypeRollershade, TypeRollershade2Motor, TypeRollershadeExterior, TypeRollershadeExterior2Motor, TypeDrapery, TypeAwning, TypeShutter, TypeTiltBlindTiltOnly, TypeTiltBlindLift, TypeProjectorScreen, TypeUnknown)
+	spectest.CheckBitmap[ConfigStatusBitmap](t, ConfigStatusBitmapDef(p), ConfigStatusOperational, ConfigStatusOnlineReserved, ConfigStatusLiftMovementReversed, ConfigStatusLiftPositionAware, ConfigStatusTiltPositionAware, ConfigStatusLiftEncoderControlled, ConfigStatusTiltEncoderControlled)
+	spectest.CheckEnum[EndProductTypeEnum](t, EndProductTypeEnumDef(p), EndProductTypeRollerShade, EndProductTypeRomanShade, EndProductTypeBalloonShade, EndProductTypeWovenWood, EndProductTypePleatedShade, EndProductTypeCellularShade, EndProductTypeLayeredShade, EndProductTypeLayeredShade2D, EndProductTypeSheerShade, EndProductTypeTiltOnlyInteriorBlind, EndProductTypeInteriorBlind, EndProductTypeVerticalBlindStripCurtain, EndProductTypeInteriorVenetianBlind, EndProductTypeExteriorVenetianBlind, EndProductTypeLateralLeftCurtain, EndProductTypeLateralRightCurtain, EndProductTypeCentralCurtain, EndProductTypeRollerShutter, EndProductTypeExteriorVerticalScreen, EndProductTypeAwningTerracePatio, EndProductTypeAwningVerticalScreen, EndProductTypeTiltOnlyPergola, EndProductTypeSwingingShutter, EndProductTypeSlidingShutter, EndProductTypeUnknown)
+	spectest.CheckBitmap[ModeBitmap](t, ModeBitmapDef(p), ModeMotorDirectionReversed, ModeCalibrationMode, ModeMaintenanceMode, ModeLedFeedback)
+	spectest.CheckEnum[MovementStatus](t, MovementStatusDef(p), MovementStatusStopped, MovementStatusOpening, MovementStatusClosing)
+	spectest.CheckBitmap[OperationalStatusBitmap](t, OperationalStatusBitmapDef(p), OperationalStatusGlobal, OperationalStatusLift, OperationalStatusTilt)
+	spectest.CheckBitmap[SafetyStatusBitmap](t, SafetyStatusBitmapDef(p), SafetyStatusRemoteLockout, SafetyStatusTamperDetection, SafetyStatusFailedCommunication, SafetyStatusPositionFailure, SafetyStatusThermalProtection, SafetyStatusObstacleDetected, SafetyStatusPower, SafetyStatusStopInput, SafetyStatusMotorJammed, SafetyStatusHardwareFailure, SafetyStatusManualOperation, SafetyStatusProtection)
+	spectest.CheckEnum[TypeEnum](t, TypeEnumDef(p), TypeRollershade, TypeRollershade2Motor, TypeRollershadeExterior, TypeRollershadeExterior2Motor, TypeDrapery, TypeAwning, TypeShutter, TypeTiltBlindTiltOnly, TypeTiltBlindLift, TypeProjectorScreen, TypeUnknown)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdUpOrOpen, spec.Request, UpOrOpenRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdDownOrClose, spec.Request, DownOrCloseRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStopMotion, spec.Request, StopMotionRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdGoToLiftPercentage, spec.Request, GoToLiftPercentageRequest{LiftPercent100thsValue: uint16(1)})
-	spectest.RoundTripCommand(t, Definition, CmdGoToTiltPercentage, spec.Request, GoToTiltPercentageRequest{TiltPercent100thsValue: uint16(1)})
+	p := versiontest.Of("1.6")
+	spectest.RoundTripCommand(t, Definition(p), CmdUpOrOpen, spec.Request, UpOrOpenRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdDownOrClose, spec.Request, DownOrCloseRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdStopMotion, spec.Request, StopMotionRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdGoToLiftPercentage, spec.Request, GoToLiftPercentageRequest{LiftPercent100thsValue: uint16(1)})
+	spectest.RoundTripCommand(t, Definition(p), CmdGoToTiltPercentage, spec.Request, GoToTiltPercentageRequest{TiltPercent100thsValue: uint16(1)})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -75,7 +81,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +90,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +163,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

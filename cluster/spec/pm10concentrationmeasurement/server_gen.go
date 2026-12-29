@@ -139,11 +139,11 @@ func (st *State) FromAttributeValues(read func(attrID datatype.AttributeID) (any
 // StateFrom is the State of a peer's values of the Pm10ConcentrationMeasurement cluster —
 // a controller's client image of it (client.Cluster), one cluster of a
 // report (client.Report.Values) — each attribute decoded by
-// [Definition] and converted to its field's type as [Server.Get]
+// values.Definition and converted to its field's type as [Server.Get]
 // converts a stored one (spec.StateFrom). absent lists the attributes
 // of State the values do not hold; their fields stay at the zero value.
 func StateFrom(values spec.Values) (state State, absent []datatype.AttributeID) {
-	return spec.StateFrom[State](Definition, values)
+	return spec.StateFrom[State](values)
 }
 
 // AttributeValues implements specserver.Patch: the attributes p sets,

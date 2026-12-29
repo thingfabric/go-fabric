@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfg "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
@@ -44,11 +45,11 @@ func TestConstraintInParityMatterJS(t *testing.T) {
 		outsider any // a written value it does not
 	}
 	fixtures := map[*spec.Cluster]fixture{
-		lcfg.Definition: {
+		lcfg.Definition(versiontest.Profile()): {
 			set:    []string{"en-US", "de-DE"},
 			member: "de-DE", outsider: "fr-FR",
 		},
-		tfl.Definition: {
+		tfl.Definition(versiontest.Profile()): {
 			opts:   specserver.Selection{Features: uint32(tfl.FeatureCalendarFormat)},
 			set:    []tfl.CalendarTypeEnum{tfl.CalendarTypeGregorian, tfl.CalendarTypeBuddhist},
 			member: uint64(tfl.CalendarTypeBuddhist), outsider: uint64(tfl.CalendarTypeChinese),
@@ -121,11 +122,11 @@ func TestConstraintInStartUpAndSetParityMatterJS(t *testing.T) {
 	}
 	cases := map[string]startUp{
 		"LocalizationConfiguration": {
-			def: lcfg.Definition, active: lcfg.AttrActiveLocale, list: lcfg.AttrSupportedLocales,
+			def: lcfg.Definition(versiontest.Profile()), active: lcfg.AttrActiveLocale, list: lcfg.AttrSupportedLocales,
 			set: []string{"en-US", "de-DE"}, member: "de-DE", outsider: "fr-FR",
 		},
 		"TimeFormatLocalization": {
-			def: tfl.Definition, opts: specserver.Selection{Features: uint32(tfl.FeatureCalendarFormat)},
+			def: tfl.Definition(versiontest.Profile()), opts: specserver.Selection{Features: uint32(tfl.FeatureCalendarFormat)},
 			active: tfl.AttrActiveCalendarType, list: tfl.AttrSupportedCalendarTypes,
 			set:    []tfl.CalendarTypeEnum{tfl.CalendarTypeGregorian, tfl.CalendarTypeBuddhist},
 			member: tfl.CalendarTypeBuddhist, outsider: tfl.CalendarTypeChinese,

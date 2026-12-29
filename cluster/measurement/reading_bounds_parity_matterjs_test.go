@@ -8,8 +8,10 @@ import (
 	"math"
 	"testing"
 
+	epmdef "thingfabric.dev/go-fabric/cluster/spec/electricalpowermeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // floatReading is a FloatMeasurementSource with one fixed reading.
@@ -35,32 +37,32 @@ func TestReadingBoundsParity(t *testing.T) {
 		"Temperature": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewTemperature(TemperatureConfig{Source: s}))
+			return mustServer(NewTemperature(TemperatureConfig{Version: versiontest.Profile(), Source: s}))
 		},
 		"Humidity": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewHumidity(HumidityConfig{Source: s}))
+			return mustServer(NewHumidity(HumidityConfig{Version: versiontest.Profile(), Source: s}))
 		},
 		"Illuminance": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewIlluminance(IlluminanceConfig{Source: s}))
+			return mustServer(NewIlluminance(IlluminanceConfig{Version: versiontest.Profile(), Source: s}))
 		},
 		"Pressure": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewPressure(PressureConfig{Source: s}))
+			return mustServer(NewPressure(PressureConfig{Version: versiontest.Profile(), Source: s}))
 		},
 		"Flow": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewFlow(FlowConfig{Source: s}))
+			return mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: s}))
 		},
 		"CO2": func(s contract.FloatMeasurementSource) interface {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		} {
-			return mustServer(NewCO2Concentration(ConcentrationConfig{Source: s}))
+			return mustServer(NewCO2Concentration(ConcentrationConfig{Version: versiontest.Profile(), Source: s}))
 		},
 	}
 	for name, build := range servers {
@@ -83,9 +85,9 @@ func TestReadingBoundsParity(t *testing.T) {
 			MatterRead(ctx context.Context, _ datatype.AttributeID) (any, bool)
 		}
 		if c.name[:3] == "CO2" {
-			srv = mustServer(NewCO2Concentration(ConcentrationConfig{Source: floatReading(c.reading)}))
+			srv = mustServer(NewCO2Concentration(ConcentrationConfig{Version: versiontest.Profile(), Source: floatReading(c.reading)}))
 		} else {
-			srv = mustServer(NewPressure(PressureConfig{Source: floatReading(c.reading)}))
+			srv = mustServer(NewPressure(PressureConfig{Version: versiontest.Profile(), Source: floatReading(c.reading)}))
 		}
 		if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000); v != c.want {
 			t.Errorf("%s: MeasuredValue %v (%T), want %v", c.name, v, v, c.want)
@@ -132,7 +134,7 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 		uint32(attrElPwrVoltage): "-2^62 to 2^62", uint32(attrElPwrActiveCurrnt): "-2^62 to 2^62",
 		uint32(attrElPwrActivePower): "-2^62 to 2^62", uint32(attrElPwrFrequency): "0 to 1000000",
 	} {
-		if got := electricalPowerInst.Definition().Attribute(datatype.AttributeID(attr)).Constraint.Text; got != text {
+		if got := epmdef.Definition(versiontest.Profile()).Attribute(datatype.AttributeID(attr)).Constraint.Text; got != text {
 			t.Errorf("attribute 0x%04X: the definition's constraint is %q, the server holds %q", attr, got, text)
 		}
 	}
@@ -176,7 +178,7 @@ func TestElectricalPowerReadingBoundsParity(t *testing.T) {
 		{"Frequency 50 Hz", attrElPwrFrequency, 50, int64(50000)},
 		{"Frequency 1000 Hz", attrElPwrFrequency, 1000, int64(1_000_000)},
 	} {
-		v, ok := mustServer(NewElectricalPower(ElectricalPowerConfig{Source: electricalReading(c.reading), Readings: electricalReading(c.reading)})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
+		v, ok := mustServer(NewElectricalPower(ElectricalPowerConfig{Version: versiontest.Profile(), Source: electricalReading(c.reading), Readings: electricalReading(c.reading)})).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 		if !ok || v != c.want {
 			t.Errorf("%s: read %v (%T), %v; want %v", c.name, v, v, ok, c.want)
 		}

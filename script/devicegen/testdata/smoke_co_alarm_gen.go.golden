@@ -36,28 +36,28 @@ var typeSmokeCoAlarm = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x005C, Name: "SmokeCoAlarm", Conformance: "M",
 			Mandatory:  true,
-			Definition: smokecoalarmdef.Definition,
+			Definition: smokecoalarmdef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-			Definition: relativehumiditymeasurementdef.Definition,
+			Definition: relativehumiditymeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x040C, Name: "CarbonMonoxideConcentrationMeasurement", Conformance: "O",
-			Definition: carbonmonoxideconcentrationmeasurementdef.Definition,
+			Definition: carbonmonoxideconcentrationmeasurementdef.Definition(matter16),
 		},
 	},
 }

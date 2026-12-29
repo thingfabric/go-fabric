@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/client/interaction"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The module's own cases for what the matterjs-server parity cases do not
@@ -31,6 +32,9 @@ func TestCameraQuirkConstants(t *testing.T) {
 	}
 }
 
+// testModel is the model the tests hold a request to.
+var testModel = modelAt(versiontest.Profile())
+
 func TestCameraFieldRangesFromModel(t *testing.T) {
 	u16, u32 := fieldRange{0, 65535}, fieldRange{1, 4294967295}
 	want := cameraRanges{
@@ -39,11 +43,11 @@ func TestCameraFieldRangesFromModel(t *testing.T) {
 		minBitRate: u32, maxBitRate: u32, channelCount: fieldRange{1, 8}, sampleRate: u32, audioBitRate: u32,
 		videoStreamID: u16, audioStreamID: u16, snapshotStreamID: u16, webRTCSessionID: u16,
 	}
-	if cameraFieldRanges != want {
-		t.Errorf("ranges = %+v, want %+v", cameraFieldRanges, want)
+	if testModel.ranges != want {
+		t.Errorf("ranges = %+v, want %+v", testModel.ranges, want)
 	}
-	if got := (iceLimits{maxServers: 10, maxTransportPolicyLength: 16, maxUrls: 10, maxURLLength: 2000, maxUsernameLength: 508, maxCredentialLength: 512, caid: fieldRange{0, 65534}}); iceServerLimits != got {
-		t.Errorf("ICE limits = %+v, want %+v", iceServerLimits, got)
+	if got := (iceLimits{maxServers: 10, maxTransportPolicyLength: 16, maxUrls: 10, maxURLLength: 2000, maxUsernameLength: 508, maxCredentialLength: 512, caid: fieldRange{0, 65534}}); testModel.ice != got {
+		t.Errorf("ICE limits = %+v, want %+v", testModel.ice, got)
 	}
 }
 
@@ -54,7 +58,7 @@ func TestCameraFieldRangesFromModel(t *testing.T) {
 // which fieldRangeOf reads as 0 — would silently turn a stated 0 into
 // "unstated".
 func TestCameraHintRangesFloorAboveZero(t *testing.T) {
-	r := cameraFieldRanges
+	r := testModel.ranges
 	for name, fr := range map[string]fieldRange{
 		"video.min_frame_rate": r.minFrameRate, "video.max_frame_rate": r.maxFrameRate,
 		"video.min_bit_rate": r.minBitRate, "video.max_bit_rate": r.maxBitRate,

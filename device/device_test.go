@@ -20,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -240,7 +241,7 @@ func TestElementAlterationsApply(t *testing.T) {
 			{Element: schema.RequirementCommand, Name: "MoveToClosestFrequency", ID: uint32(levelcontroldef.CmdMoveToClosestFrequency), Presence: PresenceOptional},
 			{Element: schema.RequirementEvent, Name: "None", ID: 0, Presence: PresenceUnchanged},
 		},
-		Definition: levelcontroldef.Definition,
+		Definition: levelcontroldef.Definition(versiontest.Profile()),
 	}}}
 	d, err := New(context.Background(), ty, testOptions("s"))
 	if err != nil {

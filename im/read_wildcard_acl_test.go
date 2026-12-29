@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -24,6 +26,9 @@ type endpointScopedACLDispatcher struct {
 
 	allowedEndpoint uint16
 }
+
+// Version implements [im.Dispatcher].
+func (*endpointScopedACLDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *endpointScopedACLDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	if p.HasEndpoint {

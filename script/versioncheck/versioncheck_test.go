@@ -58,7 +58,6 @@ type exception struct {
 // exceptions are the comparisons outside the profile's resolution, keyed
 // "path: function". The list may only shrink.
 var exceptions = map[string]exception{
-	"bridge/bridge_lifecycle.go: Bridge.foreignVersion":                     {1, "whether an endpoint has the bridge's own profile: an identity, no order and no particular version"},
 	"client/interaction/invoke_batcher.go: batchable":                       {1, "whether a command names the revision its batch goes out with: two revisions of ours, no version"},
 	"client/peer/transport.go: Peer.ResolveTransports":                      {1, "the peer's SpecificationVersion: a peer below 1.5 is not spoken to over TCP"},
 	"client/peer/transport.go: Peer.tcpDenied":                              {1, "the peer's SpecificationVersion: a peer from 1.5 on that names no transport has no TCP"},

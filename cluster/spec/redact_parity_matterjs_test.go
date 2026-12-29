@@ -32,6 +32,7 @@ import (
 	webrtcp "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
 	webrtcr "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	wifinm "thingfabric.dev/go-fabric/cluster/spec/wifinetworkmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -94,7 +95,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:28-37 at 2fc8945be
 	t.Run("replaces a secret field and keeps the others", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, netcomm.Definition, "AddOrUpdateThreadNetwork")
+		f := commandNamed(t, netcomm.Definition(versiontest.Profile()), "AddOrUpdateThreadNetwork")
 		got := untyped(t, spec.Redact(f, encode(t, f, `{"operationalDataset":"hex:010203","breadcrumb":5}`)))
 		if want := `{"0":` + p + `,"1":5}`; got != want {
 			t.Errorf("got %s, want %s", got, want)
@@ -103,7 +104,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:39-45 at 2fc8945be
 	t.Run("replaces a secret in a response", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, wifinm.Definition, "NetworkPassphraseResponse")
+		f := commandNamed(t, wifinm.Definition(versiontest.Profile()), "NetworkPassphraseResponse")
 		got := untyped(t, spec.Redact(f, encode(t, f, `{"passphrase":"hex:01"}`)))
 		if want := `{"0":` + p + `}`; got != want {
 			t.Errorf("got %s, want %s", got, want)
@@ -112,7 +113,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:47-53 at 2fc8945be
 	t.Run("replaces a secret inside a struct and keeps a null secret", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, gkm.Definition, "KeySetWrite")
+		f := commandNamed(t, gkm.Definition(versiontest.Profile()), "KeySetWrite")
 		in := encode(t, f, `{"groupKeySet":{"groupKeySetId":1,"groupKeySecurityPolicy":0,`+
 			`"epochKey0":"hex:00000000000000000000000000000000","epochStartTime0":1,`+
 			`"epochKey1":null,"epochStartTime1":null,"epochKey2":null,"epochStartTime2":null}}`)
@@ -125,7 +126,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:55-65 at 2fc8945be
 	t.Run("replaces secrets in list entries of a type from another cluster", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, webrtcp.Definition, "SolicitOffer")
+		f := commandNamed(t, webrtcp.Definition(versiontest.Profile()), "SolicitOffer")
 		in := encode(t, f, `{"streamUsage":1,"originatingEndpointId":2,"iceServers":[{"urls":["stun:example"],"username":"user","credential":"password"}]}`)
 		got := untyped(t, spec.Redact(f, in))
 		want := `{"0":1,"1":2,"4":[{"0":["stun:example"],"1":"user","2":` + p + `}]}`
@@ -136,7 +137,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:67-73 at 2fc8945be
 	t.Run("does not modify its input", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, netcomm.Definition, "AddOrUpdateThreadNetwork")
+		f := commandNamed(t, netcomm.Definition(versiontest.Profile()), "AddOrUpdateThreadNetwork")
 		const js = `{"operationalDataset":"hex:01","breadcrumb":5}`
 		in := encode(t, f, js)
 		spec.Redact(f, in)
@@ -147,7 +148,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:75-79 at 2fc8945be
 	t.Run("returns its input for a model without secrets", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, onoff.Definition, "OffWithEffect")
+		f := commandNamed(t, onoff.Definition(versiontest.Profile()), "OffWithEffect")
 		in := encode(t, f, `{"effectIdentifier":0,"effectVariant":1}`)
 		if out := spec.Redact(f, in); !sameNode(in, out) {
 			t.Errorf("got a new value %s", untyped(t, out))
@@ -156,7 +157,7 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:81-85 at 2fc8945be
 	t.Run("returns its input without a model", func(t *testing.T) {
 		t.Parallel()
-		f := commandNamed(t, netcomm.Definition, "AddOrUpdateThreadNetwork")
+		f := commandNamed(t, netcomm.Definition(versiontest.Profile()), "AddOrUpdateThreadNetwork")
 		in := encode(t, f, `{"operationalDataset":"hex:01"}`)
 		if out := spec.Redact(nil, in); !sameNode(in, out) {
 			t.Errorf("got a new value %s", untyped(t, out))
@@ -204,12 +205,12 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// is Redact on each attribute's field, as the bridge logs it.
 	t.Run("redactAttributes: replaces a secret attribute value and keeps the others", func(t *testing.T) {
 		t.Parallel()
-		key := spec.AttributeField(doorlock.Definition.Attribute(doorlock.AttrAliroGroupResolvingKey))
+		key := spec.AttributeField(doorlock.Definition(versiontest.Profile()).Attribute(doorlock.AttrAliroGroupResolvingKey))
 		got := untyped(t, spec.Redact(key, encode(t, key, `"hex:00000000000000000000000000000000"`)))
 		if got != p {
 			t.Errorf("aliroGroupResolvingKey: got %s, want %s", got, p)
 		}
-		users := spec.AttributeField(doorlock.Definition.Attribute(doorlock.AttrNumberOfTotalUsersSupported))
+		users := spec.AttributeField(doorlock.Definition(versiontest.Profile()).Attribute(doorlock.AttrNumberOfTotalUsersSupported))
 		in := encode(t, users, `10`)
 		if out := spec.Redact(users, in); !sameNode(in, out) || untyped(t, out) != "10" {
 			t.Errorf("numberOfTotalUsersSupported: got %s, want 10", untyped(t, out))
@@ -218,12 +219,12 @@ func TestSecretRedactionParityMatterJS(t *testing.T) {
 	// SecretRedactionTest.ts:188-191 at 2fc8945be, by meaning as above.
 	t.Run("redactAttributes: returns its input for a cluster without secrets", func(t *testing.T) {
 		t.Parallel()
-		for i := range onoff.Definition.Attributes {
-			if f := spec.AttributeField(&onoff.Definition.Attributes[i]); spec.ContainsSecret(f) {
+		for i := range onoff.Definition(versiontest.Profile()).Attributes {
+			if f := spec.AttributeField(&onoff.Definition(versiontest.Profile()).Attributes[i]); spec.ContainsSecret(f) {
 				t.Errorf("OnOff.%s holds a secret", f.Name)
 			}
 		}
-		f := spec.AttributeField(onoff.Definition.Attribute(onoff.AttrOnOff))
+		f := spec.AttributeField(onoff.Definition(versiontest.Profile()).Attribute(onoff.AttrOnOff))
 		in := encode(t, f, `true`)
 		if out := spec.Redact(f, in); !sameNode(in, out) {
 			t.Errorf("got a new value %s", untyped(t, out))
@@ -287,10 +288,10 @@ var markedDefinitions = map[string]*spec.Cluster{}
 
 func init() {
 	for _, d := range []*spec.Cluster{
-		accountlogin.Definition, admincomm.Definition, commctrl.Definition, contentcontrol.Definition,
-		doorlock.Definition, gendiag.Definition, groupcast.Definition, gkm.Definition, icdm.Definition,
-		jfadmin.Definition, jfds.Definition, netcomm.Definition, opcreds.Definition, tbrm.Definition,
-		tnd.Definition, webrtcp.Definition, webrtcr.Definition, wifinm.Definition,
+		accountlogin.Definition(versiontest.Profile()), admincomm.Definition(versiontest.Profile()), commctrl.Definition(versiontest.Profile()), contentcontrol.Definition(versiontest.Profile()),
+		doorlock.Definition(versiontest.Profile()), gendiag.Definition(versiontest.Profile()), groupcast.Definition(versiontest.Profile()), gkm.Definition(versiontest.Profile()), icdm.Definition(versiontest.Profile()),
+		jfadmin.Definition(versiontest.Profile()), jfds.Definition(versiontest.Profile()), netcomm.Definition(versiontest.Profile()), opcreds.Definition(versiontest.Profile()), tbrm.Definition(versiontest.Profile()),
+		tnd.Definition(versiontest.Profile()), webrtcp.Definition(versiontest.Profile()), webrtcr.Definition(versiontest.Profile()), wifinm.Definition(versiontest.Profile()),
 	} {
 		markedDefinitions[d.Name] = d
 	}

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	bsc "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
 	tm "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
@@ -27,7 +28,7 @@ import (
 // server's own constraint refuses.
 func TestSetJudgedAgainstTheStateItEnters(t *testing.T) {
 	t.Parallel()
-	s, err := specserver.New(tm.Definition, specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
+	s, err := specserver.New(tm.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		tm.AttrMinMeasuredValue: int16(0), tm.AttrMaxMeasuredValue: int16(100), tm.AttrMeasuredValue: int16(20),
 	}})
 	if err != nil {
@@ -67,7 +68,7 @@ func TestWriteJudgedAgainstTheStateItEnters(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
 	var first atomic.Bool
-	s, err := specserver.New(bsc.Definition, specserver.Selection{Features: uint32(bsc.FeatureSensitivityLevel)}, specserver.Config{
+	s, err := specserver.New(bsc.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(bsc.FeatureSensitivityLevel)}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{bsc.AttrSupportedSensitivityLevels: uint8(10), bsc.AttrCurrentSensitivityLevel: uint8(0)},
 	})
 	if err != nil {

@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,25 +26,29 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[uint32](t, Definition)
-	spectest.CheckEnum[IntentEnum](t, IntentEnumDef, IntentEndUserSupport, IntentNetworkDiag, IntentCrashLogs)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef, StatusSuccess, StatusExhausted, StatusNoLogs, StatusBusy, StatusDenied)
-	spectest.CheckEnum[TransferProtocolEnum](t, TransferProtocolEnumDef, TransferProtocolResponsePayload, TransferProtocolBdx)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[uint32](t, Definition(p))
+	spectest.CheckEnum[IntentEnum](t, IntentEnumDef(p), IntentEndUserSupport, IntentNetworkDiag, IntentCrashLogs)
+	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusExhausted, StatusNoLogs, StatusBusy, StatusDenied)
+	spectest.CheckEnum[TransferProtocolEnum](t, TransferProtocolEnumDef(p), TransferProtocolResponsePayload, TransferProtocolBdx)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	spectest.RoundTripCommand(t, Definition, CmdRetrieveLogsRequest, spec.Request, RetrieveLogsRequestRequest{Intent: IntentEnum(0), RequestedProtocol: TransferProtocolEnum(0), TransferFileDesignator: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition, CmdRetrieveLogsResponse, spec.Response, RetrieveLogsResponse{Status: StatusEnum(0), LogContent: []byte{1}, UtcTimeStamp: spectest.Ptr(uint64(1)), TimeSinceBoot: spectest.Ptr(uint64(1))})
+	p := versiontest.Of("1.6")
+	spectest.RoundTripCommand(t, Definition(p), CmdRetrieveLogsRequest, spec.Request, RetrieveLogsRequestRequest{Intent: IntentEnum(0), RequestedProtocol: TransferProtocolEnum(0), TransferFileDesignator: spectest.Ptr("x")})
+	spectest.RoundTripCommand(t, Definition(p), CmdRetrieveLogsResponse, spec.Response, RetrieveLogsResponse{Status: StatusEnum(0), LogContent: []byte{1}, UtcTimeStamp: spectest.Ptr(uint64(1)), TimeSinceBoot: spectest.Ptr(uint64(1))})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -65,7 +71,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -74,7 +80,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}

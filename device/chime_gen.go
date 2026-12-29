@@ -32,11 +32,11 @@ var typeChime = Type{
 		{
 			ID: 0x0556, Name: "Chime", Conformance: "M",
 			Mandatory:  true,
-			Definition: chimedef.Definition,
+			Definition: chimedef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 	},
 }

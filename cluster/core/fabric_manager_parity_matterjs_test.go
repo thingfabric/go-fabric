@@ -28,6 +28,7 @@ import (
 	"testing"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -59,7 +60,7 @@ func newFabricManagerReplaceable(t *testing.T) *fabricManagerReplaceable {
 	t.Helper()
 	ctx := context.Background()
 	r := &fabricManagerReplaceable{fs: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: r.fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: r.fs, SupportedFabrics: 5, FailSafe: armedFailSafe(0)})
 	if err != nil {
 		t.Fatal(err)
 	}

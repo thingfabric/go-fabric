@@ -439,7 +439,7 @@ const (
 // concentrations, and EcosystemInformation (BridgedNode: optional) with
 // the demo directory that names this sensor (fleet_node.go).
 func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
-	eco, err := node.NewEcosystemInformation(demoEcosystem{name: a.name})
+	eco, err := node.NewEcosystemInformation(daemonVersion, demoEcosystem{name: a.name})
 	if err != nil {
 		return nil, err
 	}

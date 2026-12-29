@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package timesynchronization
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0038
 	Name                         = "TimeSynchronization"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -105,12 +105,16 @@ func (v *DSTOffsetStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DSTOffsetStructDef describes DSTOffsetStruct.
-var DSTOffsetStructDef = &spec.Struct{Name: "DSTOffsetStruct", Fields: []spec.Field{
+var defDSTOffsetStruct = &spec.Struct{Name: "DSTOffsetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 1, Name: "ValidStarting", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "ValidUntil", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// DSTOffsetStructDef describes DSTOffsetStruct in the Matter version of p.
+func DSTOffsetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDSTOffsetStruct)
+}
 
 // FabricScopedTrustedTimeSourceStruct is the FabricScopedTrustedTimeSourceStruct struct.
 type FabricScopedTrustedTimeSourceStruct struct {
@@ -134,11 +138,15 @@ func (v *FabricScopedTrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// FabricScopedTrustedTimeSourceStructDef describes FabricScopedTrustedTimeSourceStruct.
-var FabricScopedTrustedTimeSourceStructDef = &spec.Struct{Name: "FabricScopedTrustedTimeSourceStruct", Fields: []spec.Field{
+var defFabricScopedTrustedTimeSourceStruct = &spec.Struct{Name: "FabricScopedTrustedTimeSourceStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// FabricScopedTrustedTimeSourceStructDef describes FabricScopedTrustedTimeSourceStruct in the Matter version of p.
+func FabricScopedTrustedTimeSourceStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defFabricScopedTrustedTimeSourceStruct)
+}
 
 // GranularityEnum is the GranularityEnum enum8.
 type GranularityEnum uint8
@@ -152,14 +160,16 @@ const (
 	GranularityMicrosecondsGranularity GranularityEnum = 4 // M
 )
 
-// GranularityEnumDef describes GranularityEnum.
-var GranularityEnumDef = &spec.Enum{Name: "GranularityEnum", Bits: 8, Values: []spec.EnumValue{
+var defGranularityEnum = &spec.Enum{Name: "GranularityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NoTimeGranularity", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "MinutesGranularity", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "SecondsGranularity", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "MillisecondsGranularity", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "MicrosecondsGranularity", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// GranularityEnumDef describes GranularityEnum in the Matter version of p.
+func GranularityEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defGranularityEnum) }
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
@@ -169,10 +179,12 @@ const (
 	StatusCodeTimeNotAccepted StatusCodeEnum = 2 // M
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "TimeNotAccepted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
 
 // TimeSourceEnum is the TimeSourceEnum enum8.
 type TimeSourceEnum uint8
@@ -198,8 +210,7 @@ const (
 	TimeSourceGnss             TimeSourceEnum = 16 // M
 )
 
-// TimeSourceEnumDef describes TimeSourceEnum.
-var TimeSourceEnumDef = &spec.Enum{Name: "TimeSourceEnum", Bits: 8, Values: []spec.EnumValue{
+var defTimeSourceEnum = &spec.Enum{Name: "TimeSourceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "None", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Admin", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -219,6 +230,9 @@ var TimeSourceEnumDef = &spec.Enum{Name: "TimeSourceEnum", Bits: 8, Values: []sp
 	{Value: 16, Name: "Gnss", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// TimeSourceEnumDef describes TimeSourceEnum in the Matter version of p.
+func TimeSourceEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTimeSourceEnum) }
+
 // TimeZoneDatabaseEnum is the TimeZoneDatabaseEnum enum8.
 type TimeZoneDatabaseEnum uint8
 
@@ -229,12 +243,16 @@ const (
 	TimeZoneDatabaseNone    TimeZoneDatabaseEnum = 2 // M
 )
 
-// TimeZoneDatabaseEnumDef describes TimeZoneDatabaseEnum.
-var TimeZoneDatabaseEnumDef = &spec.Enum{Name: "TimeZoneDatabaseEnum", Bits: 8, Values: []spec.EnumValue{
+var defTimeZoneDatabaseEnum = &spec.Enum{Name: "TimeZoneDatabaseEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Full", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Partial", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "None", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TimeZoneDatabaseEnumDef describes TimeZoneDatabaseEnum in the Matter version of p.
+func TimeZoneDatabaseEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTimeZoneDatabaseEnum)
+}
 
 // TimeZoneStruct is the TimeZoneStruct struct.
 type TimeZoneStruct struct {
@@ -276,12 +294,14 @@ func (v TimeZoneStruct) Clone() TimeZoneStruct {
 	return c
 }
 
-// TimeZoneStructDef describes TimeZoneStruct.
-var TimeZoneStructDef = &spec.Struct{Name: "TimeZoneStruct", Fields: []spec.Field{
+var defTimeZoneStruct = &spec.Struct{Name: "TimeZoneStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Offset", Type: spec.Type{Name: "int32", Kind: spec.KindInt, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-43200 to 50400", Min: &spec.Bound{Int: -43200}, Max: &spec.Bound{Int: 50400}}},
 	{ID: 1, Name: "ValidAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "0 to 64", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 64}}},
 }}
+
+// TimeZoneStructDef describes TimeZoneStruct in the Matter version of p.
+func TimeZoneStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defTimeZoneStruct) }
 
 // TrustedTimeSourceStruct is the TrustedTimeSourceStruct struct.
 type TrustedTimeSourceStruct struct {
@@ -308,12 +328,16 @@ func (v *TrustedTimeSourceStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// TrustedTimeSourceStructDef describes TrustedTimeSourceStruct.
-var TrustedTimeSourceStructDef = &spec.Struct{Name: "TrustedTimeSourceStruct", Fields: []spec.Field{
+var defTrustedTimeSourceStruct = &spec.Struct{Name: "TrustedTimeSourceStruct", Fields: []spec.Field{
 	{ID: 0, Name: "FabricIndex", Type: spec.Type{Name: "fabric-idx", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TrustedTimeSourceStructDef describes TrustedTimeSourceStruct in the Matter version of p.
+func TrustedTimeSourceStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTrustedTimeSourceStruct)
+}
 
 // SetUtcTimeRequest is the SetUtcTime command payload.
 type SetUtcTimeRequest struct {
@@ -668,9 +692,8 @@ func decodeAttrDstOffset(n spec.Node) (any, error) {
 	return spec.List[DSTOffsetStruct](v), err
 }
 
-// Definition is the TimeSynchronization cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "TZ", Title: "TimeZone", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "NTPC", Title: "NtpClient", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -688,7 +711,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrGranularity, Name: "Granularity",
-			Type:        spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: GranularityEnumDef},
+			Type:        spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGranularityEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -696,7 +719,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTimeSource, Name: "TimeSource",
-			Type:        spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeSourceEnumDef},
+			Type:        spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTimeSourceEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -704,7 +727,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTrustedTimeSource, Name: "TrustedTimeSource",
-			Type:        spec.Type{Name: "TrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: TrustedTimeSourceStructDef},
+			Type:        spec.Type{Name: "TrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: defTrustedTimeSourceStruct},
 			Conformance: schema.Conformance{Text: "TSC", Op: schema.ConfName, Name: "TSC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, NonVolatile: true},
@@ -722,7 +745,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTimeZone, Name: "TimeZone",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: defTimeZoneStruct}}},
 			Conformance: schema.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -732,7 +755,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrDstOffset, Name: "DstOffset",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: DSTOffsetStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: defDSTOffsetStruct}}},
 			Conformance: schema.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -749,7 +772,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTimeZoneDatabase, Name: "TimeZoneDatabase",
-			Type:        spec.Type{Name: "TimeZoneDatabaseEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeZoneDatabaseEnumDef},
+			Type:        spec.Type{Name: "TimeZoneDatabaseEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTimeZoneDatabaseEnum},
 			Conformance: schema.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -795,8 +818,8 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
 				{ID: 0, Name: "UtcTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
-				{ID: 1, Name: "Granularity", Type: spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: GranularityEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
-				{ID: 2, Name: "TimeSource", Type: spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: TimeSourceEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
+				{ID: 1, Name: "Granularity", Type: spec.Type{Name: "GranularityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGranularityEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+				{ID: 2, Name: "TimeSource", Type: spec.Type{Name: "TimeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTimeSourceEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
 			},
 			Decode: decodeSetUtcTimeRequest,
 		},
@@ -806,7 +829,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TSC", Op: schema.ConfName, Name: "TSC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TrustedTimeSource", Type: spec.Type{Name: "FabricScopedTrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: FabricScopedTrustedTimeSourceStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 0, Name: "TrustedTimeSource", Type: spec.Type{Name: "FabricScopedTrustedTimeSourceStruct", Kind: spec.KindStruct, Struct: defFabricScopedTrustedTimeSourceStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeSetTrustedTimeSourceRequest,
 		},
@@ -816,7 +839,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: TimeZoneStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}, Relaxed: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)"},
+				{ID: 0, Name: "TimeZone", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TimeZoneStruct", Kind: spec.KindStruct, Struct: defTimeZoneStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 2", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 2}}, Relaxed: "connectedhomeip src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp:621-634, TimeSynchronizationCluster.cpp:1164-1179 (HandleSetTimeZone) at 043d5633 (BD-chip-TimeSynchronization-Features)"},
 			},
 			Decode: decodeSetTimeZoneRequest,
 		},
@@ -835,7 +858,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "TZ", Op: schema.ConfName, Name: "TZ"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Fields: []spec.Field{
-				{ID: 0, Name: "DstOffset", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: DSTOffsetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "DstOffset", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DSTOffsetStruct", Kind: spec.KindStruct, Struct: defDSTOffsetStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetDstOffsetRequest,
 		},
@@ -891,4 +914,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the TimeSynchronization cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

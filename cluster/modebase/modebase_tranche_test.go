@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagementmode"
@@ -114,30 +115,30 @@ func TestTrancheConstructionChecks(t *testing.T) {
 		{"dem NoOptimization with Grid", modebase.NewDeviceEnergyManagementMode, append(demModes[:3:3], mode("NG", 3, modebase.DemTagNoOptimization, modebase.DemTagGridOptimization)), modebase.ErrTagCombination},
 	}
 	for _, tc := range cases {
-		if _, err := tc.build(modebase.Config{Changer: c, SupportedModes: tc.modes, CurrentMode: tc.modes[0].Mode}); !errors.Is(err, tc.want) {
+		if _, err := tc.build(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: tc.modes, CurrentMode: tc.modes[0].Mode}); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
 	// The ModeBase rules and ModeUtils.assertMode hold for the new
 	// derivations too.
-	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes[:1]}); !errors.Is(err, modebase.ErrModeCount) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: ovenModes[:1]}); !errors.Is(err, modebase.ErrModeCount) {
 		t.Errorf("one oven mode: %v", err)
 	}
 	// An unsupported initial CurrentMode is the first supported mode
 	// (ModeUtils.supportedModeOrFirst).
-	if srv, err := modebase.NewEnergyEvseMode(modebase.Config{Changer: c, SupportedModes: evseModes, CurrentMode: 9, Logger: slog.New(slog.DiscardHandler)}); err != nil {
+	if srv, err := modebase.NewEnergyEvseMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: evseModes, CurrentMode: 9, Logger: slog.New(slog.DiscardHandler)}); err != nil {
 		t.Errorf("evse current mode 9: %v", err)
 	} else if got := current(srv); got != evseModes[0].Mode {
 		t.Errorf("evse current mode 9: CurrentMode %d, want the first supported %d", got, evseModes[0].Mode)
 	}
 	// A Changer is required where ChangeToMode is accepted, and only there.
-	if _, err := modebase.NewOvenMode(modebase.Config{SupportedModes: ovenModes}); !errors.Is(err, modebase.ErrNoChanger) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Version: versiontest.Profile(), SupportedModes: ovenModes}); !errors.Is(err, modebase.ErrNoChanger) {
 		t.Errorf("oven without changer: %v", err)
 	}
-	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: microwaveModes}); err != nil {
+	if _, err := modebase.NewMicrowaveOvenMode(modebase.Config{Version: versiontest.Profile(), SupportedModes: microwaveModes}); err != nil {
 		t.Errorf("microwave without changer: %v", err)
 	}
-	if _, err := modebase.NewOvenMode(modebase.Config{Changer: c, SupportedModes: ovenModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); !errors.Is(err, modebase.ErrUnknownFeature) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: ovenModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); !errors.Is(err, modebase.ErrUnknownFeature) {
 		t.Errorf("DIRECTMODECH on OvenMode: %v", err)
 	}
 }
@@ -164,7 +165,7 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 		{modebase.NewOvenMode, ovenModes, ovenmode.ChangeToModeRequest{NewMode: 1}},
 	} {
 		c := &changer{}
-		srv, err := tc.build(modebase.Config{Changer: c, SupportedModes: tc.modes, CurrentMode: tc.modes[0].Mode})
+		srv, err := tc.build(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: tc.modes, CurrentMode: tc.modes[0].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -184,7 +185,7 @@ func TestChangeToModeAcceptsGeneratedRequests(t *testing.T) {
 // "X", so the server answers UNSUPPORTED_COMMAND whatever the payload.
 func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 	t.Parallel()
-	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: microwaveModes})
+	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{Version: versiontest.Profile(), SupportedModes: microwaveModes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,14 +211,14 @@ func TestMicrowaveOvenModeAcceptsNoCommand(t *testing.T) {
 // OvenMode.
 func TestMicrowaveOvenModeAcceptsAModeWithoutTags(t *testing.T) {
 	t.Parallel()
-	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))})
+	srv, err := modebase.NewMicrowaveOvenMode(modebase.Config{Version: versiontest.Profile(), SupportedModes: append(microwaveModes[:2:2], mode("Plain", 2))})
 	if err != nil {
 		t.Fatalf("MicrowaveOvenMode with a mode without tags: %v", err)
 	}
 	if got := supportedModes(t, srv); len(got) != 3 || len(got[2].Tags) != 0 {
 		t.Errorf("SupportedModes = %+v, want the third mode without tags", got)
 	}
-	if _, err := modebase.NewOvenMode(modebase.Config{Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
+	if _, err := modebase.NewOvenMode(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: append(ovenModes[:2:2], mode("Plain", 2))}); !errors.Is(err, modebase.ErrTagCount) {
 		t.Errorf("OvenMode with a mode without tags: %v, want ErrTagCount", err)
 	}
 }

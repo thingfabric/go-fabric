@@ -34,16 +34,16 @@ var typeElectricalMeter = Type{
 		{
 			ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: electricalpowermeasurementdef.Definition,
+			Definition: electricalpowermeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: electricalenergymeasurementdef.Definition,
+			Definition: electricalenergymeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0B07, Name: "CommodityMetering", Conformance: "P, M",
-			Definition: commoditymeteringdef.Definition,
+			Definition: commoditymeteringdef.Definition(matter16),
 		},
 	},
 }

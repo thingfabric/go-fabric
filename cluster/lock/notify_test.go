@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/lock"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifyingLock is the test source with a change notifier.
@@ -30,7 +31,7 @@ func (n *notifyingLock) OnMatterValueChanged(cb func(context.Context)) func() {
 // moves exactly once is bridge's TestHostChangeAdvancesOnceOnAHandOffServer.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingLock{fakeLockSource: &fakeLockSource{}}
-	srv := mustServer(lock.New(context.Background(), lock.Config{Source: src}))
+	srv := mustServer(lock.New(context.Background(), lock.Config{Version: versiontest.Profile(), Source: src}))
 	heard := false
 	srv.OnMatterValueChanged(func(_ context.Context) { heard = true })
 	if src.cb == nil {

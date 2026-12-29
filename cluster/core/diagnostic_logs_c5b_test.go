@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // dlStartHoldA2 holds StartLogCollection until release is closed and
@@ -42,7 +43,7 @@ func TestDiagLogsBDX_QuiesceCancelsTheStartingCollection(t *testing.T) {
 		dlCollector: &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1)},
 		entered:     make(chan struct{}), release: make(chan struct{}), startErr: make(chan error, 1),
 	}
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: c, BDX: true}))
 
 	ctx, after := invokeCtx(newDLOpener())
 	answered := make(chan diaglogsdef.RetrieveLogsResponse, 1)

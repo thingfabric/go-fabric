@@ -71,6 +71,7 @@ func newRollbackRig(t *testing.T, adopt bool) *rollbackRig {
 	r.b = b
 	b.AttachACLLister(caseAdministerACL{fabric: fabric, subject: uint64(peerNodeID)})
 	gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600, Clock: clk,
 	})
 	r.gc = gc

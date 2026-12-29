@@ -126,6 +126,7 @@ func TestCommissioningCompleteThroughTheBridgeClosesThePASESessions(t *testing.T
 		})
 		b.AttachACLLister(endpoint.UnenforcedACL{})
 		gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+			Version:            versiontest.Profile(),
 			LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600,
 		})
 		mustAttachRoot(t, b, []contract.ClusterServer{gc})

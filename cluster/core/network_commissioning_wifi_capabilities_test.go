@@ -15,6 +15,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // capableDriver is a linkDriver with the two optional capabilities: it
@@ -76,7 +77,7 @@ func TestWiFiLinkWatcherMovesTheNetworkState(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("home")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -120,7 +121,7 @@ func TestFailSafeExpiryDisconnectsWithoutACommittedNetwork(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("away")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +150,7 @@ func TestFailSafeExpiryDisconnectsAfterAFailedRejoin(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newCapableDriver("home", "new")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -182,7 +183,8 @@ func TestWiFiOnConnectedRunsAfterASuccessfulJoin(t *testing.T) {
 	var joined atomic.Int32
 	d := newCapableDriver("home")
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d, Clock: clocktest.New(time.Unix(1_700_000_000, 0)),
+		Version: versiontest.Profile(),
+		Driver:  d, Clock: clocktest.New(time.Unix(1_700_000_000, 0)),
 		OnConnected: func(context.Context) { joined.Add(1) },
 	}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {

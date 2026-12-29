@@ -10,6 +10,7 @@ import (
 	"time"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -51,6 +52,7 @@ func TestGencomm_FailSafeExpiresAfterArmContextEnds(t *testing.T) {
 				}
 				fired := make(chan seen, 1)
 				gc := newGencomm(t, core.GeneralCommissioningConfig{
+					Version:                     versiontest.Profile(),
 					LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 					FailSafeExpiryLengthSeconds: 600,
 					FailSafeContext: core.ExpiringFailSafe(func(ctx context.Context, _ datatype.FabricIndex) {
@@ -91,6 +93,7 @@ func TestGencomm_CloseEndsWatchAfterArmContextEnds(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		fired := make(chan struct{}, 1)
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(context.Context, datatype.FabricIndex) {

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -25,8 +26,8 @@ func TestParityMatterJS_DeviceEnergyManagementServer(t *testing.T) {
 	t.Parallel()
 	built := 0
 	for features := range dem.Feature(1 << 7) {
-		srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: features, Manager: energy.NopDemManager{}})
-		if ferr := spec.CheckFeatures(dem.Definition, uint32(features)); ferr != nil {
+		srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Version: versiontest.Profile(), Features: features, Manager: energy.NopDemManager{}})
+		if ferr := spec.CheckFeatures(dem.Definition(versiontest.Profile()), uint32(features)); ferr != nil {
 			if err == nil {
 				t.Errorf("selection 0x%02X built, the definition refuses it: %v", features, ferr)
 			}
@@ -35,7 +36,7 @@ func TestParityMatterJS_DeviceEnergyManagementServer(t *testing.T) {
 		if err != nil {
 			t.Fatalf("selection 0x%02X: %v", features, err)
 		}
-		spectest.CheckServer(t, srv, dem.Definition, uint32(features))
+		spectest.CheckServer(t, srv, dem.Definition(versiontest.Profile()), uint32(features))
 		built++
 	}
 	if built == 0 {
@@ -50,10 +51,11 @@ func TestParityMatterJS_EnergyEvseServer(t *testing.T) {
 	for features := range evse.Feature(1 << 5) {
 		for _, optional := range []bool{false, true} {
 			srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+				Version:  versiontest.Profile(),
 				Features: features, UserMaximumChargeCurrent: optional, RandomizationDelayWindow: optional,
 				ApproximateEvEfficiency: optional && features&evse.FeatureChargingPreferences != 0, StartDiagnostics: optional,
 			})
-			if ferr := spec.CheckFeatures(evse.Definition, uint32(features)); ferr != nil {
+			if ferr := spec.CheckFeatures(evse.Definition(versiontest.Profile()), uint32(features)); ferr != nil {
 				if err == nil {
 					t.Errorf("selection 0x%02X built, the definition refuses it: %v", features, ferr)
 				}
@@ -62,7 +64,7 @@ func TestParityMatterJS_EnergyEvseServer(t *testing.T) {
 			if err != nil {
 				t.Fatalf("selection 0x%02X: %v", features, err)
 			}
-			spectest.CheckServer(t, srv, evse.Definition, uint32(features))
+			spectest.CheckServer(t, srv, evse.Definition(versiontest.Profile()), uint32(features))
 		}
 	}
 }
@@ -75,8 +77,8 @@ func TestParityMatterJS_EnergyEvseServer(t *testing.T) {
 func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 	t.Parallel()
 	d := paritytest.ClusterSnapshot(t, dem.ClusterID)
-	if d.Revision != dem.Revision {
-		t.Errorf("DeviceEnergyManagement revision %d, generated %d", d.Revision, dem.Revision)
+	if d.Revision != dem.Definition(versiontest.Profile()).Revision {
+		t.Errorf("DeviceEnergyManagement revision %d, generated %d", d.Revision, dem.Definition(versiontest.Profile()).Revision)
 	}
 	for name, conf := range map[string]string{
 		"PowerAdjustRequest": "PA", "CancelPowerAdjustRequest": "PA", "StartTimeAdjustRequest": "STA",
@@ -93,8 +95,8 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 		}
 	}
 	e := paritytest.ClusterSnapshot(t, evse.ClusterID)
-	if e.Revision != evse.Revision {
-		t.Errorf("EnergyEvse revision %d, generated %d", e.Revision, evse.Revision)
+	if e.Revision != evse.Definition(versiontest.Profile()).Revision {
+		t.Errorf("EnergyEvse revision %d, generated %d", e.Revision, evse.Definition(versiontest.Profile()).Revision)
 	}
 	if c := e.Command(t, "GetTargets"); c.Response != "GetTargetsResponse" {
 		t.Errorf("GetTargets %+v", c)
@@ -110,7 +112,7 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 		"NotPluggedIn": uint8(evse.StateNotPluggedIn), "PluggedInDemand": uint8(evse.StatePluggedInDemand),
 		"PluggedInCharging": uint8(evse.StatePluggedInCharging), "Fault": uint8(evse.StateFault),
 	} {
-		if !enumHas(evse.StateEnumDef, name, uint64(v)) {
+		if !enumHas(evse.StateEnumDef(versiontest.Profile()), name, uint64(v)) {
 			t.Errorf("StateEnum %s is not %d", name, v)
 		}
 	}
@@ -119,7 +121,7 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 		"DisabledError": uint8(evse.SupplyStateDisabledError), "DisabledDiagnostics": uint8(evse.SupplyStateDisabledDiagnostics),
 		"Enabled": uint8(evse.SupplyStateEnabled),
 	} {
-		if !enumHas(evse.SupplyStateEnumDef, name, uint64(v)) {
+		if !enumHas(evse.SupplyStateEnumDef(versiontest.Profile()), name, uint64(v)) {
 			t.Errorf("SupplyStateEnum %s is not %d", name, v)
 		}
 	}
@@ -127,7 +129,7 @@ func TestParityMatterJS_EvseDemSnapshot(t *testing.T) {
 		"NoOptOut": uint8(dem.OptOutStateNoOptOut), "LocalOptOut": uint8(dem.OptOutStateLocalOptOut),
 		"GridOptOut": uint8(dem.OptOutStateGridOptOut), "OptOut": uint8(dem.OptOutStateOptOut),
 	} {
-		if !enumHas(dem.OptOutStateEnumDef, name, uint64(v)) {
+		if !enumHas(dem.OptOutStateEnumDef(versiontest.Profile()), name, uint64(v)) {
 			t.Errorf("OptOutStateEnum %s is not %d", name, v)
 		}
 	}

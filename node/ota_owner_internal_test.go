@@ -11,6 +11,7 @@ import (
 	"time"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -24,7 +25,7 @@ func TestBuildOtaRequestorTransferProtocols(t *testing.T) {
 			Dir: filepath.Join(t.TempDir(), "ota"), Applier: nopOTAApplier{},
 			TransferProtocols: protocols, HTTPClient: http.DefaultClient, MaxDownloadSize: 1 << 20, HTTPSIdleTimeout: time.Minute,
 		}}
-		_, err := buildOtaRequestor(cfg, nil, nil, &mattercore.BasicInformation{})
+		_, err := buildOtaRequestor(versiontest.Profile(), cfg, nil, nil, &mattercore.BasicInformation{})
 		return err
 	}
 	if err := build(OTADownloadBDXSynchronous, OTADownloadHTTPS); err != nil {

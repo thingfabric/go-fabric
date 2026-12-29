@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/lock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -48,7 +49,7 @@ func TestServerWithEveryFeatureMatchesTheDefinition(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, lockdef.Definition, uint32(cfg.Features))
+	spectest.CheckServer(t, srv, lockdef.Definition(versiontest.Profile()), uint32(cfg.Features))
 }
 
 // TestNewRefusesAFeatureItDoesNotServe: ALIRO and ALBU stay out (FACE is
@@ -139,7 +140,7 @@ func TestRecordsPersistEncrypted(t *testing.T) {
 // UnlockWithTimeout, as every selection does.
 func TestEmptySelectionIsNone(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(lock.New(context.Background(), lock.Config{Source: &stubSourceFull{}}))
+	srv := mustServer(lock.New(context.Background(), lock.Config{Version: versiontest.Profile(), Source: &stubSourceFull{}}))
 	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFC); fm != uint32(0) {
 		t.Errorf("FeatureMap %v, want 0", fm)
 	}

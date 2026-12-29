@@ -28,6 +28,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -67,7 +68,8 @@ func newWiFiNC(t *testing.T, armed *bool, crumbs *[]uint64) (*WiFiNetworkCommiss
 	t.Helper()
 	d := &simDriver{}
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d,
+		Version: versiontest.Profile(),
+		Driver:  d,
 		// A held clock: the rejoin a revert arms stays armed, so the
 		// commands below meet no join of their own.
 		Clock: clocktest.New(time.Unix(0, 0)),
@@ -93,7 +95,7 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	armed := false
 	var crumbs []uint64
 	w, _ := newWiFiNC(t, &armed, &crumbs)
-	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{}); err == nil {
+	if _, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile()}); err == nil {
 		t.Fatal("no driver accepted")
 	}
 	if fm, _ := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != NetworkCommFeatureWiFi {
@@ -119,8 +121,12 @@ func TestWiFiNetworkCommissioningAttributes(t *testing.T) {
 	if _, ok := w.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x7777); ok {
 		t.Fatal("unknown attribute read")
 	}
+	inst, err := wifiNetcommInst.At(versiontest.Profile())
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, id := range []uint32{uint32(netcommAttrScanMaxTimeSeconds), uint32(netcommAttrConnectMaxTimeSeconds), uint32(netcommdef.AttrSupportedWiFiBands)} {
-		if !wifiNetcommInst.Serves(datatype.AttributeID(id)) {
+		if !inst.Serves(datatype.AttributeID(id)) {
 			t.Errorf("Wi-Fi attribute 0x%04X not served", id)
 		}
 	}
@@ -209,7 +215,7 @@ func (d *switchDriver) answer(err error) {
 func newSwitchingWiFiNC(t *testing.T) (*WiFiNetworkCommissioning, *switchDriver) {
 	t.Helper()
 	d := &switchDriver{simDriver: &simDriver{}}
-	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: d, Clock: clocktest.New(time.Unix(0, 0))})
+	w, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -518,7 +524,7 @@ func TestWiFiNetworkCommissioningFailSafeOfAnotherFabric(t *testing.T) {
 		t.Errorf("AddOrUpdateWiFiNetwork from the arming fabric = %v", st)
 	}
 	// Neither port wired: disarmed.
-	bare, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Driver: &simDriver{}})
+	bare, err := NewWiFiNetworkCommissioning(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: &simDriver{}})
 	if err != nil {
 		t.Fatal(err)
 	}

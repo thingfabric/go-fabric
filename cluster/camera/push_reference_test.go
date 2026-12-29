@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // countingTLS provisions the endpoints of fabric 1 that count names and
@@ -227,7 +228,7 @@ func TestAttachTLSStatesTheShareOnce(t *testing.T) {
 	own, _ := newPush(t, func(c *camera.PushTransportConfig) { c.TLSEndpoints, c.Connections = first, conns })
 	own.AttachTLS("node", other, fakeCerts{})
 	other.want(t, "a host's own lookup stays", map[uint16]int{1: 1})
-	if _, err := camera.NewPushTransport(camera.PushTransportConfig{Port: newMockPush(), TLSEndpoints: first}); !errors.Is(err, camera.ErrNoTLSHolder) {
+	if _, err := camera.NewPushTransport(camera.PushTransportConfig{Version: versiontest.Profile(), Port: newMockPush(), TLSEndpoints: first}); !errors.Is(err, camera.ErrNoTLSHolder) {
 		t.Errorf("TLSEndpoints without a holder: %v", err)
 	}
 }

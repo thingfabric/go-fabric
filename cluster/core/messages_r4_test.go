@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -80,7 +81,7 @@ func isQueued(m *Messages, id []byte) bool {
 func TestMessagesRepresentWaitsForAVisibleCancel(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newR4DisplayPresenter()
-		m, err := NewMessages(MessagesConfig{Presenter: p})
+		m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -127,7 +128,7 @@ func TestMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 
 func testMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 	p := newR4DisplayPresenter()
-	m, err := NewMessages(MessagesConfig{Presenter: p})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,7 +174,7 @@ func testMessagesRemoveFabricTakesItsMessagesDown(t *testing.T) {
 func TestMessagesRemoveFabricHoldsTheIDsUntilTheCancelReturned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		p := newR4DisplayPresenter()
-		m, err := NewMessages(MessagesConfig{Presenter: p})
+		m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -214,7 +215,7 @@ func TestMessagesRemoveFabricDoesNotWaitForThePresenter(t *testing.T) {
 		t.Run(via, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				p := newR4DisplayPresenter()
-				m, err := NewMessages(MessagesConfig{Presenter: p})
+				m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 				if err != nil {
 					t.Fatal(err)
 				}

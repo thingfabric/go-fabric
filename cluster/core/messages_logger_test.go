@@ -14,6 +14,7 @@ import (
 	"testing/synctest"
 
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // cancelRefusingPresenter shows every message and refuses every cancel.
@@ -58,7 +59,7 @@ func TestMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 
 func testMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 	var out lockedBuffer
-	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}, Logger: slog.New(slog.NewTextHandler(&out, nil))})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: cancelRefusingPresenter{}, Logger: slog.New(slog.NewTextHandler(&out, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,14 +82,14 @@ func testMessagesConfigLoggerReceivesTheTakeDownRefusal(t *testing.T) {
 func TestMessagesConfigLoggerNilIsTheDefault(t *testing.T) {
 	t.Parallel()
 	l := slog.New(slog.DiscardHandler)
-	m, err := NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}, Logger: l})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: cancelRefusingPresenter{}, Logger: l})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if m.logger() != l {
 		t.Fatal("logger() is not the configured logger")
 	}
-	m, err = NewMessages(MessagesConfig{Presenter: cancelRefusingPresenter{}})
+	m, err = NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: cancelRefusingPresenter{}})
 	if err != nil {
 		t.Fatal(err)
 	}

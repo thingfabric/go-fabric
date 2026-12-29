@@ -213,6 +213,7 @@ func TestOtaRequestor_EndToEnd_QueryBDXApply(t *testing.T) {
 		applier := &e2eApplier{applied: make(chan []byte, 1)}
 		quick := 10 * time.Millisecond
 		r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+			Version: versiontest.Profile(),
 			NodeInformation: func() core.OTANodeInformation {
 				return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 			},
@@ -328,6 +329,7 @@ func TestOtaRequestor_EndToEnd_TCPBlockSize(t *testing.T) {
 	applier := &e2eApplier{applied: make(chan []byte, 1)}
 	quick := 10 * time.Millisecond
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+		Version: versiontest.Profile(),
 		NodeInformation: func() core.OTANodeInformation {
 			return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001, SoftwareVersion: 1, HardwareVersion: 1, Location: "XX"}
 		},

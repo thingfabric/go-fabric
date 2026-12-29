@@ -31,7 +31,7 @@ var typeModeSelect = Type{
 		{
 			ID: 0x0050, Name: "ModeSelect", Conformance: "M",
 			Mandatory:  true,
-			Definition: modeselectdef.Definition,
+			Definition: modeselectdef.Definition(matter16),
 		},
 	},
 }

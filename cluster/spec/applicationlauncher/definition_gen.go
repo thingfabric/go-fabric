@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package applicationlauncher
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x050C
 	Name                         = "ApplicationLauncher"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -92,11 +92,15 @@ func (v ApplicationEPStruct) Clone() ApplicationEPStruct {
 	return c
 }
 
-// ApplicationEPStructDef describes ApplicationEPStruct.
-var ApplicationEPStructDef = &spec.Struct{Name: "ApplicationEPStruct", Fields: []spec.Field{
-	{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: ApplicationStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defApplicationEPStruct = &spec.Struct{Name: "ApplicationEPStruct", Fields: []spec.Field{
+	{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: defApplicationStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ApplicationEPStructDef describes ApplicationEPStruct in the Matter version of p.
+func ApplicationEPStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defApplicationEPStruct)
+}
 
 // ApplicationStruct is the ApplicationStruct struct.
 type ApplicationStruct struct {
@@ -120,11 +124,15 @@ func (v *ApplicationStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ApplicationStructDef describes ApplicationStruct.
-var ApplicationStructDef = &spec.Struct{Name: "ApplicationStruct", Fields: []spec.Field{
+var defApplicationStruct = &spec.Struct{Name: "ApplicationStruct", Fields: []spec.Field{
 	{ID: 0, Name: "CatalogVendorId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "ApplicationId", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ApplicationStructDef describes ApplicationStruct in the Matter version of p.
+func ApplicationStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defApplicationStruct)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -139,8 +147,7 @@ const (
 	StatusInstalling          StatusEnum = 5 // M
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AppNotAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "SystemBusy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -148,6 +155,9 @@ var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 	{Value: 4, Name: "Downloading", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Installing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
 
 // LaunchAppRequest is the LaunchApp command payload.
 type LaunchAppRequest struct {
@@ -347,9 +357,8 @@ func decodeAttrCurrentApp(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ApplicationEPStruct](n)
 }
 
-// Definition is the ApplicationLauncher cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "AP", Title: "ApplicationPlatform", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
@@ -363,7 +372,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCurrentApp, Name: "CurrentApp",
-			Type:        spec.Type{Name: "ApplicationEPStruct", Kind: spec.KindStruct, Struct: ApplicationEPStructDef},
+			Type:        spec.Type{Name: "ApplicationEPStruct", Kind: spec.KindStruct, Struct: defApplicationEPStruct},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -379,7 +388,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: ApplicationStructDef}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: defApplicationStruct}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeLaunchAppRequest,
@@ -390,7 +399,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: ApplicationStructDef}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: defApplicationStruct}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStopAppRequest,
 		},
@@ -400,7 +409,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: ApplicationStructDef}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Application", Type: spec.Type{Name: "ApplicationStruct", Kind: spec.KindStruct, Struct: defApplicationStruct}, Conformance: schema.Conformance{Text: "AP", Op: schema.ConfName, Name: "AP"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeHideAppRequest,
 		},
@@ -409,7 +418,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Data", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeLauncherResponse,
@@ -417,4 +426,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ApplicationLauncher cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package powersource
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x002F
 	Name                         = "PowerSource"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -129,8 +129,7 @@ const (
 	BatApprovedChemistryZincCerium              BatApprovedChemistryEnum = 32 // M
 )
 
-// BatApprovedChemistryEnumDef describes BatApprovedChemistryEnum.
-var BatApprovedChemistryEnumDef = &spec.Enum{Name: "BatApprovedChemistryEnum", Bits: 16, Values: []spec.EnumValue{
+var defBatApprovedChemistryEnum = &spec.Enum{Name: "BatApprovedChemistryEnum", Bits: 16, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Alkaline", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "LithiumCarbonFluoride", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -166,6 +165,11 @@ var BatApprovedChemistryEnumDef = &spec.Enum{Name: "BatApprovedChemistryEnum", B
 	{Value: 32, Name: "ZincCerium", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// BatApprovedChemistryEnumDef describes BatApprovedChemistryEnum in the Matter version of p.
+func BatApprovedChemistryEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatApprovedChemistryEnum)
+}
+
 // BatChargeFaultEnum is the BatChargeFaultEnum enum8.
 type BatChargeFaultEnum uint8
 
@@ -184,8 +188,7 @@ const (
 	BatChargeFaultSafetyTimeout       BatChargeFaultEnum = 10 // M
 )
 
-// BatChargeFaultEnumDef describes BatChargeFaultEnum.
-var BatChargeFaultEnumDef = &spec.Enum{Name: "BatChargeFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defBatChargeFaultEnum = &spec.Enum{Name: "BatChargeFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AmbientTooHot", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "AmbientTooCold", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -199,6 +202,11 @@ var BatChargeFaultEnumDef = &spec.Enum{Name: "BatChargeFaultEnum", Bits: 8, Valu
 	{Value: 10, Name: "SafetyTimeout", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// BatChargeFaultEnumDef describes BatChargeFaultEnum in the Matter version of p.
+func BatChargeFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatChargeFaultEnum)
+}
+
 // BatChargeLevelEnum is the BatChargeLevelEnum enum8.
 type BatChargeLevelEnum uint8
 
@@ -209,12 +217,16 @@ const (
 	BatChargeLevelCritical BatChargeLevelEnum = 2 // M
 )
 
-// BatChargeLevelEnumDef describes BatChargeLevelEnum.
-var BatChargeLevelEnumDef = &spec.Enum{Name: "BatChargeLevelEnum", Bits: 8, Values: []spec.EnumValue{
+var defBatChargeLevelEnum = &spec.Enum{Name: "BatChargeLevelEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ok", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Warning", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BatChargeLevelEnumDef describes BatChargeLevelEnum in the Matter version of p.
+func BatChargeLevelEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatChargeLevelEnum)
+}
 
 // BatChargeStateEnum is the BatChargeStateEnum enum8.
 type BatChargeStateEnum uint8
@@ -227,13 +239,17 @@ const (
 	BatChargeStateIsNotCharging  BatChargeStateEnum = 3 // M
 )
 
-// BatChargeStateEnumDef describes BatChargeStateEnum.
-var BatChargeStateEnumDef = &spec.Enum{Name: "BatChargeStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defBatChargeStateEnum = &spec.Enum{Name: "BatChargeStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "IsCharging", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "IsAtFullCharge", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "IsNotCharging", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BatChargeStateEnumDef describes BatChargeStateEnum in the Matter version of p.
+func BatChargeStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatChargeStateEnum)
+}
 
 // BatCommonDesignationEnum is the BatCommonDesignationEnum enum16.
 type BatCommonDesignationEnum uint16
@@ -323,8 +339,7 @@ const (
 	BatCommonDesignationV32600      BatCommonDesignationEnum = 80 // M
 )
 
-// BatCommonDesignationEnumDef describes BatCommonDesignationEnum.
-var BatCommonDesignationEnumDef = &spec.Enum{Name: "BatCommonDesignationEnum", Bits: 16, Values: []spec.EnumValue{
+var defBatCommonDesignationEnum = &spec.Enum{Name: "BatCommonDesignationEnum", Bits: 16, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Aaa", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Aa", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -408,6 +423,11 @@ var BatCommonDesignationEnumDef = &spec.Enum{Name: "BatCommonDesignationEnum", B
 	{Value: 80, Name: "32600", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// BatCommonDesignationEnumDef describes BatCommonDesignationEnum in the Matter version of p.
+func BatCommonDesignationEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatCommonDesignationEnum)
+}
+
 // BatFaultEnum is the BatFaultEnum enum8.
 type BatFaultEnum uint8
 
@@ -418,12 +438,14 @@ const (
 	BatFaultUnderTemp   BatFaultEnum = 2 // M
 )
 
-// BatFaultEnumDef describes BatFaultEnum.
-var BatFaultEnumDef = &spec.Enum{Name: "BatFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defBatFaultEnum = &spec.Enum{Name: "BatFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "OverTemp", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UnderTemp", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BatFaultEnumDef describes BatFaultEnum in the Matter version of p.
+func BatFaultEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defBatFaultEnum) }
 
 // BatReplaceabilityEnum is the BatReplaceabilityEnum enum8.
 type BatReplaceabilityEnum uint8
@@ -436,13 +458,17 @@ const (
 	BatReplaceabilityFactoryReplaceable BatReplaceabilityEnum = 3 // M
 )
 
-// BatReplaceabilityEnumDef describes BatReplaceabilityEnum.
-var BatReplaceabilityEnumDef = &spec.Enum{Name: "BatReplaceabilityEnum", Bits: 8, Values: []spec.EnumValue{
+var defBatReplaceabilityEnum = &spec.Enum{Name: "BatReplaceabilityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "NotReplaceable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UserReplaceable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "FactoryReplaceable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BatReplaceabilityEnumDef describes BatReplaceabilityEnum in the Matter version of p.
+func BatReplaceabilityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBatReplaceabilityEnum)
+}
 
 // PowerSourceStatusEnum is the PowerSourceStatusEnum enum8.
 type PowerSourceStatusEnum uint8
@@ -455,13 +481,17 @@ const (
 	PowerSourceStatusUnavailable PowerSourceStatusEnum = 3 // M
 )
 
-// PowerSourceStatusEnumDef describes PowerSourceStatusEnum.
-var PowerSourceStatusEnumDef = &spec.Enum{Name: "PowerSourceStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defPowerSourceStatusEnum = &spec.Enum{Name: "PowerSourceStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Active", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Standby", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Unavailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PowerSourceStatusEnumDef describes PowerSourceStatusEnum in the Matter version of p.
+func PowerSourceStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defPowerSourceStatusEnum)
+}
 
 // WiredCurrentTypeEnum is the WiredCurrentTypeEnum enum8.
 type WiredCurrentTypeEnum uint8
@@ -472,11 +502,15 @@ const (
 	WiredCurrentTypeDc WiredCurrentTypeEnum = 1 // M
 )
 
-// WiredCurrentTypeEnumDef describes WiredCurrentTypeEnum.
-var WiredCurrentTypeEnumDef = &spec.Enum{Name: "WiredCurrentTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defWiredCurrentTypeEnum = &spec.Enum{Name: "WiredCurrentTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ac", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Dc", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WiredCurrentTypeEnumDef describes WiredCurrentTypeEnum in the Matter version of p.
+func WiredCurrentTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defWiredCurrentTypeEnum)
+}
 
 // WiredFaultEnum is the WiredFaultEnum enum8.
 type WiredFaultEnum uint8
@@ -488,12 +522,14 @@ const (
 	WiredFaultUnderVoltage WiredFaultEnum = 2 // M
 )
 
-// WiredFaultEnumDef describes WiredFaultEnum.
-var WiredFaultEnumDef = &spec.Enum{Name: "WiredFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defWiredFaultEnum = &spec.Enum{Name: "WiredFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "OverVoltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "UnderVoltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// WiredFaultEnumDef describes WiredFaultEnum in the Matter version of p.
+func WiredFaultEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defWiredFaultEnum) }
 
 // WiredFaultChangeEvent is the WiredFaultChange event payload.
 type WiredFaultChangeEvent struct {
@@ -645,9 +681,8 @@ func decodeBatChargeFaultChangeEvent(n spec.Node) (any, error) {
 	return spec.DecodeStruct[BatChargeFaultChangeEvent](n)
 }
 
-// Definition is the PowerSource cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "WIRED", Title: "Wired", Bit: 0, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "BAT", Title: "Battery", Bit: 1, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -657,7 +692,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrStatus, Name: "Status",
-			Type:        spec.Type{Name: "PowerSourceStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: PowerSourceStatusEnumDef},
+			Type:        spec.Type{Name: "PowerSourceStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPowerSourceStatusEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -693,7 +728,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrWiredCurrentType, Name: "WiredCurrentType",
-			Type:        spec.Type{Name: "WiredCurrentTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiredCurrentTypeEnumDef},
+			Type:        spec.Type{Name: "WiredCurrentTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiredCurrentTypeEnum},
 			Conformance: schema.Conformance{Text: "WIRED", Op: schema.ConfName, Name: "WIRED"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -728,7 +763,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveWiredFaults, Name: "ActiveWiredFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiredFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiredFaultEnum}}},
 			Conformance: schema.Conformance{Text: "[WIRED]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WIRED"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
@@ -759,7 +794,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBatChargeLevel, Name: "BatChargeLevel",
-			Type:        spec.Type{Name: "BatChargeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatChargeLevelEnumDef},
+			Type:        spec.Type{Name: "BatChargeLevelEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatChargeLevelEnum},
 			Conformance: schema.Conformance{Text: "BAT", Op: schema.ConfName, Name: "BAT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -772,7 +807,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBatReplaceability, Name: "BatReplaceability",
-			Type:        spec.Type{Name: "BatReplaceabilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatReplaceabilityEnumDef},
+			Type:        spec.Type{Name: "BatReplaceabilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatReplaceabilityEnum},
 			Conformance: schema.Conformance{Text: "BAT", Op: schema.ConfName, Name: "BAT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -785,7 +820,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveBatFaults, Name: "ActiveBatFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatFaultEnum}}},
 			Conformance: schema.Conformance{Text: "[BAT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "BAT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
@@ -800,7 +835,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBatCommonDesignation, Name: "BatCommonDesignation",
-			Type:        spec.Type{Name: "BatCommonDesignationEnum", Kind: spec.KindEnum, Bits: 16, Enum: BatCommonDesignationEnumDef},
+			Type:        spec.Type{Name: "BatCommonDesignationEnum", Kind: spec.KindEnum, Bits: 16, Enum: defBatCommonDesignationEnum},
 			Conformance: schema.Conformance{Text: "[REPLC]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "REPLC"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -824,7 +859,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBatApprovedChemistry, Name: "BatApprovedChemistry",
-			Type:        spec.Type{Name: "BatApprovedChemistryEnum", Kind: spec.KindEnum, Bits: 16, Enum: BatApprovedChemistryEnumDef},
+			Type:        spec.Type{Name: "BatApprovedChemistryEnum", Kind: spec.KindEnum, Bits: 16, Enum: defBatApprovedChemistryEnum},
 			Conformance: schema.Conformance{Text: "[REPLC]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "REPLC"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -846,7 +881,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBatChargeState, Name: "BatChargeState",
-			Type:        spec.Type{Name: "BatChargeStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatChargeStateEnumDef},
+			Type:        spec.Type{Name: "BatChargeStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatChargeStateEnum},
 			Conformance: schema.Conformance{Text: "RECHG", Op: schema.ConfName, Name: "RECHG"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -874,7 +909,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveBatChargeFaults, Name: "ActiveBatChargeFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatChargeFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatChargeFaultEnum}}},
 			Conformance: schema.Conformance{Text: "[RECHG]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RECHG"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}},
@@ -892,8 +927,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[WIRED]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "WIRED"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiredFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: WiredFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiredFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "WiredFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defWiredFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
 			},
 			Decode: decodeWiredFaultChangeEvent,
 		},
@@ -902,8 +937,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[BAT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "BAT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}, Default: spec.EmptyListDefault{}},
 			},
 			Decode: decodeBatFaultChangeEvent,
 		},
@@ -912,12 +947,25 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "[RECHG]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "RECHG"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatChargeFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Default: spec.EmptyListDefault{}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: BatChargeFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Default: spec.EmptyListDefault{}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatChargeFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Default: spec.EmptyListDefault{}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BatChargeFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBatChargeFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Default: spec.EmptyListDefault{}},
 			},
 			Decode: decodeBatChargeFaultChangeEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the PowerSource cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

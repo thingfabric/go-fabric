@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_BooleanStateConfigurationServers builds every feature
@@ -30,7 +31,7 @@ func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 					optional = append(optional, id)
 				}
 			}
-			srv, err := boolcfg.New(boolcfg.Config{Features: features, Attributes: optional, SupportedSensitivityLevels: 3})
+			srv, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: features, Attributes: optional, SupportedSensitivityLevels: 3})
 			sprsOnly := features&def.FeatureAlarmSuppress != 0 && features&(def.FeatureVisual|def.FeatureAudible) == 0
 			if sprsOnly {
 				if !errors.Is(err, boolcfg.ErrInvalidConfig) {
@@ -41,7 +42,7 @@ func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 			if err != nil {
 				t.Fatalf("0b%05b %v: %v", features, optional, err)
 			}
-			spectest.CheckServer(t, srv, def.Definition, uint32(features))
+			spectest.CheckServer(t, srv, def.Definition(versiontest.Profile()), uint32(features))
 		}
 	}
 }
@@ -54,8 +55,8 @@ func TestParityMatterJS_BooleanStateConfigurationServers(t *testing.T) {
 func TestParityMatterJS_BooleanStateConfigurationSnapshot(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, def.ClusterID)
-	if js.Revision != def.Revision {
-		t.Errorf("revision %d, generated %d", js.Revision, def.Revision)
+	if js.Revision != def.Definition(versiontest.Profile()).Revision {
+		t.Errorf("revision %d, generated %d", js.Revision, def.Definition(versiontest.Profile()).Revision)
 	}
 	if a := js.Attribute(t, "CurrentSensitivityLevel"); a.Conformance != "SENSLVL" || a.Constraint != "max supportedSensitivityLevels - 1" {
 		t.Errorf("CurrentSensitivityLevel %+v", a)
@@ -69,6 +70,6 @@ func TestParityMatterJS_BooleanStateConfigurationSnapshot(t *testing.T) {
 	if c := js.Command(t, "EnableDisableAlarm"); c.Response != "status" || c.Conformance != "VIS | AUD" {
 		t.Errorf("EnableDisableAlarm %+v", c)
 	}
-	spectest.RoundTripEvent(t, def.Definition, def.EventAlarmsStateChanged, def.AlarmsStateChangedEvent{AlarmsActive: def.AlarmModeVisual, AlarmsSuppressed: spectest.Ptr(def.AlarmModeVisual)})
-	spectest.RoundTripEvent(t, def.Definition, def.EventSensorFault, def.SensorFaultEvent{SensorFault: def.SensorFaultGeneralFault})
+	spectest.RoundTripEvent(t, def.Definition(versiontest.Profile()), def.EventAlarmsStateChanged, def.AlarmsStateChangedEvent{AlarmsActive: def.AlarmModeVisual, AlarmsSuppressed: spectest.Ptr(def.AlarmModeVisual)})
+	spectest.RoundTripEvent(t, def.Definition(versiontest.Profile()), def.EventSensorFault, def.SensorFaultEvent{SensorFault: def.SensorFaultGeneralFault})
 }

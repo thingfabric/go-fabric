@@ -39,6 +39,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 %s)
 
@@ -59,7 +60,7 @@ func TestMatterJSFixtures(t *testing.T) {
 	}
 	checked := 0
 	for _, f := range fixtures {
-		def := spec.Lookup(f.Cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(f.Cluster)
 		if def == nil {
 			t.Errorf("%%s: cluster 0x%%04X has no generated definition", f.Label, f.Cluster)
 			continue

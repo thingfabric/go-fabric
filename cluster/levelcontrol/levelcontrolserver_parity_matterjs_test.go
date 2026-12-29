@@ -37,6 +37,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -93,7 +94,8 @@ func testAnonymousClass(t *testing.T) {
 	site := fabrictest.NewSite(t, fabrictest.Options{})
 	d := newDevice(1, true)
 	srv := struct{ *levelcontrol.Server }{mustServer(levelcontrol.New(levelcontrol.PortConfig{
-		Source: d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
+		Version: versiontest.Profile(),
+		Source:  d, Features: lvldef.FeatureOnOff | lvldef.FeatureLighting, Transitions: &levelcontrol.Transitions{OnOff: d, Clock: site.Clock()},
 	}))}
 	dev := site.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{
 		fabrictest.Endpoint("light:1", datatype.DeviceTypeID(deviceTypeDimmableLight), []contract.ClusterServer{srv}...),

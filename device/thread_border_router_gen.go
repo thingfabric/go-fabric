@@ -33,16 +33,16 @@ var typeThreadBorderRouter = Type{
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
 			Mandatory:  true,
-			Definition: threadnetworkdiagnosticsdef.Definition,
+			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
 			Mandatory:  true,
-			Definition: threadborderroutermanagementdef.Definition,
+			Definition: threadborderroutermanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "O",
-			Definition: threadnetworkdirectorydef.Definition,
+			Definition: threadnetworkdirectorydef.Definition(matter16),
 		},
 	},
 }

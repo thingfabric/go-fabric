@@ -486,7 +486,7 @@ func (s *Service) ReleaseStream(ctx context.Context, node *client.Node, endpoint
 	if kind != StreamVideo && kind != StreamAudio && kind != StreamSnapshot {
 		return invalidArguments(`kind must be "video", "audio", or "snapshot"`)
 	}
-	if err := validateStreamID(kind, id); err != nil {
+	if err := modelAt(node.Version()).ranges.validateStreamID(kind, id); err != nil {
 		return err
 	}
 	return s.m.releaseStream(ctx, t, kind, id)
@@ -764,14 +764,14 @@ func (s *Service) reportCompleted(nodeID datatype.NodeID) {
 // range it is (VideoStreamId, AudioStreamId, SnapshotStreamId), as the
 // module's other field checks name the Matter field, not a wire key of
 // matterjs-server's.
-func validateStreamID(kind StreamKind, id uint16) error {
-	r, name := cameraFieldRanges.videoStreamID, "VideoStreamId"
+func (c *cameraRanges) validateStreamID(kind StreamKind, id uint16) error {
+	r, name := c.videoStreamID, "VideoStreamId"
 	switch kind {
 	case StreamVideo:
 	case StreamAudio:
-		r, name = cameraFieldRanges.audioStreamID, "AudioStreamId"
+		r, name = c.audioStreamID, "AudioStreamId"
 	case StreamSnapshot:
-		r, name = cameraFieldRanges.snapshotStreamID, "SnapshotStreamId"
+		r, name = c.snapshotStreamID, "SnapshotStreamId"
 	}
 	if int64(id) < r.min || int64(id) > r.max {
 		return invalidArguments("%s must be %s", name, rangeText(r))

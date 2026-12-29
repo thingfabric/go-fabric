@@ -9,6 +9,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestUnmarshalAttributeIntoNullable: a nullable attribute decodes into
@@ -22,7 +23,7 @@ func TestUnmarshalAttributeIntoNullable(t *testing.T) {
 		`null`: spec.NullOf[onoffdef.StartUpOnOffEnum](),
 	} {
 		var got spec.Nullable[onoffdef.StartUpOnOffEnum]
-		if err := specjson.UnmarshalAttribute(onoffdef.ClusterID, onoffdef.AttrStartUpOnOff, []byte(data), &got); err != nil {
+		if err := specjson.UnmarshalAttribute(spec.DefinitionsOf(versiontest.Profile()), onoffdef.ClusterID, onoffdef.AttrStartUpOnOff, []byte(data), &got); err != nil {
 			t.Errorf("%s: %v", data, err)
 			continue
 		}

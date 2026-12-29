@@ -178,6 +178,8 @@ type clusterKey struct {
 // ""), which keeps such an element as mandatory at the pin. [Policies.chain] builds it
 // over the candidates, so it judges each cluster's features as a set.
 type levelPolicy struct {
+	// defs are the definitions of the policies' version.
+	defs  *spec.Definitions
 	level schema.Level
 	// unlimited: the level is the version's newest patch; the policy keeps
 	// everything silently.
@@ -194,8 +196,8 @@ func (*levelPolicy) Name() string { return levelPolicyName }
 
 // newLevelPolicy precomputes the level's set decisions over candidates;
 // unlimited says the level is the version's newest patch.
-func newLevelPolicy(level schema.Level, unlimited bool, candidates []Element) *levelPolicy {
-	p := &levelPolicy{level: level, unlimited: unlimited, readd: map[Element]bool{}}
+func newLevelPolicy(defs *spec.Definitions, level schema.Level, unlimited bool, candidates []Element) *levelPolicy {
+	p := &levelPolicy{defs: defs, level: level, unlimited: unlimited, readd: map[Element]bool{}}
 	if p.unlimited {
 		return p
 	}
@@ -232,7 +234,7 @@ func newLevelPolicy(level schema.Level, unlimited bool, candidates []Element) *l
 // first, until the remaining selection passes spec.CheckFeatures (rule
 // 4); when none does, the cluster withholds its endpoint.
 func (p *levelPolicy) checkFeatureSet(k clusterKey, feats []Element, clusters map[clusterKey]Element) {
-	def := spec.Lookup(k.cluster)
+	def := p.defs.Cluster(k.cluster)
 	if def == nil {
 		return
 	}

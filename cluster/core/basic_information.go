@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -44,6 +45,9 @@ import (
 //     changes meaningfully (e.g. firmware update changes endpoint
 //     topology).
 type BasicInformation struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// mu guards the fields that change after construction: nodeLabel,
 	// location, softwareVersion, softwareString, onPersistentWrite, endpoint
 	// and emitter. ReadAttribute reads the fixed fields under it as well.
@@ -151,8 +155,7 @@ type CapabilityMinimaStruct struct {
 // come from it as well; the node's identity and its persistence hooks are
 // this server's.
 const (
-	basicInfoClusterID       = bidef.ClusterID
-	basicInfoClusterRevision = bidef.Revision
+	basicInfoClusterID = bidef.ClusterID
 
 	basicInfoAttrDataModelRevision    = bidef.AttrDataModelRevision
 	basicInfoAttrVendorName           = bidef.AttrVendorName
@@ -238,6 +241,9 @@ type BasicInformationConfig struct {
 // error when the mandatory fields (Version, VendorID, ProductID) are missing
 // or zero-valued; an empty NodeLabel is the ProductName.
 func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) {
+	if err := versiondef.Check(cfg.Version, "core.BasicInformationConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Version == nil {
 		return nil, errors.New("core: BasicInformationConfig.Version is required")
 	}
@@ -325,6 +331,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		swStr = strconv.FormatUint(uint64(swVersion), 10)
 	}
 	bi := &BasicInformation{
+		profile:           cfg.Version,
 		log:               cmp.Or(cfg.Logger, slog.Default()),
 		dataModelRevision: cfg.Version.DataModelRevision(),
 		// The version's; a test stands in for an older release through
@@ -354,7 +361,7 @@ func NewBasicInformation(cfg BasicInformationConfig) (*BasicInformation, error) 
 		maxPathsPerInvoke:    maxPaths,
 	}
 	validateBasicInfoAttributes(cfg, bi.log)
-	bi.def = mustInstance(bidef.Definition, bi.instanceOptions())
+	bi.def = mustInstance(bidef.Definition(cfg.Version), bi.instanceOptions())
 	return bi, nil
 }
 
@@ -401,7 +408,7 @@ func (b *BasicInformation) instanceOptions() specserver.Selection {
 // NewBasicInformation binds it on first use.
 func (b *BasicInformation) inst() *specserver.Elements {
 	if b.def == nil {
-		return mustInstance(bidef.Definition, b.instanceOptions())
+		return mustInstance(bidef.Definition(b.profile), b.instanceOptions())
 	}
 	return b.def
 }
@@ -919,7 +926,7 @@ func (b *BasicInformation) RestoreNodeLabel(s string) error {
 // secret in the model, so the warning shows both values, as matter.js's
 // does for a value outside a secret container.
 func (b *BasicInformation) shortenStored(attrID datatype.AttributeID, s string) string {
-	a := bidef.Definition.Attribute(attrID)
+	a := bidef.Definition(b.profile).Attribute(attrID)
 	if a == nil || !a.Constraint.Max.IsInt() {
 		return s
 	}

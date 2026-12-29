@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -25,6 +26,9 @@ type wildcardInvoker struct {
 	invokeChangeDispatcher
 	targets []datatype.EndpointNumber
 }
+
+// Version implements [im.Dispatcher].
+func (*wildcardInvoker) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *wildcardInvoker) InvokeAuthorized(ctx context.Context, subject contract.Subject, p im.WildcardCommandPath, fields any, authorize im.CommandAuthorizer) []im.InvokeResult {
 	var out []im.InvokeResult

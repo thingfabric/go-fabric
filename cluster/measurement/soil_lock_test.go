@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 )
@@ -34,7 +35,7 @@ func (s *reentrantSoil) MatterFloatValue(_ context.Context) (float64, bool) {
 func TestSoilSourceReadWithoutTheLock(t *testing.T) {
 	t.Parallel()
 	src := &reentrantSoil{soilStub: soilStub{value: 42, observed: true, limits: demoSoilLimits()}}
-	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Source: src}))
+	srv := mustServer(NewSoilMeasurement(SoilMeasurementConfig{Version: versiontest.Profile(), Source: src}))
 	src.srv = srv
 	got := make(chan any, 1)
 	go func() {

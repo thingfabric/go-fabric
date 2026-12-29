@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // OneCommitSetter is a cluster server a host sets attributes of
@@ -144,7 +145,7 @@ func checkReports(tb testing.TB, name string, srv OneCommitSetter, reports []con
 	if len(reports) < 2 {
 		return
 	}
-	def := spec.Lookup(srv.MatterDescribe().ID)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		tb.Errorf("%s: %d reports for one SetAttributes (%v) and no registered definition to tell the quieter attributes: not measurable", name, len(reports), reports)
 		return

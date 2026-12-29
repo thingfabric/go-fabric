@@ -9,6 +9,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/tlv"
@@ -27,6 +29,9 @@ type invokeCountingDispatcher struct {
 	fakeDispatcher
 	invokes int
 }
+
+// Version implements [im.Dispatcher].
+func (*invokeCountingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *invokeCountingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p ConcreteCommandPath, f any) InvokeResult {
 	d.invokes++

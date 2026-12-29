@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -47,6 +48,7 @@ func TestGencomm_FailSafeRolledBackHook(t *testing.T) {
 		t.Helper()
 		r := &rig{clk: clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))}
 		r.gc = newGencomm(t, core.GeneralCommissioningConfig{
+			Version:            versiontest.Profile(),
 			LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 900, Clock: r.clk,
 		})
 		note := func(what string) {

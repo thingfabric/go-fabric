@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package occupancysensing
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0406
 	Name                         = "OccupancySensing"
-	Revision  uint16             = 7
 )
 
 // Attribute ids.
@@ -97,12 +97,16 @@ func (v *HoldTimeLimitsStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// HoldTimeLimitsStructDef describes HoldTimeLimitsStruct.
-var HoldTimeLimitsStructDef = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
+var defHoldTimeLimitsStruct = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields: []spec.Field{
 	{ID: 0, Name: "HoldTimeMin", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "HoldTimeMax", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min maxOf(holdTimeMin, 10)", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundMax, Args: []spec.BoundExpr{{Op: spec.BoundRef, Ref: "holdTimeMin"}, {Op: spec.BoundNumber, Num: 10}}}}}},
 	{ID: 2, Name: "HoldTimeDefault", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "holdTimeMin to holdTimeMax", Min: &spec.Bound{Ref: "holdTimeMin"}, Max: &spec.Bound{Ref: "holdTimeMax"}}},
 }}
+
+// HoldTimeLimitsStructDef describes HoldTimeLimitsStruct in the Matter version of p.
+func HoldTimeLimitsStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defHoldTimeLimitsStruct)
+}
 
 // OccupancyBitmap is the OccupancyBitmap map8.
 type OccupancyBitmap uint8
@@ -112,10 +116,14 @@ const (
 	OccupancyOccupied OccupancyBitmap = 1 << 0 // M
 )
 
-// OccupancyBitmapDef describes OccupancyBitmap.
-var OccupancyBitmapDef = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOccupancyBitmap = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Occupied", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OccupancyBitmapDef describes OccupancyBitmap in the Matter version of p.
+func OccupancyBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOccupancyBitmap)
+}
 
 // OccupancySensorTypeBitmap is the OccupancySensorTypeBitmap map8.
 type OccupancySensorTypeBitmap uint8
@@ -127,12 +135,16 @@ const (
 	OccupancySensorTypeBitmapPhysicalContact OccupancySensorTypeBitmap = 1 << 2 // M
 )
 
-// OccupancySensorTypeBitmapDef describes OccupancySensorTypeBitmap.
-var OccupancySensorTypeBitmapDef = &spec.Bitmap{Name: "OccupancySensorTypeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOccupancySensorTypeBitmap = &spec.Bitmap{Name: "OccupancySensorTypeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Pir", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Ultrasonic", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "PhysicalContact", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OccupancySensorTypeBitmapDef describes OccupancySensorTypeBitmap in the Matter version of p.
+func OccupancySensorTypeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOccupancySensorTypeBitmap)
+}
 
 // OccupancySensorTypeEnum is the OccupancySensorTypeEnum enum8.
 type OccupancySensorTypeEnum uint8
@@ -145,13 +157,17 @@ const (
 	OccupancySensorTypeEnumPhysicalContact  OccupancySensorTypeEnum = 3 // M
 )
 
-// OccupancySensorTypeEnumDef describes OccupancySensorTypeEnum.
-var OccupancySensorTypeEnumDef = &spec.Enum{Name: "OccupancySensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defOccupancySensorTypeEnum = &spec.Enum{Name: "OccupancySensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Pir", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Ultrasonic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "PirAndUltrasonic", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "PhysicalContact", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OccupancySensorTypeEnumDef describes OccupancySensorTypeEnum in the Matter version of p.
+func OccupancySensorTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOccupancySensorTypeEnum)
+}
 
 // OccupancyChangedEvent is the OccupancyChanged event payload.
 type OccupancyChangedEvent struct {
@@ -180,9 +196,8 @@ func decodeAttrHoldTimeLimits(n spec.Node) (any, error) {
 	return spec.DecodeStruct[HoldTimeLimitsStruct](n)
 }
 
-// Definition is the OccupancySensing cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 7,
 	Features: []spec.Feature{
 		{Name: "OTHER", Title: "Other", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "PIR", Title: "PassiveInfrared", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -197,14 +212,14 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrOccupancy, Name: "Occupancy",
-			Type:        spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef},
+			Type:        spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "0 to 1", Min: &spec.Bound{Int: 0}, Max: &spec.Bound{Int: 1}},
 		},
 		{
 			ID: AttrOccupancySensorType, Name: "OccupancySensorType",
-			Type:        spec.Type{Name: "OccupancySensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: OccupancySensorTypeEnumDef},
+			Type:        spec.Type{Name: "OccupancySensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOccupancySensorTypeEnum},
 			Conformance: schema.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -212,7 +227,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOccupancySensorTypeBitmap, Name: "OccupancySensorTypeBitmap",
-			Type:        spec.Type{Name: "OccupancySensorTypeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancySensorTypeBitmapDef},
+			Type:        spec.Type{Name: "OccupancySensorTypeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancySensorTypeBitmap},
 			Conformance: schema.Conformance{Text: "M, D", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfMandatory}, {Op: schema.ConfDeprecated}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -228,7 +243,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrHoldTimeLimits, Name: "HoldTimeLimits",
-			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: HoldTimeLimitsStructDef},
+			Type:        spec.Type{Name: "HoldTimeLimitsStruct", Kind: spec.KindStruct, Struct: defHoldTimeLimitsStruct},
 			Conformance: schema.Conformance{Text: "HoldTime", Op: schema.ConfName, Name: "HoldTime"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -316,11 +331,24 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "OCCEVENT, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "OCCEVENT"}, {Op: schema.ConfOptional}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOccupancyChangedEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OccupancySensing cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

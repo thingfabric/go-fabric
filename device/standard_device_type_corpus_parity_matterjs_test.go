@@ -45,6 +45,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -153,7 +154,7 @@ func devicegenExcluded(t *testing.T) map[string]string {
 // (StandardDeviceTypeCorpusTest.ts:378-384, FeatureSelectionViolations of
 // the behavior's own selection, none).
 func needsFeatureSelection(clusterID datatype.ClusterID) bool {
-	def := spec.Lookup(clusterID)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(clusterID)
 	return def == nil || spec.CheckFeatures(def, 0) != nil
 }
 

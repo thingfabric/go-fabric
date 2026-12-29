@@ -8,9 +8,11 @@ import (
 	"testing"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -34,7 +36,7 @@ func TestCommandFieldsWithATaggedArrayElementAreInvalidCommand(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = commandFieldsReader(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
+		_, err = commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd)}, dec, open)
 		if err == nil {
 			t.Fatalf("command %d: the fields were accepted", cmd)
 		}

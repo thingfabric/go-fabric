@@ -18,7 +18,7 @@ import (
 func TestVersionIsRecordedWithItsRaise(t *testing.T) {
 	t.Parallel()
 	n := &Node{version: versiontest.Preview(), logger: slog.New(slog.DiscardHandler)}
-	topo := &endpoint.Topology{}
+	topo := &endpoint.Topology{Version: versiontest.Profile()}
 	values := map[store.SettingKey]string{}
 	n.announceVersion(t.Context(), topo, "1.6.1", 0, values)
 	if len(values) != 0 || n.versionRaised {

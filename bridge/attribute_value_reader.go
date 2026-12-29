@@ -40,26 +40,28 @@ import (
 // one-element list for the dispatcher to append (endpoint.TopologyDispatcher.Write).
 // A controller writes a list too large for one message as a replace followed by
 // such appends (Matter §10.6.4.3.1).
-func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
-	if v, ok, err := definedValue(path, el, dec); ok {
-		return v, err
-	}
-	if path.ListAppend {
-		v, err := primitiveAttributeValue(el, dec)
-		if err != nil || im.IsUndecodable(v) {
+func attributeValueReader(defs *spec.Definitions) im.AttributeValueReader {
+	return func(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
+		if v, ok, err := definedValue(defs, path, el, dec); ok {
 			return v, err
 		}
-		return im.AttributeValue{Value: []any{v.Value}}, nil
+		if path.ListAppend {
+			v, err := primitiveAttributeValue(el, dec)
+			if err != nil || im.IsUndecodable(v) {
+				return v, err
+			}
+			return im.AttributeValue{Value: []any{v.Value}}, nil
+		}
+		if v, over := overlongBeforeIS1(defs, path, el); over {
+			return v, nil
+		}
+		if wrong := scalarOfAnotherType(defs, path, el); wrong != nil {
+			// A value, not a decode error: the interaction ends where it
+			// would be written (im.UndecodableValue).
+			return im.AttributeValue{Value: im.UndecodableValue{Err: wrong}}, nil //nolint:nilerr // the refusal travels as the value
+		}
+		return primitiveAttributeValue(el, dec)
 	}
-	if v, over := overlongBeforeIS1(path, el); over {
-		return v, nil
-	}
-	if wrong := scalarOfAnotherType(path, el); wrong != nil {
-		// A value, not a decode error: the interaction ends where it
-		// would be written (im.UndecodableValue).
-		return im.AttributeValue{Value: im.UndecodableValue{Err: wrong}}, nil //nolint:nilerr // the refusal travels as the value
-	}
-	return primitiveAttributeValue(el, dec)
 }
 
 // scalarOfAnotherType is the refusal of a scalar written with another TLV
@@ -73,11 +75,11 @@ func attributeValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tl
 // integer relaxation is the client's alone — and throws for another type,
 // which ends the write interaction (TlvNumber.ts:124-131, TlvString.ts:67, TlvBoolean.ts:23 at
 // 2fc8945be).
-func scalarOfAnotherType(path im.ConcreteAttributePath, el tlv.Element) error {
+func scalarOfAnotherType(defs *spec.Definitions, path im.ConcreteAttributePath, el tlv.Element) error {
 	if el.IsContainer {
 		return nil
 	}
-	def := spec.Lookup(path.Cluster)
+	def := defs.Cluster(path.Cluster)
 	if def == nil {
 		return nil
 	}
@@ -148,11 +150,11 @@ func nullToNonNullableScalar(def *spec.Cluster, a *spec.Attribute) error {
 // value is an [undecodedValue], which the server's write check answers
 // CONSTRAINT_ERROR. Attributes of a cluster no registered definition describes,
 // and strings that fit, pass through truncated.
-func overlongBeforeIS1(path im.ConcreteAttributePath, el tlv.Element) (im.AttributeValue, bool) {
+func overlongBeforeIS1(defs *spec.Definitions, path im.ConcreteAttributePath, el tlv.Element) (im.AttributeValue, bool) {
 	if el.RawLength == 0 || el.Type < tlv.TypeUTF8Str1 || el.Type > tlv.TypeUTF8Str8 {
 		return im.AttributeValue{}, false
 	}
-	def := spec.Lookup(path.Cluster)
+	def := defs.Cluster(path.Cluster)
 	if def == nil {
 		return im.AttributeValue{}, false
 	}
@@ -206,8 +208,8 @@ func refusedValue(def *spec.Cluster, err error) any {
 // and pushes it
 // (packages/protocol/src/action/server/AttributeWriteResponse.ts:446-460 at
 // 2fc8945be); the schema's error is no status and is rethrown (:463-471).
-func definedValue(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (v im.AttributeValue, ok bool, err error) {
-	def := spec.Lookup(path.Cluster)
+func definedValue(defs *spec.Definitions, path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (v im.AttributeValue, ok bool, err error) {
+	def := defs.Cluster(path.Cluster)
 	if def == nil || el.IsNull || !el.IsContainer && !path.ListAppend {
 		return v, false, nil
 	}

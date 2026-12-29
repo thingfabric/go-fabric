@@ -72,7 +72,7 @@ func resolveMeasurements(t *Type, s *settings) (measured, error) {
 			return measured{}, fmt.Errorf("%w: %s: Measurement(nil)", ErrConfiguration, t.Name)
 		}
 		class := src.MatterMeasurementClass()
-		servers := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{})
+		servers := measurement.FromMeasurementClass(class, src, contract.MeasurementContext{Version: s.version.Line()})
 		if len(servers) == 0 {
 			return measured{}, fmt.Errorf("%w: %s: the measurement source (class %d) materialises no cluster", ErrConfiguration, t.Name, class)
 		}

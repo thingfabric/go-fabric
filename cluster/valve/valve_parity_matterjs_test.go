@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -25,7 +26,7 @@ import (
 // TestValveLevelServerMatchesTheGeneratedDefinition's.
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckServer(t, mustServer(valve.New(valve.Config{Source: fullyObservedHost()})), valvedef.Definition, 0)
+	spectest.CheckServer(t, mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: fullyObservedHost()})), valvedef.Definition(versiontest.Profile()), 0)
 }
 
 // TestServer_OpenTakesTheGeneratedRequest pins the shape the bridge hands
@@ -50,7 +51,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 	}
 	for _, tc := range cases {
 		host := fullyObservedHost()
-		srv := mustServer(valve.New(valve.Config{Source: host}))
+		srv := mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: host}))
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, tc.fields); err != nil {
 			t.Fatalf("%s: Open: %v", tc.name, err)
 		}
@@ -68,7 +69,7 @@ func TestServer_OpenTakesTheGeneratedRequest(t *testing.T) {
 
 	level := uint8(50)
 	host := fullyObservedHost()
-	srv := mustServer(valve.New(valve.Config{Source: host}))
+	srv := mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: host}))
 	_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), valvedef.CmdOpen, valvedef.OpenRequest{TargetLevel: &level})
 	var sce im.StatusCodeError
 	if !errors.As(err, &sce) || sce.MatterStatusCode() != contract.StatusConstraintError {

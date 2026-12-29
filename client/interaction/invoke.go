@@ -302,7 +302,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			if msg.ProtocolID != im.InteractionModelProtocolID || msg.Opcode != im.OpcodeInvokeResponse {
 				return
 			}
-			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields)
+			resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(PeerVersion(m.x.Session()))))
 			if err != nil {
 				return // the read below reports it
 			}
@@ -389,7 +389,7 @@ func (c *Interaction) exchangeInvoke(ctx context.Context, sp tracing.Span, invok
 			c.logInvokeRefused(ctx, m.x, err)
 			return nil, err
 		}
-		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields)
+		resp, err := im.UnmarshalInvokeResponseTLV(tlv.NewDecoder(msg.Payload), readFields(spec.DefinitionsOf(PeerVersion(m.x.Session()))))
 		if err != nil {
 			return nil, fmt.Errorf("%w: InvokeResponse: %w", ErrUnexpectedMessage, err)
 		}
@@ -436,22 +436,24 @@ func resultOf(e im.InvokeResponseEntry) Result {
 // packages/protocol/src/action/client/ClientInteraction.ts:573-580 at 2fc8945be;
 // its decodeTlv leaves a missing field undefined
 // (packages/types/src/tlv/TlvObject.ts:205-251, decodeTlvInternalValue).
-func readFields(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
-	if !el.IsContainer {
-		return spec.Received(spec.Node{El: el}, spec.InResponse), nil
-	}
-	n, err := spec.InResponse.ReadContainer(dec, el)
-	if err != nil {
-		return nil, err
-	}
-	if el.Tag.Kind == tlv.TagKindAnonymous {
-		if def := spec.Lookup(path.ClusterID()); def != nil {
-			if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
-				return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+func readFields(defs *spec.Definitions) im.CommandFieldsReader {
+	return func(path im.CommandPath, dec *tlv.Decoder, el tlv.Element) (any, error) {
+		if !el.IsContainer {
+			return spec.Received(spec.Node{El: el}, spec.InResponse), nil
+		}
+		n, err := spec.InResponse.ReadContainer(dec, el)
+		if err != nil {
+			return nil, err
+		}
+		if el.Tag.Kind == tlv.TagKindAnonymous {
+			if def := defs.Cluster(path.ClusterID()); def != nil {
+				if cmd := def.Command(path.CommandID(), spec.Response); cmd != nil {
+					return nil, &spec.FieldError{Status: contract.StatusInvalidCommand, Msg: fmt.Sprintf("%s.%s: no CommandFields", def.Name, cmd.Name)}
+				}
 			}
 		}
+		return n, nil
 	}
-	return n, nil
 }
 
 // timed sends a TimedRequest and waits for its Success — matter.js

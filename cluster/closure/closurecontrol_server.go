@@ -45,6 +45,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/moved"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // PositioningVentilationFeatures is the feature set a garage drive with
@@ -111,6 +113,9 @@ var ErrFeatures = errors.New("closure: Features names features this server does 
 // ControlConfig carries the handlers and initial state for a
 // [ControlServer].
 type ControlConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the advertised feature set (the FeatureMap). Zero
 	// selects [PositioningVentilationFeatures]. Any other value must be the
 	// one [DerivedFeatures] derives from it — Positioning plus a choice of
@@ -134,6 +139,9 @@ type ControlConfig struct {
 // the handlers in [ControlConfig]; the mapping between a Matter position and the
 // device's own vocabulary lives in the rich-model projection, not here.
 type ControlServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// AttributeChanges tells the bridge which attributes moved, so a
 	// change the drive reports between commands (an arrival, an error)
 	// reaches subscribers for exactly those attributes.
@@ -217,6 +225,9 @@ func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
 // conformance refuses (Speed with Instantaneous) is refused with the
 // definition's error.
 func NewControl(cfg ControlConfig) (*ControlServer, error) {
+	if err := versiondef.Check(cfg.Version, "closure.ControlConfig"); err != nil {
+		return nil, err
+	}
 	fm := DerivedFeatures(cfg)
 	if cfg.Features != 0 && cfg.Features != fm {
 		var msg strings.Builder
@@ -231,8 +242,9 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 	// Positioning holds "O.a+" and "[PS]"; Speed "[PS & !IS]" is the one
 	// conformance a served selection can break, and specserver.New refuses it.
 	s := &ControlServer{
-		op:    make(chan struct{}, 1),
-		mover: cfg.Mover,
+		profile: cfg.Version,
+		op:      make(chan struct{}, 1),
+		mover:   cfg.Mover,
 		// SetupRequired, not Stopped: the drive has reported nothing yet,
 		// and Stopped is a claim about a device we have not heard from.
 		// Mirrors matter.js closure-control.element.ts:114 at 2fc8945be
@@ -240,7 +252,7 @@ func NewControl(cfg ControlConfig) (*ControlServer, error) {
 		mainState: closuredef.MainStateSetupRequired,
 		errorList: []closuredef.ClosureErrorEnum{},
 	}
-	srv, err := newHeld(closuredef.Definition, specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(closuredef.Definition(cfg.Version), specserver.Selection{Features: uint32(fm)}, specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("closure: %w", err)
 	}
@@ -331,7 +343,7 @@ func (s *ControlServer) MatterWrite(ctx context.Context, attrID datatype.Attribu
 	if err != nil {
 		return nil, err
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(closuredef.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	return nil, nil
@@ -443,7 +455,7 @@ func (s *ControlServer) invokeMoveTo(ctx context.Context, fields any) error {
 	}
 	// chip ClosureControlCluster.cpp:597-602: a Speed outside
 	// ThreeLevelAutoEnum is CONSTRAINT_ERROR.
-	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
+	if speed != nil && !slices.ContainsFunc(closuredef.ThreeLevelAutoEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(*speed) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo speed %d is not a ThreeLevelAutoEnum value", *speed)
 	}
 	// Mirrors connectedhomeip
@@ -651,10 +663,10 @@ func (s *ControlServer) invokeStop(ctx context.Context) error {
 // whose feature is not advertised would move the drive somewhere the
 // controller was never told about.
 func (s *ControlServer) checkPositionSupported(p closuredef.TargetPositionEnum) error {
-	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef.Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
+	if !slices.ContainsFunc(closuredef.TargetPositionEnumDef(s.profile).Values, func(v spec.EnumValue) bool { return v.Value == uint64(p) }) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d is not a TargetPositionEnum value", p)
 	}
-	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef, uint64(p)) {
+	if !s.inst.EnumSupported(closuredef.TargetPositionEnumDef(s.profile), uint64(p)) {
 		return spec.Errorf(contract.StatusConstraintError, "closure: MoveTo position %d needs a feature this server does not advertise", p)
 	}
 	return nil
@@ -880,10 +892,6 @@ func nullablePtr[T any](v *T) *spec.Nullable[T] {
 	return &n
 }
 
-// errorListMax is the bound of CurrentErrorList's constraint ("max 10"),
-// read from the generated definition.
-var errorListMax = int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
-
 // secureLocked derives SecureState (matter.js closure-control.element.ts:136-139
 // at 2fc8945be) by the rules of closure-control.resource.ts:483-501 (Position
 // FullyClosed with Positioning, :488-489; Latch true with MotionLatching,
@@ -986,8 +994,8 @@ func (s *ControlServer) SetErrorList(ctx context.Context, list []closuredef.Clos
 // checkErrorList is the check of a CurrentErrorList the host reports:
 // within "max 10[all]" and accepted by the definition.
 func (s *ControlServer) checkErrorList(list []closuredef.ClosureErrorEnum) error {
-	if len(list) > errorListMax {
-		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), errorListMax)
+	if limit := s.inst.Definition().Attribute(closuredef.AttrCurrentErrorList).Constraint.Max; limit.IsInt() && int64(len(list)) > limit.Int {
+		return fmt.Errorf("%w: closure: CurrentErrorList of %d errors, max %d", specserver.ErrInvalidValue, len(list), limit.Int)
 	}
 	if _, err := s.inst.CheckSet(closuredef.AttrCurrentErrorList, list, nil); err != nil {
 		return fmt.Errorf("closure: CurrentErrorList: %w", err)

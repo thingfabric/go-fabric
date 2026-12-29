@@ -19,6 +19,7 @@ import (
 	tsdef "thingfabric.dev/go-fabric/cluster/spec/timesynchronization"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -30,7 +31,7 @@ import (
 func TestTimeSyncRefusedStoreKeepsTheValue(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
-	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tzAll, Store: &tsSettings{fail: true}})
+	srv, rec, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tzAll, Store: &tsSettings{fail: true}})
 	var changed []datatype.AttributeID
 	srv.OnAttributeChange(func(_ context.Context, c contract.Change) { changed = append(changed, c.Attributes...) })
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetDefaultNtp, tsdef.SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("fd00::1")}); tsStatus(err) != contract.StatusFailure {
@@ -74,7 +75,7 @@ func TestTimeSyncLoadIsHeldToTheRules(t *testing.T) {
 	}}
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
-	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Logger: logger})
+	srv, _, _ := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st, Logger: logger})
 	if tz, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.AttrTimeZone); len(tz.(spec.List[tsdef.TimeZoneStruct])) != 2 {
 		t.Errorf("TimeZone %v, want the first two stored entries", tz)
 	}
@@ -86,7 +87,7 @@ func TestTimeSyncLoadIsHeldToTheRules(t *testing.T) {
 	}
 
 	logs.Reset()
-	tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: &readFailingSettings{}, Logger: logger})
+	tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: &readFailingSettings{}, Logger: logger})
 	if !strings.Contains(logs.String(), "the store cannot read") {
 		t.Errorf("log %q, want the read error", logs.String())
 	}
@@ -99,7 +100,7 @@ func TestTimeSyncRefusedTimeZoneTouchesNothing(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	st := &tsSettings{}
-	srv, _, clk := tsServer(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st})
+	srv, _, clk := tsServer(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st})
 	later := epochUs(tsNow) + uint64(time.Hour/time.Microsecond)
 	if _, err := srv.MatterInvoke(ctx, tsdef.CmdSetTimeZone, tsdef.SetTimeZoneRequest{TimeZone: []tsdef.TimeZoneStruct{{Offset: 3600}, {Offset: 7200, ValidAt: later}}}); err != nil {
 		t.Fatal(err)

@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/schema"
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	identifydef "thingfabric.dev/go-fabric/cluster/spec/identify"
@@ -182,11 +183,11 @@ type Spec struct {
 // Exported for the owner that fills [Spec.FriendlyName]: the suffix
 // convention and the 32-byte cap are Matter's, so a caller composing a
 // label must not re-derive either of them.
-func ComposeNodeLabel(base, suffix string) string {
+func ComposeNodeLabel(p *schema.VersionProfile, base, suffix string) string {
 	if suffix != "" {
 		base = strings.TrimSpace(base + " (" + suffix + ")")
 	}
-	return truncateLabel(base)
+	return truncateLabel(p, base)
 }
 
 // labelMaxBytes is the Matter maximum length of the
@@ -196,15 +197,18 @@ func ComposeNodeLabel(base, suffix string) string {
 // (matter.js packages/model/src/standard/elements/basic-information.element.ts:36,
 // constraint "max 32", which BridgedDeviceBasicInformation's NodeLabel
 // inherits), not a literal of this package.
-var labelMaxBytes = int(bdbidef.Definition.Attribute(bdbidef.AttrNodeLabel).Constraint.Max.Int)
+func labelMaxBytes(p *schema.VersionProfile) int {
+	return int(bdbidef.Definition(p).Attribute(bdbidef.AttrNodeLabel).Constraint.Max.Int)
+}
 
 // truncateLabel caps s at [labelMaxBytes], snapping back to a rune
 // boundary so a multi-byte codepoint is never cut in half.
-func truncateLabel(s string) string {
-	if len(s) <= labelMaxBytes {
+func truncateLabel(p *schema.VersionProfile, s string) string {
+	limit := labelMaxBytes(p)
+	if len(s) <= limit {
 		return s
 	}
-	cut := labelMaxBytes
+	cut := limit
 	for cut > 0 && (s[cut]&0xC0) == 0x80 { //nolint:revive // continuation byte
 		cut--
 	}

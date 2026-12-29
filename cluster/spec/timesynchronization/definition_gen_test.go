@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,47 +26,51 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeatureTimeZone, FeatureNtpClient, FeatureNtpServer, FeatureTimeSyncClient)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeatureTimeZone, FeatureNtpClient, FeatureNtpServer, FeatureTimeSyncClient)
 	for _, f := range []spec.FeatureBit{FeatureTimeZone, FeatureNtpClient, FeatureNtpServer, FeatureTimeSyncClient} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[GranularityEnum](t, GranularityEnumDef, GranularityNoTimeGranularity, GranularityMinutesGranularity, GranularitySecondsGranularity, GranularityMillisecondsGranularity, GranularityMicrosecondsGranularity)
-	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef, StatusCodeTimeNotAccepted)
-	spectest.CheckEnum[TimeSourceEnum](t, TimeSourceEnumDef, TimeSourceNone, TimeSourceUnknown, TimeSourceAdmin, TimeSourceNodeTimeCluster, TimeSourceNonMatterSntp, TimeSourceNonMatterNtp, TimeSourceMatterSntp, TimeSourceMatterNtp, TimeSourceMixedNtp, TimeSourceNonMatterSntpnts, TimeSourceNonMatterNtpnts, TimeSourceMatterSntpnts, TimeSourceMatterNtpnts, TimeSourceMixedNtpnts, TimeSourceCloudSource, TimeSourcePtp, TimeSourceGnss)
-	spectest.CheckEnum[TimeZoneDatabaseEnum](t, TimeZoneDatabaseEnumDef, TimeZoneDatabaseFull, TimeZoneDatabasePartial, TimeZoneDatabaseNone)
+	spectest.CheckEnum[GranularityEnum](t, GranularityEnumDef(p), GranularityNoTimeGranularity, GranularityMinutesGranularity, GranularitySecondsGranularity, GranularityMillisecondsGranularity, GranularityMicrosecondsGranularity)
+	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeTimeNotAccepted)
+	spectest.CheckEnum[TimeSourceEnum](t, TimeSourceEnumDef(p), TimeSourceNone, TimeSourceUnknown, TimeSourceAdmin, TimeSourceNodeTimeCluster, TimeSourceNonMatterSntp, TimeSourceNonMatterNtp, TimeSourceMatterSntp, TimeSourceMatterNtp, TimeSourceMixedNtp, TimeSourceNonMatterSntpnts, TimeSourceNonMatterNtpnts, TimeSourceMatterSntpnts, TimeSourceMatterNtpnts, TimeSourceMixedNtpnts, TimeSourceCloudSource, TimeSourcePtp, TimeSourceGnss)
+	spectest.CheckEnum[TimeZoneDatabaseEnum](t, TimeZoneDatabaseEnumDef(p), TimeZoneDatabaseFull, TimeZoneDatabasePartial, TimeZoneDatabaseNone)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}, spec.DecodeStruct[DSTOffsetStruct])
 	spectest.RoundTrip(t, FabricScopedTrustedTimeSourceStruct{NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}, spec.DecodeStruct[FabricScopedTrustedTimeSourceStruct])
 	spectest.RoundTrip(t, TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}, spec.DecodeStruct[TimeZoneStruct])
 	spectest.RoundTrip(t, TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)}, spec.DecodeStruct[TrustedTimeSourceStruct])
-	spectest.RoundTripCommand(t, Definition, CmdSetUtcTime, spec.Request, SetUtcTimeRequest{UtcTime: uint64(1), Granularity: GranularityEnum(0), TimeSource: spectest.Ptr(TimeSourceEnum(0))})
-	spectest.RoundTripCommand(t, Definition, CmdSetTrustedTimeSource, spec.Request, SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(FabricScopedTrustedTimeSourceStruct{NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})})
-	spectest.RoundTripCommand(t, Definition, CmdSetTimeZone, spec.Request, SetTimeZoneRequest{TimeZone: []TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}})
-	spectest.RoundTripCommand(t, Definition, CmdSetTimeZoneResponse, spec.Response, SetTimeZoneResponse{DstOffsetRequired: true})
-	spectest.RoundTripCommand(t, Definition, CmdSetDstOffset, spec.Request, SetDstOffsetRequest{DstOffset: []DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}})
-	spectest.RoundTripCommand(t, Definition, CmdSetDefaultNtp, spec.Request, SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("x")})
-	spectest.RoundTripEvent(t, Definition, EventDstTableEmpty, DstTableEmptyEvent{})
-	spectest.RoundTripEvent(t, Definition, EventDstStatus, DstStatusEvent{DstOffsetActive: true})
-	spectest.RoundTripEvent(t, Definition, EventTimeZoneStatus, TimeZoneStatusEvent{Offset: int32(1), Name: spectest.Ptr("x")})
-	spectest.RoundTripEvent(t, Definition, EventTimeFailure, TimeFailureEvent{})
-	spectest.RoundTripEvent(t, Definition, EventMissingTrustedTimeSource, MissingTrustedTimeSourceEvent{})
-	spectest.RoundTripAttribute(t, Definition, AttrTrustedTimeSource, TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})
-	spectest.RoundTripAttribute(t, Definition, AttrTimeZone, spec.List[TimeZoneStruct]([]TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition, AttrDstOffset, spec.List[DSTOffsetStruct]([]DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}))
+	spectest.RoundTripCommand(t, Definition(p), CmdSetUtcTime, spec.Request, SetUtcTimeRequest{UtcTime: uint64(1), Granularity: GranularityEnum(0), TimeSource: spectest.Ptr(TimeSourceEnum(0))})
+	spectest.RoundTripCommand(t, Definition(p), CmdSetTrustedTimeSource, spec.Request, SetTrustedTimeSourceRequest{TrustedTimeSource: spec.ValueOf(FabricScopedTrustedTimeSourceStruct{NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})})
+	spectest.RoundTripCommand(t, Definition(p), CmdSetTimeZone, spec.Request, SetTimeZoneRequest{TimeZone: []TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}})
+	spectest.RoundTripCommand(t, Definition(p), CmdSetTimeZoneResponse, spec.Response, SetTimeZoneResponse{DstOffsetRequired: true})
+	spectest.RoundTripCommand(t, Definition(p), CmdSetDstOffset, spec.Request, SetDstOffsetRequest{DstOffset: []DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}})
+	spectest.RoundTripCommand(t, Definition(p), CmdSetDefaultNtp, spec.Request, SetDefaultNtpRequest{DefaultNtp: spec.ValueOf("x")})
+	spectest.RoundTripEvent(t, Definition(p), EventDstTableEmpty, DstTableEmptyEvent{})
+	spectest.RoundTripEvent(t, Definition(p), EventDstStatus, DstStatusEvent{DstOffsetActive: true})
+	spectest.RoundTripEvent(t, Definition(p), EventTimeZoneStatus, TimeZoneStatusEvent{Offset: int32(1), Name: spectest.Ptr("x")})
+	spectest.RoundTripEvent(t, Definition(p), EventTimeFailure, TimeFailureEvent{})
+	spectest.RoundTripEvent(t, Definition(p), EventMissingTrustedTimeSource, MissingTrustedTimeSourceEvent{})
+	spectest.RoundTripAttribute(t, Definition(p), AttrTrustedTimeSource, TrustedTimeSourceStruct{FabricIndex: datatype.FabricIndex(1), NodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrTimeZone, spec.List[TimeZoneStruct]([]TimeZoneStruct{TimeZoneStruct{Offset: int32(1), ValidAt: uint64(1), Name: spectest.Ptr("x")}}))
+	spectest.RoundTripAttribute(t, Definition(p), AttrDstOffset, spec.List[DSTOffsetStruct]([]DSTOffsetStruct{DSTOffsetStruct{Offset: int32(1), ValidStarting: uint64(1), ValidUntil: spec.ValueOf(uint64(1))}}))
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -90,7 +96,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,7 +105,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +172,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

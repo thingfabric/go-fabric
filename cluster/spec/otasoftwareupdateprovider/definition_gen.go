@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package otasoftwareupdateprovider
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0029
 	Name                         = "OtaSoftwareUpdateProvider"
-	Revision  uint16             = 1
 )
 
 // Command ids.
@@ -46,12 +46,16 @@ const (
 	ApplyUpdateActionDiscontinue     ApplyUpdateActionEnum = 2 // M
 )
 
-// ApplyUpdateActionEnumDef describes ApplyUpdateActionEnum.
-var ApplyUpdateActionEnumDef = &spec.Enum{Name: "ApplyUpdateActionEnum", Bits: 8, Values: []spec.EnumValue{
+var defApplyUpdateActionEnum = &spec.Enum{Name: "ApplyUpdateActionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Proceed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AwaitNextAction", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Discontinue", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ApplyUpdateActionEnumDef describes ApplyUpdateActionEnum in the Matter version of p.
+func ApplyUpdateActionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defApplyUpdateActionEnum)
+}
 
 // DownloadProtocolEnum is the DownloadProtocolEnum enum8.
 type DownloadProtocolEnum uint8
@@ -64,13 +68,17 @@ const (
 	DownloadProtocolVendorSpecific  DownloadProtocolEnum = 3 // O
 )
 
-// DownloadProtocolEnumDef describes DownloadProtocolEnum.
-var DownloadProtocolEnumDef = &spec.Enum{Name: "DownloadProtocolEnum", Bits: 8, Values: []spec.EnumValue{
+var defDownloadProtocolEnum = &spec.Enum{Name: "DownloadProtocolEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "BdxSynchronous", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "BdxAsynchronous", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Https", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "VendorSpecific", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// DownloadProtocolEnumDef describes DownloadProtocolEnum in the Matter version of p.
+func DownloadProtocolEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDownloadProtocolEnum)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -83,13 +91,15 @@ const (
 	StatusDownloadProtocolNotSupported StatusEnum = 3 // M
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "UpdateAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Busy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "NotAvailable", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "DownloadProtocolNotSupported", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
 
 // QueryImageRequest is the QueryImage command payload.
 type QueryImageRequest struct {
@@ -436,9 +446,8 @@ func decodeNotifyUpdateAppliedRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[NotifyUpdateAppliedRequest](n)
 }
 
-// Definition is the OtaSoftwareUpdateProvider cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Commands: []spec.Command{
 		{
 			ID: CmdQueryImage, Name: "QueryImage", Direction: spec.Request,
@@ -449,7 +458,7 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "ProductId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "ProtocolsSupported", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DownloadProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: DownloadProtocolEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
+				{ID: 3, Name: "ProtocolsSupported", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DownloadProtocolEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDownloadProtocolEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
 				{ID: 4, Name: "HardwareVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 5, Name: "Location", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "2", Value: &spec.Bound{Int: 2}}},
 				{ID: 6, Name: "RequestorCanConsent", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.BoolDefault(false)},
@@ -462,7 +471,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "DelayedActionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "Status == Busy, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Busy"}}}, {Op: schema.ConfOptional}}}, Default: spec.NumberDefault(0)},
 				{ID: 2, Name: "ImageUri", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "Status == UpdateAvailable", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "UpdateAvailable"}}}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 				{ID: 3, Name: "SoftwareVersion", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "Status == UpdateAvailable", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "UpdateAvailable"}}}},
@@ -489,7 +498,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Action", Type: spec.Type{Name: "ApplyUpdateActionEnum", Kind: spec.KindEnum, Bits: 8, Enum: ApplyUpdateActionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Action", Type: spec.Type{Name: "ApplyUpdateActionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defApplyUpdateActionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "DelayedActionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeApplyUpdateResponse,
@@ -508,4 +517,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the OtaSoftwareUpdateProvider cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

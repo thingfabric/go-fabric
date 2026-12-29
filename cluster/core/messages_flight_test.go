@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	messagesdef "thingfabric.dev/go-fabric/cluster/spec/messages"
@@ -76,7 +77,7 @@ func flightReq(b byte) messagesdef.PresentMessagesRequestRequest {
 func fullQueueWithBlockedRepresent(t *testing.T) (*Messages, *flightPresenter, <-chan error) {
 	t.Helper()
 	p := &flightPresenter{entered: make(chan struct{}), release: make(chan struct{})}
-	m, err := NewMessages(MessagesConfig{Presenter: p})
+	m, err := NewMessages(MessagesConfig{Version: versiontest.Profile(), Presenter: p})
 	if err != nil {
 		t.Fatal(err)
 	}

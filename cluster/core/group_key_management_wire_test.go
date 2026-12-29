@@ -14,6 +14,7 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -38,7 +39,7 @@ func TestGroupKeyManagementAnswersInBytes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st})
+	gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

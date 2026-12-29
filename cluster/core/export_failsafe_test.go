@@ -256,7 +256,7 @@ func (g *GeneralCommissioning) SetIsCommissioningWindowOpenForTest(fn func() boo
 // an operation of the control moves it.
 func FixedFailSafe(fabric datatype.FabricIndex, armed bool) *FailSafeControl {
 	role := NewTestFailSafe()
-	if _, err := NewGeneralCommissioning(GeneralCommissioningConfig{BasicInformation: NewTestBasicInformation(), FailSafeContext: role, Clock: clocktest.New(time.Unix(0, 0))}); err != nil {
+	if _, err := NewGeneralCommissioning(GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: NewTestBasicInformation(), FailSafeContext: role, Clock: clocktest.New(time.Unix(0, 0))}); err != nil {
 		panic(err)
 	}
 	c := role.Control()

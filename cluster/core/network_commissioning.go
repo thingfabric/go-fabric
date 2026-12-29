@@ -18,6 +18,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // NetworkCommissioning implements the Matter NetworkCommissioning
@@ -37,6 +39,10 @@ import (
 //     the node is on its Ethernet network from boot; LastConnectErrorValue
 //     stays null.
 type NetworkCommissioning struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+
 	// mu guards interfaceEnabled.
 	mu sync.RWMutex
 
@@ -67,8 +73,7 @@ const (
 
 // Cluster ID + revision per Matter §11.9.
 const (
-	netcommClusterID       = netcommdef.ClusterID
-	netcommClusterRevision = netcommdef.Revision
+	netcommClusterID = netcommdef.ClusterID
 
 	netcommAttrMaxNetworks           = netcommdef.AttrMaxNetworks
 	netcommAttrNetworks              = netcommdef.AttrNetworks
@@ -85,7 +90,7 @@ const (
 // Ethernet feature: the six mandatory attributes, no command. The lists,
 // the read and write privileges and the statuses of a refused write come
 // from it.
-var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureEthernet})
+var netcommInst = derived(netcommdef.Definition, specserver.Selection{Features: NetworkCommFeatureEthernet})
 
 // Command IDs (Matter §11.9.7), kept inline rather than as constants:
 // [NetworkCommissioning] rejects every one (Ethernet-only). 0x00 ScanNetworks,
@@ -96,6 +101,9 @@ var netcommInst = mustInstance(netcommdef.Definition, specserver.Selection{Featu
 
 // NetworkCommissioningConfig drives [NewNetworkCommissioning].
 type NetworkCommissioningConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// InterfaceID is the byte-encoded identifier of the local
 	// Ethernet interface (typically the literal "eth0" / "en0" /
 	// "enp3s0" string). Defaults to "eth0" when empty.
@@ -104,11 +112,18 @@ type NetworkCommissioningConfig struct {
 
 // NewNetworkCommissioning constructs the cluster.
 func NewNetworkCommissioning(cfg NetworkCommissioningConfig) (*NetworkCommissioning, error) {
+	if err := versiondef.Check(cfg.Version, "core.NetworkCommissioningConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := netcommInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	id := cfg.InterfaceID
 	if len(id) == 0 {
 		id = []byte("eth0")
 	}
-	n := &NetworkCommissioning{interfaceID: bytes.Clone(id), interfaceEnabled: true}
+	n := &NetworkCommissioning{inst: inst, interfaceID: bytes.Clone(id), interfaceEnabled: true}
 	// Seed DataVersion at a non-zero sentinel so DataVersionFilter=0 from
 	// controllers does not falsely suppress the initial cluster report.
 	// A write that changes InterfaceEnabled bumps it again (MatterWrite).
@@ -169,7 +184,7 @@ func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 	case netcommAttrLastConnectErrorValue:
 		return nil, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return netcommInst.ReadGlobal(attrID)
+		return n.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -179,7 +194,7 @@ func (n *NetworkCommissioning) MatterRead(ctx context.Context, attrID datatype.A
 // version.
 func (n *NetworkCommissioning) writeChanged(ctx context.Context, attrID datatype.AttributeID, value any) (bool, error) {
 	if attrID != netcommAttrInterfaceEnabled {
-		_, err := netcommInst.ValidateWrite(attrID, value, nil)
+		_, err := n.inst.ValidateWrite(attrID, value, nil)
 		return false, refusedWrite(fmt.Errorf("core: NetworkCommissioning attribute 0x%04X is read-only", attrID), err)
 	}
 	v, ok := value.(bool)
@@ -223,7 +238,7 @@ func (n *NetworkCommissioning) MatterWrite(ctx context.Context, attrID datatype.
 // value is accepted.
 func (n *NetworkCommissioning) SetAttributes(_ context.Context, patch specserver.Patch) error {
 	values := patch.AttributeValues()
-	enabled, set, err := netcommInterfaceEnabledOf(netcommInst, values)
+	enabled, set, err := netcommInterfaceEnabledOf(n.inst, values)
 	if err != nil || !set {
 		return err
 	}
@@ -263,7 +278,7 @@ func (n *NetworkCommissioning) MatterInvoke(_ context.Context, cmdID datatype.Co
 //
 // The description's Reportable lists the subscribe-able attributes.
 func (n *NetworkCommissioning) MatterDescribe() contract.ClusterDescription {
-	d := netcommInst.MatterDescribe()
+	d := n.inst.MatterDescribe()
 	d.ID = netcommClusterID
 	d.Reportable = []datatype.AttributeID{
 		netcommAttrNetworks,

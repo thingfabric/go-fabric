@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -66,7 +67,7 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 		t.Fatal(err)
 	}
 	st := &hostStatusStore{fakeStore: fs}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestStoreHostStatusOnSecurityPathsIsFailure(t *testing.T) {
 
 	st.fail.Store(false)
 	st.failExt.Store(true)
-	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(ctx, core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

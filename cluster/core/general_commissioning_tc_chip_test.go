@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -112,6 +113,7 @@ const tcFabric datatype.FabricIndex = 1
 func newTermsGencomm(t *testing.T, st store.Settings, deadline *uint32) *core.GeneralCommissioning {
 	t.Helper()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		LocationCapability: gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1, UpdateDeadline: deadline},
 		Settings:           st,
@@ -488,6 +490,7 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 	st := newSettingsFake()
 	st.kv[store.SettingTermsAcceptance.Name()] = "garbage"
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           st,
 	})
@@ -497,6 +500,7 @@ func TestGencommTerms_StoreErrors(t *testing.T) {
 	failing := newSettingsFake()
 	failing.fail = errors.New("disk")
 	gc = newGencomm(t, core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		TermsAndConditions: &core.TermsAndConditionsConfig{RequiredVersion: 1, RequiredAcknowledgements: 1},
 		Settings:           failing,
 	})

@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -85,7 +86,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	// UnitLocalizationServerTest.ts:71-77.
 	t.Run("accepts a controller write of a unit in SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
-		srv := build(t, core.UnitLocalizationConfig{})
+		srv := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile()})
 		if _, err := srv.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); statusOf(err) != contract.StatusSuccess {
 			t.Fatalf("write of Fahrenheit: %v, want SUCCESS", err)
 		}
@@ -98,7 +99,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	// constructor refuses the list as a value outside its constraint.
 	t.Run("refuses a SupportedTemperatureUnits list with a single entry", func(t *testing.T) {
 		t.Parallel()
-		_, err := core.NewUnitLocalization(core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}})
+		_, err := core.NewUnitLocalization(core.UnitLocalizationConfig{Version: versiontest.Profile(), SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}})
 		if !errors.Is(err, specserver.ErrInvalidValue) {
 			t.Fatalf("one unit: %v, want specserver.ErrInvalidValue", err)
 		}
@@ -107,7 +108,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	// UnitLocalizationServerTest.ts:113-125.
 	t.Run("starts with a supported unit when Celsius is not in the configured SupportedTemperatureUnits", func(t *testing.T) {
 		t.Parallel()
-		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin}})
+		srv := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile(), SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitKelvin}})
 		if got := unitOf(t, srv); got != unitdef.TempUnitFahrenheit {
 			t.Errorf("TemperatureUnit %v, want Fahrenheit", got)
 		}
@@ -120,7 +121,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	// UnitLocalizationServerTest.ts:127-134.
 	t.Run("keeps Celsius as the default when it is in the configured SupportedTemperatureUnits but not first", func(t *testing.T) {
 		t.Parallel()
-		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius}})
+		srv := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile(), SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius}})
 		if got := unitOf(t, srv); got != unitdef.TempUnitCelsius {
 			t.Errorf("TemperatureUnit %v, want Celsius", got)
 		}
@@ -130,7 +131,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	t.Run("keeps a written TemperatureUnit across a restart", func(t *testing.T) {
 		t.Parallel()
 		var stored *unitdef.TempUnitEnum
-		first := build(t, core.UnitLocalizationConfig{OnWrite: func(_ context.Context, u unitdef.TempUnitEnum) error {
+		first := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile(), OnWrite: func(_ context.Context, u unitdef.TempUnitEnum) error {
 			stored = &u
 			return nil
 		}})
@@ -140,7 +141,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		if stored == nil {
 			t.Fatal("OnWrite handed the host nothing to persist")
 		}
-		second := build(t, core.UnitLocalizationConfig{TemperatureUnit: stored})
+		second := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile(), TemperatureUnit: stored})
 		if got := unitOf(t, second); got != unitdef.TempUnitFahrenheit {
 			t.Errorf("TemperatureUnit after the restart %v, want Fahrenheit", got)
 		}
@@ -151,7 +152,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 	// at 2fc8945be).
 	t.Run("seeds an empty SupportedTemperatureUnits with Celsius and Fahrenheit", func(t *testing.T) {
 		t.Parallel()
-		srv := build(t, core.UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{}})
+		srv := build(t, core.UnitLocalizationConfig{Version: versiontest.Profile(), SupportedTemperatureUnits: []unitdef.TempUnitEnum{}})
 		if got := unitOf(t, srv); got != unitdef.TempUnitCelsius {
 			t.Errorf("TemperatureUnit %v, want Celsius", got)
 		}
@@ -168,6 +169,7 @@ func TestUnitLocalizationServerParityMatterJS(t *testing.T) {
 		t.Parallel()
 		kelvin := unitdef.TempUnitKelvin
 		_, err := core.NewUnitLocalization(core.UnitLocalizationConfig{
+			Version:                   versiontest.Profile(),
 			TemperatureUnit:           &kelvin,
 			SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius},
 		})

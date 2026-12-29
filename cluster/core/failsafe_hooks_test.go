@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // rollbackInFlight expires gc's fail-safe through a session closer that
@@ -59,7 +60,7 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				gc := newGencomm(t, core.GeneralCommissioningConfig{})
+				gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 				release, done := rollbackInFlight(t, gc, []datatype.SessionID{5})
 				armed := make(chan error, 1)
 				go func() { armed <- c.arm(context.Background(), gc) }()
@@ -94,7 +95,7 @@ func TestArmOnPaseSessionAfterTheRollbacksClose(t *testing.T) {
 // either.
 func TestFailSafeExpiryNamesTheArmingAndTheAddedFabric(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	var got []core.FailSafeExpiry
 	var old []uint8
 	gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })

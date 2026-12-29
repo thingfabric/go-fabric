@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
@@ -108,7 +109,7 @@ func TestGroupsServerSchemaRelaxation(t *testing.T) {
 	// both.
 	t.Run("relaxes AddGroup GroupId/GroupName constraints relative to the base cluster", func(t *testing.T) {
 		t.Parallel()
-		cmd := groupsdef.Definition.Command(groupsdef.CmdAddGroup, spec.Request)
+		cmd := groupsdef.Definition(versiontest.Profile()).Command(groupsdef.CmdAddGroup, spec.Request)
 		for _, f := range cmd.Fields {
 			want := map[string]string{"GroupId": "min 1", "GroupName": "max 16"}[f.Name]
 			if want == "" {

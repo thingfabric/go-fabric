@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // energyEvent is one emitted event.
@@ -103,6 +104,7 @@ func demEpoch(t time.Time) uint32 { return uint32(t.Unix() - 946684800) } //noli
 func newDEM(t *testing.T, features dem.Feature, host *demHost) (*energy.DeviceEnergyManagementServer, *energyEvents) {
 	t.Helper()
 	srv, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: features, EsaType: dem.ESATypeEvse, EsaState: dem.ESAStateOnline,
 		AbsMinPower: 1200000, AbsMaxPower: 7600000, Manager: host,
 	})
@@ -448,11 +450,12 @@ func TestDEMModifyAndConstraints(t *testing.T) {
 
 func TestDEMConfig(t *testing.T) {
 	t.Parallel()
-	if _, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: demPFRSet}); !errors.Is(err, energy.ErrNoDemManager) {
+	if _, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Version: versiontest.Profile(), Features: demPFRSet}); !errors.Is(err, energy.ErrNoDemManager) {
 		t.Errorf("without a manager: %v", err)
 	}
 	// SFR and PFR are exclusive without PA ("[!PA].a").
 	if _, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{
+		Version:  versiontest.Profile(),
 		Features: dem.FeaturePowerForecastReporting | dem.FeatureStateForecastReporting, Manager: energy.NopDemManager{},
 	}); err == nil {
 		t.Error("PFR and SFR without PA was built")

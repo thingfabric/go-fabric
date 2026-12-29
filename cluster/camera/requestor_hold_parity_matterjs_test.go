@@ -36,6 +36,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // holdFixture is the "holdUnknownSignals" fixture
@@ -51,7 +52,7 @@ func newHoldFixture(t *testing.T) holdFixture {
 	t.Helper()
 	clk := clocktest.New(fabrictest.DefaultStart)
 	rec := &recorder{}
-	r, err := camera.NewRequestor(camera.RequestorConfig{Port: rec, Clock: clk})
+	r, err := camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: rec, Clock: clk})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -238,7 +239,7 @@ func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:goc
 			}
 		}}
 		var err error
-		r, err = camera.NewRequestor(camera.RequestorConfig{Port: port, Clock: clk})
+		r, err = camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: port, Clock: clk})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -579,7 +580,7 @@ func TestParityMatterJS_RequestorSignalsAgainstChanges(t *testing.T) { //nolint:
 // behind it would never settle.
 func TestParityMatterJS_RequestorHeldSignalsOverTheWire(t *testing.T) {
 	rec := &recorder{}
-	r, err := camera.NewRequestor(camera.RequestorConfig{Port: rec, Clock: clocktest.New(fabrictest.DefaultStart)})
+	r, err := camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: rec, Clock: clocktest.New(fabrictest.DefaultStart)})
 	if err != nil {
 		t.Fatal(err)
 	}

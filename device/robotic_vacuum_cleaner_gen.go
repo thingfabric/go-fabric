@@ -35,12 +35,12 @@ var typeRoboticVacuumCleaner = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0054, Name: "RvcRunMode", Conformance: "M",
 			Mandatory:  true,
-			Definition: rvcrunmodedef.Definition,
+			Definition: rvcrunmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0061, Name: "RvcOperationalState", Conformance: "M",
@@ -48,15 +48,15 @@ var typeRoboticVacuumCleaner = Type{
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
 			},
-			Definition: rvcoperationalstatedef.Definition,
+			Definition: rvcoperationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0055, Name: "RvcCleanMode", Conformance: "O",
-			Definition: rvccleanmodedef.Definition,
+			Definition: rvccleanmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0150, Name: "ServiceArea", Conformance: "O",
-			Definition: serviceareadef.Definition,
+			Definition: serviceareadef.Definition(matter16),
 		},
 	},
 }

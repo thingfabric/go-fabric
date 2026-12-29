@@ -152,7 +152,7 @@ func (fanReading) FanState(context.Context) fandef.State                { return
 func (fanReading) ApplyFanSettings(context.Context, fandef.Patch) error { return nil }
 
 func fanServer(dt uint16) contract.ClusterServer {
-	srv, err := fan.New(fan.Config{Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: fanReading{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, DeviceType: datatype.DeviceTypeID(dt)})
 	if err != nil {
 		panic(err)
 	}
@@ -169,6 +169,7 @@ func (pumpReading) SetOperationMode(context.Context, pumpdef.OperationModeEnum) 
 // dishwasher host builds for its device type.
 func applianceServer(dt uint16) contract.ClusterServer {
 	srv, err := opstate.NewOperationalState(opstate.Config{
+		Version:    versiontest.Profile(),
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
 		DeviceType: datatype.DeviceTypeID(dt),
 	})
@@ -190,20 +191,21 @@ func (modeChanger) ChangeToMode(context.Context, uint8) (modebase.Status, string
 // RvcCleanMode.
 func rvcServers() []contract.ClusterServer {
 	state, err := opstate.NewRvcOperationalState(opstate.Config{
+		Version:    versiontest.Profile(),
 		States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}, {ID: opstate.StateDocked}},
 		DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 	})
 	if err != nil {
 		panic(err)
 	}
-	run, err := modebase.NewRvcRunMode(modebase.Config{Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
+	run, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
 		{Label: "Idle", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagIdle}}},
 		{Label: "Cleaning", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcRunTagCleaning}}},
 	}})
 	if err != nil {
 		panic(err)
 	}
-	clean, err := modebase.NewRvcCleanMode(modebase.Config{Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
+	clean, err := modebase.NewRvcCleanMode(modebase.Config{Version: versiontest.Profile(), Changer: modeChanger{}, SupportedModes: []modebase.ModeOption{
 		{Label: "Vacuum", Mode: 0, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagVacuum}}},
 		{Label: "Mop", Mode: 1, Tags: []modebase.ModeTag{{Value: modebase.RvcCleanTagMop}}},
 	}})
@@ -214,11 +216,11 @@ func rvcServers() []contract.ClusterServer {
 }
 
 func applicationDeviceCases() []applicationDeviceCase {
-	smoke, err := alarm.New(alarm.Config{Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
+	smoke, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: smokeReading{}, Features: smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm})
 	if err != nil {
 		panic(err)
 	}
-	pumpServer, err := pump.New(pump.Config{Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
+	pumpServer, err := pump.New(pump.Config{Version: versiontest.Profile(), Source: pumpReading{}, Features: pumpdef.FeatureConstantSpeed})
 	if err != nil {
 		panic(err)
 	}

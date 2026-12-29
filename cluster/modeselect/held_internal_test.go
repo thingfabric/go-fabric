@@ -5,11 +5,11 @@ package modeselect
 
 import (
 	"context"
-	"errors"
 	"reflect"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	msdef "thingfabric.dev/go-fabric/cluster/spec/modeselect"
 
@@ -31,7 +31,7 @@ func (heldSource) SupportedModes(context.Context) []msdef.ModeOptionStruct {
 // reads the four served attributes as the server serves them — the
 // peers a request or response check resolves — and nothing else.
 func TestStoreReadsTheServersValues(t *testing.T) {
-	s := mustServer(New(Config{Source: heldSource{mode: 2}}))
+	s := mustServer(New(Config{Version: versiontest.Profile(), Source: heldSource{mode: 2}}))
 	src := modeSource{s}
 	for _, id := range []uint32{uint32(msdef.AttrDescription), uint32(msdef.AttrStandardNamespace), uint32(msdef.AttrSupportedModes), uint32(msdef.AttrCurrentMode)} {
 		want, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), datatype.AttributeID(id))
@@ -43,15 +43,4 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 	if _, ok := src.MatterAttribute(context.Background(), 0xFFF0); ok {
 		t.Error("the store's source answers an attribute the server does not serve")
 	}
-}
-
-// TestMustPanicsOnARefusedSelection: a refused fixed selection is
-// reported where it is made, not left as a nil instance.
-func TestMustPanicsOnARefusedSelection(t *testing.T) {
-	defer func() {
-		if recover() == nil {
-			t.Error("must returned on an error")
-		}
-	}()
-	_ = must(0, errors.New("refused"))
 }

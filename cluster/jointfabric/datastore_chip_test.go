@@ -28,6 +28,7 @@ import (
 	dsdef "thingfabric.dev/go-fabric/cluster/spec/jointfabricdatastore"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // trackingSync is TrackingDelegate (TestJointFabricDatastore.cpp:229-482).
@@ -187,7 +188,7 @@ func (s *trackingSync) FetchACLList(_ context.Context, nodeID datatype.NodeID) (
 
 func newStore(t *testing.T, port dsdef.DatastoreSync) *Datastore {
 	t.Helper()
-	d, err := NewDatastore(t.Context(), DatastoreConfig{Sync: port})
+	d, err := NewDatastore(t.Context(), DatastoreConfig{Version: versiontest.Profile(), Sync: port})
 	if err != nil {
 		t.Fatal(err)
 	}

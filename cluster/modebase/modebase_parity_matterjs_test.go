@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -59,7 +60,7 @@ func derivations(t *testing.T) []struct {
 } {
 	t.Helper()
 	build := func(f func(modebase.Config) (*modebase.Server, error), modes []modebase.ModeOption) *modebase.Server {
-		srv, err := f(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode})
+		srv, err := f(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -177,7 +178,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 					t.Errorf("%s defines DIRECTMODECH; the server refuses it", d.name)
 					continue
 				}
-				if _, err := build(modebase.Config{Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
+				if _, err := build(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: modes, CurrentMode: modes[0].Mode, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 					t.Errorf("%s with DIRECTMODECH: %v", d.name, err)
 				}
 			default:

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -64,7 +65,7 @@ func TestNativeSourceQuiesceDropsTheOwedSwitchOff(t *testing.T) {
 	dev, oo := &lcRamp{}, &lcOnOff{}
 	oo.on.Store(true)
 	src := NewNativeSource(dev, oo, NativeConfig{Clock: fc})
-	srv := mustServer(New(PortConfig{Source: src}))
+	srv := mustServer(New(PortConfig{Version: versiontest.Profile(), Source: src}))
 	ramp := func() {
 		t.Helper()
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), lvldef.CmdMoveToLevelWithOnOff,
@@ -123,7 +124,7 @@ func (l *lcLevel) CurrentLevel(context.Context) (uint8, bool) {
 func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 	src := &lcLevel{entered: make(chan struct{}), release: make(chan struct{})}
 	src.level.Store(10)
-	s := mustServer(newServer(sourceOf(src), lvldef.FeatureOnOff, nil, nil))
+	s := mustServer(newServer(versiontest.Profile(), sourceOf(src), lvldef.FeatureOnOff, nil, nil))
 	var wg sync.WaitGroup
 	wg.Add(2)
 	go func() { defer wg.Done(); s.observeLevel(context.Background(), nil, contract.OriginHostSet) }()
@@ -157,7 +158,7 @@ func TestObserveLevelKeepsTheNewestReading(t *testing.T) {
 func TestSupersededTransitionKeepsTheNewCoupling(t *testing.T) {
 	oo := &lcOnOff{}
 	oo.on.Store(true)
-	s := mustServer(newServer(sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff, nil, nil))
+	s := mustServer(newServer(versiontest.Profile(), sourceOf(&lcLevel{entered: make(chan struct{}), release: make(chan struct{})}), lvldef.FeatureOnOff, nil, nil))
 	s.onOff = oo
 	old := s.nextCoupling()
 	if err := s.couple(context.Background(), old, true, 0, 0); err != nil {
@@ -202,7 +203,7 @@ func (p *lcPort) SetOptions(_ context.Context, o lvldef.OptionsBitmap) error {
 // documentation says.
 func TestSetAttributesAllOrNothingOverAPort(t *testing.T) {
 	port := &lcPort{}
-	s := mustServer(New(PortConfig{Source: port}))
+	s := mustServer(New(PortConfig{Version: versiontest.Profile(), Source: port}))
 	var reports atomic.Int32
 	s.OnAttributeChange(func(context.Context, contract.Change) { reports.Add(1) })
 	err := s.SetAttributes(context.Background(), specbase.Values{lvldef.AttrOptions: OptionExecuteIfOff, lvldef.AttrOnLevel: uint8(5)})
@@ -245,7 +246,7 @@ func TestRawPayloadKeepsTheDecoderStatus(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = lvldef.Definition.Command(id, spec.Request).DecodeRequest(n)
+		_, err = lvldef.Definition(versiontest.Profile()).Command(id, spec.Request).DecodeRequest(n)
 		var st im.StatusCodeError
 		if !errors.As(err, &st) || st.MatterStatusCode() != contract.StatusConstraintError {
 			t.Errorf("%s with field 0 = 1000: %v, want CONSTRAINT_ERROR", name, err)

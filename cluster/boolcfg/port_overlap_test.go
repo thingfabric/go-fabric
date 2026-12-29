@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -48,6 +49,7 @@ func overlapServer(t *testing.T, on string) *boolcfg.Server {
 	t.Helper()
 	d := &clearingDelegate{on: on}
 	srv, err := boolcfg.New(boolcfg.Config{
+		Version:         versiontest.Profile(),
 		Features:        def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress,
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible,
 		AlarmsEnabled:   def.AlarmModeVisual | def.AlarmModeAudible,

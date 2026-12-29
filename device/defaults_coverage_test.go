@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/cover"
 	"thingfabric.dev/go-fabric/cluster/filter"
@@ -89,7 +90,8 @@ func TestColorControlDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: ccdef.Definition, opts: specserver.Selection{Features: uint32(ccdef.FeatureColorTemperature | ccdef.FeatureXy)},
+		version: versiontest.Profile(),
+		def:     ccdef.Definition(versiontest.Profile()), opts: specserver.Selection{Features: uint32(ccdef.FeatureColorTemperature | ccdef.FeatureXy)},
 		sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		ports: ccdef.Declare{ColorTemperatureWriter: portColorTemperature{}, ColorWriter: portColor{}},
 	}
@@ -163,7 +165,8 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: wcdef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     wcdef.Definition(versiontest.Profile()), sibling: noSiblings,
 		opts:  specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 		ports: wcdef.Declare{Mover: portMover{}},
 		initial: map[datatype.AttributeID]any{
@@ -192,7 +195,8 @@ func TestWindowCoveringDefaultTakesTheDeclaration(t *testing.T) {
 	}
 	// Without a mover the declaration's Transitions travel the covering.
 	moving := defaultBuild{
-		def: wcdef.Definition, sibling: noSiblings, transitions: true,
+		version: versiontest.Profile(),
+		def:     wcdef.Definition(versiontest.Profile()), sibling: noSiblings, transitions: true,
 		initial: map[datatype.AttributeID]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
 		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 	}
@@ -217,7 +221,8 @@ func TestThermostatDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: thermostatdef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     thermostatdef.Definition(versiontest.Profile()), sibling: noSiblings,
 		opts: specserver.Selection{Features: uint32(thermostatdef.FeatureHeating | thermostatdef.FeatureCooling | thermostatdef.FeatureOccupancy)},
 		ports: thermostatdef.Declare{
 			Sink: portSink{}, PresetStore: portPresets{},
@@ -253,7 +258,8 @@ func TestDoorLockDefaultTakesTheDeclaration(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: doorlockdef.Definition, sibling: noSiblings, key: "test:lock", initial: map[datatype.AttributeID]any{},
+		version: versiontest.Profile(),
+		def:     doorlockdef.Definition(versiontest.Profile()), sibling: noSiblings, key: "test:lock", initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: 0},
 		ports: doorlockdef.Declare{StateSource: portLockState{}, AuthStore: portAuth{portSettings{}}},
 	}
@@ -298,7 +304,8 @@ func TestTemperatureAlarmWithoutItsThresholds(t *testing.T) {
 	t.Parallel()
 
 	_, err := selfHeldDefaults[tadef.ClusterID](defaultBuild{
-		def: tadef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
+		version: versiontest.Profile(),
+		def:     tadef.Definition(versiontest.Profile()), sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: uint32(tadef.FeatureOverTemperature)},
 		ports: tadef.Declare{Delegate: portTempDelegate{}},
 	})
@@ -313,7 +320,8 @@ func TestBooleanStateConfigurationDefault(t *testing.T) {
 	t.Parallel()
 
 	b := defaultBuild{
-		def: bscdef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
+		version: versiontest.Profile(),
+		def:     bscdef.Definition(versiontest.Profile()), sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts:  specserver.Selection{Features: uint32(bscdef.FeatureVisual)},
 		ports: bscdef.Declare{Delegate: portBoolDelegate{}},
 	}
@@ -354,7 +362,8 @@ func TestFilterDefaultResetsAndReplacementProducts(t *testing.T) {
 
 	products := []hepadef.ReplacementProductStruct{{ProductIdentifierType: hepadef.ProductIdentifierTypeUpc, ProductIdentifierValue: "12345"}}
 	b := defaultBuild{
-		def: hepadef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     hepadef.Definition(versiontest.Profile()), sibling: noSiblings,
 		opts: specserver.Selection{
 			Features:   uint32(hepadef.FeatureCondition | hepadef.FeatureReplacementProductList),
 			Commands:   []datatype.CommandID{hepadef.CmdResetCondition},
@@ -384,7 +393,8 @@ func TestLaundryWasherControlsWithoutItsRinses(t *testing.T) {
 	t.Parallel()
 
 	_, err := selfHeldDefaults[washerdef.ClusterID](defaultBuild{
-		def: washerdef.Definition, sibling: noSiblings, initial: map[datatype.AttributeID]any{},
+		version: versiontest.Profile(),
+		def:     washerdef.Definition(versiontest.Profile()), sibling: noSiblings, initial: map[datatype.AttributeID]any{},
 		opts: specserver.Selection{Features: uint32(washerdef.FeatureRinse)},
 	})
 	if !errors.Is(err, ErrSelectionNotServed) {
@@ -399,7 +409,8 @@ func TestThermostatUIDefaultTakesItsSettingStore(t *testing.T) {
 
 	for _, key := range []string{"test:ui", ""} {
 		if _, err := selfHeldDefaults[tuidef.ClusterID](defaultBuild{
-			def: tuidef.Definition, sibling: noSiblings, key: key, initial: map[datatype.AttributeID]any{},
+			version: versiontest.Profile(),
+			def:     tuidef.Definition(versiontest.Profile()), sibling: noSiblings, key: key, initial: map[datatype.AttributeID]any{},
 			ports: tuidef.Declare{SettingStore: portSettings{}},
 		}); err != nil {
 			t.Errorf("key %q: %v", key, err)
@@ -415,7 +426,8 @@ func TestThermostatUIDefaultTakesItsSettingStore(t *testing.T) {
 func TestWindowCoveringDefaultUnknownPosition(t *testing.T) {
 	t.Parallel()
 	b := defaultBuild{
-		def: wcdef.Definition, sibling: noSiblings,
+		version: versiontest.Profile(),
+		def:     wcdef.Definition(versiontest.Profile()), sibling: noSiblings,
 		opts:    specserver.Selection{Features: uint32(wcdef.FeatureLift | wcdef.FeatureTilt | wcdef.FeaturePositionAwareLift | wcdef.FeaturePositionAwareTilt)},
 		initial: map[datatype.AttributeID]any{wcdef.AttrType: uint8(wcdef.TypeTiltBlindLift), wcdef.AttrEndProductType: uint8(wcdef.EndProductTypeInteriorBlind)},
 	}

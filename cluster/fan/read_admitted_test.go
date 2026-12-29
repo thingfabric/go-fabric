@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
 	fandef "thingfabric.dev/go-fabric/cluster/spec/fancontrol"
@@ -20,7 +21,7 @@ import (
 func TestReadServesOnlyAdmittedFanModeAndAirflow(t *testing.T) {
 	t.Parallel()
 	d := &device{}
-	srv, err := fan.New(fan.Config{Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureAirflowDirection, Sequence: fandef.FanModeSequenceOffLowMedHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

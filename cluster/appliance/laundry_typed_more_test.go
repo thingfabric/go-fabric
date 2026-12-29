@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/appliance"
@@ -24,6 +25,7 @@ import (
 func TestTypedLaundrySetRefusals(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:  versiontest.Profile(),
 		Features: lwc.FeatureSpin, SpinSpeeds: []string{"400", "800"},
 	})
 	if err != nil {
@@ -33,7 +35,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 		t.Errorf("NumberOfRinses without RINSE: %v", err)
 	}
 
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,6 +56,7 @@ func TestTypedLaundrySetRefusals(t *testing.T) {
 func TestTypedWasherConfiguredLists(t *testing.T) {
 	t.Parallel()
 	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:    versiontest.Profile(),
 		Features:   lwc.FeatureSpin | lwc.FeatureRinse,
 		SpinSpeeds: []string{"400", "800"}, SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal},
 		NumberOfRinses: lwc.NumberOfRinsesNormal,

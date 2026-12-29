@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package energyevse
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0099
 	Name                         = "EnergyEvse"
-	Revision  uint16             = 4
 )
 
 // Attribute ids.
@@ -137,11 +137,15 @@ func (v ChargingTargetScheduleStruct) Clone() ChargingTargetScheduleStruct {
 	return c
 }
 
-// ChargingTargetScheduleStructDef describes ChargingTargetScheduleStruct.
-var ChargingTargetScheduleStructDef = &spec.Struct{Name: "ChargingTargetScheduleStruct", Fields: []spec.Field{
-	{ID: 0, Name: "DayOfWeekForSequence", Type: spec.Type{Name: "TargetDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: TargetDayOfWeekBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "ChargingTargets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetStruct", Kind: spec.KindStruct, Struct: ChargingTargetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (BD-chip-EVSE-TargetsServerHeld)"},
+var defChargingTargetScheduleStruct = &spec.Struct{Name: "ChargingTargetScheduleStruct", Fields: []spec.Field{
+	{ID: 0, Name: "DayOfWeekForSequence", Type: spec.Type{Name: "TargetDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defTargetDayOfWeekBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "ChargingTargets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetStruct", Kind: spec.KindStruct, Struct: defChargingTargetStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 10", Max: &spec.Bound{Int: 10}}, Relaxed: "connectedhomeip src/app/clusters/energy-evse-server/EnergyEvseCluster.cpp:633-634 at 043d5633 (BD-chip-EVSE-TargetsServerHeld)"},
 }}
+
+// ChargingTargetScheduleStructDef describes ChargingTargetScheduleStruct in the Matter version of p.
+func ChargingTargetScheduleStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defChargingTargetScheduleStruct)
+}
 
 // TargetDayOfWeekBitmap is the TargetDayOfWeekBitmap map8.
 type TargetDayOfWeekBitmap uint8
@@ -157,8 +161,7 @@ const (
 	TargetDayOfWeekSaturday  TargetDayOfWeekBitmap = 1 << 6 // M
 )
 
-// TargetDayOfWeekBitmapDef describes TargetDayOfWeekBitmap.
-var TargetDayOfWeekBitmapDef = &spec.Bitmap{Name: "TargetDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defTargetDayOfWeekBitmap = &spec.Bitmap{Name: "TargetDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Sunday", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Monday", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -167,6 +170,11 @@ var TargetDayOfWeekBitmapDef = &spec.Bitmap{Name: "TargetDayOfWeekBitmap", Bits:
 	{Name: "Friday", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Saturday", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TargetDayOfWeekBitmapDef describes TargetDayOfWeekBitmap in the Matter version of p.
+func TargetDayOfWeekBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defTargetDayOfWeekBitmap)
+}
 
 // ChargingTargetStruct is the ChargingTargetStruct struct.
 type ChargingTargetStruct struct {
@@ -215,12 +223,16 @@ func (v ChargingTargetStruct) Clone() ChargingTargetStruct {
 	return c
 }
 
-// ChargingTargetStructDef describes ChargingTargetStruct.
-var ChargingTargetStructDef = &spec.Struct{Name: "ChargingTargetStruct", Fields: []spec.Field{
+var defChargingTargetStruct = &spec.Struct{Name: "ChargingTargetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "TargetTimeMinutesPastMidnight", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
 	{ID: 1, Name: "TargetSoC", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "SOC, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}, Default: spec.NumberDefault(0)},
 	{ID: 2, Name: "AddedEnergy", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "[SOC], O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "SOC"}}}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}, Default: spec.NumberDefault(0)},
 }}
+
+// ChargingTargetStructDef describes ChargingTargetStruct in the Matter version of p.
+func ChargingTargetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defChargingTargetStruct)
+}
 
 // EnergyTransferStoppedReasonEnum is the EnergyTransferStoppedReasonEnum enum8.
 type EnergyTransferStoppedReasonEnum uint8
@@ -232,12 +244,16 @@ const (
 	EnergyTransferStoppedReasonOther       EnergyTransferStoppedReasonEnum = 2 // M
 )
 
-// EnergyTransferStoppedReasonEnumDef describes EnergyTransferStoppedReasonEnum.
-var EnergyTransferStoppedReasonEnumDef = &spec.Enum{Name: "EnergyTransferStoppedReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defEnergyTransferStoppedReasonEnum = &spec.Enum{Name: "EnergyTransferStoppedReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "EvStopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "EvseStopped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EnergyTransferStoppedReasonEnumDef describes EnergyTransferStoppedReasonEnum in the Matter version of p.
+func EnergyTransferStoppedReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEnergyTransferStoppedReasonEnum)
+}
 
 // FaultStateEnum is the FaultStateEnum enum8.
 type FaultStateEnum uint8
@@ -263,8 +279,7 @@ const (
 	FaultStateOther             FaultStateEnum = 255 // M
 )
 
-// FaultStateEnumDef describes FaultStateEnum.
-var FaultStateEnumDef = &spec.Enum{Name: "FaultStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defFaultStateEnum = &spec.Enum{Name: "FaultStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NoError", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "MeterFailure", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "OverVoltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -284,6 +299,9 @@ var FaultStateEnumDef = &spec.Enum{Name: "FaultStateEnum", Bits: 8, Values: []sp
 	{Value: 255, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// FaultStateEnumDef describes FaultStateEnum in the Matter version of p.
+func FaultStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defFaultStateEnum) }
+
 // StateEnum is the StateEnum enum8.
 type StateEnum uint8
 
@@ -298,8 +316,7 @@ const (
 	StateFault                StateEnum = 6 // M
 )
 
-// StateEnumDef describes StateEnum.
-var StateEnumDef = &spec.Enum{Name: "StateEnum", Bits: 8, Values: []spec.EnumValue{
+var defStateEnum = &spec.Enum{Name: "StateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NotPluggedIn", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "PluggedInNoDemand", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "PluggedInDemand", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -308,6 +325,9 @@ var StateEnumDef = &spec.Enum{Name: "StateEnum", Bits: 8, Values: []spec.EnumVal
 	{Value: 5, Name: "SessionEnding", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "Fault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StateEnumDef describes StateEnum in the Matter version of p.
+func StateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStateEnum) }
 
 // SupplyStateEnum is the SupplyStateEnum enum8.
 type SupplyStateEnum uint8
@@ -322,8 +342,7 @@ const (
 	SupplyStateEnabled             SupplyStateEnum = 5 // [V2X]
 )
 
-// SupplyStateEnumDef describes SupplyStateEnum.
-var SupplyStateEnumDef = &spec.Enum{Name: "SupplyStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defSupplyStateEnum = &spec.Enum{Name: "SupplyStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Disabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "ChargingEnabled", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "DischargingEnabled", Conformance: schema.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
@@ -331,6 +350,9 @@ var SupplyStateEnumDef = &spec.Enum{Name: "SupplyStateEnum", Bits: 8, Values: []
 	{Value: 4, Name: "DisabledDiagnostics", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Enabled", Conformance: schema.Conformance{Text: "[V2X]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "V2X"}}}},
 }}
+
+// SupplyStateEnumDef describes SupplyStateEnum in the Matter version of p.
+func SupplyStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSupplyStateEnum) }
 
 // GetTargetsResponse is the GetTargetsResponse command payload.
 type GetTargetsResponse struct {
@@ -810,9 +832,8 @@ func decodeFaultEvent(n spec.Node) (any, error) { return spec.DecodeStruct[Fault
 
 func decodeRfidEvent(n spec.Node) (any, error) { return spec.DecodeStruct[RfidEvent](n) }
 
-// Definition is the EnergyEvse cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 4,
 	Features: []spec.Feature{
 		{Name: "PREF", Title: "ChargingPreferences", Bit: 0, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 		{Name: "SOC", Title: "SoCReporting", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -823,20 +844,20 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrState, Name: "State",
-			Type:        spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef},
+			Type:        spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrSupplyState, Name: "SupplyState",
-			Type:        spec.Type{Name: "SupplyStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: SupplyStateEnumDef},
+			Type:        spec.Type{Name: "SupplyStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSupplyStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrFaultState, Name: "FaultState",
-			Type:        spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef},
+			Type:        spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFaultStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -1007,7 +1028,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: defChargingTargetScheduleStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeGetTargetsResponse,
 		},
@@ -1054,7 +1075,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PREF", Op: schema.ConfName, Name: "PREF"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Timed: true},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: ChargingTargetScheduleStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "ChargingTargetSchedules", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ChargingTargetScheduleStruct", Kind: spec.KindStruct, Struct: defChargingTargetScheduleStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeSetTargetsRequest,
 		},
@@ -1089,7 +1110,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SessionDuration", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "SessionEnergyCharged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 				{ID: 4, Name: "SessionEnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
@@ -1102,7 +1123,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "MaximumCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 				{ID: 3, Name: "MaximumDischargeCurrent", Type: spec.Type{Name: "amperage-mA", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
@@ -1114,8 +1135,8 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Reason", Type: spec.Type{Name: "EnergyTransferStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnergyTransferStoppedReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Reason", Type: spec.Type{Name: "EnergyTransferStoppedReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEnergyTransferStoppedReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 4, Name: "EnergyTransferred", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 				{ID: 5, Name: "EnergyDischarged", Type: spec.Type{Name: "energy-mWh", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "V2X", Op: schema.ConfName, Name: "V2X"}, Constraint: spec.Constraint{Text: "min 0", Min: &spec.Bound{Int: 0}}},
 			},
@@ -1127,9 +1148,9 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
 				{ID: 0, Name: "SessionId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: StateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "FaultStatePreviousState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 4, Name: "FaultStateCurrentState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: FaultStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "State", Type: spec.Type{Name: "StateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "FaultStatePreviousState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFaultStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 4, Name: "FaultStateCurrentState", Type: spec.Type{Name: "FaultStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFaultStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeFaultEvent,
 		},
@@ -1145,4 +1166,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the EnergyEvse cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

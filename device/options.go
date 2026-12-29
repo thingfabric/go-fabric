@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	descdef "thingfabric.dev/go-fabric/cluster/spec/descriptor"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -145,6 +146,9 @@ func (deviceOption) ClusterDeclaration() specserver.ClusterDeclaration {
 
 // settings is what the declarations of one New call collected.
 type settings struct {
+	// version is the Matter version the device is built at, that of
+	// [Options].Surface.
+	version *schema.VersionProfile
 	// bridgedInfo is what a bridgeddevicebasicinformationdef Declare
 	// states of the bridged device (declareBridgedBasicInformation).
 	bridgedInfo *bdbidef.Patch
@@ -297,7 +301,7 @@ func (s *settings) declare(d Declaration) error {
 			// are hand-written (ADR 0013, amendment of 2026-10-25) — has
 			// a definition but nothing to declare it through.
 			if _, declarable := hostServers[o.decl.Cluster]; declarable {
-				def := spec.Lookup(o.decl.Cluster)
+				def := spec.DefinitionsOf(s.version).Cluster(o.decl.Cluster)
 				return fmt.Errorf("%w: a mounted server for %s (0x%04X): declare it, %sdef.Declare{HostServer: …} or device.HostServer(srv)",
 					ErrConfiguration, def.Name, o.decl.Cluster, strings.ToLower(def.Name))
 			}

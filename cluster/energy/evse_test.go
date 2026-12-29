@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -51,6 +52,7 @@ func newEvse(t *testing.T, features evse.Feature) (*energy.EvseServer, *energyEv
 	t.Helper()
 	host := &evseHost{}
 	srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+		Version:  versiontest.Profile(),
 		Features: features, UserMaximumChargeCurrent: true, RandomizationDelayWindow: true,
 		ApproximateEvEfficiency: true, StartDiagnostics: true, Host: host,
 	})

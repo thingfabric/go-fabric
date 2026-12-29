@@ -33,12 +33,12 @@ var typeClosurePanel = Type{
 			ID: 0x001D, Name: "Descriptor",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition,
+			Definition: descriptordef.Definition(matter16),
 		},
 		{
 			ID: 0x0105, Name: "ClosureDimension", Conformance: "M",
 			Mandatory:  true,
-			Definition: closuredimensiondef.Definition,
+			Definition: closuredimensiondef.Definition(matter16),
 		},
 	},
 }

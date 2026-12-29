@@ -19,6 +19,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -129,7 +130,7 @@ func TestAFailSafeExpiryLeavesARunningRejoinTheDriver(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newHeldDriver()
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +170,7 @@ func TestACommandCancelsARunningRejoinAndTakesItsTurn(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := newHeldDriver()
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -212,7 +213,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -222,7 +223,7 @@ func TestADisabledInterfaceStopsTheRejoin(t *testing.T) {
 	d.mu.Unlock()
 	d.setReachable("home", false)
 
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: switchingLinkDriver{d}, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: switchingLinkDriver{d}, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +284,7 @@ func TestAScanEndingLeavesARejoinStartedMeanwhileTheDriver(t *testing.T) {
 	clk := clocktest.New(time.Unix(1_700_000_000, 0))
 	var armed atomic.Bool
 	d := &scanHeldDriver{heldDriver: newHeldDriver(), scanStarted: make(chan struct{}, 1), scanRelease: make(chan struct{})}
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

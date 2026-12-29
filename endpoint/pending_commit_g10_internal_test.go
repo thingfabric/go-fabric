@@ -6,6 +6,8 @@ package endpoint
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func g10HasState(a *Assembler, key string) bool {
@@ -49,6 +51,6 @@ func TestPendingCommit(t *testing.T) {
 	if !g10HasState(a, "a") || g10HasState(a, "b") {
 		t.Error("a pending commit ran after the next assembly began")
 	}
-	(&Topology{}).Commit()
+	(&Topology{Version: versiontest.Profile()}).Commit()
 	(*Topology)(nil).Commit()
 }

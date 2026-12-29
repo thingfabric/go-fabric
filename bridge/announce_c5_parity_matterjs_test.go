@@ -34,7 +34,7 @@ import (
 func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +49,7 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 			if withPlug {
 				eps = append(eps, plug)
 			}
-			return &endpoint.Topology{Endpoints: eps}, nil
+			return &endpoint.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath

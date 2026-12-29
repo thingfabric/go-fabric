@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	matterbridge "thingfabric.dev/go-fabric/bridge"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -58,7 +59,7 @@ func invokeMounted(t *testing.T, ep *endpoint.Endpoint, clusterID datatype.Clust
 		if srv == nil || srv.MatterDescribe().ID != clusterID {
 			continue
 		}
-		fields, err := spec.Lookup(clusterID).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
+		fields, err := spec.DefinitionsOf(versiontest.Profile()).Cluster(clusterID).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	kit "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -297,11 +298,11 @@ func TestSceneRecallSwitchesOnAtItsLevel(t *testing.T) {
 		dev := &joinedDimmer{level: 200, echo: true}
 		l := newJoinedLight(t, dev, true)
 		servers := l.Spec().Source.MatterClusterServers()
-		state, err := core.NewScenesState(core.ScenesStateConfig{})
+		state, err := core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
-		scenes, err := core.NewScenesManagement(core.ScenesConfig{State: state, Siblings: func() []contract.ClusterServer { return servers }})
+		scenes, err := core.NewScenesManagement(core.ScenesConfig{Version: versiontest.Profile(), State: state, Siblings: func() []contract.ClusterServer { return servers }})
 		if err != nil {
 			t.Fatal(err)
 		}

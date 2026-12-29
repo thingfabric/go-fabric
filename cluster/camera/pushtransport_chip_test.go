@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -172,6 +173,7 @@ func newPush(t *testing.T, edit ...func(*camera.PushTransportConfig)) (*camera.P
 	t.Helper()
 	m := newMockPush()
 	cfg := camera.PushTransportConfig{
+		Version:  versiontest.Profile(),
 		Features: padef.FeaturePerZoneSensitivity, Port: m, Streams: pushStreams(), Zones: pushZones(),
 		TLSEndpoints: fakeTLS{}, TLSCertificates: fakeCerts{}, TLSHolder: "cam",
 	}

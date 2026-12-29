@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -31,14 +32,16 @@ import (
 func TestAmbientContextConfigRefusals(t *testing.T) {
 	label := "x"
 	for name, cfg := range map[string]sensing.AmbientContextConfig{
-		"no feature":    {Features: def.FeaturePredictedActivity},
-		"limit 11":      {Features: def.FeatureHumanActivity, SimultaneousDetectionLimit: 11},
-		"supported AUD": {Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{audFall}},
+		"no feature":    {Version: versiontest.Profile(), Features: def.FeaturePredictedActivity},
+		"limit 11":      {Version: versiontest.Profile(), Features: def.FeatureHumanActivity, SimultaneousDetectionLimit: 11},
+		"supported AUD": {Version: versiontest.Profile(), Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{audFall}},
 		"config label": {
+			Version:           versiontest.Profile(),
 			Features:          def.FeatureObjectCounting | def.FeatureObjectIdentification,
 			ObjectCountConfig: &def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)},
 		},
 		"config threshold": {
+			Version:           versiontest.Profile(),
 			Features:          def.FeatureObjectCounting | def.FeatureObjectIdentification,
 			ObjectCountConfig: &def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](0)},
 		},
@@ -56,6 +59,7 @@ func TestAmbientContextConfigRefusals(t *testing.T) {
 // limit and supported list are served.
 func TestAmbientContextConfigValues(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(0, 5, 900), HoldTime: ptr[uint16](500),
 		SimultaneousDetectionLimit: 3, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: newFake(),
 	})
@@ -90,6 +94,7 @@ func TestAmbientContextEvents(t *testing.T) {
 	clk := newFake()
 	start := clk.Now()
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: allFeatures, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: supportedArray(), Clock: clk,
 	})
 	em := &events{}
@@ -156,6 +161,7 @@ func TestAmbientContextEvents(t *testing.T) {
 func TestAmbientContextHoldExtension(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 300, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
 	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
@@ -175,6 +181,7 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 	}
 
 	c = newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureHumanActivity, HoldTimeLimits: limits(10, 30, 20), AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk,
 	})
 	if err := c.AddDetection(context.Background(), detect(haFall)); err != nil {
@@ -196,6 +203,7 @@ func TestAmbientContextHoldExtension(t *testing.T) {
 func TestAmbientContextEviction(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: allFeatures, SimultaneousDetectionLimit: 2, AmbientContextTypeSupported: supportedArray(), Clock: clk,
 	})
 	em := &events{}
@@ -233,11 +241,11 @@ func TestAmbientContextEviction(t *testing.T) {
 // TestAmbientContextObjectCountRefusals: SetObjectCount needs OC and OI
 // (AmbientContextSensingCluster.cpp:391) and a count of at least 1 (AmbientContextSensingCluster.cpp:393).
 func TestAmbientContextObjectCountRefusals(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectCounting, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureObjectCounting, Clock: newFake()})
 	if err := c.SetObjectCount(context.Background(), 3); !errors.Is(err, sensing.ErrNotSupported) {
 		t.Errorf("without OI: %v", err)
 	}
-	c = newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectCounting | def.FeatureObjectIdentification, Clock: newFake()})
+	c = newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureObjectCounting | def.FeatureObjectIdentification, Clock: newFake()})
 	if err := c.SetObjectCount(context.Background(), 0); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("count 0: %v", err)
 	}
@@ -246,7 +254,7 @@ func TestAmbientContextObjectCountRefusals(t *testing.T) {
 // TestAmbientContextPredictedActivityRules: CheckPredictedActivity
 // (AmbientContextSensingCluster.cpp:864-912) and the list bound (AmbientContextSensingCluster.cpp:490); PredictedActivity needs PRED.
 func TestAmbientContextPredictedActivityRules(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeaturePredictedActivity, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeaturePredictedActivity, Clock: newFake()})
 	win := func(start, end uint32, tags []def.Semtag, crowd *uint8) def.PredictedActivityStruct {
 		p := def.PredictedActivityStruct{StartTimestamp: &start, EndTimestamp: &end, CrowdCount: crowd, Confidence: ptr[uint8](50)}
 		if tags != nil {
@@ -271,7 +279,7 @@ func TestAmbientContextPredictedActivityRules(t *testing.T) {
 	if err := set(c, def.Patch{PredictedActivity: &ok}); err != nil {
 		t.Fatal(err)
 	}
-	c = newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity, Clock: newFake()})
+	c = newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureHumanActivity, Clock: newFake()})
 	if err := set(c, def.Patch{PredictedActivity: &ok}); !errors.Is(err, specserver.ErrNotServed) {
 		t.Errorf("without PRED: %v", err)
 	}
@@ -291,7 +299,7 @@ func make21() []def.PredictedActivityStruct {
 // when one value of a set is refused; a controller cannot write the fixed
 // or derived attributes; the cluster has no command.
 func TestAmbientContextServerHeld(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, ServeObjectCount: true, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, ServeObjectCount: true, Clock: newFake()})
 	for name, p := range map[string]def.Patch{
 		"HumanActivityDetected": {HumanActivityDetected: ptr(true)},
 		"AmbientContextType":    {AmbientContextType: &[]def.AmbientContextTypeStruct{}},
@@ -326,7 +334,7 @@ func TestAmbientContextServerHeld(t *testing.T) {
 // as Unknown (TagToIndex, AmbientContextSensingCluster.cpp:729-743), so it collides with tag 0; a tag in
 // the table does not; the list holds 1 to 50 tags (AmbientContextSensingCluster.cpp:214).
 func TestAmbientContextSupportedDuplicates(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureObjectIdentification, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureObjectIdentification, Clock: newFake()})
 	dup := []def.Semtag{tag(def.NamespaceIdentifiedObject, 0), tag(def.NamespaceIdentifiedObject, 200)}
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &dup}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("an unknown tag beside Unknown: %v", err)
@@ -347,7 +355,7 @@ func TestAmbientContextSupportedDuplicates(t *testing.T) {
 // attributes and moves the DataVersion; Close stops the timer.
 func TestAmbientContextChangeReports(t *testing.T) {
 	clk := newFake()
-	c := newACS(t, sensing.AmbientContextConfig{Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: def.FeatureHumanActivity, AmbientContextTypeSupported: []def.Semtag{haFall}, Clock: clk})
 	var seen []datatype.AttributeID
 	c.OnAttributeChange(func(_ context.Context, ch contract.Change) { seen = append(seen, ch.Attributes...) })
 	v0 := c.MatterDataVersion()

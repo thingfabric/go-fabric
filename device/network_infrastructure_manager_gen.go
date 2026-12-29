@@ -34,22 +34,22 @@ var typeNetworkInfrastructureManager = Type{
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
 			Mandatory:  true,
-			Definition: threadnetworkdiagnosticsdef.Definition,
+			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0451, Name: "WiFiNetworkManagement", Conformance: "M",
 			Mandatory:  true,
-			Definition: wifinetworkmanagementdef.Definition,
+			Definition: wifinetworkmanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
 			Mandatory:  true,
-			Definition: threadborderroutermanagementdef.Definition,
+			Definition: threadborderroutermanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "M",
 			Mandatory:  true,
-			Definition: threadnetworkdirectorydef.Definition,
+			Definition: threadnetworkdirectorydef.Definition(matter16),
 		},
 	},
 }

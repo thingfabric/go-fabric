@@ -483,7 +483,7 @@ func (s *demoFabricSync) bridge(ctx context.Context, sn *syncedNode, uniqueID st
 	if sn.name == "" {
 		sn.name = info.ProductName
 	}
-	eco, err := node.NewEcosystemInformation(sn)
+	eco, err := node.NewEcosystemInformation(daemonVersion, sn)
 	if err != nil {
 		return err
 	}

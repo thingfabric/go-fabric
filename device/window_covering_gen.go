@@ -33,16 +33,16 @@ var typeWindowCovering = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0102, Name: "WindowCovering", Conformance: "M",
 			Mandatory:  true,
-			Definition: windowcoveringdef.Definition,
+			Definition: windowcoveringdef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "Active, O",
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 	},
 }

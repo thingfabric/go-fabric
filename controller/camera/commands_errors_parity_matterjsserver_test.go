@@ -343,7 +343,7 @@ func cmdErrSnapshotTaken(t *testing.T, req SnapshotRequest) {
 // (CameraCommandsTest.ts:739-872, matterjs-server at 9df552b).
 func TestCommandsErrorsParseSnapshotArgsParityMatterjsServer(t *testing.T) {
 	t.Run("parses an optional max_resolution and codec name", func(t *testing.T) {
-		got, err := checkResolution(cmdErrRes(640, 480), "max_resolution")
+		got, err := testModel.ranges.checkResolution(cmdErrRes(640, 480), "max_resolution")
 		if err != nil || got != (resolution{640, 480}) {
 			t.Fatalf("max_resolution = %+v, %v", got, err)
 		}
@@ -360,7 +360,7 @@ func TestCommandsErrorsParseSnapshotArgsParityMatterjsServer(t *testing.T) {
 		}
 	})
 	t.Run("leaves max_resolution and codec undefined when omitted", func(t *testing.T) {
-		if got, err := checkResolution(nil, "max_resolution"); err != nil || got != (resolution{}) {
+		if got, err := testModel.ranges.checkResolution(nil, "max_resolution"); err != nil || got != (resolution{}) {
 			t.Fatalf("max_resolution = %+v, %v", got, err)
 		}
 		cmdErrSnapshotTaken(t, SnapshotRequest{})
@@ -396,7 +396,7 @@ func TestCommandsErrorsParseReleaseStreamArgsParityMatterjsServer(t *testing.T) 
 	// 65536 is past the uint16 the API takes.
 	t.Run("takes the highest stream_id each kind holds and refuses the one above it", func(t *testing.T) {
 		for _, kind := range []StreamKind{StreamVideo, StreamAudio, StreamSnapshot} {
-			if err := validateStreamID(kind, 65535); err != nil {
+			if err := testModel.ranges.validateStreamID(kind, 65535); err != nil {
 				t.Fatalf("%s 65535: %v", kind, err)
 			}
 		}

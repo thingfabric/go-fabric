@@ -51,6 +51,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 )
 
@@ -270,7 +271,7 @@ func testNodeWith(t *testing.T, f *fleet, path string, edit func(*node.Config)) 
 		vendorID: testVendorID, productID: testProductID,
 		dir: filepath.Join(filepath.Dir(path), "ota"), logger: logger,
 	}
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: f.actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: f.actions})
 	if err != nil {
 		t.Fatalf("NewActions: %v", err)
 	}

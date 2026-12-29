@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,7 +71,7 @@ func TestScalarOfAnotherTypeIsUndecodable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tagged, err := attributeValueReader(attrPath(bindingdef.ClusterID, bindingdef.AttrBinding), open, dec)
+	tagged, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(attrPath(bindingdef.ClusterID, bindingdef.AttrBinding), open, dec)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +132,7 @@ func TestNoWrongTypeFromTheWireReachesACoreServer(t *testing.T) {
 			if av.IsNull {
 				v = nil
 			}
-			err := specserver.CheckWrite(spec.Lookup(a.path.Cluster), 0, a.path.Attribute, v, nil)
+			err := specserver.CheckWrite(spec.DefinitionsOf(versiontest.Profile()).Cluster(a.path.Cluster), 0, a.path.Attribute, v, nil)
 			if a.own != "array" || specserver.StatusOf(err) != contract.StatusConstraintError {
 				t.Errorf("%s written as %s: decoded to %#v, which the definition answers %v", name, kind, av.Value, err)
 			}

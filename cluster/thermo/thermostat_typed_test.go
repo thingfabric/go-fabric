@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -25,7 +26,7 @@ func ptrOf[T any](v T) *T { return &v }
 // server.
 func typedThermostat(t *testing.T) *tdef.Server {
 	t.Helper()
-	srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig())
+	srv, err := thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile()))
 	if err != nil {
 		t.Fatal(err)
 	}

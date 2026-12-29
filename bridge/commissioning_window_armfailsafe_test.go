@@ -24,7 +24,7 @@ import (
 // window's state to GeneralCommissioning.
 func TestWireCommissioned_ArmFailSafeOverCASEWhileWindowOpen(t *testing.T) {
 	t.Parallel()
-	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	gc, _ := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	w := NewDisarmedWindowForTest()
 	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	b.gate.setAttemptWindow(w)

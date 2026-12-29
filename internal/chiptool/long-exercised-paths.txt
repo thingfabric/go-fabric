@@ -158,6 +158,7 @@ internal/bridgeseam/
 internal/caseauth/
 internal/changetx/
 internal/coreseam/
+internal/versiondef/
 internal/versionseam/
 internal/deepcopy/
 internal/deviceseam/

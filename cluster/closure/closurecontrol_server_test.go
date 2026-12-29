@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
@@ -27,7 +28,9 @@ type recordingHandlers struct {
 	stopErr error
 }
 
-func (h *recordingHandlers) config() closure.ControlConfig { return closure.ControlConfig{Mover: h} }
+func (h *recordingHandlers) config() closure.ControlConfig {
+	return closure.ControlConfig{Version: versiontest.Profile(), Mover: h}
+}
 
 // MoveTo implements [closuredef.Mover].
 func (h *recordingHandlers) MoveTo(_ context.Context, target closuredef.TargetPositionEnum) error {
@@ -125,7 +128,7 @@ func readOverallTarget(t *testing.T, s *closure.ControlServer) targetView {
 // a reading, not a placeholder, and the controller cannot tell them apart.
 func TestClosureControlReportsNullPositionBeforeTheDriveHasSpoken(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 
 	if got := readOverallCurrent(t, s); got.Position != nil {
 		t.Errorf("Position = %v before any observation, want null", *got.Position)
@@ -283,7 +286,7 @@ func TestClosureControlStopKeepsTheTarget(t *testing.T) {
 // succeeding silently.
 func TestClosureControlCalibrateIsUnsupported(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 
 	_, err := s.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.CmdCalibrate,
 		nil)
@@ -313,7 +316,7 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			s := mustServer(closure.NewControl(closure.ControlConfig{}))
+			s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 			s.SetCurrentPosition(context.Background(), tc.pos)
 			got := readOverallCurrent(t, s).SecureState
 			switch {
@@ -339,7 +342,7 @@ func TestClosureControlSecureStateTracksFullyClosed(t *testing.T) {
 // or unreferenced door as perpetually in motion.
 func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 
 	s.SetCurrentPosition(context.Background(), new(closuredef.CurrentPositionFullyClosed))
 	s.SetMainState(context.Background(), closuredef.MainStateStopped)
@@ -366,7 +369,7 @@ func TestClosureControlUnknownPositionIsNotMotion(t *testing.T) {
 // reject the whole report.
 func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 
 	long := make([]closuredef.ClosureErrorEnum, 0, 15)
 	for range 15 {
@@ -389,7 +392,7 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 			"encoded as an octet string by the attribute writer", v)
 	}
 	// The bound of the definition's CurrentErrorList constraint.
-	errorListMax := int(closuredef.Definition.Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
+	errorListMax := int(closuredef.Definition(versiontest.Profile()).Attribute(closuredef.AttrCurrentErrorList).Constraint.Max.Int)
 	if len(list) != errorListMax {
 		t.Errorf("len = %d, want %d (matter.js constraint \"max 10[all]\")", len(list), errorListMax)
 	}
@@ -399,7 +402,7 @@ func TestClosureControlErrorListHonoursTheSpecConstraint(t *testing.T) {
 // cluster state through a value it read.
 func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 	s.SetErrorList(context.Background(), []closuredef.ClosureErrorEnum{closuredef.ClosureErrorPhysicallyBlocked})
 
 	v, _ := s.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), closuredef.AttrCurrentErrorList)
@@ -417,7 +420,7 @@ func TestClosureControlErrorListReadIsACopy(t *testing.T) {
 // carries access "R V": state travels through the commands.
 func TestClosureControlNoAttributeIsWritable(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{}))
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile()}))
 	for _, id := range s.MatterDescribe().Attributes {
 		_, err := s.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), id, uint8(0))
 		if err == nil {
@@ -500,7 +503,7 @@ func TestClosureControlMoveToTagMapWithoutAnyFieldIsMalformed(t *testing.T) {
 // nothing.
 func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 	t.Parallel()
-	s := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS})) // Positioning alone: no VT, PD, CL, PT, MO
+	s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS})) // Positioning alone: no VT, PD, CL, PT, MO
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	before, _ := s.MatterRead(ctx, closuredef.AttrOverallCurrentState)
 	mainBefore, _ := s.MatterRead(ctx, closuredef.AttrMainState)
@@ -537,7 +540,7 @@ func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 	}
 	// The same reports are taken where the closure serves their feature,
 	// and closuredef.Wrap's Set refuses what the setter refuses.
-	full := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS | fCL | closuredef.FeaturePedestrian | closuredef.FeatureVentilation | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: &fullMover{}}))
+	full := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS | fCL | closuredef.FeaturePedestrian | closuredef.FeatureVentilation | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: &fullMover{}}))
 	for _, st := range []closuredef.MainStateEnum{closuredef.MainStateCalibrating, closuredef.MainStateProtected, closuredef.MainStateDisengaged} {
 		if err := full.SetMainState(context.Background(), st); err != nil {
 			t.Errorf("SetMainState(%d) with its feature: %v", st, err)
@@ -552,7 +555,7 @@ func TestClosureControlHostSettersReturnTheirRefusal(t *testing.T) {
 	if err := wrapseam.Wrap[closuredef.Server](s).Set(context.Background(), closuredef.Patch{MainState: &calibrating}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("Wrap.Set MainState Calibrating without CL: %v, want ErrInvalidValue", err)
 	}
-	speedy := mustServer(closure.NewControl(closure.ControlConfig{Features: closuredef.FeaturePositioning | closuredef.FeatureSpeed, Mover: &fullMover{}}))
+	speedy := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: closuredef.FeaturePositioning | closuredef.FeatureSpeed, Mover: &fullMover{}}))
 	if err := speedy.SetCurrentSpeed(context.Background(), closuredef.ThreeLevelAutoHigh+1); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("SetCurrentSpeed outside the enum: %v, want ErrInvalidValue", err)
 	}

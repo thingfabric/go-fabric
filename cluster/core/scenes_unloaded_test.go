@@ -14,6 +14,7 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -58,8 +59,9 @@ func (s *sceneStore) table(t *testing.T) []core.SceneEntry {
 
 func persistedScenes(t *testing.T, store *sceneStore, light *sceneOnOff) (*core.ScenesManagement, *core.ScenesState) {
 	t.Helper()
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Load: store.load, Save: store.save}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile(), Load: store.load, Save: store.save}))
 	s, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
 		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },

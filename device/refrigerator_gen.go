@@ -33,19 +33,19 @@ var typeRefrigerator = Type{
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "O",
-			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition,
+			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0057, Name: "RefrigeratorAlarm", Conformance: "O",
-			Definition: refrigeratoralarmdef.Definition,
+			Definition: refrigeratoralarmdef.Definition(matter16),
 		},
 		{
 			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "[Rev >= v3]",
-			Definition: activatedcarbonfiltermonitoringdef.Definition,
+			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
 		},
 	},
 }

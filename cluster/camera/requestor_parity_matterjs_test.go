@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge/bridgetest"
 	"thingfabric.dev/go-fabric/clock"
@@ -123,7 +124,7 @@ func (r *recorder) Refused(_ context.Context, signal wrdef.Signal, id uint16, fa
 
 func newRequestor(t *testing.T, port wrdef.RequestorPort) *camera.Requestor {
 	t.Helper()
-	r, err := camera.NewRequestor(camera.RequestorConfig{Port: port})
+	r, err := camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: port})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -599,7 +600,7 @@ func TestRequestorSignallingOverTheWire(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	v, err := wrdef.Definition.Attribute(wrdef.AttrCurrentSessions).Decode(d.Value)
+	v, err := wrdef.Definition(versiontest.Profile()).Attribute(wrdef.AttrCurrentSessions).Decode(d.Value)
 	if err != nil {
 		t.Fatal(err)
 	}

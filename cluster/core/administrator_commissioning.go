@@ -15,6 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // AdministratorCommissioning implements Matter cluster 0x003C
@@ -80,8 +82,8 @@ const (
 // OpenBasicCommissioningWindow and the BasicWindowOpen status
 // (administrator-commissioning.element.ts:23, :43, :55).
 var (
-	admCommInst      = mustInstance(admdef.Definition, specserver.Selection{})
-	admCommInstBasic = mustInstance(admdef.Definition, specserver.Selection{Features: uint32(admdef.FeatureBasic)})
+	admCommInst      = derived(admdef.Definition, specserver.Selection{})
+	admCommInstBasic = derived(admdef.Definition, specserver.Selection{Features: uint32(admdef.FeatureBasic)})
 )
 
 // WindowController is the bridge-side surface
@@ -200,6 +202,9 @@ type AdministratorCommissioning struct {
 
 	// basic is the Basic feature (BC): set at construction, read-only after.
 	basic bool
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
 }
 
 // AdministratorCommissioningConfig is an AdministratorCommissioning
@@ -208,6 +213,9 @@ type AdministratorCommissioning struct {
 // replaces one — and the window the commands open is attached once
 // ([AdministratorCommissioning.AttachWindowController]).
 type AdministratorCommissioningConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// BasicCommissioning serves the Basic feature (BC, FeatureMap bit 0):
 	// an administrator's OpenBasicCommissioningWindow opens a window
 	// against the node's configured passcode, status BasicWindowOpen.
@@ -277,10 +285,22 @@ func (a *AdministratorCommissioning) MatterDataVersion() datatype.DataVersion {
 // window controller is attached ([AdministratorCommissioning.AttachWindowController])
 // every command answers FAILURE with the cluster status Busy.
 func NewAdministratorCommissioning(cfg AdministratorCommissioningConfig) (*AdministratorCommissioning, error) {
+	if err := versiondef.Check(cfg.Version, "core.AdministratorCommissioningConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.FailSafeArmed == nil {
 		return nil, ErrFailSafeProbeMissing
 	}
+	bound := admCommInst
+	if cfg.BasicCommissioning {
+		bound = admCommInstBasic
+	}
+	inst, err := bound.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	return &AdministratorCommissioning{
+		inst:            inst,
 		basic:           cfg.BasicCommissioning,
 		vendorResolver:  cfg.VendorIDResolver,
 		fabricCounter:   cfg.FabricCounter,
@@ -290,14 +310,6 @@ func NewAdministratorCommissioning(cfg AdministratorCommissioningConfig) (*Admin
 
 // BasicCommissioning reports whether the Basic feature (BC) is served.
 func (a *AdministratorCommissioning) BasicCommissioning() bool { return a.basic }
-
-// instance is the definition instance of the served feature set.
-func (a *AdministratorCommissioning) instance() *specserver.Elements {
-	if a.basic {
-		return admCommInstBasic
-	}
-	return admCommInst
-}
 
 // AttachWindowController attaches the window the commands open, revoke
 // and read: the bridge's commissioning window. It is attached once — the
@@ -353,7 +365,7 @@ func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID data
 	case matterAttrAdmCommFeatureMap, matterAttrAdmCommClusterRevision:
 		// FeatureMap bit 0 (BC) only with [AdministratorCommissioningConfig]
 		// .BasicCommissioning; enhanced commissioning needs no feature bit.
-		return a.instance().ReadGlobal(attrID)
+		return a.inst.ReadGlobal(attrID)
 	default:
 		return nil, false
 	}
@@ -364,7 +376,7 @@ func (a *AdministratorCommissioning) MatterRead(ctx context.Context, attrID data
 // UNSUPPORTED_ATTRIBUTE, as the definition judges them (matter.js
 // AttributeWriteResponse).
 func (a *AdministratorCommissioning) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	_, err := a.instance().ValidateWrite(attrID, value, nil)
+	_, err := a.inst.ValidateWrite(attrID, value, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -595,7 +607,7 @@ const (
 // WindowStatus changes whenever a commissioning window opens / closes;
 // AdminFabricIndex + AdminVendorId track the active commissioner.
 func (a *AdministratorCommissioning) MatterDescribe() contract.ClusterDescription {
-	d := a.instance().MatterDescribe()
+	d := a.inst.MatterDescribe()
 	d.ID = matterClusterAdminCommissioning
 	d.Reportable = []datatype.AttributeID{
 		matterAttrAdmCommWindowStatus,

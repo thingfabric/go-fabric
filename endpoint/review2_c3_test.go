@@ -176,7 +176,7 @@ func (s valueSubject) PartNumbers() []datatype.EndpointNumber { return s.parts }
 // the one judged.
 func TestValidateTakesUncomparableSubjects(t *testing.T) {
 	t.Parallel()
-	tree := DeviceTypeTree{Endpoints: []DeviceTypeSubject{
+	tree := DeviceTypeTree{Version: versiontest.Profile(), Endpoints: []DeviceTypeSubject{
 		valueSubject{n: 0, types: []datatype.DeviceTypeID{0x0016}, parts: []datatype.EndpointNumber{1}},
 		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: []datatype.ClusterID{0x0003, 0x0006, 0x001D}},
 		valueSubject{n: 1, types: []datatype.DeviceTypeID{0x0100}, servers: nil, parts: []datatype.EndpointNumber{0}},
@@ -190,7 +190,7 @@ func TestValidateTakesUncomparableSubjects(t *testing.T) {
 		}()
 		_ = tree.Validate()
 		_ = tree.Check(1)
-		first = DeviceTypeTree{Endpoints: tree.Endpoints[:2]}.Check(1)
+		first = DeviceTypeTree{Version: versiontest.Profile(), Endpoints: tree.Endpoints[:2]}.Check(1)
 		dup = tree.Check(1)
 	}()
 	if len(first) != len(dup) {

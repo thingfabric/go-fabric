@@ -25,6 +25,7 @@ import (
 	woldef "thingfabric.dev/go-fabric/cluster/spec/wakeonlan"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -89,7 +90,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("MediaPlayback", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewPlayback(media.PlaybackConfig{Port: &basicTransport{}})
+			return media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile(), Port: &basicTransport{}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return wrapseam.Wrap[mpdef.Server](srv).Set(context.Background(), mpdef.Patch{CurrentState: &paused})
@@ -102,7 +103,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("ContentLauncher", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewContentLauncher(media.ContentLauncherConfig{Port: &protocols{}, Features: launchdef.FeatureUrlPlayback})
+			return media.NewContentLauncher(media.ContentLauncherConfig{Version: versiontest.Profile(), Port: &protocols{}, Features: launchdef.FeatureUrlPlayback})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return wrapseam.Wrap[launchdef.Server](srv).Set(context.Background(), launchdef.Patch{SupportedStreamingProtocols: &hls})
@@ -117,7 +118,8 @@ func TestChangesOrigin(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewAppLauncher(media.AppLauncherConfig{
-				Port: &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
+				Version: versiontest.Profile(),
+				Port:    &platform{app: newApp(t)}, Features: launcherdef.FeatureApplicationPlatform,
 				Attributes: []datatype.AttributeID{launcherdef.AttrCurrentApp}, Initial: launcherdef.State{CatalogList: []uint16{123}},
 			})
 		}),
@@ -142,7 +144,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("MediaInput", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewInputs(media.InputsConfig{Port: &inputs{}, Initial: inputdef.State{
+			return media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: &inputs{}, Initial: inputdef.State{
 				InputList: []inputdef.InputInfoStruct{{Index: 1, Name: "HDMI"}, {Index: 2, Name: "HDMI"}}, CurrentInput: 1,
 			}})
 		}),
@@ -156,7 +158,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("AudioOutput", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs(), CurrentOutput: 1}})
+			return media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile(), Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs(), CurrentOutput: 1}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return wrapseam.Wrap[outputdef.Server](srv).Set(context.Background(), outputdef.Patch{CurrentOutput: &two})
@@ -170,7 +172,8 @@ func TestChangesOrigin(t *testing.T) {
 		list := channels()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
 			return media.NewChannels(media.ChannelsConfig{
-				Port: &tuner{}, Features: channeldef.FeatureChannelList, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
+				Version: versiontest.Profile(),
+				Port:    &tuner{}, Features: channeldef.FeatureChannelList, Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 				Initial: channeldef.State{ChannelList: list, CurrentChannel: &list[0]},
 			})
 		}),
@@ -195,7 +198,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("WakeOnLan", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewWakeOnLan(media.WakeOnLanConfig{Attributes: []datatype.AttributeID{woldef.AttrMacAddress}})
+			return media.NewWakeOnLan(media.WakeOnLanConfig{Version: versiontest.Profile(), Attributes: []datatype.AttributeID{woldef.AttrMacAddress}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return wrapseam.Wrap[woldef.Server](srv).Set(context.Background(), woldef.Patch{MacAddress: &mac})
@@ -207,7 +210,7 @@ func TestChangesOrigin(t *testing.T) {
 	t.Run("ContentControl", func(t *testing.T) {
 		t.Parallel()
 		spectest.CheckOrigins(t, server(func() (contract.ClusterServer, error) {
-			return media.NewContentControl(media.ContentControlConfig{Port: &onOffParental{}})
+			return media.NewContentControl(media.ContentControlConfig{Version: versiontest.Profile(), Port: &onOffParental{}})
 		}),
 			spectest.OriginCase{Name: "host set", Want: contract.OriginHostSet, Act: act(func(srv contract.ClusterServer) error {
 				return wrapseam.Wrap[ccdef.Server](srv).Set(context.Background(), ccdef.Patch{Enabled: &on})
@@ -224,13 +227,13 @@ func TestChangesOrigin(t *testing.T) {
 		req   any
 	}{
 		"KeypadInput": {server(func() (contract.ClusterServer, error) {
-			return media.NewKeypad(media.KeypadConfig{Port: &keypad{}})
+			return media.NewKeypad(media.KeypadConfig{Version: versiontest.Profile(), Port: &keypad{}})
 		}), keypaddef.CmdSendKey, keypaddef.SendKeyRequest{KeyCode: keypaddef.CecKeyCodeUp}},
 		"LowPower": {server(func() (contract.ClusterServer, error) {
-			return media.NewLowPower(media.LowPowerConfig{Port: &sleeper{}})
+			return media.NewLowPower(media.LowPowerConfig{Version: versiontest.Profile(), Port: &sleeper{}})
 		}), lowpowerdef.CmdSleep, lowpowerdef.SleepRequest{}},
 		"AccountLogin": {server(func() (contract.ClusterServer, error) {
-			return media.NewAccountLogin(media.AccountLoginConfig{Port: &login{}})
+			return media.NewAccountLogin(media.AccountLoginConfig{Version: versiontest.Profile(), Port: &login{}})
 		}), logindef.CmdLogout, logindef.LogoutRequest{}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -248,7 +251,8 @@ func TestChangesOrigin(t *testing.T) {
 func newTargets(tb testing.TB) *media.TargetsServer {
 	tb.Helper()
 	srv, err := media.NewTargets(media.TargetsConfig{
-		Port: targets{}, Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
+		Version: versiontest.Profile(),
+		Port:    targets{}, Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
 		Initial: targetdef.State{
 			TargetList:    []targetdef.TargetInfoStruct{{Identifier: 1, Name: "home"}, {Identifier: 2, Name: "settings"}},
 			CurrentTarget: 0xFF,

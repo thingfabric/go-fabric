@@ -14,6 +14,7 @@ import (
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // gatedSource answers SmokeCOState; when armed, the next caller takes the
@@ -70,7 +71,7 @@ func TestOverlappingRefreshesKeepTheNewestBaseline(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		src := &gatedSource{entered: make(chan struct{}), release: make(chan struct{})}
-		srv, err := alarm.New(alarm.Config{Source: src, Features: smokedef.FeatureSmokeAlarm})
+		srv, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: src, Features: smokedef.FeatureSmokeAlarm})
 		if err != nil {
 			t.Fatal(err)
 		}

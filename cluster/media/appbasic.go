@@ -13,6 +13,8 @@ import (
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // AppBasicState is the ApplicationBasic attribute state
@@ -61,6 +63,9 @@ func (st AppBasicState) clone() AppBasicState {
 // host's, set with SetAttributes (the content app's Status as it starts, hides
 // and stops).
 type AppBasicConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Attributes lists the optional attributes served: AttrVendorName,
 	// AttrVendorId, AttrProductId.
 	Attributes []datatype.AttributeID
@@ -76,7 +81,10 @@ type AppBasicServer struct {
 
 // NewAppBasic builds an ApplicationBasic server.
 func NewAppBasic(cfg AppBasicConfig) (*AppBasicServer, error) {
-	srv, err := specserver.New(basicdef.Definition, specserver.Selection{Attributes: cfg.Attributes},
+	if err := versiondef.Check(cfg.Version, "media.AppBasicConfig"); err != nil {
+		return nil, err
+	}
+	srv, err := specserver.New(basicdef.Definition(cfg.Version), specserver.Selection{Attributes: cfg.Attributes},
 		specserver.Config{})
 	if err != nil {
 		return nil, fmt.Errorf("media: ApplicationBasic: %w", err)

@@ -38,7 +38,8 @@ func serve(t *testing.T, srv contract.ClusterServer) servedEndpoint {
 	ep.PublishClusterServers([]contract.ClusterServer{srv})
 	return servedEndpoint{
 		d: endpoint.NewTopologyDispatcher(&endpoint.Topology{
-			Endpoints: []*endpoint.Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, ep},
+			Version:   versiontest.Profile(),
+			Endpoints: []*endpoint.Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, ep},
 			VendorID:  0xFFF1, ProductID: 0x8000,
 		}),
 		ep: ep,

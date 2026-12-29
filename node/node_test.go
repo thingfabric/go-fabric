@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/sqlitestore"
 	"thingfabric.dev/go-fabric/internal/storeimage"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
@@ -98,7 +99,7 @@ type plug struct {
 
 func newPlug(t *testing.T, key string) *plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -627,6 +628,7 @@ func TestBootReason(t *testing.T) {
 	startUpApplied := func(t *testing.T, n *node.Node) bool {
 		t.Helper()
 		srv, err := onoff.New(onoff.Config{
+			Version:  versiontest.Profile(),
 			Features: onoffdef.FeatureLighting, BootReason: n.BootReason,
 			Initial: onoffdef.Patch{StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffOn))},
 		})

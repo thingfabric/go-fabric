@@ -27,6 +27,7 @@ func TestRootAndAggregatorClustersHaveAVersion(t *testing.T) {
 	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}
 	agg.PublishClusterServers([]contract.ClusterServer{&fakeServerFull{id: 0x0039}})
 	top := &Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*Endpoint{
 			rootEndpointWith(&fakeServerFull{id: 0x0038}, &dvServer{id: 0x0008, ver: 7}),
 			agg,
@@ -61,7 +62,8 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 	plain := &fakeServerFull{id: 0x0006}
 	root := rootEndpointWith(plain)
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{root, {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{root, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	ctx := context.Background()
@@ -80,7 +82,8 @@ func TestRootWriteAdvancesTheEndpointHeldVersion(t *testing.T) {
 func TestRootReadCarriesTheVersion(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(&fakeServerFull{id: 0x0038, readVal: uint64(1), readOK: true}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(&fakeServerFull{id: 0x0038, readVal: uint64(1), readOK: true}), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	ctx := context.Background()

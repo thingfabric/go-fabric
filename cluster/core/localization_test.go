@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
@@ -28,17 +29,18 @@ import (
 func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	def, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{ActiveLocale: "de-DE"})
+	def, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "de-DE"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, def, lcfgdef.Definition, 0)
+	spectest.CheckServer(t, def, lcfgdef.Definition(versiontest.Profile()), 0)
 	if v, _ := def.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), lcfgdef.AttrSupportedLocales); !slices.Equal(v.([]string), []string{"de-DE"}) {
 		t.Errorf("default SupportedLocales %v", v)
 	}
 
 	var written []string
 	srv, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{
+		Version:      versiontest.Profile(),
 		ActiveLocale: "de-DE", SupportedLocales: []string{"de-DE", "en-US"},
 		OnWrite: func(_ context.Context, l string) error { written = append(written, l); return nil },
 	})
@@ -59,17 +61,18 @@ func TestParityMatterJS_LocalizationConfiguration(t *testing.T) {
 	}
 
 	for _, cfg := range []LocalizationConfigurationConfig{
-		{},
-		{ActiveLocale: "fr-FR", SupportedLocales: []string{"de-DE"}},
+		{Version: versiontest.Profile()},
+		{Version: versiontest.Profile(), ActiveLocale: "fr-FR", SupportedLocales: []string{"de-DE"}},
 	} {
 		if _, err := NewLocalizationConfiguration(cfg); !errors.Is(err, ErrLocalizationConfig) {
 			t.Errorf("%+v: %v", cfg, err)
 		}
 	}
-	if _, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{ActiveLocale: "a", SupportedLocales: slices.Repeat([]string{"a"}, 33)}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if _, err := NewLocalizationConfiguration(LocalizationConfigurationConfig{Version: versiontest.Profile(), ActiveLocale: "a", SupportedLocales: slices.Repeat([]string{"a"}, 33)}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("33 locales: %v", err)
 	}
 	refusing, _ := NewLocalizationConfiguration(LocalizationConfigurationConfig{
+		Version:      versiontest.Profile(),
 		ActiveLocale: "de-DE", SupportedLocales: []string{"de-DE", "en-US"},
 		OnWrite: func(context.Context, string) error { return errors.New("no") },
 	})
@@ -92,6 +95,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	}
 	var written []write
 	srv, err := NewTimeFormatLocalization(TimeFormatLocalizationConfig{
+		Version:    versiontest.Profile(),
 		HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian),
 		OnWrite: func(_ context.Context, a datatype.AttributeID, v uint8) error {
 			written = append(written, write{a, v})
@@ -101,7 +105,7 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, tfldef.Definition, uint32(tfldef.FeatureCalendarFormat))
+	spectest.CheckServer(t, srv, tfldef.Definition(versiontest.Profile()), uint32(tfldef.FeatureCalendarFormat))
 	v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), tfldef.AttrSupportedCalendarTypes)
 	if l, ok := v.(enumList[tfldef.CalendarTypeEnum]); !ok || !slices.Equal(l, enumList[tfldef.CalendarTypeEnum]{tfldef.CalendarTypeGregorian}) {
 		t.Errorf("default SupportedCalendarTypes %#v", v)
@@ -138,11 +142,12 @@ func TestParityMatterJS_TimeFormatLocalization(t *testing.T) {
 		t.Errorf("persisted %v, want %v", written, want)
 	}
 	if _, err := NewTimeFormatLocalization(TimeFormatLocalizationConfig{
+		Version:    versiontest.Profile(),
 		HourFormat: new(tfldef.HourFormatV24Hr), ActiveCalendarType: new(tfldef.CalendarTypeBuddhist), SupportedCalendarTypes: []tfldef.CalendarTypeEnum{tfldef.CalendarTypeGregorian},
 	}); !errors.Is(err, ErrLocalizationConfig) {
 		t.Errorf("active not supported: %v", err)
 	}
-	refusing, _ := NewTimeFormatLocalization(TimeFormatLocalizationConfig{HourFormat: new(tfldef.HourFormatV12Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), OnWrite: func(context.Context, datatype.AttributeID, uint8) error { return errors.New("no") }})
+	refusing, _ := NewTimeFormatLocalization(TimeFormatLocalizationConfig{Version: versiontest.Profile(), HourFormat: new(tfldef.HourFormatV12Hr), ActiveCalendarType: new(tfldef.CalendarTypeGregorian), OnWrite: func(context.Context, datatype.AttributeID, uint8) error { return errors.New("no") }})
 	if _, err := refusing.MatterWrite(ctx, tfldef.AttrHourFormat, uint64(1)); err == nil {
 		t.Error("host refusal not answered")
 	}
@@ -159,12 +164,13 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	var written []unitdef.TempUnitEnum
 	srv, err := NewUnitLocalization(UnitLocalizationConfig{
+		Version: versiontest.Profile(),
 		OnWrite: func(_ context.Context, u unitdef.TempUnitEnum) error { written = append(written, u); return nil },
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, unitdef.Definition, uint32(unitdef.FeatureTemperatureUnit))
+	spectest.CheckServer(t, srv, unitdef.Definition(versiontest.Profile()), uint32(unitdef.FeatureTemperatureUnit))
 	if v, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), unitdef.AttrTemperatureUnit); v != uint8(unitdef.TempUnitCelsius) {
 		t.Errorf("default TemperatureUnit %v", v)
 	}
@@ -192,6 +198,7 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 
 	kelvin := unitdef.TempUnitKelvin
 	all, err := NewUnitLocalization(UnitLocalizationConfig{
+		Version:                   versiontest.Profile(),
 		TemperatureUnit:           &kelvin,
 		SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitFahrenheit, unitdef.TempUnitCelsius, unitdef.TempUnitKelvin},
 	})
@@ -201,14 +208,14 @@ func TestParityMatterJS_UnitLocalization(t *testing.T) {
 	if _, err := all.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitCelsius)); err != nil {
 		t.Errorf("Celsius of three: %v", err)
 	}
-	if _, err := NewUnitLocalization(UnitLocalizationConfig{TemperatureUnit: &kelvin}); !errors.Is(err, ErrLocalizationConfig) {
+	if _, err := NewUnitLocalization(UnitLocalizationConfig{Version: versiontest.Profile(), TemperatureUnit: &kelvin}); !errors.Is(err, ErrLocalizationConfig) {
 		t.Errorf("Kelvin of the default two: %v", err)
 	}
 	// SupportedTemperatureUnits is "2 to 3".
-	if _, err := NewUnitLocalization(UnitLocalizationConfig{SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}}); !errors.Is(err, specserver.ErrInvalidValue) {
+	if _, err := NewUnitLocalization(UnitLocalizationConfig{Version: versiontest.Profile(), SupportedTemperatureUnits: []unitdef.TempUnitEnum{unitdef.TempUnitCelsius}}); !errors.Is(err, specserver.ErrInvalidValue) {
 		t.Errorf("one unit: %v", err)
 	}
-	refusing, _ := NewUnitLocalization(UnitLocalizationConfig{OnWrite: func(context.Context, unitdef.TempUnitEnum) error { return errors.New("no") }})
+	refusing, _ := NewUnitLocalization(UnitLocalizationConfig{Version: versiontest.Profile(), OnWrite: func(context.Context, unitdef.TempUnitEnum) error { return errors.New("no") }})
 	if _, err := refusing.MatterWrite(ctx, unitdef.AttrTemperatureUnit, uint64(unitdef.TempUnitFahrenheit)); err == nil {
 		t.Error("host refusal not answered")
 	}

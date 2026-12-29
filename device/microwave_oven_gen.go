@@ -39,25 +39,25 @@ var typeMicrowaveOven = Type{
 				{Element: schema.RequirementAttribute, Name: "CountdownTime", ID: 0x0002, Presence: PresenceMandatory},
 				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
 			},
-			Definition: operationalstatedef.Definition,
+			Definition: operationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x005E, Name: "MicrowaveOvenMode", Conformance: "M",
 			Mandatory:  true,
-			Definition: microwaveovenmodedef.Definition,
+			Definition: microwaveovenmodedef.Definition(matter16),
 		},
 		{
 			ID: 0x005F, Name: "MicrowaveOvenControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: microwaveovencontroldef.Definition,
+			Definition: microwaveovencontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0202, Name: "FanControl", Conformance: "O",
-			Definition: fancontroldef.Definition,
+			Definition: fancontroldef.Definition(matter16),
 		},
 	},
 }

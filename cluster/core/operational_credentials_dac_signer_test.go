@@ -19,6 +19,7 @@ import (
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // opaqueDACSigner keeps the DAC key to itself — only Public and Sign, as
@@ -42,6 +43,7 @@ func TestOpcredsDACSigner_OpaqueSignerAttests(t *testing.T) {
 		t.Fatal(err)
 	}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:  versiontest.Profile(),
 		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0), SupportedFabrics: 5, DACSigner: opaqueDACSigner{key},
 	})
@@ -84,10 +86,11 @@ func TestOpcredsDACSigner_RefusesANonP256Signer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: newFakeStore(), FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
+	if _, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: newFakeStore(), FailSafe: armedFailSafe(0), DACSigner: p384}); err == nil {
 		t.Fatal("NewOperationalCredentials accepted a P-384 DAC signer")
 	}
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:  versiontest.Profile(),
 		Store:    newFakeStore(),
 		FailSafe: armedFailSafe(0),
 		AttestationProvider: func(context.Context) (core.OpcredsAttestation, error) {

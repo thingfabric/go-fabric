@@ -33,15 +33,15 @@ var typeElectricalSensor = Type{
 		{
 			ID: 0x009C, Name: "PowerTopology", Conformance: "M",
 			Mandatory:  true,
-			Definition: powertopologydef.Definition,
+			Definition: powertopologydef.Definition(matter16),
 		},
 		{
 			ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "O.a+",
-			Definition: electricalpowermeasurementdef.Definition,
+			Definition: electricalpowermeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "O.a+",
-			Definition: electricalenergymeasurementdef.Definition,
+			Definition: electricalenergymeasurementdef.Definition(matter16),
 		},
 	},
 }

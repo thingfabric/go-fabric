@@ -92,22 +92,23 @@ func verdictCases() []verdictCase {
 	return []verdictCase{
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrAcl, []acldef.AccessControlEntryStruct{{Privilege: 5, AuthMode: 2, Subjects: spec.ValueOf([]uint64{0x112233}), Targets: spec.NullOf[[]acldef.AccessControlTargetStruct]()}}},
 		{"core.AccessControl", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: &memACL{}})
+			s, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: &memACL{}})
 			return must(t, s, err)
 		}, acldef.AttrExtension, []acldef.AccessControlExtensionStruct{{Data: []byte{0x17, 0x18}}}},
 		{"core.GroupKeyManagement", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: &memGroupKeys{}})
+			s, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: &memGroupKeys{}})
 			return must(t, s, err)
 		}, gkmdef.AttrGroupKeyMap, []gkmdef.GroupKeyMapStruct{{GroupId: 0x0100, GroupKeySetId: 1}}},
 		{"core.OTASoftwareUpdateRequestor", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+				Version:         versiontest.Profile(),
 				NodeInformation: func() mattercore.OTANodeInformation { return mattercore.OTANodeInformation{VendorID: 0xFFF1} },
 				DownloadDir:     t.TempDir(),
 				Logger:          slog.New(slog.DiscardHandler),
@@ -124,23 +125,23 @@ func verdictCases() []verdictCase {
 		}, basicdef.AttrNodeLabel, "lamp"},
 		{"core.GeneralCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
+			s, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{Version: versiontest.Profile(), BasicInformation: failsafetest.BasicInformation(t), FailSafeContext: &failsafetest.Role{}})
 			return must(t, s, err)
 		}, gcdef.AttrBreadcrumb, uint64(7)},
 		{"core.NetworkCommissioning", true, func(*testing.T) contract.ClusterServer {
-			return mustNew(mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}))
+			return mustNew(mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{Version: versiontest.Profile()}))
 		}, ncdef.AttrInterfaceEnabled, false},
 		{"core.WiFiNetworkCommissioning", true, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{Driver: switchingWiFi{}})
+			s, err := mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: switchingWiFi{}})
 			return must(t, s, err)
 		}, ncdef.AttrInterfaceEnabled, false},
 		{"core.Identify", false, func(*testing.T) contract.ClusterServer {
-			return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{}))
+			return mustNew(mattercore.NewIdentify(mattercore.IdentifyConfig{Version: versiontest.Profile()}))
 		}, identifydef.AttrIdentifyTime, uint16(600)},
 		{"core.BridgedDeviceBasicInformation", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp"})
+			s, err := mattercore.NewBridgedDeviceBasicInformation(mattercore.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u-1", NodeLabel: "lamp"})
 			return must(t, s, err)
 		}, bdbidef.AttrNodeLabel, "desk"},
 		{
@@ -152,41 +153,43 @@ func verdictCases() []verdictCase {
 		// CurrentSensitivityLevel write: its own verdict.
 		{"boolcfg.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := boolcfg.New(boolcfg.Config{Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
+			s, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: boolcfgdef.FeatureSensitivityLevel, SupportedSensitivityLevels: 3})
 			return must(t, s, err)
 		}, boolcfgdef.AttrCurrentSensitivityLevel, uint8(2)},
 		{"cover.WindowCoveringServer", false, func(*testing.T) contract.ClusterServer {
-			return mustServer(cover.New(cover.Config{Features: 0b101}))
+			return mustServer(cover.New(cover.Config{Version: versiontest.Profile(), Features: 0b101}))
 		}, wcdef.AttrMode, uint8(1)},
 		{"light.ColorControlServer", false, func(*testing.T) contract.ClusterServer {
-			return mustServer(lightpkg.New(lightpkg.Config{}))
+			return mustServer(lightpkg.New(lightpkg.Config{Version: versiontest.Profile()}))
 		}, ccdef.AttrOptions, uint8(1)},
 		{"levelcontrol.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := levelcontrol.New(levelcontrol.HeldConfig{Features: levelcontroldef.FeatureOnOff})
+			s, err := levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: levelcontroldef.FeatureOnOff})
 			return must(t, s, err)
 		}, levelcontroldef.AttrOptions, uint8(1)},
 		{"thermo.ThermostatServer", false, func(*testing.T) contract.ClusterServer {
 			return mustServer(thermo.NewThermostat(thermo.ThermostatConfig{
+				Version:  versiontest.Profile(),
 				Features: tdef.FeatureHeating, AbsMinHeatSetpointLimit: 700, AbsMaxHeatSetpointLimit: 3000, InitialHeatingSetpoint: 2000,
 			}))
 		}, tdef.AttrOccupiedHeatingSetpoint, int16(2100)},
 		{"valve.Server", false, func(*testing.T) contract.ClusterServer {
-			return mustServer(valve.New(valve.Config{Source: &heldValve{}}))
+			return mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: &heldValve{}}))
 		}, valvedef.AttrDefaultOpenDuration, uint32(30)},
 		{"fan.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := fan.New(fan.Config{Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
+			s, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: &heldFan{}, Sequence: fandef.FanModeSequenceOffLowMedHigh, SpeedMax: 3})
 			return must(t, s, err)
 		}, fandef.AttrFanMode, uint8(fandef.FanModeHigh)},
 		{"sensing.Occupancy", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
+			s, err := sensing.NewOccupancy(sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeaturePassiveInfrared, Attributes: []datatype.AttributeID{occdef.AttrHoldTime}})
 			return must(t, s, err)
 		}, occdef.AttrHoldTime, uint16(5)},
 		{"appliance.WasherServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
 			s, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+				Version:         versiontest.Profile(),
 				Features:        lwc.FeatureRinse,
 				SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra},
 				NumberOfRinses:  lwc.NumberOfRinsesNormal,
@@ -195,7 +198,7 @@ func verdictCases() []verdictCase {
 		}, lwc.AttrNumberOfRinses, uint8(lwc.NumberOfRinsesExtra)},
 		{"appliance.DryerServer", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
+			s, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelExtra}})
 			return must(t, s, err)
 		}, ldc.AttrSelectedDrynessLevel, uint8(ldc.DrynessLevelExtra)},
 		{"netinfra.ThreadDirectoryServer", false, func(t *testing.T) contract.ClusterServer {
@@ -204,7 +207,7 @@ func verdictCases() []verdictCase {
 			if err := mem.SaveNetwork(context.Background(), threadPanID, threadDataset()); err != nil {
 				t.Fatal(err)
 			}
-			s, err := netinfra.NewThreadDirectory(context.Background(), netinfra.ThreadDirectoryConfig{Store: mem})
+			s, err := netinfra.NewThreadDirectory(context.Background(), netinfra.ThreadDirectoryConfig{Version: versiontest.Profile(), Store: mem})
 			return must(t, s, err)
 		}, tdir.AttrPreferredExtendedPanId, threadPanID},
 		{"pump.Server", false, func(t *testing.T) contract.ClusterServer {
@@ -212,6 +215,7 @@ func verdictCases() []verdictCase {
 			p := func(v int16) *int16 { return &v }
 			u := func(v uint16) *uint16 { return &v }
 			s, err := pump.New(pump.Config{
+				Version:  versiontest.Profile(),
 				Source:   &heldPump{},
 				Features: pumpdef.FeatureConstantSpeed,
 				Limits:   pump.Limits{MaxPressure: p(1000), MaxSpeed: u(3000), MinConstSpeed: u(500), MaxConstSpeed: u(2500)},
@@ -220,17 +224,17 @@ func verdictCases() []verdictCase {
 		}, pumpdef.AttrOperationMode, uint8(pumpdef.OperationModeMaximum)},
 		{"alarm.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := alarm.New(alarm.Config{Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
+			s, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: &heldAlarm{}, Features: smokedef.FeatureSmokeAlarm, Attributes: []datatype.AttributeID{smokedef.AttrSmokeSensitivityLevel}})
 			return must(t, s, err)
 		}, smokedef.AttrSmokeSensitivityLevel, uint8(smokedef.SensitivityLow)},
 		{"onoff.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+			s, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 			return must(t, s, err)
 		}, onoffdef.AttrOnTime, uint16(7)},
 		{"specserver.Server", false, func(t *testing.T) contract.ClusterServer {
 			t.Helper()
-			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{})
+			s, err := mattercore.NewUserLabel(mattercore.UserLabelConfig{Version: versiontest.Profile()})
 			return must(t, s, err)
 		}, userlabeldef.AttrLabelList, spec.List[userlabeldef.LabelStruct]{{Label: "a", Value: "v"}}},
 	}
@@ -257,14 +261,14 @@ func TestKitWriteVerdictParity(t *testing.T) {
 				t.Fatalf("the case builds %s, not %s", got, c.typ)
 			}
 			ep := uint16(2)
-			eps := []*Endpoint{{ID: 0}, {ID: 1, Aggregator: true, DeviceType: 0x000E}, {ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
+			eps := []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, {Version: versiontest.Profile(), ID: 2, Source: gateSource{srvs: []contract.ClusterServer{srv}}}}
 			if c.root {
 				ep = 0
 				root := &Endpoint{Version: versiontest.Profile(), ID: 0}
 				root.PublishClusterServers([]contract.ClusterServer{srv})
 				eps = []*Endpoint{root}
 			}
-			d := NewTopologyDispatcher(&Topology{Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
+			d := NewTopologyDispatcher(&Topology{Version: versiontest.Profile(), Endpoints: eps, VendorID: 0xFFF1, ProductID: 0x8000})
 			d.SetACLLister(fakeACLLister{entries: []contract.ACLEntry{caseEntry(1, datatype.PrivilegeAdminister, nil)}})
 			path := concreteAttrPath(datatype.EndpointNumber(ep), srv.MatterDescribe().ID, c.attr)
 			for i, want := range []bool{true, false} {

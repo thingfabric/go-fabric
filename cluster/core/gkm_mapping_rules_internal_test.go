@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -40,7 +41,7 @@ func TestGroupKeyMapRulesAreOne(t *testing.T) {
 			if _, err := st.AddFabric(ctx, store.FabricRecord{FabricID: 1, RootPublicKey: []byte{4, 1}}); err != nil {
 				t.Fatal(err)
 			}
-			g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Store: st, MaxGroupsPerFabric: 4})
+			g, err := NewGroupKeyManagement(GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, MaxGroupsPerFabric: 4})
 			if err != nil {
 				t.Fatal(err)
 			}

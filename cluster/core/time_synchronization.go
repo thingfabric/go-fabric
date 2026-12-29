@@ -68,19 +68,11 @@ type TimeSynchronization struct {
 }
 
 const (
-	timeSyncClusterID       = timesyncdef.ClusterID
-	timeSyncClusterRevision = timesyncdef.Revision
+	timeSyncClusterID = timesyncdef.ClusterID
 
 	timeSyncAttrUTCTime     = timesyncdef.AttrUtcTime
 	timeSyncAttrGranularity = timesyncdef.AttrGranularity
 )
-
-// timeSyncInst is the definition bound to no feature
-// (cluster/spec/timesynchronization, ADR 0013, from matter.js
-// time-synchronization.element.ts) — UTCTime, Granularity, the optional
-// TimeSource the server serves, and SetUTCTime; a server's own instance is
-// bound to its selection (t.inst).
-var timeSyncInst = mustInstance(timesyncdef.Definition, specserver.Selection{Attributes: timeSyncOptionalAttrs})
 
 // timeSyncOptionalAttrs are the optional attributes every server serves:
 // TimeSource, the source of the node's UTC.
@@ -154,7 +146,7 @@ func (t *TimeSynchronization) MatterEpochSeconds() (epochS uint32, synced bool) 
 // The description's GeneratedCommands ([contract.ClusterDescription]):
 // SetTimeZoneResponse with TZ (TimeSynchronizationCluster.cpp:1099-1110), none otherwise.
 func (t *TimeSynchronization) describeGeneratedCommands() []datatype.CommandID {
-	if g := t.instance().MatterDescribe().GeneratedCommands; len(g) > 0 {
+	if g := t.inst.MatterDescribe().GeneratedCommands; len(g) > 0 {
 		return g
 	}
 	return []datatype.CommandID{}
@@ -171,15 +163,6 @@ func (t *TimeSynchronization) SetMatterEventEmitter(emitter contract.EventEmitte
 // cb gets the context of the change, without its cancellation.
 func (t *TimeSynchronization) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return t.changes.OnAttributeChange(cb)
-}
-
-// instance is the server's bound definition; the zero server's is
-// timeSyncInst.
-func (t *TimeSynchronization) instance() *specserver.Elements {
-	if t.inst == nil {
-		return timeSyncInst
-	}
-	return t.inst
 }
 
 var (
@@ -207,14 +190,14 @@ func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.At
 	case timeSyncAttrGranularity:
 		return uint8(t.quality().granularity), true
 	case timesyncdef.AttrTimeSource:
-		if !t.instance().Serves(attrID) {
+		if !t.inst.Serves(attrID) {
 			return nil, false
 		}
 		return uint8(t.quality().source), true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return t.instance().ReadGlobal(attrID)
+		return t.inst.ReadGlobal(attrID)
 	}
-	if !t.instance().Serves(attrID) {
+	if !t.inst.Serves(attrID) {
 		return nil, false
 	}
 	if attrID == timesyncdef.AttrLocalTime {
@@ -232,8 +215,8 @@ func (t *TimeSynchronization) MatterRead(ctx context.Context, attrID datatype.At
 // attribute is read-only on the bridge — clients that try to set
 // TimeSource etc. get UnsupportedWrite.
 func (t *TimeSynchronization) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	if !t.instance().Serves(attrID) {
-		_, err := t.instance().ValidateWrite(attrID, value, nil)
+	if !t.inst.Serves(attrID) {
+		_, err := t.inst.ValidateWrite(attrID, value, nil)
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +236,7 @@ const timeSyncCmdSetUTCTime = timesyncdef.CmdSetUtcTime
 // (handleSetUTCTime). The other commands are the selection's features';
 // the IM dispatcher rejects the rest at the path level.
 func (t *TimeSynchronization) MatterInvoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if cmdID != timeSyncCmdSetUTCTime && t.instance().Accepts(cmdID) {
+	if cmdID != timeSyncCmdSetUTCTime && t.inst.Accepts(cmdID) {
 		// chip's InvokeCommand (TimeSynchronizationCluster.cpp:1033-1067).
 		switch cmdID {
 		case timesyncdef.CmdSetTrustedTimeSource:
@@ -276,7 +259,7 @@ func (t *TimeSynchronization) MatterInvoke(ctx context.Context, cmdID datatype.C
 // TimeSource and the features' attributes but the fixed ones.
 func (t *TimeSynchronization) describeReportable() []datatype.AttributeID {
 	out := []datatype.AttributeID{timeSyncAttrUTCTime, timeSyncAttrGranularity}
-	for _, id := range t.instance().MatterDescribe().Attributes {
+	for _, id := range t.inst.MatterDescribe().Attributes {
 		switch id {
 		case timesyncdef.AttrTimeSource, timesyncdef.AttrTrustedTimeSource, timesyncdef.AttrDefaultNtp, timesyncdef.AttrTimeZone,
 			timesyncdef.AttrDstOffset, timesyncdef.AttrLocalTime, timesyncdef.AttrNtpServerAvailable:
@@ -294,7 +277,7 @@ func (t *TimeSynchronization) describeReportable() []datatype.AttributeID {
 // The description's Reportable lists subscribe-able attributes: UTCTime, Granularity,
 // TimeSource and the features' attributes but the fixed ones.
 func (t *TimeSynchronization) MatterDescribe() contract.ClusterDescription {
-	d := t.instance().MatterDescribe()
+	d := t.inst.MatterDescribe()
 	d.ID = timeSyncClusterID
 	d.GeneratedCommands = t.describeGeneratedCommands()
 	d.Reportable = t.describeReportable()

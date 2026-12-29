@@ -30,6 +30,7 @@ import (
 	"time"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	"thingfabric.dev/go-fabric/cluster/onoff"
@@ -60,12 +61,13 @@ type colorNode struct {
 func setupColorNode(t *testing.T) *colorNode {
 	t.Helper()
 	site := fabrictest.NewSite(t, fabrictest.Options{})
-	onOff, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{OnOff: new(true)}, Bridged: true, TimeSource: site.Clock()})
+	onOff, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Initial: onoffdef.Patch{OnOff: new(true)}, Bridged: true, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	hs := light.ColorModeHueSaturation
 	srv, err := light.New(light.Config{
+		Version: versiontest.Profile(),
 		Features: ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop |
 			ccdef.FeatureXy | ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, CoupleColorTempToLevelMinMireds: 153,

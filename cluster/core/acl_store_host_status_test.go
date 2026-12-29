@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -68,7 +69,7 @@ func TestACLStoreHostStatusIsFailure(t *testing.T) {
 		t.Parallel()
 		st, _ := heldExtensionStore(t)
 		rs := &replaceFailingExtStore{p7ExtStore: st, replaceErr: errHostBusy}
-		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: rs})
+		ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: rs})
 		if err != nil {
 			t.Fatal(err)
 		}

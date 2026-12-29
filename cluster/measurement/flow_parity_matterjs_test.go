@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	flowdef "thingfabric.dev/go-fabric/cluster/spec/flowmeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -63,7 +64,7 @@ func loadFlowSnapshot(t *testing.T) flowSnapshot {
 func TestParityMatterJS_FlowMeasurementSurface(t *testing.T) {
 	t.Parallel()
 	js := loadFlowSnapshot(t)
-	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1, observed: true}}))
+	srv := mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{value: 1, observed: true}}))
 
 	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != js.FeatureMap {
 		t.Errorf("FeatureMap = %v, want %d", fm, js.FeatureMap)
@@ -123,7 +124,7 @@ func TestParityMatterJS_FlowMeasurementConstraints(t *testing.T) {
 		t.Fatalf("matter.js FlowMeasurement constraints moved: %v — re-derive the static range", constraint)
 	}
 
-	srv := mustServer(NewFlow(FlowConfig{Source: flowSrc{value: 1e9, observed: true}}))
+	srv := mustServer(NewFlow(FlowConfig{Version: versiontest.Profile(), Source: flowSrc{value: 1e9, observed: true}}))
 	minV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMinMeasuredValue)
 	maxV, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrMaxMeasuredValue)
 	tol, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), attrTolerance)

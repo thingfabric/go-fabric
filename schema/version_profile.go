@@ -4,6 +4,7 @@
 package schema
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -81,6 +82,19 @@ func (p *VersionProfile) DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, b
 	return rev, ok
 }
 
+// Holds returns nil when other is p itself, and otherwise an error that names
+// the two: what is built at one Matter version refuses a part built at
+// another, or at none. It is no way to ask which version p is.
+func (p *VersionProfile) Holds(other *VersionProfile) error {
+	switch {
+	case other == nil:
+		return errors.New("it has no Matter version")
+	case other != p:
+		return fmt.Errorf("it is at Matter %s, not %s", other.line, p.line)
+	}
+	return nil
+}
+
 // VersionProfiles returns the profile of every Matter version the module
 // serves, ascending.
 func VersionProfiles() []*VersionProfile { return slices.Clone(versionProfiles) }
@@ -97,6 +111,29 @@ func VersionProfileOf(line string) (*VersionProfile, bool) {
 	defer testPreviews.mu.RUnlock()
 	p, ok := testPreviews.byLine[line]
 	return p, ok
+}
+
+// VersionProfileNearest returns the served version a peer is described in
+// that states specificationVersion in its session parameters or its
+// BasicInformation: its own line where the module serves it, for a peer of a
+// line between two served ones the older of them, for one older than every
+// served version — a peer that states none included — the oldest, for one
+// newer the newest. Only the line counts, a patch does not. Never nil.
+//
+// It says how a peer's data is read, never what may be sent to it: what a
+// peer has, its own lists state.
+func VersionProfileNearest(specificationVersion uint32) *VersionProfile {
+	return nearestProfile(versionProfiles, specificationVersion)
+}
+
+func nearestProfile(ascending []*VersionProfile, specificationVersion uint32) *VersionProfile {
+	near := ascending[0]
+	for _, p := range ascending[1:] {
+		if specificationVersion>>16 >= p.specificationVersion>>16 {
+			near = p
+		}
+	}
+	return near
 }
 
 // testPreviews are the versions a test added (internal/versionseam); empty
@@ -122,6 +159,7 @@ func init() {
 		if _, dup := testPreviews.byLine[v.Line]; dup {
 			return
 		}
+		versionseam.SetDefinitionLine(v.Line, base.line)
 		testPreviews.byLine[v.Line] = &VersionProfile{
 			line: v.Line, level: Level(v.Level), preview: true,
 			specificationVersion: v.SpecificationVersion, dataModelRevision: v.DataModelRevision,

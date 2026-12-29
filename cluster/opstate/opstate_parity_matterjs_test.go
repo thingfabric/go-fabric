@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -27,7 +28,7 @@ func TestParityMatterJS_OperationalStateRevisionIDsAndAccess(t *testing.T) {
 	for _, c := range []struct {
 		id  datatype.ClusterID
 		rev uint16
-	}{{opdef.ClusterID, opstate.Revision()}, {rvcdef.ClusterID, opstate.RvcRevision()}} {
+	}{{opdef.ClusterID, opdef.Definition(versiontest.Profile()).Revision}, {rvcdef.ClusterID, rvcdef.Definition(versiontest.Profile()).Revision}} {
 		js := paritytest.ClusterSnapshot(t, c.id)
 		if c.rev != js.Revision {
 			t.Errorf("0x%04X revision %d, matter.js %d", c.id, c.rev, js.Revision)
@@ -138,7 +139,7 @@ func TestParityMatterJS_OperationalStateCommandConformance(t *testing.T) {
 					ids = append(ids, id)
 				}
 			}
-			srv, err := c.build(opstate.Config{Handler: &device{}, Commands: ids, States: c.states})
+			srv, err := c.build(opstate.Config{Version: versiontest.Profile(), Handler: &device{}, Commands: ids, States: c.states})
 			if (err == nil) != legal {
 				t.Errorf("0x%04X commands %05b: NewOperationalState err=%v, matter.js conformance legal=%v", c.id, set, err, legal)
 				continue
@@ -172,7 +173,7 @@ func TestParityMatterJS_OperationalStateAttributeConformance(t *testing.T) {
 	t.Parallel()
 	js := paritytest.ClusterSnapshot(t, opdef.ClusterID)
 	for _, countdown := range []bool{false, true} {
-		cfg := opstate.Config{States: washerStates}
+		cfg := opstate.Config{Version: versiontest.Profile(), States: washerStates}
 		if countdown {
 			cfg.Attributes = []datatype.AttributeID{opdef.AttrCountdownTime}
 		}
@@ -259,7 +260,7 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 		if tc.cluster == rvcdef.ClusterID {
 			build, states = opstate.NewRvcOperationalState, rvcStates
 		}
-		srv, err := build(opstate.Config{States: states, DeviceType: tc.dt})
+		srv, err := build(opstate.Config{Version: versiontest.Profile(), States: states, DeviceType: tc.dt})
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
 			continue
@@ -315,11 +316,11 @@ func TestParityMatterJS_OperationalStateManufacturerRanges(t *testing.T) {
 		want error
 	}{{0x80, nil}, {0xBF, nil}, {0xC0, opstate.ErrUnknownState}, {0x7F, opstate.ErrUnknownState}} {
 		states := append(slices.Clone(base), opstate.StateEntry{ID: c.id, Label: "mfg"})
-		if _, err := opstate.NewOperationalState(opstate.Config{States: states}); !errors.Is(err, c.want) {
+		if _, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: states}); !errors.Is(err, c.want) {
 			t.Errorf("state 0x%02X: err = %v, want %v", uint8(c.id), err, c.want)
 		}
 	}
-	srv, err := opstate.NewOperationalState(opstate.Config{States: base, State: opstate.StateStopped})
+	srv, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: base, State: opstate.StateStopped})
 	if err != nil {
 		t.Fatal(err)
 	}

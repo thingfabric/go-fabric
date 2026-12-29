@@ -11,6 +11,8 @@ import (
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // EthernetReporter is the host port for EthernetNetworkDiagnostics, read
@@ -40,6 +42,9 @@ type EthernetReporter interface {
 // EthernetNetworkDiagnosticsConfig carries the construction parameters of
 // an EthernetNetworkDiagnostics server.
 type EthernetNetworkDiagnosticsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Reporter answers the reads; required.
 	Reporter EthernetReporter
 	// Attributes lists the optional attributes served: any of
@@ -61,10 +66,13 @@ type EthernetNetworkDiagnosticsConfig struct {
 // reads its provider (EthernetDiagnosticsCluster.cpp ReadAttribute
 // :61-146), so a change is not reported to a subscriber.
 func NewEthernetNetworkDiagnostics(cfg EthernetNetworkDiagnosticsConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.EthernetNetworkDiagnosticsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Reporter == nil {
 		return nil, fmt.Errorf("core: EthernetNetworkDiagnostics: %w", ErrNilReporter)
 	}
-	srv, err := specserver.New(ethdiagdef.Definition, specserver.Selection{Attributes: cfg.Attributes}, specserver.Config{
+	srv, err := specserver.New(ethdiagdef.Definition(cfg.Version), specserver.Selection{Attributes: cfg.Attributes}, specserver.Config{
 		Source:     ethernetSource{cfg.Reporter},
 		SourceOnly: true,
 	})

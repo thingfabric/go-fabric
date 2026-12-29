@@ -12,6 +12,7 @@ import (
 	zm "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,7 @@ import (
 // refuse a correct value.
 func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 	t.Parallel()
-	zones, err := specserver.NewElements(zm.Definition, specserver.Selection{Features: uint32(zm.FeatureTwoDimensionalCartesianZone)})
+	zones, err := specserver.NewElements(zm.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(zm.FeatureTwoDimensionalCartesianZone)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestConformanceNamesAnEnumMemberAsMatterJS(t *testing.T) {
 	probe, err := specserver.NewElements(&spec.Cluster{
 		ID: 0xFFF1FC0C, Name: "ContainerProbe", Revision: 1,
 		Attributes: []spec.Attribute{{
-			ID: 0, Name: "Options", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: pushav.ContainerOptionsStructDef},
+			ID: 0, Name: "Options", Type: spec.Type{Name: "ContainerOptionsStruct", Kind: spec.KindStruct, Struct: pushav.ContainerOptionsStructDef(versiontest.Profile())},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Access: rw,
 		}},
 	}, specserver.Selection{})

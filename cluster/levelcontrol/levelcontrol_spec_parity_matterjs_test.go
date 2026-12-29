@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -23,8 +24,8 @@ import (
 func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	for _, want := range []lvldef.Feature{lvldef.FeatureOnOff, lvldef.FeatureOnOff | lvldef.FeatureLighting} {
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &fakeHost{}, Features: want}))
-		spectest.CheckServer(t, srv, lvldef.Definition, uint32(want))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &fakeHost{}, Features: want}))
+		spectest.CheckServer(t, srv, lvldef.Definition(versiontest.Profile()), uint32(want))
 	}
 }
 
@@ -97,7 +98,7 @@ func TestCommandsTakeTheGeneratedRequests(t *testing.T) {
 	}
 	for _, tc := range cases {
 		host := &fakeHost{level: 50, levelKnown: true} // Move and Step need a level (#assertCurrentLevelKnown)
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: host}))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: host}))
 		if _, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tc.cmd, forCommand(tc.cmd, tc.fields)); err != nil {
 			t.Fatalf("%s: %v", tc.call, err)
 		}

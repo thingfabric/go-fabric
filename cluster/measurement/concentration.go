@@ -21,6 +21,8 @@ import (
 	radondef "thingfabric.dev/go-fabric/cluster/spec/radonconcentrationmeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // concUnitBecquerelPerCubicMeter is the MeasurementUnitEnum member for
@@ -46,8 +48,11 @@ type COConcentrationServer struct{ concentrationServer }
 // NewCOConcentration constructs a COConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewCOConcentration(cfg ConcentrationConfig) (*COConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &COConcentrationServer{}
-	if err := s.bind(cfg.Source, codef.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, codef.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -61,8 +66,11 @@ type NO2ConcentrationServer struct{ concentrationServer }
 // NewNO2Concentration constructs a NO2ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewNO2Concentration(cfg ConcentrationConfig) (*NO2ConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &NO2ConcentrationServer{}
-	if err := s.bind(cfg.Source, no2def.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, no2def.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -75,8 +83,11 @@ type OzoneConcentrationServer struct{ concentrationServer }
 // NewOzoneConcentration constructs an OzoneConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewOzoneConcentration(cfg ConcentrationConfig) (*OzoneConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &OzoneConcentrationServer{}
-	if err := s.bind(cfg.Source, o3def.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, o3def.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -90,8 +101,11 @@ type FormaldehydeConcentrationServer struct{ concentrationServer }
 // NewFormaldehydeConcentration constructs a FormaldehydeConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewFormaldehydeConcentration(cfg ConcentrationConfig) (*FormaldehydeConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &FormaldehydeConcentrationServer{}
-	if err := s.bind(cfg.Source, hchodef.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, hchodef.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -105,8 +119,11 @@ type PM1ConcentrationServer struct{ concentrationServer }
 // NewPM1Concentration constructs a PM1ConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewPM1Concentration(cfg ConcentrationConfig) (*PM1ConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &PM1ConcentrationServer{}
-	if err := s.bind(cfg.Source, pm1def.Definition, concUnitMicroGramPerCubicMeter); err != nil {
+	if err := s.bind(cfg.Source, pm1def.Definition(cfg.Version), concUnitMicroGramPerCubicMeter); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -120,8 +137,11 @@ type TVOCConcentrationServer struct{ concentrationServer }
 // NewTVOCConcentration constructs a TVOCConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewTVOCConcentration(cfg ConcentrationConfig) (*TVOCConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &TVOCConcentrationServer{}
-	if err := s.bind(cfg.Source, tvocdef.Definition, concUnitPPM); err != nil {
+	if err := s.bind(cfg.Source, tvocdef.Definition(cfg.Version), concUnitPPM); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -134,8 +154,11 @@ type RadonConcentrationServer struct{ concentrationServer }
 // NewRadonConcentration constructs a RadonConcentrationServer backed by
 // cfg.Source; a selection the definition refuses is its error.
 func NewRadonConcentration(cfg ConcentrationConfig) (*RadonConcentrationServer, error) {
+	if err := versiondef.Check(cfg.Version, "measurement.ConcentrationConfig"); err != nil {
+		return nil, err
+	}
 	s := &RadonConcentrationServer{}
-	if err := s.bind(cfg.Source, radondef.Definition, concUnitBecquerelPerCubicMeter); err != nil {
+	if err := s.bind(cfg.Source, radondef.Definition(cfg.Version), concUnitBecquerelPerCubicMeter); err != nil {
 		return nil, err
 	}
 	return s, nil
@@ -146,27 +169,27 @@ func NewRadonConcentration(cfg ConcentrationConfig) (*RadonConcentrationServer, 
 // the mandatory AirQuality cluster. None of the seven has a guideline in
 // airQualityBands, so their AirQuality reads Unknown.
 func concentrationMaterializers() {
-	for class, build := range map[contract.MeasurementClass]func(f contract.FloatMeasurementSource) (contract.ClusterServer, error){
-		contract.MeasurementCO: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewCOConcentration(ConcentrationConfig{Source: f}))
+	for class, build := range map[contract.MeasurementClass]func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error){
+		contract.MeasurementCO: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewCOConcentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementNO2: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewNO2Concentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementNO2: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewNO2Concentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementOzone: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewOzoneConcentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementOzone: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewOzoneConcentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementFormaldehyde: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewFormaldehydeConcentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementFormaldehyde: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewFormaldehydeConcentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementPM1: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewPM1Concentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementPM1: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewPM1Concentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementTVOC: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewTVOCConcentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementTVOC: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewTVOCConcentration(ConcentrationConfig{Version: p, Source: f}))
 		},
-		contract.MeasurementRadon: func(f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
-			return served(NewRadonConcentration(ConcentrationConfig{Source: f}))
+		contract.MeasurementRadon: func(p *schema.VersionProfile, f contract.FloatMeasurementSource) (contract.ClusterServer, error) {
+			return served(NewRadonConcentration(ConcentrationConfig{Version: p, Source: f}))
 		},
 	} {
 		setMaterializer(class, airQualityServers(class, build))

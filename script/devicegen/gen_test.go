@@ -392,7 +392,7 @@ func TestSyntheticElements(t *testing.T) {
 		`Composition: schema.CompositionFullFamily`,
 		`Conditions: []schema.Condition{schema.ConditionActive}`,
 		`ID: 0x001D, Name: "Descriptor"`,
-		`Definition: cdef.Definition`,
+		`Definition: cdef.Definition(matter16)`,
 		`func (d *T) C() *cdef.Server { return accessor[cdef.Server](d.Device) }`,
 	} {
 		if !strings.Contains(src, want) {

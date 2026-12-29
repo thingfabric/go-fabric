@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // keypadStorePaths is every way a host or a controller stores
@@ -104,7 +105,7 @@ func TestThermostatUIEveryStorePathSavesKeypadLockout(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			settings := &flakySettings{values: map[string]string{}}
-			srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
+			srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings})
 			if err := store(srv, tsuic.KeypadLockoutLockout1); err != nil {
 				t.Fatal(err)
 			}
@@ -138,7 +139,7 @@ func TestThermostatUIKeypadListenerSetsAgain(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
 				settings := &flakySettings{values: map[string]string{}}
-				srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
+				srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings})
 				again := true
 				srv.OnAttributeChange(func(context.Context, contract.Change) {
 					if again {

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -30,6 +31,7 @@ func TestStartUpColorTemperatureMiredsIsApplied(t *testing.T) {
 	xy := light.ColorModeXY
 	u16 := func(v uint16) *uint16 { return &v }
 	base := light.Config{
+		Version:   versiontest.Profile(),
 		Features:  ccdef.FeatureColorTemperature | ccdef.FeatureXy,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: 370, InitialColorMode: &xy,
 	}
@@ -96,6 +98,7 @@ func TestInitialMiredsCropsToTheEffectiveRange(t *testing.T) {
 		{153, 0, 100, 153},
 	} {
 		srv, err := light.New(light.Config{
+			Version:   versiontest.Profile(),
 			Features:  ccdef.FeatureColorTemperature,
 			MinMireds: c.min, MaxMireds: c.max, InitialMireds: c.initial,
 		})

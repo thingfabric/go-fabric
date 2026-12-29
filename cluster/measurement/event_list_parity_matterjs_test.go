@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestPowerServersListNoEvent: PowerSource and ElectricalPowerMeasurement have events in the model,
@@ -31,10 +32,10 @@ func TestPowerServersListNoEvent(t *testing.T) {
 		name string
 		srv  contract.ClusterServer
 	}{
-		{"PowerSource, battery level", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryChargeLevel{Source: fakeBool{val: false, obs: true}}}))},
-		{"PowerSource, battery percentage", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.BatteryPercentRemaining{Source: fakeFloat{val: 50, obs: true}}}))},
-		{"PowerSource, wired", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Supply: measurement.WiredSupply{Current: contract.WiredCurrentAC}}))},
-		{"ElectricalPowerMeasurement", mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Source: fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true}}))},
+		{"PowerSource, battery level", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: measurement.BatteryChargeLevel{Source: fakeBool{val: false, obs: true}}}))},
+		{"PowerSource, battery percentage", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: measurement.BatteryPercentRemaining{Source: fakeFloat{val: 50, obs: true}}}))},
+		{"PowerSource, wired", mustServer(measurement.NewPowerSource(measurement.PowerSourceConfig{Version: versiontest.Profile(), Supply: measurement.WiredSupply{Current: contract.WiredCurrentAC}}))},
+		{"ElectricalPowerMeasurement", mustServer(measurement.NewElectricalPower(measurement.ElectricalPowerConfig{Version: versiontest.Profile(), Source: fakeFloat{class: contract.MeasurementPower, val: 1500, obs: true}}))},
 	} {
 		if got := tc.srv.MatterDescribe().Events; len(got) != 0 {
 			t.Errorf("%s: lists events %v, want none — the server emits none", tc.name, got)

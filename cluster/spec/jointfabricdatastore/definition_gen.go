@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package jointfabricdatastore
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0752
 	Name                         = "JointFabricDatastore"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -80,12 +80,16 @@ const (
 	DatastoreAccessControlEntryAuthModeGroup DatastoreAccessControlEntryAuthModeEnum = 3 // M
 )
 
-// DatastoreAccessControlEntryAuthModeEnumDef describes DatastoreAccessControlEntryAuthModeEnum.
-var DatastoreAccessControlEntryAuthModeEnumDef = &spec.Enum{Name: "DatastoreAccessControlEntryAuthModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defDatastoreAccessControlEntryAuthModeEnum = &spec.Enum{Name: "DatastoreAccessControlEntryAuthModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "Pase", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Case", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Group", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreAccessControlEntryAuthModeEnumDef describes DatastoreAccessControlEntryAuthModeEnum in the Matter version of p.
+func DatastoreAccessControlEntryAuthModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDatastoreAccessControlEntryAuthModeEnum)
+}
 
 // DatastoreAccessControlEntryPrivilegeEnum is the DatastoreAccessControlEntryPrivilegeEnum enum8.
 type DatastoreAccessControlEntryPrivilegeEnum uint8
@@ -98,13 +102,17 @@ const (
 	DatastoreAccessControlEntryPrivilegeAdminister DatastoreAccessControlEntryPrivilegeEnum = 5 // M
 )
 
-// DatastoreAccessControlEntryPrivilegeEnumDef describes DatastoreAccessControlEntryPrivilegeEnum.
-var DatastoreAccessControlEntryPrivilegeEnumDef = &spec.Enum{Name: "DatastoreAccessControlEntryPrivilegeEnum", Bits: 8, Values: []spec.EnumValue{
+var defDatastoreAccessControlEntryPrivilegeEnum = &spec.Enum{Name: "DatastoreAccessControlEntryPrivilegeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "View", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Operate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Manage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Administer", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreAccessControlEntryPrivilegeEnumDef describes DatastoreAccessControlEntryPrivilegeEnum in the Matter version of p.
+func DatastoreAccessControlEntryPrivilegeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDatastoreAccessControlEntryPrivilegeEnum)
+}
 
 // DatastoreAccessControlEntryStruct is the DatastoreAccessControlEntryStruct struct.
 type DatastoreAccessControlEntryStruct struct {
@@ -158,13 +166,17 @@ func (v DatastoreAccessControlEntryStruct) Clone() DatastoreAccessControlEntrySt
 	return c
 }
 
-// DatastoreAccessControlEntryStructDef describes DatastoreAccessControlEntryStruct.
-var DatastoreAccessControlEntryStructDef = &spec.Struct{Name: "DatastoreAccessControlEntryStruct", Fields: []spec.Field{
-	{ID: 1, Name: "Privilege", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreAccessControlEntryPrivilegeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "AuthMode", Type: spec.Type{Name: "DatastoreAccessControlEntryAuthModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreAccessControlEntryAuthModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defDatastoreAccessControlEntryStruct = &spec.Struct{Name: "DatastoreAccessControlEntryStruct", Fields: []spec.Field{
+	{ID: 1, Name: "Privilege", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreAccessControlEntryPrivilegeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "AuthMode", Type: spec.Type{Name: "DatastoreAccessControlEntryAuthModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreAccessControlEntryAuthModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Subjects", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "subject-id", Kind: spec.KindUint, Bits: 64}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "none"}},
-	{ID: 4, Name: "Targets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreAccessControlTargetStruct", Kind: spec.KindStruct, Struct: DatastoreAccessControlTargetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "none"}},
+	{ID: 4, Name: "Targets", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreAccessControlTargetStruct", Kind: spec.KindStruct, Struct: defDatastoreAccessControlTargetStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "none"}},
 }}
+
+// DatastoreAccessControlEntryStructDef describes DatastoreAccessControlEntryStruct in the Matter version of p.
+func DatastoreAccessControlEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreAccessControlEntryStruct)
+}
 
 // DatastoreAccessControlTargetStruct is the DatastoreAccessControlTargetStruct struct.
 type DatastoreAccessControlTargetStruct struct {
@@ -191,12 +203,16 @@ func (v *DatastoreAccessControlTargetStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreAccessControlTargetStructDef describes DatastoreAccessControlTargetStruct.
-var DatastoreAccessControlTargetStructDef = &spec.Struct{Name: "DatastoreAccessControlTargetStruct", Fields: []spec.Field{
+var defDatastoreAccessControlTargetStruct = &spec.Struct{Name: "DatastoreAccessControlTargetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 1, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "DeviceType", Type: spec.Type{Name: "devtype-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// DatastoreAccessControlTargetStructDef describes DatastoreAccessControlTargetStruct in the Matter version of p.
+func DatastoreAccessControlTargetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreAccessControlTargetStruct)
+}
 
 // DatastoreACLEntryStruct is the DatastoreACLEntryStruct struct.
 type DatastoreACLEntryStruct struct {
@@ -235,13 +251,17 @@ func (v DatastoreACLEntryStruct) Clone() DatastoreACLEntryStruct {
 	return c
 }
 
-// DatastoreACLEntryStructDef describes DatastoreACLEntryStruct.
-var DatastoreACLEntryStructDef = &spec.Struct{Name: "DatastoreACLEntryStruct", Fields: []spec.Field{
+var defDatastoreACLEntryStruct = &spec.Struct{Name: "DatastoreACLEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "ListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "AclEntry", Type: spec.Type{Name: "DatastoreAccessControlEntryStruct", Kind: spec.KindStruct, Struct: DatastoreAccessControlEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "AclEntry", Type: spec.Type{Name: "DatastoreAccessControlEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreAccessControlEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreACLEntryStructDef describes DatastoreACLEntryStruct in the Matter version of p.
+func DatastoreACLEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreACLEntryStruct)
+}
 
 // DatastoreStatusEntryStruct is the DatastoreStatusEntryStruct struct.
 type DatastoreStatusEntryStruct struct {
@@ -268,12 +288,16 @@ func (v *DatastoreStatusEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreStatusEntryStructDef describes DatastoreStatusEntryStruct.
-var DatastoreStatusEntryStructDef = &spec.Struct{Name: "DatastoreStatusEntryStruct", Fields: []spec.Field{
-	{ID: 0, Name: "State", Type: spec.Type{Name: "DatastoreStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defDatastoreStatusEntryStruct = &spec.Struct{Name: "DatastoreStatusEntryStruct", Fields: []spec.Field{
+	{ID: 0, Name: "State", Type: spec.Type{Name: "DatastoreStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "UpdateTimestamp", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "FailureCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreStatusEntryStructDef describes DatastoreStatusEntryStruct in the Matter version of p.
+func DatastoreStatusEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreStatusEntryStruct)
+}
 
 // DatastoreStateEnum is the DatastoreStateEnum enum8.
 type DatastoreStateEnum uint8
@@ -286,13 +310,17 @@ const (
 	DatastoreStateCommitFailed  DatastoreStateEnum = 3 // M
 )
 
-// DatastoreStateEnumDef describes DatastoreStateEnum.
-var DatastoreStateEnumDef = &spec.Enum{Name: "DatastoreStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defDatastoreStateEnum = &spec.Enum{Name: "DatastoreStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Pending", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Committed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "DeletePending", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "CommitFailed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreStateEnumDef describes DatastoreStateEnum in the Matter version of p.
+func DatastoreStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDatastoreStateEnum)
+}
 
 // DatastoreAdministratorInformationEntryStruct is the DatastoreAdministratorInformationEntryStruct struct.
 type DatastoreAdministratorInformationEntryStruct struct {
@@ -338,13 +366,17 @@ func (v DatastoreAdministratorInformationEntryStruct) Clone() DatastoreAdministr
 	return c
 }
 
-// DatastoreAdministratorInformationEntryStructDef describes DatastoreAdministratorInformationEntryStruct.
-var DatastoreAdministratorInformationEntryStructDef = &spec.Struct{Name: "DatastoreAdministratorInformationEntryStruct", Fields: []spec.Field{
+var defDatastoreAdministratorInformationEntryStruct = &spec.Struct{Name: "DatastoreAdministratorInformationEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "FriendlyName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 	{ID: 2, Name: "VendorId", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Icac", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 400", Max: &spec.Bound{Int: 400}}},
 }}
+
+// DatastoreAdministratorInformationEntryStructDef describes DatastoreAdministratorInformationEntryStruct in the Matter version of p.
+func DatastoreAdministratorInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreAdministratorInformationEntryStruct)
+}
 
 // DatastoreBindingTargetStruct is the DatastoreBindingTargetStruct struct.
 type DatastoreBindingTargetStruct struct {
@@ -410,13 +442,17 @@ func (v DatastoreBindingTargetStruct) Clone() DatastoreBindingTargetStruct {
 	return c
 }
 
-// DatastoreBindingTargetStructDef describes DatastoreBindingTargetStruct.
-var DatastoreBindingTargetStructDef = &spec.Struct{Name: "DatastoreBindingTargetStruct", Fields: []spec.Field{
+var defDatastoreBindingTargetStruct = &spec.Struct{Name: "DatastoreBindingTargetStruct", Fields: []spec.Field{
 	{ID: 1, Name: "Node", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "Endpoint", Op: schema.ConfName, Name: "Endpoint"}},
 	{ID: 2, Name: "Group", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "!Endpoint", Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Endpoint"}}}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "Endpoint", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "!Group", Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Group"}}}},
 	{ID: 4, Name: "Cluster", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// DatastoreBindingTargetStructDef describes DatastoreBindingTargetStruct in the Matter version of p.
+func DatastoreBindingTargetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreBindingTargetStruct)
+}
 
 // DatastoreEndpointBindingEntryStruct is the DatastoreEndpointBindingEntryStruct struct.
 type DatastoreEndpointBindingEntryStruct struct {
@@ -458,14 +494,18 @@ func (v DatastoreEndpointBindingEntryStruct) Clone() DatastoreEndpointBindingEnt
 	return c
 }
 
-// DatastoreEndpointBindingEntryStructDef describes DatastoreEndpointBindingEntryStruct.
-var DatastoreEndpointBindingEntryStructDef = &spec.Struct{Name: "DatastoreEndpointBindingEntryStruct", Fields: []spec.Field{
+var defDatastoreEndpointBindingEntryStruct = &spec.Struct{Name: "DatastoreEndpointBindingEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "ListId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "Binding", Type: spec.Type{Name: "DatastoreBindingTargetStruct", Kind: spec.KindStruct, Struct: DatastoreBindingTargetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 4, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "Binding", Type: spec.Type{Name: "DatastoreBindingTargetStruct", Kind: spec.KindStruct, Struct: defDatastoreBindingTargetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 4, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreEndpointBindingEntryStructDef describes DatastoreEndpointBindingEntryStruct in the Matter version of p.
+func DatastoreEndpointBindingEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreEndpointBindingEntryStruct)
+}
 
 // DatastoreEndpointEntryStruct is the DatastoreEndpointEntryStruct struct.
 type DatastoreEndpointEntryStruct struct {
@@ -492,12 +532,16 @@ func (v *DatastoreEndpointEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreEndpointEntryStructDef describes DatastoreEndpointEntryStruct.
-var DatastoreEndpointEntryStructDef = &spec.Struct{Name: "DatastoreEndpointEntryStruct", Fields: []spec.Field{
+var defDatastoreEndpointEntryStruct = &spec.Struct{Name: "DatastoreEndpointEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "FriendlyName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 }}
+
+// DatastoreEndpointEntryStructDef describes DatastoreEndpointEntryStruct in the Matter version of p.
+func DatastoreEndpointEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreEndpointEntryStruct)
+}
 
 // DatastoreEndpointGroupIDEntryStruct is the DatastoreEndpointGroupIDEntryStruct struct.
 type DatastoreEndpointGroupIDEntryStruct struct {
@@ -527,13 +571,17 @@ func (v *DatastoreEndpointGroupIDEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreEndpointGroupIDEntryStructDef describes DatastoreEndpointGroupIDEntryStruct.
-var DatastoreEndpointGroupIDEntryStructDef = &spec.Struct{Name: "DatastoreEndpointGroupIDEntryStruct", Fields: []spec.Field{
+var defDatastoreEndpointGroupIDEntryStruct = &spec.Struct{Name: "DatastoreEndpointGroupIDEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 3, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 3, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreEndpointGroupIDEntryStructDef describes DatastoreEndpointGroupIDEntryStruct in the Matter version of p.
+func DatastoreEndpointGroupIDEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreEndpointGroupIDEntryStruct)
+}
 
 // DatastoreGroupInformationEntryStruct is the DatastoreGroupInformationEntryStruct struct.
 type DatastoreGroupInformationEntryStruct struct {
@@ -569,15 +617,19 @@ func (v *DatastoreGroupInformationEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreGroupInformationEntryStructDef describes DatastoreGroupInformationEntryStruct.
-var DatastoreGroupInformationEntryStructDef = &spec.Struct{Name: "DatastoreGroupInformationEntryStruct", Fields: []spec.Field{
+var defDatastoreGroupInformationEntryStruct = &spec.Struct{Name: "DatastoreGroupInformationEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "GroupId", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "FriendlyName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 	{ID: 2, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65534", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65534}}},
 	{ID: 3, Name: "GroupCat", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 4, Name: "GroupCatVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65534", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65534}}},
-	{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreAccessControlEntryPrivilegeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreAccessControlEntryPrivilegeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreGroupInformationEntryStructDef describes DatastoreGroupInformationEntryStruct in the Matter version of p.
+func DatastoreGroupInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreGroupInformationEntryStruct)
+}
 
 // DatastoreGroupKeyMulticastPolicyEnum is the DatastoreGroupKeyMulticastPolicyEnum enum8.
 type DatastoreGroupKeyMulticastPolicyEnum uint8
@@ -588,11 +640,15 @@ const (
 	DatastoreGroupKeyMulticastPolicyAllNodes   DatastoreGroupKeyMulticastPolicyEnum = 1 // M
 )
 
-// DatastoreGroupKeyMulticastPolicyEnumDef describes DatastoreGroupKeyMulticastPolicyEnum.
-var DatastoreGroupKeyMulticastPolicyEnumDef = &spec.Enum{Name: "DatastoreGroupKeyMulticastPolicyEnum", Bits: 8, Values: []spec.EnumValue{
+var defDatastoreGroupKeyMulticastPolicyEnum = &spec.Enum{Name: "DatastoreGroupKeyMulticastPolicyEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "PerGroupId", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AllNodes", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreGroupKeyMulticastPolicyEnumDef describes DatastoreGroupKeyMulticastPolicyEnum in the Matter version of p.
+func DatastoreGroupKeyMulticastPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDatastoreGroupKeyMulticastPolicyEnum)
+}
 
 // DatastoreGroupKeySecurityPolicyEnum is the DatastoreGroupKeySecurityPolicyEnum enum8.
 type DatastoreGroupKeySecurityPolicyEnum uint8
@@ -602,10 +658,14 @@ const (
 	DatastoreGroupKeySecurityPolicyTrustFirst DatastoreGroupKeySecurityPolicyEnum = 0 // M
 )
 
-// DatastoreGroupKeySecurityPolicyEnumDef describes DatastoreGroupKeySecurityPolicyEnum.
-var DatastoreGroupKeySecurityPolicyEnumDef = &spec.Enum{Name: "DatastoreGroupKeySecurityPolicyEnum", Bits: 8, Values: []spec.EnumValue{
+var defDatastoreGroupKeySecurityPolicyEnum = &spec.Enum{Name: "DatastoreGroupKeySecurityPolicyEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "TrustFirst", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreGroupKeySecurityPolicyEnumDef describes DatastoreGroupKeySecurityPolicyEnum in the Matter version of p.
+func DatastoreGroupKeySecurityPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDatastoreGroupKeySecurityPolicyEnum)
+}
 
 // DatastoreGroupKeySetStruct is the DatastoreGroupKeySetStruct struct.
 type DatastoreGroupKeySetStruct struct {
@@ -689,18 +749,22 @@ func (v DatastoreGroupKeySetStruct) Clone() DatastoreGroupKeySetStruct {
 	return c
 }
 
-// DatastoreGroupKeySetStructDef describes DatastoreGroupKeySetStruct.
-var DatastoreGroupKeySetStructDef = &spec.Struct{Name: "DatastoreGroupKeySetStruct", Fields: []spec.Field{
+var defDatastoreGroupKeySetStruct = &spec.Struct{Name: "DatastoreGroupKeySetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "GroupKeySecurityPolicy", Type: spec.Type{Name: "DatastoreGroupKeySecurityPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreGroupKeySecurityPolicyEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "GroupKeySecurityPolicy", Type: spec.Type{Name: "DatastoreGroupKeySecurityPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreGroupKeySecurityPolicyEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "EpochKey0", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 3, Name: "EpochStartTime0", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 4, Name: "EpochKey1", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 5, Name: "EpochStartTime1", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 6, Name: "EpochKey2", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 7, Name: "EpochStartTime2", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "DatastoreGroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreGroupKeyMulticastPolicyEnumDef}, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
+	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "DatastoreGroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreGroupKeyMulticastPolicyEnum}, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
 }}
+
+// DatastoreGroupKeySetStructDef describes DatastoreGroupKeySetStruct in the Matter version of p.
+func DatastoreGroupKeySetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreGroupKeySetStruct)
+}
 
 // DatastoreNodeInformationEntryStruct is the DatastoreNodeInformationEntryStruct struct.
 type DatastoreNodeInformationEntryStruct struct {
@@ -727,12 +791,16 @@ func (v *DatastoreNodeInformationEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreNodeInformationEntryStructDef describes DatastoreNodeInformationEntryStruct.
-var DatastoreNodeInformationEntryStructDef = &spec.Struct{Name: "DatastoreNodeInformationEntryStruct", Fields: []spec.Field{
+var defDatastoreNodeInformationEntryStruct = &spec.Struct{Name: "DatastoreNodeInformationEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "FriendlyName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 2, Name: "CommissioningStatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "CommissioningStatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreNodeInformationEntryStructDef describes DatastoreNodeInformationEntryStruct in the Matter version of p.
+func DatastoreNodeInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreNodeInformationEntryStruct)
+}
 
 // DatastoreNodeKeySetEntryStruct is the DatastoreNodeKeySetEntryStruct struct.
 type DatastoreNodeKeySetEntryStruct struct {
@@ -759,12 +827,16 @@ func (v *DatastoreNodeKeySetEntryStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DatastoreNodeKeySetEntryStructDef describes DatastoreNodeKeySetEntryStruct.
-var DatastoreNodeKeySetEntryStructDef = &spec.Struct{Name: "DatastoreNodeKeySetEntryStruct", Fields: []spec.Field{
+var defDatastoreNodeKeySetEntryStruct = &spec.Struct{Name: "DatastoreNodeKeySetEntryStruct", Fields: []spec.Field{
 	{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 2, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "StatusEntry", Type: spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DatastoreNodeKeySetEntryStructDef describes DatastoreNodeKeySetEntryStruct in the Matter version of p.
+func DatastoreNodeKeySetEntryStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDatastoreNodeKeySetEntryStruct)
+}
 
 // AddKeySetRequest is the AddKeySet command payload.
 type AddKeySetRequest struct {
@@ -1537,9 +1609,8 @@ func decodeAttrNodeEndpointList(n spec.Node) (any, error) {
 	return spec.List[DatastoreEndpointEntryStruct](v), err
 }
 
-// Definition is the JointFabricDatastore cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrAnchorRootCa, Name: "AnchorRootCa",
@@ -1573,7 +1644,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrGroupKeySetList, Name: "GroupKeySetList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: DatastoreGroupKeySetStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: defDatastoreGroupKeySetStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1582,7 +1653,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrGroupList, Name: "GroupList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreGroupInformationEntryStruct", Kind: spec.KindStruct, Struct: DatastoreGroupInformationEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreGroupInformationEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreGroupInformationEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1591,7 +1662,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNodeList, Name: "NodeList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreNodeInformationEntryStruct", Kind: spec.KindStruct, Struct: DatastoreNodeInformationEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreNodeInformationEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreNodeInformationEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1600,7 +1671,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAdminList, Name: "AdminList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreAdministratorInformationEntryStruct", Kind: spec.KindStruct, Struct: DatastoreAdministratorInformationEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreAdministratorInformationEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreAdministratorInformationEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1609,7 +1680,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStatus, Name: "Status",
-			Type:        spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: DatastoreStatusEntryStructDef},
+			Type:        spec.Type{Name: "DatastoreStatusEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreStatusEntryStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1617,7 +1688,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEndpointGroupIdList, Name: "EndpointGroupIdList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointGroupIDEntryStruct", Kind: spec.KindStruct, Struct: DatastoreEndpointGroupIDEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointGroupIDEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreEndpointGroupIDEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1626,7 +1697,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEndpointBindingList, Name: "EndpointBindingList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointBindingEntryStruct", Kind: spec.KindStruct, Struct: DatastoreEndpointBindingEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointBindingEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreEndpointBindingEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1635,7 +1706,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNodeKeySetList, Name: "NodeKeySetList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreNodeKeySetEntryStruct", Kind: spec.KindStruct, Struct: DatastoreNodeKeySetEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreNodeKeySetEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreNodeKeySetEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1644,7 +1715,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNodeAclList, Name: "NodeAclList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreACLEntryStruct", Kind: spec.KindStruct, Struct: DatastoreACLEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreACLEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreACLEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1653,7 +1724,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrNodeEndpointList, Name: "NodeEndpointList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointEntryStruct", Kind: spec.KindStruct, Struct: DatastoreEndpointEntryStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "DatastoreEndpointEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreEndpointEntryStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1668,7 +1739,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: DatastoreGroupKeySetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: defDatastoreGroupKeySetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddKeySetRequest,
 		},
@@ -1678,7 +1749,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: DatastoreGroupKeySetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "DatastoreGroupKeySetStruct", Kind: spec.KindStruct, Struct: defDatastoreGroupKeySetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeUpdateKeySetRequest,
 		},
@@ -1703,7 +1774,7 @@ var Definition = &spec.Cluster{
 				{ID: 2, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65534", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65534}}},
 				{ID: 3, Name: "GroupCat", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 4, Name: "GroupCatVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65534", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65534}}},
-				{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreAccessControlEntryPrivilegeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreAccessControlEntryPrivilegeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddGroupRequest,
 		},
@@ -1718,7 +1789,7 @@ var Definition = &spec.Cluster{
 				{ID: 2, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
 				{ID: 3, Name: "GroupCat", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 4, Name: "GroupCatVersion", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
-				{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: DatastoreAccessControlEntryPrivilegeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+				{ID: 5, Name: "GroupPermission", Type: spec.Type{Name: "DatastoreAccessControlEntryPrivilegeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDatastoreAccessControlEntryPrivilegeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 			},
 			Decode: decodeUpdateGroupRequest,
 		},
@@ -1853,7 +1924,7 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "EndpointId", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Binding", Type: spec.Type{Name: "DatastoreBindingTargetStruct", Kind: spec.KindStruct, Struct: DatastoreBindingTargetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Binding", Type: spec.Type{Name: "DatastoreBindingTargetStruct", Kind: spec.KindStruct, Struct: defDatastoreBindingTargetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddBindingToEndpointForNodeRequest,
 		},
@@ -1876,7 +1947,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister},
 			Fields: []spec.Field{
 				{ID: 0, Name: "NodeId", Type: spec.Type{Name: "node-id", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "AclEntry", Type: spec.Type{Name: "DatastoreAccessControlEntryStruct", Kind: spec.KindStruct, Struct: DatastoreAccessControlEntryStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "AclEntry", Type: spec.Type{Name: "DatastoreAccessControlEntryStruct", Kind: spec.KindStruct, Struct: defDatastoreAccessControlEntryStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeAddAclToNodeRequest,
 		},
@@ -1894,4 +1965,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the JointFabricDatastore cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	admincommdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
@@ -33,6 +34,7 @@ func TestCommissioningCompleteEndsTheWindow(t *testing.T) {
 		for _, windowFirst := range []bool{true, false} {
 			b := newStartedBridge(t)
 			gc, gcRole := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{
+				Version:            versiontest.Profile(),
 				LocationCapability: gencommdef.RegulatoryLocationTypeIndoor, FailSafeExpiryLengthSeconds: 600,
 			})
 			w := NewDisarmedWindowForTest()

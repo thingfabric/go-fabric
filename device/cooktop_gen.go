@@ -33,11 +33,11 @@ var typeCooktop = Type{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory: true,
 			Features:  0x4, FeatureNames: []string{"OFFONLY"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 	},
 }

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package commissionercontrol
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0751
 	Name                         = "CommissionerControl"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -53,10 +53,14 @@ const (
 	SupportedDeviceCategoryFabricSynchronization SupportedDeviceCategoryBitmap = 1 << 0 // O
 )
 
-// SupportedDeviceCategoryBitmapDef describes SupportedDeviceCategoryBitmap.
-var SupportedDeviceCategoryBitmapDef = &spec.Bitmap{Name: "SupportedDeviceCategoryBitmap", Bits: 32, Members: []spec.BitmapMember{
+var defSupportedDeviceCategoryBitmap = &spec.Bitmap{Name: "SupportedDeviceCategoryBitmap", Bits: 32, Members: []spec.BitmapMember{
 	{Name: "FabricSynchronization", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// SupportedDeviceCategoryBitmapDef describes SupportedDeviceCategoryBitmap in the Matter version of p.
+func SupportedDeviceCategoryBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defSupportedDeviceCategoryBitmap)
+}
 
 // RequestCommissioningApprovalRequest is the RequestCommissioningApproval command payload.
 type RequestCommissioningApprovalRequest struct {
@@ -241,13 +245,12 @@ func decodeCommissioningRequestResultEvent(n spec.Node) (any, error) {
 	return spec.DecodeStruct[CommissioningRequestResultEvent](n)
 }
 
-// Definition is the CommissionerControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedDeviceCategories, Name: "SupportedDeviceCategories",
-			Type:        spec.Type{Name: "SupportedDeviceCategoryBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: SupportedDeviceCategoryBitmapDef},
+			Type:        spec.Type{Name: "SupportedDeviceCategoryBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: defSupportedDeviceCategoryBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage},
 			Default:     spec.NumberDefault(0),
@@ -308,4 +311,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the CommissionerControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

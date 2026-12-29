@@ -134,7 +134,7 @@ func groupLiveNode(t *testing.T, name string) (*node.Node, *onoff.Server) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

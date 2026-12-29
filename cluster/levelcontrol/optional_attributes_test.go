@@ -16,6 +16,7 @@ import (
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func readAttr(srv *levelcontrol.Server, id datatype.AttributeID) (any, bool) {
@@ -28,9 +29,9 @@ func rate(v uint8) *spec.Nullable[uint8] { return new(spec.ValueOf(v)) }
 // what moves the level.
 func optionalConfigs(tt *uint16, r *spec.Nullable[uint8]) map[string]levelcontrol.Config {
 	return map[string]levelcontrol.Config{
-		"held":   levelcontrol.HeldConfig{CurrentLevel: u8(4), OnOffTransitionTime: tt, DefaultMoveRate: r},
-		"native": levelcontrol.PortConfig{Source: levelcontrol.NewNativeSource(&silentRamp{}, nil, levelcontrol.NativeConfig{}), OnOffTransitionTime: tt, DefaultMoveRate: r},
-		"engine": levelcontrol.PortConfig{Source: levelcontrol.NewNativeSource(&silentRamp{}, nil, levelcontrol.NativeConfig{}), Transitions: &levelcontrol.Transitions{}, OnOffTransitionTime: tt, DefaultMoveRate: r},
+		"held":   levelcontrol.HeldConfig{Version: versiontest.Profile(), CurrentLevel: u8(4), OnOffTransitionTime: tt, DefaultMoveRate: r},
+		"native": levelcontrol.PortConfig{Version: versiontest.Profile(), Source: levelcontrol.NewNativeSource(&silentRamp{}, nil, levelcontrol.NativeConfig{}), OnOffTransitionTime: tt, DefaultMoveRate: r},
+		"engine": levelcontrol.PortConfig{Version: versiontest.Profile(), Source: levelcontrol.NewNativeSource(&silentRamp{}, nil, levelcontrol.NativeConfig{}), Transitions: &levelcontrol.Transitions{}, OnOffTransitionTime: tt, DefaultMoveRate: r},
 	}
 }
 
@@ -77,11 +78,11 @@ func TestOptionalAttributesAreServedWhenConfigured(t *testing.T) {
 // an attribute that is not served takes no value.
 func TestOptionalAttributesRefusedValues(t *testing.T) {
 	t.Parallel()
-	if _, err := levelcontrol.New(levelcontrol.HeldConfig{DefaultMoveRate: rate(0)}); err == nil {
+	if _, err := levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), DefaultMoveRate: rate(0)}); err == nil {
 		t.Error("New took a DefaultMoveRate of 0")
 	}
 	ctx := contract.WithSubject(t.Context(), contract.InternalSubject())
-	srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{DefaultMoveRate: rate(5)}))
+	srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{Version: versiontest.Profile(), DefaultMoveRate: rate(5)}))
 	if err := srv.SetAttributes(ctx, lvldef.Patch{DefaultMoveRate: rate(0)}); err == nil {
 		t.Error("SetAttributes took a DefaultMoveRate of 0")
 	}
@@ -105,6 +106,7 @@ func TestOptionalAttributesWritten(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		srv := mustServer(levelcontrol.New(levelcontrol.HeldConfig{
+			Version:      versiontest.Profile(),
 			CurrentLevel: u8(4), ManageTransitions: true, OnOffTransitionTime: u16(0), DefaultMoveRate: new(spec.NullOf[uint8]()),
 		}))
 		var told []datatype.AttributeID
@@ -175,7 +177,8 @@ func TestOptionalAttributesOnTheHandOffPath(t *testing.T) {
 			t.Parallel()
 			dev := &silentRamp{}
 			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{
-				Source: levelcontrol.NewNativeSource(dev, nil, levelcontrol.NativeConfig{}), OnOffTransitionTime: u16(20), DefaultMoveRate: rate(5),
+				Version: versiontest.Profile(),
+				Source:  levelcontrol.NewNativeSource(dev, nil, levelcontrol.NativeConfig{}), OnOffTransitionTime: u16(20), DefaultMoveRate: rate(5),
 			}))
 			wantInvoke(t, srv, tc.cmd, tc.req)
 			if !slices.Equal(dev.log, []string{tc.want}) {

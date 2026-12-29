@@ -32,15 +32,15 @@ var typeIrrigationSystem = Type{
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0060, Name: "OperationalState", Conformance: "O",
-			Definition: operationalstatedef.Definition,
+			Definition: operationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-			Definition: flowmeasurementdef.Definition,
+			Definition: flowmeasurementdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

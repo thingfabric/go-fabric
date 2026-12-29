@@ -11,6 +11,7 @@ import (
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/contract"
@@ -56,7 +57,7 @@ func (p *p10Source) MatterClusterServers() []contract.ClusterServer { return p.s
 // newP10Plug is a plug under key; misplaced adds a RootNode singleton.
 func newP10Plug(t *testing.T, key string, misplaced bool) *p10Plug {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestRefusedReassemblyKeepsTheServedInstance(t *testing.T) {
 // hook — a concurrent Bridge().Reassemble may have staged it — and only
 // the settled hook drops it.
 func TestApplyStagedLeavesAMismatchUnlessSettled(t *testing.T) {
-	served, other := &endpoint.Topology{}, &endpoint.Topology{}
+	served, other := &endpoint.Topology{Version: versiontest.Profile()}, &endpoint.Topology{Version: versiontest.Profile()}
 	inst := map[string]*servedInstance{"k": {}}
 	st := &stagedSnapshot{topo: other, instances: inst}
 	a := &Aggregator{staged: st}

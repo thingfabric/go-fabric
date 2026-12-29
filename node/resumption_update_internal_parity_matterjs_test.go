@@ -40,7 +40,9 @@ func TestUpdateNOCDropsResumptionRecordsParity(t *testing.T) {
 		t.Fatalf("UpsertResumption: %v", err)
 	}
 	logger := slog.New(slog.DiscardHandler)
-	br, err := bridge.New(func(context.Context) (*endpoint.Topology, error) { return &endpoint.Topology{}, nil }, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, logger)
+	br, err := bridge.New(func(context.Context) (*endpoint.Topology, error) {
+		return &endpoint.Topology{Version: versiontest.Profile()}, nil
+	}, mdns.NewNoop(), bridge.Config{Version: versiontest.Profile()}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}

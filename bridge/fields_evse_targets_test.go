@@ -18,8 +18,10 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/energy"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/tlv"
@@ -53,11 +55,11 @@ func TestSetTargetsEleventhTargetIsServerJudged(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			fields, ok, err := decodeByDefinition(im.WildcardCommandPath{Cluster: evse.ClusterID, Command: evse.CmdSetTargets}, dec, el)
+			fields, ok, err := decodeByDefinition(spec.DefinitionsOf(versiontest.Profile()), im.WildcardCommandPath{Cluster: evse.ClusterID, Command: evse.CmdSetTargets}, dec, el)
 			if !ok || err != nil {
 				t.Fatalf("decodeByDefinition: ok %t, %v; want the request decoded for the server", ok, err)
 			}
-			srv, err := energy.NewEnergyEvse(energy.EvseConfig{Features: evse.FeatureChargingPreferences})
+			srv, err := energy.NewEnergyEvse(energy.EvseConfig{Version: versiontest.Profile(), Features: evse.FeatureChargingPreferences})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -60,6 +61,9 @@ type fakeDispatcher struct {
 	writes []bool
 	timed  []bool
 }
+
+// Version implements [im.Dispatcher].
+func (*fakeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	n, ok := d.sizes[uint32(p.Attribute)]
@@ -211,7 +215,7 @@ func expectOpcode(t *testing.T, s *scripted, opcode uint8) msg {
 
 func decodeReport(t *testing.T, b []byte) im.ReportData {
 	t.Helper()
-	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(b), wire.AttributeValueReader, nil)
+	rd, err := im.UnmarshalReportDataTLV(tlv.NewDecoder(b), wire.AttributeValueReader(spec.DefinitionsOf(versiontest.Profile())), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -556,6 +560,9 @@ type blockingDispatcher struct {
 	entered, release chan struct{}
 }
 
+// Version implements [im.Dispatcher].
+func (*blockingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 func (d *blockingDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	close(d.entered)
 	<-d.release
@@ -739,7 +746,7 @@ func TestReportValues(t *testing.T) {
 	path := func(ep datatype.EndpointNumber, cl datatype.ClusterID, attr datatype.AttributeID) im.ConcreteAttributePath {
 		return im.ConcreteAttributePath{Endpoint: ep, Cluster: cl, Attribute: attr}
 	}
-	r := &interaction.Report{Attributes: []interaction.AttributeData{
+	r := &interaction.Report{Version: versiontest.Profile(), Attributes: []interaction.AttributeData{
 		{Path: path(1, 6, 0), Value: node(1)},
 		{Path: path(1, 8, 0), Value: node(2)},
 		{Path: path(2, 6, 0), Value: node(3)},
@@ -747,11 +754,11 @@ func TestReportValues(t *testing.T) {
 		{Path: path(1, 6, 1), Value: node(5)},
 	}}
 	v := r.Values(1, 6)
-	if len(v) != 2 || v[0].El.Uint != 4 || v[1].El.Uint != 5 {
+	if len(v.Nodes) != 2 || v.Nodes[0].El.Uint != 4 || v.Nodes[1].El.Uint != 5 {
 		t.Fatalf("values %+v", v)
 	}
 	var none *interaction.Report
-	if len(none.Values(1, 6)) != 0 || len(r.Values(3, 6)) != 0 {
+	if len(none.Values(1, 6).Nodes) != 0 || len(r.Values(3, 6).Nodes) != 0 {
 		t.Fatal("values from no report")
 	}
 }
@@ -762,6 +769,9 @@ type lazyDispatcher struct {
 	*fakeDispatcher
 	reads atomic.Int32
 }
+
+// Version implements [im.Dispatcher].
+func (*lazyDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *lazyDispatcher) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.reads.Add(1)

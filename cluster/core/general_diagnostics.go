@@ -26,6 +26,8 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/netwatch"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -38,6 +40,12 @@ import (
 // supplies its faults ([GeneralDiagnosticsConfig].Faults); UpTime and
 // TotalOperationalHours come from a monotonic clock.
 type GeneralDiagnostics struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves; instFaults the one with the host's fault lists.
+	inst, instFaults *specserver.Elements
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// mu guards clock, startTime, startMono, rebootCount, baseOperationalTime,
 	// deviceLoad, endpoint and emitter. opMu is taken after it.
 	mu sync.RWMutex
@@ -158,8 +166,7 @@ type GeneralDiagnostics struct {
 // it as well; the counters, the clocks and the test-event gate are this
 // server's.
 const (
-	gendiagClusterID       = gendiagdef.ClusterID
-	gendiagClusterRevision = gendiagdef.Revision
+	gendiagClusterID = gendiagdef.ClusterID
 
 	gendiagAttrNetworkInterfaces        = gendiagdef.AttrNetworkInterfaces
 	gendiagAttrRebootCount              = gendiagdef.AttrRebootCount
@@ -211,14 +218,14 @@ const (
 // DeviceLoadStatus ("Rev >= v3", mandatory at revision 3, which
 // cluster/spec resolves; declared to keep the list explicit). BootReason and the three fault
 // lists stay out — matter.js's bridge sample does not advertise them.
-var gendiagInst = mustInstance(gendiagdef.Definition, specserver.Selection{
+var gendiagInst = derived(gendiagdef.Definition, specserver.Selection{
 	Features:   gendiagFeatureDataModelTest,
 	Attributes: []datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
 // gendiagInstNoFeatures is the same surface without DMTEST, for a server
 // built with [GeneralDiagnosticsFeatures.DataModelTest] false.
-var gendiagInstNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
+var gendiagInstNoFeatures = derived(gendiagdef.Definition, specserver.Selection{
 	Attributes: []datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus},
 })
 
@@ -239,12 +246,12 @@ var (
 // gendiagInstFaults and gendiagInstFaultsNoFeatures are gendiagInst and
 // gendiagInstNoFeatures with the fault lists and events.
 var (
-	gendiagInstFaults = mustInstance(gendiagdef.Definition, specserver.Selection{
+	gendiagInstFaults = derived(gendiagdef.Definition, specserver.Selection{
 		Features:   gendiagFeatureDataModelTest,
 		Attributes: append([]datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
-	gendiagInstFaultsNoFeatures = mustInstance(gendiagdef.Definition, specserver.Selection{
+	gendiagInstFaultsNoFeatures = derived(gendiagdef.Definition, specserver.Selection{
 		Attributes: append([]datatype.AttributeID{gendiagAttrTotalOperationalHours, gendiagAttrDeviceLoadStatus}, gendiagFaultAttrs...),
 		Events:     gendiagFaultEvents,
 	})
@@ -261,6 +268,9 @@ type GeneralDiagnosticsFeatures struct {
 // GeneralDiagnosticsConfig is a GeneralDiagnostics server's
 // configuration.
 type GeneralDiagnosticsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// BootReason is the BootReason attribute, supplied by the host's
 	// bootstrap (typically [gendiagdef.BootReasonPowerOnReboot] for a cold
 	// start, or [gendiagdef.BootReasonSoftwareUpdateCompleted] after an OTA).
@@ -357,6 +367,9 @@ type GeneralDiagnosticsConfig struct {
 // NewGeneralDiagnostics returns the server with cfg, its uptime counted
 // from the construction.
 func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, error) {
+	if err := versiondef.Check(cfg.Version, "core.GeneralDiagnosticsConfig"); err != nil {
+		return nil, err
+	}
 	features := GeneralDiagnosticsFeatures{DataModelTest: true}
 	if cfg.Features != nil {
 		features = *cfg.Features
@@ -368,7 +381,22 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 		}
 		key = bytes.Clone(cfg.TestEnableKey)
 	}
+	plain, withFaults := gendiagInst, gendiagInstFaults
+	if !features.DataModelTest {
+		plain, withFaults = gendiagInstNoFeatures, gendiagInstFaultsNoFeatures
+	}
+	inst, err := plain.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
+	instFaults, err := withFaults.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	g := &GeneralDiagnostics{
+		inst:                inst,
+		instFaults:          instFaults,
+		profile:             cfg.Version,
 		clock:               clock.Or(cfg.Clock),
 		bootReason:          cfg.BootReason,
 		noDataModelTest:     !features.DataModelTest,
@@ -378,6 +406,7 @@ func NewGeneralDiagnostics(cfg GeneralDiagnosticsConfig) (*GeneralDiagnostics, e
 		testEnableKey:       key,
 		testTrigger:         cfg.TestEventTriggers,
 		ifaceRules: networkInterfaceRules{
+			nameMax:       maxLength(gendiagdef.NetworkInterfaceDef(cfg.Version).Fields, "Name"),
 			interfaceType: cfg.NetworkInterfaceType,
 			advertised:    slices.Clone(cfg.AdvertisedInterfaces),
 		},
@@ -423,17 +452,8 @@ func (g *GeneralDiagnostics) TotalOperationalTime() time.Duration {
 // def is the definition bound to the server's feature selection.
 func (g *GeneralDiagnostics) def() *specserver.Elements {
 	g.mu.RLock()
-	faults := g.faults != nil
-	g.mu.RUnlock()
-	switch {
-	case faults && g.noDataModelTest:
-		return gendiagInstFaultsNoFeatures
-	case faults:
-		return gendiagInstFaults
-	case g.noDataModelTest:
-		return gendiagInstNoFeatures
-	}
-	return gendiagInst
+	defer g.mu.RUnlock()
+	return g.defLocked()
 }
 
 // CheckDataModelTest holds the feature selection against the node's
@@ -560,15 +580,10 @@ func (g *GeneralDiagnostics) readPlain(attrID datatype.AttributeID) (any, bool) 
 
 // defLocked is def with mu held.
 func (g *GeneralDiagnostics) defLocked() *specserver.Elements {
-	switch {
-	case g.faults != nil && g.noDataModelTest:
-		return gendiagInstFaultsNoFeatures
-	case g.faults != nil:
-		return gendiagInstFaults
-	case g.noDataModelTest:
-		return gendiagInstNoFeatures
+	if g.faults != nil {
+		return g.instFaults
 	}
-	return gendiagInst
+	return g.inst
 }
 
 // MatterWrite always rejects — GeneralDiagnostics is read-only: a served
@@ -1008,7 +1023,7 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) spec.List[gendiagde
 			continue
 		}
 		entry := gendiagdef.NetworkInterface{
-			Name:          interfaceName(iface.Name),
+			Name:          interfaceName(iface.Name, rules.nameMax),
 			IsOperational: rules.operational(iface.Name),
 			// Nothing here probes whether a service outside is reached: null.
 			OffPremiseServicesReachableIPv4: spec.NullOf[bool](),
@@ -1042,6 +1057,8 @@ func enumerateNetworkInterfaces(rules networkInterfaceRules) spec.List[gendiagde
 type networkInterfaceRules struct {
 	// interfaceType is the Type of every entry; zero is Ethernet.
 	interfaceType gendiagdef.InterfaceTypeEnum
+	// nameMax is the length the definition bounds an entry's Name to.
+	nameMax int
 	// advertised are the interfaces the advertiser is restricted to;
 	// empty is every interface.
 	advertised []string
@@ -1275,7 +1292,7 @@ func (g *GeneralDiagnostics) runFaults(w *faultsWorker, gen uint64) {
 // unknown enum value or an entry past the list's maximum; a dropped value
 // is logged once per list.
 func (g *GeneralDiagnostics) faultListsOf(f contract.Faults) [3][]uint8 {
-	enums := [3]*spec.Enum{gendiagdef.HardwareFaultEnumDef, gendiagdef.RadioFaultEnumDef, gendiagdef.NetworkFaultEnumDef}
+	enums := [3]*spec.Enum{gendiagdef.HardwareFaultEnumDef(g.profile), gendiagdef.RadioFaultEnumDef(g.profile), gendiagdef.NetworkFaultEnumDef(g.profile)}
 	limits := [3]int{11, 7, 4} // the lists' constraints, "max 11", "max 7", "max 4"
 	var out [3][]uint8
 	for i, in := range [3][]uint8{f.Hardware, f.Radio, f.Network} {
@@ -1417,26 +1434,14 @@ func (g *GeneralDiagnostics) logger() *slog.Logger {
 	return slog.Default()
 }
 
-// maxInterfaceName is the NetworkInterface Name field's maximum
-// length in bytes, read from its constraint in the generated definition
-// ("max 32", parity/schema.json).
-var maxInterfaceName = func() int {
-	for i := range gendiagdef.NetworkInterfaceDef.Fields {
-		if f := &gendiagdef.NetworkInterfaceDef.Fields[i]; f.Name == "Name" && f.Constraint.Max != nil {
-			return int(f.Constraint.Max.Int)
-		}
-	}
-	panic("generaldiagnostics: NetworkInterface.Name states no maximum length")
-}()
-
-// interfaceName is the OS interface name cut to [maxInterfaceName] bytes,
+// interfaceName is the OS interface name cut to limit bytes,
 // never inside a rune: a longer name keeps its longest prefix that fits
 // and ends on a rune boundary.
-func interfaceName(name string) string {
-	if len(name) <= maxInterfaceName {
+func interfaceName(name string, limit int) string {
+	if len(name) <= limit {
 		return name
 	}
-	cut := maxInterfaceName
+	cut := limit
 	for cut > 0 && !utf8.RuneStart(name[cut]) {
 		cut--
 	}

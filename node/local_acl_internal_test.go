@@ -14,6 +14,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -69,7 +70,7 @@ func TestLocalACLEntryTakesTheACLWriteLock(t *testing.T) {
 			// The entry is the AccessControl server's write
 			// (AccessControl.EnsureEntry): the server reads through the
 			// pausing port.
-			server, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: port})
+			server, err := core.NewAccessControl(ctx, core.AccessControlConfig{Version: versiontest.Profile(), Store: port})
 			if err != nil {
 				t.Fatal(err)
 			}

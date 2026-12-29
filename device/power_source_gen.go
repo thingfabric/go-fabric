@@ -31,7 +31,7 @@ var typePowerSource = Type{
 		{
 			ID: 0x002F, Name: "PowerSource", Conformance: "M",
 			Mandatory:  true,
-			Definition: powersourcedef.Definition,
+			Definition: powersourcedef.Definition(matter16),
 		},
 	},
 }

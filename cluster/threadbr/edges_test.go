@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tbrm "thingfabric.dev/go-fabric/cluster/spec/threadborderroutermanagement"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -47,7 +48,7 @@ func TestManagementEdges(t *testing.T) {
 	} {
 		none := newFake()
 		none.notFound = true
-		f, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{BorderRouter: failingBorderRouter{none}})
+		f, err := threadbr.NewManagement(context.Background(), threadbr.ManagementConfig{Version: versiontest.Profile(), BorderRouter: failingBorderRouter{none}})
 		mustT(t, err)
 		f.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 1, true }, nil)
 		if _, st := invoke(f, tbrm.CmdSetActiveDatasetRequest, tbrm.SetActiveDatasetRequestRequest{ActiveDataset: chipDataset}); st != contract.StatusSuccess {
@@ -101,7 +102,7 @@ func TestDiagnosticsEdges(t *testing.T) {
 	if v := read(t, s, uint32(tnd.AttrNetworkName)); v != nil {
 		t.Errorf("NetworkName over 16 bytes = %v", v)
 	}
-	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: tnd.FeatureMleCounts}); err != nil {
+	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{Version: versiontest.Profile(), BorderRouter: br, Features: tnd.FeatureMleCounts}); err != nil {
 		t.Errorf("MleCounts alone = %v", err)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
@@ -325,6 +326,9 @@ type clusterStatusDispatcher struct {
 	clusterStatus uint8
 	globalStatus  contract.Status
 }
+
+// Version implements [im.Dispatcher].
+func (*clusterStatusDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *clusterStatusDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: contract.StatusSuccess}}

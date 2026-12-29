@@ -32,13 +32,13 @@ var typePumpController = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
 			Mandatory:    true,
 			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+			Definition:   bindingdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

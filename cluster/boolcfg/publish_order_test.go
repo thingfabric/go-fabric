@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/boolcfg"
 	def "thingfabric.dev/go-fabric/cluster/spec/booleanstateconfiguration"
@@ -25,6 +26,7 @@ import (
 func TestPublishedAlarmsFollowTheServersState(t *testing.T) {
 	t.Parallel()
 	s, err := boolcfg.New(boolcfg.Config{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureVisual | def.FeatureAudible, Attributes: []datatype.AttributeID{def.AttrAlarmsEnabled},
 		AlarmsSupported: def.AlarmModeVisual | def.AlarmModeAudible, AlarmsEnabled: def.AlarmModeVisual | def.AlarmModeAudible,
 	})
@@ -96,7 +98,7 @@ func (l *faultLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber,
 // fault the attribute holds.
 func TestSensorFaultEventsKeepTheOrderOfTheFaults(t *testing.T) {
 	t.Parallel()
-	s, err := boolcfg.New(boolcfg.Config{Features: def.FeatureFaultEvents, Attributes: []datatype.AttributeID{def.AttrSensorFault}})
+	s, err := boolcfg.New(boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureFaultEvents, Attributes: []datatype.AttributeID{def.AttrSensorFault}})
 	if err != nil {
 		t.Fatal(err)
 	}

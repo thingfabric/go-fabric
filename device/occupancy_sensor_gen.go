@@ -33,16 +33,16 @@ var typeOccupancySensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0406, Name: "OccupancySensing", Conformance: "M",
 			Mandatory:  true,
-			Definition: occupancysensingdef.Definition,
+			Definition: occupancysensingdef.Definition(matter16),
 		},
 		{
 			ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
-			Definition: booleanstateconfigurationdef.Definition,
+			Definition: booleanstateconfigurationdef.Definition(matter16),
 		},
 	},
 }

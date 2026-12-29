@@ -17,6 +17,7 @@ import (
 	soildef "thingfabric.dev/go-fabric/cluster/spec/soilmeasurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSoilSensorEndpoint: the soil sensor is a SoilSensor endpoint whose
@@ -63,7 +64,7 @@ func TestSoilSensorEndpoint(t *testing.T) {
 func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 	f, n := startFleetNode(t)
 	br := n.Bridge()
-	pscfg, err := mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{})
+	pscfg, err := mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -80,7 +81,7 @@ func TestNodeClustersOnRootAndAggregator(t *testing.T) {
 		t.Error("an unknown key resolved")
 	}
 
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: f.actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: f.actions})
 	if err != nil {
 		t.Fatal(err)
 	}

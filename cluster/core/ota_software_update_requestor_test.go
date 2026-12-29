@@ -384,6 +384,7 @@ func newOtaHarness(t *testing.T, mutate func(*OTARequestorConfig)) *otaHarness {
 	}}
 	h.provider.answer = func(int) (provdef.QueryImageResponse, error) { return h.available(2), nil }
 	cfg := OTARequestorConfig{
+		Version: versiontest.Profile(),
 		NodeInformation: func() OTANodeInformation {
 			h.infoMu.Lock()
 			defer h.infoMu.Unlock()
@@ -474,7 +475,7 @@ func TestOTARequestor_Initialize(t *testing.T) {
 	if !slices.Contains(h.r.MatterDescribe().AcceptedCommands, otadef.CmdAnnounceOtaProvider) || len(h.r.MatterDescribe().Events) != 3 {
 		t.Fatal("AnnounceOTAProvider accepted and the three events listed")
 	}
-	if _, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{DownloadDir: "x"}); err == nil {
+	if _, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{Version: versiontest.Profile(), DownloadDir: "x"}); err == nil {
 		t.Fatal("no NodeInformation accepted")
 	}
 }
@@ -1177,6 +1178,7 @@ func TestOTARequestor_Persistence(t *testing.T) {
 	h.r.prepareApplyUpdate(context.Background(), 2, h.r.downloadPath(), nil, []byte("token-12345678"))
 
 	r2, err := NewOTASoftwareUpdateRequestor(OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: h.r.cfg.NodeInformation, DownloadDir: h.dir, Store: h.store, TimeSource: h.clock,
 	})
 	if err != nil {

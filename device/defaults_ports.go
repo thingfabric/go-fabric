@@ -93,7 +93,8 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 		return nil, notServed(fmt.Errorf("fancontrol: %w", errNoPort))
 	}
 	cfg := fan.Config{
-		Source: d.StateSource, Stepper: d.Stepper,
+		Version: b.version,
+		Source:  d.StateSource, Stepper: d.Stepper,
 		Features: fandef.Feature(b.opts.Features), DeviceType: b.deviceType, Logger: b.logger,
 	}
 	if v, ok := consume8(b.initial, fandef.AttrFanModeSequence); ok {
@@ -118,7 +119,7 @@ func newFanControlServer(b defaultBuild) (contract.ClusterServer, error) {
 // held server does: a "with On/Off" command switches the OnOff server,
 // and the colour temperature follows the level (CoupleColorTempToLevel).
 func newLevelControlPortServer(b defaultBuild, d lvldef.Declare) (contract.ClusterServer, error) {
-	cfg := levelcontrol.PortConfig{Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
+	cfg := levelcontrol.PortConfig{Version: b.version, Source: d.LevelSource, Features: lvldef.Feature(b.opts.Features)}
 	cfg.OnOffTransitionTime, cfg.DefaultMoveRate = optionalLevelAttributes(b)
 	if d.Transitions {
 		t := &levelcontrol.Transitions{Clock: b.clock}
@@ -224,7 +225,7 @@ func modeServer(newServer func(modebase.Config) (*modebase.Server, error), port 
 		if p == nil {
 			return nil, notServed(fmt.Errorf("%s: %w", b.def.Name, errNoPort))
 		}
-		cfg := modebase.Config{Changer: p, Features: modebase.Feature(b.opts.Features), Logger: b.logger}
+		cfg := modebase.Config{Version: b.version, Changer: p, Features: modebase.Feature(b.opts.Features), Logger: b.logger}
 		if v, ok := b.initial[modeAttrSupportedModes]; ok {
 			delete(b.initial, modeAttrSupportedModes)
 			cfg.SupportedModes = modeOptionsOf(v)

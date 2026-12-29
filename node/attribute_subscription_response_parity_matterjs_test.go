@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -139,7 +140,7 @@ func subscribeWithProbe(t *testing.T, paths []im.ConcreteAttributePath) *subscri
 	// The generated LevelControl server, whose five attributes the host
 	// sets itself — the kit's self-held default derives RemainingTime from
 	// its transition.
-	lvl, err := specserver.New(levelcontrol.Definition, specserver.Selection{
+	lvl, err := specserver.New(levelcontrol.Definition(versiontest.Profile()), specserver.Selection{
 		Features:   uint32(levelcontrol.FeatureOnOff | levelcontrol.FeatureLighting),
 		Attributes: []datatype.AttributeID{levelcontrol.AttrMinLevel, levelcontrol.AttrMaxLevel},
 	}, specserver.Config{Unimplemented: true})

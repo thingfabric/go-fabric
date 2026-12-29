@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -48,28 +49,28 @@ func TestDecodeValueRoundTrip(t *testing.T) {
 		node spec.Node
 		want any
 	}{
-		{"OnOff.OnOff", attrType(t, onoff.Definition, uint32(onoff.AttrOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutBool(e, tag, true) }), true},
-		{"OnOff.OnTime", attrType(t, onoff.Definition, uint32(onoff.AttrOnTime)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutUint(e, tag, uint16(300)) }), uint64(300)},
-		{"OnOff.StartUpOnOff null", attrType(t, onoff.Definition, uint32(onoff.AttrStartUpOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"OnOff.OnOff", attrType(t, onoff.Definition(versiontest.Profile()), uint32(onoff.AttrOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutBool(e, tag, true) }), true},
+		{"OnOff.OnTime", attrType(t, onoff.Definition(versiontest.Profile()), uint32(onoff.AttrOnTime)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutUint(e, tag, uint16(300)) }), uint64(300)},
+		{"OnOff.StartUpOnOff null", attrType(t, onoff.Definition(versiontest.Profile()), uint32(onoff.AttrStartUpOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutNullable(spec.PutUint[onoff.StartUpOnOffEnum])(e, tag, spec.NullOf[onoff.StartUpOnOffEnum]())
 		}), nil},
-		{"OnOff.StartUpOnOff", attrType(t, onoff.Definition, uint32(onoff.AttrStartUpOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"OnOff.StartUpOnOff", attrType(t, onoff.Definition(versiontest.Profile()), uint32(onoff.AttrStartUpOnOff)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutNullable(spec.PutUint[onoff.StartUpOnOffEnum])(e, tag, spec.ValueOf(onoff.StartUpOnOffToggle))
 		}), uint64(onoff.StartUpOnOffToggle)},
-		{"Descriptor.DeviceTypeList", attrType(t, descriptor.Definition, uint32(descriptor.AttrDeviceTypeList)), spectest.Decode(t, spectest.Encode(t, dtl)), []any{
+		{"Descriptor.DeviceTypeList", attrType(t, descriptor.Definition(versiontest.Profile()), uint32(descriptor.AttrDeviceTypeList)), spectest.Decode(t, spectest.Encode(t, dtl)), []any{
 			map[uint32]any{0: uint64(0x0016), 1: uint64(3)}, map[uint32]any{0: uint64(0x010A), 1: uint64(2)},
 		}},
-		{"Descriptor.ServerList", attrType(t, descriptor.Definition, uint32(descriptor.AttrServerList)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"Descriptor.ServerList", attrType(t, descriptor.Definition(versiontest.Profile()), uint32(descriptor.AttrServerList)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutList(spec.PutUint[uint32])(e, tag, []uint32{6, 0x1D})
 		}), []any{uint64(6), uint64(0x1D)}},
-		{"PowerSource.Status", attrType(t, powersource.Definition, uint32(powersource.AttrStatus)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"PowerSource.Status", attrType(t, powersource.Definition(versiontest.Profile()), uint32(powersource.AttrStatus)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutUint(e, tag, powersource.PowerSourceStatusActive)
 		}), uint64(1)},
-		{"PowerSource.Description", attrType(t, powersource.Definition, uint32(powersource.AttrDescription)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutString(e, tag, "mains") }), "mains"},
-		{"PowerSource.BatVoltage", attrType(t, powersource.Definition, uint32(powersource.AttrBatVoltage)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"PowerSource.Description", attrType(t, powersource.Definition(versiontest.Profile()), uint32(powersource.AttrDescription)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) { spec.PutString(e, tag, "mains") }), "mains"},
+		{"PowerSource.BatVoltage", attrType(t, powersource.Definition(versiontest.Profile()), uint32(powersource.AttrBatVoltage)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutNullable(spec.PutUint[uint32])(e, tag, spec.ValueOf(uint32(3300)))
 		}), uint64(3300)},
-		{"PowerSource.ActiveWiredFaults", attrType(t, powersource.Definition, uint32(powersource.AttrActiveWiredFaults)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
+		{"PowerSource.ActiveWiredFaults", attrType(t, powersource.Definition(versiontest.Profile()), uint32(powersource.AttrActiveWiredFaults)), encoded(t, func(e *tlv.Encoder, tag tlv.Tag) {
 			spec.PutList(spec.PutUint[powersource.WiredFaultEnum])(e, tag, []powersource.WiredFaultEnum{1, 2})
 		}), []any{uint64(1), uint64(2)}},
 	}

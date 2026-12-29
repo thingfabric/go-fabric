@@ -305,6 +305,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/internal/failsafetest", min: 96},
 	{pkg: "thingfabric.dev/go-fabric/internal/canonical", min: 90},
 	{pkg: "thingfabric.dev/go-fabric/internal/versiontest", min: 90},
+	{pkg: "thingfabric.dev/go-fabric/internal/versiondef", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/versionseam", min: 0, unmeasurable: true, why: "a function variable only: schema installs it from its init, versiontest calls it"},
 	{pkg: "thingfabric.dev/go-fabric/internal/changetest", min: 100},
 	{pkg: "thingfabric.dev/go-fabric/internal/storeimage", min: 88, why: "what is not covered reports a temporary directory that cannot be used"},
@@ -615,6 +616,7 @@ var floors = []packageFloor{
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/specjson", min: 92},
 	{pkg: "thingfabric.dev/go-fabric/cluster/spec/spectest", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/script/clustergen", min: 95},
+	{pkg: "thingfabric.dev/go-fabric/script/versioninput", min: 95},
 	{pkg: "thingfabric.dev/go-fabric/script/devicegen", min: 95},
 	// The CHIP data model cross-check (internal/chipdm): measured 97.4 without
 	// a connectedhomeip checkout (as cover-check runs in CI: the cross-check

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	commctrldef "thingfabric.dev/go-fabric/cluster/spec/commissionercontrol"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
@@ -24,6 +25,7 @@ import (
 func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 	t.Parallel()
 	c, err := NewCommissionerControl(CommissionerControlConfig{
+		Version:                   versiontest.Profile(),
 		Approver:                  approverFunc(func(context.Context, CommissioningApprovalRequest) (bool, error) { return true, nil }),
 		Commissioner:              reverseCommissionerFunc(func(context.Context, ReverseCommissioning) error { return nil }),
 		SupportedDeviceCategories: commctrldef.SupportedDeviceCategoryFabricSynchronization,
@@ -32,17 +34,17 @@ func TestCommissionerControlMatchesTheGeneratedDefinition(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = c.Close(context.Background()) }()
-	spectest.CheckServer(t, c, commctrldef.Definition, 0)
+	spectest.CheckServer(t, c, commctrldef.Definition(versiontest.Profile()), 0)
 	if v, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), commctrldef.AttrSupportedDeviceCategories); !ok || v != uint32(commctrldef.SupportedDeviceCategoryFabricSynchronization) {
 		t.Fatalf("SupportedDeviceCategories %v %v", v, ok)
 	}
 	if !c.Emits(commctrldef.EventCommissioningRequestResult) {
 		t.Fatal("CommissioningRequestResult not in the description's Events")
 	}
-	if _, err := NewCommissionerControl(CommissionerControlConfig{}); err == nil {
+	if _, err := NewCommissionerControl(CommissionerControlConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("no approver accepted")
 	}
-	if _, err := NewCommissionerControl(CommissionerControlConfig{Approver: approverFunc(nil)}); err == nil {
+	if _, err := NewCommissionerControl(CommissionerControlConfig{Version: versiontest.Profile(), Approver: approverFunc(nil)}); err == nil {
 		t.Error("no commissioner accepted")
 	}
 }

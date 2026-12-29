@@ -24,6 +24,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
@@ -51,7 +52,7 @@ func strictDevice(t *testing.T) *fabrictest.Device {
 // initialization (EndpointNumberConflictTest.ts:21-25).
 func failingEndpoint(t *testing.T, key string) node.Endpoint {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -77,12 +77,12 @@ func unknown(kind Kind, cluster datatype.ClusterID, id uint32) error {
 	return &UnknownError{Kind: kind, Cluster: cluster, ID: id}
 }
 
-// lookup is the registered definition of cluster. A cluster's definition
-// is registered by the init of its generated package
+// lookup is defs' definition of cluster. A cluster's definition
+// is stated by the init of its generated package
 // (cluster/spec/<cluster>): one that is not linked into the program is
 // not registered, and this package links none of them.
-func lookup(cluster datatype.ClusterID) (*spec.Cluster, error) {
-	if def := spec.Lookup(cluster); def != nil {
+func lookup(defs *spec.Definitions, cluster datatype.ClusterID) (*spec.Cluster, error) {
+	if def := defs.Cluster(cluster); def != nil {
 		return def, nil
 	}
 	return nil, unknown(KindCluster, cluster, uint32(cluster))
@@ -98,15 +98,15 @@ func lookup(cluster datatype.ClusterID) (*spec.Cluster, error) {
 // except FeatureMap, which it resolves per cluster with that cluster's bit
 // names (:76-79); here FeatureMap takes the cluster-independent bitmap
 // type on every cluster.
-// Any other attribute is the registered definition's
+// Any other attribute is defs' definition's
 // (spec.AttributeField), or one a registered extension adds to the cluster
 // ([spec.RegisterExtension]). A miss is an [*UnknownError] of [KindCluster] or
 // [KindAttribute].
-func AttributeField(cluster datatype.ClusterID, attribute datatype.AttributeID) (*spec.Field, error) {
+func AttributeField(defs *spec.Definitions, cluster datatype.ClusterID, attribute datatype.AttributeID) (*spec.Field, error) {
 	if t, ok := spec.GlobalAttributeType(attribute); ok {
 		return &spec.Field{ID: uint32(attribute), Type: t}, nil
 	}
-	def, err := lookup(cluster)
+	def, err := lookup(defs, cluster)
 	if err != nil {
 		return nil, err
 	}
@@ -154,8 +154,8 @@ func addedCommand(def *spec.Cluster, command datatype.CommandID, dir spec.Direct
 // response command's id included), or [KindResponse] when the request
 // names a response its definition does not define — then req is
 // returned beside the error.
-func CommandFields(cluster datatype.ClusterID, request datatype.CommandID) (req, resp *spec.Field, err error) {
-	def, err := lookup(cluster)
+func CommandFields(defs *spec.Definitions, cluster datatype.ClusterID, request datatype.CommandID) (req, resp *spec.Field, err error) {
+	def, err := lookup(defs, cluster)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -181,8 +181,8 @@ func CommandFields(cluster datatype.ClusterID, request datatype.CommandID) (req,
 // response command's own id (what an invoke result carries). A miss is
 // an [*UnknownError] of [KindCluster] or [KindResponse] — a request
 // command's id included.
-func ResponseField(cluster datatype.ClusterID, response datatype.CommandID) (*spec.Field, error) {
-	def, err := lookup(cluster)
+func ResponseField(defs *spec.Definitions, cluster datatype.ClusterID, response datatype.CommandID) (*spec.Field, error) {
+	def, err := lookup(defs, cluster)
 	if err != nil {
 		return nil, err
 	}
@@ -198,8 +198,8 @@ func ResponseField(cluster datatype.ClusterID, response datatype.CommandID) (*sp
 
 // EventField is the field of an event's data, a struct of its fields. A
 // miss is an [*UnknownError] of [KindCluster] or [KindEvent].
-func EventField(cluster datatype.ClusterID, event datatype.EventID) (*spec.Field, error) {
-	def, err := lookup(cluster)
+func EventField(defs *spec.Definitions, cluster datatype.ClusterID, event datatype.EventID) (*spec.Field, error) {
+	def, err := lookup(defs, cluster)
 	if err != nil {
 		return nil, err
 	}
@@ -223,8 +223,8 @@ func EventField(cluster datatype.ClusterID, event datatype.EventID) (*spec.Field
 // generated decoder is the attribute's, not the field's. A lookup miss
 // is its [*UnknownError]; a dst that is no non-nil pointer and a value
 // that does not fit are [ErrValue].
-func UnmarshalAttribute(cluster datatype.ClusterID, attribute datatype.AttributeID, data []byte, dst any) error {
-	f, err := AttributeField(cluster, attribute)
+func UnmarshalAttribute(defs *spec.Definitions, cluster datatype.ClusterID, attribute datatype.AttributeID, data []byte, dst any) error {
+	f, err := AttributeField(defs, cluster, attribute)
 	if err != nil {
 		return err
 	}
@@ -236,7 +236,7 @@ func UnmarshalAttribute(cluster datatype.ClusterID, attribute datatype.Attribute
 	if err != nil {
 		return err
 	}
-	def := spec.Lookup(cluster)
+	def := defs.Cluster(cluster)
 	if def != nil && def.Attribute(attribute) == nil {
 		if a := addedAttribute(cluster, attribute); a != nil {
 			def = &spec.Cluster{ID: cluster, Attributes: []spec.Attribute{*a}}

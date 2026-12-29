@@ -39,41 +39,41 @@ var typePump = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory:  true,
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0200, Name: "PumpConfigurationAndControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: pumpconfigurationandcontroldef.Definition,
+			Definition: pumpconfigurationandcontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-			Definition: levelcontroldef.Definition,
+			Definition: levelcontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-			Definition: scenesmanagementdef.Definition,
+			Definition: scenesmanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
-			Definition: pressuremeasurementdef.Definition,
+			Definition: pressuremeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-			Definition: flowmeasurementdef.Definition,
+			Definition: flowmeasurementdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec/rvcrunmode"
 	"thingfabric.dev/go-fabric/datatype"
@@ -27,7 +28,7 @@ func (heldChanger) ChangeToMode(context.Context, uint8) (Status, string, error) 
 // peers a request or response check resolves — and nothing else; a
 // write changes nothing the server holds.
 func TestStoreReadsTheServersValues(t *testing.T) {
-	s, err := NewLaundryWasherMode(Config{Changer: heldChanger{}, SupportedModes: []ModeOption{
+	s, err := NewLaundryWasherMode(Config{Version: versiontest.Profile(), Changer: heldChanger{}, SupportedModes: []ModeOption{
 		{Label: "Normal", Mode: 0, Tags: []ModeTag{{Value: LaundryTagNormal}}},
 		{Label: "Delicate", Mode: 1, Tags: []ModeTag{{Value: LaundryTagDelicate}}},
 	}, CurrentMode: 1})
@@ -54,7 +55,7 @@ func TestStoreReadsTheServersValues(t *testing.T) {
 // own logic; ModeBase defines no event, so EmitEvent refuses, endpoint and
 // emitter set or not.
 func TestHostHandlerAndEvents(t *testing.T) {
-	s, err := NewRvcRunMode(Config{Changer: heldChanger{}, SupportedModes: []ModeOption{
+	s, err := NewRvcRunMode(Config{Version: versiontest.Profile(), Changer: heldChanger{}, SupportedModes: []ModeOption{
 		{Label: "Idle", Mode: 0, Tags: []ModeTag{{Value: RvcRunTagIdle}}},
 		{Label: "Cleaning", Mode: 1, Tags: []ModeTag{{Value: RvcRunTagCleaning}}},
 	}})

@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
@@ -32,6 +34,9 @@ func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
 // PlaybackConfig carries the construction parameters of a MediaPlayback
 // server.
 type PlaybackConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out the commands; required.
 	Port mpdef.Playback
 	// Features is the FeatureMap (AS, VS, TT, AT, AA).
@@ -50,6 +55,9 @@ type PlaybackServer struct {
 
 // NewPlayback builds a MediaPlayback server over cfg.Port.
 func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.PlaybackConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: MediaPlayback", ErrNilPort)
 	}
@@ -127,7 +135,7 @@ func NewPlayback(cfg PlaybackConfig) (*PlaybackServer, error) {
 			return nil, text.DeactivateTextTrack(ctx, st)
 		})
 	}
-	srv, err := newServer(mpdef.Definition, specserver.Selection{
+	srv, err := newServer(mpdef.Definition(cfg.Version), specserver.Selection{
 		Features: uint32(cfg.Features),
 		Commands: optionalCommands(cmds),
 		Events:   cfg.Events,

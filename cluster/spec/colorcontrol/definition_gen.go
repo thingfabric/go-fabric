@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package colorcontrol
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0300
 	Name                         = "ColorControl"
-	Revision  uint16             = 9
 )
 
 // Attribute ids.
@@ -138,14 +138,18 @@ const (
 	ColorCapabilitiesColorTemperature ColorCapabilitiesBitmap = 1 << 4 // CT
 )
 
-// ColorCapabilitiesBitmapDef describes ColorCapabilitiesBitmap.
-var ColorCapabilitiesBitmapDef = &spec.Bitmap{Name: "ColorCapabilitiesBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defColorCapabilitiesBitmap = &spec.Bitmap{Name: "ColorCapabilitiesBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "HueSaturation", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "HS", Op: schema.ConfName, Name: "HS"}},
 	{Name: "EnhancedHue", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "EHUE", Op: schema.ConfName, Name: "EHUE"}},
 	{Name: "ColorLoop", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "CL", Op: schema.ConfName, Name: "CL"}},
 	{Name: "Xy", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "XY", Op: schema.ConfName, Name: "XY"}},
 	{Name: "ColorTemperature", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "CT", Op: schema.ConfName, Name: "CT"}},
 }}
+
+// ColorCapabilitiesBitmapDef describes ColorCapabilitiesBitmap in the Matter version of p.
+func ColorCapabilitiesBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defColorCapabilitiesBitmap)
+}
 
 // ColorLoopActionEnum is the ColorLoopActionEnum enum8.
 type ColorLoopActionEnum uint8
@@ -157,12 +161,16 @@ const (
 	ColorLoopActionActivateFromEnhancedCurrentHue        ColorLoopActionEnum = 2 // M
 )
 
-// ColorLoopActionEnumDef describes ColorLoopActionEnum.
-var ColorLoopActionEnumDef = &spec.Enum{Name: "ColorLoopActionEnum", Bits: 8, Values: []spec.EnumValue{
+var defColorLoopActionEnum = &spec.Enum{Name: "ColorLoopActionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Deactivate", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "ActivateFromColorLoopStartEnhancedHue", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ActivateFromEnhancedCurrentHue", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ColorLoopActionEnumDef describes ColorLoopActionEnum in the Matter version of p.
+func ColorLoopActionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defColorLoopActionEnum)
+}
 
 // ColorLoopDirectionEnum is the ColorLoopDirectionEnum enum8.
 type ColorLoopDirectionEnum uint8
@@ -173,11 +181,15 @@ const (
 	ColorLoopDirectionIncrement ColorLoopDirectionEnum = 1 // M
 )
 
-// ColorLoopDirectionEnumDef describes ColorLoopDirectionEnum.
-var ColorLoopDirectionEnumDef = &spec.Enum{Name: "ColorLoopDirectionEnum", Bits: 8, Values: []spec.EnumValue{
+var defColorLoopDirectionEnum = &spec.Enum{Name: "ColorLoopDirectionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Decrement", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Increment", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ColorLoopDirectionEnumDef describes ColorLoopDirectionEnum in the Matter version of p.
+func ColorLoopDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defColorLoopDirectionEnum)
+}
 
 // ColorModeEnum is the ColorModeEnum enum8.
 type ColorModeEnum uint8
@@ -189,12 +201,14 @@ const (
 	ColorModeColorTemperatureMireds         ColorModeEnum = 2 // M
 )
 
-// ColorModeEnumDef describes ColorModeEnum.
-var ColorModeEnumDef = &spec.Enum{Name: "ColorModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defColorModeEnum = &spec.Enum{Name: "ColorModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "CurrentHueAndCurrentSaturation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "CurrentXAndCurrentY", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ColorTemperatureMireds", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ColorModeEnumDef describes ColorModeEnum in the Matter version of p.
+func ColorModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defColorModeEnum) }
 
 // DirectionEnum is the DirectionEnum enum8.
 type DirectionEnum uint8
@@ -207,13 +221,15 @@ const (
 	DirectionDown     DirectionEnum = 3 // M
 )
 
-// DirectionEnumDef describes DirectionEnum.
-var DirectionEnumDef = &spec.Enum{Name: "DirectionEnum", Bits: 8, Values: []spec.EnumValue{
+var defDirectionEnum = &spec.Enum{Name: "DirectionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Shortest", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Longest", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Up", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Down", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DirectionEnumDef describes DirectionEnum in the Matter version of p.
+func DirectionEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defDirectionEnum) }
 
 // DriftCompensationEnum is the DriftCompensationEnum enum8.
 type DriftCompensationEnum uint8
@@ -227,14 +243,18 @@ const (
 	DriftCompensationOpticalColorMonitoringAndFeedback     DriftCompensationEnum = 4 // M
 )
 
-// DriftCompensationEnumDef describes DriftCompensationEnum.
-var DriftCompensationEnumDef = &spec.Enum{Name: "DriftCompensationEnum", Bits: 8, Values: []spec.EnumValue{
+var defDriftCompensationEnum = &spec.Enum{Name: "DriftCompensationEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "None", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "OtherOrUnknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "TemperatureMonitoring", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "OpticalLuminanceMonitoringAndFeedback", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "OpticalColorMonitoringAndFeedback", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DriftCompensationEnumDef describes DriftCompensationEnum in the Matter version of p.
+func DriftCompensationEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defDriftCompensationEnum)
+}
 
 // EnhancedColorModeEnum is the EnhancedColorModeEnum enum8.
 type EnhancedColorModeEnum uint8
@@ -247,13 +267,17 @@ const (
 	EnhancedColorModeEnhancedCurrentHueAndCurrentSaturation EnhancedColorModeEnum = 3 // M
 )
 
-// EnhancedColorModeEnumDef describes EnhancedColorModeEnum.
-var EnhancedColorModeEnumDef = &spec.Enum{Name: "EnhancedColorModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defEnhancedColorModeEnum = &spec.Enum{Name: "EnhancedColorModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "CurrentHueAndCurrentSaturation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "CurrentXAndCurrentY", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ColorTemperatureMireds", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "EnhancedCurrentHueAndCurrentSaturation", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EnhancedColorModeEnumDef describes EnhancedColorModeEnum in the Matter version of p.
+func EnhancedColorModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEnhancedColorModeEnum)
+}
 
 // MoveModeEnum is the MoveModeEnum enum8.
 type MoveModeEnum uint8
@@ -265,12 +289,14 @@ const (
 	MoveModeDown MoveModeEnum = 3 // M
 )
 
-// MoveModeEnumDef describes MoveModeEnum.
-var MoveModeEnumDef = &spec.Enum{Name: "MoveModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defMoveModeEnum = &spec.Enum{Name: "MoveModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Stop", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Up", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Down", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MoveModeEnumDef describes MoveModeEnum in the Matter version of p.
+func MoveModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMoveModeEnum) }
 
 // OptionsBitmap is the OptionsBitmap map8.
 type OptionsBitmap uint8
@@ -280,10 +306,12 @@ const (
 	OptionsExecuteIfOff OptionsBitmap = 1 << 0 // M
 )
 
-// OptionsBitmapDef describes OptionsBitmap.
-var OptionsBitmapDef = &spec.Bitmap{Name: "OptionsBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOptionsBitmap = &spec.Bitmap{Name: "OptionsBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "ExecuteIfOff", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OptionsBitmapDef describes OptionsBitmap in the Matter version of p.
+func OptionsBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defOptionsBitmap) }
 
 // StepModeEnum is the StepModeEnum enum8.
 type StepModeEnum uint8
@@ -294,11 +322,13 @@ const (
 	StepModeDown StepModeEnum = 3 // M
 )
 
-// StepModeEnumDef describes StepModeEnum.
-var StepModeEnumDef = &spec.Enum{Name: "StepModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStepModeEnum = &spec.Enum{Name: "StepModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "Up", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Down", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StepModeEnumDef describes StepModeEnum in the Matter version of p.
+func StepModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStepModeEnum) }
 
 // UpdateFlagsBitmap is the UpdateFlagsBitmap map8.
 type UpdateFlagsBitmap uint8
@@ -311,13 +341,17 @@ const (
 	UpdateFlagsUpdateStartHue  UpdateFlagsBitmap = 1 << 3 // M
 )
 
-// UpdateFlagsBitmapDef describes UpdateFlagsBitmap.
-var UpdateFlagsBitmapDef = &spec.Bitmap{Name: "UpdateFlagsBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defUpdateFlagsBitmap = &spec.Bitmap{Name: "UpdateFlagsBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "UpdateAction", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "UpdateDirection", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "UpdateTime", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "UpdateStartHue", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// UpdateFlagsBitmapDef describes UpdateFlagsBitmap in the Matter version of p.
+func UpdateFlagsBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defUpdateFlagsBitmap)
+}
 
 // MoveToHueRequest is the MoveToHue command payload.
 type MoveToHueRequest struct {
@@ -1057,9 +1091,8 @@ func decodeStepColorTemperatureRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[StepColorTemperatureRequest](n)
 }
 
-// Definition is the ColorControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 9,
 	Features: []spec.Feature{
 		{Name: "HS", Title: "HueSaturation", Bit: 0, Conformance: schema.Conformance{Text: "EHUE, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "EHUE"}, {Op: schema.ConfOptional}}}},
 		{Name: "EHUE", Title: "EnhancedHue", Bit: 1, Conformance: schema.Conformance{Text: "CL, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CL"}, {Op: schema.ConfOptional}}}},
@@ -1116,7 +1149,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrDriftCompensation, Name: "DriftCompensation",
-			Type:        spec.Type{Name: "DriftCompensationEnum", Kind: spec.KindEnum, Bits: 8, Enum: DriftCompensationEnumDef},
+			Type:        spec.Type{Name: "DriftCompensationEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDriftCompensationEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -1138,14 +1171,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrColorMode, Name: "ColorMode",
-			Type:        spec.Type{Name: "ColorModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorModeEnumDef},
+			Type:        spec.Type{Name: "ColorModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defColorModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrOptions, Name: "Options",
-			Type:        spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef},
+			Type:        spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -1383,7 +1416,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEnhancedColorMode, Name: "EnhancedColorMode",
-			Type:        spec.Type{Name: "EnhancedColorModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnhancedColorModeEnumDef},
+			Type:        spec.Type{Name: "EnhancedColorModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEnhancedColorModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true, Scene: true},
@@ -1398,7 +1431,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrColorLoopDirection, Name: "ColorLoopDirection",
-			Type:        spec.Type{Name: "ColorLoopDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorLoopDirectionEnumDef},
+			Type:        spec.Type{Name: "ColorLoopDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defColorLoopDirectionEnum},
 			Conformance: schema.Conformance{Text: "CL", Op: schema.ConfName, Name: "CL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true, Scene: true},
@@ -1424,7 +1457,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrColorCapabilities, Name: "ColorCapabilities",
-			Type:        spec.Type{Name: "ColorCapabilitiesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ColorCapabilitiesBitmapDef},
+			Type:        spec.Type{Name: "ColorCapabilitiesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defColorCapabilitiesBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 31", Max: &spec.Bound{Int: 31}},
@@ -1467,10 +1500,10 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "Hue", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
-				{ID: 1, Name: "Direction", Type: spec.Type{Name: "DirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: DirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Direction", Type: spec.Type{Name: "DirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDirectionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveToHueRequest,
 		},
@@ -1480,10 +1513,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HS", Op: schema.ConfName, Name: "HS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MoveModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMoveModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Rate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveHueRequest,
 		},
@@ -1493,11 +1526,11 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HS", Op: schema.ConfName, Name: "HS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStepModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StepSize", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStepHueRequest,
 		},
@@ -1509,8 +1542,8 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "Saturation", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 1, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveToSaturationRequest,
 		},
@@ -1520,10 +1553,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HS", Op: schema.ConfName, Name: "HS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MoveModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMoveModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Rate", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveSaturationRequest,
 		},
@@ -1533,11 +1566,11 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HS", Op: schema.ConfName, Name: "HS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStepModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StepSize", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStepSaturationRequest,
 		},
@@ -1550,8 +1583,8 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "Hue", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 1, Name: "Saturation", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveToHueAndSaturationRequest,
 		},
@@ -1564,8 +1597,8 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "ColorX", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
 				{ID: 1, Name: "ColorY", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveToColorRequest,
 		},
@@ -1577,8 +1610,8 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "RateX", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "RateY", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveColorRequest,
 		},
@@ -1591,8 +1624,8 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "StepX", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StepY", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStepColorRequest,
 		},
@@ -1604,8 +1637,8 @@ var Definition = &spec.Cluster{
 			Fields: []spec.Field{
 				{ID: 0, Name: "ColorTemperatureMireds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
 				{ID: 1, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveToColorTemperatureRequest,
 		},
@@ -1616,10 +1649,10 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "EnhancedHue", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Direction", Type: spec.Type{Name: "DirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: DirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Direction", Type: spec.Type{Name: "DirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defDirectionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeEnhancedMoveToHueRequest,
 		},
@@ -1629,10 +1662,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "EHUE", Op: schema.ConfName, Name: "EHUE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MoveModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMoveModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Rate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 2, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeEnhancedMoveHueRequest,
 		},
@@ -1642,11 +1675,11 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "EHUE", Op: schema.ConfName, Name: "EHUE"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStepModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "StepSize", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeEnhancedStepHueRequest,
 		},
@@ -1659,8 +1692,8 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "EnhancedHue", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Saturation", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
-				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeEnhancedMoveToHueAndSaturationRequest,
 		},
@@ -1670,13 +1703,13 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CL", Op: schema.ConfName, Name: "CL"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "UpdateFlags", Type: spec.Type{Name: "UpdateFlagsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: UpdateFlagsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "Action", Type: spec.Type{Name: "ColorLoopActionEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorLoopActionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "Direction", Type: spec.Type{Name: "ColorLoopDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: ColorLoopDirectionEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "UpdateFlags", Type: spec.Type{Name: "UpdateFlagsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defUpdateFlagsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Action", Type: spec.Type{Name: "ColorLoopActionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defColorLoopActionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "Direction", Type: spec.Type{Name: "ColorLoopDirectionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defColorLoopDirectionEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "Time", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 4, Name: "StartHue", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 5, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 6, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 5, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 6, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeColorLoopSetRequest,
 		},
@@ -1686,8 +1719,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "HS | XY | CT", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HS"}, {Op: schema.ConfName, Name: "XY"}}}, {Op: schema.ConfName, Name: "CT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 1, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 1, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStopMoveStepRequest,
 		},
@@ -1697,12 +1730,12 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CT", Op: schema.ConfName, Name: "CT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: MoveModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "MoveMode", Type: spec.Type{Name: "MoveModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMoveModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "Rate", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "ColorTemperatureMinimumMireds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
 				{ID: 3, Name: "ColorTemperatureMaximumMireds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
-				{ID: 4, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 5, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 5, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeMoveColorTemperatureRequest,
 		},
@@ -1712,17 +1745,30 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "CT", Op: schema.ConfName, Name: "CT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: StepModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "StepMode", Type: spec.Type{Name: "StepModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStepModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StepSize", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65534", Max: &spec.Bound{Int: 65534}}},
 				{ID: 3, Name: "ColorTemperatureMinimumMireds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
 				{ID: 4, Name: "ColorTemperatureMaximumMireds", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 65279", Max: &spec.Bound{Int: 65279}}},
-				{ID: 5, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 6, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OptionsBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 5, Name: "OptionsMask", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 6, Name: "OptionsOverride", Type: spec.Type{Name: "OptionsBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOptionsBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeStepColorTemperatureRequest,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ColorControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

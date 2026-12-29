@@ -12,6 +12,7 @@ import (
 	rvcdef "thingfabric.dev/go-fabric/cluster/spec/rvcoperationalstate"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestServerMatchesTheGeneratedDefinition holds both derivations, bare
@@ -25,8 +26,9 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 	}
 	rvcAll := append([]opstate.StateEntry{{ID: opstate.StateSeekingCharger}}, all...)
 	for _, cfg := range []opstate.Config{
-		{States: all[3:], State: opstate.StateError},
+		{Version: versiontest.Profile(), States: all[3:], State: opstate.StateError},
 		{
+			Version: versiontest.Profile(),
 			Handler: &device{}, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, opdef.CmdStop, opdef.CmdStart},
 			States: all, State: opstate.StateStopped, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Events: []datatype.EventID{opdef.EventOperationCompletion},
 		},
@@ -35,11 +37,12 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		spectest.CheckServer(t, srv, opdef.Definition, 0)
+		spectest.CheckServer(t, srv, opdef.Definition(versiontest.Profile()), 0)
 	}
 	for _, cfg := range []opstate.Config{
-		{States: all[3:], State: opstate.StateError},
+		{Version: versiontest.Profile(), States: all[3:], State: opstate.StateError},
 		{
+			Version: versiontest.Profile(),
 			Handler: &device{}, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcdef.CmdGoHome},
 			States: rvcAll, State: opstate.StateStopped, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Events: []datatype.EventID{opdef.EventOperationCompletion},
 		},
@@ -48,7 +51,7 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		spectest.CheckServer(t, srv, rvcdef.Definition, 0)
+		spectest.CheckServer(t, srv, rvcdef.Definition(versiontest.Profile()), 0)
 	}
 }
 
@@ -56,9 +59,9 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 // element's constraints.
 func TestLimitsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	phases := opdef.Definition.Attribute(opdef.AttrPhaseList).Constraint
-	countdown := opdef.Definition.Attribute(opdef.AttrCountdownTime).Constraint
-	label := opdef.ErrorStateStructDef.Fields[1].Constraint
+	phases := opdef.Definition(versiontest.Profile()).Attribute(opdef.AttrPhaseList).Constraint
+	countdown := opdef.Definition(versiontest.Profile()).Attribute(opdef.AttrCountdownTime).Constraint
+	label := opdef.ErrorStateStructDef(versiontest.Profile()).Fields[1].Constraint
 	for _, c := range []struct {
 		name string
 		b    *spec.Bound

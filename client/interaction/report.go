@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -92,6 +93,10 @@ type Report struct {
 	// session matter.js takes the peer from and hands to reportStarted
 	// (ClientSubscriptionHandler.ts:89, :112-114).
 	Session *exchange.Session
+	// Version is the profile of the Matter version the peer's data is
+	// described in ([PeerVersion] of Session): [Report.Values] hands its
+	// definition on.
+	Version *schema.VersionProfile
 	// Attributes are the attribute values, in report order; [Report.Values]
 	// collects one cluster's for the generated <cluster>def.StateFrom.
 	Attributes []AttributeData
@@ -107,15 +112,17 @@ type Report struct {
 // Values returns the values the report carries for one cluster of one
 // endpoint, by attribute id — the input of a generated
 // <cluster>def.StateFrom. A later value of an attribute replaces an
-// earlier one; a report without the cluster gives empty values.
+// earlier one; a report without the cluster gives empty values. The values
+// carry the cluster's definition of the report's Version.
 func (r *Report) Values(endpoint datatype.EndpointNumber, cluster datatype.ClusterID) spec.AttributeValues {
-	v := spec.AttributeValues{}
+	v := spec.AttributeValues{Nodes: map[datatype.AttributeID]spec.Node{}}
 	if r == nil {
 		return v
 	}
+	v.Cluster = spec.DefinitionsOf(r.Version).Cluster(cluster)
 	for i := range r.Attributes {
 		if a := &r.Attributes[i]; a.Path.Endpoint == endpoint && a.Path.Cluster == cluster {
-			v[a.Path.Attribute] = a.Value
+			v.Nodes[a.Path.Attribute] = a.Value
 		}
 	}
 	return v
@@ -158,8 +165,19 @@ type assembler struct {
 	chunks   int
 }
 
-func newAssembler(log *slog.Logger) *assembler {
-	return &assembler{report: &Report{}, log: log}
+// newAssembler collects a report that arrives over session.
+func newAssembler(session *exchange.Session, log *slog.Logger) *assembler {
+	return &assembler{report: &Report{Session: session, Version: PeerVersion(session)}, log: log}
+}
+
+// PeerVersion is the Matter version the data of session's peer is described
+// in ([schema.VersionProfileNearest]), from the SpecificationVersion the peer
+// states in the session parameters. A nil session is a peer that stated none.
+func PeerVersion(session *exchange.Session) *schema.VersionProfile {
+	if session == nil {
+		return schema.VersionProfileNearest(0)
+	}
+	return schema.VersionProfileNearest(session.Parameters().SpecificationVersion)
 }
 
 // add takes one DataReport chunk — InputChunk (InputChunk.ts:169-175 at 2fc8945be): the attributes,

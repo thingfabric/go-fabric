@@ -49,6 +49,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -333,7 +334,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("indicates support only for implemented commands", func(t *testing.T) {
-			srv, err := specserver.New(ncdef.Definition, specserver.Selection{Features: uint32(ncdef.FeatureWiFiNetworkInterface)}, specserver.Config{
+			srv, err := specserver.New(ncdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(ncdef.FeatureWiFiNetworkInterface)}, specserver.Config{
 				Unimplemented: true,
 				Initial:       map[datatype.AttributeID]any{ncdef.AttrMaxNetworks: uint8(4)},
 				Handlers: map[datatype.CommandID]specserver.CommandHandler{
@@ -357,7 +358,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 		})
 
 		t.Run("publishes correct feature map", func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoffdef.Feature(uint32(onoffdef.FeatureLighting))})
+			srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.Feature(uint32(onoffdef.FeatureLighting))})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -380,7 +381,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 			invokeOffWithEffect := func(t *testing.T, req onoffdef.OffWithEffectRequest) (*onoffdef.OffWithEffectRequest, error) {
 				t.Helper()
 				var received *onoffdef.OffWithEffectRequest
-				srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{
+				srv, err := specserver.New(onoffdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(onoffdef.FeatureLighting)}, specserver.Config{
 					Unimplemented: true,
 					Handlers: map[datatype.CommandID]specserver.CommandHandler{
 						onoffdef.CmdOffWithEffect: specserver.HandlerOf(func(_ context.Context, req onoffdef.OffWithEffectRequest) (struct{}, error) {
@@ -425,7 +426,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				// is only logged; Action 3 is none, which refuses the command.
 				var ran atomic.Bool
 				features := ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorLoop
-				srv, err := specserver.New(ccdef.Definition, specserver.Selection{Features: uint32(features)}, specserver.Config{
+				srv, err := specserver.New(ccdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(features)}, specserver.Config{
 					Unimplemented: true,
 					Handlers: map[datatype.CommandID]specserver.CommandHandler{
 						ccdef.CmdColorLoopSet: func(context.Context, any) (any, error) { ran.Store(true); return nil, nil },
@@ -458,7 +459,7 @@ func TestProtocolServiceParityMatterJS(t *testing.T) {
 				}
 				// No "Request validation error" warning: the gate logs only
 				// a request its check finds an error in.
-				inst, err := specserver.NewElements(onoffdef.Definition, specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
+				inst, err := specserver.NewElements(onoffdef.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(onoffdef.FeatureLighting)})
 				if err != nil {
 					t.Fatal(err)
 				}

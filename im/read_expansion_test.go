@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -24,6 +26,9 @@ type endpointsDispatcher struct {
 	attrs    int
 	produced int
 }
+
+// Version implements [im.Dispatcher].
+func (*endpointsDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *endpointsDispatcher) at(ep datatype.EndpointNumber) []ReadResult {
 	out := make([]ReadResult, 0, d.attrs)
@@ -61,6 +66,9 @@ type nonExpandingDispatcher struct {
 	testCapabilities
 	d *endpointsDispatcher
 }
+
+// Version implements [im.Dispatcher].
+func (nonExpandingDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (p nonExpandingDispatcher) Read(ctx context.Context, subject contract.Subject, path ConcreteAttributePath) []ReadResult {
 	return p.d.Read(ctx, subject, path)
@@ -136,6 +144,9 @@ type retainedDispatcher struct {
 	fakeDispatcher
 	results []ReadResult
 }
+
+// Version implements [im.Dispatcher].
+func (*retainedDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *retainedDispatcher) Read(context.Context, contract.Subject, ConcreteAttributePath) []ReadResult {
 	return d.results
@@ -232,6 +243,9 @@ func TestAttributeExpansionStatusOnlyForConcretePath(t *testing.T) {
 // 0x0300 on fabric 1.
 type statusOrderDispatcher struct{ fakeDispatcher }
 
+// Version implements [im.Dispatcher].
+func (*statusOrderDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
+
 // AttributePathStatus answers a concrete path with the status its read
 // answers, so every status goes first as the read decides it.
 func (d statusOrderDispatcher) AttributePathStatus(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) contract.Status {
@@ -320,6 +334,9 @@ type checkingStatusOrderDispatcher struct {
 	mu    sync.Mutex
 	reads map[ConcreteAttributePath]int
 }
+
+// Version implements [im.Dispatcher].
+func (*checkingStatusOrderDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *checkingStatusOrderDispatcher) Read(ctx context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	d.mu.Lock()

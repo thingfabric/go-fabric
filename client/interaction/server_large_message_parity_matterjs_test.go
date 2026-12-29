@@ -19,6 +19,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/client/interaction"
@@ -39,6 +40,9 @@ type factDispatcher struct {
 	mu    sync.Mutex
 	facts []bool
 }
+
+// Version implements [im.Dispatcher].
+func (*factDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *factDispatcher) Invoke(ctx context.Context, subject contract.Subject, p im.ConcreteCommandPath, f any) im.InvokeResult {
 	large, known := subject.LargeMessage, subject.IsPeer()

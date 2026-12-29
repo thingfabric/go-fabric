@@ -11,6 +11,7 @@ import (
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestFailSafeEndsWhenThePeerClosesThePASESession: a fail-safe armed over
@@ -36,7 +37,7 @@ func TestFailSafeEndsWhenThePeerClosesThePASESession(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			gc := newGencomm(t, core.GeneralCommissioningConfig{})
+			gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			var got []core.FailSafeExpiry
 			gc.SetOnFailSafeExpiryForTest(func(_ context.Context, e core.FailSafeExpiry) { got = append(got, e) })
 			if err := tc.arm(gc); err != nil {
@@ -78,7 +79,7 @@ func TestFailSafeOfAPASESession(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			gc := newGencomm(t, core.GeneralCommissioningConfig{})
+			gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			if err := arm(gc); err != nil {
 				t.Fatal(err)
 			}

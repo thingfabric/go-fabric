@@ -123,7 +123,7 @@ func rootBattery() (contract.ClusterServer, error) {
 	// BatPercentRemaining is the one optional attribute the declaration
 	// sets ([BAT]); the others it sets are mandatory under Battery.
 	optional := []datatype.AttributeID{psdef.AttrBatPercentRemaining}
-	srv, err := specserver.New(psdef.Definition, specserver.Selection{Features: uint32(psdef.FeatureBattery), Attributes: optional},
+	srv, err := specserver.New(psdef.Definition(daemonProfile()), specserver.Selection{Features: uint32(psdef.FeatureBattery), Attributes: optional},
 		specserver.Config{Initial: values})
 	if err != nil {
 		return nil, fmt.Errorf("root battery: %w", err)

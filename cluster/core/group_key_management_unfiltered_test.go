@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -76,7 +77,7 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 		}
 	}
 	for name, state := range map[string]*groups.Manager{"with a group state": mgr, "a store alone": nil} {
-		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: fs, Groups: state})
+		gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: fs, Groups: state})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -97,7 +98,7 @@ func TestGKMUnfilteredReadsParityMatterJS(t *testing.T) {
 	}
 	// A store that cannot list its fabrics now answers no unfiltered read
 	// with a part of the list.
-	bare, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: unlistedStore{fs}})
+	bare, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: unlistedStore{fs}})
 	if err != nil {
 		t.Fatal(err)
 	}

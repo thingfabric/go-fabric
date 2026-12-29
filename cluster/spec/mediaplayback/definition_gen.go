@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package mediaplayback
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0506
 	Name                         = "MediaPlayback"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -109,8 +109,7 @@ const (
 	CharacteristicKaraoke                      CharacteristicEnum = 17 // M
 )
 
-// CharacteristicEnumDef describes CharacteristicEnum.
-var CharacteristicEnumDef = &spec.Enum{Name: "CharacteristicEnum", Bits: 8, Values: []spec.EnumValue{
+var defCharacteristicEnum = &spec.Enum{Name: "CharacteristicEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "ForcedSubtitles", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "DescribesVideo", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "EasyToRead", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -130,6 +129,11 @@ var CharacteristicEnumDef = &spec.Enum{Name: "CharacteristicEnum", Bits: 8, Valu
 	{Value: 16, Name: "Emergency", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 17, Name: "Karaoke", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// CharacteristicEnumDef describes CharacteristicEnum in the Matter version of p.
+func CharacteristicEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCharacteristicEnum)
+}
 
 // PlaybackPositionStruct is the PlaybackPositionStruct struct.
 type PlaybackPositionStruct struct {
@@ -153,11 +157,15 @@ func (v *PlaybackPositionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// PlaybackPositionStructDef describes PlaybackPositionStruct.
-var PlaybackPositionStructDef = &spec.Struct{Name: "PlaybackPositionStruct", Fields: []spec.Field{
+var defPlaybackPositionStruct = &spec.Struct{Name: "PlaybackPositionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "UpdatedAt", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Position", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// PlaybackPositionStructDef describes PlaybackPositionStruct in the Matter version of p.
+func PlaybackPositionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defPlaybackPositionStruct)
+}
 
 // PlaybackStateEnum is the PlaybackStateEnum enum8.
 type PlaybackStateEnum uint8
@@ -170,13 +178,17 @@ const (
 	PlaybackStateBuffering  PlaybackStateEnum = 3 // M
 )
 
-// PlaybackStateEnumDef describes PlaybackStateEnum.
-var PlaybackStateEnumDef = &spec.Enum{Name: "PlaybackStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defPlaybackStateEnum = &spec.Enum{Name: "PlaybackStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Playing", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Paused", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "NotPlaying", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Buffering", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PlaybackStateEnumDef describes PlaybackStateEnum in the Matter version of p.
+func PlaybackStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defPlaybackStateEnum)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -191,8 +203,7 @@ const (
 	StatusSeekOutOfRange         StatusEnum = 5 // AS
 )
 
-// StatusEnumDef describes StatusEnum.
-var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "InvalidStateForCommand", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "NotAllowed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -200,6 +211,9 @@ var StatusEnumDef = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 	{Value: 4, Name: "SpeedOutOfRange", Conformance: schema.Conformance{Text: "VS", Op: schema.ConfName, Name: "VS"}},
 	{Value: 5, Name: "SeekOutOfRange", Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}},
 }}
+
+// StatusEnumDef describes StatusEnum in the Matter version of p.
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
 
 // TrackAttributesStruct is the TrackAttributesStruct struct.
 type TrackAttributesStruct struct {
@@ -255,12 +269,16 @@ func (v TrackAttributesStruct) Clone() TrackAttributesStruct {
 	return c
 }
 
-// TrackAttributesStructDef describes TrackAttributesStruct.
-var TrackAttributesStructDef = &spec.Struct{Name: "TrackAttributesStruct", Fields: []spec.Field{
+var defTrackAttributesStruct = &spec.Struct{Name: "TrackAttributesStruct", Fields: []spec.Field{
 	{ID: 0, Name: "LanguageCode", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CharacteristicEnum", Kind: spec.KindEnum, Bits: 8, Enum: CharacteristicEnumDef}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
+	{ID: 1, Name: "Characteristics", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CharacteristicEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCharacteristicEnum}}}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
 	{ID: 2, Name: "DisplayName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, Default: spec.NullDefault{}},
 }}
+
+// TrackAttributesStructDef describes TrackAttributesStruct in the Matter version of p.
+func TrackAttributesStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTrackAttributesStruct)
+}
 
 // TrackStruct is the TrackStruct struct.
 type TrackStruct struct {
@@ -293,11 +311,13 @@ func (v TrackStruct) Clone() TrackStruct {
 	return c
 }
 
-// TrackStructDef describes TrackStruct.
-var TrackStructDef = &spec.Struct{Name: "TrackStruct", Fields: []spec.Field{
+var defTrackStruct = &spec.Struct{Name: "TrackStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Id", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
-	{ID: 1, Name: "TrackAttributes", Type: spec.Type{Name: "TrackAttributesStruct", Kind: spec.KindStruct, Struct: TrackAttributesStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "TrackAttributes", Type: spec.Type{Name: "TrackAttributesStruct", Kind: spec.KindStruct, Struct: defTrackAttributesStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TrackStructDef describes TrackStruct in the Matter version of p.
+func TrackStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defTrackStruct) }
 
 // PlayRequest is the Play command payload.
 type PlayRequest struct{}
@@ -875,9 +895,8 @@ func decodeAttrAvailableTextTracks(n spec.Node) (any, error) {
 	return spec.List[TrackStruct](v), err
 }
 
-// Definition is the MediaPlayback cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "AS", Title: "AdvancedSeek", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "VS", Title: "VariableSpeed", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -888,7 +907,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrCurrentState, Name: "CurrentState",
-			Type:        spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PlaybackStateEnumDef},
+			Type:        spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPlaybackStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -913,7 +932,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSampledPosition, Name: "SampledPosition",
-			Type:        spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: PlaybackPositionStructDef},
+			Type:        spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: defPlaybackPositionStruct},
 			Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -949,7 +968,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveAudioTrack, Name: "ActiveAudioTrack",
-			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef},
+			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: defTrackStruct},
 			Conformance: schema.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -959,7 +978,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAvailableAudioTracks, Name: "AvailableAudioTracks",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: defTrackStruct}}},
 			Conformance: schema.Conformance{Text: "AT", Op: schema.ConfName, Name: "AT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -969,7 +988,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrActiveTextTrack, Name: "ActiveTextTrack",
-			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef},
+			Type:        spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: defTrackStruct},
 			Conformance: schema.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -979,7 +998,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAvailableTextTracks, Name: "AvailableTextTracks",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: TrackStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "TrackStruct", Kind: spec.KindStruct, Struct: defTrackStruct}}},
 			Conformance: schema.Conformance{Text: "TT", Op: schema.ConfName, Name: "TT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -1076,7 +1095,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: StatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "StatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Data", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodePlaybackResponse,
@@ -1126,10 +1145,10 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "CurrentState", Type: spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: PlaybackStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "CurrentState", Type: spec.Type{Name: "PlaybackStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPlaybackStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "StartTime", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 2, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-				{ID: 3, Name: "SampledPosition", Type: spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: PlaybackPositionStructDef}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 3, Name: "SampledPosition", Type: spec.Type{Name: "PlaybackPositionStruct", Kind: spec.KindStruct, Struct: defPlaybackPositionStruct}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 4, Name: "PlaybackSpeed", Type: spec.Type{Name: "single", Kind: spec.KindFloat32}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 5, Name: "SeekRangeEnd", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 6, Name: "SeekRangeStart", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "AS", Op: schema.ConfName, Name: "AS"}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
@@ -1141,4 +1160,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the MediaPlayback cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

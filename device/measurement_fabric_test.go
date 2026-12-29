@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -240,7 +241,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 // on endpoint ep — the server the assembler builds.
 func servedValue(t *testing.T, c measurementCase, ep datatype.EndpointNumber) any {
 	t.Helper()
-	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{EndpointID: ep}) {
+	for _, srv := range measurement.FromMeasurementClass(c.src.MatterMeasurementClass(), c.src, contract.MeasurementContext{Version: versiontest.Current, EndpointID: ep}) {
 		if srv.MatterDescribe().ID == c.cluster {
 			v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), c.attr)
 			if !ok {
@@ -301,8 +302,8 @@ func TestMeasurementRefusals(t *testing.T) {
 		"declared too":  {device.Measurement(src), tmdef.Declare{}},
 		"two sources":   {device.Measurement(src), device.Measurement(floatReading{contract.MeasurementHumidity, 1})},
 		"two batteries": {device.Measurement(boolReading{class: contract.MeasurementBattery}), device.Measurement(boolReading{class: contract.MeasurementBattery})},
-		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src}))}},
-		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Source: src})))},
+		"a host's too":  {device.Measurement(src), tmdef.Declare{HostServer: mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: src}))}},
+		"opting it in":  {device.Measurement(src), device.HostServer(mustServer(measurement.NewTemperature(measurement.TemperatureConfig{Version: versiontest.Profile(), Source: src})))},
 	} {
 		if _, err := device.NewTemperatureSensor(context.Background(), opts, decls...); !errors.Is(err, device.ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)

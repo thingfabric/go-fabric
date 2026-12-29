@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestMatterNow: outside a node LastChangedTime takes the clock's seconds
@@ -26,12 +27,12 @@ func TestMatterNow(t *testing.T) {
 		{epoch.Add(-time.Second), 0, false},
 		{epoch.Add((1<<32 - 1) * time.Second), 0, false},
 	} {
-		s := &Server{cfg: Config{Clock: clocktest.New(c.at)}}
+		s := &Server{cfg: Config{Version: versiontest.Profile(), Clock: clocktest.New(c.at)}}
 		if got, ok := s.matterNow(); (ok && got != c.want) || ok != c.ok {
 			t.Errorf("matterNow at %v = %d, %v; want %d, %v", c.at, got, ok, c.want, c.ok)
 		}
 	}
-	s := &Server{cfg: Config{Clock: clocktest.New(epoch)}}
+	s := &Server{cfg: Config{Version: versiontest.Profile(), Clock: clocktest.New(epoch)}}
 	s.AttachMatterTime(func() (uint32, bool) { return 777, true })
 	if got, ok := s.matterNow(); got != 777 || !ok {
 		t.Errorf("attached: %d, %v; want the node's 777", got, ok)

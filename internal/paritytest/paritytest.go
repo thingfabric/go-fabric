@@ -20,7 +20,9 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	matterparity "thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Element is an attribute, command or event of a cluster entry in the
@@ -130,6 +132,30 @@ func ClusterSnapshot(tb testing.TB, id datatype.ClusterID) *Cluster {
 	tb.Helper()
 	return clusterOf(tb, clusterIndex(), "the matter.js schema snapshot", id)
 }
+
+// ClusterSnapshotAt returns the entry of cluster id in the snapshot the
+// definitions of p's version are generated from, or fails tb.
+func ClusterSnapshotAt(tb testing.TB, p *schema.VersionProfile, id datatype.ClusterID) *Cluster {
+	tb.Helper()
+	line := versiondef.Line(p, "a snapshot")
+	if line != snapshotLine() {
+		tb.Fatalf("the module has no matter.js snapshot of Matter %s", line)
+	}
+	return ClusterSnapshot(tb, id)
+}
+
+// snapshotLine is the line the embedded snapshot states.
+var snapshotLine = sync.OnceValue(func() string {
+	var s struct {
+		Matter struct {
+			Revision string `json:"revision"`
+		} `json:"matter"`
+	}
+	_ = json.Unmarshal(matterparity.SchemaJSON(), &s)
+	major, rest, _ := strings.Cut(s.Matter.Revision, ".")
+	minor, _, _ := strings.Cut(rest, ".")
+	return major + "." + minor
+})
 
 // CustomClusterSnapshot returns the entry of cluster id in the snapshot of
 // clusters outside the Matter model at path, a host's

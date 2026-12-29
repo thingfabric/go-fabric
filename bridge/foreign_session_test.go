@@ -275,7 +275,7 @@ func newStackRig(t *testing.T, cfg subscription.Config) *stackRig {
 	b, nw := newStartedBridgeNet(t)
 	r := &stackRig{b: b, acl: &switchableACL{}, seen: &invokeFacts{}, commissioning: new(contract.CommissioningSession)}
 	r.acl.set(stackView(0x0006, wideCluster))
-	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Store: &aclStoreFake{entries: []store.ACLEntry{
+	ac, err := core.NewAccessControl(t.Context(), core.AccessControlConfig{Version: versiontest.Profile(), Store: &aclStoreFake{entries: []store.ACLEntry{
 		{FabricIndex: 1, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{uint64(stackPeer)}},
 		{FabricIndex: 2, Privilege: datatype.PrivilegeAdminister, AuthMode: datatype.AuthModeCASE, Subjects: []uint64{0xBEEF}},
 	}}})
@@ -1875,7 +1875,7 @@ func TestAbandonedTimedWindowOnTheOtherStack(t *testing.T) {
 // every other value as a written one.
 func reportedValueReader(path im.ConcreteAttributePath, el tlv.Element, dec *tlv.Decoder) (im.AttributeValue, error) {
 	if path.Cluster != acdef.ClusterID || path.Attribute != acdef.AttrAcl || !el.IsContainer {
-		return attributeValueReader(path, el, dec)
+		return attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	}
 	n, err := spec.ReadContainer(dec, el)
 	if err != nil {

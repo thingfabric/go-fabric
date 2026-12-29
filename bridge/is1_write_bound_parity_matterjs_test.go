@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	bidef "thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
@@ -34,7 +35,7 @@ func TestNodeLabelWriteBoundsTheLengthBeforeIS1(t *testing.T) {
 		if err != nil {
 			t.Fatalf("Next: %v", err)
 		}
-		v, err := attributeValueReader(path, el, dec)
+		v, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 		if err != nil {
 			t.Fatalf("attributeValueReader: %v", err)
 		}

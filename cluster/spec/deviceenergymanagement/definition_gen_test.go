@@ -15,7 +15,9 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 var _ = spec.Register
@@ -24,33 +26,37 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, Definition)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+		spectest.CheckDefinition(t, p, Definition(p))
+	}
 }
 
 // TestConstantsMatchTheDefinition holds the generated constants
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckFeatures[Feature](t, Definition, FeaturePowerAdjustment, FeaturePowerForecastReporting, FeatureStateForecastReporting, FeatureStartTimeAdjustment, FeaturePausable, FeatureForecastAdjustment, FeatureConstraintBasedAdjustment)
+	p := versiontest.Of("1.6")
+	spectest.CheckFeatures[Feature](t, Definition(p), FeaturePowerAdjustment, FeaturePowerForecastReporting, FeatureStateForecastReporting, FeatureStartTimeAdjustment, FeaturePausable, FeatureForecastAdjustment, FeatureConstraintBasedAdjustment)
 	for _, f := range []spec.FeatureBit{FeaturePowerAdjustment, FeaturePowerForecastReporting, FeatureStateForecastReporting, FeatureStartTimeAdjustment, FeaturePausable, FeatureForecastAdjustment, FeatureConstraintBasedAdjustment} {
 		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
 			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
 		}
 	}
-	spectest.CheckEnum[AdjustmentCauseEnum](t, AdjustmentCauseEnumDef, AdjustmentCauseLocalOptimization, AdjustmentCauseGridOptimization)
-	spectest.CheckEnum[CauseEnum](t, CauseEnumDef, CauseNormalCompletion, CauseOffline, CauseFault, CauseUserOptOut, CauseCancelled)
-	spectest.CheckEnum[CostTypeEnum](t, CostTypeEnumDef, CostTypeFinancial, CostTypeGhgEmissions, CostTypeComfort, CostTypeTemperature)
-	spectest.CheckEnum[ESAStateEnum](t, ESAStateEnumDef, ESAStateOffline, ESAStateOnline, ESAStateFault, ESAStatePowerAdjustActive, ESAStatePaused)
-	spectest.CheckEnum[ESATypeEnum](t, ESATypeEnumDef, ESATypeEvse, ESATypeSpaceHeating, ESATypeWaterHeating, ESATypeSpaceCooling, ESATypeSpaceHeatingCooling, ESATypeBatteryStorage, ESATypeSolarPv, ESATypeFridgeFreezer, ESATypeWashingMachine, ESATypeDishwasher, ESATypeCooking, ESATypeHomeWaterPump, ESATypeIrrigationWaterPump, ESATypePoolPump, ESATypeOther)
-	spectest.CheckEnum[ForecastUpdateReasonEnum](t, ForecastUpdateReasonEnumDef, ForecastUpdateReasonInternalOptimization, ForecastUpdateReasonLocalOptimization, ForecastUpdateReasonGridOptimization)
-	spectest.CheckEnum[OptOutStateEnum](t, OptOutStateEnumDef, OptOutStateNoOptOut, OptOutStateLocalOptOut, OptOutStateGridOptOut, OptOutStateOptOut)
-	spectest.CheckEnum[PowerAdjustReasonEnum](t, PowerAdjustReasonEnumDef, PowerAdjustReasonNoAdjustment, PowerAdjustReasonLocalOptimizationAdjustment, PowerAdjustReasonGridOptimizationAdjustment)
+	spectest.CheckEnum[AdjustmentCauseEnum](t, AdjustmentCauseEnumDef(p), AdjustmentCauseLocalOptimization, AdjustmentCauseGridOptimization)
+	spectest.CheckEnum[CauseEnum](t, CauseEnumDef(p), CauseNormalCompletion, CauseOffline, CauseFault, CauseUserOptOut, CauseCancelled)
+	spectest.CheckEnum[CostTypeEnum](t, CostTypeEnumDef(p), CostTypeFinancial, CostTypeGhgEmissions, CostTypeComfort, CostTypeTemperature)
+	spectest.CheckEnum[ESAStateEnum](t, ESAStateEnumDef(p), ESAStateOffline, ESAStateOnline, ESAStateFault, ESAStatePowerAdjustActive, ESAStatePaused)
+	spectest.CheckEnum[ESATypeEnum](t, ESATypeEnumDef(p), ESATypeEvse, ESATypeSpaceHeating, ESATypeWaterHeating, ESATypeSpaceCooling, ESATypeSpaceHeatingCooling, ESATypeBatteryStorage, ESATypeSolarPv, ESATypeFridgeFreezer, ESATypeWashingMachine, ESATypeDishwasher, ESATypeCooking, ESATypeHomeWaterPump, ESATypeIrrigationWaterPump, ESATypePoolPump, ESATypeOther)
+	spectest.CheckEnum[ForecastUpdateReasonEnum](t, ForecastUpdateReasonEnumDef(p), ForecastUpdateReasonInternalOptimization, ForecastUpdateReasonLocalOptimization, ForecastUpdateReasonGridOptimization)
+	spectest.CheckEnum[OptOutStateEnum](t, OptOutStateEnumDef(p), OptOutStateNoOptOut, OptOutStateLocalOptOut, OptOutStateGridOptOut, OptOutStateOptOut)
+	spectest.CheckEnum[PowerAdjustReasonEnum](t, PowerAdjustReasonEnumDef(p), PowerAdjustReasonNoAdjustment, PowerAdjustReasonLocalOptimizationAdjustment, PowerAdjustReasonGridOptimizationAdjustment)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
+	p := versiontest.Of("1.6")
 	spectest.RoundTrip(t, ConstraintsStruct{StartTime: uint32(1), Duration: uint32(1), NominalPower: spectest.Ptr(int64(1)), MaximumEnergy: spectest.Ptr(int64(1)), LoadControl: spectest.Ptr(int8(1))}, spec.DecodeStruct[ConstraintsStruct])
 	spectest.RoundTrip(t, CostStruct{CostType: CostTypeEnum(0), Value: int32(1), DecimalPoints: uint8(1), Currency: spectest.Ptr(uint16(1))}, spec.DecodeStruct[CostStruct])
 	spectest.RoundTrip(t, ForecastStruct{ForecastId: uint32(1), ActiveSlotNumber: spec.ValueOf(uint16(1)), StartTime: uint32(1), EndTime: uint32(1), EarliestStartTime: spectest.Ptr(spec.ValueOf(uint32(1))), LatestEndTime: spectest.Ptr(uint32(1)), IsPausable: true, Slots: []SlotStruct{SlotStruct{MinDuration: uint32(1), MaxDuration: uint32(1), DefaultDuration: uint32(1), ElapsedSlotTime: uint32(1), RemainingSlotTime: uint32(1), SlotIsPausable: spectest.Ptr(true), MinPauseDuration: spectest.Ptr(uint32(1)), MaxPauseDuration: spectest.Ptr(uint32(1)), ManufacturerEsaState: spectest.Ptr(uint16(1)), NominalPower: spectest.Ptr(int64(1)), MinPower: spectest.Ptr(int64(1)), MaxPower: spectest.Ptr(int64(1)), NominalEnergy: spectest.Ptr(int64(1)), Costs: spectest.Ptr([]CostStruct{CostStruct{CostType: CostTypeEnum(0), Value: int32(1), DecimalPoints: uint8(1), Currency: spectest.Ptr(uint16(1))}}), MinPowerAdjustment: spectest.Ptr(int64(1)), MaxPowerAdjustment: spectest.Ptr(int64(1)), MinDurationAdjustment: spectest.Ptr(uint32(1)), MaxDurationAdjustment: spectest.Ptr(uint32(1))}}, ForecastUpdateReason: ForecastUpdateReasonEnum(0)}, spec.DecodeStruct[ForecastStruct])
@@ -58,20 +64,20 @@ func TestCodecsRoundTrip(t *testing.T) {
 	spectest.RoundTrip(t, PowerAdjustCapabilityStruct{PowerAdjustCapability: spec.ValueOf([]PowerAdjustStruct{PowerAdjustStruct{MinPower: int64(1), MaxPower: int64(1), MinDuration: uint32(1), MaxDuration: uint32(1)}}), Cause: PowerAdjustReasonEnum(0)}, spec.DecodeStruct[PowerAdjustCapabilityStruct])
 	spectest.RoundTrip(t, PowerAdjustStruct{MinPower: int64(1), MaxPower: int64(1), MinDuration: uint32(1), MaxDuration: uint32(1)}, spec.DecodeStruct[PowerAdjustStruct])
 	spectest.RoundTrip(t, SlotAdjustmentStruct{SlotIndex: uint8(1), NominalPower: spectest.Ptr(int64(1)), Duration: uint32(1)}, spec.DecodeStruct[SlotAdjustmentStruct])
-	spectest.RoundTripCommand(t, Definition, CmdPowerAdjustRequest, spec.Request, PowerAdjustRequestRequest{Power: int64(1), Duration: uint32(1), Cause: AdjustmentCauseEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdCancelPowerAdjustRequest, spec.Request, CancelPowerAdjustRequestRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdStartTimeAdjustRequest, spec.Request, StartTimeAdjustRequestRequest{RequestedStartTime: uint32(1), Cause: AdjustmentCauseEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdPauseRequest, spec.Request, PauseRequestRequest{Duration: uint32(1), Cause: AdjustmentCauseEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdResumeRequest, spec.Request, ResumeRequestRequest{})
-	spectest.RoundTripCommand(t, Definition, CmdModifyForecastRequest, spec.Request, ModifyForecastRequestRequest{ForecastId: uint32(1), SlotAdjustments: []SlotAdjustmentStruct{SlotAdjustmentStruct{SlotIndex: uint8(1), NominalPower: spectest.Ptr(int64(1)), Duration: uint32(1)}}, Cause: AdjustmentCauseEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdRequestConstraintBasedForecast, spec.Request, RequestConstraintBasedForecastRequest{Constraints: []ConstraintsStruct{ConstraintsStruct{StartTime: uint32(1), Duration: uint32(1), NominalPower: spectest.Ptr(int64(1)), MaximumEnergy: spectest.Ptr(int64(1)), LoadControl: spectest.Ptr(int8(1))}}, Cause: AdjustmentCauseEnum(0)})
-	spectest.RoundTripCommand(t, Definition, CmdCancelRequest, spec.Request, CancelRequestRequest{})
-	spectest.RoundTripEvent(t, Definition, EventPowerAdjustStart, PowerAdjustStartEvent{})
-	spectest.RoundTripEvent(t, Definition, EventPowerAdjustEnd, PowerAdjustEndEvent{Cause: CauseEnum(0), Duration: uint32(1), EnergyUse: int64(1)})
-	spectest.RoundTripEvent(t, Definition, EventPaused, PausedEvent{})
-	spectest.RoundTripEvent(t, Definition, EventResumed, ResumedEvent{Cause: CauseEnum(0)})
-	spectest.RoundTripAttribute(t, Definition, AttrPowerAdjustmentCapability, PowerAdjustCapabilityStruct{PowerAdjustCapability: spec.ValueOf([]PowerAdjustStruct{PowerAdjustStruct{MinPower: int64(1), MaxPower: int64(1), MinDuration: uint32(1), MaxDuration: uint32(1)}}), Cause: PowerAdjustReasonEnum(0)})
-	spectest.RoundTripAttribute(t, Definition, AttrForecast, ForecastStruct{ForecastId: uint32(1), ActiveSlotNumber: spec.ValueOf(uint16(1)), StartTime: uint32(1), EndTime: uint32(1), EarliestStartTime: spectest.Ptr(spec.ValueOf(uint32(1))), LatestEndTime: spectest.Ptr(uint32(1)), IsPausable: true, Slots: []SlotStruct{SlotStruct{MinDuration: uint32(1), MaxDuration: uint32(1), DefaultDuration: uint32(1), ElapsedSlotTime: uint32(1), RemainingSlotTime: uint32(1), SlotIsPausable: spectest.Ptr(true), MinPauseDuration: spectest.Ptr(uint32(1)), MaxPauseDuration: spectest.Ptr(uint32(1)), ManufacturerEsaState: spectest.Ptr(uint16(1)), NominalPower: spectest.Ptr(int64(1)), MinPower: spectest.Ptr(int64(1)), MaxPower: spectest.Ptr(int64(1)), NominalEnergy: spectest.Ptr(int64(1)), Costs: spectest.Ptr([]CostStruct{CostStruct{CostType: CostTypeEnum(0), Value: int32(1), DecimalPoints: uint8(1), Currency: spectest.Ptr(uint16(1))}}), MinPowerAdjustment: spectest.Ptr(int64(1)), MaxPowerAdjustment: spectest.Ptr(int64(1)), MinDurationAdjustment: spectest.Ptr(uint32(1)), MaxDurationAdjustment: spectest.Ptr(uint32(1))}}, ForecastUpdateReason: ForecastUpdateReasonEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdPowerAdjustRequest, spec.Request, PowerAdjustRequestRequest{Power: int64(1), Duration: uint32(1), Cause: AdjustmentCauseEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdCancelPowerAdjustRequest, spec.Request, CancelPowerAdjustRequestRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdStartTimeAdjustRequest, spec.Request, StartTimeAdjustRequestRequest{RequestedStartTime: uint32(1), Cause: AdjustmentCauseEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdPauseRequest, spec.Request, PauseRequestRequest{Duration: uint32(1), Cause: AdjustmentCauseEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdResumeRequest, spec.Request, ResumeRequestRequest{})
+	spectest.RoundTripCommand(t, Definition(p), CmdModifyForecastRequest, spec.Request, ModifyForecastRequestRequest{ForecastId: uint32(1), SlotAdjustments: []SlotAdjustmentStruct{SlotAdjustmentStruct{SlotIndex: uint8(1), NominalPower: spectest.Ptr(int64(1)), Duration: uint32(1)}}, Cause: AdjustmentCauseEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdRequestConstraintBasedForecast, spec.Request, RequestConstraintBasedForecastRequest{Constraints: []ConstraintsStruct{ConstraintsStruct{StartTime: uint32(1), Duration: uint32(1), NominalPower: spectest.Ptr(int64(1)), MaximumEnergy: spectest.Ptr(int64(1)), LoadControl: spectest.Ptr(int8(1))}}, Cause: AdjustmentCauseEnum(0)})
+	spectest.RoundTripCommand(t, Definition(p), CmdCancelRequest, spec.Request, CancelRequestRequest{})
+	spectest.RoundTripEvent(t, Definition(p), EventPowerAdjustStart, PowerAdjustStartEvent{})
+	spectest.RoundTripEvent(t, Definition(p), EventPowerAdjustEnd, PowerAdjustEndEvent{Cause: CauseEnum(0), Duration: uint32(1), EnergyUse: int64(1)})
+	spectest.RoundTripEvent(t, Definition(p), EventPaused, PausedEvent{})
+	spectest.RoundTripEvent(t, Definition(p), EventResumed, ResumedEvent{Cause: CauseEnum(0)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrPowerAdjustmentCapability, PowerAdjustCapabilityStruct{PowerAdjustCapability: spec.ValueOf([]PowerAdjustStruct{PowerAdjustStruct{MinPower: int64(1), MaxPower: int64(1), MinDuration: uint32(1), MaxDuration: uint32(1)}}), Cause: PowerAdjustReasonEnum(0)})
+	spectest.RoundTripAttribute(t, Definition(p), AttrForecast, ForecastStruct{ForecastId: uint32(1), ActiveSlotNumber: spec.ValueOf(uint16(1)), StartTime: uint32(1), EndTime: uint32(1), EarliestStartTime: spectest.Ptr(spec.ValueOf(uint32(1))), LatestEndTime: spectest.Ptr(uint32(1)), IsPausable: true, Slots: []SlotStruct{SlotStruct{MinDuration: uint32(1), MaxDuration: uint32(1), DefaultDuration: uint32(1), ElapsedSlotTime: uint32(1), RemainingSlotTime: uint32(1), SlotIsPausable: spectest.Ptr(true), MinPauseDuration: spectest.Ptr(uint32(1)), MaxPauseDuration: spectest.Ptr(uint32(1)), ManufacturerEsaState: spectest.Ptr(uint16(1)), NominalPower: spectest.Ptr(int64(1)), MinPower: spectest.Ptr(int64(1)), MaxPower: spectest.Ptr(int64(1)), NominalEnergy: spectest.Ptr(int64(1)), Costs: spectest.Ptr([]CostStruct{CostStruct{CostType: CostTypeEnum(0), Value: int32(1), DecimalPoints: uint8(1), Currency: spectest.Ptr(uint16(1))}}), MinPowerAdjustment: spectest.Ptr(int64(1)), MaxPowerAdjustment: spectest.Ptr(int64(1)), MinDurationAdjustment: spectest.Ptr(uint32(1)), MaxDurationAdjustment: spectest.Ptr(uint32(1))}}, ForecastUpdateReason: ForecastUpdateReasonEnum(0)})
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -100,7 +106,7 @@ func TestTypedServer(t *testing.T) {
 	if s, err := wrapseam.Of[Server](nil, nil); s != nil || err != nil {
 		t.Errorf("a typed server of no server: %v, %v", s, err)
 	}
-	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	srv, err := specserver.New(&spec.Cluster{ID: ClusterID, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +115,7 @@ func TestTypedServer(t *testing.T) {
 		t.Error("the typed server does not hold its server")
 	}
 	// A server of another cluster is refused, never typed as this one.
-	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: Revision}, specserver.Selection{}, specserver.Config{})
+	other, err := specserver.New(&spec.Cluster{ID: ClusterID ^ 1, Name: Name, Revision: 1}, specserver.Selection{}, specserver.Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +171,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

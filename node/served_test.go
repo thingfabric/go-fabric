@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -91,7 +92,7 @@ func TestReadServedAttributes(t *testing.T) {
 		if !ok {
 			t.Fatalf("0x%04X not in the controller's image", a.Attribute)
 		}
-		wire, err := client.DecodeJSON(client.AttributeField(descdef.ClusterID, a.Attribute), cached, client.NameBased)
+		wire, err := client.DecodeJSON(client.AttributeField(versiontest.Profile(), descdef.ClusterID, a.Attribute), cached, client.NameBased)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -309,7 +310,7 @@ func TestAttributeValueJSONTakesTheStoredForm(t *testing.T) {
 		{uint8(1), "1"},
 		{nil, "null"},
 	} {
-		raw, err := node.AttributeValue{Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrStartUpOnOff, Value: tc.v}.JSON()
+		raw, err := node.AttributeValue{Version: versiontest.Current, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrStartUpOnOff, Value: tc.v}.JSON()
 		if err != nil || string(raw) != tc.want {
 			t.Errorf("JSON of %T %v: %s, %v; want %s", tc.v, tc.v, raw, err, tc.want)
 		}

@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -62,7 +63,7 @@ func TestGroupKeyManagementFabricDropReportsWhatShrank(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		g, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: st, Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
+		g, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, Groups: mgr, MaxGroupsPerFabric: 4, MaxGroupKeysPerFabric: 4})
 		if err != nil {
 			t.Fatal(err)
 		}

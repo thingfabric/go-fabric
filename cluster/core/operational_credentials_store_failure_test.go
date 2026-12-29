@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -64,7 +65,7 @@ func TestUpdateFabricLabelStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +108,7 @@ func TestUpdateNOCStoreFailureIsFailure(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			st := &ioFailStore{fakeStore: newFakeStore()}
-			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+			oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -146,7 +147,7 @@ func TestSignVIDVerificationRequestStoreFailureIsFailure(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	st := &ioFailStore{fakeStore: newFakeStore()}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: armedFailSafe(0), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}

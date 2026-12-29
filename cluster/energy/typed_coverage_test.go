@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -97,6 +98,7 @@ func TestTariffTimeSyncRunsOnTheClock(t *testing.T) {
 	const interval = 30 * time.Second
 	clock := clocktest.New(time.Unix(1748736000, 0))
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
+		Version:  versiontest.Profile(),
 		Features: allTariffFeatures, Clock: clock, SyncInterval: interval,
 	})
 	if err != nil {

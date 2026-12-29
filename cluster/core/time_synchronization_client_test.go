@@ -21,6 +21,7 @@ import (
 	"time"
 
 	gendiagdef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -188,7 +189,7 @@ func readQuality(srv *core.TimeSynchronization) (gran, src any) {
 func TestTimeSyncPlatformSourceIsTheHostClock(t *testing.T) {
 	t.Parallel()
 	peer := &fakePeer{utc: peerAt(tsNow.Add(time.Hour)), gran: uintNode(3)}
-	srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, PeerReader: peer}, "")
+	srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, PeerReader: peer}, "")
 	setTrusted(t, srv, 0x42)
 	srv.Start(context.Background())
 	srv.Stop()
@@ -230,6 +231,7 @@ func TestTimeSyncAdoptsTheTrustedNodesTime(t *testing.T) {
 	} {
 		peer := &fakePeer{utc: peerAt(peerNow), gran: uintNode(uint64(tc.peer))}
 		srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{
+			Version:  versiontest.Profile(),
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime, PeerReader: peer,
 		}, "")
 		setTrusted(t, srv, 0x42)
@@ -283,7 +285,7 @@ func TestTimeSyncFallbackAndTimeFailure(t *testing.T) {
 		"read fails, NTP fails":           {tsdef.FeatureTimeSyncClient, &fakePeer{err: errors.New("no route")}, &fakeNTP{err: errors.New("timeout")}, "fd00::1", false},
 		"read fails, NTP before epoch":    {tsdef.FeatureTimeSyncClient, &fakePeer{err: errors.New("no route")}, &fakeNTP{at: time.Unix(0, 0)}, "fd00::1", false},
 	} {
-		cfg := core.TimeSynchronizationConfig{Features: tc.features, PlatformTime: noPlatformTime}
+		cfg := core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tc.features, PlatformTime: noPlatformTime}
 		if tc.peer != nil {
 			cfg.PeerReader = tc.peer
 		}
@@ -333,7 +335,7 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 	t.Parallel()
 	peerNow := tsNow.Add(time.Hour)
 	peer := &fakePeer{utc: peerAt(peerNow), gran: uintNode(2)}
-	srv, sig, _ := tsClient(t, core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime}, "")
+	srv, sig, _ := tsClient(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime}, "")
 	srv.AttachTimePeerReader(peer)
 	srv.AttachTimePeerReader(&fakePeer{err: errors.New("not this one")}) // the first reader stays
 	setTrusted(t, srv, 0x42)
@@ -373,8 +375,8 @@ func TestTimeSyncNewTrustedSourceAsksAgain(t *testing.T) {
 // (UpdateUTCTime, TimeSynchronizationCluster.cpp:74-86). GeneralDiagnostics' TimeSnapshot follows.
 func TestTimeSyncSetUTCTimeSetsTheOffset(t *testing.T) {
 	t.Parallel()
-	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{PlatformTime: noPlatformTime}, "")
-	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{BootReason: gendiagdef.BootReasonPowerOnReboot, UTCClock: srv.UTC}))
+	srv, _, clk := tsClient(t, core.TimeSynchronizationConfig{Version: versiontest.Profile(), PlatformTime: noPlatformTime}, "")
+	gd := mustNew(core.NewGeneralDiagnostics(core.GeneralDiagnosticsConfig{Version: versiontest.Profile(), BootReason: gendiagdef.BootReasonPowerOnReboot, UTCClock: srv.UTC}))
 	set := func(at time.Time, gran tsdef.GranularityEnum) error {
 		_, err := srv.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tsdef.CmdSetUtcTime,
 			tsdef.SetUtcTimeRequest{UtcTime: uint64(at.UnixMicro() - 946684800_000_000), Granularity: gran}) //nolint:gosec // after the epoch
@@ -452,6 +454,7 @@ func TestTimeSyncBoundsEachCallOfAnAttempt(t *testing.T) {
 		peer := &hangingPeer{entered: make(chan struct{}, 1)}
 		ntp := &fakeNTP{at: ntpAt}
 		srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{
+			Version:  versiontest.Profile(),
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime, PeerReader: peer, NTPClient: ntp,
 		}, "fd00::1")
 		setTrusted(t, srv, 0x42)
@@ -473,6 +476,7 @@ func TestTimeSyncBoundsEachCallOfAnAttempt(t *testing.T) {
 		t.Parallel()
 		ntp := &hangingNTP{entered: make(chan struct{}, 1)}
 		srv, sig, clk := tsClient(t, core.TimeSynchronizationConfig{
+			Version:  versiontest.Profile(),
 			Features: tsdef.FeatureTimeSyncClient, PlatformTime: noPlatformTime,
 			PeerReader: &fakePeer{err: errors.New("no route")}, NTPClient: ntp,
 		}, "fd00::1")

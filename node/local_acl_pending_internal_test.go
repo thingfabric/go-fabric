@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -34,7 +35,7 @@ func TestLocalOperateEntrySkipsAFabricAnAddNOCHasNotCommitted(t *testing.T) {
 		return idx
 	}
 	pending, committed := add(1, store.FabricPendingAdd), add(2, store.FabricCommitted)
-	acl, err := core.NewAccessControl(ctx, core.AccessControlConfig{Store: st})
+	acl, err := core.NewAccessControl(ctx, core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

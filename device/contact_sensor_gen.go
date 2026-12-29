@@ -33,16 +33,16 @@ var typeContactSensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0045, Name: "BooleanState", Conformance: "M",
 			Mandatory:  true,
-			Definition: booleanstatedef.Definition,
+			Definition: booleanstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
-			Definition: booleanstateconfigurationdef.Definition,
+			Definition: booleanstateconfigurationdef.Definition(matter16),
 		},
 	},
 }

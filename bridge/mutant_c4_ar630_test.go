@@ -79,7 +79,7 @@ func TestRootNotifierWithoutReportableAttributesAdvancesTheVersionAR630(t *testi
 	root := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 0}
 	root.PublishClusterServers([]contract.ClusterServer{capturingNotifierAR630{plainServerW2B2b{id: cluster}, &mu, &fire}})
 	b := unstartedBridgeW2B2b(t)
-	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}})
+	b.wireRootNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root}})
 	mu.Lock()
 	fn := fire
 	mu.Unlock()

@@ -34,17 +34,17 @@ var typeClosure = Type{
 			ID: 0x001D, Name: "Descriptor",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition,
+			Definition: descriptordef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0104, Name: "ClosureControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: closurecontroldef.Definition,
+			Definition: closurecontroldef.Definition(matter16),
 		},
 	},
 }

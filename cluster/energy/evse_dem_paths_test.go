@@ -17,6 +17,7 @@ import (
 	evse "thingfabric.dev/go-fabric/cluster/spec/energyevse"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDEMRefusals walks the remaining refusals of chip's DEM cluster and
@@ -141,7 +142,7 @@ func TestDEMRefusals(t *testing.T) {
 		t.Fatal(err)
 	}
 	cancelHost := &failingCancel{}
-	srv3, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Features: demPFRSet, EsaState: dem.ESAStateOnline, Manager: cancelHost})
+	srv3, err := energy.NewDeviceEnergyManagement(energy.DeviceEnergyConfig{Version: versiontest.Profile(), Features: demPFRSet, EsaState: dem.ESAStateOnline, Manager: cancelHost})
 	if err != nil {
 		t.Fatal(err)
 	}

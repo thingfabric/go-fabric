@@ -32,6 +32,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -76,7 +77,7 @@ func (s *syncSite) syncDaemon(fabricID datatype.FabricID, discriminator uint16) 
 	dir := s.t.TempDir()
 	f := newFleet()
 	sim := newDemoFabricSync(f, logger)
-	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Host: f.actions})
+	actions, err := mattercore.NewActions(mattercore.ActionsConfig{Version: versiontest.Profile(), Host: f.actions})
 	s.must("actions", err)
 	applier := &otaApplier{vendorID: testVendorID, productID: testProductID, dir: filepath.Join(dir, "ota"), logger: logger}
 	cfg := nodeConfig(flags{dbPath: filepath.Join(dir, "daemon.db"), listen: "127.0.0.1:0", label: "sync", salt: "go-fabric-ref-salt", iterations: 1000},

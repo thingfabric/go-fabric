@@ -479,7 +479,7 @@ func descriptorFor(t *testing.T, clients []datatype.ClusterID, deviceTypes ...da
 	for _, id := range deviceTypes {
 		dts = append(dts, descdef.DeviceTypeStruct{DeviceType: id, Revision: 1})
 	}
-	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: dts, ClientList: clients})
+	d, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: dts, ClientList: clients})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -504,7 +504,7 @@ func TestTopologyFacts(t *testing.T) {
 	agg := &Endpoint{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: dtAggregator}
 	orphan := &Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0, ParentEndpointID: 9, HasParentEndpointID: true}
 	self := &Endpoint{Version: versiontest.Profile(), ID: 8, ParentEndpointID: 8, HasParentEndpointID: true}
-	f := newTopologyFacts(&Topology{Endpoints: []*Endpoint{root, agg, nil, orphan, self}})
+	f := newTopologyFacts(&Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{root, agg, nil, orphan, self}})
 
 	if _, ok := f.parentOf(0); ok {
 		t.Error("the root has a parent")
@@ -607,7 +607,7 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 			servers = append(servers, dtServer{id: clBasicInfo})
 		}
 		agg.PublishClusterServers(servers)
-		return &Topology{Endpoints: []*Endpoint{root, agg}}
+		return &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{root, agg}}
 	}
 
 	warn := NewDeviceTypeValidator(DeviceTypeValidationWarn)
@@ -640,7 +640,7 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 	if _, err := strict.Validate(topo(false)); !errors.As(err, &refusal) || len(strict.Violations()) != 0 {
 		t.Errorf("strict accepted a non-conforming topology: %v", err)
 	}
-	if _, err := strict.Validate(&Topology{}); err != nil {
+	if _, err := strict.Validate(&Topology{Version: versiontest.Profile()}); err != nil {
 		t.Errorf("strict refused an empty topology: %v", err)
 	}
 
@@ -669,10 +669,10 @@ func TestDeviceTypeValidatorModes(t *testing.T) {
 // ServerEndpointFacts.ts:131-145 at 2fc8945be).
 func TestTopologyCommissionsOverBLE(t *testing.T) {
 	t.Parallel()
-	if got := topologyTree(&Topology{}).NodeConditions(0); !slices.Equal(got, []string{string(schema.ConditionCustomNetworkConfig)}) {
+	if got := topologyTree(&Topology{Version: versiontest.Profile()}).NodeConditions(0); !slices.Equal(got, []string{string(schema.ConditionCustomNetworkConfig)}) {
 		t.Fatalf("without BLE: %v", got)
 	}
-	if got := topologyTree(&Topology{CommissionsOverBLE: true}).NodeConditions(0); len(got) != 0 {
+	if got := topologyTree(&Topology{Version: versiontest.Profile(), CommissionsOverBLE: true}).NodeConditions(0); len(got) != 0 {
 		t.Fatalf("over BLE: %v", got)
 	}
 }

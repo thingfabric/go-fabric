@@ -54,7 +54,7 @@ func TestReconciledLeavesOutAValueThatCannotBeCompared(t *testing.T) {
 		quiescingServer{ifaceNotifier: ifaceNotifier{meta: []string{"host"}}},
 		quiescingServer{ifaceNotifier: ifaceNotifier{meta: 7}},
 	})
-	topo := &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root}}
+	topo := &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root}}
 	var got []reconciledServer
 	func() {
 		defer func() {

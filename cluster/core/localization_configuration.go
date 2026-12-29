@@ -12,6 +12,8 @@ import (
 	lcfgdef "thingfabric.dev/go-fabric/cluster/spec/localizationconfiguration"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ErrLocalizationConfig rejects a localization configuration (of
@@ -24,6 +26,9 @@ var ErrLocalizationConfig = errors.New("core: localization: active value not sup
 // LocalizationConfigurationConfig carries the construction parameters of
 // a LocalizationConfiguration server.
 type LocalizationConfigurationConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// ActiveLocale is the locale the node starts with: the host's
 	// detected locale (matter.js takes Intl's), or the one it persisted
 	// from an earlier write. Empty is nothing configured: the first of
@@ -72,6 +77,9 @@ type LocalizationConfigurationConfig struct {
 // IsSupportedLocale LocalizationConfigurationCluster.cpp:172-187, at the harness pin
 // 043d5633caf595cf69465d9fe9ae69d58b729ab9).
 func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specserver.Server, error) {
+	if err := versiondef.Check(cfg.Version, "core.LocalizationConfigurationConfig"); err != nil {
+		return nil, err
+	}
 	active := cfg.ActiveLocale
 	supported := slices.Clone(cfg.SupportedLocales)
 	switch {
@@ -84,7 +92,7 @@ func NewLocalizationConfiguration(cfg LocalizationConfigurationConfig) (*specser
 	case !slices.Contains(supported, active):
 		return nil, fmt.Errorf("%w: LocalizationConfiguration: ActiveLocale %q not in SupportedLocales %q", ErrLocalizationConfig, active, supported)
 	}
-	srv, err := specserver.New(lcfgdef.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(lcfgdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Sink: localeSink{onWrite: cfg.OnWrite},
 		Initial: map[datatype.AttributeID]any{
 			lcfgdef.AttrActiveLocale:     active,

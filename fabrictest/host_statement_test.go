@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -100,7 +101,7 @@ func TestHostStatementName(t *testing.T) {
 // is the facade's composition.
 func TestNodeLabelCap(t *testing.T) {
 	t.Parallel()
-	limit := int(bridgedinfodef.Definition.Attribute(bridgedinfodef.AttrNodeLabel).Constraint.Max.Int)
+	limit := int(bridgedinfodef.Definition(versiontest.Profile()).Attribute(bridgedinfodef.AttrNodeLabel).Constraint.Max.Int)
 	long := strings.Repeat("ä", 20) // 40 bytes
 	plug, err := device.NewOnOffPlugInUnit(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("plug"), Name: long})
 	if err != nil {
@@ -117,10 +118,10 @@ func TestNodeLabelCap(t *testing.T) {
 	check("Rename", plug.Spec().FriendlyName)
 	plug.Update(context.Background(), func(s *device.HostStatement) { s.Name = long })
 	check("Update", plug.Spec().FriendlyName)
-	if got := device.ComposeNodeLabel("Lamp", "ch 2"); got != "Lamp (ch 2)" {
+	if got := device.ComposeNodeLabel(versiontest.Profile(), "Lamp", "ch 2"); got != "Lamp (ch 2)" {
 		t.Errorf("ComposeNodeLabel %q", got)
 	}
-	if got := device.ComposeNodeLabel(strings.Repeat("a", 30), "suffix"); len(got) != limit {
+	if got := device.ComposeNodeLabel(versiontest.Profile(), strings.Repeat("a", 30), "suffix"); len(got) != limit {
 		t.Errorf("ComposeNodeLabel over the cap: %q", got)
 	}
 }

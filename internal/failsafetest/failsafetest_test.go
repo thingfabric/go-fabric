@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestRole pins what the test role does: it is bound to the server it
@@ -19,7 +20,7 @@ import (
 func TestRole(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
-	gc, role := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{})
+	gc, role := failsafetest.GeneralCommissioning(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	ctl := role.Control()
 	if ctl == nil {
 		t.Fatal("the role was not bound")
@@ -70,7 +71,7 @@ func TestGeneralCommissioningRefusedConfig(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		failsafetest.GeneralCommissioning(tb, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 1})
+		failsafetest.GeneralCommissioning(tb, core.GeneralCommissioningConfig{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 60, MaxCumulativeFailsafeSeconds: 1})
 		returned = true
 	}()
 	<-done

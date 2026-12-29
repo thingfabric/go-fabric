@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package generaldiagnostics
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0033
 	Name                         = "GeneralDiagnostics"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -87,8 +87,7 @@ const (
 	BootReasonSoftwareReset           BootReasonEnum = 6 // M
 )
 
-// BootReasonEnumDef describes BootReasonEnum.
-var BootReasonEnumDef = &spec.Enum{Name: "BootReasonEnum", Bits: 8, Values: []spec.EnumValue{
+var defBootReasonEnum = &spec.Enum{Name: "BootReasonEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "PowerOnReboot", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "BrownOutReset", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -97,6 +96,9 @@ var BootReasonEnumDef = &spec.Enum{Name: "BootReasonEnum", Bits: 8, Values: []sp
 	{Value: 5, Name: "SoftwareUpdateCompleted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "SoftwareReset", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// BootReasonEnumDef describes BootReasonEnum in the Matter version of p.
+func BootReasonEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defBootReasonEnum) }
 
 // DeviceLoadStruct is the DeviceLoadStruct struct.
 type DeviceLoadStruct struct {
@@ -129,14 +131,18 @@ func (v *DeviceLoadStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// DeviceLoadStructDef describes DeviceLoadStruct.
-var DeviceLoadStructDef = &spec.Struct{Name: "DeviceLoadStruct", Fields: []spec.Field{
+var defDeviceLoadStruct = &spec.Struct{Name: "DeviceLoadStruct", Fields: []spec.Field{
 	{ID: 0, Name: "CurrentSubscriptions", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "CurrentSubscriptionsForFabric", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "TotalSubscriptionsEstablished", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "TotalInteractionModelMessagesSent", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 4, Name: "TotalInteractionModelMessagesReceived", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// DeviceLoadStructDef describes DeviceLoadStruct in the Matter version of p.
+func DeviceLoadStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDeviceLoadStruct)
+}
 
 // HardwareFaultEnum is the HardwareFaultEnum enum8.
 type HardwareFaultEnum uint8
@@ -156,8 +162,7 @@ const (
 	HardwareFaultTamperDetected         HardwareFaultEnum = 10 // O
 )
 
-// HardwareFaultEnumDef describes HardwareFaultEnum.
-var HardwareFaultEnumDef = &spec.Enum{Name: "HardwareFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defHardwareFaultEnum = &spec.Enum{Name: "HardwareFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Radio", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Sensor", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -171,6 +176,11 @@ var HardwareFaultEnumDef = &spec.Enum{Name: "HardwareFaultEnum", Bits: 8, Values
 	{Value: 10, Name: "TamperDetected", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
+// HardwareFaultEnumDef describes HardwareFaultEnum in the Matter version of p.
+func HardwareFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defHardwareFaultEnum)
+}
+
 // InterfaceTypeEnum is the InterfaceTypeEnum enum8.
 type InterfaceTypeEnum uint8
 
@@ -183,14 +193,18 @@ const (
 	InterfaceTypeThread      InterfaceTypeEnum = 4 // O
 )
 
-// InterfaceTypeEnumDef describes InterfaceTypeEnum.
-var InterfaceTypeEnumDef = &spec.Enum{Name: "InterfaceTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defInterfaceTypeEnum = &spec.Enum{Name: "InterfaceTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "WiFi", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Ethernet", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "Cellular", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 4, Name: "Thread", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// InterfaceTypeEnumDef describes InterfaceTypeEnum in the Matter version of p.
+func InterfaceTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defInterfaceTypeEnum)
+}
 
 // NetworkFaultEnum is the NetworkFaultEnum enum8.
 type NetworkFaultEnum uint8
@@ -203,13 +217,17 @@ const (
 	NetworkFaultConnectionFailed NetworkFaultEnum = 3 // O
 )
 
-// NetworkFaultEnumDef describes NetworkFaultEnum.
-var NetworkFaultEnumDef = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defNetworkFaultEnum = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "HardwareFailure", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "NetworkJammed", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "ConnectionFailed", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// NetworkFaultEnumDef describes NetworkFaultEnum in the Matter version of p.
+func NetworkFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNetworkFaultEnum)
+}
 
 // NetworkInterface is the NetworkInterface struct.
 type NetworkInterface struct {
@@ -301,8 +319,7 @@ func (v NetworkInterface) Clone() NetworkInterface {
 	return c
 }
 
-// NetworkInterfaceDef describes NetworkInterface.
-var NetworkInterfaceDef = &spec.Struct{Name: "NetworkInterface", Fields: []spec.Field{
+var defNetworkInterface = &spec.Struct{Name: "NetworkInterface", Fields: []spec.Field{
 	{ID: 0, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 	{ID: 1, Name: "IsOperational", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "OffPremiseServicesReachableIPv4", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.NullDefault{}},
@@ -310,8 +327,13 @@ var NetworkInterfaceDef = &spec.Struct{Name: "NetworkInterface", Fields: []spec.
 	{ID: 4, Name: "HardwareAddress", Type: spec.Type{Name: "hwadr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "6, 8", Parts: []spec.Constraint{{Text: "6", Value: &spec.Bound{Int: 6}}, {Text: "8", Value: &spec.Bound{Int: 8}}}}},
 	{ID: 5, Name: "IPv4Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv4adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "4", Value: &spec.Bound{Int: 4}}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 	{ID: 6, Name: "IPv6Addresses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ipv6adr", Kind: spec.KindBytes}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}}},
-	{ID: 7, Name: "Type", Type: spec.Type{Name: "InterfaceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: InterfaceTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 7, Name: "Type", Type: spec.Type{Name: "InterfaceTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defInterfaceTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// NetworkInterfaceDef describes NetworkInterface in the Matter version of p.
+func NetworkInterfaceDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defNetworkInterface)
+}
 
 // RadioFaultEnum is the RadioFaultEnum enum8.
 type RadioFaultEnum uint8
@@ -327,8 +349,7 @@ const (
 	RadioFaultEthernetFault RadioFaultEnum = 6 // O
 )
 
-// RadioFaultEnumDef describes RadioFaultEnum.
-var RadioFaultEnumDef = &spec.Enum{Name: "RadioFaultEnum", Bits: 8, Values: []spec.EnumValue{
+var defRadioFaultEnum = &spec.Enum{Name: "RadioFaultEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "WiFiFault", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "CellularFault", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -337,6 +358,9 @@ var RadioFaultEnumDef = &spec.Enum{Name: "RadioFaultEnum", Bits: 8, Values: []sp
 	{Value: 5, Name: "BleFault", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 6, Name: "EthernetFault", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// RadioFaultEnumDef describes RadioFaultEnum in the Matter version of p.
+func RadioFaultEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defRadioFaultEnum) }
 
 // TestEventTriggerRequest is the TestEventTrigger command payload.
 type TestEventTriggerRequest struct {
@@ -713,16 +737,15 @@ func decodeAttrDeviceLoadStatus(n spec.Node) (any, error) {
 	return spec.DecodeStruct[DeviceLoadStruct](n)
 }
 
-// Definition is the GeneralDiagnostics cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "DMTEST", Title: "DataModelTest", Bit: 0, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrNetworkInterfaces, Name: "NetworkInterfaces",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkInterface", Kind: spec.KindStruct, Struct: NetworkInterfaceDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkInterface", Kind: spec.KindStruct, Struct: defNetworkInterface}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
@@ -751,27 +774,27 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrBootReason, Name: "BootReason",
-			Type:        spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: BootReasonEnumDef},
+			Type:        spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBootReasonEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 		{
 			ID: AttrActiveHardwareFaults, Name: "ActiveHardwareFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defHardwareFaultEnum}}},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}},
 		},
 		{
 			ID: AttrActiveRadioFaults, Name: "ActiveRadioFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRadioFaultEnum}}},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}},
 		},
 		{
 			ID: AttrActiveNetworkFaults, Name: "ActiveNetworkFaults",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}},
@@ -790,7 +813,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrDeviceLoadStatus, Name: "DeviceLoadStatus",
-			Type:        spec.Type{Name: "DeviceLoadStruct", Kind: spec.KindStruct, Struct: DeviceLoadStructDef},
+			Type:        spec.Type{Name: "DeviceLoadStruct", Kind: spec.KindStruct, Struct: defDeviceLoadStruct},
 			Conformance: schema.Conformance{Text: "Rev >= v3", Op: schema.ConfRevision, Rev: 3},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{ChangesOmitted: true},
@@ -854,8 +877,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: HardwareFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defHardwareFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "HardwareFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defHardwareFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 11", Max: &spec.Bound{Int: 11}}},
 			},
 			Decode: decodeHardwareFaultChangeEvent,
 		},
@@ -864,8 +887,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: RadioFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRadioFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "RadioFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defRadioFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 7", Max: &spec.Bound{Int: 7}}},
 			},
 			Decode: decodeRadioFaultChangeEvent,
 		},
@@ -874,8 +897,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
-				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: NetworkFaultEnumDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 0, Name: "Current", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 1, Name: "Previous", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "NetworkFaultEnum", Kind: spec.KindEnum, Bits: 8, Enum: defNetworkFaultEnum}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 			},
 			Decode: decodeNetworkFaultChangeEvent,
 		},
@@ -884,11 +907,24 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "BootReason", Type: spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: BootReasonEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "BootReason", Type: spec.Type{Name: "BootReasonEnum", Kind: spec.KindEnum, Bits: 8, Enum: defBootReasonEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeBootReasonEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the GeneralDiagnostics cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

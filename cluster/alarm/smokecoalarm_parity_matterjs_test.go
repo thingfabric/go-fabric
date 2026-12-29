@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -54,8 +55,8 @@ func byName(t *testing.T, elems []snapElement, name string) snapElement {
 func TestParityMatterJS_SmokeCoAlarmRevisionAndIDs(t *testing.T) {
 	t.Parallel()
 	js := smokeSnapshot(t)
-	if alarm.Revision() != js.Revision {
-		t.Errorf("Revision = %d, want %d", alarm.Revision(), js.Revision)
+	if sdef.Definition(versiontest.Profile()).Revision != js.Revision {
+		t.Errorf("Revision = %d, want %d", sdef.Definition(versiontest.Profile()).Revision, js.Revision)
 	}
 	for name, id := range map[string]uint32{
 		"ExpressedState": uint32(sdef.AttrExpressedState), "SmokeState": uint32(sdef.AttrSmokeState),
@@ -128,7 +129,7 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 					opt = append(opt, o)
 				}
 			}
-			srv, err := alarm.New(alarm.Config{Source: &device{}, Features: features, Attributes: opt})
+			srv, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: &device{}, Features: features, Attributes: opt})
 			if err != nil {
 				continue
 			}
@@ -160,7 +161,7 @@ func TestParityMatterJS_SmokeCoAlarmConformance(t *testing.T) {
 		t.Fatal("no configuration was accepted")
 	}
 	// The "O.a+" choice: no configuration without a feature is accepted.
-	if _, err := alarm.New(alarm.Config{Source: &device{}}); err == nil {
+	if _, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: &device{}}); err == nil {
 		t.Error("a SmokeCoAlarm without SMOKE and CO was accepted")
 	}
 }
@@ -258,11 +259,11 @@ func TestServerMatchesTheGeneratedDefinition(t *testing.T) {
 			opts = append(opts, append(slices.Clone(all), sdef.AttrContaminationState, sdef.AttrSmokeSensitivityLevel))
 		}
 		for _, o := range opts {
-			srv, err := alarm.New(alarm.Config{Source: &device{}, Features: f, Attributes: o})
+			srv, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: &device{}, Features: f, Attributes: o})
 			if err != nil {
 				t.Fatalf("features 0x%X optional %v: %v", f, o, err)
 			}
-			spectest.CheckServer(t, srv, sdef.Definition, uint32(f))
+			spectest.CheckServer(t, srv, sdef.Definition(versiontest.Profile()), uint32(f))
 		}
 	}
 }

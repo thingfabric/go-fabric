@@ -200,7 +200,7 @@ func TestLevelPolicyFeatureSet(t *testing.T) {
 	// A selection no re-adding repairs withholds: feature A of a
 	// synthetic cluster is mandatory and not selected.
 	const id = 0xFFF1_FC01
-	if spec.Lookup(id) == nil { // a second run (-count) keeps the first's: Register panics on a duplicate
+	if spec.DefinitionsOf(versiontest.Profile()).Cluster(id) == nil { // a second run (-count) keeps the first's: Register panics on a duplicate
 		spec.Register(&spec.Cluster{ID: id, Name: "Synthetic", Features: []spec.Feature{
 			{Name: "A", Bit: 0, Conformance: schema.Conformance{Op: schema.ConfMandatory}},
 			{Name: "B", Bit: 1, Conformance: schema.Conformance{Op: schema.ConfOptional}},

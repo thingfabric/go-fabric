@@ -71,6 +71,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/transition"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // EnhancedColorModeEnum values (color-control.element.ts).
@@ -85,6 +87,9 @@ const (
 // construction time. The colour temperature fields are in mired units and
 // apply with the CT feature.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap. Zero is CT only, which is what every
 	// configuration written before the other features meant.
 	Features ccdef.Feature
@@ -243,13 +248,14 @@ type OnOffState interface {
 	OnOff() bool
 }
 
-// DefaultConfig returns a sensible default: warm-cool
+// DefaultConfig returns a sensible default at version: warm-cool
 // LED range (153–500 mireds, corresponding to ~6535 K–2000 K), CT only.
 // Device profiles that expose narrower Kelvin ranges should compute their
 // own config from their Min/MaxKelvin fields before calling
 // [New].
-func DefaultConfig() Config {
+func DefaultConfig(version *schema.VersionProfile) Config {
 	return Config{
+		Version:       version,
 		MinMireds:     153, // ≈ 6535 K
 		MaxMireds:     500, // ≈ 2000 K
 		InitialMireds: 370, // ≈ 2700 K, warm white default
@@ -296,6 +302,9 @@ type quietAttribute struct {
 // server updates in-process state only and answers Success — the
 // chip-tool conformance / test path that needs no live device.
 type ColorControlServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	cfg    Config
 	inst   *specserver.Elements
 	engine *transition.Engine
@@ -386,6 +395,9 @@ const (
 // selection the cluster's conformance does not allow with
 // [ErrColorFeatures].
 func New(cfg Config) (*ColorControlServer, error) {
+	if err := versiondef.Check(cfg.Version, "light.Config"); err != nil {
+		return nil, err
+	}
 	if cfg.Features == 0 {
 		cfg.Features = ccdef.FeatureColorTemperature
 	}
@@ -393,7 +405,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	if err != nil {
 		return nil, err
 	}
-	inst, err := specserver.NewElements(ccdef.Definition, specserver.Selection{
+	inst, err := specserver.NewElements(ccdef.Definition(cfg.Version), specserver.Selection{
 		Features: uint32(cfg.Features),
 		// RemainingTime is "O"; ColorTemperatureLight and
 		// ExtendedColorLight make it mandatory, and the server keeps it
@@ -406,7 +418,7 @@ func New(cfg Config) (*ColorControlServer, error) {
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrColorFeatures, err)
 	}
-	s := &ColorControlServer{cfg: cfg, inst: inst, onOff: cfg.OnOff, points: points}
+	s := &ColorControlServer{profile: cfg.Version, cfg: cfg, inst: inst, onOff: cfg.OnOff, points: points}
 	for _, id := range slices.Sorted(maps.Keys(points)) {
 		if _, err := inst.CheckSet(id, points[id], specserver.LocalRead(s)); err != nil {
 			return nil, fmt.Errorf("colorcontrol: attribute 0x%04X: %w", id, err)
@@ -608,7 +620,7 @@ func (s *ColorControlServer) MatterRead(ctx context.Context, attrID datatype.Att
 	case spec.AttrFeatureMap:
 		return uint32(s.cfg.Features), true
 	case spec.AttrClusterRevision:
-		return ccdef.Revision, true
+		return ccdef.Definition(s.profile).Revision, true
 	}
 	if !s.inst.Serves(attrID) {
 		return nil, false

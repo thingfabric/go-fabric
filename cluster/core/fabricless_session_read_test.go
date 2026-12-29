@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
@@ -82,7 +83,7 @@ func newFabriclessFixture(t *testing.T) *fabriclessFixture {
 		}
 	}
 	var err error
-	if f.oc, err = core.NewOperationalCredentials(core.OpcredsConfig{Store: f.fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5}); err != nil {
+	if f.oc, err = core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: f.fs, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5}); err != nil {
 		t.Fatal(err)
 	}
 	return f

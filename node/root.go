@@ -231,6 +231,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		supportedFabrics = defaultSupportedFabrics
 	}
 	opcredsCfg := mattercore.OpcredsConfig{
+		Version:          d.version,
 		Logger:           d.logger,
 		SupportedFabrics: supportedFabrics,
 		// The CASE identity is rebuilt from the freshly written fabric
@@ -254,7 +255,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 
 	deviceTypes := []descdef.DeviceTypeStruct{{DeviceType: deviceTypeRootNode, Revision: deviceTypeRevision(d.version, deviceTypeRootNode)}}
 	if cfg.OTA != nil {
-		r.OTARequestor, err = buildOtaRequestor(cfg, d.st, d.connector, basicInfo)
+		r.OTARequestor, err = buildOtaRequestor(d.version, cfg, d.st, d.connector, basicInfo)
 		if err != nil {
 			return nil, fmt.Errorf("ota requestor: %w", err)
 		}
@@ -275,11 +276,12 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	}
 	// The limits are given at construction and judged there: one outside
 	// its range fails New.
-	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
+	r.AccessControl, err = mattercore.NewAccessControl(ctx, mattercore.AccessControlConfig{Version: d.version, Store: d.st, Limits: cfg.Limits.accessControl(), Logger: d.logger})
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
 	}
-	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{
+		Version:               d.version, //nolint:contextcheck // the constructor takes no context; it repairs the store once
 		Store:                 d.st,
 		MaxGroupsPerFabric:    cfg.Limits.MaxGroupsPerFabric,
 		MaxGroupKeysPerFabric: cfg.Limits.MaxGroupKeysPerFabric,
@@ -290,14 +292,15 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("group key management: %w", err)
 	}
-	r.Groupcast, err = mattercore.NewGroupcast(mattercore.GroupcastConfig{ //nolint:contextcheck // the constructor takes no context
-		Groups: d.groups, GroupKeyManagement: r.GroupKeyManagement, AccessControl: r.AccessControl,
+	r.Groupcast, err = mattercore.NewGroupcast(mattercore.GroupcastConfig{
+		Version: d.version, //nolint:contextcheck // the constructor takes no context
+		Groups:  d.groups, GroupKeyManagement: r.GroupKeyManagement, AccessControl: r.AccessControl,
 		Clock: cfg.Clock,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("groupcast: %w", err)
 	}
-	r.Descriptor, err = mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes})
+	r.Descriptor, err = mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: d.version, DeviceTypes: deviceTypes})
 	if err != nil {
 		return nil, fmt.Errorf("root descriptor: %w", err)
 	}
@@ -311,6 +314,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 		armed: generalCom.FailSafeArmed,
 	}
 	if r.AdministratorCommissioning, err = mattercore.NewAdministratorCommissioning(mattercore.AdministratorCommissioningConfig{
+		Version:            d.version,
 		BasicCommissioning: cfg.Commissioning.BasicCommissioning,
 		FailSafeArmed:      generalCom.FailSafeArmed,
 		VendorIDResolver: func(ctx context.Context, fabricIndex datatype.FabricIndex) datatype.VendorID {
@@ -328,7 +332,7 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// ring, hands logs over BDX on the requesting session (ADR 0021) and
 	// stamps UTCTimeStamp with the root TimeSynchronization's UTC when it
 	// is mounted (issue 445).
-	logsCfg := mattercore.DiagnosticLogsConfig{Clock: cfg.Clock, Logger: d.logger, Provider: d.logs, BDX: true}
+	logsCfg := mattercore.DiagnosticLogsConfig{Version: d.version, Clock: cfg.Clock, Logger: d.logger, Provider: d.logs, BDX: true}
 	if r.TimeSynchronization != nil {
 		logsCfg.UTCClock = r.TimeSynchronization.UTC
 	}
@@ -354,25 +358,25 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	// node sleeps" (NodePhysicalProperties isIntermittentlyConnected).
 	if cfg.ICD != nil {
 		//nolint:contextcheck // assembly: the ICD mode machine's events run under the server's own run context (committed(s.life)), not the build's
-		if r.ICDManagement, err = buildICDManagement(cfg, d.st, d.logger); err != nil {
+		if r.ICDManagement, err = buildICDManagement(d.version, cfg, d.st, d.logger); err != nil {
 			return nil, fmt.Errorf("root icd management: %w", err)
 		}
 	}
 
 	if cfg.TLS != nil {
-		if r.TLSCertificateManagement, r.TLSClientManagement, err = buildTLS(ctx, cfg.TLS, d.st); err != nil {
+		if r.TLSCertificateManagement, r.TLSClientManagement, err = buildTLS(ctx, d.version, cfg.TLS, d.st); err != nil {
 			return nil, fmt.Errorf("root %w", err)
 		}
 	}
 
-	if r.WiFiNetworkDiagnostics, err = buildWiFiDiagnostics(cfg.Network.WiFi); err != nil {
+	if r.WiFiNetworkDiagnostics, err = buildWiFiDiagnostics(d.version, cfg.Network.WiFi); err != nil {
 		return nil, err
 	}
-	optional, err := buildRootOptional(ctx, d.st, d.logger, cfg.FixedLabels, cfg.Locales, cfg.TimeFormat, r.WiFiNetworkDiagnostics, cfg.HeapWatermarks)
+	optional, err := buildRootOptional(ctx, d.version, d.st, d.logger, cfg.FixedLabels, cfg.Locales, cfg.TimeFormat, r.WiFiNetworkDiagnostics, cfg.HeapWatermarks)
 	if err != nil {
 		return nil, fmt.Errorf("root labels and diagnostics: %w", err)
 	}
-	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{})
+	r.PowerSourceConfiguration, err = mattercore.NewPowerSourceConfiguration(mattercore.PowerSourceConfigurationConfig{Version: d.version})
 	if err != nil {
 		return nil, fmt.Errorf("root power source configuration: %w", err)
 	}
@@ -497,10 +501,10 @@ func attestationMaterialOf(cfg *Config, chain *attestation.Chain, cd []byte) (ma
 // and Gregorian), UnitLocalization,
 // SoftwareDiagnostics (the Go heap, its watermark with heapWatermarks), the host's WiFiNetworkDiagnostics when
 // it has one, and EthernetNetworkDiagnostics (every value null).
-func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
+func buildRootOptional(ctx context.Context, version *schema.VersionProfile, st Settings, logger *slog.Logger, fixed []fixedlabeldef.LabelStruct, locales []string,
 	timeFormatCfg *TimeFormatConfig, wifi *WiFiNetworkDiagnosticsServer, heapWatermarks bool,
 ) ([]contract.ClusterServer, error) {
-	fixedLabel, userLabel, err := buildLabels(ctx, st, logger, rootUserLabelsKey, fixed)
+	fixedLabel, userLabel, err := buildLabels(ctx, version, st, logger, rootUserLabelsKey, fixed)
 	if err != nil {
 		return nil, err
 	}
@@ -508,22 +512,23 @@ func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fi
 		locales = []string{"en-US"}
 	}
 	localization, err := mattercore.NewLocalizationConfiguration(mattercore.LocalizationConfigurationConfig{
+		Version:          version,
 		ActiveLocale:     locales[0],
 		SupportedLocales: slices.Clone(locales),
 	})
 	if err != nil {
 		return nil, err
 	}
-	timeFormat, err := mattercore.NewTimeFormatLocalization(timeFormatCfg.core())
+	timeFormat, err := mattercore.NewTimeFormatLocalization(timeFormatCfg.core(version))
 	if err != nil {
 		return nil, err
 	}
-	units, err := mattercore.NewUnitLocalization(mattercore.UnitLocalizationConfig{})
+	units, err := mattercore.NewUnitLocalization(mattercore.UnitLocalizationConfig{Version: version})
 	if err != nil {
 		return nil, err
 	}
 	heap := newRuntimeHeap()
-	swdiag := mattercore.SoftwareDiagnosticsConfig{Heap: heap}
+	swdiag := mattercore.SoftwareDiagnosticsConfig{Version: version, Heap: heap}
 	if heapWatermarks {
 		// The watermark on the heap reading Heap serves ([Config].HeapWatermarks).
 		swdiag.Watermarks = heap
@@ -533,6 +538,7 @@ func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fi
 		return nil, err
 	}
 	ethernet, err := mattercore.NewEthernetNetworkDiagnostics(mattercore.EthernetNetworkDiagnosticsConfig{
+		Version:    version,
 		Reporter:   unknownEthernet{},
 		Attributes: []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect},
 	})
@@ -548,8 +554,8 @@ func buildRootOptional(ctx context.Context, st Settings, logger *slog.Logger, fi
 
 // buildLabels constructs one endpoint's FixedLabel and UserLabel, the
 // latter restored from and persisted under key (root_optional.go:84-113 at b4ea1f96^).
-func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
-	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Labels: fixed})
+func buildLabels(ctx context.Context, version *schema.VersionProfile, st Settings, logger *slog.Logger, key string, fixed []fixedlabeldef.LabelStruct) (fixedLabel, userLabel contract.ClusterServer, err error) {
+	fixedLabel, err = mattercore.NewFixedLabel(mattercore.FixedLabelConfig{Version: version, Labels: fixed})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -567,10 +573,11 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 			labels = nil
 			logger.WarnContext(ctx, "label.restore", slog.String("key", key), slog.Any("err", uerr))
 		}
-		labels = shortenStoredLabels(logger, key, labels)
+		labels = shortenStoredLabels(version, logger, key, labels)
 	}
 	userLabel, err = mattercore.NewUserLabel(mattercore.UserLabelConfig{
-		Labels: labels,
+		Version: version,
+		Labels:  labels,
 		OnWrite: func(ctx context.Context, l []userlabeldef.LabelStruct) error {
 			b, err := json.Marshal(l)
 			if err != nil {
@@ -590,17 +597,17 @@ func buildLabels(ctx context.Context, st Settings, logger *slog.Logger, key stri
 // extra servers (wiring.go:348-378 at b4ea1f96^). Identify counts down on clk, the
 // node's clock; version is the node's Matter version.
 func buildAggregatorClusters(ctx context.Context, version *schema.VersionProfile, st Settings, logger *slog.Logger, extra []contract.ClusterServer, ident AggregatorIdentify, clk Clock) ([]contract.ClusterServer, error) {
-	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(version, deviceTypeAggregator)}}})
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: version, DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceTypeAggregator, Revision: deviceTypeRevision(version, deviceTypeAggregator)}}})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator descriptor: %w", err)
 	}
-	fixedLabel, userLabel, err := buildLabels(ctx, st, logger, aggregatorUserLabelsKey, []fixedlabeldef.LabelStruct{
+	fixedLabel, userLabel, err := buildLabels(ctx, version, st, logger, aggregatorUserLabelsKey, []fixedlabeldef.LabelStruct{
 		{Label: "role", Value: "aggregator"},
 	})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator labels: %w", err)
 	}
-	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Type: ident.Type, Handler: ident.Handler, Clock: clk})
+	identify, err := mattercore.NewIdentify(mattercore.IdentifyConfig{Version: version, Type: ident.Type, Handler: ident.Handler, Clock: clk})
 	if err != nil {
 		return nil, fmt.Errorf("aggregator identify: %w", err)
 	}
@@ -755,7 +762,8 @@ func (d rootDeps) networkCommissioning(cfg *Config, r *RootClusters) (contract.C
 	var err error
 	if drv := d.wifiDriver; drv != nil {
 		r.WiFiNetworkCommissioning, err = mattercore.NewWiFiNetworkCommissioning(mattercore.WiFiNetworkCommissioningConfig{
-			Driver: drv, OnConnected: d.onWiFiConnected,
+			Version: d.version,
+			Driver:  drv, OnConnected: d.onWiFiConnected,
 			// The committed network survives a restart, as chip's driver
 			// keeps it (Linux/NetworkCommissioningWiFiDriver.cpp:135-168 at
 			// 043d5633);
@@ -767,7 +775,7 @@ func (d rootDeps) networkCommissioning(cfg *Config, r *RootClusters) (contract.C
 		}
 		return r.WiFiNetworkCommissioning, nil
 	}
-	if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{}); err != nil {
+	if r.NetworkCommissioning, err = mattercore.NewNetworkCommissioning(mattercore.NetworkCommissioningConfig{Version: d.version}); err != nil {
 		return nil, fmt.Errorf("network commissioning: %w", err)
 	}
 	return r.NetworkCommissioning, nil
@@ -794,6 +802,7 @@ func (d rootDeps) generalDiagnostics(ctx context.Context, cfg *Config, bootReaso
 		return nil, err
 	}
 	gc := mattercore.GeneralDiagnosticsConfig{
+		Version:    d.version,
 		BootReason: bootReason, Features: cfg.GeneralDiagnosticsFeatures, Clock: d.cfg.Clock, Logger: d.logger,
 		RebootCount: reboots, OperationalTime: opTime,
 		AdvertisedInterfaces:   d.advertised,
@@ -819,12 +828,12 @@ func (d rootDeps) timeSynchronization(cfg *Config) (*TimeSynchronizationServer, 
 	if off {
 		return nil, nil
 	}
-	c := mattercore.TimeSynchronizationConfig{}
+	var c mattercore.TimeSynchronizationConfig
 	if tc != nil {
 		c = *tc
 		c.Store, c.Logger = d.st, cmp.Or(c.Logger, d.logger)
 	}
-	c.Clock = cfg.Clock
+	c.Version, c.Clock = d.version, cfg.Clock
 	ts, err := mattercore.NewTimeSynchronization(c)
 	if err != nil {
 		return nil, fmt.Errorf("time synchronization: %w", err)
@@ -834,11 +843,12 @@ func (d rootDeps) timeSynchronization(cfg *Config) (*TimeSynchronizationServer, 
 
 // buildWiFiDiagnostics is the root's WiFiNetworkDiagnostics server of
 // [Network].WiFi; nil without one.
-func buildWiFiDiagnostics(wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
+func buildWiFiDiagnostics(version *schema.VersionProfile, wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
 	if wifi == nil || wifi.Reporter == nil {
 		return nil, nil //nolint:nilnil // no Wi-Fi interface, no server
 	}
 	srv, err := mattercore.NewWiFiNetworkDiagnostics(mattercore.WiFiNetworkDiagnosticsConfig{
+		Version:  version,
 		Reporter: wifi.Reporter, Features: wifi.Features, Attributes: wifi.Attributes,
 	})
 	if err != nil {
@@ -853,6 +863,7 @@ func buildWiFiDiagnostics(wifi *WiFi) (*WiFiNetworkDiagnosticsServer, error) {
 func newGeneralCommissioning(ctx context.Context, d rootDeps, basicInfo *BasicInformationServer, role *failSafeRole) (*GeneralCommissioningServer, error) {
 	cfg := d.cfg
 	gc, err := mattercore.NewGeneralCommissioning(mattercore.GeneralCommissioningConfig{
+		Version:                      d.version,
 		Logger:                       d.logger,
 		LocationCapability:           cfg.Commissioning.locationCapability(),
 		SupportsConcurrentConnection: true,

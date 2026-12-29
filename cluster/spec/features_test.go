@@ -9,6 +9,7 @@ import (
 
 	demdef "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -68,7 +69,7 @@ func TestCheckFeaturesFirstApplicableEntryGoverns(t *testing.T) {
 		{"PA with STA but no PFR", pa | sta, spec.ErrFeatureSelection},
 	}
 	for _, tc := range cases {
-		err := spec.CheckFeatures(demdef.Definition, tc.features)
+		err := spec.CheckFeatures(demdef.Definition(versiontest.Profile()), tc.features)
 		if tc.want == nil && err != nil || tc.want != nil && !errors.Is(err, tc.want) {
 			t.Errorf("%s (0x%02X): %v, want %v", tc.name, tc.features, err, tc.want)
 		}
@@ -78,7 +79,7 @@ func TestCheckFeaturesFirstApplicableEntryGoverns(t *testing.T) {
 // TestDefinitionLookups covers the definition's finders.
 func TestDefinitionLookups(t *testing.T) {
 	t.Parallel()
-	d := rvcrunmode.Definition
+	d := rvcrunmode.Definition(versiontest.Profile())
 	if d.Attribute(rvcrunmode.AttrCurrentMode) == nil || d.Attribute(99) != nil {
 		t.Error("Attribute")
 	}
@@ -106,7 +107,7 @@ func TestDefinitionLookups(t *testing.T) {
 	if (spec.Access{RW: spec.RWWrite}).Readable() || (spec.Access{RW: spec.RWRead}).Writable() {
 		t.Error("Access rw")
 	}
-	if spec.Lookup(rvcrunmode.ClusterID) != rvcrunmode.Definition || spec.Lookup(0xFFFFFF) != nil {
+	if spec.DefinitionsOf(versiontest.Profile()).Cluster(rvcrunmode.ClusterID) != rvcrunmode.Definition(versiontest.Profile()) || spec.DefinitionsOf(versiontest.Profile()).Cluster(0xFFFFFF) != nil {
 		t.Error("registry")
 	}
 }
@@ -125,7 +126,7 @@ func TestEnumSupportedRanges(t *testing.T) {
 		{Name: "Mfg", Min: 128, Max: 191},
 		{Name: "Gone", Min: 200, Max: 210, Conformance: schema.Conformance{Text: "X", Op: schema.ConfDisallowed}},
 	}}
-	ctx := spec.Context(rvcrunmode.Definition, 0)
+	ctx := spec.Context(rvcrunmode.Definition(versiontest.Profile()), 0)
 	for v, want := range map[uint64]bool{0: true, 127: false, 128: true, 191: true, 192: false, 130: false, 205: false} {
 		if got := spec.EnumSupported(e, v, ctx); got != want {
 			t.Errorf("EnumSupported(%d) = %v, want %v", v, got, want)

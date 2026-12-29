@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/ca"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/attestation"
 	"thingfabric.dev/go-fabric/secure/mattercert"
 	"thingfabric.dev/go-fabric/tlv"
@@ -89,7 +90,7 @@ func (f *jfbFabric) report(t *testing.T) *interaction.Report {
 	}
 	noc := opcredsdef.NOCStruct{Noc: f.noc, FabricIndex: datatype.FabricIndex(f.index)}
 	noc.Icac.Value = f.icac
-	return &interaction.Report{Attributes: []interaction.AttributeData{
+	return &interaction.Report{Version: versiontest.Profile(), Attributes: []interaction.AttributeData{
 		attr(1, jfadef.ClusterID, uint32(jfadef.AttrAdministratorFabricIndex), nodeOf(t, func(e *tlv.Encoder) { e.PutUint(anon, uint64(f.index)) })),
 		attr(0, opCredsCluster, uint32(opcredsdef.AttrTrustedRootCertificates), nodeOf(t, func(e *tlv.Encoder) {
 			e.StartArray(anon)

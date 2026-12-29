@@ -11,6 +11,7 @@ import (
 	basicdef "thingfabric.dev/go-fabric/cluster/spec/applicationbasic"
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEveryStorePathIsTheState: a store through a promoted path of the
@@ -32,7 +33,7 @@ func TestEveryStorePathIsTheState(t *testing.T) {
 	})
 	t.Run("Tx then a command", func(t *testing.T) {
 		t.Parallel()
-		srv, err := media.NewInputs(media.InputsConfig{Port: &inputs{}, Features: inputdef.FeatureNameUpdates, Initial: inputdef.State{
+		srv, err := media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: &inputs{}, Features: inputdef.FeatureNameUpdates, Initial: inputdef.State{
 			InputList: []inputdef.InputInfoStruct{{Index: 1, Name: "a"}, {Index: 2, Name: "b"}}, CurrentInput: 1,
 		}})
 		if err != nil {
@@ -47,7 +48,7 @@ func TestEveryStorePathIsTheState(t *testing.T) {
 		if got := srv.State(context.Background()).CurrentInput; got != 2 {
 			t.Errorf("State().CurrentInput = %d after a Tx, want 2", got)
 		}
-		if _, err := invoke(t, srv, inputdef.Definition, inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 1, Name: "z"}); err != nil {
+		if _, err := invoke(t, srv, inputdef.Definition(versiontest.Profile()), inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 1, Name: "z"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := read(t, srv, inputdef.AttrCurrentInput); got != uint8(2) {

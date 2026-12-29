@@ -92,6 +92,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Feature is a FeatureMap bit of a mode server, the derivation's generated
@@ -206,6 +208,9 @@ type ModeChanger interface {
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Changer applies a ChangeToMode; required where the definition
 	// accepts ChangeToMode (every derivation but MicrowaveOvenMode).
 	Changer ModeChanger
@@ -246,30 +251,34 @@ var (
 // ModeChangeStatus enum (ModeBase's values and its own) and the
 // SupportedModes rule its matter.js server adds.
 type kind struct {
-	def      *spec.Cluster
-	statuses *spec.Enum
-	check    func([]ModeOption) error
+	define         func(*schema.VersionProfile) *spec.Cluster
+	defineStatuses func(*schema.VersionProfile) *spec.Enum
+	check          func([]ModeOption) error
 	// supportedModes and response build the derivation's own generated
 	// values, so SupportedModes is the definition's list and a
 	// ChangeToModeResponse names its own cluster's response command
 	// ([spec.ResponsePayload]).
 	supportedModes func([]ModeOption) any
 	response       func(status Status, text string) any
+	// def and statuses are define's and defineStatuses' at the server's
+	// version ([newServer]).
+	def      *spec.Cluster
+	statuses *spec.Enum
 }
 
 var (
-	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal"), laundrywashermodeModes, laundrywashermodeResponse}
-	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal"), dishwashermodeModes, dishwashermodeResponse}
-	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun, rvcrunmodeModes, rvcrunmodeResponse}
-	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean, rvccleanmodeModes, rvccleanmodeResponse}
-	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake"), ovenmodeModes, ovenmodeResponse}
-	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto"), rtccModes, rtccResponse}
+	laundryWasherKind = kind{laundrywashermode.Definition, laundrywashermode.ModeChangeStatusDef, requireTag(LaundryTagNormal, "Normal"), laundrywashermodeModes, laundrywashermodeResponse, nil, nil}
+	dishwasherKind    = kind{dishwashermode.Definition, dishwashermode.ModeChangeStatusDef, requireTag(DishwasherTagNormal, "Normal"), dishwashermodeModes, dishwashermodeResponse, nil, nil}
+	rvcRunKind        = kind{rvcrunmode.Definition, rvcrunmode.ModeChangeStatusDef, checkRvcRun, rvcrunmodeModes, rvcrunmodeResponse, nil, nil}
+	rvcCleanKind      = kind{rvccleanmode.Definition, rvccleanmode.ModeChangeStatusDef, checkRvcClean, rvccleanmodeModes, rvccleanmodeResponse, nil, nil}
+	ovenKind          = kind{ovenmode.Definition, ovenmode.ModeChangeStatusDef, requireTag(OvenTagBake, "Bake"), ovenmodeModes, ovenmodeResponse, nil, nil}
+	refrigeratorKind  = kind{rtcc.Definition, rtcc.ModeChangeStatusDef, requireTag(uint16(rtcc.ModeTagAuto), "Auto"), rtccModes, rtccResponse, nil, nil}
 	// MicrowaveOvenMode's ChangeToMode is "X": the server never answers one,
 	// so its kind has no response builder.
-	microwaveKind   = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, nil}
-	evseKind        = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse}
-	waterHeaterKind = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse}
-	demKind         = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse}
+	microwaveKind   = kind{microwaveovenmode.Definition, microwaveovenmode.ModeChangeStatusDef, checkMicrowaveOven, microwaveovenmodeModes, nil, nil, nil}
+	evseKind        = kind{energyevsemode.Definition, energyevsemode.ModeChangeStatusDef, checkEnergyEvse, energyevsemodeModes, energyevsemodeResponse, nil, nil}
+	waterHeaterKind = kind{waterheatermode.Definition, waterheatermode.ModeChangeStatusDef, checkWaterHeater, waterheatermodeModes, waterheatermodeResponse, nil, nil}
+	demKind         = kind{deviceenergymanagementmode.Definition, deviceenergymanagementmode.ModeChangeStatusDef, checkDeviceEnergyManagement, deviceenergymanagementmodeModes, deviceenergymanagementmodeResponse, nil, nil}
 )
 
 // The per-derivation builders of [kind]: the same ModeBase shapes, each in
@@ -565,6 +574,9 @@ func checkDeviceEnergyManagement(modes []ModeOption) error {
 // handler or the server's own logic runs, and the response is checked
 // ([specserver.InvokeHeld]).
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	cluster.AttributeChanges
 	specserver.SelfHeld
 	k       kind
@@ -601,40 +613,89 @@ var (
 )
 
 // NewLaundryWasherMode builds a LaundryWasherMode (0x0051) server.
-func NewLaundryWasherMode(cfg Config) (*Server, error) { return newServer(laundryWasherKind, cfg) }
+func NewLaundryWasherMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(laundryWasherKind, cfg)
+}
 
 // NewDishwasherMode builds a DishwasherMode (0x0059) server.
-func NewDishwasherMode(cfg Config) (*Server, error) { return newServer(dishwasherKind, cfg) }
+func NewDishwasherMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(dishwasherKind, cfg)
+}
 
 // NewRvcRunMode builds an RvcRunMode (0x0054) server.
-func NewRvcRunMode(cfg Config) (*Server, error) { return newServer(rvcRunKind, cfg) }
+func NewRvcRunMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(rvcRunKind, cfg)
+}
 
 // NewRvcCleanMode builds an RvcCleanMode (0x0055) server.
-func NewRvcCleanMode(cfg Config) (*Server, error) { return newServer(rvcCleanKind, cfg) }
+func NewRvcCleanMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(rvcCleanKind, cfg)
+}
 
 // NewOvenMode builds an OvenMode server.
-func NewOvenMode(cfg Config) (*Server, error) { return newServer(ovenKind, cfg) }
+func NewOvenMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(ovenKind, cfg)
+}
 
 // NewRefrigeratorAndTemperatureControlledCabinetMode builds a
 // RefrigeratorAndTemperatureControlledCabinetMode server.
 func NewRefrigeratorAndTemperatureControlledCabinetMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
 	return newServer(refrigeratorKind, cfg)
 }
 
 // NewMicrowaveOvenMode builds a MicrowaveOvenMode server. Its definition
 // disallows ChangeToMode, so Config.Changer is not used.
-func NewMicrowaveOvenMode(cfg Config) (*Server, error) { return newServer(microwaveKind, cfg) }
+func NewMicrowaveOvenMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(microwaveKind, cfg)
+}
 
 // NewEnergyEvseMode builds an EnergyEvseMode server.
-func NewEnergyEvseMode(cfg Config) (*Server, error) { return newServer(evseKind, cfg) }
+func NewEnergyEvseMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(evseKind, cfg)
+}
 
 // NewWaterHeaterMode builds a WaterHeaterMode server.
-func NewWaterHeaterMode(cfg Config) (*Server, error) { return newServer(waterHeaterKind, cfg) }
+func NewWaterHeaterMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(waterHeaterKind, cfg)
+}
 
 // NewDeviceEnergyManagementMode builds a DeviceEnergyManagementMode server.
-func NewDeviceEnergyManagementMode(cfg Config) (*Server, error) { return newServer(demKind, cfg) }
+func NewDeviceEnergyManagementMode(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "modebase.Config"); err != nil {
+		return nil, err
+	}
+	return newServer(demKind, cfg)
+}
 
 func newServer(k kind, cfg Config) (*Server, error) {
+	k.def, k.statuses = k.define(cfg.Version), k.defineStatuses(cfg.Version)
 	// An undefined bit, or DEPONOFF — "X" in every derivation served here.
 	inst, err := specserver.NewElements(k.def, specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
@@ -655,7 +716,7 @@ func newServer(k kind, cfg Config) (*Server, error) {
 	for i, m := range cfg.SupportedModes {
 		modes[i] = ModeOption{Label: m.Label, Mode: m.Mode, Tags: slices.Clone(m.Tags)}
 	}
-	s := &Server{k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
+	s := &Server{profile: cfg.Version, k: k, bounds: b, changer: cfg.Changer, modes: modes, current: cfg.CurrentMode}
 	sc := specserver.Config{Source: modeSource{s}}
 	if accepts {
 		sc.Handlers = map[datatype.CommandID]specserver.CommandHandler{rvcrunmode.CmdChangeToMode: s.changeToMode}
@@ -895,7 +956,7 @@ func (s *Server) changeToMode(ctx context.Context, fields any) (any, error) {
 // RvcRunMode's CurrentMode, which this server cannot see: there the host's
 // [ModeChanger] answers InvalidInMode.
 func (s *Server) runModeLocked(current, newMode uint8) bool {
-	if s.k.def != rvcrunmode.Definition || s.inst.FeatureMap()&uint32(rvcrunmode.FeatureDirectModeChange) != 0 {
+	if s.k.def.ID != rvcrunmode.ClusterID || s.inst.FeatureMap()&uint32(rvcrunmode.FeatureDirectModeChange) != 0 {
 		return false
 	}
 	return !s.modeHasTag(current, RvcRunTagIdle) && !s.modeHasTag(newMode, RvcRunTagIdle)

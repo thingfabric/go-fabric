@@ -35,6 +35,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // DeviceEnergyManagement (0x0098). Two chip sources have its rules:
@@ -102,6 +104,9 @@ func (NopDemManager) RequestConstraintBasedForecast(context.Context, []dem.Const
 
 // DeviceEnergyConfig carries the construction parameters.
 type DeviceEnergyConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features dem.Feature
 	// EsaType and EsaCanGenerate are fixed (quality "F").
 	EsaType        dem.ESATypeEnum
@@ -183,6 +188,9 @@ var (
 // as chip's delegate starts (DeviceEnergyManagementDelegateImpl.cpp:38-43;
 // the two structs are default-constructed nullables).
 func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.DeviceEnergyConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Manager == nil {
 		return nil, ErrNoDemManager
 	}
@@ -199,7 +207,7 @@ func NewDeviceEnergyManagement(cfg DeviceEnergyConfig) (*DeviceEnergyManagementS
 		dem.CmdRequestConstraintBasedForecast: s.requestConstraintBasedForecast,
 		dem.CmdCancelRequest:                  s.cancelRequest,
 	}
-	srv, err := specserver.New(dem.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(dem.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}

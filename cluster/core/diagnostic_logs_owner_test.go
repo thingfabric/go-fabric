@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	diaglogsdef "thingfabric.dev/go-fabric/cluster/spec/diagnosticlogs"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDiagLogsBDX_QuiesceEndsTheTransfer pins DiagnosticLogs as the owner
@@ -20,7 +21,7 @@ func TestDiagLogsBDX_QuiesceEndsTheTransfer(t *testing.T) {
 	gate := make(chan struct{}) // never opened: the collection blocks until cancelled
 	c := &dlCollector{logs: make([]byte, 5*1024), ended: make(chan error, 1), gate: gate}
 	opener := newDLOpener()
-	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Collector: c, BDX: true}))
+	d := mustNew(core.NewDiagnosticLogs(core.DiagnosticLogsConfig{Version: versiontest.Profile(), Collector: c, BDX: true}))
 
 	ctx, after := invokeCtx(opener)
 	answered := make(chan struct{})

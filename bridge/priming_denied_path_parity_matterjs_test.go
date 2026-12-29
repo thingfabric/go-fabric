@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -21,6 +22,9 @@ type endpointZeroDenied struct {
 	fakeReadOnlyDispatcher
 	status contract.Status
 }
+
+// Version implements [im.Dispatcher].
+func (*endpointZeroDenied) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *endpointZeroDenied) CheckACL(_ context.Context, subject contract.Subject, ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.Privilege) contract.Status {
 	if ep == 0 {
@@ -92,6 +96,9 @@ type countingReads struct {
 	endpointZeroDenied
 	reads int
 }
+
+// Version implements [im.Dispatcher].
+func (*countingReads) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *countingReads) Read(ctx context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	d.reads++

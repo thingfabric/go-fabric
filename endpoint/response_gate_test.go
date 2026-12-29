@@ -7,6 +7,7 @@ import (
 	"context"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	opcredsdef "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
@@ -14,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // answeringServer is a server of cluster id whose every command answers
@@ -65,7 +67,7 @@ func TestResponseCheckReachesEveryServer(t *testing.T) {
 			if res := d.InvokeAuthorized(caseCtx(false), contract.SubjectOf(caseCtx(false)), im.WildcardCommandPath{Cluster: c.cluster, Command: c.cmd}, req, nil); len(res) != 1 || res[0].Status != c.status {
 				t.Errorf("InvokeAuthorized (wildcard, group): %+v, want one %v", res, c.status)
 			}
-			if err := responseHeld(context.Background(), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {
+			if err := responseHeld(context.Background(), spec.DefinitionsOf(versiontest.Profile()), srv, c.cmd, nil, c.resp, nil); specserver.StatusOf(err) != c.status {
 				t.Errorf("responseHeld: %v", err)
 			}
 		})

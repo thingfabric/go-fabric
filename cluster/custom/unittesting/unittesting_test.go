@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -23,7 +24,7 @@ import (
 var typedByImport bool
 
 func TestMain(m *testing.M) {
-	typedByImport = client.AttributeField(unittesting.ClusterID, unittesting.AttrStructAttr).Typed()
+	typedByImport = client.AttributeField(versiontest.Profile(), unittesting.ClusterID, unittesting.AttrStructAttr).Typed()
 	spec.Register(unittesting.Definition)
 	os.Exit(m.Run())
 }
@@ -37,7 +38,7 @@ func TestRegisteredByTheHost(t *testing.T) {
 	}
 	spec.Register(unittesting.Definition)
 	for i := range unittesting.Definition.Attributes {
-		if a := &unittesting.Definition.Attributes[i]; !client.AttributeField(unittesting.ClusterID, a.ID).Typed() {
+		if a := &unittesting.Definition.Attributes[i]; !client.AttributeField(versiontest.Profile(), unittesting.ClusterID, a.ID).Typed() {
 			t.Errorf("%s has no type after the registration", a.Name)
 		}
 	}
@@ -82,7 +83,7 @@ func TestReadAtThePin(t *testing.T) {
 // at 9df552b).
 func TestUnitTestingClusterParityMatterjsServer(t *testing.T) {
 	t.Parallel()
-	def := spec.Lookup(0xFFF1FC05)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(0xFFF1FC05)
 	if def == nil {
 		t.Fatal("cluster 0xFFF1FC05 is not registered")
 	}
@@ -133,7 +134,7 @@ func TestJSON(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			f := client.AttributeField(unittesting.ClusterID, tc.attr)
+			f := client.AttributeField(versiontest.Profile(), unittesting.ClusterID, tc.attr)
 			e, err := client.EncodeJSON(f, json.RawMessage(tc.in))
 			if err != nil {
 				t.Fatal(err)
@@ -164,7 +165,7 @@ func TestJSON(t *testing.T) {
 		if strings.HasSuffix(name, "octets") {
 			attr = unittesting.AttrOctetString
 		}
-		if _, err := client.EncodeJSON(client.AttributeField(unittesting.ClusterID, attr), json.RawMessage(raw)); err == nil {
+		if _, err := client.EncodeJSON(client.AttributeField(versiontest.Profile(), unittesting.ClusterID, attr), json.RawMessage(raw)); err == nil {
 			t.Errorf("%s was encoded", name)
 		}
 	}

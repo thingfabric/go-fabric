@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // lateClock is the fake clock of a busy machine: every timer fires late by
@@ -38,7 +39,7 @@ type countdown struct {
 
 func newCountdown(t *testing.T, c clock.Clock) *countdown {
 	t.Helper()
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: c})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, TimeSource: c})
 	if err != nil {
 		t.Fatal(err)
 	}

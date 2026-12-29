@@ -26,6 +26,7 @@ import (
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -169,7 +170,7 @@ func twoFabricStore(t *testing.T) *store.Store {
 // root endpoint.
 func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatcher {
 	t.Helper()
-	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,16 +178,17 @@ func scopedReadDispatcher(t *testing.T, st *faultingReadStore) *TopologyDispatch
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
+	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, Groups: mgr})
 	if err != nil {
 		t.Fatal(err)
 	}
-	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, FailSafe: failsafetest.Control(t)})
+	opc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: failsafetest.Control(t)})
 	if err != nil {
 		t.Fatal(err)
 	}
 	return NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(acl, gkm, opc), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(acl, gkm, opc), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 }
@@ -325,7 +327,8 @@ func (h hostScopedReader) MatterDescribe() contract.ClusterDescription {
 func TestFabricScopedReadNotOkOnARequest(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(&Topology{
-		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {ID: 1, Aggregator: true, DeviceType: 0x000E}},
+		Version:   versiontest.Profile(),
+		Endpoints: []*Endpoint{rootEndpointWith(hostScopedReader{}), {Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}},
 		VendorID:  0xFFF1, ProductID: 0x8000,
 	})
 	request := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})

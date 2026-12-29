@@ -94,6 +94,7 @@ func (s unchangedVerdictFan) MatterWrite(ctx context.Context, attrID datatype.At
 func newNotifyingFan(t *testing.T, dev *notifyingFanHost) *matterfan.Server {
 	t.Helper()
 	srv, err := matterfan.New(matterfan.Config{
+		Version:  versiontest.Profile(),
 		Source:   dev,
 		Features: fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.FeatureStep,
 		Sequence: fandef.FanModeSequenceOffLowMedHighAuto, SpeedMax: 4,
@@ -318,7 +319,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
 			port := &notifyingLevelPort{}
-			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port}))
+			srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port}))
 			h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 			epID := h.endpoints[0x0101]
 			w := watchCluster(t, h, datatype.EndpointNumber(epID), lvldef.ClusterID)
@@ -375,7 +376,7 @@ func TestControllerWriteAdvancesOnceBesideAHostNotifier(t *testing.T) {
 	t.Run("OnOff OnTime, the endpoint source notifies after the write", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+			srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 			if err != nil {
 				t.Fatal(err)
 			}

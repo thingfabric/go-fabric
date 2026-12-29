@@ -134,7 +134,8 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 	parts := []datatype.EndpointNumber{}
 	if cfg.Camera != nil {
 		requestor, err := camera.NewRequestor(camera.RequestorConfig{
-			Port: cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock, Logger: log.With(slog.Int("endpoint", int(CameraControllerEndpoint))),
+			Version: c.version,
+			Port:    cameraPort{s: s, ring: c.diagRing}, Clock: cfg.Clock, Logger: log.With(slog.Int("endpoint", int(CameraControllerEndpoint))),
 		})
 		if err != nil {
 			return err
@@ -160,7 +161,7 @@ func (c *Controller) composeTree(cfg Config, log *slog.Logger) error {
 		return err
 	}
 	rootDescriptor(root).SetPartsList(parts)
-	s.topology = &endpoint.Topology{Endpoints: append([]*endpoint.Endpoint{root}, endpoints...), VendorID: c.fabric.RootVendorID}
+	s.topology = &endpoint.Topology{Version: c.version, Endpoints: append([]*endpoint.Endpoint{root}, endpoints...), VendorID: c.fabric.RootVendorID}
 	s.dispatcher = endpoint.NewTopologyDispatcher(s.topology)
 	s.dispatcher.SetACLLister(servedACL{c: c, s: s, ota: c.otaProvider != nil})
 	// The tree's server takes the protocol from the registry's report-only
@@ -201,7 +202,7 @@ func bareEndpoint(version *schema.VersionProfile, id datatype.EndpointNumber, de
 	for _, srv := range servers {
 		serverList = append(serverList, srv.MatterDescribe().ID)
 	}
-	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
+	desc, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: version, DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: deviceType, Revision: rev}}, ServerList: serverList})
 	if err != nil {
 		return nil, err
 	}

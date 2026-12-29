@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package soilmeasurement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0430
 	Name                         = "SoilMeasurement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -82,14 +82,18 @@ func (v MeasurementAccuracyStruct) Clone() MeasurementAccuracyStruct {
 	return c
 }
 
-// MeasurementAccuracyStructDef describes MeasurementAccuracyStruct.
-var MeasurementAccuracyStructDef = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
-	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: MeasurementTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defMeasurementAccuracyStruct = &spec.Struct{Name: "MeasurementAccuracyStruct", Fields: []spec.Field{
+	{ID: 0, Name: "MeasurementType", Type: spec.Type{Name: "MeasurementTypeEnum", Kind: spec.KindEnum, Bits: 16, Enum: defMeasurementTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Measured", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "MinMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 3, Name: "MaxMeasuredValue", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
-	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyRangeStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
+	{ID: 4, Name: "AccuracyRanges", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MeasurementAccuracyRangeStruct", Kind: spec.KindStruct, Struct: defMeasurementAccuracyRangeStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 }}
+
+// MeasurementAccuracyStructDef describes MeasurementAccuracyStruct in the Matter version of p.
+func MeasurementAccuracyStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMeasurementAccuracyStruct)
+}
 
 // MeasurementTypeEnum is the MeasurementTypeEnum enum16.
 type MeasurementTypeEnum uint16
@@ -116,8 +120,7 @@ const (
 	MeasurementTypeSoilMoisture     MeasurementTypeEnum = 17 // M
 )
 
-// MeasurementTypeEnumDef describes MeasurementTypeEnum.
-var MeasurementTypeEnumDef = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, Values: []spec.EnumValue{
+var defMeasurementTypeEnum = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unspecified", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Voltage", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "ActiveCurrent", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -137,6 +140,11 @@ var MeasurementTypeEnumDef = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, V
 	{Value: 16, Name: "ApparentEnergy", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 17, Name: "SoilMoisture", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MeasurementTypeEnumDef describes MeasurementTypeEnum in the Matter version of p.
+func MeasurementTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMeasurementTypeEnum)
+}
 
 // MeasurementAccuracyRangeStruct is the MeasurementAccuracyRangeStruct struct.
 type MeasurementAccuracyRangeStruct struct {
@@ -228,8 +236,7 @@ func (v MeasurementAccuracyRangeStruct) Clone() MeasurementAccuracyRangeStruct {
 	return c
 }
 
-// MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct.
-var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
+var defMeasurementAccuracyRangeStruct = &spec.Struct{Name: "MeasurementAccuracyRangeStruct", Fields: []spec.Field{
 	{ID: 0, Name: "RangeMin", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 1, Name: "RangeMax", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "-2^62 to 2^62", Min: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: -2}, {Op: spec.BoundNumber, Num: 62}}}}, Max: &spec.Bound{Expr: &spec.BoundExpr{Op: spec.BoundPow, Args: []spec.BoundExpr{{Op: spec.BoundNumber, Num: 2}, {Op: spec.BoundNumber, Num: 62}}}}}},
 	{ID: 2, Name: "PercentMax", Type: spec.Type{Name: "percent100ths", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}, Constraint: spec.Constraint{Text: "max 10000", Max: &spec.Bound{Int: 10000}}},
@@ -240,17 +247,21 @@ var MeasurementAccuracyRangeStructDef = &spec.Struct{Name: "MeasurementAccuracyR
 	{ID: 7, Name: "FixedTypical", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "[FixedMin]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "FixedMin"}}}, Constraint: spec.Constraint{Text: "fixedMin to fixedMax", Min: &spec.Bound{Ref: "fixedMin"}, Max: &spec.Bound{Ref: "fixedMax"}}},
 }}
 
+// MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct in the Matter version of p.
+func MeasurementAccuracyRangeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMeasurementAccuracyRangeStruct)
+}
+
 func decodeAttrSoilMoistureMeasurementLimits(n spec.Node) (any, error) {
 	return spec.DecodeStruct[MeasurementAccuracyStruct](n)
 }
 
-// Definition is the SoilMeasurement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSoilMoistureMeasurementLimits, Name: "SoilMoistureMeasurementLimits",
-			Type:        spec.Type{Name: "MeasurementAccuracyStruct", Kind: spec.KindStruct, Struct: MeasurementAccuracyStructDef},
+			Type:        spec.Type{Name: "MeasurementAccuracyStruct", Kind: spec.KindStruct, Struct: defMeasurementAccuracyStruct},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -267,4 +278,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the SoilMeasurement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

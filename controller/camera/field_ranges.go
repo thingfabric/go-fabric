@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	csdef "thingfabric.dev/go-fabric/cluster/spec/cameraavstreammanagement"
 	wpdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportprovider"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // fieldRange is the inclusive range a numeric field takes. Mirrors
@@ -110,9 +111,10 @@ type cameraRanges struct {
 	webRTCSessionID                   fieldRange
 }
 
-var cameraFieldRanges = func() cameraRanges {
-	avsm := csdef.Definition
-	res := csdef.VideoResolutionStructDef.Fields
+// cameraRangesAt reads the ranges from the definitions of p's version.
+func cameraRangesAt(p *schema.VersionProfile) cameraRanges {
+	avsm := csdef.Definition(p)
+	res := csdef.VideoResolutionStructDef(p).Fields
 	field := func(command, name string) fieldRange {
 		return fieldRangeOf(requireField(commandFields(avsm, command), command, name))
 	}
@@ -129,9 +131,9 @@ var cameraFieldRanges = func() cameraRanges {
 		videoStreamID:    field("VideoStreamDeallocate", "VideoStreamId"),
 		audioStreamID:    field("AudioStreamDeallocate", "AudioStreamId"),
 		snapshotStreamID: field("SnapshotStreamDeallocate", "SnapshotStreamId"),
-		webRTCSessionID:  fieldRangeOf(requireField(commandFields(wpdef.Definition, "EndSession"), "EndSession", "WebRtcSessionId")),
+		webRTCSessionID:  fieldRangeOf(requireField(commandFields(wpdef.Definition(p), "EndSession"), "EndSession", "WebRtcSessionId")),
 	}
-}()
+}
 
 // iceLimits are the bounds of an ICE server list, for both offer commands
 // (§11.4.5.3 ICEServerStruct, §11.5.6.3 ProvideOffer).
@@ -146,9 +148,10 @@ type iceLimits struct {
 	caid                                 fieldRange
 }
 
-var iceServerLimits = func() iceLimits {
-	offer := commandFields(wpdef.Definition, "ProvideOffer")
-	server := wpdef.ICEServerStructDef.Fields
+// iceLimitsAt reads the limits from the definitions of p's version.
+func iceLimitsAt(p *schema.VersionProfile) iceLimits {
+	offer := commandFields(wpdef.Definition(p), "ProvideOffer")
+	server := wpdef.ICEServerStructDef(p).Fields
 	urls := requireField(server, "ICEServerStruct", "Urls")
 	return iceLimits{
 		maxServers:               maxOf(requireField(offer, "ProvideOffer", "IceServers")),
@@ -159,7 +162,7 @@ var iceServerLimits = func() iceLimits {
 		maxCredentialLength:      maxOf(requireField(server, "ICEServerStruct", "Credential")),
 		caid:                     fieldRangeOf(requireField(server, "ICEServerStruct", "Caid")),
 	}
-}()
+}
 
 // argumentError refuses a caller's argument: matterjs-server's
 // ServerError.invalidArguments, error 8 on its wire. Its text is the

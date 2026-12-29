@@ -18,6 +18,7 @@ import (
 
 	groupsdef "thingfabric.dev/go-fabric/cluster/spec/groups"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -157,18 +158,18 @@ func newGroupsHarnessWith(t *testing.T, n int, withGroupcast bool) *groupsHarnes
 		snap := func(ctx context.Context) (*endpoint.Topology, error) {
 			return asm.Assemble(ctx, []endpoint.Snapshot{{Scope: "lamps", Endpoints: specs}})
 		}
-		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st, Groups: mgr})
+		gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st, Groups: mgr})
 		if err != nil {
 			t.Fatalf("NewGroupKeyManagement: %v", err)
 		}
 		if !withGroupcast {
 			return snap, []contract.ClusterServer{gkm}
 		}
-		acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
+		acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 		if err != nil {
 			t.Fatalf("NewAccessControl: %v", err)
 		}
-		gc, err := mattercore.NewGroupcast(mattercore.GroupcastConfig{Groups: mgr, GroupKeyManagement: gkm, AccessControl: acl})
+		gc, err := mattercore.NewGroupcast(mattercore.GroupcastConfig{Version: versiontest.Profile(), Groups: mgr, GroupKeyManagement: gkm, AccessControl: acl})
 		if err != nil {
 			t.Fatalf("NewGroupcast: %v", err)
 		}

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func onoffServer(t *testing.T, cfg onoff.Config) *onoff.Server {
@@ -58,7 +59,7 @@ func TestObserverCallsTheServerBack(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			synctest.Test(t, func(t *testing.T) {
-				s := onoffServer(t, onoff.Config{})
+				s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 				calls := 0
 				var answer error
 				s.OnAttributeChange(func(ctx context.Context, _ contract.Change) {
@@ -85,7 +86,7 @@ func TestObserverCallsTheServerBack(t *testing.T) {
 func TestObserverOfTheCountdownCallsTheServerBack(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		s := onoffServer(t, onoff.Config{})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 		if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 50}); err != nil {
 			t.Fatal(err)
 		}
@@ -115,7 +116,7 @@ func TestCloseFromInsideTheSink(t *testing.T) {
 	for _, refuse := range []bool{false, true} {
 		synctest.Test(t, func(t *testing.T) {
 			sink := &closingSink{refuse: refuse}
-			s := onoffServer(t, onoff.Config{Sink: sink})
+			s := onoffServer(t, onoff.Config{Version: versiontest.Profile(), Sink: sink})
 			if refuse {
 				// A countdown that runs already.
 				if _, err := s.MatterInvoke(t.Context(), onoffdef.CmdOnWithTimedOff, onoffdef.OnWithTimedOffRequest{OnTime: 50}); err != nil {
@@ -169,7 +170,7 @@ func (p *panickingScenes) RecallGlobalScene(ctx context.Context, _ datatype.Fabr
 func TestRecallThatPanics(t *testing.T) {
 	t.Parallel()
 	scenes := &panickingScenes{}
-	s := onoffServer(t, onoff.Config{Scenes: scenes})
+	s := onoffServer(t, onoff.Config{Version: versiontest.Profile(), Scenes: scenes})
 	func() {
 		defer func() {
 			if recover() == nil {
@@ -189,7 +190,7 @@ func TestRecallThatPanics(t *testing.T) {
 func TestChangesAreToldInTheOrderStored(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		s := onoffServer(t, onoff.Config{})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		s.OnAttributeChange(func(_ context.Context, c contract.Change) {
 			if c.Origin == contract.OriginCommand {
@@ -222,7 +223,7 @@ func TestChangesAreToldInTheOrderStored(t *testing.T) {
 func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		s := onoffServer(t, onoff.Config{})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		told := 0
 		s.OnAttributeChange(func(_ context.Context, c contract.Change) {
@@ -258,7 +259,7 @@ func TestAPeersCommandIsToldBeforeItsAnswer(t *testing.T) {
 func TestVersionAdvancesWithTheStore(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		s := onoffServer(t, onoff.Config{})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 		release := make(chan struct{})
 		s.OnAttributeChange(func(context.Context, contract.Change) { <-release })
 		for i, change := range []func(){
@@ -298,7 +299,7 @@ func TestRestoreTellsItsResult(t *testing.T) {
 		"back to on": {true, false, nil},
 		"to on":      {false, false, []bool{true}},
 	} {
-		s := onoffServer(t, onoff.Config{Initial: onoffdef.Patch{OnOff: &tc.was}})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile(), Initial: onoffdef.Patch{OnOff: &tc.was}})
 		var switched []bool
 		if !onoffseam.Follow(s, func(sw onoffseam.Switched) func(ctx context.Context) {
 			switched = append(switched, sw.On)
@@ -326,7 +327,7 @@ func TestRestoreRefusesWhole(t *testing.T) {
 	for id, bad := range map[datatype.AttributeID]any{
 		onoffdef.AttrOnOff: "on", onoffdef.AttrStartUpOnOff: uint8(9), onoffdef.AttrOnTime: "soon",
 	} {
-		s := onoffServer(t, onoff.Config{})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 		told := 0
 		s.OnAttributeChange(func(context.Context, contract.Change) { told++ })
 		values := specbase.Values{onoffdef.AttrOnOff: true, onoffdef.AttrStartUpOnOff: uint8(onoffdef.StartUpOnOffOn), onoffdef.AttrOnTime: uint16(7)}
@@ -349,7 +350,7 @@ func TestFollowersHearEachChangeBeforeTheListeners(t *testing.T) {
 	if onoffseam.Follow(struct{}{}, nil) {
 		t.Error("a foreign server is followed")
 	}
-	s := onoffServer(t, onoff.Config{})
+	s := onoffServer(t, onoff.Config{Version: versiontest.Profile()})
 	var log []string
 	for _, name := range []string{"first", "second"} {
 		onoffseam.Follow(s, func(sw onoffseam.Switched) func(ctx context.Context) {
@@ -388,7 +389,7 @@ func TestDeviceInTheSinksPlace(t *testing.T) {
 	t.Parallel()
 	sink := &insideSink{run: func(context.Context) error { return errors.New("the Sink was called") }}
 	scenes := &joinedScenes{}
-	s := onoffServer(t, onoff.Config{Sink: sink, Scenes: scenes})
+	s := onoffServer(t, onoff.Config{Version: versiontest.Profile(), Sink: sink, Scenes: scenes})
 	scenes.s = s
 	refused := errors.New("no answer")
 	if err := s.Switch(onoffseam.With(t.Context(), func(context.Context) error { return refused }), true); !errors.Is(err, refused) || s.OnOff() {
@@ -409,7 +410,7 @@ func TestDelayedSceneRefused(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		sink := &closingSink{refuse: true}
-		s := onoffServer(t, onoff.Config{Sink: sink})
+		s := onoffServer(t, onoff.Config{Version: versiontest.Profile(), Sink: sink})
 		sink.close = func(context.Context) error { return nil }
 		if err := s.MatterApplySceneValues(t.Context(), map[datatype.AttributeID]uint64{onoffdef.AttrOnOff: 1}, 1000); err != nil {
 			t.Fatal(err)

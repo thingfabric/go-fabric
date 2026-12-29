@@ -36,6 +36,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -80,7 +81,7 @@ const allFeatures = avdef.FeatureDigitalPtz | avdef.FeatureMechanicalPan | avdef
 func newAvSettings(t *testing.T, edit ...func(*camera.AvSettingsConfig)) *camera.AvSettings {
 	t.Helper()
 	m := &mockPTZ{}
-	cfg := camera.AvSettingsConfig{Features: allFeatures, MaxPresets: testMaxPresets, Mechanical: m, Digital: m}
+	cfg := camera.AvSettingsConfig{Version: versiontest.Profile(), Features: allFeatures, MaxPresets: testMaxPresets, Mechanical: m, Digital: m}
 	for _, e := range edit {
 		e(&cfg)
 	}
@@ -444,9 +445,9 @@ func TestAvSettingsRules(t *testing.T) { //nolint:funlen // one subtest per rule
 			name string
 			cfg  camera.AvSettingsConfig
 		}{
-			{"no movement feature", camera.AvSettingsConfig{Features: avdef.FeatureMechanicalPresets, Mechanical: &mockPTZ{}}},
-			{"MPAN without a MechanicalPTZ", camera.AvSettingsConfig{Features: avdef.FeatureMechanicalPan}},
-			{"DPTZ without a DigitalPTZ", camera.AvSettingsConfig{Features: avdef.FeatureDigitalPtz}},
+			{"no movement feature", camera.AvSettingsConfig{Version: versiontest.Profile(), Features: avdef.FeatureMechanicalPresets, Mechanical: &mockPTZ{}}},
+			{"MPAN without a MechanicalPTZ", camera.AvSettingsConfig{Version: versiontest.Profile(), Features: avdef.FeatureMechanicalPan}},
+			{"DPTZ without a DigitalPTZ", camera.AvSettingsConfig{Version: versiontest.Profile(), Features: avdef.FeatureDigitalPtz}},
 		} {
 			if _, err := camera.NewAvSettings(c.cfg); err == nil {
 				t.Errorf("%s: built", c.name)

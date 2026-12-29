@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	commtr "thingfabric.dev/go-fabric/cluster/spec/commoditymetering"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -20,7 +21,7 @@ import (
 // cluster has no command and no event.
 func TestTypedCommodityMeteringServer(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

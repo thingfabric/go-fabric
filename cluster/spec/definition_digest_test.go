@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/canonical"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -22,7 +23,7 @@ func TestDefinitionDigests(t *testing.T) {
 	t.Parallel()
 	got := map[string]string{}
 	for id, name := range schema.Clusters() {
-		def := spec.Lookup(id)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			t.Errorf("no definition of %s (0x%04X)", name, id)
 			continue

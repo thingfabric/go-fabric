@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package messages
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0097
 	Name                         = "Messages"
-	Revision  uint16             = 3
 )
 
 // Attribute ids.
@@ -75,14 +75,18 @@ const (
 	FutureMessagePreferenceBanned     FutureMessagePreferenceEnum = 4 // M
 )
 
-// FutureMessagePreferenceEnumDef describes FutureMessagePreferenceEnum.
-var FutureMessagePreferenceEnumDef = &spec.Enum{Name: "FutureMessagePreferenceEnum", Bits: 8, Values: []spec.EnumValue{
+var defFutureMessagePreferenceEnum = &spec.Enum{Name: "FutureMessagePreferenceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Allowed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Increased", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Reduced", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Disallowed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Banned", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// FutureMessagePreferenceEnumDef describes FutureMessagePreferenceEnum in the Matter version of p.
+func FutureMessagePreferenceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defFutureMessagePreferenceEnum)
+}
 
 // MessageControlBitmap is the MessageControlBitmap map16.
 type MessageControlBitmap uint16
@@ -96,14 +100,18 @@ const (
 	MessageControlMessageProtected     MessageControlBitmap = 1 << 4 // PROT
 )
 
-// MessageControlBitmapDef describes MessageControlBitmap.
-var MessageControlBitmapDef = &spec.Bitmap{Name: "MessageControlBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defMessageControlBitmap = &spec.Bitmap{Name: "MessageControlBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "ConfirmationRequired", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "CONF", Op: schema.ConfName, Name: "CONF"}},
 	{Name: "ResponseRequired", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}},
 	{Name: "ReplyMessage", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "RPLY", Op: schema.ConfName, Name: "RPLY"}},
 	{Name: "MessageConfirmed", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "CONF", Op: schema.ConfName, Name: "CONF"}},
 	{Name: "MessageProtected", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "PROT", Op: schema.ConfName, Name: "PROT"}},
 }}
+
+// MessageControlBitmapDef describes MessageControlBitmap in the Matter version of p.
+func MessageControlBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defMessageControlBitmap)
+}
 
 // MessagePriorityEnum is the MessagePriorityEnum enum8.
 type MessagePriorityEnum uint8
@@ -116,13 +124,17 @@ const (
 	MessagePriorityCritical MessagePriorityEnum = 3 // M
 )
 
-// MessagePriorityEnumDef describes MessagePriorityEnum.
-var MessagePriorityEnumDef = &spec.Enum{Name: "MessagePriorityEnum", Bits: 8, Values: []spec.EnumValue{
+var defMessagePriorityEnum = &spec.Enum{Name: "MessagePriorityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Low", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Medium", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Critical", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MessagePriorityEnumDef describes MessagePriorityEnum in the Matter version of p.
+func MessagePriorityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMessagePriorityEnum)
+}
 
 // MessageResponseOptionStruct is the MessageResponseOptionStruct struct.
 type MessageResponseOptionStruct struct {
@@ -146,11 +158,15 @@ func (v *MessageResponseOptionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// MessageResponseOptionStructDef describes MessageResponseOptionStruct.
-var MessageResponseOptionStructDef = &spec.Struct{Name: "MessageResponseOptionStruct", Fields: []spec.Field{
+var defMessageResponseOptionStruct = &spec.Struct{Name: "MessageResponseOptionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MessageResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 32", Max: &spec.Bound{Int: 32}}},
 }}
+
+// MessageResponseOptionStructDef describes MessageResponseOptionStruct in the Matter version of p.
+func MessageResponseOptionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMessageResponseOptionStruct)
+}
 
 // MessageStruct is the MessageStruct struct.
 type MessageStruct struct {
@@ -222,17 +238,19 @@ func (v MessageStruct) Clone() MessageStruct {
 	return c
 }
 
-// MessageStructDef describes MessageStruct.
-var MessageStructDef = &spec.Struct{Name: "MessageStruct", Fields: []spec.Field{
+var defMessageStruct = &spec.Struct{Name: "MessageStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
-	{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
-	{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMessagePriorityEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
+	{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defMessageControlBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
 	{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 	{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 	{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
-	{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}, FabricSensitive: true},
+	{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: defMessageResponseOptionStruct}, FabricSensitive: true}}, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}, FabricSensitive: true},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// MessageStructDef describes MessageStruct in the Matter version of p.
+func MessageStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defMessageStruct) }
 
 // PresentMessagesRequestRequest is the PresentMessagesRequest command payload.
 type PresentMessagesRequestRequest struct {
@@ -529,9 +547,8 @@ func decodeAttrMessages(n spec.Node) (any, error) {
 	return spec.List[MessageStruct](v), err
 }
 
-// Definition is the Messages cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 3,
 	Features: []spec.Feature{
 		{Name: "CONF", Title: "ReceivedConfirmation", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "RESP", Title: "ConfirmationResponse", Bit: 1, Conformance: schema.Conformance{Text: "[CONF]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "CONF"}}}},
@@ -541,7 +558,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMessages, Name: "Messages",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageStruct", Kind: spec.KindStruct, Struct: MessageStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageStruct", Kind: spec.KindStruct, Struct: defMessageStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "max 8", Max: &spec.Bound{Int: 8}},
@@ -563,12 +580,12 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
 				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}},
-				{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: MessagePriorityEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: MessageControlBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "Priority", Type: spec.Type{Name: "MessagePriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMessagePriorityEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 2, Name: "MessageControl", Type: spec.Type{Name: "MessageControlBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defMessageControlBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 3, Name: "StartTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 				{ID: 4, Name: "Duration", Type: spec.Type{Name: "uint64", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 				{ID: 5, Name: "MessageText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
-				{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: MessageResponseOptionStructDef}}}, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
+				{ID: 6, Name: "Responses", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MessageResponseOptionStruct", Kind: spec.KindStruct, Struct: defMessageResponseOptionStruct}}}, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Constraint: spec.Constraint{Text: "max 4", Max: &spec.Bound{Int: 4}}},
 			},
 			Decode: decodePresentMessagesRequestRequest,
 		},
@@ -612,7 +629,7 @@ var Definition = &spec.Cluster{
 				{ID: 0, Name: "MessageId", Type: spec.Type{Name: "MessageID", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, FabricSensitive: true},
 				{ID: 1, Name: "ResponseId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "RESP", Op: schema.ConfName, Name: "RESP"}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 				{ID: 2, Name: "Reply", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "RPLY", Op: schema.ConfName, Name: "RPLY"}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}, FabricSensitive: true},
-				{ID: 3, Name: "FutureMessagesPreference", Type: spec.Type{Name: "FutureMessagePreferenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: FutureMessagePreferenceEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
+				{ID: 3, Name: "FutureMessagesPreference", Type: spec.Type{Name: "FutureMessagePreferenceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defFutureMessagePreferenceEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, FabricSensitive: true},
 				{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 			},
 			Decode: decodeMessageCompleteEvent,
@@ -620,4 +637,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Messages cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

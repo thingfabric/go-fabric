@@ -32,12 +32,12 @@ var typeHumiditySensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: relativehumiditymeasurementdef.Definition,
+			Definition: relativehumiditymeasurementdef.Definition(matter16),
 		},
 	},
 }

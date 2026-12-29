@@ -18,6 +18,7 @@ import (
 	targetdef "thingfabric.dev/go-fabric/cluster/spec/targetnavigator"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // --- AudioOutput -------------------------------------------------------
@@ -67,29 +68,30 @@ func TestAudioOutput(t *testing.T) {
 	port := &outputs{}
 	initial := hdmiOutputs()
 	srv, err := media.NewOutputs(media.OutputsConfig{
-		Port: port, Features: outputdef.FeatureNameUpdates,
+		Version: versiontest.Profile(),
+		Port:    port, Features: outputdef.FeatureNameUpdates,
 		Initial: outputdef.State{OutputList: initial, CurrentOutput: 1},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, outputdef.Definition, uint32(outputdef.FeatureNameUpdates))
-	if _, err := invoke(t, srv, outputdef.Definition, outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 2}); err != nil {
+	spectest.CheckServer(t, srv, outputdef.Definition(versiontest.Profile()), uint32(outputdef.FeatureNameUpdates))
+	if _, err := invoke(t, srv, outputdef.Definition(versiontest.Profile()), outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, srv, outputdef.AttrCurrentOutput); v != uint8(2) {
 		t.Errorf("CurrentOutput %v", v)
 	}
-	_, err = invoke(t, srv, outputdef.Definition, outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 9})
+	_, err = invoke(t, srv, outputdef.Definition(versiontest.Profile()), outputdef.CmdSelectOutput, outputdef.SelectOutputRequest{Index: 9})
 	wantStatus(t, err, contract.StatusFailure)
-	if _, err := invoke(t, srv, outputdef.Definition, outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "CertTest"}); err != nil {
+	if _, err := invoke(t, srv, outputdef.Definition(versiontest.Profile()), outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "CertTest"}); err != nil {
 		t.Fatal(err)
 	}
 	list := read(t, srv, outputdef.AttrOutputList).(spec.List[outputdef.OutputInfoStruct])
 	if list[0].Name != "CertTest" || initial[0].Name != "HDMI" {
 		t.Errorf("OutputList %+v, initial %+v", list, initial)
 	}
-	spectest.RoundTripAttribute(t, outputdef.Definition, outputdef.AttrOutputList, list)
+	spectest.RoundTripAttribute(t, outputdef.Definition(versiontest.Profile()), outputdef.AttrOutputList, list)
 	if len(port.renames) != 1 || port.renames[0].Name != "CertTest" {
 		t.Errorf("renames %+v", port.renames)
 	}
@@ -103,22 +105,23 @@ func TestAudioOutput(t *testing.T) {
 // accepted.
 func TestAudioOutputConstruction(t *testing.T) {
 	t.Parallel()
-	if _, err := media.NewOutputs(media.OutputsConfig{Port: &outputs{}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile(), Port: &outputs{}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no OutputList: %v", err)
 	}
 	if _, err := media.NewOutputs(media.OutputsConfig{
-		Port: &selectOnlyOutputs{}, Features: outputdef.FeatureNameUpdates,
+		Version: versiontest.Profile(),
+		Port:    &selectOnlyOutputs{}, Features: outputdef.FeatureNameUpdates,
 		Initial: outputdef.State{OutputList: hdmiOutputs()},
 	}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("NU without RenameOutput: %v", err)
 	}
-	srv, err := media.NewOutputs(media.OutputsConfig{Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs()}})
+	srv, err := media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile(), Port: &outputs{}, Initial: outputdef.State{OutputList: hdmiOutputs()}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = invoke(t, srv, outputdef.Definition, outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "x"})
+	_, err = invoke(t, srv, outputdef.Definition(versiontest.Profile()), outputdef.CmdRenameOutput, outputdef.RenameOutputRequest{Index: 1, Name: "x"})
 	wantStatus(t, err, contract.StatusUnsupportedCommand)
-	if _, err := media.NewOutputs(media.OutputsConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewOutputs(media.OutputsConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -176,14 +179,15 @@ func TestMediaInput(t *testing.T) {
 		{Index: 2, InputType: inputdef.InputTypeHdmi, Name: "HDMI", Description: "HDMI 2"},
 	}
 	srv, err := media.NewInputs(media.InputsConfig{
-		Port: port, Features: inputdef.FeatureNameUpdates,
+		Version: versiontest.Profile(),
+		Port:    port, Features: inputdef.FeatureNameUpdates,
 		Initial: inputdef.State{InputList: list, CurrentInput: 1},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, inputdef.Definition, uint32(inputdef.FeatureNameUpdates))
-	if _, err := invoke(t, srv, inputdef.Definition, inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 2}); err != nil {
+	spectest.CheckServer(t, srv, inputdef.Definition(versiontest.Profile()), uint32(inputdef.FeatureNameUpdates))
+	if _, err := invoke(t, srv, inputdef.Definition(versiontest.Profile()), inputdef.CmdSelectInput, inputdef.SelectInputRequest{Index: 2}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, srv, inputdef.AttrCurrentInput); v != uint8(2) {
@@ -194,32 +198,33 @@ func TestMediaInput(t *testing.T) {
 		if cmd == inputdef.CmdHideInputStatus {
 			req = inputdef.HideInputStatusRequest{}
 		}
-		if _, err := invoke(t, srv, inputdef.Definition, cmd, req); err != nil {
+		if _, err := invoke(t, srv, inputdef.Definition(versiontest.Profile()), cmd, req); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if port.shown != 1 || port.hidden != 1 {
 		t.Errorf("shown %d, hidden %d", port.shown, port.hidden)
 	}
-	if _, err := invoke(t, srv, inputdef.Definition, inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 1, Name: "A1"}); err != nil {
+	if _, err := invoke(t, srv, inputdef.Definition(versiontest.Profile()), inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 1, Name: "A1"}); err != nil {
 		t.Fatal(err)
 	}
 	if got := read(t, srv, inputdef.AttrInputList).(spec.List[inputdef.InputInfoStruct]); got[0].Name != "A1" || list[0].Name != "HDMI" {
 		t.Errorf("InputList %+v", got)
 	}
-	_, err = invoke(t, srv, inputdef.Definition, inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 7, Name: "A1"})
+	_, err = invoke(t, srv, inputdef.Definition(versiontest.Profile()), inputdef.CmdRenameInput, inputdef.RenameInputRequest{Index: 7, Name: "A1"})
 	wantStatus(t, err, contract.StatusInvalidCommand)
 
 	if _, err := media.NewInputs(media.InputsConfig{
-		Port: &fixedInputs{}, Features: inputdef.FeatureNameUpdates,
+		Version: versiontest.Profile(),
+		Port:    &fixedInputs{}, Features: inputdef.FeatureNameUpdates,
 		Initial: inputdef.State{InputList: list},
 	}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("NU without RenameInput: %v", err)
 	}
-	if _, err := media.NewInputs(media.InputsConfig{Port: &fixedInputs{}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: &fixedInputs{}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no InputList: %v", err)
 	}
-	if _, err := media.NewInputs(media.InputsConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewInputs(media.InputsConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -243,6 +248,7 @@ func (targets) NavigateTarget(_ context.Context, st *targetdef.State, req target
 func TestTargetNavigator(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewTargets(media.TargetsConfig{
+		Version:    versiontest.Profile(),
 		Port:       targets{},
 		Attributes: []datatype.AttributeID{targetdef.AttrCurrentTarget},
 		Events:     []datatype.EventID{targetdef.EventTargetUpdated},
@@ -254,20 +260,20 @@ func TestTargetNavigator(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, targetdef.Definition, 0)
+	spectest.CheckServer(t, srv, targetdef.Definition(versiontest.Profile()), 0)
 	if v := read(t, srv, targetdef.AttrCurrentTarget); v != uint8(0xFF) {
 		t.Errorf("CurrentTarget %v", v)
 	}
-	resp, err := invoke(t, srv, targetdef.Definition, targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 2})
+	resp, err := invoke(t, srv, targetdef.Definition(versiontest.Profile()), targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 2})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, targetdef.Definition, uint32(targetdef.CmdNavigateTargetResponse), resp.(targetdef.NavigateTargetResponse),
+	wantResponse(t, targetdef.Definition(versiontest.Profile()), uint32(targetdef.CmdNavigateTargetResponse), resp.(targetdef.NavigateTargetResponse),
 		targetdef.NavigateTargetResponse{Status: targetdef.StatusSuccess, Data: spectest.Ptr("data response")})
 	if v := read(t, srv, targetdef.AttrCurrentTarget); v != uint8(2) {
 		t.Errorf("CurrentTarget %v", v)
 	}
-	resp, _ = invoke(t, srv, targetdef.Definition, targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 9})
+	resp, _ = invoke(t, srv, targetdef.Definition(versiontest.Profile()), targetdef.CmdNavigateTarget, targetdef.NavigateTargetRequest{Target: 9})
 	if resp.(targetdef.NavigateTargetResponse).Status != targetdef.StatusTargetNotFound {
 		t.Errorf("unknown target: %+v", resp)
 	}
@@ -277,10 +283,10 @@ func TestTargetNavigator(t *testing.T) {
 	if err := srv.EmitTargetUpdated(context.Background(), targetdef.TargetUpdatedEvent{CurrentTarget: spectest.Ptr(uint8(2))}); err != nil || len(ev.events) != 1 {
 		t.Errorf("TargetUpdated: %v %+v", err, ev.events)
 	}
-	if _, err := media.NewTargets(media.TargetsConfig{Port: targets{}}); !errors.Is(err, media.ErrMissingState) {
+	if _, err := media.NewTargets(media.TargetsConfig{Version: versiontest.Profile(), Port: targets{}}); !errors.Is(err, media.ErrMissingState) {
 		t.Errorf("no TargetList: %v", err)
 	}
-	if _, err := media.NewTargets(media.TargetsConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewTargets(media.TargetsConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }
@@ -372,6 +378,7 @@ func TestChannel(t *testing.T) {
 	port := &tuner{}
 	list := channels()
 	srv, err := media.NewChannels(media.ChannelsConfig{
+		Version:    versiontest.Profile(),
 		Port:       port,
 		Features:   channeldef.FeatureChannelList | channeldef.FeatureLineupInfo | channeldef.FeatureElectronicGuide | channeldef.FeatureRecordProgram,
 		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
@@ -384,43 +391,43 @@ func TestChannel(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, channeldef.Definition, 0xF)
-	if _, err := invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 9, MinorNumber: 1}); err != nil {
+	spectest.CheckServer(t, srv, channeldef.Definition(versiontest.Profile()), 0xF)
+	if _, err := invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 9, MinorNumber: 1}); err != nil {
 		t.Fatal(err)
 	}
 	if c := read(t, srv, channeldef.AttrCurrentChannel).(channeldef.ChannelInfoStruct); c.MajorNumber != 9 || c.MinorNumber != 1 {
 		t.Errorf("CurrentChannel %+v", c)
 	}
-	_, err = invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 1, MinorNumber: 1})
+	_, err = invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdChangeChannelByNumber, channeldef.ChangeChannelByNumberRequest{MajorNumber: 1, MinorNumber: 1})
 	wantStatus(t, err, contract.StatusFailure)
-	if _, err := invoke(t, srv, channeldef.Definition, channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: -2}); err != nil {
+	if _, err := invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdSkipChannel, channeldef.SkipChannelRequest{Count: -2}); err != nil {
 		t.Fatal(err)
 	}
 	if c := read(t, srv, channeldef.AttrCurrentChannel).(channeldef.ChannelInfoStruct); c.MajorNumber != 9 || c.MinorNumber != 2 {
 		t.Errorf("CurrentChannel after SkipChannel(-2) %+v", c)
 	}
-	resp, err := invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "ABC"})
+	resp, err := invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "ABC"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantResponse(t, channeldef.Definition, uint32(channeldef.CmdChangeChannelResponse), resp.(channeldef.ChangeChannelResponse),
+	wantResponse(t, channeldef.Definition(versiontest.Profile()), uint32(channeldef.CmdChangeChannelResponse), resp.(channeldef.ChangeChannelResponse),
 		channeldef.ChangeChannelResponse{Status: channeldef.StatusSuccess})
-	resp, _ = invoke(t, srv, channeldef.Definition, channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "none"})
+	resp, _ = invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdChangeChannel, channeldef.ChangeChannelRequest{Match: "none"})
 	if resp.(channeldef.ChangeChannelResponse).Status != channeldef.StatusNoMatches {
 		t.Errorf("no match: %+v", resp)
 	}
 	if v := read(t, srv, channeldef.AttrLineup).(channeldef.LineupInfoStruct); v.OperatorName != "Comcast" {
 		t.Errorf("Lineup %+v", v)
 	}
-	resp, err = invoke(t, srv, channeldef.Definition, channeldef.CmdGetProgramGuide, channeldef.GetProgramGuideRequest{StartTime: 0, EndTime: 3600})
+	resp, err = invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdGetProgramGuide, channeldef.GetProgramGuideRequest{StartTime: 0, EndTime: 3600})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.RoundTripCommand(t, channeldef.Definition, channeldef.CmdProgramGuideResponse, spec.Response, resp.(channeldef.ProgramGuideResponse))
-	if _, err := invoke(t, srv, channeldef.Definition, channeldef.CmdRecordProgram, channeldef.RecordProgramRequest{ProgramIdentifier: "p1"}); err != nil {
+	spectest.RoundTripCommand(t, channeldef.Definition(versiontest.Profile()), channeldef.CmdProgramGuideResponse, spec.Response, resp.(channeldef.ProgramGuideResponse))
+	if _, err := invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdRecordProgram, channeldef.RecordProgramRequest{ProgramIdentifier: "p1"}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invoke(t, srv, channeldef.Definition, channeldef.CmdCancelRecordProgram, channeldef.CancelRecordProgramRequest{ProgramIdentifier: "p1"}); err != nil {
+	if _, err := invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdCancelRecordProgram, channeldef.CancelRecordProgramRequest{ProgramIdentifier: "p1"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(port.recorded) != 0 {
@@ -435,7 +442,8 @@ func TestChannel(t *testing.T) {
 func TestChannelDefaults(t *testing.T) {
 	t.Parallel()
 	srv, err := media.NewChannels(media.ChannelsConfig{
-		Port: &basicTuner{}, Features: channeldef.FeatureChannelList | channeldef.FeatureLineupInfo,
+		Version: versiontest.Profile(),
+		Port:    &basicTuner{}, Features: channeldef.FeatureChannelList | channeldef.FeatureLineupInfo,
 		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},
 	})
 	if err != nil {
@@ -450,12 +458,12 @@ func TestChannelDefaults(t *testing.T) {
 	if v := read(t, srv, channeldef.AttrCurrentChannel); v != nil {
 		t.Errorf("CurrentChannel %v, want null", v)
 	}
-	_, err = invoke(t, srv, channeldef.Definition, channeldef.CmdGetProgramGuide, channeldef.GetProgramGuideRequest{})
+	_, err = invoke(t, srv, channeldef.Definition(versiontest.Profile()), channeldef.CmdGetProgramGuide, channeldef.GetProgramGuideRequest{})
 	wantStatus(t, err, contract.StatusUnsupportedCommand)
-	if _, err := media.NewChannels(media.ChannelsConfig{Port: &basicTuner{}, Features: channeldef.FeatureElectronicGuide}); !errors.Is(err, media.ErrNotImplemented) {
+	if _, err := media.NewChannels(media.ChannelsConfig{Version: versiontest.Profile(), Port: &basicTuner{}, Features: channeldef.FeatureElectronicGuide}); !errors.Is(err, media.ErrNotImplemented) {
 		t.Errorf("EG without the guide: %v", err)
 	}
-	if _, err := media.NewChannels(media.ChannelsConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewChannels(media.ChannelsConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }

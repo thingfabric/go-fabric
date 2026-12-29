@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package groupkeymanagement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x003F
 	Name                         = "GroupKeyManagement"
-	Revision  uint16             = 4
 )
 
 // Attribute ids.
@@ -83,11 +83,15 @@ func (v *GroupcastAdoptionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// GroupcastAdoptionStructDef describes GroupcastAdoptionStruct.
-var GroupcastAdoptionStructDef = &spec.Struct{Name: "GroupcastAdoptionStruct", Fields: []spec.Field{
+var defGroupcastAdoptionStruct = &spec.Struct{Name: "GroupcastAdoptionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "GroupcastAdopted", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// GroupcastAdoptionStructDef describes GroupcastAdoptionStruct in the Matter version of p.
+func GroupcastAdoptionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defGroupcastAdoptionStruct)
+}
 
 // GroupInfoMapStruct is the GroupInfoMapStruct struct.
 type GroupInfoMapStruct struct {
@@ -140,13 +144,17 @@ func (v GroupInfoMapStruct) Clone() GroupInfoMapStruct {
 	return c
 }
 
-// GroupInfoMapStructDef describes GroupInfoMapStruct.
-var GroupInfoMapStructDef = &spec.Struct{Name: "GroupInfoMapStruct", Fields: []spec.Field{
+var defGroupInfoMapStruct = &spec.Struct{Name: "GroupInfoMapStruct", Fields: []spec.Field{
 	{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Endpoints", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "endpoint-no", Kind: spec.KindUint, Bits: 16}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "min 1", Min: &spec.Bound{Int: 1}}},
 	{ID: 3, Name: "GroupName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// GroupInfoMapStructDef describes GroupInfoMapStruct in the Matter version of p.
+func GroupInfoMapStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defGroupInfoMapStruct)
+}
 
 // GroupKeyMapStruct is the GroupKeyMapStruct struct.
 type GroupKeyMapStruct struct {
@@ -173,12 +181,16 @@ func (v *GroupKeyMapStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// GroupKeyMapStructDef describes GroupKeyMapStruct.
-var GroupKeyMapStructDef = &spec.Struct{Name: "GroupKeyMapStruct", Fields: []spec.Field{
+var defGroupKeyMapStruct = &spec.Struct{Name: "GroupKeyMapStruct", Fields: []spec.Field{
 	{ID: 1, Name: "GroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 65535", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 65535}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// GroupKeyMapStructDef describes GroupKeyMapStruct in the Matter version of p.
+func GroupKeyMapStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defGroupKeyMapStruct)
+}
 
 // GroupKeyMulticastPolicyEnum is the GroupKeyMulticastPolicyEnum enum8.
 type GroupKeyMulticastPolicyEnum uint8
@@ -189,11 +201,15 @@ const (
 	GroupKeyMulticastPolicyAllNodes   GroupKeyMulticastPolicyEnum = 1 // M
 )
 
-// GroupKeyMulticastPolicyEnumDef describes GroupKeyMulticastPolicyEnum.
-var GroupKeyMulticastPolicyEnumDef = &spec.Enum{Name: "GroupKeyMulticastPolicyEnum", Bits: 8, Values: []spec.EnumValue{
+var defGroupKeyMulticastPolicyEnum = &spec.Enum{Name: "GroupKeyMulticastPolicyEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "PerGroupId", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "AllNodes", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// GroupKeyMulticastPolicyEnumDef describes GroupKeyMulticastPolicyEnum in the Matter version of p.
+func GroupKeyMulticastPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defGroupKeyMulticastPolicyEnum)
+}
 
 // GroupKeySecurityPolicyEnum is the GroupKeySecurityPolicyEnum enum8.
 type GroupKeySecurityPolicyEnum uint8
@@ -204,11 +220,15 @@ const (
 	GroupKeySecurityPolicyCacheAndSync GroupKeySecurityPolicyEnum = 1 // P, CS
 )
 
-// GroupKeySecurityPolicyEnumDef describes GroupKeySecurityPolicyEnum.
-var GroupKeySecurityPolicyEnumDef = &spec.Enum{Name: "GroupKeySecurityPolicyEnum", Bits: 8, Values: []spec.EnumValue{
+var defGroupKeySecurityPolicyEnum = &spec.Enum{Name: "GroupKeySecurityPolicyEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "TrustFirst", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "CacheAndSync", Conformance: schema.Conformance{Text: "P, CS", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "CS"}}}},
 }}
+
+// GroupKeySecurityPolicyEnumDef describes GroupKeySecurityPolicyEnum in the Matter version of p.
+func GroupKeySecurityPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defGroupKeySecurityPolicyEnum)
+}
 
 // GroupKeySetStruct is the GroupKeySetStruct struct.
 type GroupKeySetStruct struct {
@@ -302,19 +322,23 @@ func (v GroupKeySetStruct) Clone() GroupKeySetStruct {
 	return c
 }
 
-// GroupKeySetStructDef describes GroupKeySetStruct.
-var GroupKeySetStructDef = &spec.Struct{Name: "GroupKeySetStruct", Fields: []spec.Field{
+var defGroupKeySetStruct = &spec.Struct{Name: "GroupKeySetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "GroupKeySetId", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "GroupKeySecurityPolicy", Type: spec.Type{Name: "GroupKeySecurityPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupKeySecurityPolicyEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "GroupKeySecurityPolicy", Type: spec.Type{Name: "GroupKeySecurityPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGroupKeySecurityPolicyEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "EpochKey0", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 3, Name: "EpochStartTime0", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 4, Name: "EpochKey1", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 5, Name: "EpochStartTime1", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 6, Name: "EpochKey2", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "16", Value: &spec.Bound{Int: 16}}, Secret: true},
 	{ID: 7, Name: "EpochStartTime2", Type: spec.Type{Name: "epoch-us", Kind: spec.KindUint, Bits: 64}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "GroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: GroupKeyMulticastPolicyEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
+	{ID: 8, Name: "GroupKeyMulticastPolicy", Type: spec.Type{Name: "GroupKeyMulticastPolicyEnum", Kind: spec.KindEnum, Bits: 8, Enum: defGroupKeyMulticastPolicyEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Default: spec.NumberDefault(0)},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// GroupKeySetStructDef describes GroupKeySetStruct in the Matter version of p.
+func GroupKeySetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defGroupKeySetStruct)
+}
 
 // KeySetWriteRequest is the KeySetWrite command payload.
 type KeySetWriteRequest struct {
@@ -528,9 +552,8 @@ func decodeAttrGroupcastAdoption(n spec.Node) (any, error) {
 	return spec.List[GroupcastAdoptionStruct](v), err
 }
 
-// Definition is the GroupKeyManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 4,
 	Features: []spec.Feature{
 		{Name: "CS", Title: "CacheAndSync", Bit: 0, Conformance: schema.Conformance{Text: "P", Op: schema.ConfProvisional}},
 		{Name: "GCAST", Title: "Groupcast", Bit: 1, Conformance: schema.Conformance{Text: "P, O", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfOptional}}}},
@@ -538,7 +561,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrGroupKeyMap, Name: "GroupKeyMap",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupKeyMapStruct", Kind: spec.KindStruct, Struct: GroupKeyMapStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupKeyMapStruct", Kind: spec.KindStruct, Struct: defGroupKeyMapStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true, ChangesOmitted: true},
@@ -548,7 +571,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrGroupTable, Name: "GroupTable",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupInfoMapStruct", Kind: spec.KindStruct, Struct: GroupInfoMapStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupInfoMapStruct", Kind: spec.KindStruct, Struct: defGroupInfoMapStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -574,7 +597,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrGroupcastAdoption, Name: "GroupcastAdoption",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupcastAdoptionStruct", Kind: spec.KindStruct, Struct: GroupcastAdoptionStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "GroupcastAdoptionStruct", Kind: spec.KindStruct, Struct: defGroupcastAdoptionStruct}}},
 			Conformance: schema.Conformance{Text: "P, GCAST", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "GCAST"}}},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -589,7 +612,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeAdminister, Write: datatype.PrivilegeAdminister, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "GroupKeySetStruct", Kind: spec.KindStruct, Struct: GroupKeySetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "GroupKeySetStruct", Kind: spec.KindStruct, Struct: defGroupKeySetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeKeySetWriteRequest,
 		},
@@ -608,7 +631,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "GroupKeySetStruct", Kind: spec.KindStruct, Struct: GroupKeySetStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "GroupKeySet", Type: spec.Type{Name: "GroupKeySetStruct", Kind: spec.KindStruct, Struct: defGroupKeySetStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeKeySetReadResponse,
 		},
@@ -641,4 +664,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the GroupKeyManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

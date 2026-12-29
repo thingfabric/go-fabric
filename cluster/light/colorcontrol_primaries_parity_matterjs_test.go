@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/light"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
@@ -27,7 +28,7 @@ import (
 // does (BD-chip-ColorControl-NumberOfPrimaries).
 func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 	t.Parallel()
-	cfg := light.DefaultConfig()
+	cfg := light.DefaultConfig(versiontest.Profile())
 	cfg.Features = ccdef.FeatureXy | ccdef.FeatureHueSaturation | ccdef.FeatureEnhancedHue | ccdef.FeatureColorTemperature
 	cfg.Primaries = []light.Chromaticity{{X: 100}}
 	srv, err := light.New(cfg)
@@ -55,7 +56,7 @@ func TestParityMatterJS_ColorControlPrimaries(t *testing.T) {
 func TestColorControlPrimaries(t *testing.T) {
 	t.Parallel()
 	intensity := uint8(200)
-	cfg := light.DefaultConfig()
+	cfg := light.DefaultConfig(versiontest.Profile())
 	cfg.Primaries = []light.Chromaticity{{X: 45000, Y: 19000, Intensity: &intensity}, {X: 11000, Y: 48000}}
 	cfg.WhitePoint = &light.CIEPoint{X: 20542, Y: 21562}
 	cfg.ColorPointR = &light.Chromaticity{X: 45000, Y: 19000}
@@ -102,12 +103,12 @@ func TestColorControlPrimaries(t *testing.T) {
 		t.Errorf("setting Primary1X to another value: %v, want ErrNotHeld", err)
 	}
 
-	tooMany := light.DefaultConfig()
+	tooMany := light.DefaultConfig(versiontest.Profile())
 	tooMany.Primaries = make([]light.Chromaticity, 7)
 	if _, err := light.New(tooMany); err == nil {
 		t.Error("seven primaries accepted")
 	}
-	outOfRange := light.DefaultConfig()
+	outOfRange := light.DefaultConfig(versiontest.Profile())
 	outOfRange.WhitePoint = &light.CIEPoint{X: 0xFF00}
 	if _, err := light.New(outOfRange); err == nil {
 		t.Error("a white point beyond 0xFEFF accepted")

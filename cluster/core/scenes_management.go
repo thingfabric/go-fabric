@@ -23,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // ScenesManagement (0x0062) — a port of matter.js
@@ -46,7 +48,6 @@ import (
 // refused write come from it as well, and so do the requests; the scene
 // table is this package's ScenesState.
 const (
-	scenesClusterRevision   = scenesdef.Revision
 	scenesFeatureSceneNames = uint32(scenesdef.FeatureSceneNames)
 
 	scenesAttrSceneTableSize  = scenesdef.AttrSceneTableSize
@@ -235,6 +236,9 @@ func (k scenesKey) replaces(old scenesKey) bool {
 // Save over a store, Persist as a callback that takes each change, or
 // neither — the table in memory. Load and Persist exclude each other.
 type ScenesStateConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Load reads the stored table (nil for none), returning the store's
 	// error. The table is loaded before the first scene command, read or
 	// change needs it; one the store refuses to load is loaded again
@@ -256,6 +260,9 @@ type ScenesStateConfig struct {
 
 // NewScenesState returns an empty state kept as cfg says.
 func NewScenesState(cfg ScenesStateConfig) (*ScenesState, error) {
+	if err := versiondef.Check(cfg.Version, "core.ScenesStateConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Persist != nil && (cfg.Load != nil || cfg.Save != nil) {
 		return nil, errors.New("core: ScenesState: Persist excludes Load and Save")
 	}
@@ -703,6 +710,9 @@ func (st *ScenesState) InvalidateCurrentScene() {
 
 // ScenesConfig wires a ScenesManagement server to its endpoint.
 type ScenesConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// State is the endpoint's scene table; required.
 	State *ScenesState
 	// Siblings returns the endpoint's other cluster servers, whose
@@ -720,15 +730,28 @@ type ScenesConfig struct {
 
 // ScenesManagement is the server.
 type ScenesManagement struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves.
+	inst *specserver.Elements
+	// sceneable are the scene-able attributes of the version.
+	sceneable sceneAttrs
+
 	cfg ScenesConfig
 }
 
 // NewScenesManagement returns the server; cfg.State is required.
 func NewScenesManagement(cfg ScenesConfig) (*ScenesManagement, error) {
+	if err := versiondef.Check(cfg.Version, "core.ScenesConfig"); err != nil {
+		return nil, err
+	}
+	inst, err := scenesInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	if cfg.State == nil {
 		return nil, errors.New("core: ScenesManagement: state is required")
 	}
-	return &ScenesManagement{cfg: cfg}, nil
+	return &ScenesManagement{inst: inst, sceneable: sceneableAttributes(cfg.Version), cfg: cfg}, nil
 }
 
 var (
@@ -935,7 +958,7 @@ func (s *ScenesManagement) readScoped(ctx context.Context, attrID datatype.Attri
 		}
 		return out, true
 	case spec.AttrFeatureMap, spec.AttrClusterRevision:
-		return scenesInst.ReadGlobal(attrID)
+		return s.inst.ReadGlobal(attrID)
 	}
 	return nil, false
 }
@@ -956,20 +979,20 @@ func (s *ScenesManagement) MatterRead(ctx context.Context, attrID datatype.Attri
 
 // scenesInst is the definition bound to SN (scene names) and the optional
 // CopyScene, as the default ScenesManagementServer serves them.
-var scenesInst = mustInstance(scenesdef.Definition, specserver.Selection{
+var scenesInst = derived(scenesdef.Definition, specserver.Selection{
 	Features: scenesFeatureSceneNames,
 	Commands: []datatype.CommandID{scenesCmdCopyScene},
 })
 
 // MatterWrite implements [contract.ClusterServer]: nothing is writable.
 func (s *ScenesManagement) MatterWrite(_ context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-	_, err := scenesInst.ValidateWrite(attrID, value, nil)
+	_, err := s.inst.ValidateWrite(attrID, value, nil)
 	return nil, refusedWrite(fmt.Errorf("core: ScenesManagement attribute 0x%04X is read-only", attrID), err)
 }
 
 // MatterDescribe implements [contract.ClusterServer].
 func (s *ScenesManagement) MatterDescribe() contract.ClusterDescription {
-	d := scenesInst.MatterDescribe()
+	d := s.inst.MatterDescribe()
 	d.ID = scenesdef.ClusterID
 	d.FilteredRead = true
 	d.Reportable = []datatype.AttributeID{scenesAttrSceneTableSize, scenesAttrFabricSceneInfo}
@@ -1131,7 +1154,7 @@ func (s *ScenesManagement) viewScene(ctx context.Context, fabric datatype.Fabric
 		resp.Status = contract.StatusNotFound
 		return resp
 	}
-	sets := encodeExtensionFieldSets(e.Values)
+	sets := s.encodeExtensionFieldSets(e.Values)
 	resp.TransitionTime, resp.SceneName, resp.ExtensionFieldSetStructs = &e.TransitionTime, &e.Name, &sets
 	return resp
 }

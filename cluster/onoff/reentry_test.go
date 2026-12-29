@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // setsAgain registers a change observer on s that, on its first change,
@@ -37,7 +38,7 @@ func TestObserverSetsAgainWithoutDeadlock(t *testing.T) {
 	t.Parallel()
 	t.Run("host Set", func(t *testing.T) {
 		t.Parallel()
-		s, err := onoff.New(onoff.Config{})
+		s, err := onoff.New(onoff.Config{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -49,7 +50,7 @@ func TestObserverSetsAgainWithoutDeadlock(t *testing.T) {
 	})
 	t.Run("command", func(t *testing.T) {
 		t.Parallel()
-		s, err := onoff.New(onoff.Config{Sink: funcSink(func(context.Context, bool) error { return nil })})
+		s, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Sink: funcSink(func(context.Context, bool) error { return nil })})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -67,6 +68,7 @@ func TestObserverSetsAgainWithoutDeadlock(t *testing.T) {
 		t.Parallel()
 		on := uint8(onoffdef.StartUpOnOffOn)
 		s, err := onoff.New(onoff.Config{
+			Version:  versiontest.Profile(),
 			Features: onoffdef.FeatureLighting,
 			Initial:  onoffdef.Patch{OnOff: new(false), StartUpOnOff: new(spec.ValueOf(onoffdef.StartUpOnOffEnum(on)))},
 		})

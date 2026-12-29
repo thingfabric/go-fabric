@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -141,6 +142,7 @@ func TestCommodityTariffDays(t *testing.T) { //nolint:funlen // one sequence
 func TestCommodityTariffNoRandomization(t *testing.T) {
 	t.Parallel()
 	srv, err := energy.NewCommodityTariff(energy.CommodityTariffConfig{
+		Version:  versiontest.Profile(),
 		Features: allTariffFeatures &^ ct.FeatureRandomization,
 		Clock:    clocktest.New(time.Unix(1748736000, 0)),
 	})

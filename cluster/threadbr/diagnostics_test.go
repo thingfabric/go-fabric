@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tnd "thingfabric.dev/go-fabric/cluster/spec/threadnetworkdiagnostics"
@@ -57,7 +58,7 @@ func meshDiagnostics() thread.NodeDiagnostics {
 
 func newDiagnostics(t *testing.T, br *fakeBorderRouter, features tnd.Feature) *threadbr.DiagnosticsServer {
 	t.Helper()
-	s, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: features})
+	s, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{Version: versiontest.Profile(), BorderRouter: br, Features: features})
 	mustT(t, err)
 	return s
 }
@@ -264,14 +265,14 @@ func TestDiagnosticsCounters(t *testing.T) {
 	if got := read(t, s, uint32(tnd.AttrOverrunCount)); got != uint64(0) {
 		t.Errorf("OverrunCount after ResetCounts = %v", got)
 	}
-	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{BorderRouter: br, Features: tnd.Feature(1 << 4)}); !errors.Is(err, threadbr.ErrDiagnosticsFeature) {
+	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{Version: versiontest.Profile(), BorderRouter: br, Features: tnd.Feature(1 << 4)}); !errors.Is(err, threadbr.ErrDiagnosticsFeature) {
 		t.Errorf("an unknown feature = %v, want ErrDiagnosticsFeature", err)
 	}
 	mle := newDiagnostics(t, br, tnd.FeatureMleCounts)
 	if _, err := mle.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), tnd.CmdResetCounts, nil); err == nil {
 		t.Error("ResetCounts without ErrorCounts succeeded")
 	}
-	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
+	if _, err := threadbr.NewDiagnostics(context.Background(), threadbr.DiagnosticsConfig{Version: versiontest.Profile()}); !errors.Is(err, threadbr.ErrNoBorderRouter) {
 		t.Errorf("no border router = %v", err)
 	}
 	if err := s.SetAttributes(context.Background(), specbase.Values{tnd.AttrRxUnicastCount: uint32(5)}); !errors.Is(err, specserver.ErrNotHeld) {

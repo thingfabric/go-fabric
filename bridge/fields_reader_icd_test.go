@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	icddef "thingfabric.dev/go-fabric/cluster/spec/icdmanagement"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -20,7 +21,7 @@ func decodeICDTLV(t *testing.T, cmd datatype.CommandID, v spec.Encodable) (any, 
 	raw, _ := enc.Bytes()
 	dec := tlv.NewDecoder(raw)
 	opener, _ := dec.Next()
-	return commandFieldsReader(cmdPath(icddef.ClusterID, cmd), dec, opener)
+	return commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(icddef.ClusterID, cmd), dec, opener)
 }
 
 // TestICDVerificationKeyLengthIsNotAConstraint holds IcdManagementServer.ts:58-75:

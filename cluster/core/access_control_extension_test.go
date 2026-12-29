@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -375,7 +376,7 @@ func (s *settingsACLStore) SetSetting(_ context.Context, key store.SettingKey, v
 func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	t.Parallel()
 	st := &settingsACLStore{settings: map[string]string{}}
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -385,7 +386,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 		t.Fatalf("MatterWrite Extension: %v", err)
 	}
 
-	rebooted, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	rebooted, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -398,7 +399,7 @@ func TestAccessControl_ExtensionSurvivesARestart(t *testing.T) {
 	if err := rebooted.MatterDropFabric(context.Background(), 2); err != nil {
 		t.Error(err)
 	}
-	again, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: st})
+	again, _ := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	v, _ = again.MatterRead(ctx, 0x0001)
 	if got, _ := v.([]acldef.AccessControlExtensionStruct); len(got) != 0 {
 		t.Fatalf("a removed fabric's extension came back after a restart: %+v", got)

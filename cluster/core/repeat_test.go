@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -45,7 +46,7 @@ func TestGeneralCommissioningRepeatKeepsTheDataVersion(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			r := newFailSafeLog(t, core.GeneralCommissioningConfig{})
+			r := newFailSafeLog(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 			changetest.Repeat(t, r.gc, func() { op(t, r) })
 		})
 	}
@@ -60,7 +61,7 @@ func TestUpdateFabricLabelRepeatKeepsTheDataVersion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +98,7 @@ func TestTimeSynchronizationRepeatTellsNothing(t *testing.T) {
 	for name, c := range timeSyncCommands() {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone | tsdef.FeatureNtpClient | tsdef.FeatureTimeSyncClient})
+			srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone | tsdef.FeatureNtpClient | tsdef.FeatureTimeSyncClient})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -115,7 +116,7 @@ func TestTimeSynchronizationRepeatTellsNothing(t *testing.T) {
 func TestTimeSynchronizationTellsWhatWasOwed(t *testing.T) {
 	t.Parallel()
 	st := &refusingSettings{vals: map[string]string{}, fail: true}
-	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeSyncClient, Store: st})
+	srv, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeSyncClient, Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

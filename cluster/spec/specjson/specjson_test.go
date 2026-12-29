@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/specjson"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/valuejson"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 
@@ -60,7 +61,7 @@ func object(t *testing.T, raw json.RawMessage) map[string]json.RawMessage {
 // camelCase name, and decodes back to null.
 func TestNullableRendersNull(t *testing.T) {
 	t.Parallel()
-	f := commandField(t, levelcontrol.Definition, uint32(levelcontrol.CmdMoveToLevel), spec.Request)
+	f := commandField(t, levelcontrol.Definition(versiontest.Profile()), uint32(levelcontrol.CmdMoveToLevel), spec.Request)
 	in := levelcontrol.MoveToLevelRequest{Level: 100, TransitionTime: spec.NullOf[uint16]()}
 	raw, err := specjson.Marshal(f, in)
 	if err != nil {
@@ -83,7 +84,7 @@ func TestNullableRendersNull(t *testing.T) {
 // a non-null zero, and a mandatory member left out is refused.
 func TestNullResponseMemberDecodesNull(t *testing.T) {
 	t.Parallel()
-	f := commandField(t, doorlock.Definition, uint32(doorlock.CmdGetUserResponse), spec.Response)
+	f := commandField(t, doorlock.Definition(versiontest.Profile()), uint32(doorlock.CmdGetUserResponse), spec.Response)
 	raw := []byte(`{"userIndex":1,"userName":null,"userUniqueId":null,"userStatus":null,"userType":null,
 		"credentialRule":null,"credentials":null,"creatorFabricIndex":null,"lastModifiedFabricIndex":null,"nextUserIndex":null}`)
 	var out doorlock.GetUserResponse
@@ -104,7 +105,7 @@ func TestNullResponseMemberDecodesNull(t *testing.T) {
 // on *spec.Nullable cannot tell apart.
 func TestOptionalNullableKeepsThreeStates(t *testing.T) {
 	t.Parallel()
-	af := spec.AttributeField(closurecontrol.Definition.Attribute(closurecontrol.AttrOverallCurrentState))
+	af := spec.AttributeField(closurecontrol.Definition(versiontest.Profile()).Attribute(closurecontrol.AttrOverallCurrentState))
 	f := &spec.Field{Type: af.Type}
 	null := spec.NullOf[closurecontrol.CurrentPositionEnum]()
 	value := spec.ValueOf(closurecontrol.CurrentPositionEnum(1))
@@ -139,7 +140,7 @@ func TestOptionalNullableKeepsThreeStates(t *testing.T) {
 // scalar attribute — goes through MarshalNode and UnmarshalNode.
 func TestNodeForm(t *testing.T) {
 	t.Parallel()
-	f := spec.AttributeField(levelcontrol.Definition.Attribute(levelcontrol.AttrCurrentLevel))
+	f := spec.AttributeField(levelcontrol.Definition(versiontest.Profile()).Attribute(levelcontrol.AttrCurrentLevel))
 	n, err := specjson.UnmarshalNode(f, []byte("null"))
 	if err != nil {
 		t.Fatal(err)
@@ -174,7 +175,7 @@ func TestEveryGeneratedCommand(t *testing.T) {
 	t.Parallel()
 	var clusters, checked, skipped int
 	for id := range uint32(0x8000) {
-		def := spec.Lookup(datatype.ClusterID(id))
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id))
 		if def == nil {
 			continue
 		}

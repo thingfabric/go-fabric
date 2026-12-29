@@ -41,7 +41,7 @@ func TestCallsAfterCloseAreRefused(t *testing.T) {
 	io := x.s.m.io.(routedIO).fakeIO
 	sentBefore, callsBefore, endsBefore, heldBefore := len(io.recorded()), len(x.f.callsNow()), len(ends), len(x.f.sessions())
 	node := cmdErrNode(t)
-	p := &Provider{s: x.s, t: tTarget}
+	p := &Provider{s: x.s, node: cmdErrNode(t), t: tTarget}
 	offer := rawOffer(spec.NullOf[uint16](), psOffer, 9)
 	if _, _, err := p.ProvideOffer(t.Context(), offer); !errors.Is(err, ErrClosed) {
 		t.Errorf("Provider.ProvideOffer after Close = %v, want ErrClosed", err)

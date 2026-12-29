@@ -8,6 +8,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // AttributeValue carries the result of a Read or the input of a Write.
@@ -233,6 +234,11 @@ type CommandPathChecker interface {
 // [AuthorizingInvoker] for a unicast request (a wildcard write without it
 // fails closed). A group message needs a [GroupDispatcher].
 type Dispatcher interface {
+	// Version is the profile of the Matter version the dispatcher's node is
+	// at: what the handlers ask of the cluster model — an attribute's
+	// order, a command's fabric scope — is that version's.
+	Version() *schema.VersionProfile
+
 	ACLChecker
 	AttributeReadPrivilegeProvider
 	AttributeWritePrivilegeProvider

@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/waterheatermode"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -82,7 +83,7 @@ var dishModes = []modebase.ModeOption{
 
 func newRun(t *testing.T, c *changer) *modebase.Server {
 	t.Helper()
-	srv, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: runModes})
+	srv, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: runModes})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,23 +171,23 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 		cfg   modebase.Config
 		want  error
 	}{
-		{"no changer", modebase.NewRvcRunMode, modebase.Config{SupportedModes: runModes}, modebase.ErrNoChanger},
-		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}, modebase.ErrUnknownFeature},
-		{"one mode", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: laundryModes[:1]}, modebase.ErrModeCount},
-		{"duplicate label", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Idle", Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateLabel},
-		{"duplicate mode", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 1, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateMode},
-		{"long label", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: strings.Repeat("x", 65), Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrLabel},
-		{"no tag", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9})}, modebase.ErrTagCount},
-		{"nine tags", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: tags(0, 1, 2, 3, 4, 5, 6, 7, 8)})}, modebase.ErrTagCount},
-		{"tag twice", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: tags(modebase.TagQuick, modebase.TagQuick)})}, modebase.ErrDuplicateTag},
-		{"manufacturer tags only", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: []modebase.ModeTag{mfg(0xFFF1, 0x8000)}})}, modebase.ErrNoStandardTag},
-		{"same tag set", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Again", Mode: 9, Tags: tags(modebase.RvcRunTagCleaning)})}, modebase.ErrDuplicateTagSet},
-		{"no Idle", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: runModes[1:]}, modebase.ErrRequiredTag},
-		{"no Cleaning", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{runModes[0], runModes[2]}}, modebase.ErrRequiredTag},
-		{"Idle and Cleaning together", modebase.NewRvcRunMode, modebase.Config{Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Both", Mode: 9, Tags: tags(modebase.RvcRunTagIdle, modebase.RvcRunTagCleaning)})}, modebase.ErrExclusiveTags},
-		{"no Vacuum or Mop", modebase.NewRvcCleanMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{{Label: "A", Mode: 0, Tags: tags(modebase.RvcCleanTagDeepClean)}, {Label: "B", Mode: 1, Tags: tags(modebase.TagQuick)}}}, modebase.ErrRequiredTag},
-		{"no Normal (laundry)", modebase.NewLaundryWasherMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{laundryModes[1], {Label: "H", Mode: 2, Tags: tags(modebase.LaundryTagHeavy)}}}, modebase.ErrRequiredTag},
-		{"no Normal (dishwasher)", modebase.NewDishwasherMode, modebase.Config{Changer: c, SupportedModes: []modebase.ModeOption{dishModes[1], {Label: "L", Mode: 2, Tags: tags(modebase.DishwasherTagLight)}}}, modebase.ErrRequiredTag},
+		{"no changer", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), SupportedModes: runModes}, modebase.ErrNoChanger},
+		{"feature on LaundryWasherMode", modebase.NewLaundryWasherMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: laundryModes, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}, modebase.ErrUnknownFeature},
+		{"one mode", modebase.NewLaundryWasherMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: laundryModes[:1]}, modebase.ErrModeCount},
+		{"duplicate label", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Idle", Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateLabel},
+		{"duplicate mode", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 1, Tags: tags(modebase.TagQuick)})}, modebase.ErrDuplicateMode},
+		{"long label", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: strings.Repeat("x", 65), Mode: 9, Tags: tags(modebase.TagQuick)})}, modebase.ErrLabel},
+		{"no tag", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9})}, modebase.ErrTagCount},
+		{"nine tags", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: tags(0, 1, 2, 3, 4, 5, 6, 7, 8)})}, modebase.ErrTagCount},
+		{"tag twice", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: tags(modebase.TagQuick, modebase.TagQuick)})}, modebase.ErrDuplicateTag},
+		{"manufacturer tags only", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "X", Mode: 9, Tags: []modebase.ModeTag{mfg(0xFFF1, 0x8000)}})}, modebase.ErrNoStandardTag},
+		{"same tag set", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Again", Mode: 9, Tags: tags(modebase.RvcRunTagCleaning)})}, modebase.ErrDuplicateTagSet},
+		{"no Idle", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: runModes[1:]}, modebase.ErrRequiredTag},
+		{"no Cleaning", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: []modebase.ModeOption{runModes[0], runModes[2]}}, modebase.ErrRequiredTag},
+		{"Idle and Cleaning together", modebase.NewRvcRunMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: with(runModes, modebase.ModeOption{Label: "Both", Mode: 9, Tags: tags(modebase.RvcRunTagIdle, modebase.RvcRunTagCleaning)})}, modebase.ErrExclusiveTags},
+		{"no Vacuum or Mop", modebase.NewRvcCleanMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: []modebase.ModeOption{{Label: "A", Mode: 0, Tags: tags(modebase.RvcCleanTagDeepClean)}, {Label: "B", Mode: 1, Tags: tags(modebase.TagQuick)}}}, modebase.ErrRequiredTag},
+		{"no Normal (laundry)", modebase.NewLaundryWasherMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: []modebase.ModeOption{laundryModes[1], {Label: "H", Mode: 2, Tags: tags(modebase.LaundryTagHeavy)}}}, modebase.ErrRequiredTag},
+		{"no Normal (dishwasher)", modebase.NewDishwasherMode, modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: []modebase.ModeOption{dishModes[1], {Label: "L", Mode: 2, Tags: tags(modebase.DishwasherTagLight)}}}, modebase.ErrRequiredTag},
 	}
 	for _, tc := range cases {
 		if _, err := tc.build(tc.cfg); !errors.Is(err, tc.want) {
@@ -198,11 +199,11 @@ func TestConstructionRefusesWhatMatterJSRefuses(t *testing.T) {
 	ok := with(runModes,
 		modebase.ModeOption{Label: "Quiet A", Mode: 8, Tags: []modebase.ModeTag{{Value: modebase.TagQuiet}, mfg(0xFFF1, 0x8000)}},
 		modebase.ModeOption{Label: "Quiet B", Mode: 9, Tags: []modebase.ModeTag{mfg(0xFFF1, 0x8000), {Value: modebase.TagQuiet}}})
-	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok}); !errors.Is(err, modebase.ErrDuplicateTagSet) {
+	if _, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: ok}); !errors.Is(err, modebase.ErrDuplicateTagSet) {
 		t.Errorf("reordered tag set: %v", err)
 	}
 	ok[len(ok)-1].Tags = []modebase.ModeTag{mfg(0xFFF2, 0x8000), {Value: modebase.TagQuiet}}
-	if _, err := modebase.NewRvcRunMode(modebase.Config{Changer: c, SupportedModes: ok, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
+	if _, err := modebase.NewRvcRunMode(modebase.Config{Version: versiontest.Profile(), Changer: c, SupportedModes: ok, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)}); err != nil {
 		t.Errorf("distinct manufacturer tags: %v", err)
 	}
 }
@@ -219,7 +220,7 @@ func TestReadsAndLists(t *testing.T) {
 		{modebase.NewRvcRunMode, runModes, uint32(rvcrunmode.ClusterID)},
 		{modebase.NewRvcCleanMode, cleanModes, uint32(rvccleanmode.ClusterID)},
 	} {
-		srv, err := tc.build(modebase.Config{Changer: &changer{}, SupportedModes: tc.modes, CurrentMode: tc.modes[1].Mode})
+		srv, err := tc.build(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: tc.modes, CurrentMode: tc.modes[1].Mode})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -250,7 +251,7 @@ func TestReadsAndLists(t *testing.T) {
 			}
 		}
 	}
-	srv, err := modebase.NewRvcCleanMode(modebase.Config{Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)})
+	srv, err := modebase.NewRvcCleanMode(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: cleanModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -321,7 +322,7 @@ func TestChangeToModeFollowsModeUtils(t *testing.T) {
 	}
 	// RvcCleanMode answers its own CleaningInProgress.
 	cc := &changer{status: modebase.Status(rvccleanmode.ModeChangeStatusCleaningInProgress)}
-	clean, err := modebase.NewRvcCleanMode(modebase.Config{Changer: cc, SupportedModes: cleanModes, CurrentMode: 1})
+	clean, err := modebase.NewRvcCleanMode(modebase.Config{Version: versiontest.Profile(), Changer: cc, SupportedModes: cleanModes, CurrentMode: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,6 +382,7 @@ func TestRvcRunModeDirectModeChange(t *testing.T) {
 	}
 
 	direct, err := modebase.NewRvcRunMode(modebase.Config{
+		Version: versiontest.Profile(),
 		Changer: c, SupportedModes: runModes, CurrentMode: 1, Features: modebase.Feature(rvcrunmode.FeatureDirectModeChange),
 	})
 	if err != nil {

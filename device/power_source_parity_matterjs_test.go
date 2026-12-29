@@ -20,6 +20,7 @@ import (
 	psdef "thingfabric.dev/go-fabric/cluster/spec/powersource"
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -63,7 +64,7 @@ func TestPowerSourceSelectionsParityMatterJS(t *testing.T) {
 				t.Fatal(err)
 			}
 			ps := d.PowerSource()
-			spectest.CheckServer(t, ps.Underlying(), psdef.Definition, uint32(c.features))
+			spectest.CheckServer(t, ps.Underlying(), psdef.Definition(versiontest.Profile()), uint32(c.features))
 			st := ps.Get(context.Background())
 			wired, battery := c.features&psdef.FeatureWired != 0, c.features&psdef.FeatureBattery != 0
 			if c.initial.Status == nil && st.Status != psdef.PowerSourceStatusUnspecified {

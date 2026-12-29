@@ -10,6 +10,7 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 
 	"thingfabric.dev/go-fabric/internal/failsafetest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
@@ -43,14 +44,14 @@ func TestFabriclessPASESessionReadsNoFabricSensitiveData(t *testing.T) {
 		var acl *mattercore.AccessControl
 		h := newSecureHarness(t, nil, func(st *store.Store, _ datatype.FabricIndex) []contract.ClusterServer {
 			var err error
-			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st}); err != nil {
+			if acl, err = mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: st}); err != nil {
 				t.Fatal(err)
 			}
-			oc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
+			oc, err := mattercore.NewOperationalCredentials(mattercore.OpcredsConfig{Version: versiontest.Profile(), Store: st, SupportedFabrics: 5, FailSafe: failsafetest.Control(t)})
 			if err != nil {
 				t.Fatal(err)
 			}
-			gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
+			gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st})
 			if err != nil {
 				t.Fatal(err)
 			}

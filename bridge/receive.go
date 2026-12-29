@@ -844,7 +844,7 @@ func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte,
 		}
 		return b.dispatchReadRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeWriteRequest:
-		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader)
+		req, err := im.UnmarshalWriteRequestTLV(dec, attributeValueReader(b.definitions()))
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.write_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {
@@ -863,7 +863,7 @@ func (b *Bridge) serveIMRequest(ctx context.Context, rx inbound, payload []byte,
 		}
 		return b.dispatchWriteRequest(ctx, rx, dispatcher, req)
 	case im.OpcodeInvokeRequest:
-		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader)
+		req, err := im.UnmarshalInvokeRequestTLV(dec, commandFieldsReader(b.definitions()))
 		if err != nil {
 			b.logger.WarnContext(ctx, "matter.rx.im.invoke_decode", slog.Any("err", err))
 			if im.SuppressResponseOf(payload) {

@@ -155,7 +155,7 @@ func (t *TimeSynchronization) adoptLocked(ctx context.Context, at time.Time, gra
 	if before.granularity != gran {
 		p.changed(timeSyncAttrGranularity)
 	}
-	if before.source != src && t.instance().Serves(timesyncdef.AttrTimeSource) {
+	if before.source != src && t.inst.Serves(timesyncdef.AttrTimeSource) {
 		p.changed(timesyncdef.AttrTimeSource)
 	}
 	// The transitions lie at other distances from the new UTC.

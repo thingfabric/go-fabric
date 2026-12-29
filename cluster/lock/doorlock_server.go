@@ -52,6 +52,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -145,6 +147,9 @@ func (e *LockOperationFailedError) Error() string {
 // the feature selection serves is the attribute's value, which the model
 // gives no default.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source provides live lock state and command dispatch. nil makes the
 	// server keep LockState itself and move the lock through Hardware.
 	Source lockdef.StateSource
@@ -244,6 +249,9 @@ type Config struct {
 // (DoorLockServer.ts:221-222). mu guards the records and the counters for
 // the accessors; events leave the server with mu released.
 type DoorLockServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Server
 
 	src      lockdef.StateSource
@@ -385,11 +393,15 @@ var (
 // records and the credential key in the AuthStore; the server keeps it
 // beyond New in no form.
 func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
+	if err := versiondef.Check(cfg.Version, "lock.Config"); err != nil {
+		return nil, err
+	}
 	features := cfg.Features
 	if features&^servedFeatures != 0 {
 		return nil, fmt.Errorf("%w: features 0x%X are not served", ErrConfig, uint32(features&^servedFeatures))
 	}
 	s := &DoorLockServer{
+		profile:      cfg.Version,
 		log:          cfg.Logger,
 		src:          cfg.Source,
 		hardware:     cfg.Hardware,
@@ -440,7 +452,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 	if s.src != nil {
 		srvCfg.Source = sourceAdapter{s.src}
 	}
-	srv, err := specserver.New(lockdef.Definition, opts, srvCfg)
+	srv, err := specserver.New(lockdef.Definition(cfg.Version), opts, srvCfg)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrConfig, err)
 	}

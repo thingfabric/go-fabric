@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	mstore "thingfabric.dev/go-fabric/store"
 )
 
@@ -44,7 +45,7 @@ func TestOpcredsStoreIOCarriesTheContext(t *testing.T) {
 	t.Parallel()
 	st := &ctxSeenStore{fakeStore: newFakeStore()}
 	ctor := context.WithValue(context.Background(), opcredsCtxKey{}, "ctor")
-	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5, Context: ctor})
+	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{Version: versiontest.Profile(), Store: st, FailSafe: core.FixedFailSafe(0, false), SupportedFabrics: 5, Context: ctor})
 	if err != nil {
 		t.Fatalf("NewOperationalCredentials: %v", err)
 	}

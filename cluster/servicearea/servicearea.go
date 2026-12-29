@@ -69,6 +69,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/moved"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -85,6 +87,9 @@ const DeviceTypeRoboticVacuumCleaner datatype.DeviceTypeID = 0x0074
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features: any of SELRUN, PROG, MAPS.
 	Features sa.Feature
 	// Selector decides SelectAreas; required.
@@ -127,6 +132,9 @@ var (
 // Server implements [contract.ClusterServer] for ServiceArea. The lists,
 // globals and privileges are the embedded [specserver.Elements]'s.
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	*specserver.Elements
 	cluster.AttributeChanges
 	// held routes MatterInvoke through [specserver.InvokeHeld] — the request
@@ -173,6 +181,9 @@ var (
 // in the order matter.js's initialize checks them
 // (ServiceAreaServer.ts:37-52).
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "servicearea.Config"); err != nil {
+		return nil, err
+	}
 	if cfg.Selector == nil {
 		return nil, ErrNoSelector
 	}
@@ -197,8 +208,8 @@ func New(cfg Config) (*Server, error) {
 	if cfg.InitialCurrentArea != nil && !cfg.CurrentArea {
 		return nil, fmt.Errorf("%w: InitialCurrentArea without CurrentArea", ErrConfig)
 	}
-	s := &Server{selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
-	srv, err := newHeld(sa.Definition, opts, s.localRead, s.invoke)
+	s := &Server{profile: cfg.Version, selector: cfg.Selector, skipper: cfg.Skipper, op: make(chan struct{}, 1)}
+	srv, err := newHeld(sa.Definition(cfg.Version), opts, s.localRead, s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("servicearea: %w", err)
 	}
@@ -532,7 +543,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 	if err != nil {
 		return nil, err
 	}
-	if err := s.veto.Check(ctx, attrID, spec.Stored(sa.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(sa.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	return nil, nil

@@ -14,6 +14,8 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	netcomm "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -144,16 +146,16 @@ func TestReceivedMarkIsTheNodes(t *testing.T) {
 	if _, err := entry(again.Children[0]); err == nil || !strings.Contains(err.Error(), "129") {
 		t.Errorf("encoded and read again: %v, want the 129 bytes refused", err)
 	}
-	v, err := spec.DecodeAttribute(acldef.Definition, acldef.AttrExtension, received)
+	v, err := spec.DecodeAttribute(acldef.Definition(versiontest.Profile()), acldef.AttrExtension, received)
 	if l, ok := v.(spec.List[acldef.AccessControlExtensionStruct]); err != nil || !ok || len(l) != 1 {
 		t.Errorf("DecodeAttribute: %T, %v", v, err)
 	}
 	// A network without an id.
 	networks := wireNodeOf(t, spec.List[netcomm.NetworkInfoStruct]{{Connected: true}})
-	if st, absent := netcomm.StateFrom(spec.AttributeValues{netcomm.AttrNetworks: spec.Received(networks, spec.InReport)}); len(st.Networks) != 1 {
+	if st, absent := netcomm.StateFrom(spec.AttributeValues{Cluster: netcomm.Definition(versiontest.Profile()), Nodes: map[datatype.AttributeID]spec.Node{netcomm.AttrNetworks: spec.Received(networks, spec.InReport)}}); len(st.Networks) != 1 {
 		t.Errorf("StateFrom has no Networks; absent %v", absent)
 	}
-	if st, _ := netcomm.StateFrom(spec.AttributeValues{netcomm.AttrNetworks: networks}); len(st.Networks) != 0 {
+	if st, _ := netcomm.StateFrom(spec.AttributeValues{Cluster: netcomm.Definition(versiontest.Profile()), Nodes: map[datatype.AttributeID]spec.Node{netcomm.AttrNetworks: networks}}); len(st.Networks) != 0 {
 		t.Error("StateFrom took an unmarked value past its bounds")
 	}
 }

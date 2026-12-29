@@ -163,6 +163,7 @@ func (e *demoEvse) build() {
 		// optional attributes and StartDiagnostics (EnergyEvseMain.cpp:
 		// 106-114).
 		srv, err := energy.NewEnergyEvse(energy.EvseConfig{
+			Version: daemonProfile(),
 			Features: evse.FeatureChargingPreferences | evse.FeatureRfid | evse.FeatureSoCReporting |
 				evse.FeaturePlugAndCharge | evse.FeatureV2X,
 			UserMaximumChargeCurrent: true, RandomizationDelayWindow: true, ApproximateEvEfficiency: true,

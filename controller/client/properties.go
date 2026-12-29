@@ -183,7 +183,7 @@ func inspectNetwork(ep *Endpoint, p *Properties) {
 	if !ok {
 		return
 	}
-	decoded, err := generaldiagnostics.Definition.Attribute(generaldiagnostics.AttrNetworkInterfaces).Decode(v)
+	decoded, err := gd.Definition().Attribute(generaldiagnostics.AttrNetworkInterfaces).Decode(v)
 	if err != nil {
 		return
 	}

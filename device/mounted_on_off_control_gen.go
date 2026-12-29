@@ -39,18 +39,18 @@ var typeMountedOnOffControl = Type{
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementCommand, Name: "TriggerEffect", ID: 0x0040, Presence: PresenceMandatory},
 			},
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0004, Name: "Groups", Conformance: "M",
 			Mandatory:  true,
-			Definition: groupsdef.Definition,
+			Definition: groupsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"LT"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
@@ -58,7 +58,7 @@ var typeMountedOnOffControl = Type{
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementCommand, Name: "CopyScene", ID: 0x0040, Presence: PresenceMandatory},
 			},
-			Definition: scenesmanagementdef.Definition,
+			Definition: scenesmanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0008, Name: "LevelControl", Conformance: "O",
@@ -68,7 +68,7 @@ var typeMountedOnOffControl = Type{
 				{Element: schema.RequirementAttribute, Name: "MinLevel", ID: 0x0002, HasDefault: true, Default: 1, HasMin: true, Min: 1, HasMax: true, Max: 1},
 				{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: 0x0003, HasDefault: true, Default: 254, HasMin: true, Min: 254, HasMax: true, Max: 254},
 			},
-			Definition: levelcontroldef.Definition,
+			Definition: levelcontroldef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

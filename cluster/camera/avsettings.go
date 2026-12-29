@@ -17,6 +17,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	avdef "thingfabric.dev/go-fabric/cluster/spec/cameraavsettingsuserlevelmanagement"
@@ -71,6 +73,9 @@ var (
 // host persisted; a nil limit starts at chip's default (the widest range,
 // CameraAvSettingsUserLevelManagementLogic.h).
 type AvSettingsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features avdef.Feature
 	// MaxPresets is fixed (MPRESETS); 0 is [DefaultMaxPresets].
 	MaxPresets uint8
@@ -141,6 +146,9 @@ const mechanicalFeatures = avdef.FeatureMechanicalPan | avdef.FeatureMechanicalT
 // CameraAvSettingsUserLevelManagementLogic.cpp:57-64); the accepted
 // commands follow the features (:83-106), DPTZRelativeMove with DPTZ.
 func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
+	if err := versiondef.Check(cfg.Version, "camera.AvSettingsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Features&(mechanicalFeatures|avdef.FeatureDigitalPtz) == 0 {
 		return nil, fmt.Errorf("%w: none of MPAN, MTILT, MZOOM and DPTZ", ErrAvSettingsConfig)
 	}
@@ -188,7 +196,7 @@ func NewAvSettings(cfg AvSettingsConfig) (*AvSettings, error) {
 		avdef.CmdDptzSetViewport:  serial(&a.op, a.dptzSetViewport),
 		avdef.CmdDptzRelativeMove: serial(&a.op, a.dptzRelativeMove),
 	}
-	srv, err := specserver.New(avdef.Definition, opts, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(avdef.Definition(cfg.Version), opts, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrAvSettingsConfig, err)
 	}

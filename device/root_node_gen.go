@@ -53,22 +53,22 @@ var typeRootNode = Type{
 		{
 			ID: 0x0028, Name: "BasicInformation", Conformance: "M",
 			Mandatory:  true,
-			Definition: basicinformationdef.Definition,
+			Definition: basicinformationdef.Definition(matter16),
 		},
 		{
 			ID: 0x0030, Name: "GeneralCommissioning", Conformance: "M",
 			Mandatory:  true,
-			Definition: generalcommissioningdef.Definition,
+			Definition: generalcommissioningdef.Definition(matter16),
 		},
 		{
 			ID: 0x0033, Name: "GeneralDiagnostics", Conformance: "M",
 			Mandatory:  true,
-			Definition: generaldiagnosticsdef.Definition,
+			Definition: generaldiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "M",
 			Mandatory:  true,
-			Definition: administratorcommissioningdef.Definition,
+			Definition: administratorcommissioningdef.Definition(matter16),
 		},
 		{
 			ID: 0x003E, Name: "OperationalCredentials", Conformance: "M",
@@ -80,63 +80,63 @@ var typeRootNode = Type{
 		},
 		{
 			ID: 0x002B, Name: "LocalizationConfiguration", Conformance: "LanguageLocale",
-			Definition: localizationconfigurationdef.Definition,
+			Definition: localizationconfigurationdef.Definition(matter16),
 		},
 		{
 			ID: 0x002C, Name: "TimeFormatLocalization", Conformance: "TimeLocale",
-			Definition: timeformatlocalizationdef.Definition,
+			Definition: timeformatlocalizationdef.Definition(matter16),
 		},
 		{
 			ID: 0x002D, Name: "UnitLocalization", Conformance: "UnitLocale",
-			Definition: unitlocalizationdef.Definition,
+			Definition: unitlocalizationdef.Definition(matter16),
 		},
 		{
 			ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "O, D",
-			Definition: powersourceconfigurationdef.Definition,
+			Definition: powersourceconfigurationdef.Definition(matter16),
 		},
 		{
 			ID: 0x0031, Name: "NetworkCommissioning", Conformance: "!CustomNetworkConfig",
-			Definition: networkcommissioningdef.Definition,
+			Definition: networkcommissioningdef.Definition(matter16),
 		},
 		{
 			ID: 0x0032, Name: "DiagnosticLogs", Conformance: "O",
-			Definition: diagnosticlogsdef.Definition,
+			Definition: diagnosticlogsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0034, Name: "SoftwareDiagnostics", Conformance: "O",
-			Definition: softwarediagnosticsdef.Definition,
+			Definition: softwarediagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
-			Definition: threadnetworkdiagnosticsdef.Definition,
+			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
-			Definition: wifinetworkdiagnosticsdef.Definition,
+			Definition: wifinetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
-			Definition: ethernetnetworkdiagnosticsdef.Definition,
+			Definition: ethernetnetworkdiagnosticsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0038, Name: "TimeSynchronization", Conformance: "TimeSyncCond, TimeSyncWithClientCond, TimeSyncWithNtpcCond, TimeSyncWithTzCond, TlsClientCond, TlsCertificatesCond, O",
-			Definition: timesynchronizationdef.Definition,
+			Definition: timesynchronizationdef.Definition(matter16),
 		},
 		{
 			ID: 0x0046, Name: "IcdManagement", Conformance: "Sit | Lit",
-			Definition: icdmanagementdef.Definition,
+			Definition: icdmanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0065, Name: "Groupcast", Conformance: "GroupcastListenerCond, GroupcastSenderCond, O",
-			Definition: groupcastdef.Definition,
+			Definition: groupcastdef.Definition(matter16),
 		},
 		{
 			ID: 0x0801, Name: "TlsCertificateManagement", Conformance: "TlsCertificatesCond, O",
-			Definition: tlscertificatemanagementdef.Definition,
+			Definition: tlscertificatemanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0802, Name: "TlsClientManagement", Conformance: "TlsClientCond, O",
-			Definition: tlsclientmanagementdef.Definition,
+			Definition: tlsclientmanagementdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

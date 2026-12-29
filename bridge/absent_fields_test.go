@@ -6,6 +6,7 @@ package bridge
 import (
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -53,7 +54,7 @@ func TestAbsentCommandFieldsDecodeAsEmpty(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(wire), commandFieldsReader)
+				req, err := im.UnmarshalInvokeRequestTLV(tlv.NewDecoder(wire), commandFieldsReader(spec.DefinitionsOf(versiontest.Profile())))
 				if err != nil || len(req.Invokes) != 1 {
 					t.Fatalf("unmarshal: %v", err)
 				}

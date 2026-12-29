@@ -32,7 +32,7 @@ var typeVideoRemoteControl = Type{
 			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
 			Mandatory:    true,
 			BaseMandated: true,
-			Definition:   bindingdef.Definition,
+			Definition:   bindingdef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

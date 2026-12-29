@@ -12,6 +12,7 @@ import (
 	"time"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bridge"
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
@@ -267,7 +268,7 @@ func TestFacadeAliases(t *testing.T) {
 	if cfg.Snapshotter != nil || !cfg.Network.TCP.Incoming {
 		t.Fatal("Config fields did not take the bridge's types")
 	}
-	if endpointTopology(&node.Topology{}) == nil || len(diagEvent(node.DiagnosticEvent{Message: "m"}).Message) != 1 {
+	if endpointTopology(&node.Topology{Version: versiontest.Profile()}) == nil || len(diagEvent(node.DiagnosticEvent{Message: "m"}).Message) != 1 {
 		t.Fatal("Topology or DiagnosticEvent did not pass as the original")
 	}
 	opts := device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("plug")}

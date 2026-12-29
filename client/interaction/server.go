@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 
 	"thingfabric.dev/go-fabric/client/exchange"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/wire"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/aclrule"
@@ -37,7 +38,7 @@ type ServerConfig struct {
 	MaxPathsPerInvoke int
 	// FieldsReader, FieldsWriter and ValueWriter are the codecs of the
 	// served clusters; nil is the application codec of the generated
-	// definitions ([wire.CommandFieldsReader], [wire.CommandFieldsWriter],
+	// definitions of the Dispatcher's version ([wire.CommandFieldsReader], [wire.CommandFieldsWriter],
 	// [wire.AttributeValueWriter]) — every generated server encodes through
 	// it.
 	FieldsReader im.CommandFieldsReader
@@ -116,17 +117,20 @@ func NewServer(reports *Subscriptions, cfg ServerConfig) (*Server, error) {
 	if cfg.MaxPathsPerInvoke <= 0 {
 		cfg.MaxPathsPerInvoke = 1
 	}
-	if cfg.FieldsReader == nil {
-		cfg.FieldsReader = wire.CommandFieldsReader
+	if cfg.Dispatcher != nil {
+		defs := spec.DefinitionsOf(cfg.Dispatcher.Version())
+		if cfg.FieldsReader == nil {
+			cfg.FieldsReader = wire.CommandFieldsReader(defs)
+		}
+		if cfg.ValueReader == nil {
+			cfg.ValueReader = wire.AttributeValueReader(defs)
+		}
 	}
 	if cfg.FieldsWriter == nil {
 		cfg.FieldsWriter = wire.CommandFieldsWriter
 	}
 	if cfg.ValueWriter == nil {
 		cfg.ValueWriter = wire.AttributeValueWriter
-	}
-	if cfg.ValueReader == nil {
-		cfg.ValueReader = wire.AttributeValueReader
 	}
 	return &Server{cfg: cfg, reports: reports, log: reports.log, clk: reports.clock}, nil
 }

@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package carbondioxideconcentrationmeasurement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x040D
 	Name                         = "CarbonDioxideConcentrationMeasurement"
-	Revision  uint16             = 5
 )
 
 // Attribute ids.
@@ -72,14 +72,16 @@ const (
 	LevelValueCritical LevelValueEnum = 4 // CRI
 )
 
-// LevelValueEnumDef describes LevelValueEnum.
-var LevelValueEnumDef = &spec.Enum{Name: "LevelValueEnum", Bits: 8, Values: []spec.EnumValue{
+var defLevelValueEnum = &spec.Enum{Name: "LevelValueEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Low", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Medium", Conformance: schema.Conformance{Text: "MED", Op: schema.ConfName, Name: "MED"}},
 	{Value: 3, Name: "High", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 4, Name: "Critical", Conformance: schema.Conformance{Text: "CRI", Op: schema.ConfName, Name: "CRI"}},
 }}
+
+// LevelValueEnumDef describes LevelValueEnum in the Matter version of p.
+func LevelValueEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defLevelValueEnum) }
 
 // MeasurementMediumEnum is the MeasurementMediumEnum enum8.
 type MeasurementMediumEnum uint8
@@ -91,12 +93,16 @@ const (
 	MeasurementMediumSoil  MeasurementMediumEnum = 2 // M
 )
 
-// MeasurementMediumEnumDef describes MeasurementMediumEnum.
-var MeasurementMediumEnumDef = &spec.Enum{Name: "MeasurementMediumEnum", Bits: 8, Values: []spec.EnumValue{
+var defMeasurementMediumEnum = &spec.Enum{Name: "MeasurementMediumEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Air", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Water", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Soil", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// MeasurementMediumEnumDef describes MeasurementMediumEnum in the Matter version of p.
+func MeasurementMediumEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMeasurementMediumEnum)
+}
 
 // MeasurementUnitEnum is the MeasurementUnitEnum enum8.
 type MeasurementUnitEnum uint8
@@ -113,8 +119,7 @@ const (
 	MeasurementUnitBqm3 MeasurementUnitEnum = 7 // MEA
 )
 
-// MeasurementUnitEnumDef describes MeasurementUnitEnum.
-var MeasurementUnitEnumDef = &spec.Enum{Name: "MeasurementUnitEnum", Bits: 8, Values: []spec.EnumValue{
+var defMeasurementUnitEnum = &spec.Enum{Name: "MeasurementUnitEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Ppm", Conformance: schema.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
 	{Value: 1, Name: "Ppb", Conformance: schema.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
 	{Value: 2, Name: "Ppt", Conformance: schema.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
@@ -125,9 +130,13 @@ var MeasurementUnitEnumDef = &spec.Enum{Name: "MeasurementUnitEnum", Bits: 8, Va
 	{Value: 7, Name: "Bqm3", Conformance: schema.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"}},
 }}
 
-// Definition is the CarbonDioxideConcentrationMeasurement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// MeasurementUnitEnumDef describes MeasurementUnitEnum in the Matter version of p.
+func MeasurementUnitEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMeasurementUnitEnum)
+}
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 5,
 	Base: "ConcentrationMeasurement",
 	Features: []spec.Feature{
 		{Name: "MEA", Title: "NumericMeasurement", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -200,25 +209,38 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMeasurementUnit, Name: "MeasurementUnit",
-			Type:        spec.Type{Name: "MeasurementUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeasurementUnitEnumDef},
+			Type:        spec.Type{Name: "MeasurementUnitEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMeasurementUnitEnum},
 			Conformance: schema.Conformance{Text: "MEA", Op: schema.ConfName, Name: "MEA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrMeasurementMedium, Name: "MeasurementMedium",
-			Type:        spec.Type{Name: "MeasurementMediumEnum", Kind: spec.KindEnum, Bits: 8, Enum: MeasurementMediumEnumDef},
+			Type:        spec.Type{Name: "MeasurementMediumEnum", Kind: spec.KindEnum, Bits: 8, Enum: defMeasurementMediumEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
 		},
 		{
 			ID: AttrLevelValue, Name: "LevelValue",
-			Type:        spec.Type{Name: "LevelValueEnum", Kind: spec.KindEnum, Bits: 8, Enum: LevelValueEnumDef},
+			Type:        spec.Type{Name: "LevelValueEnum", Kind: spec.KindEnum, Bits: 8, Enum: defLevelValueEnum},
 			Conformance: schema.Conformance{Text: "LEV", Op: schema.ConfName, Name: "LEV"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the CarbonDioxideConcentrationMeasurement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

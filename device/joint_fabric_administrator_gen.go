@@ -32,12 +32,12 @@ var typeJointFabricAdministrator = Type{
 		{
 			ID: 0x0752, Name: "JointFabricDatastore", Conformance: "M",
 			Mandatory:  true,
-			Definition: jointfabricdatastoredef.Definition,
+			Definition: jointfabricdatastoredef.Definition(matter16),
 		},
 		{
 			ID: 0x0753, Name: "JointFabricAdministrator", Conformance: "M",
 			Mandatory:  true,
-			Definition: jointfabricadministratordef.Definition,
+			Definition: jointfabricadministratordef.Definition(matter16),
 		},
 	},
 }

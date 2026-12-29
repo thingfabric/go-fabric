@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -115,7 +116,7 @@ func (e ICDModeEvent) String() string { return mattercore.ICDModeEvent(e).String
 // coreConfig is the ICD Management configuration of c, without the node's
 // ports. A duration that is not whole in its unit, or out of the unit's
 // range, is an error.
-func (c *ICDConfig) coreConfig() (mattercore.ICDManagementConfig, error) {
+func (c *ICDConfig) coreConfig(version *schema.VersionProfile) (mattercore.ICDManagementConfig, error) {
 	var errs []error
 	whole := func(name string, d, unit time.Duration, maxUnits uint64) uint64 {
 		if d < 0 || d%unit != 0 || uint64(d/unit) > maxUnits { //nolint:gosec // d is not negative here
@@ -130,6 +131,7 @@ func (c *ICDConfig) coreConfig() (mattercore.ICDManagementConfig, error) {
 		backoff = max(idle, 1)
 	}
 	out := mattercore.ICDManagementConfig{
+		Version:                   version,
 		IdleModeDuration:          uint32(idle),                                                                            //nolint:gosec // G115: at most 64800
 		ActiveModeDuration:        uint32(whole("ActiveModeDuration", c.ActiveModeDuration, time.Millisecond, 0xFFFFFFFF)), //nolint:gosec // G115: at most 0xFFFFFFFF
 		ActiveModeThreshold:       uint16(whole("ActiveModeThreshold", c.ActiveModeThreshold, time.Millisecond, 0xFFFF)),   //nolint:gosec // G115: at most 0xFFFF
@@ -166,8 +168,8 @@ func (c *ICDConfig) coreConfig() (mattercore.ICDManagementConfig, error) {
 }
 
 // validate is the ICD part of [Config.Validate].
-func (c *ICDConfig) validate() error {
-	_, err := c.coreConfig()
+func (c *ICDConfig) validate(version *schema.VersionProfile) error {
+	_, err := c.coreConfig(version)
 	return err
 }
 
@@ -180,8 +182,8 @@ const (
 )
 
 // buildICDManagement builds the root's ICD Management server of cfg.ICD.
-func buildICDManagement(cfg *Config, st StorePort, logger *slog.Logger) (*ICDManagementServer, error) {
-	cc, err := cfg.ICD.coreConfig()
+func buildICDManagement(version *schema.VersionProfile, cfg *Config, st StorePort, logger *slog.Logger) (*ICDManagementServer, error) {
+	cc, err := cfg.ICD.coreConfig(version)
 	if err != nil {
 		return nil, err
 	}
@@ -235,7 +237,7 @@ func (n *Node) wireICD() {
 	srv.SetCheckInSender(sender.Send)
 	// A LIT-capable publisher grants its idle cycle as every
 	// subscription's MaxInterval (ServerSubscription.ts:302-312).
-	if cc, err := n.cfg.ICD.coreConfig(); err == nil && n.cfg.ICD.Mode == ICDModeLIT {
+	if cc, err := n.cfg.ICD.coreConfig(n.version); err == nil && n.cfg.ICD.Mode == ICDModeLIT {
 		n.sec.subs.SetICDIdleModeDuration(uint16(max(cc.IdleModeDuration, 1))) //nolint:gosec // G115: at most 64800
 	}
 	// The re-announcement is bounded by the node's lifetime, not by the

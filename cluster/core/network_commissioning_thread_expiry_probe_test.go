@@ -6,6 +6,8 @@ package core
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // heldProbe answers the first armed InterfaceEnabled only once released,
@@ -34,7 +36,7 @@ func TestThreadExpiryProbeDoesNotOverwriteALaterOne(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	br := &heldProbe{simBorderRouter: &simBorderRouter{}, arm: make(chan struct{}, 1), entered: make(chan struct{}), release: make(chan struct{})}
-	n, err := NewThreadNetworkCommissioning(ctx, ThreadNetworkCommissioningConfig{BorderRouter: br})
+	n, err := NewThreadNetworkCommissioning(ctx, ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: br})
 	if err != nil {
 		t.Fatal(err)
 	}

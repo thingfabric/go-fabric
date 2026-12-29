@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/store"
@@ -97,7 +98,7 @@ func (h *levelCountW2B4) count(l slog.Level) int {
 func newAuxACLW2B4(t *testing.T, st ACLStoreFacade) (*AccessControl, *auxSourceW2B4, *levelCountW2B4) {
 	t.Helper()
 	ctx := context.Background()
-	a, err := NewAccessControl(ctx, AccessControlConfig{Store: st})
+	a, err := NewAccessControl(ctx, AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}

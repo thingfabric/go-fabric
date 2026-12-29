@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package thermostat
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0201
 	Name                         = "Thermostat"
-	Revision  uint16             = 11
 )
 
 // Attribute ids.
@@ -148,10 +148,14 @@ const (
 	ACCapacityFormatBtUh ACCapacityFormatEnum = 0 // O
 )
 
-// ACCapacityFormatEnumDef describes ACCapacityFormatEnum.
-var ACCapacityFormatEnumDef = &spec.Enum{Name: "ACCapacityFormatEnum", Bits: 8, Values: []spec.EnumValue{
+var defACCapacityFormatEnum = &spec.Enum{Name: "ACCapacityFormatEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "BtUh", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ACCapacityFormatEnumDef describes ACCapacityFormatEnum in the Matter version of p.
+func ACCapacityFormatEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defACCapacityFormatEnum)
+}
 
 // ACCompressorTypeEnum is the ACCompressorTypeEnum enum8.
 type ACCompressorTypeEnum uint8
@@ -164,13 +168,17 @@ const (
 	ACCompressorTypeT3      ACCompressorTypeEnum = 3 // O
 )
 
-// ACCompressorTypeEnumDef describes ACCompressorTypeEnum.
-var ACCompressorTypeEnumDef = &spec.Enum{Name: "ACCompressorTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defACCompressorTypeEnum = &spec.Enum{Name: "ACCompressorTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "T1", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "T2", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "T3", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ACCompressorTypeEnumDef describes ACCompressorTypeEnum in the Matter version of p.
+func ACCompressorTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defACCompressorTypeEnum)
+}
 
 // ACErrorCodeBitmap is the ACErrorCodeBitmap map32.
 type ACErrorCodeBitmap uint32
@@ -184,14 +192,18 @@ const (
 	ACErrorCodeFanFail           ACErrorCodeBitmap = 1 << 4 // M
 )
 
-// ACErrorCodeBitmapDef describes ACErrorCodeBitmap.
-var ACErrorCodeBitmapDef = &spec.Bitmap{Name: "ACErrorCodeBitmap", Bits: 32, Members: []spec.BitmapMember{
+var defACErrorCodeBitmap = &spec.Bitmap{Name: "ACErrorCodeBitmap", Bits: 32, Members: []spec.BitmapMember{
 	{Name: "CompressorFail", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "RoomSensorFail", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "OutdoorSensorFail", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "CoilSensorFail", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "FanFail", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ACErrorCodeBitmapDef describes ACErrorCodeBitmap in the Matter version of p.
+func ACErrorCodeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defACErrorCodeBitmap)
+}
 
 // ACLouverPositionEnum is the ACLouverPositionEnum enum8.
 type ACLouverPositionEnum uint8
@@ -205,14 +217,18 @@ const (
 	ACLouverPositionThreeQuarters ACLouverPositionEnum = 5 // O
 )
 
-// ACLouverPositionEnumDef describes ACLouverPositionEnum.
-var ACLouverPositionEnumDef = &spec.Enum{Name: "ACLouverPositionEnum", Bits: 8, Values: []spec.EnumValue{
+var defACLouverPositionEnum = &spec.Enum{Name: "ACLouverPositionEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "Closed", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "Open", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "Quarter", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 4, Name: "Half", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 5, Name: "ThreeQuarters", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ACLouverPositionEnumDef describes ACLouverPositionEnum in the Matter version of p.
+func ACLouverPositionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defACLouverPositionEnum)
+}
 
 // ACRefrigerantTypeEnum is the ACRefrigerantTypeEnum enum8.
 type ACRefrigerantTypeEnum uint8
@@ -225,13 +241,17 @@ const (
 	ACRefrigerantTypeR407C   ACRefrigerantTypeEnum = 3 // O
 )
 
-// ACRefrigerantTypeEnumDef describes ACRefrigerantTypeEnum.
-var ACRefrigerantTypeEnumDef = &spec.Enum{Name: "ACRefrigerantTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defACRefrigerantTypeEnum = &spec.Enum{Name: "ACRefrigerantTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "R22", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "R410A", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "R407C", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ACRefrigerantTypeEnumDef describes ACRefrigerantTypeEnum in the Matter version of p.
+func ACRefrigerantTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defACRefrigerantTypeEnum)
+}
 
 // ACTypeEnum is the ACTypeEnum enum8.
 type ACTypeEnum uint8
@@ -245,14 +265,16 @@ const (
 	ACTypeHeatPumpInverter ACTypeEnum = 4 // O
 )
 
-// ACTypeEnumDef describes ACTypeEnum.
-var ACTypeEnumDef = &spec.Enum{Name: "ACTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defACTypeEnum = &spec.Enum{Name: "ACTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Unknown", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "CoolingFixed", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 2, Name: "HeatPumpFixed", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "CoolingInverter", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 4, Name: "HeatPumpInverter", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ACTypeEnumDef describes ACTypeEnum in the Matter version of p.
+func ACTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defACTypeEnum) }
 
 // ControlSequenceOfOperationEnum is the ControlSequenceOfOperationEnum enum8.
 type ControlSequenceOfOperationEnum uint8
@@ -267,8 +289,7 @@ const (
 	ControlSequenceOfOperationCoolingAndHeatingWithReheat ControlSequenceOfOperationEnum = 5 // [HEAT & COOL]
 )
 
-// ControlSequenceOfOperationEnumDef describes ControlSequenceOfOperationEnum.
-var ControlSequenceOfOperationEnumDef = &spec.Enum{Name: "ControlSequenceOfOperationEnum", Bits: 8, Values: []spec.EnumValue{
+var defControlSequenceOfOperationEnum = &spec.Enum{Name: "ControlSequenceOfOperationEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "CoolingOnly", Conformance: schema.Conformance{Text: "[COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COOL"}}}},
 	{Value: 1, Name: "CoolingWithReheat", Conformance: schema.Conformance{Text: "[COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COOL"}}}},
 	{Value: 2, Name: "HeatingOnly", Conformance: schema.Conformance{Text: "[HEAT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}}}},
@@ -276,6 +297,11 @@ var ControlSequenceOfOperationEnumDef = &spec.Enum{Name: "ControlSequenceOfOpera
 	{Value: 4, Name: "CoolingAndHeating", Conformance: schema.Conformance{Text: "[HEAT & COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}, {Op: schema.ConfName, Name: "COOL"}}}}}},
 	{Value: 5, Name: "CoolingAndHeatingWithReheat", Conformance: schema.Conformance{Text: "[HEAT & COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}, {Op: schema.ConfName, Name: "COOL"}}}}}},
 }}
+
+// ControlSequenceOfOperationEnumDef describes ControlSequenceOfOperationEnum in the Matter version of p.
+func ControlSequenceOfOperationEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defControlSequenceOfOperationEnum)
+}
 
 // HVACSystemTypeBitmap is the HVACSystemTypeBitmap map8.
 type HVACSystemTypeBitmap uint8
@@ -288,13 +314,17 @@ const (
 	HVACSystemTypeHeatingUsesFuel   HVACSystemTypeBitmap = 1 << 5
 )
 
-// HVACSystemTypeBitmapDef describes HVACSystemTypeBitmap.
-var HVACSystemTypeBitmapDef = &spec.Bitmap{Name: "HVACSystemTypeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defHVACSystemTypeBitmap = &spec.Bitmap{Name: "HVACSystemTypeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "CoolingStage", Bit: 0, Width: 2},
 	{Name: "HeatingStage", Bit: 2, Width: 2},
 	{Name: "HeatingIsHeatPump", Bit: 4, Width: 1},
 	{Name: "HeatingUsesFuel", Bit: 5, Width: 1},
 }}
+
+// HVACSystemTypeBitmapDef describes HVACSystemTypeBitmap in the Matter version of p.
+func HVACSystemTypeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defHVACSystemTypeBitmap)
+}
 
 // OccupancyBitmap is the OccupancyBitmap map8.
 type OccupancyBitmap uint8
@@ -304,10 +334,14 @@ const (
 	OccupancyOccupied OccupancyBitmap = 1 << 0 // M
 )
 
-// OccupancyBitmapDef describes OccupancyBitmap.
-var OccupancyBitmapDef = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOccupancyBitmap = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Occupied", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OccupancyBitmapDef describes OccupancyBitmap in the Matter version of p.
+func OccupancyBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOccupancyBitmap)
+}
 
 // PresetScenarioEnum is the PresetScenarioEnum enum8.
 type PresetScenarioEnum uint8
@@ -323,8 +357,7 @@ const (
 	PresetScenarioUserDefined  PresetScenarioEnum = 254 // M
 )
 
-// PresetScenarioEnumDef describes PresetScenarioEnum.
-var PresetScenarioEnumDef = &spec.Enum{Name: "PresetScenarioEnum", Bits: 8, Values: []spec.EnumValue{
+var defPresetScenarioEnum = &spec.Enum{Name: "PresetScenarioEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "Occupied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Unoccupied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Sleep", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -333,6 +366,11 @@ var PresetScenarioEnumDef = &spec.Enum{Name: "PresetScenarioEnum", Bits: 8, Valu
 	{Value: 6, Name: "GoingToSleep", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 254, Name: "UserDefined", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PresetScenarioEnumDef describes PresetScenarioEnum in the Matter version of p.
+func PresetScenarioEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defPresetScenarioEnum)
+}
 
 // PresetStruct is the PresetStruct struct.
 type PresetStruct struct {
@@ -405,15 +443,17 @@ func (v PresetStruct) Clone() PresetStruct {
 	return c
 }
 
-// PresetStructDef describes PresetStruct.
-var PresetStructDef = &spec.Struct{Name: "PresetStruct", Fields: []spec.Field{
+var defPresetStruct = &spec.Struct{Name: "PresetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-	{ID: 1, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: PresetScenarioEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPresetScenarioEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}, Default: spec.NullDefault{}},
 	{ID: 3, Name: "CoolingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "COOL", Op: schema.ConfName, Name: "COOL"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(2600)},
 	{ID: 4, Name: "HeatingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "HEAT", Op: schema.ConfName, Name: "HEAT"}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(2000)},
 	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.BoolDefault(false)},
 }}
+
+// PresetStructDef describes PresetStruct in the Matter version of p.
+func PresetStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defPresetStruct) }
 
 // PresetTypeFeaturesBitmap is the PresetTypeFeaturesBitmap map16.
 type PresetTypeFeaturesBitmap uint16
@@ -424,11 +464,15 @@ const (
 	PresetTypeFeaturesSupportsNames PresetTypeFeaturesBitmap = 1 << 1 // M
 )
 
-// PresetTypeFeaturesBitmapDef describes PresetTypeFeaturesBitmap.
-var PresetTypeFeaturesBitmapDef = &spec.Bitmap{Name: "PresetTypeFeaturesBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defPresetTypeFeaturesBitmap = &spec.Bitmap{Name: "PresetTypeFeaturesBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "Automatic", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "SupportsNames", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// PresetTypeFeaturesBitmapDef describes PresetTypeFeaturesBitmap in the Matter version of p.
+func PresetTypeFeaturesBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defPresetTypeFeaturesBitmap)
+}
 
 // PresetTypeStruct is the PresetTypeStruct struct.
 type PresetTypeStruct struct {
@@ -455,12 +499,16 @@ func (v *PresetTypeStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// PresetTypeStructDef describes PresetTypeStruct.
-var PresetTypeStructDef = &spec.Struct{Name: "PresetTypeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: PresetScenarioEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+var defPresetTypeStruct = &spec.Struct{Name: "PresetTypeStruct", Fields: []spec.Field{
+	{ID: 0, Name: "PresetScenario", Type: spec.Type{Name: "PresetScenarioEnum", Kind: spec.KindEnum, Bits: 8, Enum: defPresetScenarioEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "NumberOfPresets", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
-	{ID: 2, Name: "PresetTypeFeatures", Type: spec.Type{Name: "PresetTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: PresetTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "PresetTypeFeatures", Type: spec.Type{Name: "PresetTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defPresetTypeFeaturesBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.NumberDefault(0)},
 }}
+
+// PresetTypeStructDef describes PresetTypeStruct in the Matter version of p.
+func PresetTypeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defPresetTypeStruct)
+}
 
 // ProgrammingOperationModeBitmap is the ProgrammingOperationModeBitmap map8.
 type ProgrammingOperationModeBitmap uint8
@@ -472,12 +520,16 @@ const (
 	ProgrammingOperationModeEconomy        ProgrammingOperationModeBitmap = 1 << 2
 )
 
-// ProgrammingOperationModeBitmapDef describes ProgrammingOperationModeBitmap.
-var ProgrammingOperationModeBitmapDef = &spec.Bitmap{Name: "ProgrammingOperationModeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defProgrammingOperationModeBitmap = &spec.Bitmap{Name: "ProgrammingOperationModeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "ScheduleActive", Bit: 0, Width: 1},
 	{Name: "AutoRecovery", Bit: 1, Width: 1},
 	{Name: "Economy", Bit: 2, Width: 1},
 }}
+
+// ProgrammingOperationModeBitmapDef describes ProgrammingOperationModeBitmap in the Matter version of p.
+func ProgrammingOperationModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defProgrammingOperationModeBitmap)
+}
 
 // RelayStateBitmap is the RelayStateBitmap map16.
 type RelayStateBitmap uint16
@@ -493,8 +545,7 @@ const (
 	RelayStateFanStage3  RelayStateBitmap = 1 << 6 // M
 )
 
-// RelayStateBitmapDef describes RelayStateBitmap.
-var RelayStateBitmapDef = &spec.Bitmap{Name: "RelayStateBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defRelayStateBitmap = &spec.Bitmap{Name: "RelayStateBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "Heat", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Cool", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Fan", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -503,6 +554,11 @@ var RelayStateBitmapDef = &spec.Bitmap{Name: "RelayStateBitmap", Bits: 16, Membe
 	{Name: "FanStage2", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "FanStage3", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// RelayStateBitmapDef describes RelayStateBitmap in the Matter version of p.
+func RelayStateBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defRelayStateBitmap)
+}
 
 // RemoteSensingBitmap is the RemoteSensingBitmap map8.
 type RemoteSensingBitmap uint8
@@ -514,12 +570,16 @@ const (
 	RemoteSensingOccupancy          RemoteSensingBitmap = 1 << 2 // OCC
 )
 
-// RemoteSensingBitmapDef describes RemoteSensingBitmap.
-var RemoteSensingBitmapDef = &spec.Bitmap{Name: "RemoteSensingBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defRemoteSensingBitmap = &spec.Bitmap{Name: "RemoteSensingBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "LocalTemperature", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "OutdoorTemperature", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "OutdoorTemperature", Op: schema.ConfName, Name: "OutdoorTemperature"}},
 	{Name: "Occupancy", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"}},
 }}
+
+// RemoteSensingBitmapDef describes RemoteSensingBitmap in the Matter version of p.
+func RemoteSensingBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defRemoteSensingBitmap)
+}
 
 // ScheduleDayOfWeekBitmap is the ScheduleDayOfWeekBitmap map8.
 type ScheduleDayOfWeekBitmap uint8
@@ -536,8 +596,7 @@ const (
 	ScheduleDayOfWeekAway      ScheduleDayOfWeekBitmap = 1 << 7 // M
 )
 
-// ScheduleDayOfWeekBitmapDef describes ScheduleDayOfWeekBitmap.
-var ScheduleDayOfWeekBitmapDef = &spec.Bitmap{Name: "ScheduleDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defScheduleDayOfWeekBitmap = &spec.Bitmap{Name: "ScheduleDayOfWeekBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Sunday", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Monday", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Tuesday", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -548,6 +607,11 @@ var ScheduleDayOfWeekBitmapDef = &spec.Bitmap{Name: "ScheduleDayOfWeekBitmap", B
 	{Name: "Away", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// ScheduleDayOfWeekBitmapDef describes ScheduleDayOfWeekBitmap in the Matter version of p.
+func ScheduleDayOfWeekBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defScheduleDayOfWeekBitmap)
+}
+
 // ScheduleModeBitmap is the ScheduleModeBitmap map8.
 type ScheduleModeBitmap uint8
 
@@ -557,11 +621,15 @@ const (
 	ScheduleModeCoolSetpointPresent ScheduleModeBitmap = 1 << 1 // M
 )
 
-// ScheduleModeBitmapDef describes ScheduleModeBitmap.
-var ScheduleModeBitmapDef = &spec.Bitmap{Name: "ScheduleModeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defScheduleModeBitmap = &spec.Bitmap{Name: "ScheduleModeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "HeatSetpointPresent", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "CoolSetpointPresent", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ScheduleModeBitmapDef describes ScheduleModeBitmap in the Matter version of p.
+func ScheduleModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defScheduleModeBitmap)
+}
 
 // ScheduleStruct is the ScheduleStruct struct.
 type ScheduleStruct struct {
@@ -644,15 +712,17 @@ func (v ScheduleStruct) Clone() ScheduleStruct {
 	return c
 }
 
-// ScheduleStructDef describes ScheduleStruct.
-var ScheduleStructDef = &spec.Struct{Name: "ScheduleStruct", Fields: []spec.Field{
+var defScheduleStruct = &spec.Struct{Name: "ScheduleStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ScheduleHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-	{ID: 1, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 	{ID: 3, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-	{ID: 4, Name: "Transitions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleTransitionStruct", Kind: spec.KindStruct, Struct: ScheduleTransitionStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfScheduleTransitions", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfScheduleTransitions"}}, Default: spec.EmptyListDefault{}},
+	{ID: 4, Name: "Transitions", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleTransitionStruct", Kind: spec.KindStruct, Struct: defScheduleTransitionStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to numberOfScheduleTransitions", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Ref: "numberOfScheduleTransitions"}}, Default: spec.EmptyListDefault{}},
 	{ID: 5, Name: "BuiltIn", Type: spec.Type{Name: "bool", Kind: spec.KindBool}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Default: spec.BoolDefault(false)},
 }}
+
+// ScheduleStructDef describes ScheduleStruct in the Matter version of p.
+func ScheduleStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defScheduleStruct) }
 
 // SystemModeEnum is the SystemModeEnum enum8.
 type SystemModeEnum uint8
@@ -670,8 +740,7 @@ const (
 	SystemModeSleep         SystemModeEnum = 9 // O
 )
 
-// SystemModeEnumDef describes SystemModeEnum.
-var SystemModeEnumDef = &spec.Enum{Name: "SystemModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defSystemModeEnum = &spec.Enum{Name: "SystemModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "Auto", Conformance: schema.Conformance{Text: "AUTO", Op: schema.ConfName, Name: "AUTO"}},
 	{Value: 3, Name: "Cool", Conformance: schema.Conformance{Text: "[COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COOL"}}}},
@@ -682,6 +751,9 @@ var SystemModeEnumDef = &spec.Enum{Name: "SystemModeEnum", Bits: 8, Values: []sp
 	{Value: 8, Name: "Dry", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 9, Name: "Sleep", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// SystemModeEnumDef describes SystemModeEnum in the Matter version of p.
+func SystemModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSystemModeEnum) }
 
 // ScheduleTransitionStruct is the ScheduleTransitionStruct struct.
 type ScheduleTransitionStruct struct {
@@ -760,15 +832,19 @@ func (v ScheduleTransitionStruct) Clone() ScheduleTransitionStruct {
 	return c
 }
 
-// ScheduleTransitionStructDef describes ScheduleTransitionStruct.
-var ScheduleTransitionStructDef = &spec.Struct{Name: "ScheduleTransitionStruct", Fields: []spec.Field{
-	{ID: 0, Name: "DayOfWeek", Type: spec.Type{Name: "ScheduleDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ScheduleDayOfWeekBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+var defScheduleTransitionStruct = &spec.Struct{Name: "ScheduleTransitionStruct", Fields: []spec.Field{
+	{ID: 0, Name: "DayOfWeek", Type: spec.Type{Name: "ScheduleDayOfWeekBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defScheduleDayOfWeekBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 1, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
 	{ID: 2, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "[PRES]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRES"}}}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-	{ID: 3, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 3, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 4, Name: "CoolingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "[COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COOL"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 5, Name: "HeatingSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "[HEAT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}}}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
+
+// ScheduleTransitionStructDef describes ScheduleTransitionStruct in the Matter version of p.
+func ScheduleTransitionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defScheduleTransitionStruct)
+}
 
 // ScheduleTypeFeaturesBitmap is the ScheduleTypeFeaturesBitmap map16.
 type ScheduleTypeFeaturesBitmap uint16
@@ -781,13 +857,17 @@ const (
 	ScheduleTypeFeaturesSupportsOff       ScheduleTypeFeaturesBitmap = 1 << 3 // O
 )
 
-// ScheduleTypeFeaturesBitmapDef describes ScheduleTypeFeaturesBitmap.
-var ScheduleTypeFeaturesBitmapDef = &spec.Bitmap{Name: "ScheduleTypeFeaturesBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defScheduleTypeFeaturesBitmap = &spec.Bitmap{Name: "ScheduleTypeFeaturesBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "SupportsPresets", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "[PRES].b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRES"}}}}}},
 	{Name: "SupportsSetpoints", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "O.b+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "b", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Name: "SupportsNames", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Name: "SupportsOff", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// ScheduleTypeFeaturesBitmapDef describes ScheduleTypeFeaturesBitmap in the Matter version of p.
+func ScheduleTypeFeaturesBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defScheduleTypeFeaturesBitmap)
+}
 
 // ScheduleTypeStruct is the ScheduleTypeStruct struct.
 type ScheduleTypeStruct struct {
@@ -814,12 +894,16 @@ func (v *ScheduleTypeStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// ScheduleTypeStructDef describes ScheduleTypeStruct.
-var ScheduleTypeStructDef = &spec.Struct{Name: "ScheduleTypeStruct", Fields: []spec.Field{
-	{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+var defScheduleTypeStruct = &spec.Struct{Name: "ScheduleTypeStruct", Fields: []spec.Field{
+	{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 1, Name: "NumberOfSchedules", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max numberOfSchedules", Max: &spec.Bound{Ref: "numberOfSchedules"}}, Default: spec.NumberDefault(0)},
-	{ID: 2, Name: "ScheduleTypeFeatures", Type: spec.Type{Name: "ScheduleTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ScheduleTypeFeaturesBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(0)},
+	{ID: 2, Name: "ScheduleTypeFeatures", Type: spec.Type{Name: "ScheduleTypeFeaturesBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defScheduleTypeFeaturesBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, Default: spec.NumberDefault(0)},
 }}
+
+// ScheduleTypeStructDef describes ScheduleTypeStruct in the Matter version of p.
+func ScheduleTypeStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defScheduleTypeStruct)
+}
 
 // SetpointChangeSourceEnum is the SetpointChangeSourceEnum enum8.
 type SetpointChangeSourceEnum uint8
@@ -831,12 +915,16 @@ const (
 	SetpointChangeSourceExternal SetpointChangeSourceEnum = 2 // O
 )
 
-// SetpointChangeSourceEnumDef describes SetpointChangeSourceEnum.
-var SetpointChangeSourceEnumDef = &spec.Enum{Name: "SetpointChangeSourceEnum", Bits: 8, Values: []spec.EnumValue{
+var defSetpointChangeSourceEnum = &spec.Enum{Name: "SetpointChangeSourceEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Manual", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 1, Name: "Schedule", Conformance: schema.Conformance{Text: "[MSCH]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "MSCH"}}}},
 	{Value: 2, Name: "External", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// SetpointChangeSourceEnumDef describes SetpointChangeSourceEnum in the Matter version of p.
+func SetpointChangeSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSetpointChangeSourceEnum)
+}
 
 // SetpointRaiseLowerModeEnum is the SetpointRaiseLowerModeEnum enum8.
 type SetpointRaiseLowerModeEnum uint8
@@ -848,12 +936,16 @@ const (
 	SetpointRaiseLowerModeBoth SetpointRaiseLowerModeEnum = 2 // HEAT | COOL
 )
 
-// SetpointRaiseLowerModeEnumDef describes SetpointRaiseLowerModeEnum.
-var SetpointRaiseLowerModeEnumDef = &spec.Enum{Name: "SetpointRaiseLowerModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defSetpointRaiseLowerModeEnum = &spec.Enum{Name: "SetpointRaiseLowerModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Heat", Conformance: schema.Conformance{Text: "HEAT", Op: schema.ConfName, Name: "HEAT"}},
 	{Value: 1, Name: "Cool", Conformance: schema.Conformance{Text: "COOL", Op: schema.ConfName, Name: "COOL"}},
 	{Value: 2, Name: "Both", Conformance: schema.Conformance{Text: "HEAT | COOL", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}, {Op: schema.ConfName, Name: "COOL"}}}},
 }}
+
+// SetpointRaiseLowerModeEnumDef describes SetpointRaiseLowerModeEnum in the Matter version of p.
+func SetpointRaiseLowerModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSetpointRaiseLowerModeEnum)
+}
 
 // StartOfWeekEnum is the StartOfWeekEnum enum8.
 type StartOfWeekEnum uint8
@@ -869,8 +961,7 @@ const (
 	StartOfWeekSaturday  StartOfWeekEnum = 6 // M
 )
 
-// StartOfWeekEnumDef describes StartOfWeekEnum.
-var StartOfWeekEnumDef = &spec.Enum{Name: "StartOfWeekEnum", Bits: 8, Values: []spec.EnumValue{
+var defStartOfWeekEnum = &spec.Enum{Name: "StartOfWeekEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Sunday", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Monday", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Tuesday", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -879,6 +970,9 @@ var StartOfWeekEnumDef = &spec.Enum{Name: "StartOfWeekEnum", Bits: 8, Values: []
 	{Value: 5, Name: "Friday", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 6, Name: "Saturday", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StartOfWeekEnumDef describes StartOfWeekEnum in the Matter version of p.
+func StartOfWeekEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStartOfWeekEnum) }
 
 // TemperatureSetpointHoldEnum is the TemperatureSetpointHoldEnum enum8.
 type TemperatureSetpointHoldEnum uint8
@@ -889,11 +983,15 @@ const (
 	TemperatureSetpointHoldSetpointHoldOn  TemperatureSetpointHoldEnum = 1 // M
 )
 
-// TemperatureSetpointHoldEnumDef describes TemperatureSetpointHoldEnum.
-var TemperatureSetpointHoldEnumDef = &spec.Enum{Name: "TemperatureSetpointHoldEnum", Bits: 8, Values: []spec.EnumValue{
+var defTemperatureSetpointHoldEnum = &spec.Enum{Name: "TemperatureSetpointHoldEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "SetpointHoldOff", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "SetpointHoldOn", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// TemperatureSetpointHoldEnumDef describes TemperatureSetpointHoldEnum in the Matter version of p.
+func TemperatureSetpointHoldEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTemperatureSetpointHoldEnum)
+}
 
 // ThermostatRunningModeEnum is the ThermostatRunningModeEnum enum8.
 type ThermostatRunningModeEnum uint8
@@ -905,12 +1003,16 @@ const (
 	ThermostatRunningModeHeat ThermostatRunningModeEnum = 4 // [HEAT]
 )
 
-// ThermostatRunningModeEnumDef describes ThermostatRunningModeEnum.
-var ThermostatRunningModeEnumDef = &spec.Enum{Name: "ThermostatRunningModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defThermostatRunningModeEnum = &spec.Enum{Name: "ThermostatRunningModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Off", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	{Value: 3, Name: "Cool", Conformance: schema.Conformance{Text: "[COOL]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "COOL"}}}},
 	{Value: 4, Name: "Heat", Conformance: schema.Conformance{Text: "[HEAT]", Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "HEAT"}}}},
 }}
+
+// ThermostatRunningModeEnumDef describes ThermostatRunningModeEnum in the Matter version of p.
+func ThermostatRunningModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defThermostatRunningModeEnum)
+}
 
 // ThermostatSuggestionNotFollowingReasonBitmap is the ThermostatSuggestionNotFollowingReasonBitmap map16.
 type ThermostatSuggestionNotFollowingReasonBitmap uint16
@@ -927,8 +1029,7 @@ const (
 	ThermostatSuggestionNotFollowingReasonConflictingSuggestions ThermostatSuggestionNotFollowingReasonBitmap = 1 << 7 // M
 )
 
-// ThermostatSuggestionNotFollowingReasonBitmapDef describes ThermostatSuggestionNotFollowingReasonBitmap.
-var ThermostatSuggestionNotFollowingReasonBitmapDef = &spec.Bitmap{Name: "ThermostatSuggestionNotFollowingReasonBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defThermostatSuggestionNotFollowingReasonBitmap = &spec.Bitmap{Name: "ThermostatSuggestionNotFollowingReasonBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "DemandResponseEvent", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "OngoingHold", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Schedule", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -938,6 +1039,11 @@ var ThermostatSuggestionNotFollowingReasonBitmapDef = &spec.Bitmap{Name: "Thermo
 	{Name: "PreCoolingOrPreHeating", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "ConflictingSuggestions", Bit: 7, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThermostatSuggestionNotFollowingReasonBitmapDef describes ThermostatSuggestionNotFollowingReasonBitmap in the Matter version of p.
+func ThermostatSuggestionNotFollowingReasonBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defThermostatSuggestionNotFollowingReasonBitmap)
+}
 
 // ThermostatSuggestionStruct is the ThermostatSuggestionStruct struct.
 type ThermostatSuggestionStruct struct {
@@ -983,13 +1089,17 @@ func (v ThermostatSuggestionStruct) Clone() ThermostatSuggestionStruct {
 	return c
 }
 
-// ThermostatSuggestionStructDef describes ThermostatSuggestionStruct.
-var ThermostatSuggestionStructDef = &spec.Struct{Name: "ThermostatSuggestionStruct", Fields: []spec.Field{
+var defThermostatSuggestionStruct = &spec.Struct{Name: "ThermostatSuggestionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "UniqueId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "PresetHandle", Type: spec.Type{Name: "octstr", Kind: spec.KindBytes}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 	{ID: 2, Name: "EffectiveTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "ExpirationTime", Type: spec.Type{Name: "epoch-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ThermostatSuggestionStructDef describes ThermostatSuggestionStruct in the Matter version of p.
+func ThermostatSuggestionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defThermostatSuggestionStruct)
+}
 
 // WeeklyScheduleTransitionStruct is the WeeklyScheduleTransitionStruct struct.
 type WeeklyScheduleTransitionStruct struct {
@@ -1016,12 +1126,16 @@ func (v *WeeklyScheduleTransitionStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// WeeklyScheduleTransitionStructDef describes WeeklyScheduleTransitionStruct.
-var WeeklyScheduleTransitionStructDef = &spec.Struct{Name: "WeeklyScheduleTransitionStruct", Fields: []spec.Field{
+var defWeeklyScheduleTransitionStruct = &spec.Struct{Name: "WeeklyScheduleTransitionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "TransitionTime", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 1439", Max: &spec.Bound{Int: 1439}}},
 	{ID: 1, Name: "HeatSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "CoolSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// WeeklyScheduleTransitionStructDef describes WeeklyScheduleTransitionStruct in the Matter version of p.
+func WeeklyScheduleTransitionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defWeeklyScheduleTransitionStruct)
+}
 
 // AtomicAttributeStatusStruct is the AtomicAttributeStatusStruct struct.
 type AtomicAttributeStatusStruct struct {
@@ -1045,11 +1159,15 @@ func (v *AtomicAttributeStatusStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AtomicAttributeStatusStructDef describes AtomicAttributeStatusStruct.
-var AtomicAttributeStatusStructDef = &spec.Struct{Name: "AtomicAttributeStatusStruct", Fields: []spec.Field{
+var defAtomicAttributeStatusStruct = &spec.Struct{Name: "AtomicAttributeStatusStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AttributeId", Type: spec.Type{Name: "attrib-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AtomicAttributeStatusStructDef describes AtomicAttributeStatusStruct in the Matter version of p.
+func AtomicAttributeStatusStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAtomicAttributeStatusStruct)
+}
 
 // AtomicRequestTypeEnum is the AtomicRequestTypeEnum enum8.
 type AtomicRequestTypeEnum uint8
@@ -1061,12 +1179,16 @@ const (
 	AtomicRequestTypeRollbackWrite AtomicRequestTypeEnum = 2 // M
 )
 
-// AtomicRequestTypeEnumDef describes AtomicRequestTypeEnum.
-var AtomicRequestTypeEnumDef = &spec.Enum{Name: "AtomicRequestTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defAtomicRequestTypeEnum = &spec.Enum{Name: "AtomicRequestTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "BeginWrite", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "CommitWrite", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "RollbackWrite", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AtomicRequestTypeEnumDef describes AtomicRequestTypeEnum in the Matter version of p.
+func AtomicRequestTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAtomicRequestTypeEnum)
+}
 
 // SetpointRaiseLowerRequest is the SetpointRaiseLower command payload.
 type SetpointRaiseLowerRequest struct {
@@ -1790,9 +1912,8 @@ func decodeAttrCurrentThermostatSuggestion(n spec.Node) (any, error) {
 	return spec.DecodeStruct[ThermostatSuggestionStruct](n)
 }
 
-// Definition is the Thermostat cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 11,
 	Features: []spec.Feature{
 		{Name: "HEAT", Title: "Heating", Bit: 0, Conformance: schema.Conformance{Text: "AUTO, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}},
 		{Name: "COOL", Title: "Cooling", Bit: 1, Conformance: schema.Conformance{Text: "AUTO, O.a+", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}, {Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}}}},
@@ -1823,7 +1944,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOccupancy, Name: "Occupancy",
-			Type:        spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef},
+			Type:        spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap},
 			Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 		},
@@ -1879,7 +2000,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrHvacSystemTypeConfiguration, Name: "HvacSystemTypeConfiguration",
-			Type:        spec.Type{Name: "HVACSystemTypeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: HVACSystemTypeBitmapDef},
+			Type:        spec.Type{Name: "HVACSystemTypeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defHVACSystemTypeBitmap},
 			Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated},
 			Access:      spec.Access{RW: spec.RWReadOptionalWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
@@ -1974,7 +2095,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrRemoteSensing, Name: "RemoteSensing",
-			Type:        spec.Type{Name: "RemoteSensingBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: RemoteSensingBitmapDef},
+			Type:        spec.Type{Name: "RemoteSensingBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defRemoteSensingBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1982,7 +2103,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrControlSequenceOfOperation, Name: "ControlSequenceOfOperation",
-			Type:        spec.Type{Name: "ControlSequenceOfOperationEnum", Kind: spec.KindEnum, Bits: 8, Enum: ControlSequenceOfOperationEnumDef},
+			Type:        spec.Type{Name: "ControlSequenceOfOperationEnum", Kind: spec.KindEnum, Bits: 8, Enum: defControlSequenceOfOperationEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1990,7 +2111,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSystemMode, Name: "SystemMode",
-			Type:        spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef},
+			Type:        spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -1998,7 +2119,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrThermostatRunningMode, Name: "ThermostatRunningMode",
-			Type:        spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThermostatRunningModeEnumDef},
+			Type:        spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThermostatRunningModeEnum},
 			Conformance: schema.Conformance{Text: "TEVT & AUTO, [AUTO]", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEVT"}, {Op: schema.ConfName, Name: "AUTO"}}}, {Op: schema.ConfOptionalIf, Args: []schema.Conformance{{Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -2006,7 +2127,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrTemperatureSetpointHold, Name: "TemperatureSetpointHold",
-			Type:        spec.Type{Name: "TemperatureSetpointHoldEnum", Kind: spec.KindEnum, Bits: 8, Enum: TemperatureSetpointHoldEnumDef},
+			Type:        spec.Type{Name: "TemperatureSetpointHoldEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTemperatureSetpointHoldEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2024,21 +2145,21 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrThermostatProgrammingOperationMode, Name: "ThermostatProgrammingOperationMode",
-			Type:        spec.Type{Name: "ProgrammingOperationModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ProgrammingOperationModeBitmapDef},
+			Type:        spec.Type{Name: "ProgrammingOperationModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defProgrammingOperationModeBitmap},
 			Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrThermostatRunningState, Name: "ThermostatRunningState",
-			Type:        spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: RelayStateBitmapDef},
+			Type:        spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defRelayStateBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
 		},
 		{
 			ID: AttrSetpointChangeSource, Name: "SetpointChangeSource",
-			Type:        spec.Type{Name: "SetpointChangeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: SetpointChangeSourceEnumDef},
+			Type:        spec.Type{Name: "SetpointChangeSourceEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSetpointChangeSourceEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -2116,7 +2237,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAcType, Name: "AcType",
-			Type:        spec.Type{Name: "ACTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ACTypeEnumDef},
+			Type:        spec.Type{Name: "ACTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defACTypeEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2133,7 +2254,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAcRefrigerantType, Name: "AcRefrigerantType",
-			Type:        spec.Type{Name: "ACRefrigerantTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ACRefrigerantTypeEnumDef},
+			Type:        spec.Type{Name: "ACRefrigerantTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defACRefrigerantTypeEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2142,7 +2263,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAcCompressorType, Name: "AcCompressorType",
-			Type:        spec.Type{Name: "ACCompressorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ACCompressorTypeEnumDef},
+			Type:        spec.Type{Name: "ACCompressorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defACCompressorTypeEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2151,14 +2272,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAcErrorCode, Name: "AcErrorCode",
-			Type:        spec.Type{Name: "ACErrorCodeBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: ACErrorCodeBitmapDef},
+			Type:        spec.Type{Name: "ACErrorCodeBitmap", Kind: spec.KindBitmap, Bits: 32, Bitmap: defACErrorCodeBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Default:     spec.NumberDefault(0),
 		},
 		{
 			ID: AttrAcLouverPosition, Name: "AcLouverPosition",
-			Type:        spec.Type{Name: "ACLouverPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: ACLouverPositionEnumDef},
+			Type:        spec.Type{Name: "ACLouverPositionEnum", Kind: spec.KindEnum, Bits: 8, Enum: defACLouverPositionEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2175,7 +2296,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrAcCapacityFormat, Name: "AcCapacityFormat",
-			Type:        spec.Type{Name: "ACCapacityFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: ACCapacityFormatEnumDef},
+			Type:        spec.Type{Name: "ACCapacityFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defACCapacityFormatEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2184,7 +2305,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPresetTypes, Name: "PresetTypes",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PresetTypeStruct", Kind: spec.KindStruct, Struct: PresetTypeStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PresetTypeStruct", Kind: spec.KindStruct, Struct: defPresetTypeStruct}}},
 			Conformance: schema.Conformance{Text: "PRES", Op: schema.ConfName, Name: "PRES"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -2193,7 +2314,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrScheduleTypes, Name: "ScheduleTypes",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleTypeStruct", Kind: spec.KindStruct, Struct: ScheduleTypeStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleTypeStruct", Kind: spec.KindStruct, Struct: defScheduleTypeStruct}}},
 			Conformance: schema.Conformance{Text: "MSCH", Op: schema.ConfName, Name: "MSCH"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -2250,7 +2371,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrPresets, Name: "Presets",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PresetStruct", Kind: spec.KindStruct, Struct: PresetStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "PresetStruct", Kind: spec.KindStruct, Struct: defPresetStruct}}},
 			Conformance: schema.Conformance{Text: "PRES", Op: schema.ConfName, Name: "PRES"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true, Atomic: true},
@@ -2260,7 +2381,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSchedules, Name: "Schedules",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleStruct", Kind: spec.KindStruct, Struct: ScheduleStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ScheduleStruct", Kind: spec.KindStruct, Struct: defScheduleStruct}}},
 			Conformance: schema.Conformance{Text: "MSCH", Op: schema.ConfName, Name: "MSCH"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true, Atomic: true},
@@ -2286,7 +2407,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrThermostatSuggestions, Name: "ThermostatSuggestions",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThermostatSuggestionStruct", Kind: spec.KindStruct, Struct: ThermostatSuggestionStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ThermostatSuggestionStruct", Kind: spec.KindStruct, Struct: defThermostatSuggestionStruct}}},
 			Conformance: schema.Conformance{Text: "TSUGGEST", Op: schema.ConfName, Name: "TSUGGEST"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -2295,7 +2416,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCurrentThermostatSuggestion, Name: "CurrentThermostatSuggestion",
-			Type:        spec.Type{Name: "ThermostatSuggestionStruct", Kind: spec.KindStruct, Struct: ThermostatSuggestionStructDef},
+			Type:        spec.Type{Name: "ThermostatSuggestionStruct", Kind: spec.KindStruct, Struct: defThermostatSuggestionStruct},
 			Conformance: schema.Conformance{Text: "TSUGGEST", Op: schema.ConfName, Name: "TSUGGEST"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -2303,7 +2424,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrThermostatSuggestionNotFollowingReason, Name: "ThermostatSuggestionNotFollowingReason",
-			Type:        spec.Type{Name: "ThermostatSuggestionNotFollowingReasonBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ThermostatSuggestionNotFollowingReasonBitmapDef},
+			Type:        spec.Type{Name: "ThermostatSuggestionNotFollowingReasonBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defThermostatSuggestionNotFollowingReasonBitmap},
 			Conformance: schema.Conformance{Text: "TSUGGEST", Op: schema.ConfName, Name: "TSUGGEST"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -2316,7 +2437,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Mode", Type: spec.Type{Name: "SetpointRaiseLowerModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SetpointRaiseLowerModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Mode", Type: spec.Type{Name: "SetpointRaiseLowerModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSetpointRaiseLowerModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "Amount", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSetpointRaiseLowerRequest,
@@ -2378,7 +2499,7 @@ var Definition = &spec.Cluster{
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
 				{ID: 0, Name: "StatusCode", Type: spec.Type{Name: "status", Kind: spec.KindEnum, Bits: 8, Enum: spec.StatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-				{ID: 1, Name: "AttributeStatus", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AtomicAttributeStatusStruct", Kind: spec.KindStruct, Struct: AtomicAttributeStatusStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 1, Name: "AttributeStatus", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AtomicAttributeStatusStruct", Kind: spec.KindStruct, Struct: defAtomicAttributeStatusStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Timeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
 			Decode: decodeAtomicResponse,
@@ -2389,7 +2510,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "PRES | MSCH", Op: schema.ConfOr, Args: []schema.Conformance{{Op: schema.ConfName, Name: "PRES"}, {Op: schema.ConfName, Name: "MSCH"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeOperate, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "RequestType", Type: spec.Type{Name: "AtomicRequestTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: AtomicRequestTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "RequestType", Type: spec.Type{Name: "AtomicRequestTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defAtomicRequestTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "AttributeRequests", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "attrib-id", Kind: spec.KindUint, Bits: 32}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "Timeout", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 			},
@@ -2402,8 +2523,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, TEVT", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "TEVT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousSystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 1, Name: "CurrentSystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "PreviousSystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 1, Name: "CurrentSystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeSystemModeChangeEvent,
 		},
@@ -2421,8 +2542,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, TEVT & OCC", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEVT"}, {Op: schema.ConfName, Name: "OCC"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousOccupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 1, Name: "CurrentOccupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "PreviousOccupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 1, Name: "CurrentOccupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeOccupancyChangeEvent,
 		},
@@ -2431,8 +2552,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, TEVT", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "TEVT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: SystemModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "heat, cool", Parts: []spec.Constraint{{Text: "heat", Value: &spec.Bound{Ref: "heat"}}, {Text: "cool", Value: &spec.Bound{Ref: "cool"}}}}},
-				{ID: 1, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OccupancyBitmapDef}, Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"}, Default: spec.NumberDefault(1)},
+				{ID: 0, Name: "SystemMode", Type: spec.Type{Name: "SystemModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defSystemModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "heat, cool", Parts: []spec.Constraint{{Text: "heat", Value: &spec.Bound{Ref: "heat"}}, {Text: "cool", Value: &spec.Bound{Ref: "cool"}}}}},
+				{ID: 1, Name: "Occupancy", Type: spec.Type{Name: "OccupancyBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOccupancyBitmap}, Conformance: schema.Conformance{Text: "OCC", Op: schema.ConfName, Name: "OCC"}, Default: spec.NumberDefault(1)},
 				{ID: 2, Name: "PreviousSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 				{ID: 3, Name: "CurrentSetpoint", Type: spec.Type{Name: "temperature", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
@@ -2443,8 +2564,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, TEVT", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfName, Name: "TEVT"}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousRunningState", Type: spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: RelayStateBitmapDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 1, Name: "CurrentRunningState", Type: spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: RelayStateBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "PreviousRunningState", Type: spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defRelayStateBitmap}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 1, Name: "CurrentRunningState", Type: spec.Type{Name: "RelayStateBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defRelayStateBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRunningStateChangeEvent,
 		},
@@ -2453,8 +2574,8 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "P, TEVT & AUTO", Op: schema.ConfOtherwise, Args: []schema.Conformance{{Op: schema.ConfProvisional}, {Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TEVT"}, {Op: schema.ConfName, Name: "AUTO"}}}}},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "PreviousRunningMode", Type: spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThermostatRunningModeEnumDef}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
-				{ID: 1, Name: "CurrentRunningMode", Type: spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: ThermostatRunningModeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "PreviousRunningMode", Type: spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThermostatRunningModeEnum}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
+				{ID: 1, Name: "CurrentRunningMode", Type: spec.Type{Name: "ThermostatRunningModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defThermostatRunningModeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeRunningModeChangeEvent,
 		},
@@ -2481,4 +2602,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the Thermostat cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

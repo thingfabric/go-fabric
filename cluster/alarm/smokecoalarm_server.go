@@ -53,6 +53,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // DeviceTypeSmokeCoAlarm is the device type the cluster is mandatory on
@@ -100,6 +102,9 @@ var DefaultExpressedStatePriority = []sdef.ExpressedStateEnum{
 
 // Config carries the construction parameters for [Server].
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Source is the host port; nil reads as the matter.js initial state.
 	Source sdef.StateSource
 	// Features is the FeatureMap. At least one of SMOKE and CO is
@@ -120,6 +125,9 @@ type Config struct {
 
 // Server implements [contract.ClusterServer] for SmokeCoAlarm.
 type Server struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	version contract.DataVersionTracker
 
 	src      sdef.StateSource
@@ -188,7 +196,10 @@ var (
 // New validates cfg against the cluster's conformance and returns
 // the server.
 func New(cfg Config) (*Server, error) {
-	if err := spec.CheckFeatures(sdef.Definition, uint32(cfg.Features)); err != nil {
+	if err := versiondef.Check(cfg.Version, "alarm.Config"); err != nil {
+		return nil, err
+	}
+	if err := spec.CheckFeatures(sdef.Definition(cfg.Version), uint32(cfg.Features)); err != nil {
 		if errors.Is(err, spec.ErrUnknownFeature) {
 			return nil, fmt.Errorf("alarm: %w", err)
 		}
@@ -204,13 +215,14 @@ func New(cfg Config) (*Server, error) {
 		}
 	}
 	s := &Server{
+		profile:  cfg.Version,
 		log:      cfg.Logger,
 		refresh:  make(chan struct{}, 1),
 		src:      cfg.Source,
 		features: cfg.Features,
 		priority: DefaultExpressedStatePriority,
 	}
-	srv, err := newHeld(sdef.Definition, instanceOptions(cfg), specserver.LocalRead(s), s.invoke)
+	srv, err := newHeld(sdef.Definition(cfg.Version), instanceOptions(cfg), specserver.LocalRead(s), s.invoke)
 	if err != nil {
 		return nil, fmt.Errorf("alarm: %w", err)
 	}
@@ -292,9 +304,6 @@ func instanceOptions(cfg Config) specserver.Selection {
 	}
 	return opts
 }
-
-// Revision returns the cluster revision of the generated definition.
-func Revision() uint16 { return sdef.Revision }
 
 // canExpress reports whether ExpressedState may take e under the configured
 // features and optional attributes: SmokeAlarm needs SMOKE, CoAlarm needs CO,
@@ -488,7 +497,7 @@ func (s *Server) MatterWrite(ctx context.Context, attrID datatype.AttributeID, v
 		return nil, nil
 	}
 	// The host's veto hears a change only ([specserver.WriteVeto.Check]).
-	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition.Attribute(attrID).Type, v)); err != nil {
+	if err := s.veto.Check(ctx, attrID, spec.Stored(sdef.Definition(s.profile).Attribute(attrID).Type, v)); err != nil {
 		return nil, err
 	}
 	setter, _ := s.src.(sdef.SensitivitySetter) // guaranteed by New

@@ -16,6 +16,8 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -53,6 +55,9 @@ type MessagePresenter interface {
 
 // MessagesConfig carries the construction parameters of a Messages server.
 type MessagesConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Presenter shows the messages; required.
 	Presenter MessagePresenter
 	// Features is the FeatureMap (CONF, RESP, RPLY, PROT).
@@ -205,10 +210,13 @@ var (
 // NewMessages builds a Messages server over cfg.Presenter with an empty
 // queue.
 func NewMessages(cfg MessagesConfig) (*Messages, error) {
+	if err := versiondef.Check(cfg.Version, "core.MessagesConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Presenter == nil {
 		return nil, ErrNilPresenter
 	}
-	inst, err := specserver.NewElements(messagesdef.Definition, specserver.Selection{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(messagesdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -29,9 +30,10 @@ import (
 // again, and the next Off invalidates it (OnOffServer.ts:120-123 →
 // ScenesManagementServer.ts:972-981).
 func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 	var light *onoff.Server
 	sm, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{light} },
 		ListFabrics: func(context.Context) ([]datatype.FabricIndex, error) { return []datatype.FabricIndex{1}, nil },
@@ -39,7 +41,7 @@ func TestScenesManagementGlobalSceneWithOnOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	light, err = onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
+	light, err = onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Scenes: sm, TimeSource: clocktest.New(time.Unix(0, 0))})
 	if err != nil {
 		t.Fatal(err)
 	}

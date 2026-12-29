@@ -164,8 +164,7 @@ func (r *Subscriptions) handleReport(ctx context.Context, m *messenger, first *e
 			return nil
 		})
 	}
-	a = newAssembler(r.log)
-	a.report.Session = session
+	a = newAssembler(session, r.log)
 	return readDataReports(ctx, r.log, m, initial, first.Payload, func(rd *im.ReportData) error {
 		if rd != initial && (!rd.HasSubscription || rd.SubscriptionID != initial.SubscriptionID) {
 			r.log.DebugContext(ctx, "matter.controller.interaction.report_for_another_subscription", slog.Uint64("subscription_id", uint64(rd.SubscriptionID)))

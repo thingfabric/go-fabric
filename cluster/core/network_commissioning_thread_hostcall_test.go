@@ -6,6 +6,8 @@ package core
 import (
 	"context"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // cancelAwareBorderRouter answers the interface read as an error under
@@ -25,7 +27,7 @@ func (b cancelAwareBorderRouter) InterfaceEnabled(ctx context.Context) (bool, er
 func TestThreadRefreshEntersTheHostsContext(t *testing.T) {
 	t.Parallel()
 	br := &simBorderRouter{active: threadDataset, attached: true, enabled: true}
-	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{BorderRouter: cancelAwareBorderRouter{br}})
+	n, err := NewThreadNetworkCommissioning(context.Background(), ThreadNetworkCommissioningConfig{Version: versiontest.Profile(), BorderRouter: cancelAwareBorderRouter{br}})
 	if err != nil {
 		t.Fatal(err)
 	}

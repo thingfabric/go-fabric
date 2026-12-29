@@ -208,12 +208,25 @@ func (UnenforcedACL) ListACL(context.Context, datatype.FabricIndex) ([]contract.
 }
 
 // NewTopologyDispatcher wraps t. Returns nil when t is nil so the
-// caller can short-circuit before dispatching.
+// caller can short-circuit before dispatching; it panics for a topology
+// without its Version, the wiring fault of a hand-built one.
 func NewTopologyDispatcher(t *Topology) *TopologyDispatcher {
 	if t == nil {
 		return nil
 	}
+	if t.Version == nil {
+		panic("endpoint: NewTopologyDispatcher: the topology has no Matter version (Topology.Version); an Assembler sets its Config.Version")
+	}
 	return &TopologyDispatcher{topology: t}
+}
+
+// Version is the profile of the Matter version the dispatcher answers at,
+// its topology's.
+func (d *TopologyDispatcher) Version() *schema.VersionProfile { return d.topology.Version }
+
+// definitions are the cluster definitions of [TopologyDispatcher.Version].
+func (d *TopologyDispatcher) definitions() *spec.Definitions {
+	return spec.DefinitionsOf(d.topology.Version)
 }
 
 // SetACLLister wires the ACL source that [TopologyDispatcher.CheckACL]
@@ -873,7 +886,7 @@ func (w *attributeWrite) apply(ctx context.Context, ep *Endpoint, srv contract.C
 	// (packages/node/src/behavior/state/managed/Datasource.ts:833-842 at
 	// 2fc8945be), for every server with a generated definition, the
 	// hand-written ones included.
-	if status := writtenHeld(srv, attrID, v); !status.IsSuccess() {
+	if status := writtenHeld(w.d.definitions(), srv, attrID, v); !status.IsSuccess() {
 		return refusedWrite(ctx, aPath, status, pairsignal.OriginValidation)
 	}
 	res := w.d.writeStored(writeCtx, ep, srv, aPath, v)
@@ -922,7 +935,7 @@ func (d *TopologyDispatcher) Invoke(ctx context.Context, subject contract.Subjec
 			return refusedInvoke(ctx, path, contract.StatusUnsupportedCommand, pairsignal.OriginPath)
 		}
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, path), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.trace(), srv, path, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), srv, path, fields, d.responseWriter())
 		if err != nil {
 			status, cs, hasCS := classifyError(err)
 			return im.InvokeResult{Path: path, Response: resp, Status: status, ClusterStatus: cs, HasClusterStatus: hasCS}
@@ -1068,7 +1081,7 @@ func (d *TopologyDispatcher) InvokeAuthorized(ctx context.Context, subject contr
 	for _, t := range d.commandTargets(path, authorize) {
 		ePath := path.At(t.ep.ID)
 		invokeCtx := contract.WithOrigin(im.WithCommandPath(ctx, ePath), contract.OriginCommand)
-		resp, err := invokeHeld(invokeCtx, d.trace(), t.srv, ePath, fields, d.responseWriter())
+		resp, err := invokeHeld(invokeCtx, d.definitions(), d.trace(), t.srv, ePath, fields, d.responseWriter())
 		res := im.InvokeResult{Path: ePath, Response: resp, Status: contract.StatusSuccess}
 		if err != nil {
 			res.Status, res.ClusterStatus, res.HasClusterStatus = classifyError(err)
@@ -1508,9 +1521,9 @@ func persistedWrite(ctx context.Context, tr tracing.Port, srv contract.ClusterSe
 // ([markHandlerError]), the response check the server's; the server's
 // run is timed ([pairsignal.BeginHandler]) and, with a tracer on tr, a
 // span of its own ([matterInvokeTraced]).
-func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
+func invokeHeld(ctx context.Context, defs *spec.Definitions, tr tracing.Port, srv contract.ClusterServer, at im.ConcreteCommandPath, fields any, write im.CommandFieldsWriter) (any, error) {
 	cmdID := at.Command
-	if err := requestHeld(ctx, srv, cmdID, fields); err != nil {
+	if err := requestHeld(ctx, defs, srv, cmdID, fields); err != nil {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginValidation)
 		return nil, err
 	}
@@ -1521,7 +1534,7 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 		markHandlerError(ctx, at.Endpoint, at.Cluster, uint32(cmdID), err)
 		return resp, err
 	}
-	if err := responseHeld(ctx, srv, cmdID, fields, resp, write); err != nil {
+	if err := responseHeld(ctx, defs, srv, cmdID, fields, resp, write); err != nil {
 		pairsignal.MarkOrigin(ctx, uint16(at.Endpoint), uint32(at.Cluster), uint32(cmdID), pairsignal.OriginServer)
 		return nil, err
 	}
@@ -1543,12 +1556,12 @@ func invokeHeld(ctx context.Context, tr tracing.Port, srv contract.ClusterServer
 // Mirrors matter.js packages/node/src/node/integration/ProtocolService.ts:710-726
 // at 2fc8945be (completeResponse; the response validated as `data ?? {}`,
 // :617-618).
-func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
+func responseHeld(ctx context.Context, defs *spec.Definitions, srv contract.ClusterServer, cmdID datatype.CommandID, request, response any, write im.CommandFieldsWriter) error {
 	switch response.(type) {
 	case im.NoResponse, *im.NoResponse:
 		return nil
 	}
-	def := spec.Lookup(srv.MatterDescribe().ID)
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return nil
 	}
@@ -1572,8 +1585,8 @@ func responseHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatyp
 // invokeCommand, whose gate is :664-698), reached only from the wire path
 // (packages/protocol/src/action/server/CommandInvokeResponse.ts:322, :364)
 // after the accepted-command check (:275-277) and the access check.
-func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype.CommandID, fields any) error {
-	def := spec.Lookup(srv.MatterDescribe().ID)
+func requestHeld(ctx context.Context, defs *spec.Definitions, srv contract.ClusterServer, cmdID datatype.CommandID, fields any) error {
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return nil
 	}
@@ -1588,8 +1601,8 @@ func requestHeld(ctx context.Context, srv contract.ClusterServer, cmdID datatype
 // server's FeatureMap selects the enum values and conformance, its
 // attributes resolve the ones a constraint names. Success for a cluster
 // without a registered definition.
-func writtenHeld(srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) contract.Status {
-	def := spec.Lookup(srv.MatterDescribe().ID)
+func writtenHeld(defs *spec.Definitions, srv contract.ClusterServer, attrID datatype.AttributeID, value im.AttributeValue) contract.Status {
+	def := defs.Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return contract.StatusSuccess
 	}

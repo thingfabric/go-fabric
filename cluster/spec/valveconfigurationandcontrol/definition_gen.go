@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package valveconfigurationandcontrol
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0081
 	Name                         = "ValveConfigurationAndControl"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -79,10 +79,12 @@ const (
 	StatusCodeFailureDueToFault StatusCodeEnum = 2 // M
 )
 
-// StatusCodeEnumDef describes StatusCodeEnum.
-var StatusCodeEnumDef = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
+var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 2, Name: "FailureDueToFault", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
 
 // ValveFaultBitmap is the ValveFaultBitmap map16.
 type ValveFaultBitmap uint16
@@ -97,8 +99,7 @@ const (
 	ValveFaultCurrentExceeded ValveFaultBitmap = 1 << 5 // M
 )
 
-// ValveFaultBitmapDef describes ValveFaultBitmap.
-var ValveFaultBitmapDef = &spec.Bitmap{Name: "ValveFaultBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defValveFaultBitmap = &spec.Bitmap{Name: "ValveFaultBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "GeneralFault", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Blocked", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Leaking", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -106,6 +107,11 @@ var ValveFaultBitmapDef = &spec.Bitmap{Name: "ValveFaultBitmap", Bits: 16, Membe
 	{Name: "ShortCircuit", Bit: 4, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "CurrentExceeded", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ValveFaultBitmapDef describes ValveFaultBitmap in the Matter version of p.
+func ValveFaultBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defValveFaultBitmap)
+}
 
 // ValveStateEnum is the ValveStateEnum enum8.
 type ValveStateEnum uint8
@@ -117,12 +123,14 @@ const (
 	ValveStateTransitioning ValveStateEnum = 2 // M
 )
 
-// ValveStateEnumDef describes ValveStateEnum.
-var ValveStateEnumDef = &spec.Enum{Name: "ValveStateEnum", Bits: 8, Values: []spec.EnumValue{
+var defValveStateEnum = &spec.Enum{Name: "ValveStateEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Closed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Open", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Transitioning", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ValveStateEnumDef describes ValveStateEnum in the Matter version of p.
+func ValveStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defValveStateEnum) }
 
 // OpenRequest is the Open command payload.
 type OpenRequest struct {
@@ -256,9 +264,8 @@ func decodeValveStateChangedEvent(n spec.Node) (any, error) {
 
 func decodeValveFaultEvent(n spec.Node) (any, error) { return spec.DecodeStruct[ValveFaultEvent](n) }
 
-// Definition is the ValveConfigurationAndControl cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "TS", Title: "TimeSync", Bit: 0, Conformance: schema.Conformance{Text: "desc", Op: schema.ConfDesc}},
 		{Name: "LVL", Title: "Level", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -297,14 +304,14 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrCurrentState, Name: "CurrentState",
-			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef},
+			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defValveStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
 		},
 		{
 			ID: AttrTargetState, Name: "TargetState",
-			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef},
+			Type:        spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defValveStateEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true},
@@ -336,7 +343,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrValveFault, Name: "ValveFault",
-			Type:        spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef},
+			Type:        spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defValveFaultBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Default:     spec.NumberDefault(0),
@@ -377,7 +384,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ValveState", Type: spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: ValveStateEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ValveState", Type: spec.Type{Name: "ValveStateEnum", Kind: spec.KindEnum, Bits: 8, Enum: defValveStateEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "ValveLevel", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "LVL", Op: schema.ConfName, Name: "LVL"}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 			},
 			Decode: decodeValveStateChangedEvent,
@@ -387,11 +394,24 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Fields: []spec.Field{
-				{ID: 0, Name: "ValveFault", Type: spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: ValveFaultBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "ValveFault", Type: spec.Type{Name: "ValveFaultBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defValveFaultBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 			},
 			Decode: decodeValveFaultEvent,
 		},
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ValveConfigurationAndControl cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

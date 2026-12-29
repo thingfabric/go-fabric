@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package windowcovering
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0102
 	Name                         = "WindowCovering"
-	Revision  uint16             = 8
 )
 
 // Attribute ids.
@@ -85,8 +85,7 @@ const (
 	ConfigStatusTiltEncoderControlled ConfigStatusBitmap = 1 << 6 // PA_TL
 )
 
-// ConfigStatusBitmapDef describes ConfigStatusBitmap.
-var ConfigStatusBitmapDef = &spec.Bitmap{Name: "ConfigStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defConfigStatusBitmap = &spec.Bitmap{Name: "ConfigStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Operational", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "OnlineReserved", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "D", Op: schema.ConfDeprecated}},
 	{Name: "LiftMovementReversed", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "LF", Op: schema.ConfName, Name: "LF"}},
@@ -95,6 +94,11 @@ var ConfigStatusBitmapDef = &spec.Bitmap{Name: "ConfigStatusBitmap", Bits: 8, Me
 	{Name: "LiftEncoderControlled", Bit: 5, Width: 1, Conformance: schema.Conformance{Text: "PA_LF", Op: schema.ConfName, Name: "PA_LF"}},
 	{Name: "TiltEncoderControlled", Bit: 6, Width: 1, Conformance: schema.Conformance{Text: "PA_TL", Op: schema.ConfName, Name: "PA_TL"}},
 }}
+
+// ConfigStatusBitmapDef describes ConfigStatusBitmap in the Matter version of p.
+func ConfigStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defConfigStatusBitmap)
+}
 
 // EndProductTypeEnum is the EndProductTypeEnum enum8.
 type EndProductTypeEnum uint8
@@ -128,8 +132,7 @@ const (
 	EndProductTypeUnknown                   EndProductTypeEnum = 255 // M
 )
 
-// EndProductTypeEnumDef describes EndProductTypeEnum.
-var EndProductTypeEnumDef = &spec.Enum{Name: "EndProductTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defEndProductTypeEnum = &spec.Enum{Name: "EndProductTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "RollerShade", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
 	{Value: 1, Name: "RomanShade", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
 	{Value: 2, Name: "BalloonShade", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
@@ -157,6 +160,11 @@ var EndProductTypeEnumDef = &spec.Enum{Name: "EndProductTypeEnum", Bits: 8, Valu
 	{Value: 255, Name: "Unknown", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
+// EndProductTypeEnumDef describes EndProductTypeEnum in the Matter version of p.
+func EndProductTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEndProductTypeEnum)
+}
+
 // ModeBitmap is the ModeBitmap map8.
 type ModeBitmap uint8
 
@@ -168,13 +176,15 @@ const (
 	ModeLedFeedback            ModeBitmap = 1 << 3 // M
 )
 
-// ModeBitmapDef describes ModeBitmap.
-var ModeBitmapDef = &spec.Bitmap{Name: "ModeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defModeBitmap = &spec.Bitmap{Name: "ModeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "MotorDirectionReversed", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "CalibrationMode", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "MaintenanceMode", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "LedFeedback", Bit: 3, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ModeBitmapDef describes ModeBitmap in the Matter version of p.
+func ModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defModeBitmap) }
 
 // MovementStatus is the MovementStatus enum8.
 type MovementStatus uint8
@@ -186,12 +196,14 @@ const (
 	MovementStatusClosing MovementStatus = 2
 )
 
-// MovementStatusDef describes MovementStatus.
-var MovementStatusDef = &spec.Enum{Name: "MovementStatus", Bits: 8, Values: []spec.EnumValue{
+var defMovementStatus = &spec.Enum{Name: "MovementStatus", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Stopped"},
 	{Value: 1, Name: "Opening"},
 	{Value: 2, Name: "Closing"},
 }}
+
+// MovementStatusDef describes MovementStatus in the Matter version of p.
+func MovementStatusDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMovementStatus) }
 
 // OperationalStatusBitmap is the OperationalStatusBitmap map8.
 type OperationalStatusBitmap uint8
@@ -203,12 +215,16 @@ const (
 	OperationalStatusTilt   OperationalStatusBitmap = 0x30 // bits 4..5, TL
 )
 
-// OperationalStatusBitmapDef describes OperationalStatusBitmap.
-var OperationalStatusBitmapDef = &spec.Bitmap{Name: "OperationalStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defOperationalStatusBitmap = &spec.Bitmap{Name: "OperationalStatusBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "Global", Bit: 0, Width: 2, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Lift", Bit: 2, Width: 2, Conformance: schema.Conformance{Text: "LF", Op: schema.ConfName, Name: "LF"}},
 	{Name: "Tilt", Bit: 4, Width: 2, Conformance: schema.Conformance{Text: "TL", Op: schema.ConfName, Name: "TL"}},
 }}
+
+// OperationalStatusBitmapDef describes OperationalStatusBitmap in the Matter version of p.
+func OperationalStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOperationalStatusBitmap)
+}
 
 // SafetyStatusBitmap is the SafetyStatusBitmap map16.
 type SafetyStatusBitmap uint16
@@ -229,8 +245,7 @@ const (
 	SafetyStatusProtection          SafetyStatusBitmap = 1 << 11 // M
 )
 
-// SafetyStatusBitmapDef describes SafetyStatusBitmap.
-var SafetyStatusBitmapDef = &spec.Bitmap{Name: "SafetyStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
+var defSafetyStatusBitmap = &spec.Bitmap{Name: "SafetyStatusBitmap", Bits: 16, Members: []spec.BitmapMember{
 	{Name: "RemoteLockout", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "TamperDetection", Bit: 1, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "FailedCommunication", Bit: 2, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -244,6 +259,11 @@ var SafetyStatusBitmapDef = &spec.Bitmap{Name: "SafetyStatusBitmap", Bits: 16, M
 	{Name: "ManualOperation", Bit: 10, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Name: "Protection", Bit: 11, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SafetyStatusBitmapDef describes SafetyStatusBitmap in the Matter version of p.
+func SafetyStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defSafetyStatusBitmap)
+}
 
 // TypeEnum is the TypeEnum enum8.
 type TypeEnum uint8
@@ -263,8 +283,7 @@ const (
 	TypeUnknown                   TypeEnum = 255 // O
 )
 
-// TypeEnumDef describes TypeEnum.
-var TypeEnumDef = &spec.Enum{Name: "TypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defTypeEnum = &spec.Enum{Name: "TypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Rollershade", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
 	{Value: 1, Name: "Rollershade2Motor", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
 	{Value: 2, Name: "RollershadeExterior", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
@@ -277,6 +296,9 @@ var TypeEnumDef = &spec.Enum{Name: "TypeEnum", Bits: 8, Values: []spec.EnumValue
 	{Value: 9, Name: "ProjectorScreen", Conformance: schema.Conformance{Text: "LF & !TL", Op: schema.ConfAnd, Args: []schema.Conformance{{Op: schema.ConfName, Name: "LF"}, {Op: schema.ConfNot, Args: []schema.Conformance{{Op: schema.ConfName, Name: "TL"}}}}}},
 	{Value: 255, Name: "Unknown", Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
+
+// TypeEnumDef describes TypeEnum in the Matter version of p.
+func TypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTypeEnum) }
 
 // UpOrOpenRequest is the UpOrOpen command payload.
 type UpOrOpenRequest struct{}
@@ -395,9 +417,8 @@ func decodeGoToTiltPercentageRequest(n spec.Node) (any, error) {
 	return spec.DecodeStruct[GoToTiltPercentageRequest](n)
 }
 
-// Definition is the WindowCovering cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 8,
 	Features: []spec.Feature{
 		{Name: "LF", Title: "Lift", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "TL", Title: "Tilt", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -407,7 +428,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrType, Name: "Type",
-			Type:        spec.Type{Name: "TypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TypeEnumDef},
+			Type:        spec.Type{Name: "TypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -432,7 +453,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrConfigStatus, Name: "ConfigStatus",
-			Type:        spec.Type{Name: "ConfigStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ConfigStatusBitmapDef},
+			Type:        spec.Type{Name: "ConfigStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defConfigStatusBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -458,7 +479,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrOperationalStatus, Name: "OperationalStatus",
-			Type:        spec.Type{Name: "OperationalStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: OperationalStatusBitmapDef},
+			Type:        spec.Type{Name: "OperationalStatusBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defOperationalStatusBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 63", Max: &spec.Bound{Int: 63}},
@@ -484,7 +505,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEndProductType, Name: "EndProductType",
-			Type:        spec.Type{Name: "EndProductTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: EndProductTypeEnumDef},
+			Type:        spec.Type{Name: "EndProductTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEndProductTypeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -511,7 +532,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrMode, Name: "Mode",
-			Type:        spec.Type{Name: "ModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: ModeBitmapDef},
+			Type:        spec.Type{Name: "ModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defModeBitmap},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -520,7 +541,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSafetyStatus, Name: "SafetyStatus",
-			Type:        spec.Type{Name: "SafetyStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: SafetyStatusBitmapDef},
+			Type:        spec.Type{Name: "SafetyStatusBitmap", Kind: spec.KindBitmap, Bits: 16, Bitmap: defSafetyStatusBitmap},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -572,4 +593,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the WindowCovering cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

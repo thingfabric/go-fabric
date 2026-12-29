@@ -63,13 +63,19 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	if t == nil {
 		return nil, nil
 	}
+	newest := newestComplete()
+	version, err := newest.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("device: %s: %w", t.Name, err)
+	}
 	s := newSettings()
+	s.version = version
 	s.key = "device.RequiredInitial:" + t.Name
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
 	d, err := buildDevice(context.Background(), t.clone(), Options{
-		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: newestComplete()},
+		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: newest},
 	}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
@@ -85,7 +91,7 @@ func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 func (d *Device) refusedInitial(ctx context.Context) []InitialRequirement {
 	var out []InitialRequirement
 	for _, r := range d.missingInitial(ctx) {
-		def := spec.Lookup(r.Cluster)
+		def := d.definitions().Cluster(r.Cluster)
 		if def == nil {
 			continue
 		}
@@ -213,7 +219,7 @@ func (d *Device) missingInitial(ctx context.Context) []InitialRequirement {
 		if d.hosted[id] {
 			continue
 		}
-		def := spec.Lookup(id)
+		def := d.definitions().Cluster(id)
 		for _, attr := range srv.MatterDescribe().Attributes {
 			if attr >= spec.AttrGeneratedCommandList || answersRead(ctx, srv, def, attr) {
 				continue

@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package servicearea
 
@@ -18,6 +18,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -26,7 +27,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0150
 	Name                         = "ServiceArea"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -85,11 +85,13 @@ func (v *AreaInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AreaInfoStructDef describes AreaInfoStruct.
-var AreaInfoStructDef = &spec.Struct{Name: "AreaInfoStruct", Fields: []spec.Field{
-	{ID: 0, Name: "LocationInfo", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: LocationdescDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
-	{ID: 1, Name: "LandmarkInfo", Type: spec.Type{Name: "LandmarkInfoStruct", Kind: spec.KindStruct, Struct: LandmarkInfoStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+var defAreaInfoStruct = &spec.Struct{Name: "AreaInfoStruct", Fields: []spec.Field{
+	{ID: 0, Name: "LocationInfo", Type: spec.Type{Name: "locationdesc", Kind: spec.KindStruct, Struct: defLocationdesc}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
+	{ID: 1, Name: "LandmarkInfo", Type: spec.Type{Name: "LandmarkInfoStruct", Kind: spec.KindStruct, Struct: defLandmarkInfoStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// AreaInfoStructDef describes AreaInfoStruct in the Matter version of p.
+func AreaInfoStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defAreaInfoStruct) }
 
 // Locationdesc is the locationdesc struct.
 type Locationdesc struct {
@@ -116,12 +118,14 @@ func (v *Locationdesc) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// LocationdescDef describes locationdesc.
-var LocationdescDef = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
+var defLocationdesc = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
 	{ID: 0, Name: "LocationName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 128", Max: &spec.Bound{Int: 128}}},
 	{ID: 1, Name: "FloorNumber", Type: spec.Type{Name: "int16", Kind: spec.KindInt, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 	{ID: 2, Name: "AreaType", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// LocationdescDef describes locationdesc in the Matter version of p.
+func LocationdescDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defLocationdesc) }
 
 // LandmarkInfoStruct is the LandmarkInfoStruct struct.
 type LandmarkInfoStruct struct {
@@ -145,11 +149,15 @@ func (v *LandmarkInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// LandmarkInfoStructDef describes LandmarkInfoStruct.
-var LandmarkInfoStructDef = &spec.Struct{Name: "LandmarkInfoStruct", Fields: []spec.Field{
+var defLandmarkInfoStruct = &spec.Struct{Name: "LandmarkInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "LandmarkTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "RelativePositionTag", Type: spec.Type{Name: "tag", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// LandmarkInfoStructDef describes LandmarkInfoStruct in the Matter version of p.
+func LandmarkInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLandmarkInfoStruct)
+}
 
 // AreaStruct is the AreaStruct struct.
 type AreaStruct struct {
@@ -176,12 +184,14 @@ func (v *AreaStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// AreaStructDef describes AreaStruct.
-var AreaStructDef = &spec.Struct{Name: "AreaStruct", Fields: []spec.Field{
+var defAreaStruct = &spec.Struct{Name: "AreaStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Nullable: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
-	{ID: 2, Name: "AreaInfo", Type: spec.Type{Name: "AreaInfoStruct", Kind: spec.KindStruct, Struct: AreaInfoStructDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 2, Name: "AreaInfo", Type: spec.Type{Name: "AreaInfoStruct", Kind: spec.KindStruct, Struct: defAreaInfoStruct}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// AreaStructDef describes AreaStruct in the Matter version of p.
+func AreaStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defAreaStruct) }
 
 // MapStruct is the MapStruct struct.
 type MapStruct struct {
@@ -205,11 +215,13 @@ func (v *MapStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// MapStructDef describes MapStruct.
-var MapStructDef = &spec.Struct{Name: "MapStruct", Fields: []spec.Field{
+var defMapStruct = &spec.Struct{Name: "MapStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MapId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// MapStructDef describes MapStruct in the Matter version of p.
+func MapStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defMapStruct) }
 
 // OperationalStatusEnum is the OperationalStatusEnum enum8.
 type OperationalStatusEnum uint8
@@ -222,13 +234,17 @@ const (
 	OperationalStatusCompleted OperationalStatusEnum = 3 // M
 )
 
-// OperationalStatusEnumDef describes OperationalStatusEnum.
-var OperationalStatusEnumDef = &spec.Enum{Name: "OperationalStatusEnum", Bits: 8, Values: []spec.EnumValue{
+var defOperationalStatusEnum = &spec.Enum{Name: "OperationalStatusEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Pending", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Operating", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Skipped", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "Completed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// OperationalStatusEnumDef describes OperationalStatusEnum in the Matter version of p.
+func OperationalStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOperationalStatusEnum)
+}
 
 // ProgressStruct is the ProgressStruct struct.
 type ProgressStruct struct {
@@ -280,13 +296,15 @@ func (v ProgressStruct) Clone() ProgressStruct {
 	return c
 }
 
-// ProgressStructDef describes ProgressStruct.
-var ProgressStructDef = &spec.Struct{Name: "ProgressStruct", Fields: []spec.Field{
+var defProgressStruct = &spec.Struct{Name: "ProgressStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AreaId", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "Status", Type: spec.Type{Name: "OperationalStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: OperationalStatusEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+	{ID: 1, Name: "Status", Type: spec.Type{Name: "OperationalStatusEnum", Kind: spec.KindEnum, Bits: 8, Enum: defOperationalStatusEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 2, Name: "TotalOperationalTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 	{ID: 3, Name: "EstimatedTime", Type: spec.Type{Name: "elapsed-s", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Nullable: true}},
 }}
+
+// ProgressStructDef describes ProgressStruct in the Matter version of p.
+func ProgressStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defProgressStruct) }
 
 // SelectAreasStatus is the SelectAreasStatus enum8.
 type SelectAreasStatus uint8
@@ -299,13 +317,17 @@ const (
 	SelectAreasStatusInvalidSet      SelectAreasStatus = 3 // M
 )
 
-// SelectAreasStatusDef describes SelectAreasStatus.
-var SelectAreasStatusDef = &spec.Enum{Name: "SelectAreasStatus", Bits: 8, Values: []spec.EnumValue{
+var defSelectAreasStatus = &spec.Enum{Name: "SelectAreasStatus", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "UnsupportedArea", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidInMode", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "InvalidSet", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SelectAreasStatusDef describes SelectAreasStatus in the Matter version of p.
+func SelectAreasStatusDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSelectAreasStatus)
+}
 
 // SkipAreaStatus is the SkipAreaStatus enum8.
 type SkipAreaStatus uint8
@@ -318,13 +340,15 @@ const (
 	SkipAreaStatusInvalidSkippedArea SkipAreaStatus = 3 // M
 )
 
-// SkipAreaStatusDef describes SkipAreaStatus.
-var SkipAreaStatusDef = &spec.Enum{Name: "SkipAreaStatus", Bits: 8, Values: []spec.EnumValue{
+var defSkipAreaStatus = &spec.Enum{Name: "SkipAreaStatus", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Success", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "InvalidAreaList", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "InvalidInMode", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "InvalidSkippedArea", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// SkipAreaStatusDef describes SkipAreaStatus in the Matter version of p.
+func SkipAreaStatusDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSkipAreaStatus) }
 
 // SelectAreasRequest is the SelectAreas command payload.
 type SelectAreasRequest struct {
@@ -471,9 +495,8 @@ func decodeAttrProgress(n spec.Node) (any, error) {
 	return spec.List[ProgressStruct](v), err
 }
 
-// Definition is the ServiceArea cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "SELRUN", Title: "SelectWhileRunning", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 		{Name: "PROG", Title: "ProgressReporting", Bit: 1, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
@@ -482,7 +505,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrSupportedAreas, Name: "SupportedAreas",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AreaStruct", Kind: spec.KindStruct, Struct: AreaStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AreaStruct", Kind: spec.KindStruct, Struct: defAreaStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
@@ -490,7 +513,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedMaps, Name: "SupportedMaps",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MapStruct", Kind: spec.KindStruct, Struct: MapStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "MapStruct", Kind: spec.KindStruct, Struct: defMapStruct}}},
 			Conformance: schema.Conformance{Text: "MAPS", Op: schema.ConfName, Name: "MAPS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
@@ -524,7 +547,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrProgress, Name: "Progress",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgressStruct", Kind: spec.KindStruct, Struct: ProgressStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ProgressStruct", Kind: spec.KindStruct, Struct: defProgressStruct}}},
 			Conformance: schema.Conformance{Text: "PROG", Op: schema.ConfName, Name: "PROG"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Constraint:  spec.Constraint{Text: "max 255", Max: &spec.Bound{Int: 255}},
@@ -548,7 +571,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "SelectAreasStatus", Kind: spec.KindEnum, Bits: 8, Enum: SelectAreasStatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "SelectAreasStatus", Kind: spec.KindEnum, Bits: 8, Enum: defSelectAreasStatus}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeSelectAreasResponse,
@@ -568,7 +591,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "SkipArea", Op: schema.ConfName, Name: "SkipArea"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Status", Type: spec.Type{Name: "SkipAreaStatus", Kind: spec.KindEnum, Bits: 8, Enum: SkipAreaStatusDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
+				{ID: 0, Name: "Status", Type: spec.Type{Name: "SkipAreaStatus", Kind: spec.KindEnum, Bits: 8, Enum: defSkipAreaStatus}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 1, Name: "StatusText", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 256", Max: &spec.Bound{Int: 256}}},
 			},
 			Decode: decodeSkipAreaResponse,
@@ -576,4 +599,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ServiceArea cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

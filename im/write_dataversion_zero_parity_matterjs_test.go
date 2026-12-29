@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -20,6 +22,9 @@ type versionedRecorder struct {
 	version uint32
 	written int
 }
+
+// Version implements [im.Dispatcher].
+func (*versionedRecorder) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *versionedRecorder) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Status: contract.StatusSuccess, DataVersion: datatype.DataVersion(d.version), HasDataVersion: true}}

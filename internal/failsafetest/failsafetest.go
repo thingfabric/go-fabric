@@ -108,6 +108,6 @@ func GeneralCommissioning(tb testing.TB, cfg core.GeneralCommissioningConfig) (*
 // ([core.FailSafeControl.ArmFailSafeFor]).
 func Control(tb testing.TB) *core.FailSafeControl {
 	tb.Helper()
-	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{Logger: slog.New(slog.DiscardHandler)})
+	_, r := GeneralCommissioning(tb, core.GeneralCommissioningConfig{Version: versiontest.Profile(), Logger: slog.New(slog.DiscardHandler)})
 	return r.Control()
 }

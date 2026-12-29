@@ -727,7 +727,7 @@ func (g *generator) writeRequirement(w *bytes.Buffer, cr *clusterReq, server boo
 		pkg := packageName(c.Name)
 		alias := pkg + "def"
 		imports["thingfabric.dev/go-fabric/cluster/spec/"+pkg] = alias
-		fmt.Fprintf(w, "\t\t\tDefinition: %s.Definition,\n", alias)
+		fmt.Fprintf(w, "\t\t\tDefinition: %s.Definition(matter16),\n", alias)
 	}
 	w.WriteString("\t\t},\n")
 }

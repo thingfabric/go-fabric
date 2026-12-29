@@ -179,7 +179,7 @@ func topologyTree(t *Topology) DeviceTypeTree {
 			byNumber[parent].parts = append(byNumber[parent].parts, s.ep.ID)
 		}
 	}
-	tree := DeviceTypeTree{Endpoints: make([]DeviceTypeSubject, 0, len(subjects)), NodeConditions: assembledNodeConditions(t.CommissionsOverBLE)}
+	tree := DeviceTypeTree{Version: t.Version, Endpoints: make([]DeviceTypeSubject, 0, len(subjects)), NodeConditions: assembledNodeConditions(t.CommissionsOverBLE)}
 	for _, s := range subjects {
 		tree.Endpoints = append(tree.Endpoints, s)
 	}
@@ -643,7 +643,7 @@ func withUnimplemented(t *Topology, all []DeviceTypeViolation) []DeviceTypeViola
 			out = append(out, all[i])
 			i++
 		}
-		out = append(out, unimplementedOf(s)...)
+		out = append(out, unimplementedOf(spec.DefinitionsOf(t.Version), s)...)
 	}
 	return append(out, all[i:]...)
 }

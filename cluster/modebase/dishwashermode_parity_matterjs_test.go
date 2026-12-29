@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/modebase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestParityMatterJS_DishwasherModeServer ports matter.js
@@ -37,7 +38,7 @@ func TestParityMatterJS_DishwasherModeServer(t *testing.T) {
 		return out
 	}
 
-	first, err := modebase.NewDishwasherMode(modebase.Config{Changer: &changer{}, SupportedModes: modes(0, 1), CurrentMode: 0})
+	first, err := modebase.NewDishwasherMode(modebase.Config{Version: versiontest.Profile(), Changer: &changer{}, SupportedModes: modes(0, 1), CurrentMode: 0})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,6 +52,7 @@ func TestParityMatterJS_DishwasherModeServer(t *testing.T) {
 
 	var log bytes.Buffer
 	second, err := modebase.NewDishwasherMode(modebase.Config{
+		Version: versiontest.Profile(),
 		Changer: &changer{}, SupportedModes: modes(0, 2), CurrentMode: stored,
 		Logger: slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelWarn})),
 	})

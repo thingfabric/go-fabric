@@ -34,19 +34,19 @@ var typeExtractorHood = Type{
 		{
 			ID: 0x0202, Name: "FanControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: fancontroldef.Definition,
+			Definition: fancontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
-			Definition: hepafiltermonitoringdef.Definition,
+			Definition: hepafiltermonitoringdef.Definition(matter16),
 		},
 		{
 			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
-			Definition: activatedcarbonfiltermonitoringdef.Definition,
+			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
 		},
 	},
 }

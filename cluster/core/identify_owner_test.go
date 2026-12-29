@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -21,7 +22,7 @@ import (
 func TestIdentify_CloseWaitsForTheCountdown(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC))
-	id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile(), Clock: clk}))
 	if _, err := id.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x00, uint16(600)); err != nil {
 		t.Fatalf("MatterInvoke(Identify): %v", err)
 	}

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The MatterClose tests below are this module's own. The cases of
@@ -31,7 +32,7 @@ import (
 // from seconds, and the count of the changes it reported.
 func quiescedIdentify(t *testing.T, seconds uint16) (*core.Identify, *recordingIdentify, *atomic.Int32) {
 	t.Helper()
-	id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+	id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 	h := &recordingIdentify{}
 	id.SetHandler(h)
 	var reports atomic.Int32
@@ -121,7 +122,7 @@ func TestIdentify_MatterCloseEndsTheCountdown(t *testing.T) {
 func TestIdentify_MatterCloseWithNoCountdownCallsNothing(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		id := mustNew(core.NewIdentify(core.IdentifyConfig{}))
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile()}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		before := id.MatterDataVersion()
@@ -265,7 +266,7 @@ func TestIdentify_RequestDuringTheQuiesceStands(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		clk := &gatedStopClock{Clock: clock.System{}, entered: make(chan struct{}), release: make(chan struct{})}
-		id := mustNew(core.NewIdentify(core.IdentifyConfig{Clock: clk}))
+		id := mustNew(core.NewIdentify(core.IdentifyConfig{Version: versiontest.Profile(), Clock: clk}))
 		h := &recordingIdentify{}
 		id.SetHandler(h)
 		identifyFor(t, id, 5)

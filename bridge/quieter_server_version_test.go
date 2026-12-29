@@ -9,6 +9,7 @@ import (
 	"time"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster"
@@ -74,6 +75,7 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			clk := clocktest.New(time.Unix(5000, 0))
 			srv, err := opstate.NewOperationalState(opstate.Config{
+				Version:    versiontest.Profile(),
 				States:     []opstate.StateEntry{{ID: opstate.StateStopped}, {ID: opstate.StateError}},
 				Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, Clock: clk,
 			})
@@ -181,7 +183,7 @@ func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		clk := clocktest.New(time.Unix(5000, 0))
 		port := &engineLevelPort{level: 10}
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: port, Transitions: &levelcontrol.Transitions{Clock: clk}}))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port, Transitions: &levelcontrol.Transitions{Clock: clk}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
 		epID := h.endpoints[0x0101]

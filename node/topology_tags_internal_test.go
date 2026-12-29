@@ -24,18 +24,18 @@ import (
 // root does, the one place a Descriptor is not built per read.
 func TestTagsAndLabelsOfServers(t *testing.T) {
 	tag := descdef.Semtag{MfgCode: spec.NullOf[datatype.VendorID](), NamespaceId: 0x07, Tag: 0x02}
-	tagged, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
+	tagged, err := core.NewDescriptor(core.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if err := tagged.EnableTagList(tag); err != nil {
 		t.Fatal(err)
 	}
-	plain, err := core.NewDescriptor(core.DescriptorConfig{DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
+	plain, err := core.NewDescriptor(core.DescriptorConfig{Version: versiontest.Profile(), DeviceTypes: []descdef.DeviceTypeStruct{{DeviceType: 0x0100, Revision: 3}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	fixed, err := core.NewFixedLabel(core.FixedLabelConfig{Labels: []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}})
+	fixed, err := core.NewFixedLabel(core.FixedLabelConfig{Version: versiontest.Profile(), Labels: []fixedlabeldef.LabelStruct{{Label: "room", Value: "hall"}}})
 	if err != nil {
 		t.Fatal(err)
 	}

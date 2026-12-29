@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -81,6 +82,7 @@ func (d *device) SkipArea(_ context.Context, a uint32) (status sa.SkipAreaStatus
 // MAPS, CurrentArea and EstimatedEndTime, SkipArea.
 func vacuum(d *device) servicearea.Config {
 	return servicearea.Config{
+		Version:  versiontest.Profile(),
 		Features: sa.FeatureMaps | sa.FeatureProgressReporting,
 		Selector: d, Skipper: d,
 		SupportedMaps:  []sa.MapStruct{{MapId: 0, Name: "Ground"}},
@@ -179,7 +181,7 @@ func TestConstructionRules(t *testing.T) {
 	}
 	// Without maps every area must have a null MapID, and areas on
 	// different maps are no conflict; a landmark-only area is valid.
-	noMaps := servicearea.Config{Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall"), landmark(2)}}
+	noMaps := servicearea.Config{Version: versiontest.Profile(), Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall"), landmark(2)}}
 	newServer(t, noMaps)
 	noMaps.SupportedAreas = []sa.AreaStruct{area(1, ptr[uint32](0), "Hall")}
 	if _, err := servicearea.New(noMaps); !errors.Is(err, servicearea.ErrInvalidState) {
@@ -298,7 +300,7 @@ func TestSkipArea(t *testing.T) {
 // shape.
 func TestInvokeRefusals(t *testing.T) {
 	t.Parallel()
-	srv := newServer(t, servicearea.Config{Selector: &device{}})
+	srv := newServer(t, servicearea.Config{Version: versiontest.Profile(), Selector: &device{}})
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	_, err := srv.MatterInvoke(ctx, sa.CmdSkipArea, sa.SkipAreaRequest{})
 	if sce, ok := errors.AsType[im.StatusCodeError](err); !ok || sce.MatterStatusCode() != contract.StatusUnsupportedCommand {
@@ -366,7 +368,7 @@ func TestSetters(t *testing.T) {
 	}
 
 	// The setters of elements the server does not serve are refused.
-	bare := newServer(t, servicearea.Config{Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall")}})
+	bare := newServer(t, servicearea.Config{Version: versiontest.Profile(), Selector: &device{}, SupportedAreas: []sa.AreaStruct{area(1, nil, "Hall")}})
 	if err := bare.SetSupportedMaps(context.Background(), nil); !errors.Is(err, servicearea.ErrConfig) {
 		t.Errorf("SetSupportedMaps without MAPS: %v", err)
 	}
@@ -382,11 +384,11 @@ func TestSetters(t *testing.T) {
 	if _, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), sa.AttrCurrentArea); ok {
 		t.Error("an unserved attribute was read")
 	}
-	if v, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); !ok || v != sa.Revision {
+	if v, ok := bare.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0xFFFD); !ok || v != sa.Definition(versiontest.Profile()).Revision {
 		t.Errorf("ClusterRevision %v", v)
 	}
 	bare.RemoveSupportedMapsEntry(context.Background(), 0) // no maps: nothing to do
-	empty := newServer(t, servicearea.Config{Selector: &device{}})
+	empty := newServer(t, servicearea.Config{Version: versiontest.Profile(), Selector: &device{}})
 	empty.RemoveSupportedAreasEntry(context.Background(), 1) // no areas: nothing to do
 }
 

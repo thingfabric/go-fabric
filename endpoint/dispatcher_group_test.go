@@ -51,7 +51,7 @@ func TestCheckACLForAGroupMessage(t *testing.T) {
 		{"a Group entry does not grant a unicast CASE request", []contract.ACLEntry{groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, context.Background(), privOperate, contract.StatusUnsupportedAccess},
 	}
 	for _, tc := range cases {
-		d := &TopologyDispatcher{topology: &Topology{}}
+		d := &TopologyDispatcher{topology: &Topology{Version: versiontest.Profile()}}
 		d.SetACLLister(fakeACLLister{entries: tc.entries})
 		cluster := uint32(0x0008)
 		if tc.name == "targets still apply" {
@@ -105,7 +105,7 @@ func TestInvokeAuthorizedExpandsToHostingEndpoints(t *testing.T) {
 			Source: deviceTypeSource{dt: 0x0100, servers: []contract.ClusterServer{srv}},
 		}
 	}
-	topo := &Topology{Endpoints: []*Endpoint{{ID: 0}, {ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
+	topo := &Topology{Version: versiontest.Profile(), Endpoints: []*Endpoint{{Version: versiontest.Profile(), ID: 0}, {Version: versiontest.Profile(), ID: 1}, mk(2, []datatype.CommandID{2}), mk(3, []datatype.CommandID{0}), mk(4, []datatype.CommandID{2}), mk(5, []datatype.CommandID{2})}}
 	d := NewTopologyDispatcher(topo)
 	path := im.WildcardCommandPath{Cluster: 0x0006, Command: 2}
 	res := d.InvokeAuthorized(context.Background(), contract.InternalSubject(), path, nil, func(ep datatype.EndpointNumber, _ datatype.ClusterID, _ datatype.CommandID) contract.Status {
@@ -151,7 +151,7 @@ func TestCheckGroupACLIgnoresCASEEntries(t *testing.T) {
 		{"control: a Group entry beside CASE entries", []contract.ACLEntry{caseEntry(1, datatype.PrivilegeOperate, nil), groupEntry(1, datatype.PrivilegeOperate, nil, nil)}, privOperate, contract.StatusSuccess},
 	}
 	for _, tc := range cases {
-		d := NewTopologyDispatcher(&Topology{})
+		d := NewTopologyDispatcher(&Topology{Version: versiontest.Profile()})
 		d.SetACLLister(fakeACLLister{entries: tc.entries})
 		if got := d.CheckACL(group, func() contract.Subject { s := contract.SubjectOf(group); s.Fabric = 1; return s }(), 3, datatype.ClusterID(onOff), tc.priv); got != tc.want {
 			t.Errorf("%s: %v, want %v", tc.name, got, tc.want)

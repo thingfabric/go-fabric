@@ -48,6 +48,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	"thingfabric.dev/go-fabric/cluster/light"
@@ -73,6 +74,7 @@ func coupledColorLight(t *testing.T, options uint8) *nodeLight {
 	t.Helper()
 	ct := light.ColorModeColorTemperature
 	return newNodeLight(t, nodeLightOptions{level: 254, on: true, options: options, color: &light.Config{
+		Version:   versiontest.Profile(),
 		Features:  ccdef.FeatureColorTemperature,
 		MinMireds: 153, MaxMireds: 370, InitialMireds: miredsUncoupled,
 		CoupleColorTempToLevelMinMireds: miredsAtMaxLevel,

@@ -21,6 +21,7 @@ import (
 	padef "thingfabric.dev/go-fabric/cluster/spec/pushavstreamtransport"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func pushInvoke(p *camera.PushTransport, cmd datatype.CommandID, req any) (any, error) {
@@ -35,7 +36,7 @@ func wantPushCluster(t *testing.T, what string, err error, code padef.StatusCode
 }
 
 func TestPushConfig(t *testing.T) {
-	if _, err := camera.NewPushTransport(camera.PushTransportConfig{}); !errors.Is(err, camera.ErrNoPushTransportPort) {
+	if _, err := camera.NewPushTransport(camera.PushTransportConfig{Version: versiontest.Profile()}); !errors.Is(err, camera.ErrNoPushTransportPort) {
 		t.Fatal(err)
 	}
 }

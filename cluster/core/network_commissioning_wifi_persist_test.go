@@ -23,6 +23,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -31,7 +32,8 @@ import (
 func wifiOn(t *testing.T, st store.Settings, d *simDriver) *WiFiNetworkCommissioning {
 	t.Helper()
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d, Store: st,
+		Version: versiontest.Profile(),
+		Driver:  d, Store: st,
 
 		// A held clock: a rejoin the server arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),

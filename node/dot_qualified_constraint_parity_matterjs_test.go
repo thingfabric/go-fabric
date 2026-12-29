@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -59,7 +60,7 @@ func occupancyDevice(site *fabrictest.Site, holdTime uint16) (node.Endpoint, err
 // ambientEndpoint is AmbientContextSensingEndpoint
 // (DotQualifiedConstraintTest.ts:36-45): device type 0x0015, HumanActivity.
 func ambientEndpoint(*fabrictest.Site) (node.Endpoint, error) {
-	srv, err := specserver.New(ambient.Definition, specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []datatype.AttributeID{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[datatype.AttributeID]any{
+	srv, err := specserver.New(ambient.Definition(versiontest.Profile()), specserver.Selection{Features: uint32(ambient.FeatureHumanActivity), Attributes: []datatype.AttributeID{ambient.AttrHoldTime, ambient.AttrHoldTimeLimits}}, specserver.Config{Initial: map[datatype.AttributeID]any{
 		ambient.AttrHoldTime:       uint64(50),
 		ambient.AttrHoldTimeLimits: ambient.HoldTimeLimitsStruct{HoldTimeMin: new(uint16(10)), HoldTimeMax: new(uint16(100)), HoldTimeDefault: new(uint16(50))},
 	}})

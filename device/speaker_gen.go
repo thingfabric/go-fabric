@@ -32,12 +32,12 @@ var typeSpeaker = Type{
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "M",
 			Mandatory:  true,
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0008, Name: "LevelControl", Conformance: "M",
 			Mandatory:  true,
-			Definition: levelcontroldef.Definition,
+			Definition: levelcontroldef.Definition(matter16),
 		},
 	},
 }

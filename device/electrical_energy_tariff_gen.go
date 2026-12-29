@@ -36,19 +36,19 @@ var typeElectricalEnergyTariff = Type{
 			ID: 0x001D, Name: "Descriptor",
 			Mandatory: true,
 			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition,
+			Definition: descriptordef.Definition(matter16),
 		},
 		{
 			ID: 0x0095, Name: "CommodityPrice", Conformance: "[ActiveTariff].a+",
-			Definition: commoditypricedef.Definition,
+			Definition: commoditypricedef.Definition(matter16),
 		},
 		{
 			ID: 0x00A0, Name: "ElectricalGridConditions", Conformance: "O",
-			Definition: electricalgridconditionsdef.Definition,
+			Definition: electricalgridconditionsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0700, Name: "CommodityTariff", Conformance: "O.a+",
-			Definition: commoditytariffdef.Definition,
+			Definition: commoditytariffdef.Definition(matter16),
 		},
 	},
 }

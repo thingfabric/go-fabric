@@ -31,7 +31,7 @@ var typeOtaRequestor = Type{
 		{
 			ID: 0x002A, Name: "OtaSoftwareUpdateRequestor", Conformance: "M",
 			Mandatory:  true,
-			Definition: otasoftwareupdaterequestordef.Definition,
+			Definition: otasoftwareupdaterequestordef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

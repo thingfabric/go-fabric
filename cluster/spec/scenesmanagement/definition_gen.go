@@ -9,7 +9,7 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package scenesmanagement
 
@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0062
 	Name                         = "ScenesManagement"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -175,8 +175,7 @@ func (v AttributeValuePairStruct) Clone() AttributeValuePairStruct {
 	return c
 }
 
-// AttributeValuePairStructDef describes AttributeValuePairStruct.
-var AttributeValuePairStructDef = &spec.Struct{Name: "AttributeValuePairStruct", Fields: []spec.Field{
+var defAttributeValuePairStruct = &spec.Struct{Name: "AttributeValuePairStruct", Fields: []spec.Field{
 	{ID: 0, Name: "AttributeId", Type: spec.Type{Name: "attrib-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "ValueUnsigned8", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{ID: 2, Name: "ValueSigned8", Type: spec.Type{Name: "int8", Kind: spec.KindInt, Bits: 8}, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -188,6 +187,11 @@ var AttributeValuePairStructDef = &spec.Struct{Name: "AttributeValuePairStruct",
 	{ID: 8, Name: "ValueSigned64", Type: spec.Type{Name: "int64", Kind: spec.KindInt, Bits: 64}, Conformance: schema.Conformance{Text: "O.a", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: false, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 }}
 
+// AttributeValuePairStructDef describes AttributeValuePairStruct in the Matter version of p.
+func AttributeValuePairStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAttributeValuePairStruct)
+}
+
 // CopyModeBitmap is the CopyModeBitmap map8.
 type CopyModeBitmap uint8
 
@@ -196,10 +200,12 @@ const (
 	CopyModeCopyAllScenes CopyModeBitmap = 1 << 0 // M
 )
 
-// CopyModeBitmapDef describes CopyModeBitmap.
-var CopyModeBitmapDef = &spec.Bitmap{Name: "CopyModeBitmap", Bits: 8, Members: []spec.BitmapMember{
+var defCopyModeBitmap = &spec.Bitmap{Name: "CopyModeBitmap", Bits: 8, Members: []spec.BitmapMember{
 	{Name: "CopyAllScenes", Bit: 0, Width: 1, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// CopyModeBitmapDef describes CopyModeBitmap in the Matter version of p.
+func CopyModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defCopyModeBitmap) }
 
 // ExtensionFieldSetStruct is the ExtensionFieldSetStruct struct.
 type ExtensionFieldSetStruct struct {
@@ -241,11 +247,15 @@ func (v ExtensionFieldSetStruct) Clone() ExtensionFieldSetStruct {
 	return c
 }
 
-// ExtensionFieldSetStructDef describes ExtensionFieldSetStruct.
-var ExtensionFieldSetStructDef = &spec.Struct{Name: "ExtensionFieldSetStruct", Fields: []spec.Field{
+var defExtensionFieldSetStruct = &spec.Struct{Name: "ExtensionFieldSetStruct", Fields: []spec.Field{
 	{ID: 0, Name: "ClusterId", Type: spec.Type{Name: "cluster-id", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "AttributeValueList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AttributeValuePairStruct", Kind: spec.KindStruct, Struct: AttributeValuePairStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "AttributeValueList", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "AttributeValuePairStruct", Kind: spec.KindStruct, Struct: defAttributeValuePairStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 }}
+
+// ExtensionFieldSetStructDef describes ExtensionFieldSetStruct in the Matter version of p.
+func ExtensionFieldSetStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defExtensionFieldSetStruct)
+}
 
 // LogicalSceneTable is the LogicalSceneTable struct.
 type LogicalSceneTable struct {
@@ -303,14 +313,18 @@ func (v LogicalSceneTable) Clone() LogicalSceneTable {
 	return c
 }
 
-// LogicalSceneTableDef describes LogicalSceneTable.
-var LogicalSceneTableDef = &spec.Struct{Name: "LogicalSceneTable", Fields: []spec.Field{
+var defLogicalSceneTable = &spec.Struct{Name: "LogicalSceneTable", Fields: []spec.Field{
 	{ID: 0, Name: "SceneGroupId", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 	{ID: 2, Name: "SceneName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "SN", Op: schema.ConfName, Name: "SN"}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
 	{ID: 3, Name: "SceneTransitionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 60000000", Max: &spec.Bound{Int: 60000000}}, Default: spec.NumberDefault(0)},
-	{ID: 4, Name: "ExtensionFields", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: ExtensionFieldSetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
+	{ID: 4, Name: "ExtensionFields", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: defExtensionFieldSetStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Default: spec.EmptyListDefault{}},
 }}
+
+// LogicalSceneTableDef describes LogicalSceneTable in the Matter version of p.
+func LogicalSceneTableDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLogicalSceneTable)
+}
 
 // SceneInfoStruct is the SceneInfoStruct struct.
 type SceneInfoStruct struct {
@@ -346,8 +360,7 @@ func (v *SceneInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// SceneInfoStructDef describes SceneInfoStruct.
-var SceneInfoStructDef = &spec.Struct{Name: "SceneInfoStruct", Fields: []spec.Field{
+var defSceneInfoStruct = &spec.Struct{Name: "SceneInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "SceneCount", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 1, Name: "CurrentScene", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}, FabricSensitive: true},
 	{ID: 2, Name: "CurrentGroup", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, FabricSensitive: true},
@@ -355,6 +368,11 @@ var SceneInfoStructDef = &spec.Struct{Name: "SceneInfoStruct", Fields: []spec.Fi
 	{ID: 4, Name: "RemainingCapacity", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 253", Max: &spec.Bound{Int: 253}}},
 	{ID: 254, Name: "FabricIndex", Type: spec.Type{Name: "FabricIndex", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "1 to 254", Min: &spec.Bound{Int: 1}, Max: &spec.Bound{Int: 254}}},
 }}
+
+// SceneInfoStructDef describes SceneInfoStruct in the Matter version of p.
+func SceneInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSceneInfoStruct)
+}
 
 // AddSceneRequest is the AddScene command payload.
 type AddSceneRequest struct {
@@ -964,9 +982,8 @@ func decodeAttrFabricSceneInfo(n spec.Node) (any, error) {
 	return spec.List[SceneInfoStruct](v), err
 }
 
-// Definition is the ScenesManagement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "SN", Title: "SceneNames", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
@@ -987,7 +1004,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrFabricSceneInfo, Name: "FabricSceneInfo",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SceneInfoStruct", Kind: spec.KindStruct, Struct: SceneInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SceneInfoStruct", Kind: spec.KindStruct, Struct: defSceneInfoStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView, Fabric: spec.FabricScoped},
 			Constraint:  spec.Constraint{Text: "desc", Desc: true},
@@ -1005,7 +1022,7 @@ var Definition = &spec.Cluster{
 				{ID: 1, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Relaxed: "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at 2fc8945be"},
 				{ID: 2, Name: "TransitionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 60000000", Max: &spec.Bound{Int: 60000000}}, Relaxed: "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at 2fc8945be"},
 				{ID: 3, Name: "SceneName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}, Relaxed: "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at 2fc8945be"},
-				{ID: 4, Name: "ExtensionFieldSetStructs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: ExtensionFieldSetStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 4, Name: "ExtensionFieldSetStructs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: defExtensionFieldSetStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 			},
 			Decode: decodeAddSceneRequest,
 		},
@@ -1041,7 +1058,7 @@ var Definition = &spec.Cluster{
 				{ID: 2, Name: "SceneId", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}},
 				{ID: 3, Name: "TransitionTime", Type: spec.Type{Name: "uint32", Kind: spec.KindUint, Bits: 32}, Conformance: schema.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max 60000000", Max: &spec.Bound{Int: 60000000}}},
 				{ID: 4, Name: "SceneName", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}, Constraint: spec.Constraint{Text: "max 16", Max: &spec.Bound{Int: 16}}},
-				{ID: 5, Name: "ExtensionFieldSetStructs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: ExtensionFieldSetStructDef}}}, Conformance: schema.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}},
+				{ID: 5, Name: "ExtensionFieldSetStructs", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ExtensionFieldSetStruct", Kind: spec.KindStruct, Struct: defExtensionFieldSetStruct}}}, Conformance: schema.Conformance{Text: "Status == Success", Op: schema.ConfEq, Args: []schema.Conformance{{Op: schema.ConfName, Name: "Status"}, {Op: schema.ConfName, Name: "Success"}}}},
 			},
 			Decode: decodeViewSceneResponse,
 		},
@@ -1149,7 +1166,7 @@ var Definition = &spec.Cluster{
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeManage, Write: datatype.PrivilegeManage, Fabric: spec.FabricScoped},
 			Fields: []spec.Field{
-				{ID: 0, Name: "Mode", Type: spec.Type{Name: "CopyModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: CopyModeBitmapDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+				{ID: 0, Name: "Mode", Type: spec.Type{Name: "CopyModeBitmap", Kind: spec.KindBitmap, Bits: 8, Bitmap: defCopyModeBitmap}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 				{ID: 1, Name: "GroupIdentifierFrom", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 				{ID: 2, Name: "SceneIdentifierFrom", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "max 254", Max: &spec.Bound{Int: 254}}, Relaxed: "matter.js packages/node/src/behaviors/scenes-management/ScenesManagementServer.ts:137-168 at 2fc8945be"},
 				{ID: 3, Name: "GroupIdentifierTo", Type: spec.Type{Name: "group-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -1171,4 +1188,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ScenesManagement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

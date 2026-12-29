@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type ecoDir struct {
@@ -82,7 +83,7 @@ func TestEcosystemInformationFiltersByFabric(t *testing.T) {
 		devices:   []ecodef.EcosystemDeviceStruct{ecoDevice("Lamp", 1), ecoDevice("Plug", 2)},
 		locations: []ecodef.EcosystemLocationStruct{ecoLocation("kitchen", "Kitchen", 2), ecoLocation("hall", "Hall", 1)},
 	}
-	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Version: versiontest.Profile(), Directory: dir}))
 
 	filtered := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, FabricFiltered: true})
 	devs := ecoRead(t, e, filtered, ecodef.AttrDeviceDirectory)
@@ -155,7 +156,7 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 			ecoLocation("d", "Other fabric", 2),
 		},
 	}
-	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: dir}))
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Version: versiontest.Profile(), Directory: dir}))
 	devs := ecoRead(t, e, nil, ecodef.AttrDeviceDirectory)
 	if len(devs) != 2 {
 		t.Fatalf("DeviceDirectory = %#v, want the two valid entries", devs)
@@ -172,17 +173,17 @@ func TestEcosystemInformationAppliesChipBuilderRules(t *testing.T) {
 		t.Errorf("LocationDirectory = %#v", locs)
 	}
 	// Every valid entry encodes and decodes through the generated codec.
-	if _, err := ecodef.Definition.Attribute(ecodef.AttrDeviceDirectory).Decode(spectest.Decode(t, spectest.Encode(t, devs))); err != nil {
+	if _, err := ecodef.Definition(versiontest.Profile()).Attribute(ecodef.AttrDeviceDirectory).Decode(spectest.Decode(t, spectest.Encode(t, devs))); err != nil {
 		t.Errorf("DeviceDirectory does not decode: %v", err)
 	}
-	if _, err := ecodef.Definition.Attribute(ecodef.AttrLocationDirectory).Decode(spectest.Decode(t, spectest.Encode(t, locs))); err != nil {
+	if _, err := ecodef.Definition(versiontest.Profile()).Attribute(ecodef.AttrLocationDirectory).Decode(spectest.Decode(t, spectest.Encode(t, locs))); err != nil {
 		t.Errorf("LocationDirectory does not decode: %v", err)
 	}
 }
 
 func TestEcosystemInformationDirectoryChanged(t *testing.T) {
 	t.Parallel()
-	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Directory: &ecoDir{}}))
+	e := mustNew(NewEcosystemInformation(EcosystemInformationConfig{Version: versiontest.Profile(), Directory: &ecoDir{}}))
 	var got []datatype.AttributeID
 	e.OnAttributeChange(func(_ context.Context, change contract.Change) { ids := change.Attributes; got = append(got, ids...) })
 	before := e.MatterDataVersion()

@@ -13,7 +13,11 @@
 // names it.
 package versionseam
 
-import "thingfabric.dev/go-fabric/datatype"
+import (
+	"sync"
+
+	"thingfabric.dev/go-fabric/datatype"
+)
 
 // Preview is a version a test adds: its line, its newest patch and the
 // revisions it states. The cluster revisions, and every device type
@@ -32,3 +36,32 @@ type Preview struct {
 // panic, a test's build defect. Set by schema's init; nil until that
 // package is linked. TESTING ONLY.
 var AddPreview func(p Preview)
+
+// definitionLines are the served lines whose definitions the added previews
+// use, by the preview's line.
+var definitionLines struct {
+	sync.RWMutex
+	base map[string]string
+}
+
+// SetDefinitionLine states that the preview line uses the definitions of
+// base. Schema's AddPreview calls it.
+func SetDefinitionLine(line, base string) {
+	definitionLines.Lock()
+	defer definitionLines.Unlock()
+	if definitionLines.base == nil {
+		definitionLines.base = map[string]string{}
+	}
+	definitionLines.base[line] = base
+}
+
+// DefinitionLine is the line whose definitions line uses: its own, for a
+// preview a test added the one it is based on.
+func DefinitionLine(line string) string {
+	definitionLines.RLock()
+	defer definitionLines.RUnlock()
+	if base, ok := definitionLines.base[line]; ok {
+		return base
+	}
+	return line
+}

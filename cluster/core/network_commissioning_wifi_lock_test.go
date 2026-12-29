@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
@@ -40,7 +41,8 @@ func TestWiFiNetworkCommissioningBreadcrumbOutsideTheLock(t *testing.T) {
 	}
 	var err error
 	w, err = newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: &simDriver{},
+		Version: versiontest.Profile(),
+		Driver:  &simDriver{},
 	}, func() (datatype.FabricIndex, bool) { return 0, true }, readsBack)
 	if err != nil {
 		t.Fatal(err)
@@ -95,7 +97,8 @@ func TestWiFiNetworkCommissioningConnectAfterExpiryIsDropped(t *testing.T) {
 	var crumbs []uint64
 	d := &stallingWiFiDriver{entered: make(chan struct{}), release: make(chan struct{})}
 	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{
-		Driver: d,
+		Version: versiontest.Profile(),
+		Driver:  d,
 		// A held clock: the rejoin the expiry arms stays armed.
 		Clock: clocktest.New(time.Unix(0, 0)),
 	}, func() (datatype.FabricIndex, bool) { return 0, armed }, func(v uint64) { crumbs = append(crumbs, v) })

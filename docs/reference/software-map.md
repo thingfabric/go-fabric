@@ -106,7 +106,7 @@ An arrow from layer A to layer B: packages of A import packages of B; the number
 
 ```mermaid
 flowchart TD
-  L8["support (70)"]
+  L8["support (71)"]
   L7["facade (3)"]
   L6["roles (30)"]
   L5["endpoints (6)"]
@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (173)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (35)"]
+  L0["foundation (36)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -122,14 +122,14 @@ flowchart TD
   L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|45| L0
+  L8 -->|46| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
   L7 -->|60| L3
   L7 -->|13| L2
   L7 -->|6| L1
-  L7 -->|14| L0
+  L7 -->|15| L0
   L6 -->|6| L5
   L6 -->|12| L4
   L6 -->|284| L3
@@ -142,10 +142,10 @@ flowchart TD
   L5 -->|17| L0
   L4 -->|293| L3
   L4 -->|14| L2
-  L4 -->|132| L0
+  L4 -->|190| L0
   L3 -->|26| L2
   L3 -->|13| L1
-  L3 -->|486| L0
+  L3 -->|621| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|15| L0
@@ -153,7 +153,7 @@ flowchart TD
 
 ### support
 
-70 packages.
+71 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -222,6 +222,7 @@ flowchart TD
 | `script/testparity` | Package main is the matter.js test-porting register: which of matter.js's test files at the schema pin this module has ported to Go tests, which it has in part, which are still to do, and which it leaves out on purpose. |
 | `script/testquality` | Package testquality guards two habits that let a test pass without testing anything. |
 | `script/versioncheck` | Package versioncheck guards ADR 0039: the Matter version a host names is resolved to a profile once, and the code below reads values from the profile. |
+| `script/versioninput` | Package versioninput is the ordered list of the snapshots the module's definitions are generated from, one per Matter version (ADR 0039): the one place a generator learns which versions there are. |
 | `store/storetest` | Package storetest is the contract test of the persistence port \[store.Port\]. |
 | `surface/surfacetest` | Package surfacetest has the policies the tests of a surface policy chain use: one that removes, one that refuses and one that keeps the elements it matches. |
 | `thread/otbr` | Package otbr reaches an OpenThread Border Router (ot-br-posix) over its REST API and adapts it to the Thread Border Router port of the cluster servers (cluster/threadbr BorderRouter, ADR 0027 decision 4). |
@@ -559,7 +560,7 @@ flowchart TD
 
 ### foundation
 
-35 packages.
+36 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -592,6 +593,7 @@ flowchart TD
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
+| `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve: a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile (ADR 0039). |
 | `logring` | Package logring keeps the newest log records of a process in memory so a host can show them, for example in a diagnostics page of its own UI. |
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |

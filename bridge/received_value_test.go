@@ -59,12 +59,12 @@ func TestReceivedValueWrittenToAServerIsHeldToTheModel(t *testing.T) {
 		_ = e.EndContainer()
 		_ = e.EndContainer()
 	})
-	if _, err := spec.DecodeAttribute(acldef.Definition, acldef.AttrExtension, extension); err != nil {
+	if _, err := spec.DecodeAttribute(acldef.Definition(versiontest.Profile()), acldef.AttrExtension, extension); err != nil {
 		t.Fatalf("the received value does not decode: %v", err)
 	}
 	dec, el := encoded(extension)
 	path := im.ConcreteAttributePath{Cluster: acldef.ClusterID, Attribute: acldef.AttrExtension, HasEndpoint: true, HasCluster: true, HasAttribute: true}
-	v, err := attributeValueReader(path, el, dec)
+	v, err := attributeValueReader(spec.DefinitionsOf(versiontest.Profile()))(path, el, dec)
 	if _, refused := v.Value.(undecodedValue); err != nil || !refused {
 		t.Errorf("the write decodes to %T, %v; want it refused", v.Value, err)
 	}
@@ -78,7 +78,7 @@ func TestReceivedValueWrittenToAServerIsHeldToTheModel(t *testing.T) {
 		t.Fatalf("the received fields do not decode: %v", err)
 	}
 	dec, el = encoded(label)
-	if got, _, err := decodeByDefinition(im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdUpdateFabricLabel}, dec, el); err == nil {
+	if got, _, err := decodeByDefinition(spec.DefinitionsOf(versiontest.Profile()), im.ConcreteCommandPath{Cluster: opcredsdef.ClusterID, Command: opcredsdef.CmdUpdateFabricLabel}, dec, el); err == nil {
 		t.Errorf("the request decodes to %+v, want it refused", got)
 	}
 }

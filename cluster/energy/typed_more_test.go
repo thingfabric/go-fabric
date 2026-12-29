@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -34,7 +35,7 @@ func statusOf(err error) contract.Status {
 // before anything is stored.
 func TestTypedCommodityPriceSetRules(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Features: cp.FeatureForecasting})
+	srv, err := energy.NewCommodityPrice(energy.CommodityPriceConfig{Version: versiontest.Profile(), Features: cp.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +84,7 @@ func TestTypedCommodityPriceSetRules(t *testing.T) {
 // refused.
 func TestTypedGridConditionsForecast(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Features: egc.FeatureForecasting})
+	srv, err := energy.NewElectricalGridConditions(energy.GridConditionsConfig{Version: versiontest.Profile(), Features: egc.FeatureForecasting})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +110,7 @@ func TestTypedGridConditionsForecast(t *testing.T) {
 // Set is SetAttributes for one attribute.
 func TestTypedCommodityMeteringRules(t *testing.T) {
 	t.Parallel()
-	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{})
+	srv, err := energy.NewCommodityMetering(energy.CommodityMeteringConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}

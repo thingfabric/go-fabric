@@ -34,20 +34,20 @@ var typeEnergyEvse = Type{
 		{
 			ID: 0x0099, Name: "EnergyEvse", Conformance: "M",
 			Mandatory:  true,
-			Definition: energyevsedef.Definition,
+			Definition: energyevsedef.Definition(matter16),
 		},
 		{
 			ID: 0x009D, Name: "EnergyEvseMode", Conformance: "M",
 			Mandatory:  true,
-			Definition: energyevsemodedef.Definition,
+			Definition: energyevsemodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 	},
 }

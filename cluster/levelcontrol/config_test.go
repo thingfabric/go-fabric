@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestNewRefusesWhatItDoesNotServe: FQ is refused with ErrFeatures in
@@ -22,8 +23,8 @@ func TestNewRefusesWhatItDoesNotServe(t *testing.T) {
 	t.Parallel()
 	fq := lvldef.FeatureOnOff | lvldef.FeatureFrequency
 	for name, cfg := range map[string]levelcontrol.Config{
-		"HeldConfig with FQ": levelcontrol.HeldConfig{Features: fq},
-		"PortConfig with FQ": levelcontrol.PortConfig{Source: &fakeHost{}, Features: fq},
+		"HeldConfig with FQ": levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: fq},
+		"PortConfig with FQ": levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &fakeHost{}, Features: fq},
 	} {
 		if _, err := levelcontrol.New(cfg); !errors.Is(err, levelcontrol.ErrFeatures) {
 			t.Errorf("%s: %v, want ErrFeatures", name, err)
@@ -34,8 +35,8 @@ func TestNewRefusesWhatItDoesNotServe(t *testing.T) {
 		want string
 	}{
 		"nil":                     {nil, "<nil>"},
-		"pointer to a HeldConfig": {&levelcontrol.HeldConfig{}, "*levelcontrol.HeldConfig"},
-		"pointer to a PortConfig": {&levelcontrol.PortConfig{}, "*levelcontrol.PortConfig"},
+		"pointer to a HeldConfig": {&levelcontrol.HeldConfig{Version: versiontest.Profile()}, "*levelcontrol.HeldConfig"},
+		"pointer to a PortConfig": {&levelcontrol.PortConfig{Version: versiontest.Profile()}, "*levelcontrol.PortConfig"},
 	} {
 		_, err := levelcontrol.New(tc.cfg)
 		if !errors.Is(err, levelcontrol.ErrConfig) || !strings.Contains(err.Error(), tc.want) {
@@ -53,8 +54,8 @@ func TestZeroFeaturesSelectNoneInEitherVariant(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	for _, features := range []lvldef.Feature{0, lvldef.FeatureOnOff, lvldef.FeatureOnOff | lvldef.FeatureLighting} {
 		for name, cfg := range map[string]levelcontrol.Config{
-			"held": levelcontrol.HeldConfig{Features: features},
-			"port": levelcontrol.PortConfig{Source: &fakeHost{}, Features: features},
+			"held": levelcontrol.HeldConfig{Version: versiontest.Profile(), Features: features},
+			"port": levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &fakeHost{}, Features: features},
 		} {
 			srv := mustServer(levelcontrol.New(cfg))
 			if fm, _ := srv.MatterRead(ctx, spec.AttrFeatureMap); fm != uint32(features) {

@@ -63,7 +63,7 @@ func TestTimeSyncStartSettlementReachesTheEventLog(t *testing.T) {
 					t.Fatal(err)
 				}
 				// A real time: the node's UTC is known.
-				ts, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Features: tsdef.FeatureTimeZone, Store: st, Clock: clocktest.New(now)})
+				ts, err := core.NewTimeSynchronization(core.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: tsdef.FeatureTimeZone, Store: st, Clock: clocktest.New(now)})
 				if err != nil {
 					t.Fatal(err)
 				}

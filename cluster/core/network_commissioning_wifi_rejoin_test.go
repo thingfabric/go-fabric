@@ -21,6 +21,7 @@ import (
 	netcommdef "thingfabric.dev/go-fabric/cluster/spec/networkcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
 
@@ -200,7 +201,7 @@ func TestFailSafeExpiryRejoinsTheCommittedNetworkAfterAFailedJoin(t *testing.T) 
 	t.Parallel()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +241,7 @@ func TestFailSafeExpiryLeavesNoUncommittedNetworkJoined(t *testing.T) {
 	t.Parallel()
 	var armed atomic.Bool
 	d := newLinkDriver("home", "new")
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +272,7 @@ func TestFailedRejoinAtStartIsRetriedWithABackoff(t *testing.T) {
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -281,7 +282,7 @@ func TestFailedRejoinAtStartIsRetriedWithABackoff(t *testing.T) {
 	d.mu.Lock()
 	d.link, d.failFirst = nil, 3
 	d.mu.Unlock()
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,7 +332,7 @@ func TestRejoinBackoffIsCappedWaitsForAFailSafeAndEndsWithItsLifetime(t *testing
 	st := memstore.New()
 	var armed atomic.Bool
 	d := newLinkDriver("home")
-	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	seed, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -341,7 +342,7 @@ func TestRejoinBackoffIsCappedWaitsForAFailSafeAndEndsWithItsLifetime(t *testing
 	d.mu.Unlock()
 	d.setReachable("home", false)
 
-	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Driver: d, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
+	w, err := newAttachedWiFi(WiFiNetworkCommissioningConfig{Version: versiontest.Profile(), Driver: d, Store: st, Clock: clk}, func() (datatype.FabricIndex, bool) { return 0, armed.Load() }, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

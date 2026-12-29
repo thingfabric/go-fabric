@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	launcherdef "thingfabric.dev/go-fabric/cluster/spec/applicationlauncher"
 	outputdef "thingfabric.dev/go-fabric/cluster/spec/audiooutput"
@@ -54,6 +55,7 @@ func (cloneChannels) SkipChannel(context.Context, *channeldef.State, channeldef.
 func TestRefusedCommandLeavesTheCommittedState(t *testing.T) {
 	name := "one"
 	s, err := NewChannels(ChannelsConfig{
+		Version:    versiontest.Profile(),
 		Port:       cloneChannels{},
 		Features:   channeldef.FeatureChannelList,
 		Attributes: []datatype.AttributeID{channeldef.AttrCurrentChannel},

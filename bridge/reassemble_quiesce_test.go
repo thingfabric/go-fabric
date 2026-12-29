@@ -123,7 +123,7 @@ func (s *switchedSnapshotter) snapshot(context.Context) (*endpointpkg.Topology, 
 	if with {
 		eps = append(eps, s.ep)
 	}
-	return &endpointpkg.Topology{Endpoints: eps}, nil
+	return &endpointpkg.Topology{Version: versiontest.Profile(), Endpoints: eps}, nil
 }
 
 // await waits for ch or fails the test when ctx ends first.

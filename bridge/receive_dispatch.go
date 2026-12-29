@@ -345,7 +345,7 @@ func (b *Bridge) logReadAttributeReport(i int, r im.AttributeReport) {
 		slog.Bool("status", r.IsStatus),
 		slog.Any("status_code", r.Status.Status),
 		slog.String("value_type", fmt.Sprintf("%T", r.Value.Value)),
-		slog.Any("value", loggedAttributeValue{cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}))
+		slog.Any("value", loggedAttributeValue{defs: b.definitions(), cluster: r.Path.Cluster, attribute: r.Path.Attribute, v: r.Value}))
 }
 
 // replyChunkLeg is the chunk leg of a request's reply on its own exchange
@@ -1392,7 +1392,7 @@ func (b *Bridge) rootHoldsFabric(fabric datatype.FabricIndex) bool {
 		if err != nil {
 			return false
 		}
-		decoded, err := spec.DecodeAttribute(spec.Lookup(opcredsdef.ClusterID), opcredsdef.AttrFabrics, n)
+		decoded, err := spec.DecodeAttribute(opcredsdef.Definition(b.cfg.Version), opcredsdef.AttrFabrics, n)
 		if err != nil {
 			return false
 		}

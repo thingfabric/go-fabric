@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // event is one emitted event.
@@ -109,6 +110,7 @@ func newServer(t *testing.T, cfg boolcfg.Config) (*boolcfg.Server, *emitter) {
 
 func full(d def.Delegate) boolcfg.Config {
 	return boolcfg.Config{
+		Version:                    versiontest.Profile(),
 		Features:                   def.FeatureVisual | def.FeatureAudible | def.FeatureAlarmSuppress | def.FeatureSensitivityLevel | def.FeatureFaultEvents,
 		Attributes:                 []datatype.AttributeID{def.AttrDefaultSensitivityLevel, def.AttrAlarmsEnabled, def.AttrSensorFault},
 		SupportedSensitivityLevels: 3,
@@ -191,7 +193,7 @@ func TestSensitivityLevels(t *testing.T) {
 	if err := srv.SetCurrentSensitivityLevel(context.Background(), 3); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("device level 3: %v", err)
 	}
-	plain, _ := newServer(t, boolcfg.Config{Features: def.FeatureVisual})
+	plain, _ := newServer(t, boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureVisual})
 	if err := plain.SetCurrentSensitivityLevel(context.Background(), 0); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 		t.Errorf("level without SENSLVL: %v", err)
 	}
@@ -400,7 +402,7 @@ func TestDeviceSideAlarms(t *testing.T) {
 		t.Errorf("events %+v", evs)
 	}
 
-	noAlarms, _ := newServer(t, boolcfg.Config{Features: def.FeatureSensitivityLevel})
+	noAlarms, _ := newServer(t, boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureSensitivityLevel})
 	if err := noAlarms.SetAlarmsActive(context.Background(), 0); !errors.Is(err, boolcfg.ErrNoAlarms) {
 		t.Errorf("no VIS/AUD: %v", err)
 	}
@@ -439,13 +441,13 @@ func TestSensorFault(t *testing.T) {
 	}
 	// Without FAULTEV and without the attribute nothing is emitted or
 	// served, but the state still records it.
-	quiet, em2 := newServer(t, boolcfg.Config{Features: def.FeatureVisual})
+	quiet, em2 := newServer(t, boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureVisual})
 	quiet.SetSensorFault(context.Background(), def.SensorFaultGeneralFault)
 	if len(em2.take()) != 0 || quiet.State().SensorFault != def.SensorFaultGeneralFault {
 		t.Error("FAULTEV off")
 	}
 	// The event is optional without FAULTEV ("FAULTEV, O").
-	chosen, em3 := newServer(t, boolcfg.Config{Features: def.FeatureVisual, Events: []datatype.EventID{def.EventSensorFault}})
+	chosen, em3 := newServer(t, boolcfg.Config{Version: versiontest.Profile(), Features: def.FeatureVisual, Events: []datatype.EventID{def.EventSensorFault}})
 	if !slices.Contains(chosen.MatterDescribe().Events, def.EventSensorFault) {
 		t.Errorf("events %v, want SensorFault among them", chosen.MatterDescribe().Events)
 	}
@@ -459,12 +461,12 @@ func TestSensorFault(t *testing.T) {
 func TestConfigRefusals(t *testing.T) {
 	t.Parallel()
 	for name, cfg := range map[string]boolcfg.Config{
-		"unknown alarm mode":                    {Features: def.FeatureVisual, AlarmsSupported: 4},
-		"enabled not supported":                 {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeAudible},
-		"audible without AUD":                   {Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeAudible},
-		"SPRS without VIS or AUD":               {Features: def.FeatureAlarmSuppress},
-		"an unknown event":                      {Events: []datatype.EventID{0x7F}},
-		"AlarmsStateChanged without VIS or AUD": {Events: []datatype.EventID{def.EventAlarmsStateChanged}},
+		"unknown alarm mode":                    {Version: versiontest.Profile(), Features: def.FeatureVisual, AlarmsSupported: 4},
+		"enabled not supported":                 {Version: versiontest.Profile(), Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeVisual, AlarmsEnabled: def.AlarmModeAudible},
+		"audible without AUD":                   {Version: versiontest.Profile(), Features: def.FeatureVisual, AlarmsSupported: def.AlarmModeAudible},
+		"SPRS without VIS or AUD":               {Version: versiontest.Profile(), Features: def.FeatureAlarmSuppress},
+		"an unknown event":                      {Version: versiontest.Profile(), Events: []datatype.EventID{0x7F}},
+		"AlarmsStateChanged without VIS or AUD": {Version: versiontest.Profile(), Events: []datatype.EventID{def.EventAlarmsStateChanged}},
 	} {
 		if _, err := boolcfg.New(cfg); !errors.Is(err, boolcfg.ErrInvalidConfig) {
 			t.Errorf("%s: %v", name, err)
@@ -487,7 +489,7 @@ func TestNotificationsAndVersion(t *testing.T) {
 	if !slices.Equal(seen, []datatype.AttributeID{def.AttrAlarmsActive}) || srv.MatterDataVersion() == before {
 		t.Errorf("notified %v, version %d → %d", seen, before, srv.MatterDataVersion())
 	}
-	if _, err := specserver.NewElements(def.Definition, specserver.Selection{}); err != nil {
+	if _, err := specserver.NewElements(def.Definition(versiontest.Profile()), specserver.Selection{}); err != nil {
 		t.Fatal(err)
 	}
 }

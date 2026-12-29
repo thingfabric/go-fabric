@@ -62,7 +62,7 @@ func copySubjects(tree DeviceTypeTree) []*plainSubject {
 }
 
 func treeOf(subjects []*plainSubject, node func(datatype.EndpointNumber) []string) DeviceTypeTree {
-	tree := DeviceTypeTree{NodeConditions: node}
+	tree := DeviceTypeTree{Version: versiontest.Profile(), NodeConditions: node}
 	for _, s := range subjects {
 		tree.Endpoints = append(tree.Endpoints, s)
 	}
@@ -170,7 +170,7 @@ func TestSubjectFactsTree(t *testing.T) {
 	b := &plainSubject{number: 1, parts: []datatype.EndpointNumber{2}}
 	c := &plainSubject{number: 2, parts: []datatype.EndpointNumber{1}}
 	dup := &plainSubject{number: 1, types: []datatype.DeviceTypeID{7}}
-	f := newSubjectFacts(DeviceTypeTree{Endpoints: []DeviceTypeSubject{a, b, nil, c, dup}})
+	f := newSubjectFacts(DeviceTypeTree{Version: versiontest.Profile(), Endpoints: []DeviceTypeSubject{a, b, nil, c, dup}})
 	if got := f.partsOf(0); !slices.Equal(got, []datatype.EndpointNumber{1, 2}) {
 		t.Errorf("parts of 0 = %v", got)
 	}

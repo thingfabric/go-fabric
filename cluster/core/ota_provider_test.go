@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/bdx"
 	"thingfabric.dev/go-fabric/clock/clocktest"
@@ -88,6 +89,7 @@ func newOTAFixture(t *testing.T, mutate func(*OTAProviderConfig)) *otaFixture {
 		status: &otaStatusLog{},
 	}
 	cfg := OTAProviderConfig{
+		Version:     versiontest.Profile(),
 		ImageSource: f.src, BDX: f.bdx,
 		NodeID: func(fabric datatype.FabricIndex) (datatype.NodeID, bool) {
 			return datatype.NodeID(otaTestOwnNode), fabric == datatype.FabricIndex(otaTestFabric)
@@ -576,7 +578,7 @@ func TestOTAProvider_NeedsACASEPeer(t *testing.T) {
 	if !errors.As(err, &se) || se.MatterStatusCode() != contract.StatusUnsupportedAccess {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := NewOTAProvider(OTAProviderConfig{}); !errors.Is(err, ErrNoImageSource) {
+	if _, err := NewOTAProvider(OTAProviderConfig{Version: versiontest.Profile()}); !errors.Is(err, ErrNoImageSource) {
 		t.Fatalf("no image source: %v", err)
 	}
 	f.src.img.FileDesignator = bdx.FileDesignator("ota/x")
@@ -754,7 +756,7 @@ func TestOTAProviderRefusesDefaultManagerSettingsBesideAManager(t *testing.T) {
 	for name, set := range map[string]func(*OTAProviderConfig){
 		"DelegateConsentToRequestor": func(c *OTAProviderConfig) { c.DelegateConsentToRequestor = true },
 	} {
-		cfg := OTAProviderConfig{ImageSource: &otaTestSource{}, Manager: mgr}
+		cfg := OTAProviderConfig{Version: versiontest.Profile(), ImageSource: &otaTestSource{}, Manager: mgr}
 		set(&cfg)
 		if _, err := NewOTAProvider(cfg); !errors.Is(err, errOTAManagerHooks) {
 			t.Errorf("%s beside a Manager: %v, want errOTAManagerHooks", name, err)

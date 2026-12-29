@@ -128,10 +128,16 @@ type EcosystemDirectory = mattercore.EcosystemDirectory
 // declares it with ecosysteminformationdef.Declare{HostServer: …}.
 type EcosystemInformation = mattercore.EcosystemInformation
 
-// NewEcosystemInformation builds an EcosystemInformation server over dir
-// ([mattercore.NewEcosystemInformation]); a nil dir is an error.
-func NewEcosystemInformation(dir EcosystemDirectory) (*EcosystemInformation, error) {
-	return mattercore.NewEcosystemInformation(mattercore.EcosystemInformationConfig{Directory: dir})
+// NewEcosystemInformation builds an EcosystemInformation server over dir for a
+// node of version, its [Config].Surface.Version
+// ([mattercore.NewEcosystemInformation]); a nil dir and a version the module
+// does not serve are errors.
+func NewEcosystemInformation(version Version, dir EcosystemDirectory) (*EcosystemInformation, error) {
+	p, err := version.Profile()
+	if err != nil {
+		return nil, err
+	}
+	return mattercore.NewEcosystemInformation(mattercore.EcosystemInformationConfig{Version: p, Directory: dir})
 }
 
 // The root servers [Node.Root] holds that a host drives after Start: the

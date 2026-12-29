@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package thermostatuserinterfaceconfiguration
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0204
 	Name                         = "ThermostatUserInterfaceConfiguration"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -46,8 +46,7 @@ const (
 	KeypadLockoutLockout5  KeypadLockoutEnum = 5 // M
 )
 
-// KeypadLockoutEnumDef describes KeypadLockoutEnum.
-var KeypadLockoutEnumDef = &spec.Enum{Name: "KeypadLockoutEnum", Bits: 8, Values: []spec.EnumValue{
+var defKeypadLockoutEnum = &spec.Enum{Name: "KeypadLockoutEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "NoLockout", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Lockout1", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Lockout2", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -55,6 +54,11 @@ var KeypadLockoutEnumDef = &spec.Enum{Name: "KeypadLockoutEnum", Bits: 8, Values
 	{Value: 4, Name: "Lockout4", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 5, Name: "Lockout5", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// KeypadLockoutEnumDef describes KeypadLockoutEnum in the Matter version of p.
+func KeypadLockoutEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defKeypadLockoutEnum)
+}
 
 // ScheduleProgrammingVisibilityEnum is the ScheduleProgrammingVisibilityEnum enum8.
 type ScheduleProgrammingVisibilityEnum uint8
@@ -65,11 +69,15 @@ const (
 	ScheduleProgrammingVisibilityScheduleProgrammingDenied    ScheduleProgrammingVisibilityEnum = 1 // M
 )
 
-// ScheduleProgrammingVisibilityEnumDef describes ScheduleProgrammingVisibilityEnum.
-var ScheduleProgrammingVisibilityEnumDef = &spec.Enum{Name: "ScheduleProgrammingVisibilityEnum", Bits: 8, Values: []spec.EnumValue{
+var defScheduleProgrammingVisibilityEnum = &spec.Enum{Name: "ScheduleProgrammingVisibilityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "ScheduleProgrammingPermitted", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "ScheduleProgrammingDenied", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// ScheduleProgrammingVisibilityEnumDef describes ScheduleProgrammingVisibilityEnum in the Matter version of p.
+func ScheduleProgrammingVisibilityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defScheduleProgrammingVisibilityEnum)
+}
 
 // TemperatureDisplayModeEnum is the TemperatureDisplayModeEnum enum8.
 type TemperatureDisplayModeEnum uint8
@@ -80,31 +88,34 @@ const (
 	TemperatureDisplayModeFahrenheit TemperatureDisplayModeEnum = 1 // M
 )
 
-// TemperatureDisplayModeEnumDef describes TemperatureDisplayModeEnum.
-var TemperatureDisplayModeEnumDef = &spec.Enum{Name: "TemperatureDisplayModeEnum", Bits: 8, Values: []spec.EnumValue{
+var defTemperatureDisplayModeEnum = &spec.Enum{Name: "TemperatureDisplayModeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Celsius", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Fahrenheit", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
-// Definition is the ThermostatUserInterfaceConfiguration cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// TemperatureDisplayModeEnumDef describes TemperatureDisplayModeEnum in the Matter version of p.
+func TemperatureDisplayModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTemperatureDisplayModeEnum)
+}
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrTemperatureDisplayMode, Name: "TemperatureDisplayMode",
-			Type:        spec.Type{Name: "TemperatureDisplayModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: TemperatureDisplayModeEnumDef},
+			Type:        spec.Type{Name: "TemperatureDisplayModeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defTemperatureDisplayModeEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeOperate},
 		},
 		{
 			ID: AttrKeypadLockout, Name: "KeypadLockout",
-			Type:        spec.Type{Name: "KeypadLockoutEnum", Kind: spec.KindEnum, Bits: 8, Enum: KeypadLockoutEnumDef},
+			Type:        spec.Type{Name: "KeypadLockoutEnum", Kind: spec.KindEnum, Bits: 8, Enum: defKeypadLockoutEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 		},
 		{
 			ID: AttrScheduleProgrammingVisibility, Name: "ScheduleProgrammingVisibility",
-			Type:        spec.Type{Name: "ScheduleProgrammingVisibilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: ScheduleProgrammingVisibilityEnumDef},
+			Type:        spec.Type{Name: "ScheduleProgrammingVisibilityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defScheduleProgrammingVisibilityEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Default:     spec.NumberDefault(0),
@@ -112,4 +123,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ThermostatUserInterfaceConfiguration cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

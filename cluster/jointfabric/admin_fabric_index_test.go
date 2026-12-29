@@ -10,6 +10,7 @@ import (
 	jfadef "thingfabric.dev/go-fabric/cluster/spec/jointfabricadministrator"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestAdministratorFabricIndexReadsAnyStoredForm: the attribute is read
@@ -18,7 +19,7 @@ import (
 // index 0 — never a match for a fabric.
 func TestAdministratorFabricIndexReadsAnyStoredForm(t *testing.T) {
 	t.Parallel()
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	for _, tc := range []struct {
 		stored any
 		want   datatype.FabricIndex

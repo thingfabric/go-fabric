@@ -12,6 +12,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	actionsdef "thingfabric.dev/go-fabric/cluster/spec/actions"
@@ -81,6 +83,9 @@ type ActionsHost interface {
 
 // ActionsConfig carries the construction parameters of an Actions server.
 type ActionsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Host supplies the lists and handles the commands. Required.
 	Host ActionsHost
 	// SetupURL, when set, serves the optional SetupURL attribute
@@ -120,6 +125,9 @@ type Actions struct {
 
 // NewActions builds an Actions server over cfg.Host.
 func NewActions(cfg ActionsConfig) (*Actions, error) {
+	if err := versiondef.Check(cfg.Version, "core.ActionsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Host == nil {
 		return nil, fmt.Errorf("core: Actions: %w", errNilActionsHost)
 	}
@@ -134,7 +142,7 @@ func NewActions(cfg ActionsConfig) (*Actions, error) {
 	for _, cmd := range actionsCommands {
 		handlers[cmd] = func(ctx context.Context, fields any) (any, error) { return nil, a.invoke(ctx, cmd, fields) }
 	}
-	srv, err := specserver.New(actionsdef.Definition, opts, specserver.Config{
+	srv, err := specserver.New(actionsdef.Definition(cfg.Version), opts, specserver.Config{
 		Handlers: handlers,
 		Source:   actionsSource{cfg.Host},
 		Initial:  initial,

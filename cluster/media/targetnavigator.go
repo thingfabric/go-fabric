@@ -11,6 +11,8 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 func targetValues(st targetdef.State) map[datatype.AttributeID]any {
@@ -23,6 +25,9 @@ func targetValues(st targetdef.State) map[datatype.AttributeID]any {
 // TargetsConfig carries the construction parameters of a TargetNavigator
 // server.
 type TargetsConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out NavigateTarget; required.
 	Port targetdef.Targets
 	// Attributes lists the optional attributes served: AttrCurrentTarget.
@@ -41,6 +46,9 @@ type TargetsServer struct {
 
 // NewTargets builds a TargetNavigator server over cfg.Port.
 func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.TargetsConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: TargetNavigator", ErrNilPort)
 	}
@@ -50,7 +58,7 @@ func NewTargets(cfg TargetsConfig) (*TargetsServer, error) {
 	handleState(h, &s.stateful, targetdef.CmdNavigateTarget, func(ctx context.Context, st *targetdef.State, req targetdef.NavigateTargetRequest) (any, error) {
 		return port.NavigateTarget(ctx, st, req)
 	})
-	srv, err := newServer(targetdef.Definition, specserver.Selection{Attributes: cfg.Attributes, Events: cfg.Events},
+	srv, err := newServer(targetdef.Definition(cfg.Version), specserver.Selection{Attributes: cfg.Attributes, Events: cfg.Events},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: TargetNavigator: %w", err)

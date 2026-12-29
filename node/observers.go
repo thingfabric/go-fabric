@@ -380,7 +380,7 @@ func (n *Node) attributeChanged(ctx context.Context, endpoint datatype.EndpointN
 // recorded (bridge.Bridge.SetOnEvent), on the emitter's goroutine, under
 // the emitter's ctx, which the bridge stripped of its cancellation.
 func (n *Node) eventEmitted(ctx context.Context, rec im.EventRecord) {
-	e := eventOf(rec)
+	e := n.eventOf(rec)
 	for _, o := range n.observerList() {
 		if fn := o.OnEvent; fn != nil {
 			observe(n.logger, "event", func() { fn(ctx, e) })

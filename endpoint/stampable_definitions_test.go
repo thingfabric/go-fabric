@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -29,7 +30,7 @@ func TestEveryFabricScopedAttributeIsStamped(t *testing.T) {
 				}
 			}
 		}
-		def := spec.Lookup(cluster)
+		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 		for id := range scoped {
 			if def == nil {
 				t.Errorf("%s has a fabric-scoped attribute and no definition here: import its package", name)

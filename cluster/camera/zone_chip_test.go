@@ -31,6 +31,7 @@ import (
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The fixture's limits (TestZoneManagementCluster.cpp:43-46).
@@ -112,6 +113,7 @@ func newChipZones(t *testing.T, features zmdef.Feature, edit ...func(*camera.Zon
 	t.Helper()
 	m := &mockZones{}
 	cfg := camera.ZonesConfig{
+		Version:  versiontest.Profile(),
 		Features: features, MaxUserDefinedZones: zoneMaxUserDefined, MaxZones: zoneMaxZones,
 		SensitivityMax: zoneSensitivityMax, TwoDCartesianMax: zoneTwoDMax, Port: m,
 	}
@@ -167,6 +169,7 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 		// cluster's model refuses that selection — the gate is held on
 		// TWODCART alone, which accepts no zone command.
 		if _, err := camera.NewZones(camera.ZonesConfig{
+			Version:  versiontest.Profile(),
 			Features: zmdef.FeatureUserDefined, MaxUserDefinedZones: 5, MaxZones: 8, SensitivityMax: 4, Port: &mockZones{},
 		}); !errors.Is(err, camera.ErrZonesConfig) {
 			t.Fatalf("USERDEFINED without TWODCART: %v", err)
@@ -279,8 +282,8 @@ func TestChipZoneManagement(t *testing.T) { //nolint:funlen // one subtest per c
 	})
 	t.Run("StartupFailsForInvalidConfiguration", func(t *testing.T) {
 		for _, cfg := range []camera.ZonesConfig{
-			{MaxUserDefinedZones: zoneMaxUserDefined, MaxZones: zoneMaxZones, SensitivityMax: 1, TwoDCartesianMax: zoneTwoDMax},
-			{Features: zmdef.FeatureUserDefined | zmdef.FeatureTwoDimensionalCartesianZone, MaxUserDefinedZones: 4, MaxZones: zoneMaxZones, SensitivityMax: zoneSensitivityMax, TwoDCartesianMax: zoneTwoDMax},
+			{Version: versiontest.Profile(), MaxUserDefinedZones: zoneMaxUserDefined, MaxZones: zoneMaxZones, SensitivityMax: 1, TwoDCartesianMax: zoneTwoDMax},
+			{Version: versiontest.Profile(), Features: zmdef.FeatureUserDefined | zmdef.FeatureTwoDimensionalCartesianZone, MaxUserDefinedZones: 4, MaxZones: zoneMaxZones, SensitivityMax: zoneSensitivityMax, TwoDCartesianMax: zoneTwoDMax},
 		} {
 			cfg.Port = &mockZones{}
 			if _, err := camera.NewZones(cfg); err == nil {

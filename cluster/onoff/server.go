@@ -16,6 +16,7 @@ import (
 	"time"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -28,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/outbox"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
 // Parts of this file are ported from matter.js:
@@ -118,6 +120,9 @@ func (p portClock) AfterFunc(d time.Duration, f func()) func() bool {
 
 // Config carries the construction parameters.
 type Config struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap selection.
 	Features onoffdef.Feature
 	// Sink is the optional host port.
@@ -254,6 +259,9 @@ var (
 // unless the boot reason is SoftwareUpdateCompleted or the server is
 // Bridged (OnOffServer.ts:34-51).
 func New(cfg Config) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "onoff.Config"); err != nil {
+		return nil, err
+	}
 	s := &Server{sink: cfg.Sink, clock: portClock{clock.Or(cfg.TimeSource)}, scenes: cfg.Scenes}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		onoffdef.CmdOff:                     s.command(func(ctx context.Context, st *state, _ any) error { return s.off(ctx, st) }),
@@ -263,7 +271,7 @@ func New(cfg Config) (*Server, error) {
 		onoffdef.CmdOnWithRecallGlobalScene: s.command(s.onWithRecallGlobalScene),
 		onoffdef.CmdOnWithTimedOff:          s.command(s.onWithTimedOff),
 	}
-	srv, err := specserver.New(onoffdef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(onoffdef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrInvalidConfig, err)
 	}

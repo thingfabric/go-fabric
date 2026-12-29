@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	admdef "thingfabric.dev/go-fabric/cluster/spec/administratorcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
 	"thingfabric.dev/go-fabric/datatype"
@@ -60,12 +61,12 @@ func TestParityMatterJS_WireClusterRevisions(t *testing.T) {
 		name         string
 		codeRevision uint16
 	}{
-		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Revision},
+		{uint32(admdef.ClusterID), "AdministratorCommissioning", admdef.Definition(versiontest.Profile()).Revision},
 		// ScenesManagement (0x0062) is mandatory on the lights, the plug-in
 		// units and the mounted load controls: matter.js's requirement
 		// ScenesManagement "M", on-off-light.element.ts:42 and its like in
 		// the other device types
-		{uint32(scenesdef.ClusterID), "ScenesManagement", scenesdef.Revision},
+		{uint32(scenesdef.ClusterID), "ScenesManagement", scenesdef.Definition(versiontest.Profile()).Revision},
 	}
 	for _, c := range cases {
 		js, ok := clusterByID(schema, c.id)

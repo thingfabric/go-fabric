@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/media"
 	inputdef "thingfabric.dev/go-fabric/cluster/spec/mediainput"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestStateIsOneStore: State reads the attributes one store left, never
@@ -27,7 +28,7 @@ func TestStateIsOneStore(t *testing.T) {
 		return out
 	}
 	short, long := list(1), list(5)
-	srv, err := media.NewInputs(media.InputsConfig{Port: &inputs{}, Initial: inputdef.State{InputList: short, CurrentInput: 1}})
+	srv, err := media.NewInputs(media.InputsConfig{Version: versiontest.Profile(), Port: &inputs{}, Initial: inputdef.State{InputList: short, CurrentInput: 1}})
 	if err != nil {
 		t.Fatal(err)
 	}

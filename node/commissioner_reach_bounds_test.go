@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	opcreds "thingfabric.dev/go-fabric/cluster/spec/operationalcredentials"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -84,7 +85,7 @@ func TestCommissionerListsAreChecked(t *testing.T) {
 // from a peer.
 func TestStoredValueIsHeldToTheModel(t *testing.T) {
 	t.Parallel()
-	a := acldef.Definition.Attribute(acldef.AttrExtension)
+	a := acldef.Definition(versiontest.Profile()).Attribute(acldef.AttrExtension)
 	for length, ok := range map[int]bool{128: true, 129: false} {
 		enc := tlv.NewEncoder()
 		spec.List[acldef.AccessControlExtensionStruct]{{Data: make([]byte, length), FabricIndex: 1}}.EncodeTLV(enc, tlv.AnonymousTag())

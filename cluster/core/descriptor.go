@@ -16,6 +16,8 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // Descriptor implements the Matter Descriptor cluster (0x001D) per
@@ -29,6 +31,10 @@ import (
 // its own parts — empty for a device of one endpoint, its sub-endpoints
 // for a composed one.
 type Descriptor struct {
+	// inst is the definition of the version the server is built at, bound to
+	// what it serves; instTagList the one with the TagList feature.
+	inst, instTagList *specserver.Elements
+
 	deviceTypes []descdef.DeviceTypeStruct
 	clientList  []datatype.ClusterID
 
@@ -139,8 +145,7 @@ func (d *Descriptor) partIDs() []datatype.EndpointNumber {
 // (cluster/spec/descriptor, ADR 0013). The attribute list and the write
 // statuses come from it as well; the lists' content is the topology's.
 const (
-	descriptorClusterID       = descdef.ClusterID
-	descriptorClusterRevision = descdef.Revision
+	descriptorClusterID = descdef.ClusterID
 
 	descriptorAttrDeviceTypeList = descdef.AttrDeviceTypeList
 	descriptorAttrServerList     = descdef.AttrServerList
@@ -151,11 +156,11 @@ const (
 
 // descriptorInst is the definition bound to what the server serves: no
 // feature, so TagList (conformance TAGLIST) is not served.
-var descriptorInst = mustInstance(descdef.Definition, specserver.Selection{})
+var descriptorInst = derived(descdef.Definition, specserver.Selection{})
 
 // descriptorInstTagList is the definition with the TagList feature, for a
 // Descriptor [Descriptor.EnableTagList] opted in.
-var descriptorInstTagList = mustInstance(descdef.Definition, specserver.Selection{Features: uint32(descdef.FeatureTagList)})
+var descriptorInstTagList = derived(descdef.Definition, specserver.Selection{Features: uint32(descdef.FeatureTagList)})
 
 // ErrTagListNotEnabled is [Descriptor.AddTags] on a Descriptor without the
 // TagList feature. Mirrors matter.js DescriptorServer.ts:124-126.
@@ -187,6 +192,9 @@ var errDescriptorReadOnly = spec.Errorf(contract.StatusUnsupportedWrite, "core: 
 
 // DescriptorConfig is a Descriptor server's static lists.
 type DescriptorConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// DeviceTypes is the DeviceTypeList; at least one entry (Matter
 	// §9.5.6.1). A device type listed twice is kept once, at the revision
 	// of its first entry (see [dedupeDeviceTypes]).
@@ -202,11 +210,23 @@ type DescriptorConfig struct {
 
 // NewDescriptor returns a Descriptor with cfg's static lists.
 func NewDescriptor(cfg DescriptorConfig) (*Descriptor, error) {
+	if err := versiondef.Check(cfg.Version, "core.DescriptorConfig"); err != nil {
+		return nil, err
+	}
 	deviceTypes, serverList, clientList, partsList := cfg.DeviceTypes, cfg.ServerList, cfg.ClientList, cfg.PartsList
 	if len(deviceTypes) == 0 {
 		return nil, errors.New("core: Descriptor requires at least one DeviceType entry")
 	}
+	inst, err := descriptorInst.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
+	instTagList, err := descriptorInstTagList.At(cfg.Version)
+	if err != nil {
+		return nil, err
+	}
 	return &Descriptor{
+		inst: inst, instTagList: instTagList,
 		deviceTypes: dedupeDeviceTypes(deviceTypes),
 		serverList:  append([]datatype.ClusterID(nil), serverList...),
 		clientList:  append([]datatype.ClusterID(nil), clientList...),
@@ -293,9 +313,9 @@ func (d *Descriptor) def() *specserver.Elements {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	if d.tagListOn {
-		return descriptorInstTagList
+		return d.instTagList
 	}
-	return descriptorInst
+	return d.inst
 }
 
 // EnableTagList selects the TagList feature and sets the initial TagList —

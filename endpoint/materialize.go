@@ -242,7 +242,7 @@ func bridgedClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contr
 	// pattern in daemon.go). A static buildServerList call here would
 	// silently drift whenever clusters are added before or after the
 	// Descriptor construction.
-	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
+	descriptor, derr := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: ep.Version, DeviceTypes: deviceTypes, ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if derr != nil {
 		if bridged == nil {
 			return clusters
@@ -299,7 +299,7 @@ func (ep *Endpoint) setClock(servers []contract.ClusterServer) []contract.Cluste
 // materialize runs the measurement's and the battery's materialisers and
 // keeps nothing.
 func (ep *Endpoint) materialize() (measured, battery []contract.ClusterServer) {
-	mc := contract.MeasurementContext{EndpointID: ep.ID}
+	mc := contract.MeasurementContext{EndpointID: ep.ID, Version: ep.Version.Line()}
 	if ep.Measurement != nil {
 		measured = measurement.FromMeasurementClass(ep.Measurement.MatterMeasurementClass(), ep.Measurement, mc)
 	}
@@ -330,7 +330,7 @@ func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
-	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
+	descriptor, err := mattercore.NewDescriptor(mattercore.DescriptorConfig{Version: ep.Version, DeviceTypes: descriptorDeviceTypes(ep), ClientList: ep.ClientClusters, PartsList: ep.PartIDs})
 	if err != nil {
 		return out
 	}
@@ -443,7 +443,7 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 	if !supplied && !stackClusterWanted(ep, groupsdef.ClusterID) {
 		return inner
 	}
-	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func(ctx context.Context) uint16 {
+	srv, err := mattercore.NewGroups(mattercore.GroupsConfig{Version: ep.Version, Endpoint: ep.ID, Manager: ep.groups, IdentifyTime: func(ctx context.Context) uint16 {
 		v, _ := identify.MatterRead(contract.WithSubject(ctx, contract.InternalSubject()), 0x0000) // IdentifyTime
 		t, _ := v.(uint16)
 		return t
@@ -500,6 +500,7 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 	siblings := append([]contract.ClusterServer(nil), kept...)
 	gm := ep.groups
 	srv, err := mattercore.NewScenesManagement(mattercore.ScenesConfig{
+		Version:  ep.Version,
 		State:    state,
 		Siblings: func() []contract.ClusterServer { return siblings },
 		GroupKnown: func(ctx context.Context, fabric datatype.FabricIndex, groupID datatype.GroupID) bool {
@@ -541,14 +542,15 @@ func mountScenes(ep *Endpoint, inner []contract.ClusterServer) []contract.Cluste
 // friendlyName where stated has no VendorName and NodeLabel of its own, its
 // written labels stored through save. Of the module's own it holds only the
 // UniqueID that is served where none is stated, the hash of key under salt.
-func bridgedDescription(salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
+func bridgedDescription(p *schema.VersionProfile, salt [16]byte, key SourceKey, vendorName string, stated bdbidef.Patch, friendlyName string, save func(context.Context, string) error, logger *slog.Logger) mattercore.BridgedConfig {
 	if stated.VendorName == nil && vendorName != "" {
 		stated.VendorName = &vendorName
 	}
 	return mattercore.BridgedConfig{
+		Version:       p,
 		Stated:        stated,
 		UniqueID:      uniqueIDSalted(salt, key),
-		NodeLabel:     truncateLabel(friendlyName),
+		NodeLabel:     truncateLabel(p, friendlyName),
 		SaveNodeLabel: save,
 		Logger:        logger,
 	}

@@ -57,7 +57,7 @@ var (
 )
 
 // TestDefinitionsHaveTheVersionsRevisions holds the generated definitions —
-// every cluster's under cluster/spec, every device type's under device — to
+// every device type's under device — to
 // the current version's profile: until the definitions exist by version, a
 // server states its definition's ClusterRevision, so the two must agree
 // (schema.VersionProfile).
@@ -68,7 +68,6 @@ func TestDefinitionsHaveTheVersionsRevisions(t *testing.T) {
 		floor    int
 		revision func(id uint32) (uint16, bool)
 	}{
-		{"../../cluster/spec/*/definition_gen.go", 100, func(id uint32) (uint16, bool) { return Profile().ClusterRevision(datatype.ClusterID(id)) }},
 		{"../../device/*_gen.go", 60, func(id uint32) (uint16, bool) { return Profile().DeviceTypeRevision(datatype.DeviceTypeID(id)) }},
 	} {
 		files, err := filepath.Glob(tc.glob)

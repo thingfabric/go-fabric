@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -165,7 +166,7 @@ func TestWrittenFabricIndexIsTheWriters(t *testing.T) {
 			checked++
 			a := scopedAttr{cluster, id}
 			entry := entries[a]
-			def := spec.Lookup(cluster)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 			if entry == nil || def == nil {
 				t.Errorf("%s attribute %#x is written fabric-scoped: give it an entry here", name, id)
 				continue
@@ -216,19 +217,20 @@ func scopedServers(t *testing.T) map[scopedAttr]contract.ClusterServer {
 			t.Fatalf("fabric %d added as %d", i+1, f)
 		}
 	}
-	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Store: st})
+	acl, err := mattercore.NewAccessControl(context.Background(), mattercore.AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Store: st})
+	gkm, err := mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
-	binding, err := mattercore.NewBinding(mattercore.BindingConfig{Fabrics: st})
+	binding, err := mattercore.NewBinding(mattercore.BindingConfig{Version: versiontest.Profile(), Fabrics: st})
 	if err != nil {
 		t.Fatal(err)
 	}
 	ota, err := mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: func() mattercore.OTANodeInformation { return mattercore.OTANodeInformation{} },
 		Store:           st, DownloadDir: t.TempDir(),
 	})

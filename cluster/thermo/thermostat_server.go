@@ -62,6 +62,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster"
@@ -105,6 +107,9 @@ const defaultMinSetpointDeadBand = 20
 // cluster server instance. All temperature values are in units of
 // 0.01°C (Matter signed int16), e.g. 2000 = 20.00°C.
 type ThermostatConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features selects the active feature set, from the generated
 	// [tdef.Feature] bits: HEAT, COOL or both (matter.js's
 	// "AUTO, O.a+" — at least one), optionally AUTO (cleared without
@@ -326,10 +331,11 @@ type Sink interface {
 	SetTemperatureSetpointHold(ctx context.Context, hold tdef.TemperatureSetpointHoldEnum) error
 }
 
-// DefaultThermostatConfig returns a heating+cooling thermostat config with
-// sensible European defaults.
-func DefaultThermostatConfig() ThermostatConfig {
+// DefaultThermostatConfig returns a heating+cooling thermostat config at
+// version with sensible European defaults.
+func DefaultThermostatConfig(version *schema.VersionProfile) ThermostatConfig {
 	return ThermostatConfig{
+		Version:                 version,
 		Features:                tdef.FeatureHeating | tdef.FeatureCooling | tdef.FeatureAutoMode,
 		AbsMinHeatSetpointLimit: 700,
 		AbsMaxHeatSetpointLimit: 3000,
@@ -346,6 +352,9 @@ func DefaultThermostatConfig() ThermostatConfig {
 // HEAT-only attributes are suppressed without HEAT; LocalTemperatureCalibration
 // is only served when LTNE is not set.
 type ThermostatServer struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	// log is the server's logger ([ThermostatConfig.Logger]; slog.Default() when nil).
 	log *slog.Logger
 	// op serialises the controller's changes (writes, commands): the
@@ -480,16 +489,20 @@ func resolveFeatures(features tdef.Feature) (tdef.Feature, error) {
 // [ThermostatConfig.MinSetpointDeadBand] (the default without it), set before
 // the reconcile.
 func NewThermostat(cfg ThermostatConfig) (*ThermostatServer, error) {
+	if err := versiondef.Check(cfg.Version, "thermo.ThermostatConfig"); err != nil {
+		return nil, err
+	}
 	features, err := resolveFeatures(cfg.Features)
 	if err != nil {
 		return nil, err
 	}
-	inst, err := specserver.NewElements(tdef.Definition, specserver.Selection{Features: uint32(features), Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
+	inst, err := specserver.NewElements(tdef.Definition(cfg.Version), specserver.Selection{Features: uint32(features), Attributes: servedOptionalFor(cfg, features), Events: servedEvents(features)})
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFeatures, err)
 	}
 
 	s := &ThermostatServer{
+		profile:        cfg.Version,
 		log:            cmp.Or(cfg.Logger, slog.Default()),
 		features:       features,
 		inst:           inst,
@@ -565,7 +578,7 @@ func configuredSetpoints(cfg ThermostatConfig, features tdef.Feature, deadband i
 		}
 		return int(def)
 	}
-	st := setpointState{auto: features&tdef.FeatureAutoMode != 0, occ: features&tdef.FeatureOccupancy != 0}
+	st := setpointState{def: tdef.Definition(cfg.Version), auto: features&tdef.FeatureAutoMode != 0, occ: features&tdef.FeatureOccupancy != 0}
 	if st.auto {
 		st.deadband = int(deadband) * 10
 	}
@@ -1096,7 +1109,7 @@ func (s *ThermostatServer) writeChanged(ctx context.Context, attrID datatype.Att
 	// The host's veto hears a change only: a write of the value the server
 	// answers reaches no veto ([specserver.WriteVeto.Check]); the write goes on
 	// as before and changes nothing.
-	if stored := spec.Stored(tdef.Definition.Attribute(attrID).Type, v); !s.answers(attrID, stored) {
+	if stored := spec.Stored(tdef.Definition(s.profile).Attribute(attrID).Type, v); !s.answers(attrID, stored) {
 		if err := s.veto.Check(ctx, attrID, stored); err != nil {
 			return false, err
 		}

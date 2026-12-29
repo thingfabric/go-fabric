@@ -7,10 +7,12 @@ import (
 	"errors"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	ccdef "thingfabric.dev/go-fabric/cluster/spec/colorcontrol"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -31,7 +33,7 @@ func readColorFields(t *testing.T, command datatype.CommandID, fields func(*tlv.
 	if err != nil {
 		t.Fatalf("dec.Next (opener): %v", err)
 	}
-	return commandFieldsReader(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: command}, dec, opener)
+	return commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: ccdef.ClusterID, Command: command}, dec, opener)
 }
 
 // TestCommandFieldsReader_ColorControl_MoveToHueAndSaturation proves that a

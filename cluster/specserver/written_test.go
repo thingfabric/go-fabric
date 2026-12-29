@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -49,15 +50,15 @@ func TestCheckWrittenHoldsTheValueToTheDefinition(t *testing.T) {
 		peers  specserver.Siblings
 		refuse bool
 	}{
-		{"a level below SupportedSensitivityLevels", bscdef.Definition, bscdef.AttrCurrentSensitivityLevel, uint64(2), peers, false},
-		{"a level at SupportedSensitivityLevels", bscdef.Definition, bscdef.AttrCurrentSensitivityLevel, uint64(3), peers, true},
-		{"a supported locale", locdef.Definition, locdef.AttrActiveLocale, "de-DE", locales, false},
-		{"a locale outside SupportedLocales", locdef.Definition, locdef.AttrActiveLocale, "fr-FR", locales, true},
-		{"a defined HourFormat", tfldef.Definition, tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale), nil, false},
-		{"an HourFormat the enum does not define", tfldef.Definition, tfldef.AttrHourFormat, uint64(9), nil, true},
-		{"null on the nullable LastChangedTime", hepa.Definition, hepa.AttrLastChangedTime, nil, nil, false},
-		{"an attribute the definition does not define", hepa.Definition, 0x7777, "anything", nil, false},
-		{"a raw Node", tfldef.Definition, tfldef.AttrHourFormat, spec.Node{}, nil, false},
+		{"a level below SupportedSensitivityLevels", bscdef.Definition(versiontest.Profile()), bscdef.AttrCurrentSensitivityLevel, uint64(2), peers, false},
+		{"a level at SupportedSensitivityLevels", bscdef.Definition(versiontest.Profile()), bscdef.AttrCurrentSensitivityLevel, uint64(3), peers, true},
+		{"a supported locale", locdef.Definition(versiontest.Profile()), locdef.AttrActiveLocale, "de-DE", locales, false},
+		{"a locale outside SupportedLocales", locdef.Definition(versiontest.Profile()), locdef.AttrActiveLocale, "fr-FR", locales, true},
+		{"a defined HourFormat", tfldef.Definition(versiontest.Profile()), tfldef.AttrHourFormat, uint64(tfldef.HourFormatUseActiveLocale), nil, false},
+		{"an HourFormat the enum does not define", tfldef.Definition(versiontest.Profile()), tfldef.AttrHourFormat, uint64(9), nil, true},
+		{"null on the nullable LastChangedTime", hepa.Definition(versiontest.Profile()), hepa.AttrLastChangedTime, nil, nil, false},
+		{"an attribute the definition does not define", hepa.Definition(versiontest.Profile()), 0x7777, "anything", nil, false},
+		{"a raw Node", tfldef.Definition(versiontest.Profile()), tfldef.AttrHourFormat, spec.Node{}, nil, false},
 	} {
 		err := specserver.CheckWrite(c.def, 0, c.attrID, c.value, c.peers)
 		switch {

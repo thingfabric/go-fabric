@@ -44,60 +44,60 @@ var typeAirQualitySensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x005B, Name: "AirQuality", Conformance: "M",
 			Mandatory:  true,
-			Definition: airqualitydef.Definition,
+			Definition: airqualitydef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-			Definition: relativehumiditymeasurementdef.Definition,
+			Definition: relativehumiditymeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x040C, Name: "CarbonMonoxideConcentrationMeasurement", Conformance: "O",
-			Definition: carbonmonoxideconcentrationmeasurementdef.Definition,
+			Definition: carbonmonoxideconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x040D, Name: "CarbonDioxideConcentrationMeasurement", Conformance: "O",
-			Definition: carbondioxideconcentrationmeasurementdef.Definition,
+			Definition: carbondioxideconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0413, Name: "NitrogenDioxideConcentrationMeasurement", Conformance: "O",
-			Definition: nitrogendioxideconcentrationmeasurementdef.Definition,
+			Definition: nitrogendioxideconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0415, Name: "OzoneConcentrationMeasurement", Conformance: "O",
-			Definition: ozoneconcentrationmeasurementdef.Definition,
+			Definition: ozoneconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042A, Name: "Pm25ConcentrationMeasurement", Conformance: "O",
-			Definition: pm25concentrationmeasurementdef.Definition,
+			Definition: pm25concentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042B, Name: "FormaldehydeConcentrationMeasurement", Conformance: "O",
-			Definition: formaldehydeconcentrationmeasurementdef.Definition,
+			Definition: formaldehydeconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042C, Name: "Pm1ConcentrationMeasurement", Conformance: "O",
-			Definition: pm1concentrationmeasurementdef.Definition,
+			Definition: pm1concentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042D, Name: "Pm10ConcentrationMeasurement", Conformance: "O",
-			Definition: pm10concentrationmeasurementdef.Definition,
+			Definition: pm10concentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042E, Name: "TotalVolatileOrganicCompoundsConcentrationMeasurement", Conformance: "O",
-			Definition: totalvolatileorganiccompoundsconcentrationmeasurementdef.Definition,
+			Definition: totalvolatileorganiccompoundsconcentrationmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x042F, Name: "RadonConcentrationMeasurement", Conformance: "O",
-			Definition: radonconcentrationmeasurementdef.Definition,
+			Definition: radonconcentrationmeasurementdef.Definition(matter16),
 		},
 	},
 }

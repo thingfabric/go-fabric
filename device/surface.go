@@ -52,10 +52,8 @@ func (d *Device) Surface() surface.Report {
 func (d *Device) effective() surface.Surface {
 	ep := endpoint.SurfaceEndpoint(endpoint.RenderSourceKey(d.opts.StableKey), d.servers)
 	rev := d.typ.Revision
-	if v, err := d.opts.Surface.Version.Profile(); err == nil {
-		if r, ok := v.DeviceTypeRevision(d.typ.ID); ok {
-			rev = r
-		}
+	if r, ok := d.version.DeviceTypeRevision(d.typ.ID); ok {
+		rev = r
 	}
 	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: rev}}
 	return surface.Surface{Endpoints: []surface.Endpoint{ep}}

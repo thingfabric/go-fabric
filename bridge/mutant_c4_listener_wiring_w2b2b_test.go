@@ -219,7 +219,7 @@ func TestRootChangeNotifierIsNotWiredTwiceW2B2b(t *testing.T) {
 	bare := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 5}
 	bare.PublishClusterServers([]contract.ClusterServer{notifyingServerW2B2b{plainServerW2B2b{id: 0xFFF4, reportable: []datatype.AttributeID{0}}, onBare}})
 
-	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Endpoints: []*endpoint.Endpoint{root, bare}})
+	b.wireAttributeNotifiers(&listenerSet{}, subscription.NewManager(subscription.Config{}, nil), &endpoint.Topology{Version: versiontest.Profile(), Endpoints: []*endpoint.Endpoint{root, bare}})
 	if _, a := onRoot.counts(); a != 0 {
 		t.Errorf("the root's change notifier was subscribed for attribute changes %d times, want 0", a)
 	}

@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/core"
@@ -68,6 +69,7 @@ func awaitFailSafeExpiryHook(t *testing.T, window time.Duration, fired <-chan ui
 func defaultGencomm(t *testing.T) *core.GeneralCommissioning {
 	t.Helper()
 	return newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                      versiontest.Profile(),
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		SupportsConcurrentConnection: true,
 	})
@@ -100,6 +102,7 @@ func TestGencomm_ClusterRevision(t *testing.T) {
 func TestGencomm_InvalidLocationCapability(t *testing.T) {
 	t.Parallel()
 	_, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+		Version:            versiontest.Profile(),
 		BasicInformation:   core.NewTestBasicInformation(),
 		FailSafeContext:    core.NewTestFailSafe(),
 		LocationCapability: 99,
@@ -116,9 +119,9 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 	// (GeneralCommissioningCluster.cpp:186 at 043d5633). The defaults
 	// count: 1200 against the default cumulative 900 is refused too.
 	for _, cfg := range []core.GeneralCommissioningConfig{
-		{FailSafeExpiryLengthSeconds: 600, MaxCumulativeFailsafeSeconds: 100},
-		{FailSafeExpiryLengthSeconds: 1200},
-		{MaxCumulativeFailsafeSeconds: 59},
+		{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 600, MaxCumulativeFailsafeSeconds: 100},
+		{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 1200},
+		{Version: versiontest.Profile(), MaxCumulativeFailsafeSeconds: 59},
 	} {
 		cfg.LocationCapability = gencommdef.RegulatoryLocationTypeIndoor
 		cfg.FailSafeContext = core.NewTestFailSafe()
@@ -129,7 +132,7 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 		}
 	}
 	// Equal is accepted.
-	newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 900, MaxCumulativeFailsafeSeconds: 900})
+	newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 900, MaxCumulativeFailsafeSeconds: 900})
 }
 
 // ---- Read all initial attributes ----
@@ -137,6 +140,7 @@ func TestGencomm_CumulativeBelowExpiryRefused(t *testing.T) {
 func TestGencomm_ReadAllInitial(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                      versiontest.Profile(),
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoor,
 		SupportsConcurrentConnection: true,
 		FailSafeExpiryLengthSeconds:  600,
@@ -264,6 +268,7 @@ func TestGencomm_ArmFailSafe_Disarm(t *testing.T) {
 func TestGencomm_ArmFailSafe_Arms(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -292,6 +297,7 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 1, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                      versiontest.Profile(),
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds:  900,
 		MaxCumulativeFailsafeSeconds: 1000,
@@ -318,6 +324,7 @@ func TestGencomm_ArmFailSafe_AboveMax_ArmsToTheCumulativeLimit(t *testing.T) {
 func TestGencomm_ArmFailSafe_SetsBreadcrumb(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -338,6 +345,7 @@ func TestGencomm_ArmFailSafe_OnExpired_Hook(t *testing.T) {
 		called := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
@@ -376,6 +384,7 @@ func TestGencomm_ArmFailSafe_DisarmFiresRevertHook(t *testing.T) {
 	called := make(chan uint8, 1)
 
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
@@ -419,6 +428,7 @@ func TestGencomm_ArmFailSafe_DisarmUnarmedDoesNotFireHook(t *testing.T) {
 	t.Parallel()
 	called := make(chan uint8, 1)
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 		FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
@@ -447,6 +457,7 @@ func TestGencomm_SetOnFailSafeExpired_OverridesConstructorHook(t *testing.T) {
 		override := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
@@ -484,6 +495,7 @@ func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 		fired := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 		})
@@ -506,6 +518,7 @@ func TestGencomm_SetOnFailSafeExpired_NilAtConstruction(t *testing.T) {
 func TestGencomm_ArmFailSafe_ReArm_ExtendsWindow(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -540,6 +553,7 @@ func TestGencomm_ArmFailSafe_FabricFromContext_HookArg(t *testing.T) {
 		called := make(chan uint8, 1)
 
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 			FailSafeContext: core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) {
@@ -565,6 +579,7 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		gc := newGencomm(t, core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 			FailSafeExpiryLengthSeconds: 600,
 		})
@@ -602,6 +617,7 @@ func TestGencomm_FailSafeArmed_ReturnsFalseAfterWindowExpired(t *testing.T) {
 func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -641,6 +657,7 @@ func TestGencomm_CommissioningComplete_AcceptsAfterSetCurrentFabricReArm(t *test
 func TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -664,6 +681,7 @@ func TestGencomm_CommissioningComplete_RoleThatRunsNoCompletion(t *testing.T) {
 func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -695,6 +713,7 @@ func TestGencomm_CommissioningComplete_RejectsWithoutReArm(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -722,6 +741,7 @@ func TestGencomm_SetRegulatoryConfig_ValidIndoor(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeRefused(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -741,6 +761,7 @@ func TestGencomm_SetRegulatoryConfig_EmptyCountryCodeRefused(t *testing.T) {
 func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -760,6 +781,7 @@ func TestGencomm_SetRegulatoryConfig_ThreeCharCountryCode_ValueOutsideRange(t *t
 func TestGencomm_SetRegulatoryConfig_ValueAboveMax_OutsideRange(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -797,6 +819,7 @@ func TestGencomm_CommissioningComplete_NoFailSafe(t *testing.T) {
 func TestGencomm_CommissioningComplete_AfterArmFailSafe(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -826,6 +849,7 @@ func TestGencomm_CommissioningComplete_AfterArmFailSafe(t *testing.T) {
 func TestGencomm_CommissioningComplete_PASESession_Rejected(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -856,6 +880,7 @@ func TestGencomm_CommissioningComplete_PASESession_Rejected(t *testing.T) {
 func TestGencomm_CommissioningComplete_FabricMismatch_Rejected(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -884,6 +909,7 @@ func TestGencomm_CommissioningComplete_BreadcrumbReset(t *testing.T) {
 	// `this.state.breadcrumb = BigInt(0)` on success.
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -943,6 +969,7 @@ func TestGencomm_Reportable(t *testing.T) {
 func TestGencomm_Concurrent_Race(t *testing.T) {
 	t.Parallel()
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -987,6 +1014,7 @@ func TestArmOnPaseSession_ReArmsTheWindowOfNoFabric(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                      versiontest.Profile(),
 		LocationCapability:           gencommdef.RegulatoryLocationTypeIndoorOutdoor,
 		FailSafeExpiryLengthSeconds:  900,
 		MaxCumulativeFailsafeSeconds: 900,
@@ -1089,7 +1117,7 @@ func TestFailSafeExpiryFromInsideItsRollback(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		var runs atomic.Int32
-		gc := newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 600})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 600})
 		gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, _ datatype.FabricIndex) {
 			// Bounded, so a loop fails the test instead of hanging it.
 			if runs.Add(1) < 8 {
@@ -1115,7 +1143,7 @@ func TestFailSafeExpiryFromInsideItsRollback(t *testing.T) {
 // added under the fail-safe survives it (TC-CGEN-2.2 step 34).
 func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	fresh := 0
 	gc.SetOnFailSafeStartingForTest(func(context.Context) []datatype.FabricIndex { fresh++; return nil })
 	ctx := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1})
@@ -1157,7 +1185,7 @@ func TestArmFailSafe_ReArmExtendsWithoutResettingState(t *testing.T) {
 // unarmed one is left alone; a hook that expires again finds nothing.
 func TestExpireFailSafe(t *testing.T) {
 	t.Parallel()
-	gc := newGencomm(t, core.GeneralCommissioningConfig{})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	var expired []uint8
 	gc.SetOnFailSafeExpiredForTest(func(ctx context.Context, fabric datatype.FabricIndex) {
 		expired = append(expired, uint8(fabric))
@@ -1192,7 +1220,7 @@ func TestSetRegulatoryConfig_HonoursLocationCapability(t *testing.T) {
 		{gencommdef.RegulatoryLocationTypeOutdoor, []gencommdef.RegulatoryLocationTypeEnum{gencommdef.RegulatoryLocationTypeOutdoor}, []gencommdef.RegulatoryLocationTypeEnum{gencommdef.RegulatoryLocationTypeIndoor, gencommdef.RegulatoryLocationTypeIndoorOutdoor}},
 		{gencommdef.RegulatoryLocationTypeIndoorOutdoor, []gencommdef.RegulatoryLocationTypeEnum{gencommdef.RegulatoryLocationTypeIndoor, gencommdef.RegulatoryLocationTypeOutdoor, gencommdef.RegulatoryLocationTypeIndoorOutdoor}, nil},
 	} {
-		gc := newGencomm(t, core.GeneralCommissioningConfig{LocationCapability: tc.capability})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), LocationCapability: tc.capability})
 		set := func(v gencommdef.RegulatoryLocationTypeEnum) gencommdef.CommissioningErrorEnum {
 			resp, err := gc.MatterInvoke(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x02, gencommdef.SetRegulatoryConfigRequest{NewRegulatoryConfig: v, CountryCode: "XX"})
 			if err != nil {
@@ -1221,6 +1249,7 @@ func TestGencomm_ArmFailSafe_HookRunsUnlocked(t *testing.T) {
 	t.Parallel()
 	done := make(chan bool, 1)
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 	})
@@ -1286,7 +1315,7 @@ func TestGencomm_ArmFailSafeZeroLeavesTheBreadcrumb(t *testing.T) {
 // OnAttributeChange; an unchanged value reports nothing (TC-CNET-4.4,
 // 4.9).
 func TestGeneralCommissioningReportsAWrittenBreadcrumb(t *testing.T) {
-	gc := newGencomm(t, core.GeneralCommissioningConfig{})
+	gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 	var got [][]datatype.AttributeID
 	unsub := gc.OnAttributeChange(func(_ context.Context, c contract.Change) { got = append(got, c.Attributes) })
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
@@ -1321,6 +1350,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				fired := make(chan uint8, 1)
 				gc := newGencomm(t, core.GeneralCommissioningConfig{
+					Version:                     versiontest.Profile(),
 					LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 					FailSafeExpiryLengthSeconds: 600,
 					FailSafeContext:             core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
@@ -1363,7 +1393,7 @@ func TestGeneralCommissioningReportsTheBreadcrumbResetOnExpiry(t *testing.T) {
 // keeps the version.
 func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 	t.Run("write", func(t *testing.T) {
-		gc := newGencomm(t, core.GeneralCommissioningConfig{})
+		gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile()})
 		ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 		v0 := gc.MatterDataVersion()
 		if _, err := gc.MatterWrite(ctx, 0x0000, uint64(6)); err != nil {
@@ -1384,6 +1414,7 @@ func TestGeneralCommissioningBumpsDataVersionWithTheBreadcrumb(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
 			fired := make(chan uint8, 1)
 			gc := newGencomm(t, core.GeneralCommissioningConfig{
+				Version:                     versiontest.Profile(),
 				LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 				FailSafeExpiryLengthSeconds: 600,
 				FailSafeContext:             core.ExpiringFailSafe(func(_ context.Context, idx datatype.FabricIndex) { fired <- uint8(idx) }),
@@ -1410,6 +1441,7 @@ func TestGeneralCommissioningExpiresWithoutHooks(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.Date(2026, 11, 13, 12, 0, 0, 0, time.UTC))
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 600,
 		Clock:                       clk,

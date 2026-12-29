@@ -52,7 +52,7 @@ func values(n spec.Node) []uint64 {
 // resolution and ends a group (:218-235).
 func TestAssemblerTagCompression(t *testing.T) {
 	t.Parallel()
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, slog.New(slog.DiscardHandler))
 	first := dataEntry(full(1, 6, 0), uintNode(1))
 	first.DataVersion, first.HasDataVersion = 5, true
 	compressed := dataEntry(im.ConcreteAttributePath{Attribute: 0x4000, HasAttribute: true}, uintNode(2))
@@ -95,7 +95,7 @@ func TestAssemblerDataVersion(t *testing.T) {
 		e.TagCompression = true
 		return e
 	}
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, slog.New(slog.DiscardHandler))
 	a.add(&im.ReportData{Reports: []im.AttributeReport{
 		entry(6, new(datatype.DataVersion(0))), compressed(),
 		entry(8, nil), compressed(),
@@ -141,7 +141,7 @@ func TestAssemblerDuplicateVersion(t *testing.T) {
 		"none of them":      {[]im.AttributeReport{entry(1, nil), entry(2, nil)}, 1, nil},
 		"none between them": {[]im.AttributeReport{entry(1, v(3)), entry(2, nil), entry(3, v(4))}, 3, v(4)},
 	} {
-		a := newAssembler(slog.New(slog.DiscardHandler))
+		a := newAssembler(nil, slog.New(slog.DiscardHandler))
 		a.add(&im.ReportData{Reports: tc.entries})
 		if len(a.report.Attributes) != 1 {
 			t.Errorf("%s: %d values, want 1", name, len(a.report.Attributes))
@@ -164,7 +164,7 @@ func TestAssemblerDuplicateVersion(t *testing.T) {
 // to come waits for the next chunk (InputChunk.ts:242-250).
 func TestAssemblerLists(t *testing.T) {
 	t.Parallel()
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, slog.New(slog.DiscardHandler))
 	p := full(0, 0x1D, 3)
 	appendPath, at := p, p
 	appendPath.HasListIndex, appendPath.ListAppend = true, true
@@ -211,7 +211,7 @@ func TestAssemblerLists(t *testing.T) {
 // event without a complete path skipped.
 func TestAssemblerEvents(t *testing.T) {
 	t.Parallel()
-	a := newAssembler(slog.New(slog.DiscardHandler))
+	a := newAssembler(nil, slog.New(slog.DiscardHandler))
 	path := im.ConcreteEventPath{Endpoint: 1, Cluster: 0x3B, Event: 1, HasEndpoint: true, HasCluster: true, HasEvent: true}
 	a.add(&im.ReportData{EventReports: []im.EventReport{
 		{Path: path, Number: 1, Received: &im.ReceivedEventData{SystemTimestamp: 10, HasSystemTimestamp: true, DeltaEpochTimestamp: 20, HasDeltaEpochTimestamp: true}},

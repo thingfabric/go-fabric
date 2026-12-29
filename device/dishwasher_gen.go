@@ -39,28 +39,28 @@ var typeDishwasher = Type{
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
 			},
-			Definition: operationalstatedef.Definition,
+			Definition: operationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "O",
 			Features: 0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
-			Definition: temperaturecontroldef.Definition,
+			Definition: temperaturecontroldef.Definition(matter16),
 		},
 		{
 			ID: 0x0059, Name: "DishwasherMode", Conformance: "O",
-			Definition: dishwashermodedef.Definition,
+			Definition: dishwashermodedef.Definition(matter16),
 		},
 		{
 			ID: 0x005D, Name: "DishwasherAlarm", Conformance: "O",
-			Definition: dishwasheralarmdef.Definition,
+			Definition: dishwasheralarmdef.Definition(matter16),
 		},
 	},
 }

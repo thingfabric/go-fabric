@@ -30,6 +30,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/observe"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -90,6 +92,9 @@ type ICDManagementStore interface {
 // IdleModeDuration 1 s, ActiveModeDuration 300 ms, ActiveModeThreshold
 // 300 ms, ClientsSupportedPerFabric 1, MaximumCheckInBackoff 1 s.
 type ICDManagementConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap; zero is CheckInProtocolSupport alone,
 	// matter.js's IcdManagementServer (IcdManagementServer.ts:838).
 	Features icddef.Feature
@@ -257,6 +262,9 @@ type icdClient struct {
 // FabricIcd's device role is the list's entries of one fabric
 // ([ICDManagement.Registrations]).
 type ICDManagement struct {
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
+
 	cfg     ICDManagementConfig
 	inst    *specserver.Elements
 	clock   clock.Clock
@@ -316,6 +324,9 @@ var (
 // ([ICDManagementConfig.Validate]). It is stopped: [ICDManagement.Start]
 // loads the persisted state and enters active mode.
 func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
+	if err := versiondef.Check(cfg.Version, "core.ICDManagementConfig"); err != nil {
+		return nil, err
+	}
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
@@ -330,11 +341,12 @@ func NewICDManagement(cfg ICDManagementConfig) (*ICDManagement, error) {
 	if cfg.has(icddef.FeatureUserActiveModeTrigger) && cfg.UserActiveModeTriggerInstruction != "" {
 		opts.Attributes = []datatype.AttributeID{icddef.AttrUserActiveModeTriggerInstruction}
 	}
-	inst, err := specserver.NewElements(icddef.Definition, opts)
+	inst, err := specserver.NewElements(icddef.Definition(cfg.Version), opts)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrICDManagementConfig, err)
 	}
 	s := &ICDManagement{
+		profile: cfg.Version,
 		cfg:     cfg,
 		inst:    inst,
 		clock:   clock.Or(cfg.Clock),
@@ -1162,7 +1174,7 @@ func (s *ICDManagement) registerClient(ctx context.Context, req icddef.RegisterC
 	// above, and its request schema leaves the value open
 	// (packages/node/src/behavior/state/managed/values/ListManager.ts:374-381
 	// and packages/types/src/tlv/TlvOfModel.ts:221-223 at 2fc8945be).
-	if !s.inst.EnumSupported(icddef.ClientTypeEnumDef, uint64(req.ClientType)) {
+	if !s.inst.EnumSupported(icddef.ClientTypeEnumDef(s.profile), uint64(req.ClientType)) {
 		return none, spec.Errorf(contract.StatusConstraintError, "core: ICD ClientType %d is not defined in ClientTypeEnum", req.ClientType)
 	}
 	next[at] = entry

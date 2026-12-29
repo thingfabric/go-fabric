@@ -36,24 +36,24 @@ var typeSnapshotCamera = Type{
 			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
 			Mandatory: true,
 			Features:  0x4, FeatureNames: []string{"SNP"},
-			Definition: cameraavstreammanagementdef.Definition,
+			Definition: cameraavstreammanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-			Definition: occupancysensingdef.Definition,
+			Definition: occupancysensingdef.Definition(matter16),
 		},
 		{
 			ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
 			Features: 0x1, FeatureNames: []string{"TWODCART"},
-			Definition: zonemanagementdef.Definition,
+			Definition: zonemanagementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-			Definition: cameraavsettingsuserlevelmanagementdef.Definition,
+			Definition: cameraavsettingsuserlevelmanagementdef.Definition(matter16),
 		},
 	},
 }

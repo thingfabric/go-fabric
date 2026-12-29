@@ -20,6 +20,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	opdef "thingfabric.dev/go-fabric/cluster/spec/operationalstate"
 
@@ -36,7 +37,8 @@ func TestRvcOperationalStateServerParityMatterJS(t *testing.T) {
 	t.Run("supports base commands", func(t *testing.T) {
 		t.Parallel()
 		srv, err := opstate.NewRvcOperationalState(opstate.Config{
-			States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError,
+			Version: versiontest.Profile(),
+			States:  []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError,
 		})
 		if err != nil {
 			t.Fatal(err)

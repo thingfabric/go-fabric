@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/headercheck/fileheader"
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // globalAttributeFloor is the lowest global attribute id; the globals are
@@ -124,6 +125,9 @@ type fieldInfo struct {
 	v         *value
 	mandatory bool
 	nullable  bool
+	// optional is the Go form: a pointer, for a field that is not mandatory
+	// — in a union, in every version that has the struct.
+	optional bool
 	// relaxed is the reference line of the relaxation table's entry for
 	// the field (relaxed.go), empty when none.
 	relaxed string
@@ -143,16 +147,20 @@ type dataInfo struct {
 	alias string
 	// def is the descriptor's expression when the type is a module-wide
 	// one ([moduleDatatypes]); empty for a declared type, whose
-	// descriptor is goName+"Def".
+	// descriptor [generator.descriptor] names.
 	def string
 }
 
-// defName is the expression of di's descriptor.
-func (di *dataInfo) defName() string {
-	if di.def != "" {
+// descriptor is the expression of di's descriptor: the package's exported
+// variable for a host's cluster, the version's variable otherwise.
+func (g *generator) descriptor(di *dataInfo) string {
+	switch {
+	case di.def != "":
 		return di.def
+	case g.custom():
+		return di.goName + "Def"
 	}
-	return di.goName + "Def"
+	return g.descriptorOf[di.dt.Name]
 }
 
 // moduleDatatype is a global datatype of the snapshot the module types
@@ -215,37 +223,102 @@ type generator struct {
 	base *cluster
 	// style is set for a cluster of a host's snapshot.
 	style *style
+	// v are the versions of the package; nil for a host's cluster, which
+	// belongs to every version.
+	v *versioned
+	// descriptorOf names the version's descriptor variables by datatype,
+	// decoderOf the version's own decoders by Go type
+	// ([versioned.decoders]).
+	descriptorOf, decoderOf map[string]string
 }
 
 // custom reports whether the cluster is one of a host's snapshot: a
 // definition the host registers, with no server and no typed state.
 func (g *generator) custom() bool { return g.style != nil }
 
-// generate produces the package of cluster name of the matter.js snapshot.
+// generate produces the package of cluster name of one snapshot, as the only
+// version.
 func generate(snap *snapshot, name string) (*output, error) {
-	c := snap.cluster(name)
+	u, err := mergeSnapshots([]version{{line: lineOf(snap), snap: snap}})
+	if err != nil {
+		return nil, err
+	}
+	return generateVersions(u, name)
+}
+
+// lineOf is the version line a snapshot states.
+func lineOf(snap *snapshot) string {
+	parts := strings.Split(snap.Matter.Revision, ".")
+	return strings.Join(parts[:min(len(parts), 2)], ".")
+}
+
+// generateVersions produces the package of cluster name: the union of the
+// versions' types and a definition of each version that has the cluster.
+func generateVersions(u *unionSnapshot, name string) (out *output, err error) {
+	defer recoverRender(name, &out, &err)
+	c := u.merged.cluster(name)
 	if c == nil {
 		return nil, fmt.Errorf("no cluster %s in the snapshot", name)
 	}
-	return generateAs(snap, c, nil)
+	union, err := newGenerator(u.merged, c, nil, false)
+	if err != nil {
+		return nil, err
+	}
+	v := &versioned{lines: u.lines(), gens: map[string]*generator{}, union: union}
+	union.v = v
+	for _, ver := range u.versions {
+		own := ver.snap.cluster(name)
+		switch {
+		case own == nil:
+			continue
+		case own == c:
+			v.gens[ver.line] = union
+			continue
+		}
+		g, err := newGenerator(ver.snap, own, nil, true)
+		if err != nil {
+			return nil, fmt.Errorf("matter %s: %w", ver.line, err)
+		}
+		g.v = v
+		v.gens[ver.line] = g
+	}
+	if err := v.checkTypes(); err != nil {
+		return nil, fmt.Errorf("%s: %w", name, err)
+	}
+	v.adopt()
+	return union.output()
 }
 
-// generateAs produces the package of c, one of snap's clusters; st is set for
-// one of a host's.
-func generateAs(snap *snapshot, c *cluster, st *style) (out *output, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			ce, ok := r.(renderError)
-			if !ok {
-				panic(r)
-			}
-			out, err = nil, fmt.Errorf("%s: %w", c.Name, ce.err)
+// recoverRender turns a [renderError] into the error of cluster name.
+func recoverRender(name string, out **output, err *error) {
+	if r := recover(); r != nil {
+		ce, ok := r.(renderError)
+		if !ok {
+			panic(r)
 		}
-	}()
+		*out, *err = nil, fmt.Errorf("%s: %w", name, ce.err)
+	}
+}
+
+// generateAs produces the package of c, a cluster of a host's snapshot.
+func generateAs(snap *snapshot, c *cluster, st *style) (out *output, err error) {
+	defer recoverRender(c.Name, &out, &err)
+	g, err := newGenerator(snap, c, st, false)
+	if err != nil {
+		return nil, err
+	}
+	return g.output()
+}
+
+// newGenerator resolves the types of c, one of snap's clusters; st is set for
+// one of a host's. ofVersion is one version of several: a table entry that
+// names an element another version has is then no error.
+func newGenerator(snap *snapshot, c *cluster, st *style, ofVersion bool) (*generator, error) {
 	g := &generator{
 		snap: snap, c: c, pkg: packageName(c.Name),
 		used: map[string]string{}, data: map[string]*dataInfo{}, attrType: map[uint32]typeInfo{},
 		attrRelaxed: map[uint32]string{}, definitionOnly: st == nil && slices.Contains(definitionOnly, c.Name), style: st,
+		descriptorOf: map[string]string{}, decoderOf: map[string]string{},
 	}
 	if g.custom() {
 		g.pkg = customPackageName(c)
@@ -253,34 +326,42 @@ func generateAs(snap *snapshot, c *cluster, st *style) (out *output, err error) 
 	if c.Base != "" && slices.Contains(committed, c.Base) {
 		g.base = snap.cluster(c.Base)
 	}
-	for _, id := range []string{"ClusterID", "Name", "Revision", "Definition", "Extension", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
+	for _, id := range []string{"ClusterID", "Name", "Definition", "Extension", "Feature", "State", "Patch", "Server", "Declare", "Commands", "Events"} {
 		g.used[id] = "package identifier"
+	}
+	if g.custom() {
+		g.used["Revision"] = "package identifier"
 	}
 	if err := g.collect(); err != nil {
 		return nil, fmt.Errorf("%s: %w", c.Name, err)
 	}
 	if !g.custom() {
 		// Both read tables of the model's clusters by name.
-		if err := g.relax(); err != nil {
+		if err := g.relax(); err != nil && !ofVersion {
 			return nil, fmt.Errorf("%s: %w", c.Name, err)
 		}
-		if err := g.checkQuiet(); err != nil {
+		if err := g.checkQuiet(); err != nil && !ofVersion {
 			return nil, fmt.Errorf("%s: %w", c.Name, err)
 		}
 	}
+	return g, nil
+}
+
+// output writes g's files.
+func (g *generator) output() (*output, error) {
 	src, err := g.source()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", c.Name, err)
+		return nil, fmt.Errorf("%s: %w", g.c.Name, err)
 	}
 	var srv []byte
 	if !g.custom() {
 		if srv, err = g.server(); err != nil {
-			return nil, fmt.Errorf("%s: %w", c.Name, err)
+			return nil, fmt.Errorf("%s: %w", g.c.Name, err)
 		}
 	}
 	test, err := g.test()
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", c.Name, err)
+		return nil, fmt.Errorf("%s: %w", g.c.Name, err)
 	}
 	return &output{Package: g.pkg, Source: src, Server: srv, Test: test, DefinitionOnly: g.definitionOnly, Custom: g.custom()}, nil
 }
@@ -502,7 +583,7 @@ func sameJSON(a, b json.RawMessage) bool {
 
 // aliasImports are the base packages the cluster's aliased datatypes name.
 func (g *generator) aliasImports() []string {
-	var out []string
+	out := []string{"thingfabric.dev/go-fabric/internal/versiondef", "thingfabric.dev/go-fabric/internal/versiontest"}
 	for _, di := range g.dataList {
 		if di.alias != "" {
 			path := "thingfabric.dev/go-fabric/cluster/spec/" + di.alias
@@ -566,6 +647,16 @@ func (g *generator) collect() error {
 	return nil
 }
 
+// attribute is the cluster's attribute named name, nil without one.
+func (g *generator) attribute(name string) *element {
+	for _, a := range g.c.Attributes {
+		if a.Name == name {
+			return a
+		}
+	}
+	return nil
+}
+
 // attributes are the cluster's own attributes, globals excluded.
 func (g *generator) attributes() []*element {
 	var out []*element
@@ -593,8 +684,9 @@ func (g *generator) fields(vs []*value, owner string) ([]*fieldInfo, error) {
 		}
 		f := &fieldInfo{
 			id: *v.ID, name: v.Name, goName: exportName(v.Name), t: t, v: v,
-			mandatory: isMandatory(v.Conformance), nullable: v.Quality["nullable"],
+			mandatory: isMandatory(v.Conformance) && !v.optional, nullable: v.Quality["nullable"],
 		}
+		f.optional = !f.mandatory
 		if seen[f.goName] {
 			f.goName += "Field"
 		}
@@ -849,11 +941,18 @@ func (g *generator) source() ([]byte, error) {
 		// The revision is the standard cluster's.
 	case c.Revision == 0 && g.custom():
 		w.p("\tRevision uint16 = 0 // the source states none")
-	default:
+	case g.custom():
 		w.p("\tRevision uint16 = %d", c.Revision)
+	default:
+		// A version's revision is its definition's.
 	}
 	w.p(")")
 	w.p("")
+	var own []decoder
+	if g.v != nil {
+		own = g.v.decoders()
+		g.v.describe()
+	}
 
 	attrs := g.attributes()
 	if len(attrs) > 0 {
@@ -864,7 +963,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "attribute "+a.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s datatype.AttributeID = 0x%04X // %s", id, a.ID, describe(&a.Effective.value, g.confNote(a.Effective.Conformance)))
+			w.p("\t%s datatype.AttributeID = 0x%04X // %s", id, a.ID, joined(describe(&a.Effective.value, g.confNote(a.Effective.Conformance)), a.note))
 		}
 		w.p(")")
 		w.p("")
@@ -887,7 +986,7 @@ func (g *generator) source() ([]byte, error) {
 				// schema.IsTimedInvoke says the same.
 				note += ", timed"
 			}
-			w.p("\t%s datatype.CommandID = 0x%02X%s", id, cmd.ID, comment(note, g.confNote(e.Conformance)))
+			w.p("\t%s datatype.CommandID = 0x%02X%s", id, cmd.ID, comment(note, g.confNote(e.Conformance), cmd.note))
 		}
 		w.p(")")
 		w.p("")
@@ -900,7 +999,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "event "+ev.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s datatype.EventID = 0x%02X%s", id, ev.ID, comment(ev.Effective.Priority, g.confNote(ev.Effective.Conformance)))
+			w.p("\t%s datatype.EventID = 0x%02X%s", id, ev.ID, comment(ev.Effective.Priority, g.confNote(ev.Effective.Conformance), ev.note))
 		}
 		w.p(")")
 		w.p("")
@@ -918,7 +1017,7 @@ func (g *generator) source() ([]byte, error) {
 			if err := g.claim(id, "feature "+f.Name); err != nil {
 				return nil, err
 			}
-			w.p("\t%s Feature = 1 << %d // %s, %s", id, *f.Bit, f.Name, confText(f.Effective.Conformance))
+			w.p("\t%s Feature = 1 << %d // %s", id, *f.Bit, joined(f.Name, confText(f.Effective.Conformance), f.note))
 		}
 		w.p(")")
 		w.p("")
@@ -947,12 +1046,22 @@ func (g *generator) source() ([]byte, error) {
 		}
 		g.writePayload(w, p, what)
 	}
+	// A decoder no version's definition names — each has its own — is not
+	// written.
+	definitions := &writer{}
+	g.writeDefinitions(definitions)
+	named := func(decoder string) bool {
+		return strings.Contains(definitions.String(), "Decode: "+decoder+",")
+	}
 	for _, p := range g.payloads {
+		if !named("decode" + p.goName) {
+			continue
+		}
 		w.p("func decode%s(n spec.Node) (any, error) { return spec.DecodeStruct[%s](n) }", p.goName, p.goName)
 		w.p("")
 	}
 	for _, a := range g.attributes() {
-		if dec := g.attrDecoder(a); dec != "" {
+		if dec := g.attrDecoder(a); dec != "" && named("decodeAttr"+exportName(a.Name)) {
 			w.p("func decodeAttr%s(n spec.Node) (any, error) {", exportName(a.Name))
 			w.p("\t%s", dec)
 			w.p("}")
@@ -960,10 +1069,10 @@ func (g *generator) source() ([]byte, error) {
 		}
 	}
 
-	g.writeDefinition(w)
-	if !g.custom() {
-		w.p("func init() { spec.Register(Definition) }")
+	for _, d := range own {
+		d.write(w)
 	}
+	w.WriteString(definitions.String())
 
 	out, err := formatGo(w.Bytes(), g.aliasImports()...)
 	if err != nil {
@@ -982,12 +1091,12 @@ func (g *generator) head(w *writer) {
 		derived = ", derived from " + c.Base
 	}
 	w.p("// Package %s is the generated definition of the Matter %s cluster", g.pkg, c.Name)
-	w.p("// (0x%04X, revision %d%s), from the matter.js model at %s (Matter %s).", c.ID, c.Revision, derived, short(g.snap.Matter.SourceCommit), g.snap.Matter.Revision)
+	w.p("// (0x%04X, %s%s), from the matter.js model at %s (Matter %s).", c.ID, g.v.revisions(), derived, short(g.snap.Matter.SourceCommit), g.snap.Matter.Revision)
 	w.p("//")
 	w.p("// It declares the cluster's ids, typed enums, bitmaps and structs with their")
 	w.p("// TLV codecs, the command and event payloads, and [Definition], the metadata")
 	w.p("// the cluster/spec runtime derives lists, privileges and write checks from.")
-	w.p("// Importing the package registers the definition with spec.Register, so the")
+	w.p("// Importing the package states the definition to spec.DefinitionsOf, so the")
 	w.p("// bridge decodes the cluster's request payloads.")
 }
 
@@ -1042,12 +1151,12 @@ func featureTitle(f *feature) string {
 }
 
 // confComment is the trailing comment of an enum value or a bitmap member:
-// its conformance, when it states one.
-func confComment(c *conformance) string {
-	if c == nil || c.Text == "" {
-		return ""
+// its conformance, when it states one, and its version note.
+func confComment(c *conformance, note string) string {
+	if c == nil {
+		return comment(note)
 	}
-	return " // " + c.Text
+	return comment(c.Text, note)
 }
 
 // confField is the Conformance field of a literal, left out when the
@@ -1154,7 +1263,9 @@ func qualityText(q map[string]bool) string {
 func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 	d := di.dt
 	if di.alias != "" {
-		return nil // the base package's
+		// The type is the base package's, its description each package's own.
+		g.v.writeDescriptor(w, di, "")
+		return nil
 	}
 	switch di.kind {
 	case kindEnum:
@@ -1172,13 +1283,74 @@ func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 				if err := g.claim(id, d.Name+" value "+f.Name); err != nil {
 					return err
 				}
-				w.p("\t%s %s = %d%s", id, di.goName, *f.ID, confComment(f.Conformance))
+				w.p("\t%s %s = %d%s", id, di.goName, *f.ID, confComment(f.Conformance, f.note))
 			}
 			w.p(")")
 			w.p("")
 		}
-		w.p("// %sDef describes %s.", di.goName, d.Name)
-		w.p("var %sDef = &spec.Enum{Name: %q, Bits: %d, Values: []spec.EnumValue{", di.goName, d.Name, di.bits)
+		g.writeDescriptor(w, di)
+	case kindBitmap:
+		w.p("// %s is the %s %s.", di.goName, d.Name, d.Type)
+		w.p("type %s %s", di.goName, goInt(di.bits, false))
+		w.p("")
+		members, err := bitmapMembers(d)
+		if err != nil {
+			return err
+		}
+		if len(members) > 0 {
+			w.p("// %s bits; a member wider than one bit is its mask.", di.goName)
+			w.p("const (")
+			for _, m := range members {
+				id := g.prefix(di) + exportName(m.name)
+				if err := g.claim(id, d.Name+" member "+m.name); err != nil {
+					return err
+				}
+				if m.width == 1 {
+					w.p("\t%s %s = 1 << %d%s", id, di.goName, m.bit, confComment(m.conformance, m.note))
+				} else {
+					w.p("\t%s %s = 0x%X // bits %d..%d%s", id, di.goName, (uint64(1)<<m.width-1)<<m.bit, m.bit, m.bit+m.width-1,
+						strings.Replace(confComment(m.conformance, m.note), " //", ",", 1))
+				}
+			}
+			w.p(")")
+			w.p("")
+		}
+		g.writeDescriptor(w, di)
+	case kindStruct:
+		g.writePayload(w, &payload{goName: di.goName, what: d.Name, fields: di.fields}, "the "+d.Name+" struct")
+		g.writeDescriptor(w, di)
+	default:
+	}
+	return nil
+}
+
+// bitmapMember is a member of a bitmap.
+type bitmapMember struct {
+	name        string
+	bit, width  uint
+	conformance *conformance
+	note        string
+}
+
+func bitmapMembers(d *datatype) ([]bitmapMember, error) {
+	out := make([]bitmapMember, 0, len(d.Fields))
+	for _, f := range d.Fields {
+		bit, width, ok := bitsOf(f.Constraint)
+		if !ok {
+			return nil, fmt.Errorf("bitmap %s member %s has no bit", d.Name, f.Name)
+		}
+		out = append(out, bitmapMember{f.Name, bit, width, f.Conformance, f.note})
+	}
+	return out, nil
+}
+
+// descriptorLiteral is the literal that describes di: a spec.Enum, a
+// spec.Bitmap or a spec.Struct.
+func (g *generator) descriptorLiteral(di *dataInfo) string {
+	w, d := &writer{}, di.dt
+	switch di.kind {
+	case kindEnum:
+		w.p("&spec.Enum{Name: %q, Bits: %d, Values: []spec.EnumValue{", d.Name, di.bits)
 		for _, f := range d.Fields {
 			if f.ID != nil {
 				w.p("\t{Value: %d, Name: %q%s},", *f.ID, f.Name, confField(f.Conformance))
@@ -1190,58 +1362,35 @@ func (g *generator) writeDatatype(w *writer, di *dataInfo) error {
 				w.p("\t{Name: %q, Min: %d, Max: %d%s},", r.f.Name, r.lo, r.hi, confField(r.f.Conformance))
 			}
 		}
-		w.p("}}")
-		w.p("")
+		w.WriteString("}}")
 	case kindBitmap:
-		w.p("// %s is the %s %s.", di.goName, d.Name, d.Type)
-		w.p("type %s %s", di.goName, goInt(di.bits, false))
-		w.p("")
-		type member struct {
-			name        string
-			bit, width  uint
-			conformance *conformance
+		members, err := bitmapMembers(d)
+		if err != nil {
+			panic(renderError{err})
 		}
-		var members []member
-		for _, f := range d.Fields {
-			bit, width, ok := bitsOf(f.Constraint)
-			if !ok {
-				return fmt.Errorf("bitmap %s member %s has no bit", d.Name, f.Name)
-			}
-			members = append(members, member{f.Name, bit, width, f.Conformance})
-		}
-		if len(members) > 0 {
-			w.p("// %s bits; a member wider than one bit is its mask.", di.goName)
-			w.p("const (")
-			for _, m := range members {
-				id := g.prefix(di) + exportName(m.name)
-				if err := g.claim(id, d.Name+" member "+m.name); err != nil {
-					return err
-				}
-				if m.width == 1 {
-					w.p("\t%s %s = 1 << %d%s", id, di.goName, m.bit, confComment(m.conformance))
-				} else {
-					w.p("\t%s %s = 0x%X // bits %d..%d%s", id, di.goName, (uint64(1)<<m.width-1)<<m.bit, m.bit, m.bit+m.width-1,
-						strings.Replace(confComment(m.conformance), " //", ",", 1))
-				}
-			}
-			w.p(")")
-			w.p("")
-		}
-		w.p("// %sDef describes %s.", di.goName, d.Name)
-		w.p("var %sDef = &spec.Bitmap{Name: %q, Bits: %d, Members: []spec.BitmapMember{", di.goName, d.Name, di.bits)
+		w.p("&spec.Bitmap{Name: %q, Bits: %d, Members: []spec.BitmapMember{", d.Name, di.bits)
 		for _, m := range members {
 			w.p("\t{Name: %q, Bit: %d, Width: %d%s},", m.name, m.bit, m.width, confField(m.conformance))
 		}
-		w.p("}}")
-		w.p("")
-	case kindStruct:
-		g.writePayload(w, &payload{goName: di.goName, what: d.Name, fields: di.fields}, "the "+d.Name+" struct")
-		w.p("// %sDef describes %s.", di.goName, d.Name)
-		w.p("var %sDef = &spec.Struct{Name: %q, Fields: %s}", di.goName, d.Name, g.fieldsLiteral("struct "+d.Name, di.fields))
-		w.p("")
+		w.WriteString("}}")
 	default:
+		fmt.Fprintf(w, "&spec.Struct{Name: %q, Fields: %s}", d.Name, g.fieldsLiteral("struct "+d.Name, di.fields))
 	}
-	return nil
+	return w.String()
+}
+
+// writeDescriptor writes di's descriptor: a host's as the exported variable,
+// the versions' as one variable per distinct literal and the function that
+// chooses among them.
+func (g *generator) writeDescriptor(w *writer, di *dataInfo) {
+	name := di.goName + "Def"
+	if g.custom() {
+		w.p("// %s describes %s.", name, di.dt.Name)
+		w.p("var %s = %s", name, g.descriptorLiteral(di))
+		w.p("")
+		return
+	}
+	g.v.writeDescriptor(w, di, name)
 }
 
 // prefix is the prefix of a datatype's value constants: its name without
@@ -1319,10 +1468,10 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 		w.p("type %s struct {", p.goName)
 		for _, f := range p.fields {
 			t := f.goType()
-			if !f.mandatory {
+			if f.optional {
 				t = "*" + t
 			}
-			w.p("\t%s %s // %d: %s", f.goName, t, f.id, fieldNote(f, g.confNote(f.v.Conformance)))
+			w.p("\t%s %s // %d: %s", f.goName, t, f.id, joined(fieldNote(f, g.confNote(f.v.Conformance)), f.v.note))
 		}
 		w.p("}")
 	}
@@ -1332,7 +1481,7 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 	w.p("\tenc.StartStruct(tag)")
 	for _, f := range p.fields {
 		put := putExpr(f)
-		if f.mandatory {
+		if !f.optional {
 			w.p("\t%s(enc, tlv.ContextTag(%d), v.%s)", put, f.id, f.goName)
 		} else {
 			w.p("\tspec.PutOptional(enc, tlv.ContextTag(%d), v.%s, %s)", f.id, f.goName, put)
@@ -1347,28 +1496,8 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 	} else {
 		w.p("func (v *%s) DecodeTLV(n spec.Node) error {", p.goName)
 		w.p("\treturn spec.DecodeFields(n, %q,", p.what)
-		for _, f := range p.fields {
-			dec := decExpr(f)
-			if p.setByServer(f) {
-				// spec.BindFabricIndex holds the range the snapshot states.
-				if dec != fabricIndexDecoder {
-					panic("clustergen: " + p.goName + ": the FabricIndex decodes as " + dec + ", spec.BindFabricIndex as " + fabricIndexDecoder)
-				}
-				w.p("\t\tspec.BindFabricIndex(&v.%s),", f.goName)
-				continue
-			}
-			if f.relaxed != "" {
-				// The server judges the value (the relaxation table,
-				// relaxed.go); the decoder holds the type's width only.
-				unbounded := *f
-				unbounded.v = nil
-				dec = decExpr(&unbounded)
-				w.p("\t\t// %s: the constraint %q is the server's to judge (%s).", f.name, constraintText(f), f.relaxed)
-			}
-			if !f.mandatory {
-				dec = "spec.DecodeOptional(" + dec + ")"
-			}
-			w.p("\t\tspec.Bind(%d, %q, %t, &v.%s, %s),", f.id, f.name, f.mandatory, f.goName, dec)
+		for _, l := range g.binds(p) {
+			w.p("\t\t%s", l)
 		}
 		w.p("\t)")
 		w.p("}")
@@ -1408,6 +1537,53 @@ func (g *generator) writePayload(w *writer, p *payload, what string) {
 		w.p("func (%s) RequestCommand() (clusterID datatype.ClusterID, commandID datatype.CommandID) { return ClusterID, Cmd%s }", p.goName, exportName(p.command.Name))
 		w.p("")
 	}
+}
+
+// writeDefinitions writes the definition of a host's cluster, or those of the
+// package's versions.
+func (g *generator) writeDefinitions(w *writer) {
+	if !g.custom() {
+		g.v.definitions(w)
+		return
+	}
+	if g.c.Extension {
+		w.p("// Extension are the elements added to the %s cluster.", g.c.Name)
+		w.p("var Extension = %s", g.definitionLiteral())
+	} else {
+		w.p("// Definition is the %s cluster definition.", g.c.Name)
+		w.p("var Definition = %s", g.definitionLiteral())
+	}
+	w.p("")
+}
+
+// binds are the arguments of spec.DecodeFields that read p's fields as g's
+// snapshot states them.
+func (g *generator) binds(p *payload) []string {
+	var out []string
+	for _, f := range p.fields {
+		dec := g.decExpr(f)
+		if p.setByServer(f) && !f.optional {
+			// spec.BindFabricIndex holds the range the snapshot states.
+			if dec != fabricIndexDecoder {
+				panic("clustergen: " + p.goName + ": the FabricIndex decodes as " + dec + ", spec.BindFabricIndex as " + fabricIndexDecoder)
+			}
+			out = append(out, fmt.Sprintf("spec.BindFabricIndex(&v.%s),", f.goName))
+			continue
+		}
+		if f.relaxed != "" {
+			// The server judges the value (the relaxation table,
+			// relaxed.go); the decoder holds the type's width only.
+			unbounded := *f
+			unbounded.v = nil
+			dec = g.decExpr(&unbounded)
+			out = append(out, fmt.Sprintf("// %s: the constraint %q is the server's to judge (%s).", f.name, constraintText(f), f.relaxed))
+		}
+		if f.optional {
+			dec = "spec.DecodeOptional(" + dec + ")"
+		}
+		out = append(out, fmt.Sprintf("spec.Bind(%d, %q, %t, &v.%s, %s),", f.id, f.name, f.mandatory, f.goName, dec))
+	}
+	return out
 }
 
 // fabricIndexField is the global field FabricIndex of fabric-scoped data
@@ -1474,8 +1650,8 @@ func basePut(t typeInfo) string {
 
 // decExpr is the spec.Decoder expression of a field's value, bounded by its
 // numeric or length constraint as TlvOfModel bounds it.
-func decExpr(f *fieldInfo) string {
-	dec := baseDec(f.t, f.v)
+func (g *generator) decExpr(f *fieldInfo) string {
+	dec := g.baseDec(f.t, f.v)
 	if f.nullable {
 		dec = "spec.DecodeNullable(" + dec + ")"
 	}
@@ -1486,7 +1662,7 @@ func decExpr(f *fieldInfo) string {
 // integer type beyond its width (ModelBounds.NumericRanges).
 var typeBounds = map[string][2]int64{"percent": {0, 100}, "percent100ths": {0, 10000}}
 
-func baseDec(t typeInfo, v *value) string {
+func (g *generator) baseDec(t typeInfo, v *value) string {
 	var c *constraint
 	if v != nil {
 		c = v.Constraint
@@ -1531,15 +1707,18 @@ func baseDec(t typeInfo, v *value) string {
 		}
 		return "spec.DecodeBytes"
 	case kindStruct:
+		if own := g.decoderOf[t.goType]; own != "" {
+			return own
+		}
 		return "spec.DecodeStruct[" + t.goType + "]"
 	case kindList:
-		entry := decExpr(t.elem)
+		entry := g.decExpr(t.elem)
 		if t.elem.relaxed != "" {
 			// The server judges each entry (relaxed.go,
 			// relaxRequestListEntry); the decoder holds its width only.
 			unbounded := *t.elem
 			unbounded.v = nil
-			entry = decExpr(&unbounded)
+			entry = g.decExpr(&unbounded)
 		}
 		if lo, hi, ok := lengthBounds(c); ok {
 			return fmt.Sprintf("spec.DecodeListIn(%s, %d, %d)", entry, lo, hi)
@@ -1605,9 +1784,9 @@ func (g *generator) attrDecoder(a *element) string {
 	var body string
 	switch {
 	case t.kind == kindStruct:
-		body = "return " + decExpr(f) + "(n)"
+		body = "return " + g.decExpr(f) + "(n)"
 	case t.kind == kindList && t.elem.t.kind == kindStruct && !t.elem.nullable:
-		body = fmt.Sprintf("v, err := %s(n)\n\treturn spec.List[%s](v), err", decExpr(f), t.elem.t.goType)
+		body = fmt.Sprintf("v, err := %s(n)\n\treturn spec.List[%s](v), err", g.decExpr(f), t.elem.t.goType)
 	default:
 		return ""
 	}
@@ -1619,16 +1798,20 @@ func (g *generator) attrDecoder(a *element) string {
 	return body
 }
 
-func (g *generator) writeDefinition(w *writer) {
-	c := g.c
-	if c.Extension {
-		w.p("// Extension are the elements added to the %s cluster.", c.Name)
-		w.p("var Extension = &spec.Extension{")
+// definitionLiteral is the literal of the cluster's definition as g's
+// snapshot states it.
+func (g *generator) definitionLiteral() string {
+	w, c := &writer{}, g.c
+	switch {
+	case c.Extension:
+		w.p("&spec.Extension{")
 		w.p("\tCluster: ClusterID, Name: Name,")
-	} else {
-		w.p("// Definition is the %s cluster definition.", c.Name)
-		w.p("var Definition = &spec.Cluster{")
+	case g.custom():
+		w.p("&spec.Cluster{")
 		w.p("\tID: ClusterID, Name: Name, Revision: Revision,")
+	default:
+		w.p("&spec.Cluster{")
+		w.p("\tID: ClusterID, Name: Name, Revision: %d,", c.Revision)
 	}
 	if c.Base != "" {
 		w.p("\tBase: %q,", c.Base)
@@ -1672,7 +1855,7 @@ func (g *generator) writeDefinition(w *writer) {
 			if lit := p.check.literal(); lit != "" {
 				w.p("\t\t\tCheck: %s,", lit)
 			}
-			w.p("\t\t\tDecode: decode%s,", p.goName)
+			w.p("\t\t\tDecode: %s,", g.payloadDecoder(p))
 			w.p("\t\t},")
 		}
 		w.p("\t},")
@@ -1691,13 +1874,22 @@ func (g *generator) writeDefinition(w *writer) {
 			if len(p.fields) > 0 {
 				w.p("\t\t\tFields: %s,", g.fieldsLiteral("event "+ev.Name, p.fields))
 			}
-			w.p("\t\t\tDecode: decode%s,", p.goName)
+			w.p("\t\t\tDecode: %s,", g.payloadDecoder(p))
 			w.p("\t\t},")
 		}
 		w.p("\t},")
 	}
-	w.p("}")
-	w.p("")
+	w.WriteString("}")
+	return w.String()
+}
+
+// payloadDecoder is the Decode of a command or an event: the package's
+// function, or one that calls the version's own decoder.
+func (g *generator) payloadDecoder(p *payload) string {
+	if own := g.decoderOf[p.goName]; own != "" {
+		return "func(n spec.Node) (any, error) { return " + own + "(n) }"
+	}
+	return "decode" + p.goName
 }
 
 // writeAttribute writes one attribute of the definition.
@@ -1732,8 +1924,12 @@ func (g *generator) writeAttribute(w *writer, a *element) {
 	if d := g.quietInterval(a); d > 0 {
 		w.p("\t\t\tQuietInterval: %s,", durationLiteral(d))
 	}
-	if g.attrDecoder(a) != "" {
-		w.p("\t\t\tDecode: decodeAttr%s,", exportName(a.Name))
+	if dec := g.attrDecoder(a); dec != "" {
+		if g.v != nil && dec != g.v.union.attrDecoder(g.v.union.attribute(a.Name)) {
+			w.p("\t\t\tDecode: func(n spec.Node) (any, error) {\n%s\n},", dec)
+		} else {
+			w.p("\t\t\tDecode: decodeAttr%s,", exportName(a.Name))
+		}
 	}
 	w.p("\t\t},")
 }
@@ -1768,12 +1964,12 @@ func (g *generator) typeLiteral(t typeInfo, v *value) string {
 	if t.dt != nil {
 		switch t.kind {
 		case kindEnum:
-			parts = append(parts, "Enum: "+t.dt.defName())
+			parts = append(parts, "Enum: "+g.descriptor(t.dt))
 		case kindBitmap:
-			parts = append(parts, "Bitmap: "+t.dt.goName+"Def")
+			parts = append(parts, "Bitmap: "+g.descriptor(t.dt))
 		case kindStruct:
 			if g.data[t.dt.dt.Name] == t.dt {
-				parts = append(parts, "Struct: "+t.dt.goName+"Def")
+				parts = append(parts, "Struct: "+g.descriptor(t.dt))
 			} else {
 				parts = append(parts, fmt.Sprintf("Struct: &spec.Struct{Name: %q, Fields: %s}", t.dt.goName, g.fieldsLiteral("struct "+t.dt.goName, t.dt.fields)))
 			}
@@ -2487,20 +2683,15 @@ func (g *generator) test() ([]byte, error) {
 	served := !g.definitionOnly && !g.custom()
 	g.snapshotTest(w, served)
 	if !g.c.Extension || g.hasNamedValues() {
-		g.constantsTest(w)
+		g.versionTests(w, "TestConstantsMatchTheDefinition", []string{
+			"holds the generated constants",
+			"against the definition and the datatype descriptors.",
+		}, (*generator).constantChecks)
 	}
-	trips := g.roundTrips()
-	if len(trips) > 0 {
-		w.p("")
-		w.p("// TestCodecsRoundTrip encodes a populated value of every generated")
-		w.p("// struct and payload and decodes it back.")
-		w.p("func TestCodecsRoundTrip(t *testing.T) {")
-		w.p("\tt.Parallel()")
-		for _, line := range trips {
-			w.p("%s", line)
-		}
-		w.p("}")
-	}
+	g.versionTests(w, "TestCodecsRoundTrip", []string{
+		"encodes a populated value of every generated",
+		"struct and payload and decodes it back.",
+	}, (*generator).roundTrips)
 	if clones := g.clones(); len(clones) > 0 {
 		w.p("")
 		w.p("// TestCloneIsDeep holds every generated Clone to a deep copy:")
@@ -2579,25 +2770,94 @@ func (g *generator) snapshotTest(w *writer, served bool) {
 		if g.custom() {
 			w.p("\tspectest.%s(t, %q, Definition)", check, g.style.fromPackage)
 		} else {
-			w.p("\tspectest.%s(t, Definition)", check)
+			w.p("\tfor _, p := range []*schema.VersionProfile{%s} {", versionsOf(g.v.have()))
+			w.p("\t\tspectest.%s(t, p, Definition(p))", check)
+			w.p("\t}")
 		}
 		w.p("}")
 	}
 }
 
-// constantsTest writes TestConstantsMatchTheDefinition: the Feature
+// versionsOf lists the test profiles of the lines.
+func versionsOf(lines []string) string {
+	out := make([]string, 0, len(lines))
+	for _, l := range lines {
+		out = append(out, fmt.Sprintf("versiontest.Of(%q)", l))
+	}
+	return strings.Join(out, ", ")
+}
+
+// versionTests writes one test for each distinct body the versions'
+// generators make — a host's cluster has one, without a version; name's doc
+// follows it. A body reaches its version as p.
+func (g *generator) versionTests(w *writer, name string, doc []string, body func(*generator) []string) {
+	write := func(name string, lines, stmts []string) {
+		if len(stmts) == 0 {
+			return
+		}
+		w.p("")
+		w.p("// %s %s", name, doc[0])
+		for _, d := range doc[1:] {
+			w.p("// %s", d)
+		}
+		w.p("func %s(t *testing.T) {", name)
+		w.p("\tt.Parallel()")
+		uses := strings.Contains(strings.Join(stmts, "\n"), "(p)")
+		switch {
+		case !uses:
+		case len(lines) == 1:
+			w.p("\tp := %s", versionsOf(lines))
+		default:
+			w.p("\tfor _, p := range []*schema.VersionProfile{%s} {", versionsOf(lines))
+			defer w.p("\t}")
+		}
+		for _, l := range stmts {
+			w.p("%s", l)
+		}
+	}
+	if g.custom() {
+		write(name, nil, body(g))
+		w.closeTest(body(g))
+		return
+	}
+	var order []string
+	lines, stmts := map[string][]string{}, map[string][]string{}
+	for _, line := range g.v.have() {
+		b := body(g.v.gens[line])
+		key := strings.Join(b, "\n")
+		if lines[key] == nil {
+			order = append(order, key)
+			stmts[key] = b
+		}
+		lines[key] = append(lines[key], line)
+	}
+	for i, key := range order {
+		n := name
+		if i > 0 {
+			n += versioninput.Suffix(lines[key][0])
+		}
+		write(n, lines[key], stmts[key])
+		w.closeTest(stmts[key])
+	}
+}
+
+// closeTest closes a test whose statements are stmts; none were none.
+func (w *writer) closeTest(stmts []string) {
+	if len(stmts) > 0 {
+		w.p("}")
+	}
+}
+
+// constantChecks is the body of TestConstantsMatchTheDefinition: the Feature
 // constants against Definition's feature bits, and every enum's and
 // bitmap's constants against its descriptor, through the type the
 // constants are declared with. Definition is held against the snapshot by
 // TestDefinitionMatchesSnapshot, so a constant that drifted from its bit
 // fails here (the types are reached by a test, not annotated as
 // reachable).
-func (g *generator) constantsTest(w *writer) {
-	w.p("")
-	w.p("// TestConstantsMatchTheDefinition holds the generated constants")
-	w.p("// against the definition and the datatype descriptors.")
-	w.p("func TestConstantsMatchTheDefinition(t *testing.T) {")
-	w.p("\tt.Parallel()")
+func (g *generator) constantChecks() []string {
+	var out []string
+	p := func(format string, args ...any) { out = append(out, fmt.Sprintf(format, args...)) }
 	features := make([]string, 0, len(g.c.Features))
 	features = append(features, "t", g.held())
 	for _, f := range g.c.Features {
@@ -2609,20 +2869,20 @@ func (g *generator) constantsTest(w *writer) {
 	if len(g.c.Features) == 0 {
 		featureType = "uint32"
 	}
-	w.p("\tspectest.CheckFeatures[%s](%s)", featureType, strings.Join(features, ", "))
+	p("\tspectest.CheckFeatures[%s](%s)", featureType, strings.Join(features, ", "))
 	if len(g.c.Features) > 0 {
 		// #40: every Feature is a spec.FeatureBit of this cluster.
-		w.p("\tfor _, f := range []spec.FeatureBit{%s} {", strings.Join(features[2:], ", "))
-		w.p("\t\tif f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {")
-		w.p("\t\t\tt.Errorf(\"feature 0x%%X: mask 0x%%X, cluster 0x%%X\", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())")
-		w.p("\t\t}")
-		w.p("\t}")
+		p("\tfor _, f := range []spec.FeatureBit{%s} {", strings.Join(features[2:], ", "))
+		p("\t\tif f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {")
+		p("\t\t\tt.Errorf(\"feature 0x%%X: mask 0x%%X, cluster 0x%%X\", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())")
+		p("\t\t}")
+		p("\t}")
 	}
 	for _, di := range g.dataList {
 		if di.alias != "" {
 			continue // the base package's test holds it
 		}
-		args := []string{"t", di.goName + "Def"}
+		args := []string{"t", g.described(di)}
 		switch di.kind {
 		case kindEnum:
 			for _, f := range di.dt.Fields {
@@ -2637,9 +2897,9 @@ func (g *generator) constantsTest(w *writer) {
 		default:
 			continue
 		}
-		w.p("\tspectest.Check%s[%s](%s)", di.kind, di.goName, strings.Join(args, ", "))
+		p("\tspectest.Check%s[%s](%s)", di.kind, di.goName, strings.Join(args, ", "))
 	}
-	w.p("}")
+	return out
 }
 
 // roundTrips is the body of the generated TestCodecsRoundTrip, one line
@@ -2714,7 +2974,7 @@ func (g *generator) sample(p *payload, depth int) string {
 	parts := make([]string, 0, len(p.fields))
 	for _, f := range p.fields {
 		v := g.sampleField(f, depth)
-		if !f.mandatory {
+		if f.optional {
 			v = "spectest.Ptr(" + v + ")"
 		}
 		parts = append(parts, f.goName+": "+v)
@@ -2828,7 +3088,7 @@ func structDefault(t typeInfo) string {
 	}
 	var parts []string
 	for _, f := range t.dt.fields {
-		if f.v == nil || !f.mandatory || f.nullable || len(f.v.Default) == 0 {
+		if f.v == nil || f.optional || f.nullable || len(f.v.Default) == 0 {
 			continue
 		}
 		var x any
@@ -2867,7 +3127,7 @@ func payloadNeedsClone(fields []*fieldInfo) bool {
 // fieldNeedsClone reports whether a struct field's value holds a slice or
 // a pointer: an optional field is a pointer itself.
 func fieldNeedsClone(f *fieldInfo) bool {
-	return !f.mandatory || typeNeedsClone(f.t, map[*dataInfo]bool{})
+	return f.optional || typeNeedsClone(f.t, map[*dataInfo]bool{})
 }
 
 // typeNeedsClone reports whether a value of t holds a slice or a pointer
@@ -2882,7 +3142,7 @@ func typeNeedsClone(t typeInfo, seen map[*dataInfo]bool) bool {
 		}
 		seen[t.dt] = true
 		for _, f := range t.dt.fields {
-			if !f.mandatory || typeNeedsClone(f.t, seen) {
+			if f.optional || typeNeedsClone(f.t, seen) {
 				return true
 			}
 		}
@@ -2895,7 +3155,7 @@ func typeNeedsClone(t typeInfo, seen map[*dataInfo]bool) bool {
 // fieldCloneExpr is the Go expression of a deep copy of the struct field
 // f's value src: an optional field's pointer copied with its value.
 func fieldCloneExpr(f *fieldInfo, src string) string {
-	if f.mandatory {
+	if !f.optional {
 		return valueCloneExpr(f.t, f.nullable, src)
 	}
 	return pointerCloneExpr(f.goType(), f.t, f.nullable, src)

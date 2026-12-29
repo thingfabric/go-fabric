@@ -10,10 +10,12 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"math"
 	"slices"
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/spec/basicinformation"
 	"thingfabric.dev/go-fabric/cluster/spec/descriptor"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/ordered"
@@ -66,6 +68,10 @@ type structure struct {
 	mu  *sync.RWMutex
 	log *slog.Logger
 	p   *persister
+
+	// version is the Matter version the peer's data is described in
+	// ([structure.describePeer]).
+	version *schema.VersionProfile
 
 	endpoints map[datatype.EndpointNumber]*Endpoint
 	root      *Endpoint
@@ -134,6 +140,7 @@ type structure struct {
 func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 	s := &structure{
 		mu: mu, log: log, p: p,
+		version:        schema.VersionProfileNearest(0),
 		endpoints:      map[datatype.EndpointNumber]*Endpoint{},
 		composition:    map[*Endpoint]schema.Composition{},
 		reportedLists:  map[*Endpoint]map[uint32]bool{},
@@ -189,6 +196,16 @@ func (s *structure) takeSaves() []saveJob {
 func (s *structure) loadCache(stored []StoredEndpoint) error {
 	stored = s.cutBackStored(stored)
 	for _, se := range stored {
+		for _, sc := range se.Clusters {
+			if se.Number != 0 || sc.ID != basicinformation.ClusterID {
+				continue
+			}
+			if n, err := decodeReported(sc.Values[basicinformation.AttrSpecificationVersion]); err == nil {
+				s.describePeer(n)
+			}
+		}
+	}
+	for _, se := range stored {
 		ep := s.endpointFor(se.Number)
 		clusters := slices.Clone(se.Clusters)
 		if i := slices.IndexFunc(clusters, func(c StoredCluster) bool { return c.ID == descriptor.ClusterID }); i > 0 {
@@ -228,6 +245,30 @@ func (s *structure) loadCache(stored []StoredEndpoint) error {
 	}
 	s.emitPendingStructureEvents()
 	return nil
+}
+
+// describePeer takes the SpecificationVersion the peer's root states: from
+// here on its data is described in the version nearest to it
+// ([schema.VersionProfileNearest]). It runs ahead of the values of the same
+// report, so a peer's first report is read whole in its own version. A peer
+// that states another version later — its firmware was updated — has every
+// cluster described and shaped anew.
+func (s *structure) describePeer(specificationVersion spec.Node) {
+	if !isUint(specificationVersion) || specificationVersion.El.Uint > math.MaxUint32 {
+		return
+	}
+	version := schema.VersionProfileNearest(uint32(specificationVersion.El.Uint))
+	if s.version.Holds(version) == nil {
+		return
+	}
+	s.version = version
+	for _, ep := range s.endpoints {
+		for _, c := range ep.clusters {
+			c.desc.Store(describe(version, c.id))
+			c.current = nil
+			s.shapeCluster(ep, c)
+		}
+	}
 }
 
 // injectVersionFilters are the DataVersionFilters for the clusters req reads
@@ -354,6 +395,11 @@ func (s *structure) mutate(sc scope, r *Report, emitEvents bool, in *origin) {
 	q := &mutateContext{endpointsWithData: map[datatype.EndpointNumber]bool{}, clustersWithData: map[*Cluster]bool{}, emitsEvents: emitEvents, in: from}
 	var cur *batch
 	attrs := s.admit(sc, r)
+	for i := range attrs {
+		if p := attrs[i].Path; p.Endpoint == 0 && p.Cluster == basicinformation.ClusterID && p.Attribute == basicinformation.AttrSpecificationVersion {
+			s.describePeer(attrs[i].Value)
+		}
+	}
 	for i := range attrs {
 		cur = s.mutateAttribute(&attrs[i], sc, cur, q)
 	}
@@ -579,13 +625,21 @@ func (s *structure) checkUnlistedSeedValues(c *Cluster) {
 	}
 }
 
-// synchronizeCluster gives the cluster a shape once it lists an attribute or
-// a command. On an installed endpoint the shape waits for the structural
-// apply, as a rebuild where the endpoint exposes the cluster already and as
-// an install where it does not; on any other it takes effect here. A
+// synchronizeCluster gives the cluster its shape ([structure.shapeCluster]); a
 // Descriptor's lists are read next (synchronizeDescriptor).
 // #synchronizeCluster, ClientStructure.ts:890-985 at 2fc8945be.
 func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithData map[*Cluster]bool) {
+	s.shapeCluster(ep, c)
+	if c.id == descriptor.ClusterID {
+		s.synchronizeDescriptor(ep, c.cache.values, clustersWithData)
+	}
+}
+
+// shapeCluster gives the cluster a shape once it lists an attribute or a
+// command. On an installed endpoint the shape waits for the structural apply,
+// as a rebuild where the endpoint exposes the cluster already and as an
+// install where it does not; on any other it takes effect here.
+func (s *structure) shapeCluster(ep *Endpoint, c *Cluster) {
 	if c.current == nil {
 		c.readInput()
 		if c.buildable() {
@@ -602,9 +656,6 @@ func (s *structure) synchronizeCluster(ep *Endpoint, c *Cluster, clustersWithDat
 				c.current, c.injected = sh, sh
 			}
 		}
-	}
-	if c.id == descriptor.ClusterID {
-		s.synchronizeDescriptor(ep, c.cache.values, clustersWithData)
 	}
 }
 
@@ -815,7 +866,7 @@ func (s *structure) clusterFor(ep *Endpoint, id datatype.ClusterID) *Cluster {
 	if c := ep.clusters[id]; c != nil {
 		return c
 	}
-	c := newCluster(s.mu, id, newCache(s.p, ep.number, id, nil, nil))
+	c := newCluster(s.mu, s.version, id, newCache(s.p, ep.number, id, nil, nil))
 	ep.clusters[id] = c
 	if s.endpoints[ep.number] == ep {
 		s.bytes += imageClusterBytes

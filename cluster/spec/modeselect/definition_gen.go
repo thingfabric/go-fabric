@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package modeselect
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0050
 	Name                         = "ModeSelect"
-	Revision  uint16             = 2
 )
 
 // Attribute ids.
@@ -97,12 +97,16 @@ func (v ModeOptionStruct) Clone() ModeOptionStruct {
 	return c
 }
 
-// ModeOptionStructDef describes ModeOptionStruct.
-var ModeOptionStructDef = &spec.Struct{Name: "ModeOptionStruct", Fields: []spec.Field{
+var defModeOptionStruct = &spec.Struct{Name: "ModeOptionStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 	{ID: 1, Name: "Mode", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}},
-	{ID: 2, Name: "SemanticTags", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SemanticTagStruct", Kind: spec.KindStruct, Struct: SemanticTagStructDef}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
+	{ID: 2, Name: "SemanticTags", Type: spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "SemanticTagStruct", Kind: spec.KindStruct, Struct: defSemanticTagStruct}}}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// ModeOptionStructDef describes ModeOptionStruct in the Matter version of p.
+func ModeOptionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defModeOptionStruct)
+}
 
 // SemanticTagStruct is the SemanticTagStruct struct.
 type SemanticTagStruct struct {
@@ -126,11 +130,15 @@ func (v *SemanticTagStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// SemanticTagStructDef describes SemanticTagStruct.
-var SemanticTagStructDef = &spec.Struct{Name: "SemanticTagStruct", Fields: []spec.Field{
+var defSemanticTagStruct = &spec.Struct{Name: "SemanticTagStruct", Fields: []spec.Field{
 	{ID: 0, Name: "MfgCode", Type: spec.Type{Name: "vendor-id", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 1, Name: "Value", Type: spec.Type{Name: "uint16", Kind: spec.KindUint, Bits: 16}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}},
 }}
+
+// SemanticTagStructDef describes SemanticTagStruct in the Matter version of p.
+func SemanticTagStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSemanticTagStruct)
+}
 
 // Namespace is the namespace enum8.
 type Namespace uint8
@@ -167,8 +175,7 @@ const (
 	NamespaceIdentifiedHumanActivity   Namespace = 75
 )
 
-// NamespaceDef describes namespace.
-var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
+var defNamespace = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumValue{
 	{Value: 1, Name: "CommonClosure"},
 	{Value: 2, Name: "CommonCompassDirection"},
 	{Value: 3, Name: "CommonCompassLocation"},
@@ -198,6 +205,9 @@ var NamespaceDef = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumVal
 	{Value: 74, Name: "IdentifiedSound"},
 	{Value: 75, Name: "IdentifiedHumanActivity"},
 }}
+
+// NamespaceDef describes namespace in the Matter version of p.
+func NamespaceDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defNamespace) }
 
 // ChangeToModeRequest is the ChangeToMode command payload.
 type ChangeToModeRequest struct {
@@ -232,9 +242,8 @@ func decodeAttrSupportedModes(n spec.Node) (any, error) {
 	return spec.List[ModeOptionStruct](v), err
 }
 
-// Definition is the ModeSelect cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 2,
 	Features: []spec.Feature{
 		{Name: "DEPONOFF", Title: "OnOff", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
@@ -249,7 +258,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrStandardNamespace, Name: "StandardNamespace",
-			Type:        spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: NamespaceDef},
+			Type:        spec.Type{Name: "namespace", Kind: spec.KindEnum, Bits: 8, Enum: defNamespace},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
@@ -258,7 +267,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedModes, Name: "SupportedModes",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ModeOptionStruct", Kind: spec.KindStruct, Struct: ModeOptionStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "ModeOptionStruct", Kind: spec.KindStruct, Struct: defModeOptionStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -305,4 +314,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the ModeSelect cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

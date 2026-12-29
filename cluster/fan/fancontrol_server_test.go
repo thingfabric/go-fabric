@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // device is a host fan. ApplyFanSettings applies the resolved settings
@@ -161,7 +162,8 @@ const allFeatures = fandef.FeatureMultiSpeed | fandef.FeatureAuto | fandef.Featu
 func newFull(t *testing.T, d *device) *fan.Server {
 	t.Helper()
 	srv, err := fan.New(fan.Config{
-		Source: d, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
+		Version: versiontest.Profile(),
+		Source:  d, Features: allFeatures, Sequence: fandef.FanModeSequenceOffLowMedHighAuto,
 		SpeedMax: 10, RockSupport: fandef.RockRockLeftRight | fandef.RockRockUpDown, WindSupport: fandef.WindNaturalWind,
 	})
 	if err != nil {
@@ -172,7 +174,7 @@ func newFull(t *testing.T, d *device) *fan.Server {
 
 func newBasic(t *testing.T, d *device, seq fandef.FanModeSequenceEnum, features fandef.Feature) *fan.Server {
 	t.Helper()
-	srv, err := fan.New(fan.Config{Source: plainDevice{d}, Features: features, Sequence: seq, SpeedMax: 3})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: plainDevice{d}, Features: features, Sequence: seq, SpeedMax: 3})
 	if err != nil {
 		t.Fatalf("New: %v", err)
 	}
@@ -187,25 +189,25 @@ func TestNewServerEnforcesConformanceAndConstraints(t *testing.T) {
 		cfg  fan.Config
 		want error
 	}{
-		{"no source", fan.Config{}, fan.ErrNoSource},
-		{"unknown feature", fan.Config{Source: d, Features: 1 << 6}, fan.ErrUnknownFeature},
-		{"auto sequence without AUT", fan.Config{Source: d, Sequence: fandef.FanModeSequenceOffHighAuto}, fan.ErrSequence},
-		{"plain sequence with AUT", fan.Config{Source: d, Features: fandef.FeatureAuto, Sequence: fandef.FanModeSequenceOffHigh}, fan.ErrSequence},
-		{"unknown sequence", fan.Config{Source: d, Sequence: 6}, fan.ErrSequence},
-		{"SPD without SpeedMax", fan.Config{Source: d, Features: fandef.FeatureMultiSpeed}, fan.ErrSpeedMax},
-		{"SPD SpeedMax 101", fan.Config{Source: d, Features: fandef.FeatureMultiSpeed, SpeedMax: 101}, fan.ErrSpeedMax},
-		{"RCK without support", fan.Config{Source: d, Features: fandef.FeatureRocking}, fan.ErrRockSupport},
-		{"RCK with unknown bit", fan.Config{Source: d, Features: fandef.FeatureRocking, RockSupport: 1 << 3}, fan.ErrRockSupport},
-		{"WND without support", fan.Config{Source: d, Features: fandef.FeatureWind}, fan.ErrWindSupport},
-		{"ExtractorHood with RCK", fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureRocking, RockSupport: fandef.RockRockRound}, fan.ErrDeviceTypeFeature},
-		{"ExtractorHood with DIR", fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureAirflowDirection}, fan.ErrDeviceTypeFeature},
+		{"no source", fan.Config{Version: versiontest.Profile()}, fan.ErrNoSource},
+		{"unknown feature", fan.Config{Version: versiontest.Profile(), Source: d, Features: 1 << 6}, fan.ErrUnknownFeature},
+		{"auto sequence without AUT", fan.Config{Version: versiontest.Profile(), Source: d, Sequence: fandef.FanModeSequenceOffHighAuto}, fan.ErrSequence},
+		{"plain sequence with AUT", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureAuto, Sequence: fandef.FanModeSequenceOffHigh}, fan.ErrSequence},
+		{"unknown sequence", fan.Config{Version: versiontest.Profile(), Source: d, Sequence: 6}, fan.ErrSequence},
+		{"SPD without SpeedMax", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureMultiSpeed}, fan.ErrSpeedMax},
+		{"SPD SpeedMax 101", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureMultiSpeed, SpeedMax: 101}, fan.ErrSpeedMax},
+		{"RCK without support", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureRocking}, fan.ErrRockSupport},
+		{"RCK with unknown bit", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureRocking, RockSupport: 1 << 3}, fan.ErrRockSupport},
+		{"WND without support", fan.Config{Version: versiontest.Profile(), Source: d, Features: fandef.FeatureWind}, fan.ErrWindSupport},
+		{"ExtractorHood with RCK", fan.Config{Version: versiontest.Profile(), Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureRocking, RockSupport: fandef.RockRockRound}, fan.ErrDeviceTypeFeature},
+		{"ExtractorHood with DIR", fan.Config{Version: versiontest.Profile(), Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureAirflowDirection}, fan.ErrDeviceTypeFeature},
 	}
 	for _, tc := range cases {
 		if _, err := fan.New(tc.cfg); !errors.Is(err, tc.want) {
 			t.Errorf("%s: err = %v, want %v", tc.name, err, tc.want)
 		}
 	}
-	if _, err := fan.New(fan.Config{Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureMultiSpeed | fandef.FeatureStep, SpeedMax: 4}); err != nil {
+	if _, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: d, DeviceType: fan.DeviceTypeExtractorHood, Features: fandef.FeatureMultiSpeed | fandef.FeatureStep, SpeedMax: 4}); err != nil {
 		t.Errorf("ExtractorHood with SPD + STEP rejected: %v", err)
 	}
 }
@@ -266,7 +268,7 @@ func TestReadsProjectAndClampTheHostState(t *testing.T) {
 		fandef.AttrWindSetting:      uint8(fandef.WindNaturalWind),
 		fandef.AttrAirflowDirection: uint8(fandef.AirflowDirectionReverse),
 		spec.AttrFeatureMap:         uint32(allFeatures),
-		spec.AttrClusterRevision:    fan.Revision(),
+		spec.AttrClusterRevision:    fandef.Definition(versiontest.Profile()).Revision,
 	}
 	for id, w := range want {
 		if got, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id); !ok || got != w {
@@ -501,7 +503,7 @@ func TestHostRefusalSurfaces(t *testing.T) {
 
 func TestDataVersionMovesOnWrites(t *testing.T) {
 	t.Parallel()
-	srv, err := fan.New(fan.Config{Source: &device{}, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: &device{}, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -542,7 +544,7 @@ func TestStepAdvancesTheDataVersionOnlyOnAChange(t *testing.T) {
 	}
 
 	st := &stepper{plainDevice: plainDevice{&device{}}}
-	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -609,7 +611,7 @@ func step(dir fandef.StepDirectionEnum, wrap, lowestOff bool) fandef.StepRequest
 // command; any other value is handed over as it is.
 func invokeWire(ctx context.Context, srv *fan.Server, cmd datatype.CommandID, fields any) (any, error) {
 	if m, ok := fields.(map[uint8]any); ok {
-		req, err := paritytest.WireRequest(fandef.Definition, cmd, m)
+		req, err := paritytest.WireRequest(fandef.Definition(versiontest.Profile()), cmd, m)
 		if err != nil {
 			return nil, err
 		}
@@ -705,7 +707,7 @@ func TestStepPayloadsAndStepper(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	d := &device{}
 	st := &stepper{plainDevice: plainDevice{d}}
-	srv, err := fan.New(fan.Config{Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: st, Stepper: st, Features: fandef.FeatureStep, Sequence: fandef.FanModeSequenceOffHigh})
 	if err != nil {
 		t.Fatal(err)
 	}

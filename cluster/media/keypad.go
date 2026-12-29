@@ -9,11 +9,16 @@ import (
 
 	keypaddef "thingfabric.dev/go-fabric/cluster/spec/keypadinput"
 	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // KeypadConfig carries the construction parameters of a KeypadInput
 // server.
 type KeypadConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port carries out SendKey; required.
 	Port keypaddef.Keypad
 	// Features is the FeatureMap (NV, LK, NK;
@@ -30,6 +35,9 @@ type KeypadServer struct {
 
 // NewKeypad builds a KeypadInput server over cfg.Port.
 func NewKeypad(cfg KeypadConfig) (*KeypadServer, error) {
+	if err := versiondef.Check(cfg.Version, "media.KeypadConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, fmt.Errorf("%w: KeypadInput", ErrNilPort)
 	}
@@ -38,7 +46,7 @@ func NewKeypad(cfg KeypadConfig) (*KeypadServer, error) {
 	handle(h, keypaddef.CmdSendKey, func(ctx context.Context, req keypaddef.SendKeyRequest) (any, error) {
 		return port.SendKey(ctx, req)
 	})
-	srv, err := newServer(keypaddef.Definition, specserver.Selection{Features: uint32(cfg.Features)},
+	srv, err := newServer(keypaddef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)},
 		specserver.Config{Handlers: h})
 	if err != nil {
 		return nil, fmt.Errorf("media: KeypadInput: %w", err)

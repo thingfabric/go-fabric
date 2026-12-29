@@ -13,6 +13,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -25,6 +26,7 @@ func alarm[T any](v T) *T { return &v }
 func TestTypedAlarmBaseServer(t *testing.T) {
 	t.Parallel()
 	srv, err := alarmbase.NewDishwasherAlarm(alarmbase.DishwasherAlarmConfig{
+		Version:  versiontest.Profile(),
 		Features: dwa.FeatureReset, Supported: 0x3, Latch: 0x1, Commands: []datatype.CommandID{dwa.CmdModifyEnabledAlarms},
 	})
 	if err != nil {

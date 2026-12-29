@@ -11,6 +11,7 @@ import (
 	"testing/synctest"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 
 	tsuic "thingfabric.dev/go-fabric/cluster/spec/thermostatuserinterfaceconfiguration"
@@ -63,7 +64,7 @@ func TestThermostatUIKeypadLockoutSaveAndStoreAreOneStep(t *testing.T) {
 			values: map[string]string{}, first: make(chan struct{}),
 			second: make(chan struct{}), release: make(chan struct{}),
 		}
-		srv := newTSUIC(t, thermo.ThermostatUIConfig{Settings: settings})
+		srv := newTSUIC(t, thermo.ThermostatUIConfig{Version: versiontest.Profile(), Settings: settings})
 		hostDone := make(chan error, 1)
 		go func() {
 			hostDone <- srv.Set(context.Background(), tsuic.AttrKeypadLockout, tsuic.KeypadLockoutLockout1)

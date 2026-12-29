@@ -30,7 +30,7 @@ var typeHeatPump = Type{
 	Servers: []ClusterRequirement{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

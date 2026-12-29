@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -52,7 +53,7 @@ func setAdminIndex(t *testing.T, a *Administrator, idx datatype.FabricIndex) {
 
 // TestOpenJointCommissioningWindowStatuses is HandleOJCW (joint-fabric-administrator-server.cpp:190-254).
 func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	ctx := caseCtx(t.Context(), 3)
 	call := func(ctx context.Context, req jfadef.OpenJointCommissioningWindowRequest) error {
 		_, err := fx.a.MatterInvoke(ctx, jfadef.CmdOpenJointCommissioningWindow, req)
@@ -101,7 +102,7 @@ func TestOpenJointCommissioningWindowStatuses(t *testing.T) {
 // fabric's VID verified; an invalid endpoint is a ConstraintError, a
 // failing verification FAILURE.
 func TestAnnounceJointFabricAdministrator(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	ctx := caseCtx(t.Context(), 3)
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(jcm.InvalidEndpointID)); statusOf(err) != contract.StatusConstraintError { // joint-fabric-administrator-server.cpp:360
 		t.Fatalf("invalid endpoint: %v", err)
@@ -131,7 +132,7 @@ func TestAnnounceJointFabricAdministrator(t *testing.T) {
 
 // TestAnnounceBusy: a second announcement while one runs is Busy (joint-fabric-administrator-server.cpp:364).
 func TestAnnounceBusy(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	reach := &fakeReach{f: fx.f, adminIndex: 3, block: true, waiting: make(chan struct{})}
 	fx.a.reach = reach
 	ctx, cancel := context.WithCancel(caseCtx(context.Background(), 3))
@@ -147,7 +148,7 @@ func TestAnnounceBusy(t *testing.T) {
 
 // TestICACCSRRequestStatuses is HandleICACCSRRequest (joint-fabric-administrator-server.cpp:436-485).
 func TestICACCSRRequestStatuses(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	ctx := caseCtx(t.Context(), 3)
 	call := func(ctx context.Context) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{})
@@ -195,7 +196,7 @@ func TestICACCSRRequestStatuses(t *testing.T) {
 // TestAddICAC is HandleAddICAC (joint-fabric-administrator-server.cpp:487-641): the ICAC of the accessing
 // fabric for the CSR's key passes, once per fail-safe.
 func TestAddICAC(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	ctx := caseCtx(t.Context(), 3)
 	call := func(icac []byte) (any, error) {
 		return fx.a.MatterInvoke(ctx, jfadef.CmdAddIcac, jfadef.AddIcacRequest{IcacValue: icac})
@@ -244,7 +245,7 @@ func TestAddICAC(t *testing.T) {
 // its response refusing the transfer with NoUserConsent — no transfer is
 // performed; TransferAnchorComplete, status-only, answers SUCCESS.
 func TestTransferAnchorAnswersSuccess(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	want := jfadef.TransferAnchorResponse{StatusCode: jfadef.TransferAnchorResponseStatusTransferAnchorStatusNoUserConsent}
 	if resp, err := fx.a.MatterInvoke(caseCtx(t.Context(), 3), jfadef.CmdTransferAnchorRequest, nil); err != nil || resp != want {
 		t.Errorf("TransferAnchorRequest: %v %v, want %v", resp, err, want)
@@ -264,7 +265,7 @@ func TestTransferAnchorAnswersSuccess(t *testing.T) {
 func TestAnchorOnCommissioningComplete(t *testing.T) {
 	ctx := t.Context()
 	d := newStore(t, nil)
-	fx := newAdminFixture(t, AdministratorConfig{Datastore: d})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile(), Datastore: d})
 	anchor := newJFFabric(t, 4, adminCAT, anchorCAT)
 	fx.a.AttachNode(&fakeFabrics{
 		fabrics: []store.FabricRecord{fx.f.record(), anchor.record()},
@@ -304,7 +305,7 @@ func TestAnchorOnCommissioningComplete(t *testing.T) {
 // (joint-fabric-administrator-server.cpp:456-457 at 043d5633,
 // joint-fabric-administrator-server.cpp:500-501 at 043d5633).
 func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
-	fx := newAdminFixture(t, AdministratorConfig{})
+	fx := newAdminFixture(t, AdministratorConfig{Version: versiontest.Profile()})
 	fx.a.AttachFailSafe(func() (datatype.FabricIndex, bool) { return 5, true }, nil) // the fixture's CASE fabric is 3
 	ctx := caseCtx(t.Context(), 3)
 	if _, err := fx.a.MatterInvoke(ctx, jfadef.CmdIcaccsrRequest, jfadef.IcaccsrRequestRequest{}); statusOf(err) != contract.StatusFailsafeRequired {
@@ -323,7 +324,7 @@ func TestICACCommandsNeedTheAccessingFabricsFailSafe(t *testing.T) {
 // does (JCMCommissionee.cpp:71-81 at 043d5633). jcm.SelfAnchored is the
 // explicit opt-in.
 func TestAnnounceWithoutTrustAnchorsFailsClosed(t *testing.T) {
-	fx := adminFixtureOf(t, AdministratorConfig{}, false)
+	fx := adminFixtureOf(t, AdministratorConfig{Version: versiontest.Profile()}, false)
 	ctx := caseCtx(t.Context(), 3)
 	if _, err := fx.a.MatterInvoke(ctx, AdministratorCmdAnnounce, announce(1)); statusOf(err) != contract.StatusFailure {
 		t.Fatalf("announce without trust anchors: %v, want FAILURE", err)

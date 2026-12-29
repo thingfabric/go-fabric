@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package mediainput
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0507
 	Name                         = "MediaInput"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -83,13 +83,17 @@ func (v *InputInfoStruct) DecodeTLV(n spec.Node) error {
 	)
 }
 
-// InputInfoStructDef describes InputInfoStruct.
-var InputInfoStructDef = &spec.Struct{Name: "InputInfoStruct", Fields: []spec.Field{
+var defInputInfoStruct = &spec.Struct{Name: "InputInfoStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Index", Type: spec.Type{Name: "uint8", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
-	{ID: 1, Name: "InputType", Type: spec.Type{Name: "InputTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: InputTypeEnumDef}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
+	{ID: 1, Name: "InputType", Type: spec.Type{Name: "InputTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defInputTypeEnum}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Constraint: spec.Constraint{Text: "desc", Desc: true}},
 	{ID: 2, Name: "Name", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{ID: 3, Name: "Description", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// InputInfoStructDef describes InputInfoStruct in the Matter version of p.
+func InputInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defInputInfoStruct)
+}
 
 // InputTypeEnum is the InputTypeEnum enum8.
 type InputTypeEnum uint8
@@ -110,8 +114,7 @@ const (
 	InputTypeOther     InputTypeEnum = 11 // M
 )
 
-// InputTypeEnumDef describes InputTypeEnum.
-var InputTypeEnumDef = &spec.Enum{Name: "InputTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defInputTypeEnum = &spec.Enum{Name: "InputTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Internal", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Aux", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Coax", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
@@ -125,6 +128,9 @@ var InputTypeEnumDef = &spec.Enum{Name: "InputTypeEnum", Bits: 8, Values: []spec
 	{Value: 10, Name: "Usb", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 11, Name: "Other", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// InputTypeEnumDef describes InputTypeEnum in the Matter version of p.
+func InputTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defInputTypeEnum) }
 
 // SelectInputRequest is the SelectInput command payload.
 type SelectInputRequest struct {
@@ -236,16 +242,15 @@ func decodeAttrInputList(n spec.Node) (any, error) {
 	return spec.List[InputInfoStruct](v), err
 }
 
-// Definition is the MediaInput cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "NU", Title: "NameUpdates", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrInputList, Name: "InputList",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "InputInfoStruct", Kind: spec.KindStruct, Struct: InputInfoStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "InputInfoStruct", Kind: spec.KindStruct, Struct: defInputInfoStruct}}},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Decode:      decodeAttrInputList,
@@ -296,4 +301,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the MediaInput cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

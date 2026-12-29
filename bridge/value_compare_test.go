@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // freshStructServer answers attribute 0 with a struct allocated per read,
@@ -67,6 +68,9 @@ type freshStructDispatcher struct {
 	paritytest.DispatcherCapabilities
 	srv *freshStructServer
 }
+
+// Version implements [im.Dispatcher].
+func (freshStructDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d freshStructDispatcher) Read(_ context.Context, subject contract.Subject, p im.ConcreteAttributePath) []im.ReadResult {
 	v, _ := d.srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0)

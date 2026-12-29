@@ -18,6 +18,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/schema"
@@ -39,6 +40,9 @@ type lmGateDispatcher struct {
 	pathStatus contract.Status
 	timed      bool
 }
+
+// Version implements [im.Dispatcher].
+func (*lmGateDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *lmGateDispatcher) CheckACL(context.Context, contract.Subject, datatype.EndpointNumber, datatype.ClusterID, datatype.Privilege) contract.Status {
 	if d.denyACL {

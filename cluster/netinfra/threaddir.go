@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/ordered"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/thread"
 )
 
@@ -136,6 +138,9 @@ func (m *MemoryThreadNetworkStore) RemoveNetwork(_ context.Context, extendedPanI
 // ThreadDirectoryConfig carries the ThreadNetworkDirectory server's
 // construction parameters.
 type ThreadDirectoryConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Store persists the datasets; a [MemoryThreadNetworkStore] of
 	// [DefaultThreadNetworkCapacity] when nil.
 	Store tdir.ThreadNetworkStore
@@ -214,6 +219,9 @@ var (
 // — or, when the store saved none, the configuration's, which is refused when
 // it names no stored network.
 func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*ThreadDirectoryServer, error) {
+	if err := versiondef.Check(cfg.Version, "netinfra.ThreadDirectoryConfig"); err != nil {
+		return nil, err
+	}
 	s := &ThreadDirectoryServer{store: cfg.Store, logger: cfg.Logger}
 	if s.store == nil {
 		s.store = NewMemoryThreadNetworkStore(0)
@@ -230,7 +238,7 @@ func NewThreadDirectory(ctx context.Context, cfg ThreadDirectoryConfig) (*Thread
 	if err != nil {
 		return nil, err
 	}
-	srv, err := specserver.New(tdir.Definition, specserver.Selection{}, specserver.Config{
+	srv, err := specserver.New(tdir.Definition(cfg.Version), specserver.Selection{}, specserver.Config{
 		Initial: map[datatype.AttributeID]any{
 			tdir.AttrPreferredExtendedPanId: preferred,
 			tdir.AttrThreadNetworkTableSize: s.capacity,

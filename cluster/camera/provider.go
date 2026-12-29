@@ -20,6 +20,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -51,6 +53,9 @@ var ErrNegativeEvictIdle = errors.New("camera: WebRtcTransportProvider EvictIdle
 
 // ProviderConfig carries the construction parameters of a [Provider].
 type ProviderConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port is the camera's WebRTC stack; required.
 	Port wpdef.ProviderPort
 	// Streams is the camera's CameraAvStreamManagement server; nil is a
@@ -228,6 +233,9 @@ func (p *Provider) MatterClose(ctx context.Context) error {
 // NewProvider builds a WebRtcTransportProvider server with no session, as
 // chip's constructor does (WebRTCTransportProviderCluster.cpp:245-255).
 func NewProvider(cfg ProviderConfig) (*Provider, error) {
+	if err := versiondef.Check(cfg.Version, "camera.ProviderConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, ErrNoProviderPort
 	}
@@ -248,7 +256,7 @@ func NewProvider(cfg ProviderConfig) (*Provider, error) {
 		wpdef.CmdProvideIceCandidates: serial(&p.op, p.provideIceCandidates),
 		wpdef.CmdEndSession:           serial(&p.op, p.endSession),
 	}
-	srv, err := specserver.New(wpdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(wpdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}

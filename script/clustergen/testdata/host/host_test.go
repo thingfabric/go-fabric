@@ -14,19 +14,31 @@ import (
 	"example.org/host/clusters"
 	"example.org/host/clusters/acmelamp"
 	"example.org/host/clusters/onoffextension"
+
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
+
+// version is the profile of the Matter version the program serves.
+var version = func() *schema.VersionProfile {
+	p, err := surface.Matter16.Profile()
+	if err != nil {
+		panic(err)
+	}
+	return p
+}()
 
 // typedByImport is whether importing the packages alone gave their elements
 // types, read before the program registers them.
 var typedByImport bool
 
 func TestMain(m *testing.M) {
-	typedByImport = client.AttributeField(acmelamp.ClusterID, acmelamp.AttrMode).Typed() ||
-		client.AttributeField(onoff.ClusterID, onoffextension.AttrAcmeDimmedLevel).Typed()
+	typedByImport = client.AttributeField(version, acmelamp.ClusterID, acmelamp.AttrMode).Typed() ||
+		client.AttributeField(version, onoff.ClusterID, onoffextension.AttrAcmeDimmedLevel).Typed()
 	spec.Register(clusters.Definitions()...)
 	spec.RegisterExtension(clusters.Extensions()...)
 	os.Exit(m.Run())
@@ -36,10 +48,10 @@ func TestRegisteredByTheHost(t *testing.T) {
 	if typedByImport {
 		t.Error("the import registered a definition")
 	}
-	if spec.Lookup(acmelamp.ClusterID) != acmelamp.Definition {
+	if spec.DefinitionsOf(version).Cluster(acmelamp.ClusterID) != acmelamp.Definition {
 		t.Error("the definition is not registered")
 	}
-	if onoff.Definition.Attribute(onoffextension.AttrAcmeDimmedLevel) != nil {
+	if onoff.Definition(version).Attribute(onoffextension.AttrAcmeDimmedLevel) != nil {
 		t.Error("the extension changed the standard definition")
 	}
 	clusters.Definitions()[0], clusters.Extensions()[0] = nil, nil
@@ -62,7 +74,7 @@ func TestValues(t *testing.T) {
 		{"a null", acmelamp.ClusterID, acmelamp.AttrWear, `null`},
 		{"an added attribute", onoff.ClusterID, onoffextension.AttrAcmeDimmedLevel, `7`},
 	} {
-		f := client.AttributeField(tc.cluster, tc.attr)
+		f := client.AttributeField(version, tc.cluster, tc.attr)
 		e, err := client.EncodeJSON(f, json.RawMessage(tc.value))
 		if err != nil {
 			t.Errorf("%s: %v", tc.name, err)
@@ -81,11 +93,11 @@ func TestValues(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := client.DecodeJSON(client.CommandField(acmelamp.ClusterID, acmelamp.CmdPlay), v, client.NameBased)
+	got, err := client.DecodeJSON(client.CommandField(version, acmelamp.ClusterID, acmelamp.CmdPlay), v, client.NameBased)
 	if err != nil || string(got) != `{"step":{"level":9}}` {
 		t.Errorf("the request is %s, %v", got, err)
 	}
-	if _, err := client.EncodeJSON(client.AttributeField(acmelamp.ClusterID, acmelamp.AttrMode), json.RawMessage(`"x"`)); err == nil {
+	if _, err := client.EncodeJSON(client.AttributeField(version, acmelamp.ClusterID, acmelamp.AttrMode), json.RawMessage(`"x"`)); err == nil {
 		t.Error("text was written to an enum")
 	}
 }

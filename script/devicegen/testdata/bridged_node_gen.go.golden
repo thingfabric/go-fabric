@@ -36,23 +36,23 @@ var typeBridgedNode = Type{
 		{
 			ID: 0x0039, Name: "BridgedDeviceBasicInformation", Conformance: "M",
 			Mandatory:  true,
-			Definition: bridgeddevicebasicinformationdef.Definition,
+			Definition: bridgeddevicebasicinformationdef.Definition(matter16),
 		},
 		{
 			ID: 0x002E, Name: "PowerSourceConfiguration", Conformance: "BridgedPowerSourceInfo, D",
-			Definition: powersourceconfigurationdef.Definition,
+			Definition: powersourceconfigurationdef.Definition(matter16),
 		},
 		{
 			ID: 0x002F, Name: "PowerSource", Conformance: "BridgedPowerSourceInfo",
-			Definition: powersourcedef.Definition,
+			Definition: powersourcedef.Definition(matter16),
 		},
 		{
 			ID: 0x003C, Name: "AdministratorCommissioning", Conformance: "FabricSynchronizedNode",
-			Definition: administratorcommissioningdef.Definition,
+			Definition: administratorcommissioningdef.Definition(matter16),
 		},
 		{
 			ID: 0x0750, Name: "EcosystemInformation", Conformance: "FabricSynchronizedNode, O",
-			Definition: ecosysteminformationdef.Definition,
+			Definition: ecosysteminformationdef.Definition(matter16),
 		},
 	},
 }

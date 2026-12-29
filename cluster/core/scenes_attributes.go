@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/vocabseam"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // sceneAttr is a scene-able attribute: how its value travels in an
@@ -35,18 +36,26 @@ type sceneAttr struct {
 	max      uint64
 }
 
-// sceneableAttributes are the attributes with the scene quality ("S") of
-// the clusters whose servers take part in scenes, read from the generated
+// sceneAttrs are scene-able attributes by cluster.
+type sceneAttrs map[datatype.ClusterID][]sceneAttr
+
+// sceneableAttributes are the attributes with the scene quality ("S") of,
+// in p's version, the clusters whose servers take part in scenes, read from the generated
 // definitions. In matter.js these are the servers that call implementScenes
 // (OnOffServer.ts:62, LevelControlServer.ts:148, ColorControlServer.ts:417
 // at 2fc8945be), and it reads the quality from its model too
 // (ScenesManagementServer.ts:836-839).
-var sceneableAttributes = sceneAttributesOf(onoffdef.Definition, lvldef.Definition, ccdef.Definition)
+func sceneableAttributes(p *schema.VersionProfile) sceneAttrs {
+	return sceneAttributesOf(onoffdef.Definition(p), lvldef.Definition(p), ccdef.Definition(p))
+}
 
 // sceneAttributesOf reads the scene-able attributes of defs.
-func sceneAttributesOf(defs ...*spec.Cluster) map[datatype.ClusterID][]sceneAttr {
-	out := make(map[datatype.ClusterID][]sceneAttr, len(defs))
+func sceneAttributesOf(defs ...*spec.Cluster) sceneAttrs {
+	out := make(sceneAttrs, len(defs))
 	for _, def := range defs {
+		if def == nil {
+			continue // not in the version
+		}
 		for i := range def.Attributes {
 			if a := &def.Attributes[i]; a.Quality.Scene {
 				out[def.ID] = append(out[def.ID], sceneAttrOf(def, a))
@@ -147,7 +156,7 @@ func (s *ScenesManagement) sceneSiblings() []sceneSibling {
 	var out []sceneSibling
 	for _, srv := range s.cfg.Siblings() {
 		d := srv.MatterDescribe()
-		attrs := slices.DeleteFunc(slices.Clone(sceneableAttributes[d.ID]), func(a sceneAttr) bool {
+		attrs := slices.DeleteFunc(slices.Clone(s.sceneable[d.ID]), func(a sceneAttr) bool {
 			return !slices.Contains(d.Attributes, a.id)
 		})
 		if len(attrs) > 0 {
@@ -237,12 +246,12 @@ func decodeSceneValue(def sceneAttr, raw uint64) SceneAttributeValue {
 
 // encodeExtensionFieldSets is a scene's values as ViewScene answers them,
 // without what is no scene-able attribute any more ([sceneAttr.pairOf]).
-func encodeExtensionFieldSets(values []SceneClusterValues) []scenesdef.ExtensionFieldSetStruct {
+func (s *ScenesManagement) encodeExtensionFieldSets(values []SceneClusterValues) []scenesdef.ExtensionFieldSetStruct {
 	out := []scenesdef.ExtensionFieldSetStruct{}
 	for _, cv := range values {
 		set := scenesdef.ExtensionFieldSetStruct{ClusterId: cv.ClusterID}
 		for _, v := range cv.Values {
-			if a, ok := sceneAttrDef(cv.ClusterID, v.AttributeID); ok {
+			if a, ok := s.sceneable.attr(cv.ClusterID, v.AttributeID); ok {
 				set.AttributeValueList = append(set.AttributeValueList, a.pairOf(v))
 			}
 		}
@@ -253,8 +262,9 @@ func encodeExtensionFieldSets(values []SceneClusterValues) []scenesdef.Extension
 	return out
 }
 
-func sceneAttrDef(clusterID datatype.ClusterID, attrID datatype.AttributeID) (sceneAttr, bool) {
-	for _, a := range sceneableAttributes[clusterID] {
+// attr is the scene-able attribute attrID of the cluster.
+func (s sceneAttrs) attr(clusterID datatype.ClusterID, attrID datatype.AttributeID) (sceneAttr, bool) {
+	for _, a := range s[clusterID] {
 		if a.id == attrID {
 			return a, true
 		}

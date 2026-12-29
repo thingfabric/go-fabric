@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -24,6 +25,7 @@ func TestClosureControlLatchedClosureIsNotDrivenByTheFallback(t *testing.T) {
 	t.Parallel()
 	m := &reportingMover{}
 	srv, err := closure.NewControl(closure.ControlConfig{
+		Version:  versiontest.Profile(),
 		Features: closuredef.FeaturePositioning | closuredef.FeatureMotionLatching, Mover: m,
 	})
 	if err != nil {

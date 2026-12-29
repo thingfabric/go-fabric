@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/levelcontrol"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -21,7 +22,7 @@ import (
 func TestUndecodableWriteEndsTheInteractionWithFailure(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Source: &notifyingLevelPort{}}))
+		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: &notifyingLevelPort{}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 		epID := h.endpoints[0x0101]
 

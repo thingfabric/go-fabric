@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -70,7 +71,7 @@ func presentRequest(id []byte, text string) messagesdef.PresentMessagesRequestRe
 // bridge does.
 func decodeAndInvoke(t *testing.T, m *mattercore.Messages, ctx context.Context, cmdID datatype.CommandID, req spec.Encodable) error { //nolint:revive // ctx after the fixtures reads as the call it stands for
 	t.Helper()
-	fields, err := messagesdef.Definition.Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
+	fields, err := messagesdef.Definition(versiontest.Profile()).Command(cmdID, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,7 +82,7 @@ func decodeAndInvoke(t *testing.T, m *mattercore.Messages, ctx context.Context, 
 func newMessages(t *testing.T, features messagesdef.Feature) (*mattercore.Messages, *display, *msgEvents) {
 	t.Helper()
 	d := &display{}
-	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Presenter: d, Features: features})
+	m, err := mattercore.NewMessages(mattercore.MessagesConfig{Version: versiontest.Profile(), Presenter: d, Features: features})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,13 +99,13 @@ func newMessages(t *testing.T, features messagesdef.Feature) (*mattercore.Messag
 // holds the selection to the conformance.
 func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	t.Parallel()
-	spectest.CheckDefinition(t, messagesdef.Definition)
+	spectest.CheckDefinition(t, versiontest.Profile(), messagesdef.Definition(versiontest.Profile()))
 	m, _, _ := newMessages(t, messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse)
-	if m.MatterDescribe().ID != 0x0097 || messagesdef.Revision != 3 {
-		t.Fatalf("cluster 0x%04X revision %d", m.MatterDescribe().ID, messagesdef.Revision)
+	if m.MatterDescribe().ID != 0x0097 || messagesdef.Definition(versiontest.Profile()).Revision != 3 {
+		t.Fatalf("cluster 0x%04X revision %d", m.MatterDescribe().ID, messagesdef.Definition(versiontest.Profile()).Revision)
 	}
-	spectest.CheckServer(t, m, messagesdef.Definition, uint32(messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse))
-	if a := messagesdef.Definition.Attribute(messagesdef.AttrMessages); a.Access.Fabric != spec.FabricScoped {
+	spectest.CheckServer(t, m, messagesdef.Definition(versiontest.Profile()), uint32(messagesdef.FeatureReceivedConfirmation|messagesdef.FeatureConfirmationResponse))
+	if a := messagesdef.Definition(versiontest.Profile()).Attribute(messagesdef.AttrMessages); a.Access.Fabric != spec.FabricScoped {
 		t.Errorf("Messages access %+v, want fabric-scoped", a.Access)
 	}
 	if got := m.MatterDescribe().Events; !slices.Equal(got, []datatype.EventID{0, 1, 2}) {
@@ -112,7 +113,7 @@ func TestParityMatterJS_MessagesDefinition(t *testing.T) {
 	}
 	// The generated server refuses the fabric-scoped list, which is why
 	// this server is core-held.
-	if _, err := specserver.New(messagesdef.Definition, specserver.Selection{}, specserver.Config{}); !errors.Is(err, specserver.ErrFabricScoped) {
+	if _, err := specserver.New(messagesdef.Definition(versiontest.Profile()), specserver.Selection{}, specserver.Config{}); !errors.Is(err, specserver.ErrFabricScoped) {
 		t.Errorf("specserver.New: %v, want ErrFabricScoped", err)
 	}
 }
@@ -157,7 +158,7 @@ func TestMessagesPerFabric(t *testing.T) {
 	if len(local.(spec.List[messagesdef.MessageStruct])) != 2 {
 		t.Errorf("local read %+v", local)
 	}
-	spectest.RoundTripAttribute(t, messagesdef.Definition, messagesdef.AttrMessages, local.(spec.List[messagesdef.MessageStruct]))
+	spectest.RoundTripAttribute(t, messagesdef.Definition(versiontest.Profile()), messagesdef.AttrMessages, local.(spec.List[messagesdef.MessageStruct]))
 	// Fabric 2 cannot cancel fabric 1's message.
 	if err := decodeAndInvoke(t, m, msgCtx(2, false), messagesdef.CmdCancelMessagesRequest,
 		messagesdef.CancelMessagesRequestRequest{MessageIds: [][]byte{messageID(1)}}); err != nil {
@@ -280,7 +281,7 @@ func TestMessagesRefusals(t *testing.T) {
 	_, err = m.MatterInvoke(ctx, 0x05, nil)
 	wantCoreStatus(t, err, contract.StatusUnsupportedCommand)
 	wantCoreStatus(t, func() error { _, err := m.MatterWrite(ctx, messagesdef.AttrActiveMessageIds, [][]byte{}); return err }(), contract.StatusUnsupportedWrite)
-	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{}); !errors.Is(err, mattercore.ErrNilPresenter) {
+	if _, err := mattercore.NewMessages(mattercore.MessagesConfig{Version: versiontest.Profile()}); !errors.Is(err, mattercore.ErrNilPresenter) {
 		t.Errorf("no presenter: %v", err)
 	}
 	if _, ok := m.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0042); ok {
@@ -357,7 +358,7 @@ func TestMessagesResponseOptionRules(t *testing.T) {
 		{"five options", with(five...), contract.StatusConstraintError},
 		{"an option without a label", presentWithBareOption{presentRequest(messageID(2), "x")}, contract.StatusInvalidCommand},
 	} {
-		_, err := messagesdef.Definition.Command(messagesdef.CmdPresentMessagesRequest, spec.Request).
+		_, err := messagesdef.Definition(versiontest.Profile()).Command(messagesdef.CmdPresentMessagesRequest, spec.Request).
 			Decode(spectest.Decode(t, spectest.Encode(t, tc.req)))
 		var sce im.StatusCodeError
 		if !errors.As(err, &sce) || sce.MatterStatusCode() != tc.want {

@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
@@ -19,6 +20,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 )
 
 // HeldConfig carries the construction parameters of a LevelControl server
@@ -27,6 +29,9 @@ import (
 // state (packages/node/src/behaviors/level-control/LevelControlServer.ts:909-950
 // at 2fc8945be, the State class with managedTransitionTimeHandling, :917).
 type HeldConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap: [lvldef.FeatureOnOff] and [lvldef.FeatureLighting],
 	// each optional (matter.js's LevelControlServer without features is a
 	// device type's LevelControl that couples to no OnOff, a speaker's
@@ -93,13 +98,16 @@ type HeldConfig struct {
 // [PortConfig] instead. matter.js sets the transitions up over its own
 // state in initialize (LevelControlServer.ts:114-150).
 func newHeldServer(cfg HeldConfig) (*Server, error) {
+	if err := versiondef.Check(cfg.Version, "levelcontrol.HeldConfig"); err != nil {
+		return nil, err
+	}
 	if extra := cfg.Features &^ servedFeatures; extra != 0 {
 		return nil, fmt.Errorf("%w: 0x%X", ErrFeatures, uint32(extra))
 	}
 	h := &heldLevel{options: cfg.Options}
 	h.level, h.levelKnown = levelOf(cfg.CurrentLevel)
 	h.onLevel = clonePtr(cfg.OnLevel)
-	s, err := newServer(h, cfg.Features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
+	s, err := newServer(cfg.Version, h, cfg.Features, cfg.OnOffTransitionTime, cfg.DefaultMoveRate)
 	if err != nil {
 		return nil, err
 	}

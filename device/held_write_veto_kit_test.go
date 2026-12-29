@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/specserver"
@@ -56,7 +57,7 @@ func TestHeldValueWriteReachesNoVetoInTheKit(t *testing.T) {
 		built++
 		for _, srv := range dev.Servers() {
 			setter, ok := srv.(specserver.BeforeWriteSetter)
-			def := spec.Lookup(srv.MatterDescribe().ID)
+			def := spec.DefinitionsOf(versiontest.Profile()).Cluster(srv.MatterDescribe().ID)
 			if !ok || def == nil {
 				continue
 			}

@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/modeselect"
@@ -28,7 +29,7 @@ func TestModeSelectOrigins(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	src := coffeeSource()
-	srv := mustServer(modeselect.New(modeselect.Config{Source: src}))
+	srv := mustServer(modeselect.New(modeselect.Config{Version: versiontest.Profile(), Source: src}))
 
 	mode := uint8(1)
 	if err := wrapseam.Wrap[msdef.Server](srv).Set(context.Background(), msdef.Patch{CurrentMode: &mode}); !errors.Is(err, specserver.ErrNotHeld) {

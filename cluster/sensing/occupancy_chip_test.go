@@ -28,6 +28,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -106,6 +107,7 @@ func occupancyEvents(e *events) []occdef.OccupancyBitmap {
 // (TestOccupancySensingCluster.cpp:139-210).
 func TestOccupancyHoldTimeAttribute(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
+		Version:  versiontest.Profile(),
 		Features: occdef.FeaturePassiveInfrared | occdef.FeatureUltrasonic | occdef.FeaturePhysicalContact,
 		Attributes: []datatype.AttributeID{
 			occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay,
@@ -144,7 +146,7 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 		}
 	}
 	// 12: without HoldTime there is no hold time to set.
-	plain, _ := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
+	plain, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()})
 	if err := setHoldTime(plain, 10); err == nil {
 		t.Error("SetHoldTime on a server without HoldTime succeeded")
 	}
@@ -155,6 +157,7 @@ func TestOccupancyHoldTimeAttribute(t *testing.T) {
 // alias and HoldTime.
 func TestOccupancyAliasNotifications(t *testing.T) {
 	o, _ := newOcc(t, sensing.OccupancyConfig{
+		Version:        versiontest.Profile(),
 		Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 		HoldTimeLimits: occLimits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake(),
 	})
@@ -182,7 +185,7 @@ func TestOccupancyHoldTimeLimitsConstraints(t *testing.T) {
 		{occLimits(10, 20, 5), occLimits(10, 20, 10)},
 		{occLimits(10, 20, 25), occLimits(10, 20, 20)},
 	} {
-		o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: c.in, Clock: newFake()})
+		o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: c.in, Clock: newFake()})
 		v, _ := o.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), occdef.AttrHoldTimeLimits)
 		if got, ok := v.(occdef.HoldTimeLimitsStruct); !ok || got != *c.want {
 			t.Errorf("limits %+v read %+v, want %+v", *c.in, v, *c.want)
@@ -205,15 +208,16 @@ func TestOccupancyAttributeList(t *testing.T) {
 		return out
 	}
 	mandatory := []uint32{uint32(occdef.AttrOccupancy), uint32(occdef.AttrOccupancySensorType), uint32(occdef.AttrOccupancySensorTypeBitmap)}
-	o, _ := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
+	o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()})
 	if got := ids(o); !slices.Equal(got, mandatory) {
 		t.Errorf("mandatory only: %v, want %v", got, mandatory)
 	}
-	o, _ = newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: newFake()})
+	o, _ = newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: newFake()})
 	if got, want := ids(o), append(slices.Clone(mandatory), uint32(occdef.AttrHoldTime), uint32(occdef.AttrHoldTimeLimits)); !slices.Equal(got, want) {
 		t.Errorf("with HoldTime: %v, want %v", got, want)
 	}
 	o, _ = newOcc(t, sensing.OccupancyConfig{
+		Version:        versiontest.Profile(),
 		Attributes:     []datatype.AttributeID{occdef.AttrHoldTime, occdef.AttrPirOccupiedToUnoccupiedDelay},
 		HoldTimeLimits: occLimits(10, 200, 100), Clock: newFake(),
 	})
@@ -225,7 +229,7 @@ func TestOccupancyAttributeList(t *testing.T) {
 // TestOccupancySetOccupancy ports TestSetOccupancy
 // (TestOccupancySensingCluster.cpp:659-684).
 func TestOccupancySetOccupancy(t *testing.T) {
-	o, _ := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
+	o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()})
 	if occupied(t, o) {
 		t.Fatal("occupied at start")
 	}
@@ -244,14 +248,14 @@ func TestOccupancySetOccupancy(t *testing.T) {
 // and TestOccupancyChangedEventAlwaysGenerated (:716-746) as matter.js
 // decides it: without the feature no event.
 func TestOccupancyChangedEvent(t *testing.T) {
-	o, em := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
+	o, em := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
 	setOccupied(t, o, true)
 	setOccupied(t, o, false)
 	if got := occupancyEvents(em); !slices.Equal(got, []occdef.OccupancyBitmap{occdef.OccupancyOccupied, 0}) {
 		t.Errorf("events %v, want [occupied, unoccupied]", got)
 	}
 
-	plain, em := newOcc(t, sensing.OccupancyConfig{Clock: newFake()})
+	plain, em := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Clock: newFake()})
 	setOccupied(t, plain, true)
 	setOccupied(t, plain, false)
 	if got := occupancyEvents(em); len(got) != 0 {
@@ -265,6 +269,7 @@ func TestOccupancyChangedEvent(t *testing.T) {
 func TestOccupancyHoldTime(t *testing.T) {
 	clk := newFake()
 	o, em := newOcc(t, sensing.OccupancyConfig{
+		Version:    versiontest.Profile(),
 		Features:   occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent,
 		Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 10, 1), HoldTime: ptr[uint16](5), Clock: clk,
 	})
@@ -311,7 +316,7 @@ func TestOccupancyHoldTime(t *testing.T) {
 // TestHoldTimeIncreaseWithActiveTimer (:941-978).
 func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 	clk := newFake()
-	o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 100, 1), HoldTime: ptr[uint16](20), Clock: clk})
+	o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 100, 1), HoldTime: ptr[uint16](20), Clock: clk})
 	setOccupied(t, o, true)
 	setOccupied(t, o, false)
 	clk.Advance(10 * time.Second)
@@ -323,7 +328,7 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 	}
 
 	clk = newFake()
-	o, _ = newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 100, 20), HoldTime: ptr[uint16](20), Clock: clk})
+	o, _ = newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(1, 100, 20), HoldTime: ptr[uint16](20), Clock: clk})
 	setOccupied(t, o, true)
 	setOccupied(t, o, false)
 	clk.Advance(10 * time.Second)
@@ -353,6 +358,7 @@ func TestOccupancyHoldTimeChangeWithActiveTimer(t *testing.T) {
 func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 	for _, h := range []uint16{5, 25} {
 		_, err := sensing.NewOccupancy(sensing.OccupancyConfig{
+			Version:  versiontest.Profile(),
 			Features: occdef.FeaturePassiveInfrared, Attributes: holdTimeAttrs,
 			HoldTimeLimits: occLimits(10, 20, 15), HoldTime: ptr(h), Clock: newFake(),
 		})
@@ -360,11 +366,11 @@ func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 			t.Errorf("HoldTime %d: %v, want CONSTRAINT_ERROR", h, err)
 		}
 	}
-	o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 20, 15), HoldTime: ptr[uint16](12), Clock: newFake()})
+	o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 20, 15), HoldTime: ptr[uint16](12), Clock: newFake()})
 	if o.HoldTime() != 12 {
 		t.Errorf("HoldTime 12 starts at %d", o.HoldTime())
 	}
-	o, _ = newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 20, 15), Clock: newFake()})
+	o, _ = newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 20, 15), Clock: newFake()})
 	if o.HoldTime() != 15 {
 		t.Errorf("no HoldTime starts at %d, want HoldTimeDefault 15", o.HoldTime())
 	}
@@ -374,7 +380,7 @@ func TestOccupancyConstructorHoldsHoldTimeToTheLimits(t *testing.T) {
 // (TestOccupancySensingCluster.cpp:1082-1104).
 func TestOccupancyShutdownCancelsTimer(t *testing.T) {
 	clk := newFake()
-	o, _ := newOcc(t, sensing.OccupancyConfig{Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: clk})
+	o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Attributes: holdTimeAttrs, HoldTimeLimits: occLimits(10, 200, 100), Clock: clk})
 	setOccupied(t, o, true)
 	setOccupied(t, o, false)
 	if clk.Pending() != 1 {
@@ -405,7 +411,7 @@ func TestOccupancySensorTypeFromFeatures(t *testing.T) {
 		{occdef.FeatureUltrasonic, occdef.OccupancySensorTypeEnumPir, occdef.OccupancySensorTypeBitmapUltrasonic},
 		{occdef.FeatureRadar, occdef.OccupancySensorTypeEnumPir, 0},
 	} {
-		o, _ := newOcc(t, sensing.OccupancyConfig{Features: c.f, Clock: newFake()})
+		o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Features: c.f, Clock: newFake()})
 		st := wrapseam.Wrap[occdef.Server](o).Get(context.Background())
 		if kind, bitmap := st.OccupancySensorType, st.OccupancySensorTypeBitmap; kind != c.kind || bitmap != c.bitmap {
 			t.Errorf("features 0x%X: type %v bitmap %v, want %v %v", uint32(c.f), kind, bitmap, c.kind, c.bitmap)

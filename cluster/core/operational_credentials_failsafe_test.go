@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
@@ -150,6 +151,7 @@ func TestOpcreds_OnFailSafeExpiry_WiredViaGeneralCommissioning(t *testing.T) {
 		oc.ReplaceFailSafeForTest(core.FuncFailSafe(func() (datatype.FabricIndex, bool) { return 0, true }))
 
 		gc, err := core.NewGeneralCommissioning(core.GeneralCommissioningConfig{
+			Version:                     versiontest.Profile(),
 			BasicInformation:            core.NewTestBasicInformation(),
 			FailSafeContext:             core.NewTestFailSafe(),
 			LocationCapability:          gencommdef.RegulatoryLocationTypeIndoorOutdoor,

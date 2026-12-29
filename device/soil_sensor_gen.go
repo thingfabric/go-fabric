@@ -33,16 +33,16 @@ var typeSoilSensor = Type{
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "M",
 			Mandatory:  true,
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0430, Name: "SoilMeasurement", Conformance: "M",
 			Mandatory:  true,
-			Definition: soilmeasurementdef.Definition,
+			Definition: soilmeasurementdef.Definition(matter16),
 		},
 		{
 			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition,
+			Definition: temperaturemeasurementdef.Definition(matter16),
 		},
 	},
 }

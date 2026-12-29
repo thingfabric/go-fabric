@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	closuredef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -41,7 +42,7 @@ func TestClosureControlMoveToMainStateChip(t *testing.T) {
 		// Calibration, Protection and ManuallyOperable (MainStateEnum's
 		// conformance), so the closure serves the three to be put in them.
 		m := &fullMover{}
-		s := mustServer(closure.NewControl(closure.ControlConfig{Features: fPS | fCL | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: m}))
+		s := mustServer(closure.NewControl(closure.ControlConfig{Version: versiontest.Profile(), Features: fPS | fCL | closuredef.FeatureProtection | closuredef.FeatureManuallyOperable, Mover: m}))
 		if err := s.SetMainState(context.Background(), c.state); err != nil {
 			t.Fatalf("SetMainState(%d): %v", c.state, err)
 		}

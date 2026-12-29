@@ -13,6 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	ep "thingfabric.dev/go-fabric/cluster/spec/energypreference"
@@ -33,6 +35,9 @@ type PreferenceChanger interface {
 
 // PreferenceConfig carries the construction parameters.
 type PreferenceConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version  *schema.VersionProfile
 	Features ep.Feature
 	// EnergyBalances (BALA) is fixed: 2 to 10 entries.
 	EnergyBalances []ep.BalanceStruct
@@ -76,6 +81,9 @@ var (
 
 // NewEnergyPreference builds an EnergyPreference server.
 func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
+	if err := versiondef.Check(cfg.Version, "energy.PreferenceConfig"); err != nil {
+		return nil, err
+	}
 	s := &PreferenceServer{
 		lengths: map[datatype.AttributeID]int{
 			ep.AttrCurrentEnergyBalance:           len(cfg.EnergyBalances),
@@ -83,7 +91,7 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 		},
 		changer: cfg.Changer,
 	}
-	inst, err := specserver.NewElements(ep.Definition, specserver.Selection{Features: uint32(cfg.Features)})
+	inst, err := specserver.NewElements(ep.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)})
 	if err != nil {
 		return nil, fmt.Errorf("energy: %w", err)
 	}
@@ -102,7 +110,7 @@ func NewEnergyPreference(cfg PreferenceConfig) (*PreferenceServer, error) {
 			return nil, fmt.Errorf("%w: attribute 0x%04X index %d, list of %d", ErrIndex, id, v, s.lengths[id])
 		}
 	}
-	srv, err := specserver.New(ep.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
+	srv, err := specserver.New(ep.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{
 		Sink:    preferenceSink{s},
 		Initial: initial,
 	})

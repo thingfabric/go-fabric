@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -27,7 +28,7 @@ import (
 // PASE server from the node's own passcode, DeviceCommissioner.ts:129-136).
 
 func newBasicAdmComm() *core.AdministratorCommissioning {
-	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{BasicCommissioning: true, FailSafeArmed: neverArmed})
+	return core.NewAdministratorCommissioningForTest(core.AdministratorCommissioningConfig{Version: versiontest.Profile(), BasicCommissioning: true, FailSafeArmed: neverArmed})
 }
 
 func TestAdmComm_Basic_FeatureMapAdvertisesBC(t *testing.T) {

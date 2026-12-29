@@ -21,6 +21,8 @@ import (
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/sessionturn"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -36,6 +38,9 @@ const EarlySignalHoldTime = 5 * time.Second
 
 // RequestorConfig carries the construction parameters of a [Requestor].
 type RequestorConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Port receives the signalling; nil drops it (the commands are still
 	// checked and answered).
 	Port wrdef.RequestorPort
@@ -153,6 +158,9 @@ var (
 
 // NewRequestor builds a WebRtcTransportRequestor server with no session.
 func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
+	if err := versiondef.Check(cfg.Version, "camera.RequestorConfig"); err != nil {
+		return nil, err
+	}
 	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
@@ -160,7 +168,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 		wrdef.CmdIceCandidates: r.iceCandidates,
 		wrdef.CmdEnd:           r.end,
 	}
-	srv, err := specserver.New(wrdef.Definition, specserver.Selection{}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(wrdef.Definition(cfg.Version), specserver.Selection{}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}

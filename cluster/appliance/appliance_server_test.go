@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -69,6 +70,7 @@ func ptr[T any](v T) *T { return &v }
 func newMicrowave(t *testing.T, o *oven, f mwo.Feature) *appliance.MicrowaveServer {
 	t.Helper()
 	srv, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
+		Version:  versiontest.Profile(),
 		Features: f, Oven: o, Commands: []datatype.CommandID{mwo.CmdAddMoreTime}, MaxCookTime: 600,
 		PowerSetting: 80, MinPower: 20, MaxPower: 80, PowerStep: 20,
 		SupportedWatts: []uint16{300, 600, 900}, SelectedWattIndex: 2,
@@ -88,19 +90,20 @@ func TestMicrowaveDefaults(t *testing.T) {
 	// PowerSetting 100 is out of the PWRLMTS range 20..80 but within the
 	// default 10..100 of a server without PWRLMTS.
 	if _, err := appliance.NewMicrowaveOvenControl(appliance.MicrowaveConfig{
+		Version:  versiontest.Profile(),
 		Features: mwo.FeaturePowerAsNumber | mwo.FeaturePowerNumberLimits, Oven: &oven{},
 		MaxCookTime: 600, PowerSetting: 100, MinPower: 20, MaxPower: 80, PowerStep: 20,
 	}); !errors.Is(err, appliance.ErrMicrowaveValue) {
 		t.Errorf("PowerSetting outside the limits: %v", err)
 	}
 	for name, cfg := range map[string]appliance.MicrowaveConfig{
-		"no oven":         {Features: mwo.FeaturePowerAsNumber, MaxCookTime: 60, PowerSetting: 100},
-		"no max":          {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, PowerSetting: 100},
-		"cook above max":  {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, CookTime: 61, PowerSetting: 100},
-		"no watts":        {Features: mwo.FeaturePowerInWatts, Oven: &oven{}, MaxCookTime: 60},
-		"no feature":      {Oven: &oven{}, MaxCookTime: 60},
-		"power off-step":  {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, PowerSetting: 15},
-		"max above 86400": {Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 86401, PowerSetting: 100},
+		"no oven":         {Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber, MaxCookTime: 60, PowerSetting: 100},
+		"no max":          {Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, PowerSetting: 100},
+		"cook above max":  {Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, CookTime: 61, PowerSetting: 100},
+		"no watts":        {Version: versiontest.Profile(), Features: mwo.FeaturePowerInWatts, Oven: &oven{}, MaxCookTime: 60},
+		"no feature":      {Version: versiontest.Profile(), Oven: &oven{}, MaxCookTime: 60},
+		"power off-step":  {Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 60, PowerSetting: 15},
+		"max above 86400": {Version: versiontest.Profile(), Features: mwo.FeaturePowerAsNumber, Oven: &oven{}, MaxCookTime: 86401, PowerSetting: 100},
 	} {
 		if _, err := appliance.NewMicrowaveOvenControl(cfg); err == nil {
 			t.Errorf("%s: built", name)
@@ -282,6 +285,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	l := &washerListener{}
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:  versiontest.Profile(),
 		Features: lwc.FeatureSpin | lwc.FeatureRinse, Listener: l,
 		SpinSpeeds: []string{"Off", "800", "1200"}, SpinSpeedCurrent: ptr(uint8(1)),
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
@@ -339,7 +343,7 @@ func TestLaundryWasherControls(t *testing.T) {
 		t.Errorf("SpinSpeeds %v", v)
 	}
 
-	spinOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
+	spinOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Version: versiontest.Profile(), Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -349,7 +353,7 @@ func TestLaundryWasherControls(t *testing.T) {
 	if _, err := spinOnly.MatterWrite(ctx, lwc.AttrNumberOfRinses, uint64(1)); status(t, err) != contract.StatusUnsupportedAttribute {
 		t.Errorf("write rinses without RINSE: %v", err)
 	}
-	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
+	rinseOnly, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Version: versiontest.Profile(), Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -357,10 +361,10 @@ func TestLaundryWasherControls(t *testing.T) {
 		t.Errorf("spin without SPIN: %v", err)
 	}
 	for name, cfg := range map[string]appliance.WasherConfig{
-		"spin index past list": {Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}, SpinSpeedCurrent: ptr(uint8(1))},
-		"rinses not supported": {Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}, NumberOfRinses: 1},
-		"five rinses":          {Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0, 1, 2, 3, 0}},
-		"no feature":           {},
+		"spin index past list": {Version: versiontest.Profile(), Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off"}, SpinSpeedCurrent: ptr(uint8(1))},
+		"rinses not supported": {Version: versiontest.Profile(), Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0}, NumberOfRinses: 1},
+		"five rinses":          {Version: versiontest.Profile(), Features: lwc.FeatureRinse, SupportedRinses: []lwc.NumberOfRinsesEnum{0, 1, 2, 3, 0}},
+		"no feature":           {Version: versiontest.Profile()},
 	} {
 		if _, err := appliance.NewLaundryWasherControls(cfg); err == nil {
 			t.Errorf("%s: built", name)
@@ -379,6 +383,7 @@ func TestLaundryDryerControls(t *testing.T) {
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	l := &dryerListener{}
 	srv, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{
+		Version:                versiontest.Profile(),
 		SupportedDrynessLevels: []ldc.DrynessLevelEnum{ldc.DrynessLevelLow, ldc.DrynessLevelNormal},
 		SelectedDrynessLevel:   ptr(ldc.DrynessLevelNormal), Listener: l,
 	})
@@ -408,10 +413,10 @@ func TestLaundryDryerControls(t *testing.T) {
 	if err := srv.SetSelectedDrynessLevel(context.Background(), nil); err != nil {
 		t.Error(err)
 	}
-	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{}); err == nil {
+	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile()}); err == nil {
 		t.Error("no levels built")
 	}
-	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{0}, SelectedDrynessLevel: ptr(ldc.DrynessLevelMax)}); err == nil {
+	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{0}, SelectedDrynessLevel: ptr(ldc.DrynessLevelMax)}); err == nil {
 		t.Error("unsupported initial level built")
 	}
 	if _, err := srv.MatterInvoke(ctx, 0, nil); status(t, err) != contract.StatusUnsupportedCommand {
@@ -429,11 +434,11 @@ func TestChangeReporting(t *testing.T) {
 		OnAttributeChange(func(context.Context, contract.Change)) func()
 	}
 	mw := newMicrowave(t, &oven{}, mwo.FeaturePowerAsNumber)
-	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off", "800"}})
+	washer, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{Version: versiontest.Profile(), Features: lwc.FeatureSpin, SpinSpeeds: []string{"Off", "800"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{0, 1}})
+	dryer, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{0, 1}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -471,7 +476,7 @@ func TestChangeReporting(t *testing.T) {
 	if err := watts.SetSelectedWattIndex(context.Background(), 1); err != nil {
 		t.Error(err)
 	}
-	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{SupportedDrynessLevels: []ldc.DrynessLevelEnum{9}}); err == nil {
+	if _, err := appliance.NewLaundryDryerControls(appliance.DryerConfig{Version: versiontest.Profile(), SupportedDrynessLevels: []ldc.DrynessLevelEnum{9}}); err == nil {
 		t.Error("undefined dryness level built")
 	}
 }
@@ -513,6 +518,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	srv, err := appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:         versiontest.Profile(),
 		Features:        lwc.FeatureRinse,
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})
@@ -530,6 +536,7 @@ func TestLaundryWasherControlsCertificationStep(t *testing.T) {
 	}
 
 	srv, err = appliance.NewLaundryWasherControls(appliance.WasherConfig{
+		Version:         versiontest.Profile(),
 		Features:        lwc.FeatureRinse,
 		SupportedRinses: []lwc.NumberOfRinsesEnum{lwc.NumberOfRinsesNormal, lwc.NumberOfRinsesExtra}, NumberOfRinses: lwc.NumberOfRinsesNormal,
 	})

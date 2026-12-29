@@ -16,6 +16,10 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
+// matter16 is the version the generated types are stated for until they are
+// stated by version.
+var matter16, _ = schema.VersionProfileOf("1.6")
+
 // baseOptionalServers are the server clusters the Base device type allows
 // on every endpoint with plain optional conformance ("O"): FixedLabel
 // (0x0040) and UserLabel (0x0041) at the pin. A device of any type may
@@ -38,7 +42,7 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 				continue
 			}
 			id := datatype.ClusterID(r.ID) // a server-cluster requirement names a cluster
-			def := spec.Lookup(id)
+			def := spec.DefinitionsOf(matter16).Cluster(id)
 			if def == nil {
 				continue // no generated definition committed: not declarable
 			}

@@ -79,6 +79,9 @@ type ClusterShape struct {
 // (or of several), its node endpoints at the roots, ordered as the
 // violations are to come back.
 type DeviceTypeTree struct {
+	// Version is the profile of the Matter version whose device types and
+	// clusters the tree is judged by; required.
+	Version *schema.VersionProfile
 	// Endpoints are the tree's endpoints; a nil entry is skipped.
 	Endpoints []DeviceTypeSubject
 	// NodeConditions adds what the tree does not show, the node's
@@ -110,7 +113,7 @@ func (tree DeviceTypeTree) Validate() []DeviceTypeViolation {
 // 2fc8945be), which warns "Throws unimplemented exception" and, under
 // strict validation, refuses the behavior (ClusterImplementationError,
 // :26-37; strict set at ServerBehaviorBacking.ts:104-106).
-func unimplementedOf(s DeviceTypeSubject) []DeviceTypeViolation {
+func unimplementedOf(defs *spec.Definitions, s DeviceTypeSubject) []DeviceTypeViolation {
 	var out []DeviceTypeViolation
 	for _, cluster := range s.ServerClusterIDs() {
 		shape, ok := s.ServerClusterShape(cluster)
@@ -118,7 +121,7 @@ func unimplementedOf(s DeviceTypeSubject) []DeviceTypeViolation {
 			continue
 		}
 		clusterName, cmdName := fmt.Sprintf("0x%04X", cluster), func(id datatype.CommandID) string { return fmt.Sprintf("0x%02X", id) }
-		if def := spec.Lookup(cluster); def != nil {
+		if def := defs.Cluster(cluster); def != nil {
 			clusterName = def.Name
 			cmdName = func(id datatype.CommandID) string {
 				if c := def.Command(id, spec.Request); c != nil {

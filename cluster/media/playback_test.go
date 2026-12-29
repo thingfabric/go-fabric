@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // transport is a Playback port with every optional command: it records
@@ -141,6 +142,7 @@ func newPlayer(t *testing.T) (*media.PlaybackServer, *transport) {
 	port := &transport{}
 	duration := uint64(80000)
 	srv, err := media.NewPlayback(media.PlaybackConfig{
+		Version:  versiontest.Profile(),
 		Port:     port,
 		Features: allPlaybackFeatures,
 		Events:   []datatype.EventID{mpdef.EventStateChanged},
@@ -178,12 +180,12 @@ func TestPlaybackTransportCommands(t *testing.T) {
 		{mpdef.CmdStartOver, mpdef.StartOverRequest{}, mpdef.PlaybackStatePlaying, 1},
 		{mpdef.CmdStop, mpdef.StopRequest{}, mpdef.PlaybackStateNotPlaying, 0},
 	} {
-		resp, err := invoke(t, srv, mpdef.Definition, c.cmd, c.req)
+		resp, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), c.cmd, c.req)
 		if err != nil {
 			t.Fatalf("0x%02X: %v", c.cmd, err)
 		}
 		r, _ := ok()
-		wantResponse(t, mpdef.Definition, uint32(mpdef.CmdPlaybackResponse), resp.(mpdef.PlaybackResponse), r)
+		wantResponse(t, mpdef.Definition(versiontest.Profile()), uint32(mpdef.CmdPlaybackResponse), resp.(mpdef.PlaybackResponse), r)
 		if v := read(t, srv, mpdef.AttrCurrentState); v != uint8(c.state) {
 			t.Errorf("0x%02X: CurrentState %v, want %d", c.cmd, v, c.state)
 		}
@@ -210,23 +212,23 @@ func TestPlaybackTransportCommands(t *testing.T) {
 func TestPlaybackSeekAndSkip(t *testing.T) {
 	t.Parallel()
 	srv, port := newPlayer(t)
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdSeek, mpdef.SeekRequest{Position: 10000}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdSeek, mpdef.SeekRequest{Position: 10000}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, srv, mpdef.AttrSampledPosition).(mpdef.PlaybackPositionStruct); v.Position.Value != 10000 {
 		t.Errorf("SampledPosition %+v", v)
 	}
-	resp, err := invoke(t, srv, mpdef.Definition, mpdef.CmdSeek, mpdef.SeekRequest{Position: 100_000_000})
+	resp, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdSeek, mpdef.SeekRequest{Position: 100_000_000})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if r := resp.(mpdef.PlaybackResponse); r.Status != mpdef.StatusSeekOutOfRange {
 		t.Errorf("Seek past the end: %+v", r)
 	}
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdSkipForward, mpdef.SkipForwardRequest{DeltaPositionMilliseconds: 500}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdSkipForward, mpdef.SkipForwardRequest{DeltaPositionMilliseconds: 500}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdSkipBackward, mpdef.SkipBackwardRequest{DeltaPositionMilliseconds: 500}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdSkipBackward, mpdef.SkipBackwardRequest{DeltaPositionMilliseconds: 500}); err != nil {
 		t.Fatal(err)
 	}
 	if last := port.reqs[len(port.reqs)-1].(mpdef.SkipBackwardRequest); last.DeltaPositionMilliseconds != 500 {
@@ -246,24 +248,24 @@ func TestPlaybackSeekAndSkip(t *testing.T) {
 func TestPlaybackTracks(t *testing.T) {
 	t.Parallel()
 	srv, _ := newPlayer(t)
-	if resp, err := invoke(t, srv, mpdef.Definition, mpdef.CmdActivateAudioTrack, mpdef.ActivateAudioTrackRequest{TrackId: "a0"}); err != nil || resp != nil {
+	if resp, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdActivateAudioTrack, mpdef.ActivateAudioTrackRequest{TrackId: "a0"}); err != nil || resp != nil {
 		t.Fatalf("ActivateAudioTrack: %v %v", resp, err)
 	}
 	if v := read(t, srv, mpdef.AttrActiveAudioTrack).(mpdef.TrackStruct); v.Id != "a0" {
 		t.Errorf("ActiveAudioTrack %+v", v)
 	}
-	_, err := invoke(t, srv, mpdef.Definition, mpdef.CmdActivateAudioTrack, mpdef.ActivateAudioTrackRequest{TrackId: "none"})
+	_, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdActivateAudioTrack, mpdef.ActivateAudioTrackRequest{TrackId: "none"})
 	wantStatus(t, err, contract.StatusInvalidCommand)
 	if v := read(t, srv, mpdef.AttrActiveAudioTrack).(mpdef.TrackStruct); v.Id != "a0" {
 		t.Errorf("a refused command changed ActiveAudioTrack: %+v", v)
 	}
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdActivateTextTrack, mpdef.ActivateTextTrackRequest{TrackId: "t1"}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdActivateTextTrack, mpdef.ActivateTextTrackRequest{TrackId: "t1"}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, srv, mpdef.AttrActiveTextTrack).(mpdef.TrackStruct); v.Id != "t1" {
 		t.Errorf("ActiveTextTrack %+v", v)
 	}
-	if _, err := invoke(t, srv, mpdef.Definition, mpdef.CmdDeactivateTextTrack, mpdef.DeactivateTextTrackRequest{}); err != nil {
+	if _, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdDeactivateTextTrack, mpdef.DeactivateTextTrackRequest{}); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(t, srv, mpdef.AttrActiveTextTrack); v != nil {
@@ -280,7 +282,7 @@ func TestPlaybackPortError(t *testing.T) {
 	t.Parallel()
 	srv, port := newPlayer(t)
 	port.err = errPort
-	_, err := invoke(t, srv, mpdef.Definition, mpdef.CmdPlay, mpdef.PlayRequest{})
+	_, err := invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdPlay, mpdef.PlayRequest{})
 	wantStatus(t, err, contract.StatusFailure)
 	if !errors.Is(err, errPort) {
 		t.Errorf("error %v does not wrap the port's", err)
@@ -289,7 +291,7 @@ func TestPlaybackPortError(t *testing.T) {
 		t.Errorf("CurrentState %v after a failed Play", v)
 	}
 	port.err = contract.StatusError{Status: contract.StatusBusy}
-	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdPause, mpdef.PauseRequest{})
+	_, err = invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdPause, mpdef.PauseRequest{})
 	wantStatus(t, err, contract.StatusBusy)
 }
 
@@ -299,27 +301,28 @@ func TestPlaybackPortError(t *testing.T) {
 // construction.
 func TestPlaybackOptionalCommands(t *testing.T) {
 	t.Parallel()
-	srv, err := media.NewPlayback(media.PlaybackConfig{Port: &basicTransport{}})
+	srv, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile(), Port: &basicTransport{}})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := srv.MatterDescribe().AcceptedCommands; !slices.Equal(got, []datatype.CommandID{mpdef.CmdPlay, mpdef.CmdPause, mpdef.CmdStop}) {
 		t.Errorf("AcceptedCommandList %v", got)
 	}
-	_, err = invoke(t, srv, mpdef.Definition, mpdef.CmdNext, mpdef.NextRequest{})
+	_, err = invoke(t, srv, mpdef.Definition(versiontest.Profile()), mpdef.CmdNext, mpdef.NextRequest{})
 	wantStatus(t, err, contract.StatusUnsupportedCommand)
-	spectest.CheckServer(t, srv, mpdef.Definition, 0)
+	spectest.CheckServer(t, srv, mpdef.Definition(versiontest.Profile()), 0)
 
 	for _, f := range []mpdef.Feature{mpdef.FeatureAdvancedSeek, mpdef.FeatureVariableSpeed, mpdef.FeatureTextTracks, mpdef.FeatureAudioTracks} {
 		_, err := media.NewPlayback(media.PlaybackConfig{
-			Port: &basicTransport{}, Features: f,
+			Version: versiontest.Profile(),
+			Port:    &basicTransport{}, Features: f,
 			Initial: mpdef.State{AvailableAudioTracks: &[]mpdef.TrackStruct{}, AvailableTextTracks: &[]mpdef.TrackStruct{}},
 		})
 		if !errors.Is(err, media.ErrNotImplemented) {
 			t.Errorf("feature 0x%X without its commands: %v, want ErrNotImplemented", f, err)
 		}
 	}
-	if _, err := media.NewPlayback(media.PlaybackConfig{}); !errors.Is(err, media.ErrNilPort) {
+	if _, err := media.NewPlayback(media.PlaybackConfig{Version: versiontest.Profile()}); !errors.Is(err, media.ErrNilPort) {
 		t.Errorf("no port: %v", err)
 	}
 }

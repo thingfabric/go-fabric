@@ -13,6 +13,7 @@ import (
 	occdef "thingfabric.dev/go-fabric/cluster/spec/occupancysensing"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // occupancyReading is a host's occupancy reading; with notify it is a
@@ -99,7 +100,7 @@ func (e *sourceEvents) count() int {
 
 func sourcedOccupancy(t *testing.T, src contract.BoolMeasurementSource) (*sensing.Occupancy, *sourceEvents) {
 	t.Helper()
-	o, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Source: src})
+	o, err := sensing.NewOccupancy(sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Source: src})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +158,7 @@ func TestOccupancyFollowsItsSource(t *testing.T) {
 		t.Fatalf("after MatterClose: %v, want occupied still", v)
 	}
 
-	plain, err := sensing.NewOccupancy(sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared})
+	plain, err := sensing.NewOccupancy(sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeaturePassiveInfrared})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,6 +295,7 @@ func TestOccupancyStoresNothingAfterClose(t *testing.T) {
 		hold := uint16(10)
 		r := stickyReading{&occupancyReading{value: true, ok: true}}
 		o, err := sensing.NewOccupancy(sensing.OccupancyConfig{
+			Version:    versiontest.Profile(),
 			Features:   occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent,
 			Attributes: []datatype.AttributeID{occdef.AttrHoldTime},
 			HoldTime:   &hold, Clock: clk, Source: r,

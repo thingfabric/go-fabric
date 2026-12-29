@@ -10,6 +10,7 @@ import (
 	"time"
 
 	bindingdef "thingfabric.dev/go-fabric/cluster/spec/binding"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -39,7 +40,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 	t.Parallel()
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
 	st := &bindingStore{}
-	b := mustNew(core.NewBinding(core.BindingConfig{}))
+	b := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
 	cfg := st.config()
 	cfg.Fabrics = fabricList{1}
 	if err := b.Persist(context.Background(), cfg); err != nil {
@@ -56,8 +57,8 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 		t.Errorf("write of fabric 1: %v", err)
 	}
 
-	closed := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := closed.Persist(context.Background(), core.BindingConfig{Save: (&bindingStore{}).save}); err != nil {
+	closed := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
+	if err := closed.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Save: (&bindingStore{}).save}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := closed.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
@@ -70,7 +71,7 @@ func TestBindingRefusesARemovedFabricsWrite(t *testing.T) {
 func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 	t.Parallel()
 	st := icdStore(t)
-	s := newICDServer(t, core.ICDManagementConfig{Store: st})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: st})
 	if err := st.RemoveFabric(t.Context(), 2); err != nil {
 		t.Fatal(err)
 	}
@@ -95,8 +96,8 @@ func TestICDRegistrationOfARemovedFabricStoresNothing(t *testing.T) {
 func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	t.Parallel()
 	entry := bindingdef.TargetStruct{Node: new(datatype.NodeID(7)), Endpoint: new(datatype.EndpointNumber(1))}
-	withSource := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := withSource.Persist(context.Background(), core.BindingConfig{Fabrics: fabricList{1}}); err != nil {
+	withSource := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
+	if err := withSource.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Fabrics: fabricList{1}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := withSource.MatterWrite(fabricCtx(2), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
@@ -107,7 +108,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 	}
 
 	// Neither persisted nor given a source: refused as well.
-	bare := mustNew(core.NewBinding(core.BindingConfig{}))
+	bare := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
 	if _, err := bare.MatterWrite(fabricCtx(1), 0x0000, []bindingdef.TargetStruct{entry}); statusOf(err) != contract.StatusUnsupportedAccess {
 		t.Errorf("Binding without a source: %v, want UNSUPPORTED_ACCESS", err)
 	}
@@ -115,7 +116,7 @@ func TestFabricChecksFailClosedWithoutASource(t *testing.T) {
 		t.Errorf("Binding without a source kept %v", v)
 	}
 
-	s := newICDServer(t, core.ICDManagementConfig{})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile()})
 	_, err := s.MatterInvoke(icdInvokeCtx(1, privAdminister), icddef.CmdRegisterClient,
 		icddef.RegisterClientRequest{CheckInNodeId: 9, MonitoredSubject: 9, Key: icdKey(1)})
 	if icdStatus(err) != contract.StatusUnsupportedAccess {
@@ -136,7 +137,7 @@ var everyFabric = func() fabricList {
 // sourcedBinding is core.NewBinding with every fabric listed as its source
 // (a Binding without one refuses every request write).
 func sourcedBinding() *core.Binding {
-	b := mustNew(core.NewBinding(core.BindingConfig{}))
+	b := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
 	b.SetFabricSource(everyFabric)
 	return b
 }
@@ -147,8 +148,8 @@ func sourcedBinding() *core.Binding {
 func TestSetFabricSourceDoesNotWaitForAStore(t *testing.T) {
 	t.Parallel()
 	entered, release := make(chan struct{}), make(chan struct{})
-	b := mustNew(core.NewBinding(core.BindingConfig{}))
-	if err := b.Persist(context.Background(), core.BindingConfig{Fabrics: everyFabric, Save: func(context.Context, []bindingdef.TargetStruct) error {
+	b := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
+	if err := b.Persist(context.Background(), core.BindingConfig{Version: versiontest.Profile(), Fabrics: everyFabric, Save: func(context.Context, []bindingdef.TargetStruct) error {
 		close(entered)
 		<-release
 		return nil

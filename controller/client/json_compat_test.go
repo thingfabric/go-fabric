@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
@@ -97,7 +98,7 @@ func attributeOf(t *testing.T, path string) client.Field {
 	if err1 != nil || err2 != nil {
 		t.Fatalf("path %q", path)
 	}
-	f := client.AttributeField(datatype.ClusterID(c), datatype.AttributeID(a))
+	f := client.AttributeField(versiontest.Profile(), datatype.ClusterID(c), datatype.AttributeID(a))
 	if !f.Typed() {
 		t.Fatalf("attribute %s is untyped", path)
 	}
@@ -106,13 +107,13 @@ func attributeOf(t *testing.T, path string) client.Field {
 
 func commandByName(t *testing.T, cluster datatype.ClusterID, name string) client.Field {
 	t.Helper()
-	def := spec.Lookup(cluster)
+	def := spec.DefinitionsOf(versiontest.Profile()).Cluster(cluster)
 	if def == nil {
 		t.Fatalf("cluster %d has no definition", cluster)
 	}
 	for i := range def.Commands {
 		if c := &def.Commands[i]; c.Direction == spec.Request && strings.EqualFold(c.Name, name) {
-			return client.CommandField(cluster, c.ID)
+			return client.CommandField(versiontest.Profile(), cluster, c.ID)
 		}
 	}
 	t.Fatalf("cluster %d has no command %q", cluster, name)
@@ -153,7 +154,7 @@ func TestJSONCompat(t *testing.T) {
 			roundTrip(t, name+" "+path, attributeOf(t, path), raw, client.TagBased)
 		}
 		for _, e := range doc.Result.Events {
-			roundTrip(t, name+" event", client.EventField(e.ClusterID, e.EventID), e.Data, client.NameBased)
+			roundTrip(t, name+" event", client.EventField(versiontest.Profile(), e.ClusterID, e.EventID), e.Data, client.NameBased)
 		}
 	}
 	var sub struct {
@@ -167,7 +168,7 @@ func TestJSONCompat(t *testing.T) {
 		Data event `json:"data"`
 	}
 	readFixture(t, "node_event.event.json", &ev)
-	roundTrip(t, "node_event", client.EventField(ev.Data.ClusterID, ev.Data.EventID), ev.Data.Data, client.NameBased)
+	roundTrip(t, "node_event", client.EventField(versiontest.Profile(), ev.Data.ClusterID, ev.Data.EventID), ev.Data.Data, client.NameBased)
 	var upd struct {
 		Data []json.RawMessage `json:"data"`
 	}
@@ -248,11 +249,11 @@ func TestJSONOnASite(t *testing.T) {
 		t.Fatal(err)
 	}
 	ep, _ := light.EndpointNumber()
-	on, err := client.EncodeJSON(client.CommandField(onoffdef.ClusterID, onoffdef.CmdOn), json.RawMessage(`{}`))
+	on, err := client.EncodeJSON(client.CommandField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.CmdOn), json.RawMessage(`{}`))
 	if err != nil {
 		t.Fatal(err)
 	}
-	onTime, err := client.EncodeJSON(client.AttributeField(onoffdef.ClusterID, onoffdef.AttrOnTime), json.RawMessage(`30`))
+	onTime, err := client.EncodeJSON(client.AttributeField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.AttrOnTime), json.RawMessage(`30`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -285,7 +286,7 @@ func TestJSONOnASite(t *testing.T) {
 		if !ok {
 			t.Fatalf("attribute %d not read", attr)
 		}
-		got, err := client.DecodeJSON(client.AttributeField(onoffdef.ClusterID, attr), v, client.TagBased)
+		got, err := client.DecodeJSON(client.AttributeField(versiontest.Profile(), onoffdef.ClusterID, attr), v, client.TagBased)
 		if err != nil || string(got) != want {
 			t.Fatalf("attribute %d: %s (%v), want %s", attr, got, err, want)
 		}
@@ -310,7 +311,7 @@ func TestJSONAccessControlOnASite(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	acl := client.AttributeField(acdef.ClusterID, acdef.AttrAcl)
+	acl := client.AttributeField(versiontest.Profile(), acdef.ClusterID, acdef.AttrAcl)
 	if !acl.Typed() {
 		t.Fatal("AccessControl.ACL is untyped")
 	}
@@ -388,7 +389,7 @@ func TestJSONForms(t *testing.T) {
 		f  client.Field
 		in string
 	}{
-		{client.AttributeField(0x0028, 0x0005), `"a<b>&c"`},
+		{client.AttributeField(versiontest.Profile(), 0x0028, 0x0005), `"a<b>&c"`},
 		{client.Field{}, `{"0":"<&>"}`},
 	} {
 		e, err := client.EncodeJSON(c.f, json.RawMessage(c.in))
@@ -402,32 +403,32 @@ func TestJSONForms(t *testing.T) {
 		}
 	}
 	// OnOff's GlobalSceneControl is a bool.
-	roundTrip(t, "bool", client.AttributeField(onoffdef.ClusterID, onoffdef.AttrGlobalSceneControl), json.RawMessage(`true`), client.TagBased)
+	roundTrip(t, "bool", client.AttributeField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.AttrGlobalSceneControl), json.RawMessage(`true`), client.TagBased)
 	// GeneralDiagnostics UpTime is a uint64 (0x0033/0x0002).
-	roundTrip(t, "uint64", client.AttributeField(0x0033, 0x0002), json.RawMessage(`18446744073709551615`), client.TagBased)
+	roundTrip(t, "uint64", client.AttributeField(versiontest.Profile(), 0x0033, 0x0002), json.RawMessage(`18446744073709551615`), client.TagBased)
 	// OperationalCredentials' TrustedRootCertificates is a list of bytes (0x003E/0x0004).
-	roundTrip(t, "bytes", client.AttributeField(0x003E, 0x0004), json.RawMessage(`["AAEC/w=="]`), client.TagBased)
-	roundTrip(t, "FeatureMap", client.AttributeField(0xFFF1, spec.AttrFeatureMap), json.RawMessage(`4`), client.TagBased)
+	roundTrip(t, "bytes", client.AttributeField(versiontest.Profile(), 0x003E, 0x0004), json.RawMessage(`["AAEC/w=="]`), client.TagBased)
+	roundTrip(t, "FeatureMap", client.AttributeField(versiontest.Profile(), 0xFFF1, spec.AttrFeatureMap), json.RawMessage(`4`), client.TagBased)
 	untyped := client.Field{}
 	roundTrip(t, "untyped", untyped, json.RawMessage(`{"0":1,"1":"x"}`), client.TagBased)
 	// OnOff's OnWithTimedOff: OnOffControl, OnTime, OffWaitTime.
-	f := client.CommandField(onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff)
+	f := client.CommandField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.CmdOnWithTimedOff)
 	if _, err := client.EncodeJSON(f, json.RawMessage(`{"onOffControl":0,"onTime":10,"offWaitTime":0,"bogus":1}`)); !errors.Is(err, client.ErrJSONValue) {
 		t.Fatalf("an unknown member: %v, want ErrJSONValue", err)
 	}
-	if _, err := client.EncodeJSON(client.AttributeField(onoffdef.ClusterID, onoffdef.AttrGlobalSceneControl), json.RawMessage(`"yes"`)); !errors.Is(err, client.ErrJSONValue) {
+	if _, err := client.EncodeJSON(client.AttributeField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.AttrGlobalSceneControl), json.RawMessage(`"yes"`)); !errors.Is(err, client.ErrJSONValue) {
 		t.Fatalf("a string for a bool: %v, want ErrJSONValue", err)
 	}
-	if e, err := client.EncodeJSON(client.CommandField(onoffdef.ClusterID, onoffdef.CmdToggle), nil); err != nil || e == nil {
+	if e, err := client.EncodeJSON(client.CommandField(versiontest.Profile(), onoffdef.ClusterID, onoffdef.CmdToggle), nil); err != nil || e == nil {
 		t.Fatalf("an empty payload: %v", err)
 	}
 	// Groups' AddGroupResponse (0x0004/0x00): Status, GroupID, name-based.
-	resp := client.ResponseField(0x0004, 0x00)
+	resp := client.ResponseField(versiontest.Profile(), 0x0004, 0x00)
 	if !resp.Typed() {
 		t.Fatal("AddGroupResponse is untyped")
 	}
 	roundTrip(t, "AddGroupResponse", resp, json.RawMessage(`{"status":0,"groupId":7}`), client.NameBased)
-	if client.ResponseField(0x0004, 0x7F).Typed() {
+	if client.ResponseField(versiontest.Profile(), 0x0004, 0x7F).Typed() {
 		t.Fatal("an unknown response command is typed")
 	}
 }

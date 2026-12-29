@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // device is a host appliance: it records the commands it receives and
@@ -118,7 +119,7 @@ var allBase = []datatype.CommandID{opdef.CmdPause, opdef.CmdStop, opdef.CmdStart
 
 func newWasher(t *testing.T, d *device, mutate func(*opstate.Config)) *opstate.Server {
 	t.Helper()
-	cfg := opstate.Config{Handler: d, Commands: allBase, States: washerStates, State: opstate.StateStopped}
+	cfg := opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: allBase, States: washerStates, State: opstate.StateStopped}
 	if mutate != nil {
 		mutate(&cfg)
 	}
@@ -135,6 +136,7 @@ func newWasher(t *testing.T, d *device, mutate func(*opstate.Config)) *opstate.S
 func newRvc(t *testing.T, d *device, st opstate.State) *opstate.Server {
 	t.Helper()
 	srv, err := opstate.NewRvcOperationalState(opstate.Config{
+		Version: versiontest.Profile(),
 		Handler: d, Commands: []datatype.CommandID{opdef.CmdPause, opdef.CmdResume, rvcdef.CmdGoHome},
 		States: rvcStates, State: st, DeviceType: opstate.DeviceTypeRoboticVacuumCleaner,
 	})
@@ -179,26 +181,26 @@ func TestNewServerRefusesInvalidConfigurations(t *testing.T) {
 		cfg  opstate.Config
 		want error
 	}{
-		{"GoHome on OperationalState", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates}, opstate.ErrCommandNotAllowed},
-		{"Start on RvcOperationalState", true, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStart, opdef.CmdStop}, States: rvcStates}, opstate.ErrCommandNotAllowed},
-		{"commands without handler", false, opstate.Config{Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates}, opstate.ErrNoHandler},
-		{"Pause without Resume", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdPause}, States: washerStates}, opstate.ErrPauseResume},
-		{"Resume without Pause", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdResume}, States: washerStates}, opstate.ErrPauseResume},
-		{"Start without Stop", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStart}, States: washerStates}, opstate.ErrStartNeedsStop},
-		{"no Error state", false, opstate.Config{States: noErr}, opstate.ErrNoErrorState},
-		{"RVC state on OperationalState", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateDocked})}, opstate.ErrUnknownState},
-		{"reserved state", true, opstate.Config{States: append(slices.Clone(rvcStates), opstate.StateEntry{ID: 0x47})}, opstate.ErrUnknownState},
-		{"duplicate state", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateRunning})}, opstate.ErrDuplicateState},
-		{"long label", false, opstate.Config{States: append(slices.Clone(washerStates), opstate.StateEntry{ID: 0x81, Label: string(make([]byte, 65))})}, opstate.ErrTooLong},
-		{"Stop without Stopped", false, opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError}, opstate.ErrStateMissing},
-		{"GoHome without SeekingCharger", true, opstate.Config{Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates[:4]}, opstate.ErrStateMissing},
-		{"initial state not listed", false, opstate.Config{States: washerStates, State: opstate.StateError + 1}, opstate.ErrStateNotListed},
-		{"too many phases", false, opstate.Config{States: washerStates, Phases: make([]string, 33), CurrentPhase: new(uint8)}, opstate.ErrPhaseList},
-		{"long phase", false, opstate.Config{States: washerStates, Phases: []string{string(make([]byte, 65))}, CurrentPhase: new(uint8)}, opstate.ErrTooLong},
-		{"phases without current", false, opstate.Config{States: washerStates, Phases: []string{"wash"}}, opstate.ErrCurrentPhase},
-		{"current beyond phases", false, opstate.Config{States: washerStates, Phases: []string{"wash"}, CurrentPhase: ptr(uint8(1))}, opstate.ErrCurrentPhase},
-		{"RVC device type on OperationalState", false, opstate.Config{States: washerStates, DeviceType: opstate.DeviceTypeRoboticVacuumCleaner}, opstate.ErrDeviceType},
-		{"washer device type on RVC", true, opstate.Config{States: rvcStates, DeviceType: opstate.DeviceTypeLaundryWasher}, opstate.ErrDeviceType},
+		{"GoHome on OperationalState", false, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates}, opstate.ErrCommandNotAllowed},
+		{"Start on RvcOperationalState", true, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdStart, opdef.CmdStop}, States: rvcStates}, opstate.ErrCommandNotAllowed},
+		{"commands without handler", false, opstate.Config{Version: versiontest.Profile(), Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates}, opstate.ErrNoHandler},
+		{"Pause without Resume", false, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdPause}, States: washerStates}, opstate.ErrPauseResume},
+		{"Resume without Pause", false, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdResume}, States: washerStates}, opstate.ErrPauseResume},
+		{"Start without Stop", false, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdStart}, States: washerStates}, opstate.ErrStartNeedsStop},
+		{"no Error state", false, opstate.Config{Version: versiontest.Profile(), States: noErr}, opstate.ErrNoErrorState},
+		{"RVC state on OperationalState", false, opstate.Config{Version: versiontest.Profile(), States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateDocked})}, opstate.ErrUnknownState},
+		{"reserved state", true, opstate.Config{Version: versiontest.Profile(), States: append(slices.Clone(rvcStates), opstate.StateEntry{ID: 0x47})}, opstate.ErrUnknownState},
+		{"duplicate state", false, opstate.Config{Version: versiontest.Profile(), States: append(slices.Clone(washerStates), opstate.StateEntry{ID: opstate.StateRunning})}, opstate.ErrDuplicateState},
+		{"long label", false, opstate.Config{Version: versiontest.Profile(), States: append(slices.Clone(washerStates), opstate.StateEntry{ID: 0x81, Label: string(make([]byte, 65))})}, opstate.ErrTooLong},
+		{"Stop without Stopped", false, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: []opstate.StateEntry{{ID: opstate.StateError}}, State: opstate.StateError}, opstate.ErrStateMissing},
+		{"GoHome without SeekingCharger", true, opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{rvcdef.CmdGoHome}, States: washerStates[:4]}, opstate.ErrStateMissing},
+		{"initial state not listed", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, State: opstate.StateError + 1}, opstate.ErrStateNotListed},
+		{"too many phases", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, Phases: make([]string, 33), CurrentPhase: new(uint8)}, opstate.ErrPhaseList},
+		{"long phase", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, Phases: []string{string(make([]byte, 65))}, CurrentPhase: new(uint8)}, opstate.ErrTooLong},
+		{"phases without current", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, Phases: []string{"wash"}}, opstate.ErrCurrentPhase},
+		{"current beyond phases", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, Phases: []string{"wash"}, CurrentPhase: ptr(uint8(1))}, opstate.ErrCurrentPhase},
+		{"RVC device type on OperationalState", false, opstate.Config{Version: versiontest.Profile(), States: washerStates, DeviceType: opstate.DeviceTypeRoboticVacuumCleaner}, opstate.ErrDeviceType},
+		{"washer device type on RVC", true, opstate.Config{Version: versiontest.Profile(), States: rvcStates, DeviceType: opstate.DeviceTypeLaundryWasher}, opstate.ErrDeviceType},
 	}
 	for _, tc := range cases {
 		build := opstate.NewOperationalState
@@ -234,7 +236,7 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	if fm, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); fm != uint32(0) {
 		t.Errorf("FeatureMap = %v", fm)
 	}
-	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != opstate.Revision() || opstate.Revision() == 0 {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != opdef.Definition(versiontest.Profile()).Revision || opdef.Definition(versiontest.Profile()).Revision == 0 {
 		t.Errorf("ClusterRevision = %v", rev)
 	}
 	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), opdef.AttrCountdownTime); ok || v != nil {
@@ -262,7 +264,8 @@ func TestAttributesListsAndGlobals(t *testing.T) {
 	// A status-only cluster without commands, with CountdownTime, a
 	// washer device type that makes OperationCompletion mandatory.
 	quiet, err := opstate.NewOperationalState(opstate.Config{
-		States: washerStates, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, DeviceType: opstate.DeviceTypeLaundryWasher,
+		Version: versiontest.Profile(),
+		States:  washerStates, Attributes: []datatype.AttributeID{opdef.AttrCountdownTime}, DeviceType: opstate.DeviceTypeLaundryWasher,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -379,7 +382,7 @@ func TestRvcCommandsFollowOperationalStateUtils(t *testing.T) {
 	if srv.MatterDescribe().ID != rvcdef.ClusterID {
 		t.Error("RVC cluster id")
 	}
-	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != opstate.RvcRevision() {
+	if rev, _ := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); rev != rvcdef.Definition(versiontest.Profile()).Revision {
 		t.Errorf("RVC revision %v", rev)
 	}
 }
@@ -418,7 +421,7 @@ func TestDeviceRepliesAndFailures(t *testing.T) {
 			t.Errorf("command 0x%02X: %v", cmd, err)
 		}
 	}
-	stopOnly, err := opstate.NewOperationalState(opstate.Config{Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates})
+	stopOnly, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), Handler: d, Commands: []datatype.CommandID{opdef.CmdStop}, States: washerStates})
 	if err != nil {
 		t.Fatal(err)
 	}

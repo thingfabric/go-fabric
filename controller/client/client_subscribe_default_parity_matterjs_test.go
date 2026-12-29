@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/fabrictestseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store"
 )
@@ -496,7 +497,7 @@ func TestClientSubscribeDefaultSubscriptionParity(t *testing.T) {
 		fp.eventually(t, "the replacement", fp.node.SubscriptionActive)
 		successor := client.DefaultSubscriptionOf(fp.node)
 		fp.hooksSeen()
-		_ = replaced.Updated(context.Background(), &interaction.Report{})
+		_ = replaced.Updated(context.Background(), &interaction.Report{Version: versiontest.Profile()})
 		replaced.KeepaliveReceived(context.Background())
 		replaced.Closed(context.Background())
 		replaced.Sustain.ActiveChanged(context.Background(), true)

@@ -13,6 +13,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/camera"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -24,14 +25,14 @@ import (
 // initial Sensitivity in Startup (ZoneManagementCluster.cpp:62-115 at
 // 043d5633).
 func TestZoneConfigRules(t *testing.T) {
-	if _, err := camera.NewZones(camera.ZonesConfig{MaxZones: 1, SensitivityMax: 2}); !errors.Is(err, camera.ErrNoZonePort) {
+	if _, err := camera.NewZones(camera.ZonesConfig{Version: versiontest.Profile(), MaxZones: 1, SensitivityMax: 2}); !errors.Is(err, camera.ErrNoZonePort) {
 		t.Fatalf("no port: %v", err)
 	}
 	for name, cfg := range map[string]camera.ZonesConfig{
-		"MaxZones 0":                    {SensitivityMax: 2},
-		"SensitivityMax 11":             {MaxZones: 1, SensitivityMax: 11},
-		"MaxZones below MaxUserDefined": {Features: twoDUser, MaxUserDefinedZones: 6, MaxZones: 5, SensitivityMax: 2},
-		"Sensitivity above its max":     {MaxZones: 1, SensitivityMax: 2, Sensitivity: 3},
+		"MaxZones 0":                    {Version: versiontest.Profile(), SensitivityMax: 2},
+		"SensitivityMax 11":             {Version: versiontest.Profile(), MaxZones: 1, SensitivityMax: 11},
+		"MaxZones below MaxUserDefined": {Version: versiontest.Profile(), Features: twoDUser, MaxUserDefinedZones: 6, MaxZones: 5, SensitivityMax: 2},
+		"Sensitivity above its max":     {Version: versiontest.Profile(), MaxZones: 1, SensitivityMax: 2, Sensitivity: 3},
 	} {
 		cfg.Port = &mockZones{}
 		if _, err := camera.NewZones(cfg); !errors.Is(err, camera.ErrZonesConfig) {

@@ -121,7 +121,7 @@ func (s *DoorLockServer) addCredentialCaseLocked(ctx context.Context, req lockde
 	}
 	// The credential's type is checked where it is stored, as matter.js
 	// validates the credentials list it assigns (checkUserRecord).
-	if err := s.checkEnumValue("CredentialType", lockdef.CredentialTypeEnumDef, credType); err != nil {
+	if err := s.checkEnumValue("CredentialType", lockdef.CredentialTypeEnumDef(s.profile), credType); err != nil {
 		return lockdef.SetCredentialResponse{}, err
 	}
 	if err := s.addCredentialLocked(credType, credIndex, req.CredentialData, fabricIndex); err != nil {

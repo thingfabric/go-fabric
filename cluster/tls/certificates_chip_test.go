@@ -27,6 +27,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	tcmdef "thingfabric.dev/go-fabric/cluster/spec/tlscertificatemanagement"
@@ -133,7 +134,7 @@ func wantStatus(t *testing.T, what string, err error, want contract.Status) {
 func newCerts(t *testing.T, edit ...func(*tls.CertificateManagementConfig)) (*tls.CertificateManagement, *mockKeys) {
 	t.Helper()
 	keys := &mockKeys{invalid: map[string]bool{}}
-	cfg := tls.CertificateManagementConfig{MaxRootCertificates: testMaxRoot, MaxClientCertificates: testMaxClient, Port: keys}
+	cfg := tls.CertificateManagementConfig{Version: versiontest.Profile(), MaxRootCertificates: testMaxRoot, MaxClientCertificates: testMaxClient, Port: keys}
 	for _, e := range edit {
 		e(&cfg)
 	}
@@ -207,7 +208,7 @@ func TestReadMaxClientCertificates(t *testing.T) {
 
 func TestReadClusterRevision(t *testing.T) {
 	c, _ := newCerts(t)
-	if got := readAs[uint16](t, specserver.LocalRead(c), 0xFFFD); got != tcmdef.Revision {
+	if got := readAs[uint16](t, specserver.LocalRead(c), 0xFFFD); got != tcmdef.Definition(versiontest.Profile()).Revision {
 		t.Fatalf("ClusterRevision %d", got)
 	}
 }

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	scenesdef "thingfabric.dev/go-fabric/cluster/spec/scenesmanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	lvldef "thingfabric.dev/go-fabric/cluster/spec/levelcontrol"
@@ -23,8 +24,9 @@ import (
 // leaves the scene valid: the server runs nothing of its own for it.
 func TestSceneRecallBypassesTheHostHandler(t *testing.T) {
 	lc := engineServer(newDevice(100, true), nil)
-	st := mustNew(core.NewScenesState(core.ScenesStateConfig{}))
+	st := mustNew(core.NewScenesState(core.ScenesStateConfig{Version: versiontest.Profile()}))
 	scenes, err := core.NewScenesManagement(core.ScenesConfig{
+		Version:     versiontest.Profile(),
 		State:       st,
 		Siblings:    func() []contract.ClusterServer { return []contract.ClusterServer{lc} },
 		GroupKnown:  func(context.Context, datatype.FabricIndex, datatype.GroupID) bool { return true },

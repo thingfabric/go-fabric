@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package timeformatlocalization
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x002C
 	Name                         = "TimeFormatLocalization"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -67,8 +67,7 @@ const (
 	CalendarTypeUseActiveLocale CalendarTypeEnum = 255 // O.a+
 )
 
-// CalendarTypeEnumDef describes CalendarTypeEnum.
-var CalendarTypeEnumDef = &spec.Enum{Name: "CalendarTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defCalendarTypeEnum = &spec.Enum{Name: "CalendarTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Buddhist", Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Value: 1, Name: "Chinese", Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 	{Value: 2, Name: "Coptic", Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -84,6 +83,11 @@ var CalendarTypeEnumDef = &spec.Enum{Name: "CalendarTypeEnum", Bits: 8, Values: 
 	{Value: 255, Name: "UseActiveLocale", Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 }}
 
+// CalendarTypeEnumDef describes CalendarTypeEnum in the Matter version of p.
+func CalendarTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCalendarTypeEnum)
+}
+
 // HourFormatEnum is the HourFormatEnum enum8.
 type HourFormatEnum uint8
 
@@ -94,30 +98,31 @@ const (
 	HourFormatUseActiveLocale HourFormatEnum = 255 // M
 )
 
-// HourFormatEnumDef describes HourFormatEnum.
-var HourFormatEnumDef = &spec.Enum{Name: "HourFormatEnum", Bits: 8, Values: []spec.EnumValue{
+var defHourFormatEnum = &spec.Enum{Name: "HourFormatEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "12Hr", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "24Hr", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 255, Name: "UseActiveLocale", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
 
-// Definition is the TimeFormatLocalization cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// HourFormatEnumDef describes HourFormatEnum in the Matter version of p.
+func HourFormatEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defHourFormatEnum) }
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "CALFMT", Title: "CalendarFormat", Bit: 0, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 	},
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrHourFormat, Name: "HourFormat",
-			Type:        spec.Type{Name: "HourFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: HourFormatEnumDef},
+			Type:        spec.Type{Name: "HourFormatEnum", Kind: spec.KindEnum, Bits: 8, Enum: defHourFormatEnum},
 			Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
 		},
 		{
 			ID: AttrActiveCalendarType, Name: "ActiveCalendarType",
-			Type:        spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CalendarTypeEnumDef},
+			Type:        spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCalendarTypeEnum},
 			Conformance: schema.Conformance{Text: "CALFMT", Op: schema.ConfName, Name: "CALFMT"},
 			Access:      spec.Access{RW: spec.RWReadWrite, Read: datatype.PrivilegeView, Write: datatype.PrivilegeManage},
 			Quality:     spec.Quality{NonVolatile: true},
@@ -125,7 +130,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrSupportedCalendarTypes, Name: "SupportedCalendarTypes",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: CalendarTypeEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "CalendarTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defCalendarTypeEnum}}},
 			Conformance: schema.Conformance{Text: "CALFMT", Op: schema.ConfName, Name: "CALFMT"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -134,4 +139,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the TimeFormatLocalization cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

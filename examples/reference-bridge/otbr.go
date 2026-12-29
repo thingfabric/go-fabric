@@ -87,7 +87,7 @@ func newDemoBorderRouter(ctx context.Context, raw string, policies surface.Polic
 	if err != nil {
 		return nil, err
 	}
-	netcomm, err := mattercore.NewThreadNetworkCommissioning(ctx, mattercore.ThreadNetworkCommissioningConfig{BorderRouter: br})
+	netcomm, err := mattercore.NewThreadNetworkCommissioning(ctx, mattercore.ThreadNetworkCommissioningConfig{Version: daemonProfile(), BorderRouter: br})
 	if err != nil {
 		return nil, fmt.Errorf("--otbr: %w", err)
 	}

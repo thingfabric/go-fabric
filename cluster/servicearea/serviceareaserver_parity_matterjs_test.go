@@ -41,6 +41,7 @@ import (
 	devicelayer "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -111,20 +112,20 @@ var twoFloors = []sadef.MapStruct{{MapId: 1, Name: "Ground floor"}, {MapId: 2, N
 
 func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 	t.Run("allows undefined estimatedEndTime", func(t *testing.T) {
-		if err := createNode(t, servicearea.Config{Features: mapsAndSelectWhileRunning}); err != nil {
+		if err := createNode(t, servicearea.Config{Version: versiontest.Profile(), Features: mapsAndSelectWhileRunning}); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("allows empty estimatedEndTime", func(t *testing.T) {
-		if err := createNode(t, servicearea.Config{Features: mapsAndSelectWhileRunning}); err != nil {
+		if err := createNode(t, servicearea.Config{Version: versiontest.Profile(), Features: mapsAndSelectWhileRunning}); err != nil {
 			t.Fatal(err)
 		}
 	})
 
 	t.Run("initializes without the Maps feature", func(t *testing.T) {
 		// RoboticVacuumCleanerDevice.with(ServiceAreaServer): no feature.
-		if err := createNode(t, servicearea.Config{}); err != nil {
+		if err := createNode(t, servicearea.Config{Version: versiontest.Profile()}); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -145,10 +146,10 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 				locatedArea(4, 2, "Bathroom", 1, tagBathroom),
 			}
 		}
-		if err := createNode(t, servicearea.Config{Features: mapsAndSelectWhileRunning, SupportedMaps: twoFloors, SupportedAreas: areas(1)}); err != nil {
+		if err := createNode(t, servicearea.Config{Version: versiontest.Profile(), Features: mapsAndSelectWhileRunning, SupportedMaps: twoFloors, SupportedAreas: areas(1)}); err != nil {
 			t.Fatal(err)
 		}
-		err := createNode(t, servicearea.Config{Features: mapsAndSelectWhileRunning, SupportedMaps: twoFloors, SupportedAreas: areas(3)})
+		err := createNode(t, servicearea.Config{Version: versiontest.Profile(), Features: mapsAndSelectWhileRunning, SupportedMaps: twoFloors, SupportedAreas: areas(3)})
 		if !errors.Is(err, servicearea.ErrInvalidState) {
 			t.Fatalf("an area on a map supportedMaps does not list: %v, want ErrInvalidState", err)
 		}
@@ -159,6 +160,7 @@ func TestParityMatterJS_ServiceAreaServerTest(t *testing.T) {
 		// case has area 2 on map 3; on map 1 here, so the refusal is the
 		// equal AreaInfo's, not the map membership.)
 		err := createNode(t, servicearea.Config{
+			Version:       versiontest.Profile(),
 			Features:      mapsAndSelectWhileRunning,
 			SupportedMaps: twoFloors,
 			SupportedAreas: []sadef.AreaStruct{

@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/sensing"
@@ -25,7 +26,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// OccupancySensingServerTest.ts:19-23 on
 	// OccupancySensingServer.with("Radar") with the type Pir set.
 	t.Run("instantiates", func(t *testing.T) {
-		o, _ := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeatureRadar, Clock: newFake()})
+		o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeatureRadar, Clock: newFake()})
 		pir := occdef.OccupancySensorTypeEnumPir
 		if err := wrapseam.Wrap[occdef.Server](o).Set(context.Background(), occdef.Patch{OccupancySensorType: &pir}); err != nil {
 			t.Fatal(err)
@@ -35,7 +36,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// OccupancySensingServerTest.ts:25-31: without HoldTime its dependents
 	// are not served.
 	t.Run("chooses correct defaults", func(t *testing.T) {
-		o, _ := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeatureRadar, Clock: newFake()})
+		o, _ := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeatureRadar, Clock: newFake()})
 		if slices.Contains(o.MatterDescribe().Attributes, occdef.AttrPirUnoccupiedToOccupiedThreshold) {
 			t.Error("AttributeList holds PirUnoccupiedToOccupiedThreshold without HoldTime")
 		}
@@ -48,7 +49,7 @@ func TestOccupancySensingServerParityMatterJS(t *testing.T) {
 	// host's change of Occupancy emits one OccupancyChanged carrying the new
 	// bitmap.
 	t.Run("emits OccupancyChanged when occupancy changes and the OccupancyEvent feature is enabled", func(t *testing.T) {
-		o, em := newOcc(t, sensing.OccupancyConfig{Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
+		o, em := newOcc(t, sensing.OccupancyConfig{Version: versiontest.Profile(), Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent, Clock: newFake()})
 		if !slices.Contains(o.MatterDescribe().Events, occdef.EventOccupancyChanged) {
 			t.Fatalf("EventList %v lacks OccupancyChanged", o.MatterDescribe().Events)
 		}

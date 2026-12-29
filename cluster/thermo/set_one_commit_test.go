@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetIsOneCommit: one host SetAttributes that changes several
@@ -37,7 +38,7 @@ func TestSetIsOneCommit(t *testing.T) {
 	})
 	t.Run("ThermostatUserInterfaceConfiguration", func(t *testing.T) {
 		t.Parallel()
-		srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{})
+		srv, err := thermo.NewThermostatUserInterfaceConfiguration(thermo.ThermostatUIConfig{Version: versiontest.Profile()})
 		if err != nil {
 			t.Fatal(err)
 		}

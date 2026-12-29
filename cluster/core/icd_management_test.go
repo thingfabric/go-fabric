@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/icd"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/inflight"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -94,18 +95,18 @@ func TestICDManagementConfigValidate(t *testing.T) {
 		cfg  core.ICDManagementConfig
 		ok   bool
 	}{
-		{"defaults", core.ICDManagementConfig{}, true},
-		{"idle shorter than active", core.ICDManagementConfig{IdleModeDuration: 1, ActiveModeDuration: 5000}, false},
-		{"backoff shorter than idle", core.ICDManagementConfig{IdleModeDuration: 3600, MaximumCheckInBackoff: 1800}, false},
-		{"idle beyond 64800", core.ICDManagementConfig{IdleModeDuration: 64801, MaximumCheckInBackoff: 64801}, false},
-		{"LITS without CIP", core.ICDManagementConfig{Features: icddef.FeatureLongIdleTimeSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit()}, false},
-		{"DSLS without LITS", core.ICDManagementConfig{Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureDynamicSitLitSupport}, false},
-		{"LIT threshold under 5 s", core.ICDManagementConfig{Features: litFeatures, ActiveModeThreshold: 1000, OperatingMode: icdSit()}, false},
-		{"LIT threshold exactly 5 s", core.ICDManagementConfig{Features: litFeatures, ActiveModeThreshold: 5000, OperatingMode: icdSit()}, true},
-		{"LIT without OperatingMode", core.ICDManagementConfig{Features: litFeatures, ActiveModeThreshold: 5000}, false},
-		{"UAT hint needing an instruction", core.ICDManagementConfig{Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerResetButtonSeconds}, false},
-		{"UAT hint without instruction need", core.ICDManagementConfig{Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle}, true},
-		{"UAT instruction too long", core.ICDManagementConfig{Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerInstruction: string(make([]byte, 129))}, false},
+		{"defaults", core.ICDManagementConfig{Version: versiontest.Profile()}, true},
+		{"idle shorter than active", core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 1, ActiveModeDuration: 5000}, false},
+		{"backoff shorter than idle", core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 3600, MaximumCheckInBackoff: 1800}, false},
+		{"idle beyond 64800", core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 64801, MaximumCheckInBackoff: 64801}, false},
+		{"LITS without CIP", core.ICDManagementConfig{Version: versiontest.Profile(), Features: icddef.FeatureLongIdleTimeSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit()}, false},
+		{"DSLS without LITS", core.ICDManagementConfig{Version: versiontest.Profile(), Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureDynamicSitLitSupport}, false},
+		{"LIT threshold under 5 s", core.ICDManagementConfig{Version: versiontest.Profile(), Features: litFeatures, ActiveModeThreshold: 1000, OperatingMode: icdSit()}, false},
+		{"LIT threshold exactly 5 s", core.ICDManagementConfig{Version: versiontest.Profile(), Features: litFeatures, ActiveModeThreshold: 5000, OperatingMode: icdSit()}, true},
+		{"LIT without OperatingMode", core.ICDManagementConfig{Version: versiontest.Profile(), Features: litFeatures, ActiveModeThreshold: 5000}, false},
+		{"UAT hint needing an instruction", core.ICDManagementConfig{Version: versiontest.Profile(), Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerResetButtonSeconds}, false},
+		{"UAT hint without instruction need", core.ICDManagementConfig{Version: versiontest.Profile(), Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerHint: icddef.UserActiveModeTriggerPowerCycle}, true},
+		{"UAT instruction too long", core.ICDManagementConfig{Version: versiontest.Profile(), Features: icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger, UserActiveModeTriggerInstruction: string(make([]byte, 129))}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
@@ -125,7 +126,7 @@ func TestICDManagementConfigValidate(t *testing.T) {
 
 func TestICDManagementDefaults(t *testing.T) {
 	t.Parallel()
-	s := newICDServer(t, core.ICDManagementConfig{})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile()})
 	for attr, want := range map[datatype.AttributeID]any{
 		icddef.AttrIdleModeDuration:          uint32(1),
 		icddef.AttrActiveModeDuration:        uint32(300),
@@ -193,6 +194,7 @@ func TestICDManagementRegistrationLifecycle(t *testing.T) {
 		st := icdStore(t)
 		rec := &icdRecorder{}
 		cfg := core.ICDManagementConfig{
+			Version:          versiontest.Profile(),
 			IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 			ClientsSupportedPerFabric: 2, Store: st, Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-test")),
 		}
@@ -322,7 +324,7 @@ func TestICDManagementPrunesDepartedFabrics(t *testing.T) {
 	if err := st.RemoveFabric(t.Context(), 2); err != nil {
 		t.Fatal(err)
 	}
-	s := newICDServer(t, core.ICDManagementConfig{Store: st, Clock: clocktest.New(icdEpoch)})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Store: st, Clock: clocktest.New(icdEpoch)})
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -334,7 +336,7 @@ func TestICDManagementPrunesDepartedFabrics(t *testing.T) {
 func TestICDManagementOperatingMode(t *testing.T) {
 	t.Parallel()
 	feat := icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger | icddef.FeatureLongIdleTimeSupport
-	s := newICDServer(t, core.ICDManagementConfig{Features: feat | icddef.FeatureDynamicSitLitSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit(), Clock: clocktest.New(icdEpoch)})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Features: feat | icddef.FeatureDynamicSitLitSupport, ActiveModeThreshold: 5000, OperatingMode: icdSit(), Clock: clocktest.New(icdEpoch)})
 	changed := 0
 	s.SetOnOperatingModeChanged(func(_ context.Context) { changed++ })
 	if err := s.Start(t.Context()); err != nil {
@@ -353,7 +355,7 @@ func TestICDManagementOperatingMode(t *testing.T) {
 		t.Fatalf("withdraw %v, mode %v, %d changes", err, s.OperatingMode(), changed)
 	}
 
-	plain := newICDServer(t, core.ICDManagementConfig{Features: feat, ActiveModeThreshold: 5000, OperatingMode: icdSit()})
+	plain := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), Features: feat, ActiveModeThreshold: 5000, OperatingMode: icdSit()})
 	if err := plain.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS force = %v", err)
 	}
@@ -363,7 +365,7 @@ func TestICDManagementOperatingMode(t *testing.T) {
 	if err := plain.WithdrawForcedOperatingMode(context.Background()); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("non-DSLS withdraw = %v", err)
 	}
-	cip := newICDServer(t, core.ICDManagementConfig{})
+	cip := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile()})
 	if err := cip.SetOperatingMode(context.Background(), icddef.OperatingModeLit); !errors.Is(err, core.ErrICDOperatingMode) {
 		t.Fatalf("CIP-only force = %v", err)
 	}
@@ -372,7 +374,7 @@ func TestICDManagementOperatingMode(t *testing.T) {
 func TestICDManagementStayActiveAndEvents(t *testing.T) {
 	t.Parallel()
 	fake := clocktest.New(icdEpoch)
-	s := newICDServer(t, core.ICDManagementConfig{IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: fake})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: fake})
 	var mu sync.Mutex
 	var events []string
 	unsubscribe := s.OnModeEvent(func(_ context.Context, e core.ICDModeEvent) {
@@ -415,7 +417,7 @@ func TestICDManagementStayActiveAndEvents(t *testing.T) {
 
 func TestICDManagementRefusals(t *testing.T) {
 	t.Parallel()
-	s := newICDServer(t, core.ICDManagementConfig{})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile()})
 	if _, err := s.MatterInvoke(icdInvokeCtx(0, privAdminister), icddef.CmdRegisterClient, icddef.RegisterClientRequest{Key: icdKey(1)}); icdStatus(err) != contract.StatusUnsupportedAccess {
 		t.Fatalf("no fabric = %v", err)
 	}
@@ -448,6 +450,7 @@ func TestICDVerificationKeyLengthIsTheHandlersToJudge(t *testing.T) {
 	}
 
 	cfg := core.ICDManagementConfig{
+		Version:          versiontest.Profile(),
 		IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 		ClientsSupportedPerFabric: 2, Store: icdStore(t), Clock: inflight.WithGroup(clocktest.New(icdEpoch), inflight.New("icd-vk-test")),
 	}
@@ -479,6 +482,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 		served      bool
 	}{{"", false}, {"Press the button", true}} {
 		s := newICDServer(t, core.ICDManagementConfig{
+			Version:                          versiontest.Profile(),
 			Features:                         icddef.FeatureCheckInProtocolSupport | icddef.FeatureUserActiveModeTrigger,
 			UserActiveModeTriggerHint:        icddef.UserActiveModeTriggerPowerCycle,
 			UserActiveModeTriggerInstruction: tc.instruction,
@@ -507,6 +511,7 @@ func TestICDManagementInstructionServedOnlyWhenSet(t *testing.T) {
 func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 	t.Parallel()
 	s := newICDServer(t, core.ICDManagementConfig{
+		Version:          versiontest.Profile(),
 		IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000,
 		ClientsSupportedPerFabric: 2, Store: icdStore(t),
 	})
@@ -539,7 +544,7 @@ func TestICDRegisterClientHoldsClientTypeToItsEnum(t *testing.T) {
 // event from the others.
 func TestICDModeObserversInOrder(t *testing.T) {
 	t.Parallel()
-	s := newICDServer(t, core.ICDManagementConfig{IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: clocktest.New(icdEpoch)})
+	s := newICDServer(t, core.ICDManagementConfig{Version: versiontest.Profile(), IdleModeDuration: 4, MaximumCheckInBackoff: 4, ActiveModeDuration: 2000, ActiveModeThreshold: 1000, Clock: clocktest.New(icdEpoch)})
 	if err := s.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}

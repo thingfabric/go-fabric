@@ -9,9 +9,11 @@ import (
 	"strings"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -34,7 +36,7 @@ func readHeld(t *testing.T, cluster datatype.ClusterID, cmd datatype.CommandID, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	fields, rerr := commandFieldsReader(cmdPath(cluster, cmd), dec, open)
+	fields, rerr := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(cmdPath(cluster, cmd), dec, open)
 	if rerr != nil {
 		var c im.FieldsContainerConsumed
 		if !errors.As(rerr, &c) || !c.FieldsContainerConsumed() {

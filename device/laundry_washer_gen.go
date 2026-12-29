@@ -39,28 +39,28 @@ var typeLaundryWasher = Type{
 			Elements: []ElementRequirement{
 				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
 			},
-			Definition: operationalstatedef.Definition,
+			Definition: operationalstatedef.Definition(matter16),
 		},
 		{
 			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition,
+			Definition: identifydef.Definition(matter16),
 		},
 		{
 			ID: 0x0006, Name: "OnOff", Conformance: "O",
 			Features: 0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition,
+			Definition: onoffdef.Definition(matter16),
 		},
 		{
 			ID: 0x0051, Name: "LaundryWasherMode", Conformance: "O",
-			Definition: laundrywashermodedef.Definition,
+			Definition: laundrywashermodedef.Definition(matter16),
 		},
 		{
 			ID: 0x0053, Name: "LaundryWasherControls", Conformance: "O",
-			Definition: laundrywashercontrolsdef.Definition,
+			Definition: laundrywashercontrolsdef.Definition(matter16),
 		},
 		{
 			ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
-			Definition: temperaturecontroldef.Definition,
+			Definition: temperaturecontroldef.Definition(matter16),
 		},
 	},
 }

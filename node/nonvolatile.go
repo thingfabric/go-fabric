@@ -328,7 +328,7 @@ var _ endpoint.WritePersister = (*nonVolatile)(nil)
 // keeps reports whether the persister keeps attrID of srv on ep.
 func (v *nonVolatile) keeps(ep *endpoint.Endpoint, srv contract.ClusterServer, attrID datatype.AttributeID) bool {
 	clusterID := srv.MatterDescribe().ID
-	if !nonVolatileKept(clusterID, attrID) || !comparableServer(srv) {
+	if !nonVolatileKept(v.definitions(), clusterID, attrID) || !comparableServer(srv) {
 		return false
 	}
 	// Nothing could restore a value the server takes neither a restore
@@ -369,11 +369,14 @@ func restorable(srv contract.ClusterServer) bool {
 	return ok
 }
 
+// definitions are the cluster definitions of the node's Matter version.
+func (v *nonVolatile) definitions() *spec.Definitions { return spec.DefinitionsOf(v.n.version) }
+
 // nonVolatileKept reports an attribute of the generated definition with
 // the N quality, writable or not, not fabric-scoped and not kept by a
 // store of its own.
-func nonVolatileKept(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
-	def := spec.Lookup(clusterID)
+func nonVolatileKept(defs *spec.Definitions, clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
+	def := defs.Cluster(clusterID)
 	if def == nil {
 		return false
 	}
@@ -581,7 +584,7 @@ func (v *nonVolatile) attributesChanged(ctx context.Context, keys map[datatype.A
 // back — keeps the state it holds. A different server in the place of one
 // met before (the same endpoint key and cluster) releases that one.
 func (v *nonVolatile) restore(ctx context.Context, ep *endpoint.Endpoint, srv contract.ClusterServer) {
-	def := spec.Lookup(srv.MatterDescribe().ID)
+	def := v.definitions().Cluster(srv.MatterDescribe().ID)
 	if def == nil {
 		return
 	}
@@ -793,27 +796,31 @@ func (v *nonVolatile) erase(ctx context.Context, candidates []string, known map[
 
 // nonVolatileCandidates are the settings keys the persister keeps a value
 // under at endpointKeys: every attribute it keeps of every cluster this
-// build defines (schema.ClusterNames with a registered definition): the
-// keys an erasure deletes. A prefix delete would take the keys of a stable
+// build defines, in every Matter version it serves — the node may have run at
+// another one before: the keys an erasure deletes. A prefix delete would take the keys of a stable
 // key that extends a forgotten one by a dot and a hex segment, so the
 // erasure names its keys.
 func nonVolatileCandidates(endpointKeys []string) []string {
 	var keys []string
-	for clusterID := range schema.Clusters() {
-		def := spec.Lookup(clusterID)
-		if def == nil {
-			continue
-		}
-		for i := range def.Attributes {
-			if !nonVolatileKept(clusterID, def.Attributes[i].ID) {
+	for _, version := range schema.VersionProfiles() {
+		defs := spec.DefinitionsOf(version)
+		for clusterID := range schema.Clusters() {
+			def := defs.Cluster(clusterID)
+			if def == nil {
 				continue
 			}
-			for _, at := range endpointKeys {
-				keys = append(keys, nvID{nvSlot{at, clusterID}, def.Attributes[i].ID}.setting())
+			for i := range def.Attributes {
+				if !nonVolatileKept(defs, clusterID, def.Attributes[i].ID) {
+					continue
+				}
+				for _, at := range endpointKeys {
+					keys = append(keys, nvID{nvSlot{at, clusterID}, def.Attributes[i].ID}.setting())
+				}
 			}
 		}
 	}
-	return keys
+	slices.Sort(keys)
+	return slices.Compact(keys)
 }
 
 // stop ends the persister: no change is stored from here on, and every
@@ -1017,8 +1024,8 @@ func shortenChildren(n spec.Node, of func(spec.Node) (spec.Type, spec.Constraint
 // server's construction or be refused by its setter. A list within its
 // bounds comes back as it was; a cut is logged without the values (see
 // decodeNonVolatile's caller).
-func shortenStoredLabels(logger *slog.Logger, key string, labels []userlabeldef.LabelStruct) []userlabeldef.LabelStruct {
-	a := userlabeldef.Definition.Attribute(userlabeldef.AttrLabelList)
+func shortenStoredLabels(version *schema.VersionProfile, logger *slog.Logger, key string, labels []userlabeldef.LabelStruct) []userlabeldef.LabelStruct {
+	a := userlabeldef.Definition(version).Attribute(userlabeldef.AttrLabelList)
 	b, err := bridge.AttributeValueTLV(spec.List[userlabeldef.LabelStruct](labels))
 	if err != nil {
 		return labels

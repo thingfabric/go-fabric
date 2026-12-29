@@ -35,7 +35,7 @@ func TestCommitClosesDroppedStatesOutsideCommitMu(t *testing.T) {
 	a.states.mu.Lock()
 	st := a.states.states[StringKey("a")]
 	a.states.mu.Unlock()
-	identify := st.identifyServer()
+	identify := st.identifyServer(versiontest.Profile())
 
 	entered, release, reassembled := make(chan struct{}), make(chan struct{}), make(chan error, 1)
 	identify.OnAttributeChange(func(context.Context, contract.Change) {

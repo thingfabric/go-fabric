@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/fan"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // notifyingDevice is the test source with a change notifier.
@@ -26,7 +27,7 @@ func (n *notifyingDevice) OnMatterValueChanged(cb func(context.Context)) func() 
 // change takes to a subscriber — and the change moves its data version.
 func TestTheSourcesChangeReachesTheBridge(t *testing.T) {
 	src := &notifyingDevice{device: &device{}}
-	srv, err := fan.New(fan.Config{Source: src})
+	srv, err := fan.New(fan.Config{Version: versiontest.Profile(), Source: src})
 	if err != nil {
 		t.Fatal(err)
 	}

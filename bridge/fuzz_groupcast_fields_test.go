@@ -8,7 +8,9 @@ import (
 	"encoding/json"
 	"testing"
 
+	"thingfabric.dev/go-fabric/cluster/spec"
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	mattercore "thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
@@ -41,7 +43,7 @@ func FuzzGroupcastFieldsReader(f *testing.F) {
 		if err != nil || !open.IsContainer || open.Type != tlv.TypeStructure {
 			return
 		}
-		fields, err := commandFieldsReader(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
+		fields, err := commandFieldsReader(spec.DefinitionsOf(versiontest.Profile()))(im.WildcardCommandPath{Cluster: mattercore.GroupcastClusterID, Command: datatype.CommandID(cmd % 6)}, dec, open)
 		if err != nil {
 			return
 		}

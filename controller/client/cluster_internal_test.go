@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -25,7 +26,7 @@ import (
 func shaped(id uint32, values map[datatype.AttributeID]spec.Node) *Cluster {
 	var mu sync.RWMutex
 	p, _ := newTestPersister(&MemoryStore{}, 0, newManualClock())
-	c := newCluster(&mu, datatype.ClusterID(id), newCache(p, 1, datatype.ClusterID(id), values, new(datatype.DataVersion(4))))
+	c := newCluster(&mu, versiontest.Profile(), datatype.ClusterID(id), newCache(p, 1, datatype.ClusterID(id), values, new(datatype.DataVersion(4))))
 	c.readInput()
 	if c.buildable() {
 		c.current = c.analyse()
@@ -176,7 +177,7 @@ func TestEveryGeneratedClusterIsKnown(t *testing.T) {
 			t.Fatalf("%s states no ClusterID", f)
 		}
 		id, _ := strconv.ParseUint(string(m[1]), 16, 32)
-		if spec.Lookup(datatype.ClusterID(id)) == nil {
+		if spec.DefinitionsOf(versiontest.Profile()).Cluster(datatype.ClusterID(id)) == nil {
 			t.Errorf("%s (0x%04X) is not linked: add it to known.go", filepath.Dir(f), id)
 		}
 	}

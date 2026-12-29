@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	lockdef "thingfabric.dev/go-fabric/cluster/spec/doorlock"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // pinOne is the seeded user's credential, [{ Pin, 1 }].
@@ -162,8 +163,8 @@ func TestDoorLockServerAuthorizationParity(t *testing.T) {
 }
 
 func operatingModeName(m lockdef.OperatingModeEnum) string {
-	for i := range lockdef.OperatingModeEnumDef.Values {
-		if v := &lockdef.OperatingModeEnumDef.Values[i]; v.Value == uint64(m) {
+	for i := range lockdef.OperatingModeEnumDef(versiontest.Profile()).Values {
+		if v := &lockdef.OperatingModeEnumDef(versiontest.Profile()).Values[i]; v.Value == uint64(m) {
 			return v.Name
 		}
 	}

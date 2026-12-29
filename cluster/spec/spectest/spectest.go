@@ -59,14 +59,15 @@ var qualities = []struct {
 	{"atomic", func(q spec.Quality) bool { return q.Atomic }},
 }
 
-// CheckDefinition holds def against the snapshot entry of its cluster:
+// CheckDefinition holds def, the definition of the Matter version p, against
+// the entry of its cluster in the snapshot of that version:
 // identity, revision and base, every feature's bit, title and conformance,
 // and every attribute's, command's and event's id, name, conformance,
 // access, quality, constraint, priority and response — and no element either side
 // lacks.
-func CheckDefinition(tb testing.TB, def *spec.Cluster) {
+func CheckDefinition(tb testing.TB, p *schema.VersionProfile, def *spec.Cluster) {
 	tb.Helper()
-	checkDefinition(tb, def, paritytest.ClusterSnapshot(tb, def.ID))
+	checkDefinition(tb, def, paritytest.ClusterSnapshotAt(tb, p, def.ID))
 }
 
 // CheckCustomDefinition is [CheckDefinition] for a cluster outside the Matter

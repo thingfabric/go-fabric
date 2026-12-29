@@ -13,6 +13,7 @@ import (
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -133,7 +134,7 @@ func TestACLWriteVerdictIsTheWritesOwnUnderAConcurrentWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	gate := newStoreGate()
-	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Store: gatedACLStore{fakeStore: fs, gate: gate}})
+	ac, err := core.NewAccessControl(context.Background(), core.AccessControlConfig{Version: versiontest.Profile(), Store: gatedACLStore{fakeStore: fs, gate: gate}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -190,7 +191,7 @@ func TestGroupKeyMapWritesAreSerialised(t *testing.T) {
 			t.Parallel()
 			fs := newFakeStore()
 			gate := newStoreGate()
-			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Store: gatedGroupStore{fakeStore: fs, gate: gate}})
+			gkm, err := core.NewGroupKeyManagement(core.GroupKeyMgmtConfig{Version: versiontest.Profile(), Store: gatedGroupStore{fakeStore: fs, gate: gate}})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -280,6 +281,7 @@ func newGatedOtaRequestor(t *testing.T) (*core.OTASoftwareUpdateRequestor, *gate
 	t.Helper()
 	st := &gatedOtaStore{rows: map[uint8][]mstore.OTAProviderLocation{}, gate: newStoreGate()}
 	r, err := core.NewOTASoftwareUpdateRequestor(core.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: func() core.OTANodeInformation { return core.OTANodeInformation{VendorID: 0xFFF1, ProductID: 0x8001} },
 		Store:           st,
 		DownloadDir:     t.TempDir(),
@@ -372,7 +374,7 @@ func TestBridgedNodeLabelStoreHearsTheStoredChangesInOrder(t *testing.T) {
 	var mu sync.Mutex
 	var heard []string
 	gate := newStoreGate()
-	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{UniqueID: "u-1", NodeLabel: "lamp", SaveNodeLabel: func(_ context.Context, label string) error {
+	b, err := core.NewBridgedDeviceBasicInformation(core.BridgedConfig{Version: versiontest.Profile(), UniqueID: "u-1", NodeLabel: "lamp", SaveNodeLabel: func(_ context.Context, label string) error {
 		if label == "desk" {
 			gate.hold(context.WithValue(ctx, gateKey{}, true))
 		}

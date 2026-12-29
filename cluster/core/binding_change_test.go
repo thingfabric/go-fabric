@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // bindingChange is one OnChange call.
@@ -312,7 +313,7 @@ func coreEntries(b interface {
 // observers are told.
 func TestAPanickingBindingObserverStopsNobody(t *testing.T) {
 	t.Parallel()
-	b := mustNew(core.NewBinding(core.BindingConfig{}))
+	b := mustNew(core.NewBinding(core.BindingConfig{Version: versiontest.Profile()}))
 	b.OnChange(func(context.Context, datatype.FabricIndex, []bindingdef.TargetStruct, []bindingdef.TargetStruct) {
 		panic("observer")
 	})

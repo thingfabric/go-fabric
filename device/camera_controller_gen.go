@@ -31,7 +31,7 @@ var typeCameraController = Type{
 		{
 			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
 			Mandatory:  true,
-			Definition: webrtctransportrequestordef.Definition,
+			Definition: webrtctransportrequestordef.Definition(matter16),
 		},
 	},
 	Clients: []ClusterRequirement{

@@ -17,11 +17,13 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster"
 	zmdef "thingfabric.dev/go-fabric/cluster/spec/zonemanagement"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -84,6 +86,9 @@ var _ ZoneSource = (*Zones)(nil)
 // PushTransportConfig carries the construction parameters of a
 // [PushTransport].
 type PushTransportConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Features is the FeatureMap selection.
 	Features padef.Feature
 	// Port is the camera's push uploader; required.
@@ -165,6 +170,9 @@ var (
 // the connections the host persisted; SupportedFormats is chip's CMAF over
 // CMAF ingest (PushAVStreamTransportLogic.cpp:88-92).
 func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
+	if err := versiondef.Check(cfg.Version, "camera.PushTransportConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.Port == nil {
 		return nil, ErrNoPushTransportPort
 	}
@@ -191,7 +199,7 @@ func NewPushTransport(cfg PushTransportConfig) (*PushTransport, error) {
 		padef.CmdManuallyTriggerTransport: serial(&p.op, p.trigger),
 		padef.CmdFindTransport:            serial(&p.op, p.find),
 	}
-	srv, err := specserver.New(padef.Definition, specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
+	srv, err := specserver.New(padef.Definition(cfg.Version), specserver.Selection{Features: uint32(cfg.Features)}, specserver.Config{Handlers: handlers})
 	if err != nil {
 		return nil, fmt.Errorf("camera: %w", err)
 	}

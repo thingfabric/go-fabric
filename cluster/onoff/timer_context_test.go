@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type hostSurfaceKey struct{}
@@ -28,7 +29,7 @@ func TestTimerHoldsNothingOfTheRequest(t *testing.T) {
 		surface  any
 	}
 	var calls []call
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(ctx context.Context, on bool) error {
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, TimeSource: clock, Sink: funcSink(func(ctx context.Context, on bool) error {
 		calls = append(calls, call{on, contract.SubjectOf(ctx).IsInternal(), ctx.Value(hostSurfaceKey{})})
 		return nil
 	})})

@@ -41,6 +41,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -87,7 +88,7 @@ func (r *payloadRecorder) of(id uint32) []any {
 
 func tevtServer(t *testing.T, features tdef.Feature, edit ...func(*thermo.ThermostatConfig)) (*thermo.ThermostatServer, *payloadRecorder) {
 	t.Helper()
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Features = features
 	for _, e := range edit {
 		e(&cfg)
@@ -203,7 +204,7 @@ func temps(vs []*int16) string {
 // 2000 and 2600, the deadband 25.
 func configBase(features tdef.Feature, edit ...func(*thermo.ThermostatConfig)) thermo.ThermostatConfig {
 	deadband := int8(25)
-	cfg := thermo.DefaultThermostatConfig()
+	cfg := thermo.DefaultThermostatConfig(versiontest.Profile())
 	cfg.Features = features
 	cfg.MinSetpointDeadBand = &deadband
 	for _, e := range edit {

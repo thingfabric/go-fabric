@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/schema"
 
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
@@ -172,6 +173,9 @@ type fakeDispatcher struct {
 	invokeRes  any
 	invokeStat contract.Status
 }
+
+// Version implements [im.Dispatcher].
+func (*fakeDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 func (d *fakeDispatcher) Read(_ context.Context, subject contract.Subject, p ConcreteAttributePath) []ReadResult {
 	return []ReadResult{{Path: p, Value: d.readVal, Status: d.readStat}}

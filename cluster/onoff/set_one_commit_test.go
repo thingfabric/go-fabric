@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/onoff"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestSetAttributesIsOneCommit: one host set of OnOff and OnTime is one
@@ -21,6 +22,7 @@ import (
 func TestSetAttributesIsOneCommit(t *testing.T) {
 	t.Parallel()
 	srv, err := onoff.New(onoff.Config{
+		Version:  versiontest.Profile(),
 		Features: onoffdef.FeatureLighting, TimeSource: clocktest.New(time.Unix(0, 0)),
 		Sink: funcSink(func(context.Context, bool) error { return nil }),
 	})

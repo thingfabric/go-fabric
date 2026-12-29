@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	ethdiagdef "thingfabric.dev/go-fabric/cluster/spec/ethernetnetworkdiagnostics"
 	swdiagdef "thingfabric.dev/go-fabric/cluster/spec/softwarediagnostics"
@@ -41,21 +42,21 @@ func (h *heap) ResetWatermarks(context.Context) error {
 func TestParityMatterJS_SoftwareDiagnostics(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	bare, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{})
+	bare, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{Version: versiontest.Profile()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, bare, swdiagdef.Definition, 0)
+	spectest.CheckServer(t, bare, swdiagdef.Definition(versiontest.Profile()), 0)
 	if len(bare.MatterDescribe().Attributes) != 0 || len(bare.MatterDescribe().AcceptedCommands) != 0 {
 		t.Errorf("bare server lists %v / %v", bare.MatterDescribe().Attributes, bare.MatterDescribe().AcceptedCommands)
 	}
 
 	h := &heap{free: 100, used: 200, mark: 300}
-	srv, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{Heap: h, Watermarks: h})
+	srv, err := NewSoftwareDiagnostics(SoftwareDiagnosticsConfig{Version: versiontest.Profile(), Heap: h, Watermarks: h})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, swdiagdef.Definition, uint32(swdiagdef.FeatureWatermarks))
+	spectest.CheckServer(t, srv, swdiagdef.Definition(versiontest.Profile()), uint32(swdiagdef.FeatureWatermarks))
 	for id, want := range map[datatype.AttributeID]uint64{
 		swdiagdef.AttrCurrentHeapFree: 100, swdiagdef.AttrCurrentHeapUsed: 200, swdiagdef.AttrCurrentHeapHighWatermark: 300,
 	} {
@@ -108,11 +109,11 @@ func (e ether) TimeSinceReset(context.Context) (uint64, error) { return 42, e.er
 func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	t.Parallel()
 	optional := []datatype.AttributeID{ethdiagdef.AttrPhyRate, ethdiagdef.AttrFullDuplex, ethdiagdef.AttrCarrierDetect, ethdiagdef.AttrTimeSinceReset}
-	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: optional})
+	srv, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: ether{}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
-	spectest.CheckServer(t, srv, ethdiagdef.Definition, 0)
+	spectest.CheckServer(t, srv, ethdiagdef.Definition(versiontest.Profile()), 0)
 	if len(srv.MatterDescribe().AcceptedCommands) != 0 {
 		t.Errorf("accepted %v", srv.MatterDescribe().AcceptedCommands)
 	}
@@ -124,7 +125,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 			t.Errorf("attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	unknown, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{errors.ErrUnsupported}, Attributes: optional})
+	unknown, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: ether{errors.ErrUnsupported}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +136,7 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 			t.Errorf("unknown attribute 0x%04X = %v (%v), want %v", id, v, ok, want)
 		}
 	}
-	failing, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{errors.New("the link is gone")}, Attributes: optional})
+	failing, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: ether{errors.New("the link is gone")}, Attributes: optional})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -148,10 +149,10 @@ func TestParityMatterJS_EthernetNetworkDiagnostics(t *testing.T) {
 	if _, ok := unknown.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), ethdiagdef.AttrPacketRxCount); ok {
 		t.Error("PacketRxCount served without PKTCNT")
 	}
-	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{}); !errors.Is(err, ErrNilReporter) {
+	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Version: versiontest.Profile()}); !errors.Is(err, ErrNilReporter) {
 		t.Errorf("no reporter: %v", err)
 	}
-	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Reporter: ether{}, Attributes: []datatype.AttributeID{ethdiagdef.AttrPacketRxCount}}); err == nil {
+	if _, err := NewEthernetNetworkDiagnostics(EthernetNetworkDiagnosticsConfig{Version: versiontest.Profile(), Reporter: ether{}, Attributes: []datatype.AttributeID{ethdiagdef.AttrPacketRxCount}}); err == nil {
 		t.Error("PacketRxCount accepted without PKTCNT")
 	}
 }

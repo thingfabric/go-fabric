@@ -34,6 +34,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 )
 
@@ -138,8 +139,8 @@ func (e *events) all() []recorded {
 
 // TestAttributes ports TestAmbientContextSensingCluster.cpp:241-323.
 func TestAttributes(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
-	if got := read[uint16](t, c, uint32(spec.AttrClusterRevision)); got != def.Revision {
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
+	if got := read[uint16](t, c, uint32(spec.AttrClusterRevision)); got != def.Definition(versiontest.Profile()).Revision {
 		t.Errorf("ClusterRevision %d", got)
 	}
 	if got := read[uint32](t, c, uint32(spec.AttrFeatureMap)); got != uint32(allFeatures) {
@@ -185,6 +186,7 @@ func TestAttributes(t *testing.T) {
 // TestAmbientContextTypeSupported ports TestAmbientContextSensingCluster.cpp:325-434.
 func TestAmbientContextTypeSupported(t *testing.T) {
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: def.FeatureHumanActivity | def.FeatureObjectCounting | def.FeatureObjectIdentification | def.FeaturePredictedActivity,
 		Clock:    newFake(),
 	})
@@ -216,7 +218,7 @@ func TestAmbientContextTypeSupported(t *testing.T) {
 
 // TestHoldTimeAttribute ports TestAmbientContextSensingCluster.cpp:436-489.
 func TestHoldTimeAttribute(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr[uint16](100), Clock: newFake()})
 	if err := set(c, def.Patch{HoldTime: ptr[uint16](150)}); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +285,7 @@ func TestHoldTimePersistence(t *testing.T) {
 		store.mu.Lock()
 		h := store.holdTime
 		store.mu.Unlock()
-		c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: h, Clock: newFake()})
+		c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: h, Clock: newFake()})
 		store.watch(c)
 		return c
 	}
@@ -305,7 +307,7 @@ func TestHoldTimePersistence(t *testing.T) {
 // TestAmbientContextDetect ports TestAmbientContextSensingCluster.cpp:552-641.
 func TestAmbientContextDetect(t *testing.T) {
 	clk := newFake()
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
 	sup := supportedArray()
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
@@ -340,7 +342,7 @@ func TestAmbientContextDetect(t *testing.T) {
 // TestSimultaneousDetectLimit ports TestAmbientContextSensingCluster.cpp:643-701.
 func TestSimultaneousDetectLimit(t *testing.T) {
 	clk := newFake()
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, HoldTimeLimits: limits(10, 200, 100), HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk})
 	sup := supportedArray()
 	if err := set(c, def.Patch{AmbientContextTypeSupported: &sup}); err != nil {
 		t.Fatal(err)
@@ -380,6 +382,7 @@ func TestSimultaneousDetectLimit(t *testing.T) {
 func TestObjectCount(t *testing.T) {
 	clk := newFake()
 	c := newACS(t, sensing.AmbientContextConfig{
+		Version:  versiontest.Profile(),
 		Features: allFeatures, ServeObjectCount: true, HoldTimeLimits: limits(10, 200, sensing.DefaultHoldTimeDefault),
 		HoldTime: ptr(sensing.DefaultHoldTimeDefault), Clock: clk,
 	})
@@ -431,6 +434,7 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 		store.mu.Unlock()
 		sup := supportedArray()
 		c := newACS(t, sensing.AmbientContextConfig{
+			Version:  versiontest.Profile(),
 			Features: allFeatures, HoldTimeLimits: limits(10, 200, sensing.DefaultHoldTimeDefault), HoldTime: ptr(sensing.DefaultHoldTimeDefault),
 			ObjectCountConfig: occ, AmbientContextTypeSupported: sup, Clock: newFake(),
 		})
@@ -456,7 +460,7 @@ func TestObjCntThresholdPersistence(t *testing.T) {
 // TestPredictActivity ports TestAmbientContextSensingCluster.cpp:861-918.
 func TestPredictActivity(t *testing.T) {
 	clk := newFake()
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: clk})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: clk})
 	now := uint32(clk.Now().Unix()) //nolint:gosec // a 2027 timestamp
 	tags := []def.Semtag{haFall, oiAdult, oiChild, audFall}
 	pa := []def.PredictedActivityStruct{{
@@ -499,7 +503,7 @@ const (
 // label a controller wrote reads back as written (chip's aliasing of the
 // request buffer has no Go counterpart; the read back is the contract).
 func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("0123456789abcdef", 4)
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if _, err := c.MatterWrite(contract.WithSubject(context.Background(), contract.InternalSubject()), def.AttrObjectCountConfig, cfg); err != nil {
@@ -513,7 +517,7 @@ func TestObjectCountConfigLabelOutlivesRequestBuffer(t *testing.T) {
 
 // TestObjectCountConfigRejectsOverlongLabel ports TestAmbientContextSensingCluster.cpp:987-1008.
 func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	label := strings.Repeat("a", 200)
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError {
@@ -523,7 +527,7 @@ func TestObjectCountConfigRejectsOverlongLabel(t *testing.T) {
 
 // TestObjectCountConfigRequiresLabelWithMfgCode ports TestAmbientContextSensingCluster.cpp:1011-1029.
 func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), nil), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); statusOf(err) != contract.StatusConstraintError {
 		t.Errorf("a MfgCode without a label: %v", err)
@@ -532,7 +536,7 @@ func TestObjectCountConfigRequiresLabelWithMfgCode(t *testing.T) {
 
 // TestObjectCountConfigMfgCodeOnlyChangeIsStored ports TestAmbientContextSensingCluster.cpp:1033-1063.
 func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	label := "counted"
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &label), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
@@ -550,7 +554,7 @@ func TestObjectCountConfigMfgCodeOnlyChangeIsStored(t *testing.T) {
 
 // TestObjectCountConfigLabelOnlyChangeIsStored ports TestAmbientContextSensingCluster.cpp:1066-1098.
 func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	first, second := "first", "second"
 	cfg := def.ObjectCountConfigStruct{CountingObject: mfgTag(datatype.VendorID(testVendor1), &first), ObjectCountThreshold: ptr[uint16](5)}
 	if err := set(c, def.Patch{ObjectCountConfig: &cfg}); err != nil {
@@ -570,7 +574,7 @@ func TestObjectCountConfigLabelOnlyChangeIsStored(t *testing.T) {
 // SensorFusionSupported (0x000C) and its feature are not in the matter.js
 // model at the pin, so the attribute is not served.
 func TestSensorFusionSupported(t *testing.T) {
-	c := newACS(t, sensing.AmbientContextConfig{Features: allFeatures, Clock: newFake()})
+	c := newACS(t, sensing.AmbientContextConfig{Version: versiontest.Profile(), Features: allFeatures, Clock: newFake()})
 	if _, ok := c.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x000C); ok {
 		t.Error("SensorFusionSupported served")
 	}

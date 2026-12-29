@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/internal/specbase"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/alarm"
 	smokedef "thingfabric.dev/go-fabric/cluster/spec/smokecoalarm"
@@ -95,7 +96,7 @@ func TestHandleReplacesSelfTestRequest(t *testing.T) {
 func TestEmitServedAndUnservedEvents(t *testing.T) {
 	t.Parallel()
 
-	srv, err := alarm.New(alarm.Config{Source: &device{}, Features: smokedef.FeatureCoAlarm})
+	srv, err := alarm.New(alarm.Config{Version: versiontest.Profile(), Source: &device{}, Features: smokedef.FeatureCoAlarm})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -164,6 +165,7 @@ func TestOnMatterValueChangedRefreshesThenNotifies(t *testing.T) {
 
 	nd := &notifyingDevice{device: &device{}}
 	srv, err := alarm.New(alarm.Config{
+		Version:    versiontest.Profile(),
 		Source:     nd,
 		Features:   smokedef.FeatureSmokeAlarm | smokedef.FeatureCoAlarm,
 		Attributes: []datatype.AttributeID{smokedef.AttrDeviceMuted},

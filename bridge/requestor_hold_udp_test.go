@@ -13,6 +13,7 @@ import (
 	wrdef "thingfabric.dev/go-fabric/cluster/spec/webrtctransportrequestor"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -47,7 +48,7 @@ func TestRequestorSignalOverUDPIsNeverHeld(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		port := &offerCountingPort{}
-		r, err := camera.NewRequestor(camera.RequestorConfig{Port: port})
+		r, err := camera.NewRequestor(camera.RequestorConfig{Version: versiontest.Profile(), Port: port})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -135,6 +136,9 @@ func groupcastErr(code contract.Status, format string, args ...any) error {
 
 // GroupcastConfig drives [NewGroupcast].
 type GroupcastConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// Groups is the node's group state — the instance GroupKeyManagement
 	// and the Groups servers use. Required.
 	Groups *groups.Manager
@@ -221,6 +225,9 @@ var (
 // with an ImplementationError and AccessControlServer.registerAuxAclProvider
 // wires.
 func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
+	if err := versiondef.Check(cfg.Version, "core.GroupcastConfig"); err != nil {
+		return nil, err
+	}
 	switch {
 	case cfg.Groups == nil:
 		return nil, errors.New("core: Groupcast: group state is required")

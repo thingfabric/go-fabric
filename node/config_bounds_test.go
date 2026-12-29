@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/tls"
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -80,12 +81,12 @@ func TestTLSConfigBoundsAgreeWithTheCluster(t *testing.T) {
 		cfg := minimalConfig(nil)
 		cfg.Store = node.StorePorts{Credentials: memstore.New(), Endpoints: epmem.New()}
 		cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxRootCertificates: v, MaxClientCertificates: v}
-		_, certErr := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{Port: tlsKeys{}, MaxRootCertificates: v, MaxClientCertificates: v})
+		_, certErr := tls.NewCertificateManagement(ctx, tls.CertificateManagementConfig{Version: versiontest.Profile(), Port: tlsKeys{}, MaxRootCertificates: v, MaxClientCertificates: v})
 		if (cfg.Validate() == nil) != (certErr == nil) {
 			t.Errorf("certificate capacity %d: Validate %v, the cluster %v", v, cfg.Validate(), certErr)
 		}
 		cfg.TLS = &node.TLSConfig{CertificatePort: tlsKeys{}, MaxProvisioned: v}
-		_, clientErr := tls.NewClientManagement(ctx, tls.ClientManagementConfig{MaxProvisioned: v})
+		_, clientErr := tls.NewClientManagement(ctx, tls.ClientManagementConfig{Version: versiontest.Profile(), MaxProvisioned: v})
 		if (cfg.Validate() == nil) != (clientErr == nil) {
 			t.Errorf("MaxProvisioned %d: Validate %v, the cluster %v", v, cfg.Validate(), clientErr)
 		}

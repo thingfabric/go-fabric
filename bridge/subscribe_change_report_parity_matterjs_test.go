@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 
@@ -77,6 +79,9 @@ func TestPrimingReportStatusesFirst(t *testing.T) {
 // pathDispatcher answers each path it holds with the results it holds for
 // it, any other path with nothing.
 type pathDispatcher map[im.ConcreteAttributePath][]im.ReadResult
+
+// Version implements [im.Dispatcher].
+func (pathDispatcher) Version() *schema.VersionProfile { return versiontest.Profile() }
 
 // caps is the part of an [im.Dispatcher] pathDispatcher does not model.
 var caps paritytest.DispatcherCapabilities
@@ -165,7 +170,7 @@ func (d *countingTopology) Read(ctx context.Context, subject contract.Subject, p
 func TestPrimingReportReadsEachPathOnce(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Bridged: true})
+		srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Bridged: true})
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -40,9 +40,10 @@ func newReachabilityBridge(t *testing.T, ep *endpointpkg.Endpoint) *Bridge {
 	b := startOn(t, newTestNet(), wbEmptySnapshotter, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0"}, nil)
 	b.mu.Lock()
 	b.topology = &endpointpkg.Topology{
+		Version: versiontest.Profile(),
 		Endpoints: []*endpointpkg.Endpoint{
-			{ID: 0, DeviceType: 0x0016},                   // root
-			{ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator
+			{Version: versiontest.Profile(), ID: 0, DeviceType: 0x0016},                   // root
+			{Version: versiontest.Profile(), ID: 1, Aggregator: true, DeviceType: 0x000E}, // aggregator
 			ep,
 		},
 	}

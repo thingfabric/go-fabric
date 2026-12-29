@@ -21,6 +21,7 @@ import (
 	swdef "thingfabric.dev/go-fabric/cluster/spec/switchcluster"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // transcriptInputs are what the sequences of TestSwitchTranscripts are made of.
@@ -53,7 +54,7 @@ func (t transcriptWriter) MatterEmitEvent(_ context.Context, _ datatype.Endpoint
 func transcript(t *testing.T, w io.Writer, features swdef.Feature, seq []int) {
 	t.Helper()
 	clk := clocktest.New(time.Unix(0, 0))
-	s, err := New(Config{Features: features, NumberOfPositions: 3, Clock: clk, Endpoint: 1})
+	s, err := New(Config{Version: versiontest.Profile(), Features: features, NumberOfPositions: 3, Clock: clk, Endpoint: 1})
 	if err != nil {
 		t.Fatal(err)
 	}

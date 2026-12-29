@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	gddef "thingfabric.dev/go-fabric/cluster/spec/generaldiagnostics"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -46,6 +47,7 @@ func TestParityMatterJS_StartUpCurrentLevel(t *testing.T) {
 		{"not without Lighting", 0, u8(200), u8(77), false, 0, uint8(200)},
 	} {
 		srv, err := levelcontrol.New(levelcontrol.HeldConfig{
+			Version:  versiontest.Profile(),
 			Features: c.features, CurrentLevel: c.current, StartUpCurrentLevel: c.startUp, Bridged: c.bridged, BootReason: c.boot,
 		})
 		if err != nil {

@@ -23,6 +23,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -129,8 +131,7 @@ type GeneralCommissioning struct {
 // the requests decode through it into the generated request structs; the
 // fail-safe is this server's.
 const (
-	gencommClusterID       = gencommdef.ClusterID
-	gencommClusterRevision = gencommdef.Revision
+	gencommClusterID = gencommdef.ClusterID
 
 	gencommAttrBreadcrumb                   = gencommdef.AttrBreadcrumb
 	gencommAttrBasicCommissioningInfo       = gencommdef.AttrBasicCommissioningInfo
@@ -149,7 +150,7 @@ const (
 // gencommInst is the definition bound to what the server serves: no
 // feature (TC, the terms-and-conditions flow, is not advertised, so
 // SetTCAcknowledgements and the TC attributes stay out).
-var gencommInst = mustInstance(gencommdef.Definition, specserver.Selection{})
+var gencommInst = derived(gencommdef.Definition, specserver.Selection{})
 
 // errGencommInvalidArg is returned for a payload of the wrong Go type,
 // which answers INVALID_COMMAND — the one status of that class on the
@@ -162,6 +163,9 @@ var errGencommInvalidValue error = spec.Errorf(contract.StatusInvalidDataType, "
 
 // GeneralCommissioningConfig drives [NewGeneralCommissioning].
 type GeneralCommissioningConfig struct {
+	// Version is the profile of the Matter version the server is built at;
+	// required.
+	Version *schema.VersionProfile
 	// LocationCapability is the fixed regulatory capability (Indoor /
 	// Outdoor / IndoorOutdoor) the bridge supports.
 	LocationCapability gencommdef.RegulatoryLocationTypeEnum
@@ -242,6 +246,9 @@ var errNoBasicInformation = errors.New("core: GeneralCommissioning: BasicInforma
 
 // NewGeneralCommissioning constructs the cluster.
 func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommissioning, error) {
+	if err := versiondef.Check(cfg.Version, "core.GeneralCommissioningConfig"); err != nil {
+		return nil, err
+	}
 	if cfg.FailSafeContext == nil {
 		return nil, errNoFailSafeContext
 	}
@@ -270,9 +277,13 @@ func NewGeneralCommissioning(cfg GeneralCommissioningConfig) (*GeneralCommission
 		return nil, fmt.Errorf("%w: MaxCumulativeFailsafeSeconds=%d < FailSafeExpiryLengthSeconds=%d",
 			ErrFailSafeLimitsContradict, cfg.MaxCumulativeFailsafeSeconds, cfg.FailSafeExpiryLengthSeconds)
 	}
-	inst := gencommInst
+	bound := gencommInst
 	if cfg.TermsAndConditions != nil {
-		inst = gencommInstTC
+		bound = gencommInstTC
+	}
+	inst, err := bound.At(cfg.Version)
+	if err != nil {
+		return nil, err
 	}
 	g := &GeneralCommissioning{
 		inst:                         inst,

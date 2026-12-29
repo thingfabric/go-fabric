@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package energypreference
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -24,7 +25,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x009B
 	Name                         = "EnergyPreference"
-	Revision  uint16             = 1
 )
 
 // Attribute ids.
@@ -88,11 +88,13 @@ func (v BalanceStruct) Clone() BalanceStruct {
 	return c
 }
 
-// BalanceStructDef describes BalanceStruct.
-var BalanceStructDef = &spec.Struct{Name: "BalanceStruct", Fields: []spec.Field{
+var defBalanceStruct = &spec.Struct{Name: "BalanceStruct", Fields: []spec.Field{
 	{ID: 0, Name: "Step", Type: spec.Type{Name: "percent", Kind: spec.KindUint, Bits: 8}, Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 100", Max: &spec.Bound{Int: 100}}},
 	{ID: 1, Name: "Label", Type: spec.Type{Name: "string", Kind: spec.KindString}, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}, Quality: spec.Quality{Fixed: true}, Constraint: spec.Constraint{Text: "max 64", Max: &spec.Bound{Int: 64}}},
 }}
+
+// BalanceStructDef describes BalanceStruct in the Matter version of p.
+func BalanceStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defBalanceStruct) }
 
 // EnergyPriorityEnum is the EnergyPriorityEnum enum8.
 type EnergyPriorityEnum uint8
@@ -105,13 +107,17 @@ const (
 	EnergyPriorityWaterConsumption EnergyPriorityEnum = 3 // M
 )
 
-// EnergyPriorityEnumDef describes EnergyPriorityEnum.
-var EnergyPriorityEnumDef = &spec.Enum{Name: "EnergyPriorityEnum", Bits: 8, Values: []spec.EnumValue{
+var defEnergyPriorityEnum = &spec.Enum{Name: "EnergyPriorityEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Comfort", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Speed", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 2, Name: "Efficiency", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 3, Name: "WaterConsumption", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }}
+
+// EnergyPriorityEnumDef describes EnergyPriorityEnum in the Matter version of p.
+func EnergyPriorityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defEnergyPriorityEnum)
+}
 
 func decodeAttrEnergyBalances(n spec.Node) (any, error) {
 	v, err := spec.DecodeListIn(spec.DecodeStruct[BalanceStruct], 2, 10)(n)
@@ -123,9 +129,8 @@ func decodeAttrLowPowerModeSensitivities(n spec.Node) (any, error) {
 	return spec.List[BalanceStruct](v), err
 }
 
-// Definition is the EnergyPreference cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 1,
 	Features: []spec.Feature{
 		{Name: "BALA", Title: "EnergyBalance", Bit: 0, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
 		{Name: "LPMS", Title: "LowPowerModeSensitivity", Bit: 1, Conformance: schema.Conformance{Text: "O.a+", Op: schema.ConfChoice, Choice: &schema.ConformanceChoice{Name: "a", Num: 1, OrMore: true, OrLess: false}, Args: []schema.Conformance{{Op: schema.ConfOptional}}}},
@@ -133,7 +138,7 @@ var Definition = &spec.Cluster{
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrEnergyBalances, Name: "EnergyBalances",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: BalanceStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: defBalanceStruct}}},
 			Conformance: schema.Conformance{Text: "BALA", Op: schema.ConfName, Name: "BALA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -149,7 +154,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrEnergyPriorities, Name: "EnergyPriorities",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EnergyPriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: EnergyPriorityEnumDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "EnergyPriorityEnum", Kind: spec.KindEnum, Bits: 8, Enum: defEnergyPriorityEnum}}},
 			Conformance: schema.Conformance{Text: "BALA", Op: schema.ConfName, Name: "BALA"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -157,7 +162,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLowPowerModeSensitivities, Name: "LowPowerModeSensitivities",
-			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: BalanceStructDef}}},
+			Type:        spec.Type{Name: "list", Kind: spec.KindList, Entry: &spec.Field{Name: "entry", Type: spec.Type{Name: "BalanceStruct", Kind: spec.KindStruct, Struct: defBalanceStruct}}},
 			Conformance: schema.Conformance{Text: "LPMS", Op: schema.ConfName, Name: "LPMS"},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Fixed: true},
@@ -174,4 +179,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the EnergyPreference cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

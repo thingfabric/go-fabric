@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	tdef "thingfabric.dev/go-fabric/cluster/spec/thermostat"
 	"thingfabric.dev/go-fabric/datatype"
@@ -358,7 +359,7 @@ func TestParityMatterJS_Thermostat_SetpointRaiseLowerWithoutModeIsRefused(t *tes
 // serves.
 func TestParityMatterJS_ThermostatAcceptedCommands(t *testing.T) {
 	t.Parallel()
-	srv := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig()))
+	srv := mustServer(thermo.NewThermostat(thermo.DefaultThermostatConfig(versiontest.Profile())))
 	if got, want := srv.MatterDescribe().AcceptedCommands, []datatype.CommandID{0x00}; !slices.Equal(got, want) {
 		t.Errorf("AcceptedCommandList = %v, want %v", got, want)
 	}

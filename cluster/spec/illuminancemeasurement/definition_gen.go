@@ -9,13 +9,14 @@
 // It declares the cluster's ids, typed enums, bitmaps and structs with their
 // TLV codecs, the command and event payloads, and [Definition], the metadata
 // the cluster/spec runtime derives lists, privileges and write checks from.
-// Importing the package registers the definition with spec.Register, so the
+// Importing the package states the definition to spec.DefinitionsOf, so the
 // bridge decodes the cluster's request payloads.
 package illuminancemeasurement
 
 import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -23,7 +24,6 @@ import (
 const (
 	ClusterID datatype.ClusterID = 0x0400
 	Name                         = "IlluminanceMeasurement"
-	Revision  uint16             = 5
 )
 
 // Attribute ids.
@@ -44,17 +44,20 @@ const (
 	LightSensorTypeCmos       LightSensorTypeEnum = 1 // M
 )
 
-// LightSensorTypeEnumDef describes LightSensorTypeEnum.
-var LightSensorTypeEnumDef = &spec.Enum{Name: "LightSensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
+var defLightSensorTypeEnum = &spec.Enum{Name: "LightSensorTypeEnum", Bits: 8, Values: []spec.EnumValue{
 	{Value: 0, Name: "Photodiode", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 	{Value: 1, Name: "Cmos", Conformance: schema.Conformance{Text: "M", Op: schema.ConfMandatory}},
 }, Ranges: []spec.EnumRange{
 	{Name: "Ms", Min: 64, Max: 254, Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional}},
 }}
 
-// Definition is the IlluminanceMeasurement cluster definition.
-var Definition = &spec.Cluster{
-	ID: ClusterID, Name: Name, Revision: Revision,
+// LightSensorTypeEnumDef describes LightSensorTypeEnum in the Matter version of p.
+func LightSensorTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defLightSensorTypeEnum)
+}
+
+var definition = &spec.Cluster{
+	ID: ClusterID, Name: Name, Revision: 5,
 	Attributes: []spec.Attribute{
 		{
 			ID: AttrMeasuredValue, Name: "MeasuredValue",
@@ -90,7 +93,7 @@ var Definition = &spec.Cluster{
 		},
 		{
 			ID: AttrLightSensorType, Name: "LightSensorType",
-			Type:        spec.Type{Name: "LightSensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: LightSensorTypeEnumDef},
+			Type:        spec.Type{Name: "LightSensorTypeEnum", Kind: spec.KindEnum, Bits: 8, Enum: defLightSensorTypeEnum},
 			Conformance: schema.Conformance{Text: "O", Op: schema.ConfOptional},
 			Access:      spec.Access{RW: spec.RWRead, Read: datatype.PrivilegeView},
 			Quality:     spec.Quality{Nullable: true, Fixed: true},
@@ -99,4 +102,17 @@ var Definition = &spec.Cluster{
 	},
 }
 
-func init() { spec.Register(Definition) }
+// Definition is the IlluminanceMeasurement cluster in the Matter version of p, nil for a
+// version without the cluster. It panics without p.
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+
+// byVersion is the value of p's Matter version, nil for one that has none.
+func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) *T {
+	switch versiondef.Line(p, "the definition of "+Name) {
+	case "1.6":
+		return atV1_6
+	}
+	return nil
+}
+
+func init() { spec.RegisterVersions(ClusterID, Definition) }

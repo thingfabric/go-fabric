@@ -21,6 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -157,7 +158,7 @@ func TestNodeAheadTimeSynchronizationEnabled(t *testing.T) {
 			t.Errorf("decision %+v", d)
 		}
 	}
-	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Features: timeSyncFeatures})
+	direct, err := mattercore.NewTimeSynchronization(mattercore.TimeSynchronizationConfig{Version: versiontest.Profile(), Features: timeSyncFeatures})
 	if err != nil {
 		t.Fatal(err)
 	}

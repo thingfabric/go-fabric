@@ -26,6 +26,7 @@ import (
 	epmem "thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/fabrictest"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/store/memstore"
 )
@@ -85,7 +86,7 @@ func hookedLamp(t *testing.T, hook func(context.Context) context.Context) (*fabr
 	sink := &surfaceSink{}
 	site := quietSite(t)
 	// The server's timers run on the site's clock, which the test steps.
-	srv, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink, TimeSource: site.Clock()})
+	srv, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink, TimeSource: site.Clock()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -244,7 +245,7 @@ func TestNodeHandlerContextCalledOnceByNew(t *testing.T) {
 		t.Fatalf("New called the hook %d times, want 1", got)
 	}
 	sink := &surfaceSink{}
-	lamp, err := onoff.New(onoff.Config{Features: onoffdef.FeatureLighting, Sink: sink})
+	lamp, err := onoff.New(onoff.Config{Version: versiontest.Profile(), Features: onoffdef.FeatureLighting, Sink: sink})
 	if err != nil {
 		t.Fatal(err)
 	}

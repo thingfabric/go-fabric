@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
@@ -29,7 +30,7 @@ func TestValveOrigins(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
-	srv := mustServer(valve.New(valve.Config{Source: host}))
+	srv := mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: host}))
 
 	seconds := uint32(60)
 	if err := wrapseam.Wrap[valvedef.Server](srv).Set(context.Background(), valvedef.Patch{DefaultOpenDuration: new(spec.ValueOf(seconds))}); !errors.Is(err, specserver.ErrNotHeld) {

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	valvedef "thingfabric.dev/go-fabric/cluster/spec/valveconfigurationandcontrol"
 
@@ -23,7 +24,7 @@ func TestDefaultOpenDurationUnchangedIsNoOp(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
 	host := fullyObservedHost()
-	srv := mustServer(valve.New(valve.Config{Source: host}))
+	srv := mustServer(valve.New(valve.Config{Version: versiontest.Profile(), Source: host}))
 	version := srv.MatterDataVersion()
 	if _, err := srv.MatterWrite(ctx, valvedef.AttrDefaultOpenDuration, uint64(300)); err != nil {
 		t.Fatal(err)

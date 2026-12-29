@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	gencommdef "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 
@@ -62,7 +63,7 @@ func TestGencomm_HookPanicLeavesTheLockFree(t *testing.T) {
 			t.Parallel()
 			ctx := context.Background()
 			clk := clocktest.New(time.Date(2026, 11, 14, 12, 0, 0, 0, time.UTC))
-			gc := newGencomm(t, core.GeneralCommissioningConfig{FailSafeExpiryLengthSeconds: 900, Clock: clk})
+			gc := newGencomm(t, core.GeneralCommissioningConfig{Version: versiontest.Profile(), FailSafeExpiryLengthSeconds: 900, Clock: clk})
 			defer func() { _ = gc.Close(ctx) }()
 			if c.due {
 				if err := gc.Ctl().ArmFailSafeFor(ctx, 60, fabric); err != nil {
@@ -109,6 +110,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	st := memstore.New()
 	var logged bytes.Buffer
 	gc := newGencomm(t, core.GeneralCommissioningConfig{
+		Version:                     versiontest.Profile(),
 		LocationCapability:          gencommdef.RegulatoryLocationTypeIndoor,
 		FailSafeExpiryLengthSeconds: 900,
 		Settings:                    st,
@@ -116,6 +118,7 @@ func TestGencomm_CompleteHookPanicStillEndsTheWindowAndClosesPASE(t *testing.T) 
 	})
 	gc.OnCommissioningComplete(func(context.Context, datatype.FabricIndex) { panic("complete hook") })
 	oc, err := core.NewOperationalCredentials(core.OpcredsConfig{
+		Version:          versiontest.Profile(),
 		Store:            st,
 		SupportedFabrics: 5,
 		FailSafe:         gc.Ctl(),

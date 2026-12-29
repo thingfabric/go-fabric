@@ -215,6 +215,7 @@ func TestOtaHarness_UpdateReportedInPlace(t *testing.T) {
 	}
 	quick := 250 * time.Millisecond
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: bi.OTANodeInformation, Connector: provider, Applier: applier,
 		DownloadDir: dir, CanConsent: true, Logger: slog.Default(), AnnouncedUpdateQueryDelay: quick,
 	})
@@ -359,6 +360,7 @@ func TestOtaHarnessRestartEndsWithTheDaemon(t *testing.T) {
 	dir := t.TempDir()
 	var r *mattercore.OTASoftwareUpdateRequestor
 	r, err = mattercore.NewOTASoftwareUpdateRequestor(mattercore.OTARequestorConfig{
+		Version:         versiontest.Profile(),
 		NodeInformation: bi.OTANodeInformation, Connector: &harnessProvider{t: t}, Applier: &otaApplier{},
 		DownloadDir: dir, Logger: slog.New(slog.DiscardHandler),
 	})

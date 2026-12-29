@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -53,7 +54,7 @@ func (h *countingHandler) WithGroup(string) slog.Handler      { return h }
 func TestExtensionLoadFailureWarnsOnce(t *testing.T) {
 	t.Parallel()
 	st := &failingSettings{ACLStoreFacade: &dropACLStore{}}
-	a, err := NewAccessControl(context.Background(), AccessControlConfig{Store: st})
+	a, err := NewAccessControl(context.Background(), AccessControlConfig{Version: versiontest.Profile(), Store: st})
 	if err != nil {
 		t.Fatal(err)
 	}
