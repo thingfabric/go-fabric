@@ -176,7 +176,7 @@ block below.
 | --- | ---: |
 | (i) kept as matter.js | 113 |
 | (ii) differs from CHIP, certification-relevant | 2 |
-| (iii) representation, normalized in code | 483 |
+| (iii) representation, normalized in code | 489 |
 | (iv) excused by the harness | 2 |
 | unexplained | 0 |
 
@@ -196,6 +196,7 @@ block below.
 | `member-access` | 0 | The snapshot carries a struct, command or event field's access only where it is fabric-sensitive. |
 | `null-default` | 0 | A nullable value without a stated default; CHIP's XML says null. |
 | `quality-reportable` | 0 | CHIP does not model matter.js's P (reportable) quality. |
+| `quality-undescribed` | 6 | An attribute CHIP's XML deprecates without describing it — a deprecate conformance and neither a type nor an access element — states no quality; the snapshot keeps the qualities of the last description. |
 | `scoped-global` | 0 | CHIP defines the type globally; matter.js scopes it to the cluster that uses it (compared there). |
 | `superset-requirement` | 4 | A superset device type: matter.js derives it from the subset type and restates the subset's requirements, CHIP lists only its own. |
 | `type-alias` | 18 | One type under two names (matter.js by-design.ts TYPE_ALIASES). |
