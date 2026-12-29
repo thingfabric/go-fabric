@@ -54,6 +54,7 @@ As of `v0.24.0` (2026-11-22); the starting point of the milestones is [the roadm
 
 | Area | State |
 | --- | --- |
+| Matter versions | 1.6 is served completely (1.6.1), older versions only as a limit on optional functions; the policy is the current version and its predecessor complete, 1.7 as a preview is planned ([ADR 0039](./docs/adr/0039-matter-versions.md)) |
 | Device side | all 135 clusters of the matter.js snapshot served, all 91 device types generated ([comparison](./docs/matterjs-comparison.md), [roadmap](./docs/roadmap.md)) |
 | Controller side | full commissioner (BLE, Wi-Fi and Thread network steps, keys behind `crypto.Signer`, the embedded DCL snapshot), controller role stages 1–6c, Joint Commissioning after connectedhomeip ([comparison](./docs/matterjs-comparison.md)) |
 | BLE | controller: done with [milestone 1](./docs/roadmap.md#milestone-1-the-commissioner-in-the-field) — `ble/bluez` on Linux, `ble/esphome` through ESPHome Bluetooth proxies, `pair --ble`, proven against a matter.js node over virtual controllers; device: `node.Network.BLE` with `ble/bluez` as the GATT peripheral on Linux, commissioned over BLE onto Wi-Fi ([guide](./docs/guides/first-boot-without-network.md), [milestone 7](./docs/roadmap.md#milestone-7-ble-on-the-device-side)); proven by chip-tool under chip's BlueZ and wpa_supplicant mocks (`make chiptool-ble-wifi`) and by the weekly btvirt job in both directions, the hardware test follows |
