@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/controller/commissioner"
 	"thingfabric.dev/go-fabric/controller/link"
 	"thingfabric.dev/go-fabric/controller/softwareupdate"
+	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/dcl"
 	"thingfabric.dev/go-fabric/diag"
 	"thingfabric.dev/go-fabric/diagevent"
@@ -24,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/thread/brdiscovery"
+	"thingfabric.dev/go-fabric/thread/netdiag"
 	"thingfabric.dev/go-fabric/transport/route"
 	"thingfabric.dev/go-fabric/transport/udp"
 )
@@ -64,6 +66,17 @@ type (
 	// BorderRouterRegistry is the passive border-router registry,
 	// [Controller.BorderRouters] ([brdiscovery.Registry]).
 	BorderRouterRegistry = brdiscovery.Registry
+	// BorderRouter is an entry of the [BorderRouterRegistry] ([brdiscovery.Entry]).
+	BorderRouter = brdiscovery.Entry
+	// ThreadDiagnostics collects the diagnostics of Thread networks,
+	// [Controller.ThreadDiagnostics] ([netdiag.Service]).
+	ThreadDiagnostics = netdiag.Service
+	// ThreadDiagnosticsTransport is a way to ask a border router for them,
+	// [ThreadDiagnosticsConfig] ([netdiag.Transport]).
+	ThreadDiagnosticsTransport = netdiag.Transport
+	// ThreadDiagnosticsBatch is what [ThreadDiagnostics] has of a network
+	// ([netdiag.Batch]).
+	ThreadDiagnosticsBatch = netdiag.Batch
 )
 
 // The collaborators [Config] takes.
@@ -174,6 +187,15 @@ type (
 	// DiagnosticSectionSource supplies a host's sections of a report
 	// ([diagreport.SectionSource]).
 	DiagnosticSectionSource = diagreport.SectionSource
+)
+
+// The time the nodes get ([TimeConfig], [Time]).
+type (
+	// TimeSource is the clock and the time zone a host vouches for
+	// ([timesync.Source]).
+	TimeSource = timesync.Source
+	// TimeResult is what a node made of the time ([timesync.Result]).
+	TimeResult = timesync.Result
 )
 
 // The software updates ([SoftwareUpdates], [OTAConfig]).

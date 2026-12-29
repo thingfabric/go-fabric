@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/parity"
 )
 
 // typedByImport is whether importing the package alone gave the cluster's
@@ -38,6 +39,36 @@ func TestRegisteredByTheHost(t *testing.T) {
 	for i := range unittesting.Definition.Attributes {
 		if a := &unittesting.Definition.Attributes[i]; !client.AttributeField(unittesting.ClusterID, a.ID).Typed() {
 			t.Errorf("%s has no type after the registration", a.Name)
+		}
+	}
+}
+
+// TestReadAtThePin: the definition was read at the matter.js commit of the
+// model's snapshot, so a pin lift reads its source again, and the model has no
+// cluster of its id. When it does, the standard definition takes this one's
+// place.
+func TestReadAtThePin(t *testing.T) {
+	t.Parallel()
+	const read = "2fc8945be5066dea9957abb4d86a361b947fb400"
+	var model struct {
+		Matter   struct{ SourceCommit string }
+		Clusters []struct {
+			ID   datatype.ClusterID
+			Name string
+		}
+	}
+	if err := json.Unmarshal(parity.SchemaJSON(), &model); err != nil {
+		t.Fatal(err)
+	}
+	if model.Matter.SourceCommit != read {
+		t.Errorf("the definition was read at %s, the model's snapshot is of %s: read support/chip-testing/src/cert/unit-testing-cluster.ts again at the pin", read, model.Matter.SourceCommit)
+	}
+	if len(model.Clusters) == 0 {
+		t.Error("the model has no clusters")
+	}
+	for _, c := range model.Clusters {
+		if c.ID == unittesting.ClusterID {
+			t.Errorf("the model has the cluster 0x%08X, %s", c.ID, c.Name)
 		}
 	}
 }

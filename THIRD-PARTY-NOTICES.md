@@ -411,16 +411,10 @@ Derived from it, at commit `9df552b`:
   derivation its dashboard shares, `packages/ws-client/src/topology`) and
   `controller/camera` (its stream management,
   `packages/ws-controller/src/camera`). Both reach a build that imports them.
-- **Generated:** the cluster definitions below `cluster/custom` but for
-  `unittesting`, and the entries of `parity/custom.json` whose origin is
-  `extract`, from `packages/custom-clusters`: ids, names, types and
-  constraints, no descriptions. `parity/custom.json` is embedded in package
-  `parity`; a definition reaches a build that imports it.
 - **Ported tests:** in `controller/camera` the
   `*_parity_matterjsserver_test.go` files, `device_fabrictest_internal_test.go`
   and `manager_fixtures_internal_test.go`; in `controller/topology`
-  `build_internal_test.go` and `service_internal_test.go`; in
-  `cluster/custom` `custom_parity_matterjsserver_test.go`. Each names its
+  `build_internal_test.go` and `service_internal_test.go`. Each names its
   source.
 
 - Source: <https://github.com/matter-js/matterjs-server>

@@ -17,9 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// matterEpoch is the Matter epoch, 2000-01-01T00:00:00Z (Matter §7.19.2.3).
-var matterEpoch = time.Date(2000, time.January, 1, 0, 0, 0, 0, time.UTC)
-
 // The refusals of [New].
 var (
 	// ErrTCPRequired: the controller opens no outgoing TCP
@@ -76,11 +73,38 @@ type Config struct {
 	// Observer receives what no call's own result reports.
 	Observer Observer
 	// SyncTime pushes the controller's time to a camera that refused an
-	// offer for its missing clock; nil sends SetUTCTime on the camera's
-	// root endpoint.
+	// offer for its missing clock; nil is the controller's Time
+	// (controller.Config.Time) and, without one, SetUTCTime by the
+	// controller's clock.
 	SyncTime func(ctx context.Context, node *client.Node) error
 	// Logger is the service's logger, nil discards.
 	Logger *slog.Logger
+	// KeyFrameInterval is the time between two key frames a new video stream
+	// is asked for, whole milliseconds up to 65500 ms; 0 is 4 s. A camera
+	// may take one value only, and refuse a stream with another. A running
+	// stream that serves a request is used whatever its interval is.
+	KeyFrameInterval time.Duration
+	// DefaultMaxFrameRate is the highest frame rate, in frames per second, a
+	// new video stream is asked for when the request states no
+	// [VideoBounds].MaxFrameRate, lowered to what the camera and the offer
+	// allow and raised to a stated MinFrameRate. 0 is 30, but for the last
+	// window a start tries, which ends at what the camera allows. A value set
+	// here holds for that one too, so a start on a camera whose lowest rate is
+	// above it is refused with an [IncompatibleError]. A running stream that serves
+	// a request is used whatever its rate is.
+	DefaultMaxFrameRate uint16
+}
+
+// maxKeyFrameInterval is the attribute's upper bound (KeyFrameInterval of
+// VideoStreamAllocate: 0 to 65500).
+const maxKeyFrameInterval = 65500 * time.Millisecond
+
+// videoDefaults are the configured values, checked.
+func (c Config) videoDefaults() (videoDefaults, error) {
+	if d := c.KeyFrameInterval; d < 0 || d > maxKeyFrameInterval || d%time.Millisecond != 0 {
+		return videoDefaults{}, invalidArguments("camera: Config.KeyFrameInterval %s: want whole milliseconds, 0 to %s", d, maxKeyFrameInterval)
+	}
+	return videoDefaults{keyFrameInterval: int(c.KeyFrameInterval.Milliseconds()), maxFrameRate: int(c.DefaultMaxFrameRate)}, nil
 }
 
 // Observer is the camera effects no caller's own result reports; a nil
@@ -265,6 +289,10 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	case !ctrl.TCP().Outgoing:
 		return nil, ErrTCPRequired
 	}
+	defaults, err := cfg.videoDefaults()
+	if err != nil {
+		return nil, err
+	}
 	log := cfg.Logger
 	if log == nil {
 		log = slog.New(slog.DiscardHandler)
@@ -288,6 +316,7 @@ func newService(ctx context.Context, ctrl *controller.Controller, cfg Config, ob
 	s.w = newSessionWatch(life, serviceWatch{s}, ctrl.Clock(), log)
 	s.ps = newProviderSessions(context.WithoutCancel(life), s.io, requestor{ctrl.CameraRequestor()}, ctrl.Fabric().FabricIndex, s.w, ctrl.Clock(), log)
 	s.m = newManager(s.io, s.ps, s, ctrl.Clock(), log)
+	s.m.defaults = defaults
 	s.unsub = ctrl.OnCameraSignal(s.onSignal)
 	s.reports.attach(s, reg)
 	return s, nil

@@ -101,6 +101,8 @@ type manager struct {
 	locks    endpointLocks
 	leases   leases
 	sessions *sessionRegistry
+	// defaults are set before the manager is used.
+	defaults videoDefaults
 }
 
 // newManager is a manager over the cameras' streams and sessions.

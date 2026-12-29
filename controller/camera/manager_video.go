@@ -67,7 +67,7 @@ func videoAllocateRequest(usage csdef.StreamUsageEnum, e videoEnvelope) csdef.Vi
 		MinFrameRate: uint16(e.minFrameRate), MaxFrameRate: uint16(e.maxFrameRate), //nolint:gosec // G115: the plan keeps frame rates within uint16
 		MinResolution: wireResolution(e.minResolution), MaxResolution: wireResolution(e.maxResolution),
 		MinBitRate: uint32(e.minBitRate), MaxBitRate: uint32(e.maxBitRate), //nolint:gosec // G115: the plan keeps bit rates within uint32
-		KeyFrameInterval: uint16(e.keyFrameInterval), //nolint:gosec // G115: keyFrameIntervalMS
+		KeyFrameInterval: uint16(e.keyFrameInterval), //nolint:gosec // G115: the camera's own, or checked by New
 		WatermarkEnabled: wireFlag(e.overlays.watermark), OsdEnabled: wireFlag(e.overlays.osd),
 	}
 }
@@ -217,7 +217,7 @@ func (m *manager) newVideoLadder(ctx context.Context, req videoRequest, scope *a
 	if limits != req.limits {
 		l.log(ctx, "camera.video.offer_limits_raised", slog.String("max_resolution", req.hints.maxResolution.String()), limitsAttr("offer", req.limits), limitsAttr("used", limits))
 	}
-	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: limits, hints: req.hints, overlays: overlays.overlays})
+	selection := computeVideoEnvelope(videoEnvelopeArgs{capabilities: videoCapabilitiesOf(st), limits: limits, hints: req.hints, overlays: overlays.overlays, defaults: l.m.defaults})
 	if selection.plan == nil {
 		e := l.incompatible(ReasonBounds)
 		e.Bound = selection.unsatisfiable

@@ -10,17 +10,45 @@ pseudo-version of `main`.
 
 ## [Unreleased]
 
+## [0.51.0] — 2026-12-29
+
+After v0.50.0, a minor release for a controller host, with breaks. The definitions of single vendors' clusters leave the module for go-fabric-server, and a host can generate its own; entries of the border router registry no longer compare with `==`; a link-local address for `thread/otbr` is written with a plain zone. A host that uses none of these changes nothing.
+
+New for a controller, each off until the host sets it: it gives its nodes the time, reads attributes again that a subscription does not keep current, and collects the diagnostics of the Thread networks around from their border routers. A pairing uses an address the device gets while the attempt runs, so a device whose first address does not work is commissioned over a later one.
+
 ### Added
 
 - `client/discovery`: `Scanner.AddressChanges` streams the addresses of a found device and asks for the ones still missing; `controller/commissioner`: `Options.AddressChanges` and `PASEOptions.AddressChanges` take such a stream while PASE is attempted (#888).
+- `controller`: `Config.Time` lets a controller give its nodes the host's time (#892). Commissioning sends it before the device checks a certificate, as step 8.2 (`Options.Time` of `controller/commissioner`): SetUTCTime and, with a `Location`, the time zone and the daylight saving changes to a device that takes them. A device that refuses it or does not answer is commissioned all the same, after ten seconds at the most. `Controller.Time().Sync` sends it to one node, and `TimeConfig.Service` keeps all nodes current: once after the start, then daily and after a change of the zone's offset, when a node connects and when one reports that it lost the time. Nothing is sent while the clock reads a time before `TimeSource.Floor`, before the start of the fabric's root certificate or before the year 2000. Without `Config.Time` nothing changes. A node cannot tell a wrong time, so set it only where the host's clock is set by a reliable service.
+- `controller/timesync`: the parts of it. `Push` sends the time over any `Invoker`, `PlanOf` states a `*time.Location` as the time zones and daylight saving offsets a node takes.
+- `controller/refresh`: reads attributes again that a subscription does not keep current, on a schedule and into the node's image (#893). `ThreadTables` is a rule for the tables a graph of a Thread network rests on, `ChangesOmitted` one for the counters a node never reports by design, and a host writes a `Rule` for a product that leaves something out. Nothing is read without a rule.
+- `controller/client`: `Node.AwaitAwake` waits until a long-idle-time node is awake, for a request that ages while it waits. `Endpoint.Cluster` of a nil `Endpoint` is nil.
+- `clock`: `MatterMicros` is an instant in microseconds of the Matter epoch.
+- `thread/brdiscovery`: `Entry` has every field of matter.js's border router entry: `Addresses`, `MeshCoPPort`, `TRELPort`, `ThreadVersion`, `SoftwareVersion`, `RecordVersion`, `DomainName`, `BorderAgentID`, `StateBitmap`, `ActiveTimestamp`, `PartitionID` and `Sources`. A changed address or port of a border router raises an `EventUpdated`. `Entry.State` decodes the state bitmap, `Entry.Dialable` and `Rank` choose among entries (#894).
+- `controller`: `Controller.ThreadDiagnostics` collects the diagnostics of the Thread networks whose border routers are around, over the REST API of an OpenThread Border Router (#895). It is off until the host gives a transport: `Config.ThreadDiagnostics.Transports` with `otbr.DiagnosticsTransport`. Until then no border router gets a request. `controller.BorderRouter` and `controller.ThreadDiagnosticsBatch` name what the registry and the service return. The parts:
+  - `thread/netdiag`: the new package with the service (`Fetch`, `RefreshAll`, `Cached`, `OnBatch`), its `Batch` and the `Transport` and `Source` a host can implement itself.
+  - `thread/otbr`: `DiagnosticsTransport` probes the announced border routers and connects only to addresses of the host's own networks (`OnLink`) unless `DiagnosticsConfig.AllowAddress` says otherwise. `Client.CollectDiagnostics` collects from one border router, of older and newer builds.
+  - `thread`: `DiagnosticResponse` has every field of matter.js's record, and `DecodeNetworkData` reads the Thread network data. `otbr.Client.Diagnostics` fills the new fields too.
+  - `thread/otbr/otbrtest`: `Options.Diagnostics` `"collection"` runs the diagnostic actions; `Options.Devices` and `Options.ActionPolls` set their course.
+- `client/discovery`: `Names.Host` reads the cached addresses of a host name and `Names.WatchHost` reports their changes (#894).
+- `script/clustergen`: a host generates the definitions of its devices' own clusters with the module's generator as a Go tool, from a snapshot of its own: `go tool clustergen -custom custom.json -out clusters -import example.org/host/clusters -header header.txt`, and with `-check` it only compares. It refuses a snapshot with a mistake by the entry's name and does not replace a file it did not generate. [Custom clusters](docs/reference/custom-clusters.md) has the form of the snapshot (#896).
+- `controller/camera`: `Config.KeyFrameInterval` and `Config.DefaultMaxFrameRate` set the key frame interval a new video stream is asked for and the frame rate it is held to when a start states none. A frame rate the host sets holds for every window such a start asks for; a camera whose lowest rate is above it refuses the start. Without them the requests stay as they were, 4 seconds and 30 frames per second. `New` refuses an interval the command cannot carry with `ErrInvalidArgument` (#896).
 
 ### Fixed
 
 - `controller`: a `Pair` takes up an address the device gets while the attempt runs. A device whose first resolved address does not work, an IPv4 address of a device that listens on IPv6 only for example, was not commissioned although its other addresses arrived within the budget (#888). While no address has answered, the attempt waits for a further one until its budget (`PairOptions.PASETimeout`) ends.
 - `client/discovery`: `Service.AddressChanges` no longer loses an address or a removal it had not delivered when the addresses changed again. A pairing or a reconnect could miss an address of the device that way.
+- `controller/client`: the answer of a read no longer puts an old value back into a node's image when a subscription report brought a newer one while the read was under way. The image kept the old value until the attribute changed or was read again. `Node.Read` returns the answer as the device sent it, as before.
 
 ### Changed
 
+- **Breaking:** `thread/brdiscovery`: `Entry` holds slices, so two entries, or two `Event`s, no longer compare with `==`; compare the fields you mean, or use `reflect.DeepEqual`. A literal without field names no longer compiles (#894).
+- **Breaking:** `thread/otbr`: `Config.Host` takes an IPv6 address with its zone as it is written elsewhere, `fe80::1%eth0`. Before, only the escaped form of a URL (`%25eth0`) worked, which no longer does (#895).
+- `controller/camera`: the time a camera gets before a session is that of `Config.Time` when the controller has one. A camera that keeps a better time of its own is logged as such.
+- **Breaking:** the module has no definition of a single vendor's clusters any more; they are in go-fabric-server (#896). Which product needs a definition is the host's knowledge (ADR 0026, principle 13), and a new device no longer needs a release of this module. The packages below `cluster/custom` with their index (`custom.Definitions`, `custom.Extensions`) are gone, but for `cluster/custom/unittesting`, the cluster for tests. Migration: import `thingfabric.dev/go-fabric-server/cluster/custom/<package>`, which go-fabric-server has under the same package names from the release after its v0.25.0 on, or, with definitions of your own, generate them from a snapshot ([custom clusters](docs/reference/custom-clusters.md)), and register them as before with `spec.Register` and `spec.RegisterExtension`; the same definitions give the same values. A controller that registers none reads such a cluster untyped.
+  The packages are `cluster/custom/aqaraambientsensingconfiguration`, `cluster/custom/aqaraambientsensingunion`, `cluster/custom/aqaralighting`, `cluster/custom/aqaraoccupantlocation`, `cluster/custom/draftelectricalmeasurement`, `cluster/custom/eve`, `cluster/custom/heiman`, `cluster/custom/heimansmokeco`, `cluster/custom/heimansound`, `cluster/custom/heimansystemsettings`, `cluster/custom/heimantemperaturehumidity`, `cluster/custom/heimanvisualindicator`, `cluster/custom/ikeavalvecalibration`, `cluster/custom/inovelli`, `cluster/custom/neo`, `cluster/custom/tcldehumidifier`, `cluster/custom/thermostatextension`, `cluster/custom/thirdrealitymetering`, `cluster/custom/wago`, `cluster/custom/windowcoveringextension`, `cluster/custom/yeelightbasic`, `cluster/custom/yeelightbasicconfig`, `cluster/custom/yeelightcubecontrol`, `cluster/custom/yeelightenhancedcoloreffectconfigv2`, `cluster/custom/yeelightovertheair`, `cluster/custom/zimisenoa` and `cluster/custom/zimiswitch`.
+- **Breaking:** `parity.CustomJSON` and `schema.CustomSnapshotSHA256` are gone with the snapshot `parity/custom.json`. Migration: a program that generates types from it reads the snapshot of the host that has the definitions.
+- **Breaking:** `cluster/spec/spectest`: `CheckCustomDefinition` and `CheckCustomExtension` take the path of the snapshot they hold a definition to, since the module embeds none. Generated tests pass it; run the generator again.
 - The module and its nested modules state Go 1.27.5 (was 1.27.4), so a consumer builds with that release or a newer one.
 - `ble/bluez`, `ble/esphome`, `wifi/wpasupplicant`: the nested modules require go-fabric `v0.50.0` (was `v0.49.0`) and are tagged `ble/bluez/v0.50.0`, `ble/esphome/v0.50.0` and `wifi/wpasupplicant/v0.50.0` at this commit; `examples/ble-wifi-light` requires `ble/bluez` and `wifi/wpasupplicant` at `v0.50.0`. Their own code is the one of `v0.49.0`.
 
@@ -3567,7 +3595,8 @@ since 0.3.1.
   `NewThermostatServer` panics on it. It used to be accepted unchecked,
   and every later setpoint write then failed.
 
-[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...HEAD
+[Unreleased]: https://github.com/thingfabric/go-fabric/compare/v0.51.0...HEAD
+[0.51.0]: https://github.com/thingfabric/go-fabric/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/thingfabric/go-fabric/compare/v0.49.0...v0.50.0
 [0.49.0]: https://github.com/thingfabric/go-fabric/compare/v0.48.0...v0.49.0
 [0.48.0]: https://github.com/thingfabric/go-fabric/compare/v0.47.0...v0.48.0

@@ -367,9 +367,19 @@ border routers on the LAN (`Controller.BorderRouters`, package
 `thread/brdiscovery`, after matter.js's `BorderRouterRegistry`): its DNS-SD
 cache admits `_meshcop._udp.local` and `_trel._udp.local`, and the registry
 keys each border router by its extended address (TXT `xa`, or a TREL
-instance's name) with its extended PAN id, network, vendor and model names,
-host name and when it was last seen; an entry no instance carries any more
-is pruned 24 h later. `topology.New` builds with it — a neighbour the
+instance's name). An entry (`brdiscovery.Entry`) has the extended PAN id,
+the network, vendor, model and host names, the host's addresses and the
+MeshCoP and TREL ports, the versions, the border-agent id, the state bitmap,
+the active timestamp and the partition id, the kinds of instance that carry
+it (`Sources`) and when it was last seen. Its addresses are `netip.Addr`s, a
+link-local one zoned to the interface it was announced on; a changed address
+or port is an `EventUpdated`, and when the records expire the entry keeps the
+last ones. An entry no instance carries any more
+is pruned 24 h later. The registry sends nothing to a border router;
+`brdiscovery.Rank` orders the entries a request could be sent to, and
+`Controller.ThreadDiagnostics` asks them for the diagnostics of their networks
+when the host gives it a transport
+([Thread Border Router](thread-border-router.md#diagnostics-of-the-networks-around)). `topology.New` builds with it — a neighbour the
 registry knows is a `border_router` node with those fields, a Thread node
 without a network name of its own takes the registry's for its extended
 PAN id — and rebuilds on its events. `controller.Config.BorderRouters`
@@ -424,3 +434,65 @@ svc.Changed() // a debounced rebuild
 ```
 
 *Source: `controller/topology/build.go`, `controller/topology/thread.go`, `controller/topology/service.go`, `thread/brdiscovery/registry.go`, `client/discovery/watch.go`, `controller/controller.go` (`BorderRouters`).*
+
+## `controller/refresh`
+
+**Gives.** Attributes that a subscription does not keep current, read
+again on a schedule. What the model gives the changes-omitted quality, a
+node leaves out of its reports by design, and some products leave out
+more. A `refresh.Rule` has a `Select`, which names the
+attributes to read of a node by its image, an `Interval` (60 s at least)
+and the time to the `First` round (30 s at least). `refresh.New` runs the
+rules over a controller: one node after the other, two seconds apart, a
+long-idle-time node when it wakes. The values land in the node's image
+and reach its observers as reported ones do. Two rules rest on the
+standard data model:
+
+- `refresh.ThreadTables()` — the neighbour table, the route table and the
+  network interfaces of every Thread node, once a day, so that a
+  `topology.Service` over the same controller does not age.
+- `refresh.ChangesOmitted(every, clusters...)` — the attributes with
+  that quality, of the clusters named. There is no default set: every read
+  costs a mesh airtime and a battery charge.
+
+**When.** You draw a Thread graph over days, you show a diagnostics
+counter, or a product keeps a value in a cluster of its vendor's and does
+not report it. What a product needs is the host's knowledge, so go-fabric
+has no rule for one; the host writes it over the definition of the
+cluster it brings:
+
+```go
+svc := refresh.New(ctrl, refresh.Config{Rules: []refresh.Rule{
+	refresh.ThreadTables(),
+	{
+		Name: "example plug", Interval: time.Minute, First: 45 * time.Second,
+		Select: func(n *client.Node) (paths []client.AttributePath) {
+			root := n.Endpoint(0)
+			info, _ := basicinformation.StateFrom(root.Cluster(basicinformation.ClusterID))
+			if info.VendorId != vendorID {
+				return nil
+			}
+			for _, ep := range n.Endpoints() {
+				if ep.Cluster(electricalpowermeasurement.ClusterID) != nil {
+					return nil // its firmware has the standard cluster, which it reports
+				}
+				if _, ok := ep.Cluster(plug.ClusterID).Value(plug.AttrWatt); ok {
+					paths = append(paths, client.AttributeAt(ep.Number(), plug.ClusterID, plug.AttrWatt))
+				}
+			}
+			return paths
+		},
+	},
+}})
+defer svc.Close(context.Background()) // before the controller's
+```
+
+`Select` runs as a node connects, as its structure changes and before
+each read, on any goroutine; it reads the image and nothing else.
+
+A rule without a `Select` does not run, and an `Interval` or `First`
+that is set below its minimum is raised to it; the log has a warning for
+either. When the controller closes before the service, its nodes go
+offline and the rounds stop with them.
+
+*Source: `controller/refresh/refresh.go`, `controller/refresh/rules.go`, `controller/refresh/vendor_rule_test.go`.*

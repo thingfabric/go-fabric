@@ -1,25 +1,39 @@
 {
   "entries": [
     {
-      "path": "packages/custom-clusters/test/AqaraClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestAqaraClustersParityMatterjsServer",
-        "cluster/custom:TestAqaraLightingParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the four Aqara clusters.",
-      "snapshotSha": "ab9f449e2ddfb28bfef7f5cdb9d03dc1aa0a909d"
-    },
-    {
       "path": "packages/custom-clusters/test/ClusterExtensionTest.ts",
       "status": "ported",
       "go": [
-        "cluster/custom:TestClusterExtensionParityMatterjsServer",
         "cluster/spec/specjson:TestExtensionElementsAreTyped",
         "cluster/spec:TestRegisterExtensionRefuses",
         "cluster/spec/specjson:TestExtensionAccepts"
       ],
       "left": [
+        {
+          "it": "adds the WAGO attributes to the Window Covering cluster as optional writable attributes",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "adds the Apple Adaptive Temperature attributes to the Thermostat cluster as optional attributes",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "marks the Apple Thermostat attributes that devices report as null as nullable",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "refers to the Apple Thermostat structs by name",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
+        {
+          "it": "decodes the fields of the Apple Thermostat structs",
+          "class": "host-server",
+          "reason": "the WAGO and Apple extensions are go-fabric-server's, which has the test"
+        },
         {
           "it": "rejects an unknown cluster",
           "class": "by-design",
@@ -146,26 +160,8 @@
           "reason": "BD-matterjs-server-ClusterExtensions: elements are looked up by id, a name decides nothing; two of one id are refused (cluster/spec:TestRegisterExtensionRefuses)"
         }
       ],
-      "reason": "The two extensions as generated, the lookup of an added attribute, request and response, and the refused ids; the source's checks of a hand-built model are left.",
+      "reason": "The lookup of an added attribute, request and response, and the refused ids; the two vendors' extensions are the host's, and the source's checks of a hand-built model are left.",
       "snapshotSha": "1c27e22e9d59bb64a195b3dbaf95bacc9a83999e"
-    },
-    {
-      "path": "packages/custom-clusters/test/HeimanClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestHeimanClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the six Heiman clusters. Where the source refuses to encode an attribute value, the test reads the constraint, and a request is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
-      "snapshotSha": "d7b993b539b0664b915d7473cc08d15ab45e38fe"
-    },
-    {
-      "path": "packages/custom-clusters/test/IkeaClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestIkeaValveCalibrationParityMatterjsServer"
-      ],
-      "reason": "The one case against the generated definition.",
-      "snapshotSha": "ae7cc7c44cebccde2edb86d29673c31d37c9e6e0"
     },
     {
       "path": "packages/custom-clusters/test/UnitTestingClusterTest.ts",
@@ -175,24 +171,6 @@
       ],
       "reason": "The UnitTesting definition's four writable attributes. The definition is matter.js's (unit-testing-cluster.ts); what matterjs-server's states otherwise is not in the test.",
       "snapshotSha": "aa3849200ff7cbf1157e0dabec57c054e293e540"
-    },
-    {
-      "path": "packages/custom-clusters/test/YeelightClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestYeelightClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions of the five Yeelight clusters; a request out of its constraints is refused by the definition's decoder, not before it is sent (BD-matterjs-server-CustomClusters).",
-      "snapshotSha": "77bac05a0a1bb57b52977a6081d3bae60490fd7b"
-    },
-    {
-      "path": "packages/custom-clusters/test/ZimiClusterTest.ts",
-      "status": "ported",
-      "go": [
-        "cluster/custom:TestZimiClustersParityMatterjsServer"
-      ],
-      "reason": "All cases against the generated definitions; the ranges are read as the attributes' constraints.",
-      "snapshotSha": "a37071b3ef73ed2b1616cd2a5a4c17b7afa96b5a"
     },
     {
       "path": "packages/ws-client/test/TopologyUtilsTest.ts",
@@ -643,6 +621,60 @@
       "snapshotSha": "9cd2baf63571e3989f1fe164601a0bca64dbf4de"
     },
     {
+      "path": "packages/ws-controller/test/CustomClusterPollerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/refresh:TestServiceParityMatterjsServer",
+        "controller/refresh:TestVendorRule"
+      ],
+      "left": [
+        {
+          "it": "does not return from stop() while a read is still in flight",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-AttributeRefresh: Close ends the read under way and returns after it"
+        }
+      ],
+      "reason": "The polling cases on controller/refresh's service, with a rule at the reference's times; the selection cases on a rule for a vendor cluster the test defines, as a host writes one.",
+      "snapshotSha": "2363d6b4c381d4f1c9d922ff729e13764ba30f71"
+    },
+    {
+      "path": "packages/ws-controller/test/HostTimeZoneTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/timesync:TestSegmentsParityMatterjsServer",
+        "controller/timesync:TestPlanOfParityMatterjsServer",
+        "controller/timesync:TestNextChangeParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "returns the total offset including DST",
+          "class": "js-runtime-only",
+          "reason": "the offset of an instant is time.Time.Zone's; the reference derives it from Intl.DateTimeFormat"
+        },
+        {
+          "it": "floors sub-second instants and handles a negative epoch",
+          "class": "js-runtime-only",
+          "reason": "the offset of an instant is time.Time.Zone's; the reference derives it from Intl.DateTimeFormat"
+        },
+        {
+          "it": "returns a non-empty IANA zone string",
+          "class": "js-runtime-only",
+          "reason": "the host names its time.Location (timesync.Source); nothing is resolved"
+        }
+      ],
+      "reason": "The segments, the plan of regimes and DST windows, and the next change, over Go's zone data.",
+      "snapshotSha": "cebb4b2eea4075862f65e17b91a6c003b517487c"
+    },
+    {
+      "path": "packages/ws-controller/test/LongIdleTimeTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/client:TestLongIdleTimeOperatingParityMatterjsServer"
+      ],
+      "reason": "Properties.LongIdleTimeOperating, which matter.js computes the same way.",
+      "snapshotSha": "67bcfe951fa69c8dbe9cf42f9bf6298fc8b7b424"
+    },
+    {
       "path": "packages/ws-controller/test/MatterCameraDeviceIoTest.ts",
       "status": "partial",
       "go": [
@@ -730,6 +762,22 @@
       ],
       "reason": "NetworkTopologyService as controller/topology ports it (issues 380 and 461; notes/parity/by_design.md, the network topology entry): getTopology, change-driven emission, node sources, refresh, stop, and the border-router cases on thread/brdiscovery's registry — the border_router node, the host-name rules, the network name by extended PAN id and the rebuild on the registry's events.",
       "snapshotSha": "c7414f2618576185fadb1ebd5e23b5133b3ec8f2"
+    },
+    {
+      "path": "packages/ws-controller/test/NodeProcessorTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/internal/nodecycle:TestCycleParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "does not await a long idle time batch on stop()",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        }
+      ],
+      "reason": "All other cases on the cycle the time service and the re-read share.",
+      "snapshotSha": "6b391bac1d0d93321aedb20af5375f8d0b2eea48"
     },
     {
       "path": "packages/ws-controller/test/OverlayPolicyTest.ts",
@@ -877,6 +925,153 @@
       ],
       "reason": "All 163 cases of the stream policy; the two trade-off-point orders of the bit rate floor run as subtests of one Go test.",
       "snapshotSha": "faa42d0c973258101436538c54bd0584a59cc538"
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDetailsPollerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/refresh:TestThreadTablesParityMatterjsServer",
+        "controller/refresh:TestServiceParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "does not return from stop() while a read is still in flight",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-AttributeRefresh: Close ends the read under way and returns after it"
+        }
+      ],
+      "reason": "The selection on refresh.ThreadTables; the polling cases, most of them the custom cluster poller's too, on the one service.",
+      "snapshotSha": "ce8f6203387f5fd429b1ca76bc9d6cea36ed2dca"
+    },
+    {
+      "path": "packages/ws-controller/test/ThreadDiagnosticsServiceTest.ts",
+      "status": "ported",
+      "go": [
+        "thread/netdiag:TestFetchAndCache",
+        "thread/netdiag:TestFetchWithoutSource",
+        "thread/netdiag:TestFetchOfAFailingSource",
+        "thread/netdiag:TestFetchShared",
+        "thread/netdiag:TestFetchOfASlowSource",
+        "thread/netdiag:TestBorderRouterIsAskedWhenItAppears",
+        "thread/netdiag:TestRefreshAll",
+        "thread/netdiag:TestNoTransportNoService",
+        "thread/netdiag:TestFetchRefusesAnInvalidNetwork",
+        "thread/netdiag:TestClose",
+        "thread/otbr:TestTransportProbes"
+      ],
+      "left": [
+        {
+          "it": "uses REST-only for an undialable BR even when credentials exist (skips MeshCoP)",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "prefers CoAP (hybrid) when a network has both credentials and a REST capability",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "detailTransport 'rest' forces the REST path even when credentials exist",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "bootstraps credentials from REST for a dialable BR with none, then uses MeshCoP",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "skips REST credential bootstrap when credentials already exist",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "falls back to REST-only when the REST credential bootstrap yields no credentials",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "re-attempts the REST credential bootstrap on a forced refresh",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "coalesces concurrent credential bootstraps into a single dataset fetch",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "maps a CommissionerRejectedError to petition_rejected and still closes the handle",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "maps a CommissionerTimeoutError to timeout",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "fetch falls back to MeshCoP when no REST cap is registered (eager probe missed or returned null)",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "first-batch resolves with meshcop_no_responses_yet when no arrivals before firstBatchMs",
+          "class": "device-ble-thread",
+          "reason": "MeshCoP and its credentials, which stay out of the module (ADR 0027 decision 5)."
+        },
+        {
+          "it": "probe skips link-local addresses",
+          "class": "by-design",
+          "reason": "An address is probed where the transport's policy allows it, a link-local one with its interface among them (notes/parity/by_design.md BD-matterjs-server-ThreadDiagnostics)."
+        }
+      ],
+      "reason": "The service over a transport of the test: cache, lifetime, shared and forced collections, the partial batches of a slow source, the reasons, the probe of a border router that appears.",
+      "snapshotSha": "bb8379319933ebeeb6a0b536f156ba0f769e6338"
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncCommandsTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/timesync:TestPushParityMatterjsServer",
+        "controller/timesync:TestTargetParityMatterjsServer"
+      ],
+      "reason": "The commands of a push, and the list sizes read of the node.",
+      "snapshotSha": "33e5a32561908496bf39e973c0a3f8f1ec78985f"
+    },
+    {
+      "path": "packages/ws-controller/test/TimeSyncManagerTest.ts",
+      "status": "ported",
+      "go": [
+        "controller/internal/timekeeper:TestDelaysParityMatterjsServer",
+        "controller/internal/timekeeper:TestKeeperParityMatterjsServer",
+        "controller:TestTimeServiceNodesParityMatterjsServer",
+        "controller/timesync:TestTargetParityMatterjsServer"
+      ],
+      "left": [
+        {
+          "it": "treats a non-finite instant as no change in view",
+          "class": "js-runtime-only",
+          "reason": "a time.Duration is always finite"
+        },
+        {
+          "it": "keeps syncing and rescheduling when the lookup throws",
+          "class": "js-runtime-only",
+          "reason": "the lookup reads a loaded time.Location and cannot fail"
+        },
+        {
+          "it": "does not await an in-flight sync of a long idle time node",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        },
+        {
+          "it": "does not await an in-flight sync of a long idle time node that unregistered",
+          "class": "by-design",
+          "reason": "BD-matterjs-server-TimeSync: Close ends the waits and the pushes of long-idle-time nodes and returns after them; the reference cannot end such a wait and leaves it running"
+        }
+      ],
+      "reason": "The service's keeper, the predicates over the node's attributes, and the node's registration by its cluster.",
+      "snapshotSha": "70330540be177dce486753425a84584d5b656cc9"
     },
     {
       "path": "packages/ws-controller/test/VideoWindowSearchTest.ts",

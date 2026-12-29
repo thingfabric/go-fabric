@@ -212,18 +212,19 @@ func (n *Node) load(ctx context.Context) error {
 	return nil
 }
 
-// applyIn applies a report of an interaction that started in the epoch
-// in to the image under the lock and delivers what it produced after —
-// ClientStructure.mutate with options.epoch (ClientStructure.ts:423, :441 at
-// 2fc8945be); nil is the current epoch. emitEvents is mutate's
-// options.emitEvents (ClientStructure.ts:426): the report's events reach
-// OnEvent and the cursor only when it is set. A read applies after its
-// exchange ended, so it writes and delivers on the caller's goroutine —
-// when the node's job queue is idle. With a subscription report's job
-// pending, its writes and hooks take their place behind it, so every apply
+// applyIn applies the answer of the read in to the image under the lock and
+// delivers what it produced after — ClientStructure.mutate with options.epoch
+// (ClientStructure.ts:423, :441 at 2fc8945be); nil is a read that starts now.
+// emitEvents is mutate's options.emitEvents (ClientStructure.ts:426): the
+// report's events reach OnEvent and the cursor only when it is set. A read
+// applies after its exchange ended, so it writes and delivers on the caller's
+// goroutine — when the node's job queue is idle. With a subscription report's
+// job pending, its writes and hooks take their place behind it, so every apply
 // of the node writes and delivers in the order it changed the image; it does
-// not wait for them, since a hook that runs on the queue may read.
-func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
+// not wait for them, since a hook that runs on the queue may read. An answer
+// that comes after [Node.Erase] is dropped, its events too: the image it
+// belongs to is gone.
+func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool, in *origin) {
 	n.applyWith(ctx, sc, r, emitEvents, false, in)
 }
 
@@ -235,16 +236,20 @@ func (n *Node) applyIn(ctx context.Context, sc scope, r *Report, emitEvents bool
 // :57, :483-485) and InteractionMessenger.ts:1038-1075 (the status sent
 // once the consumer took the chunk).
 func (n *Node) applyDeferred(ctx context.Context, sc scope, r *Report, emitEvents bool, in *epoch) {
-	n.applyWith(ctx, sc, r, emitEvents, true, in)
+	n.applyWith(ctx, sc, r, emitEvents, true, &origin{epoch: in, subscription: true})
 }
 
-func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, deferred bool, in *epoch) {
+func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, deferred bool, in *origin) {
 	// Whether the report arrived on an established subscription is read
 	// now, as it arrives: its hooks run on jobs, after it, and a priming
 	// report's events are delivered once the subscription is established
 	// (RecordedEvent.live).
 	live := n.SubscriptionActive()
 	n.mu.Lock()
+	if in != nil && in.image != nil && in.image != n.s {
+		n.mu.Unlock()
+		return
+	}
 	before := n.configurationVersionsLocked()
 	icdBefore := n.icdModeLocked()
 	n.s.mutate(sc, r, emitEvents, in) //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off

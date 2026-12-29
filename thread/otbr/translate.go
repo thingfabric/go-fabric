@@ -8,19 +8,17 @@ package otbr
 import (
 	"encoding/json"
 	"log/slog"
-	"math"
+	"net/netip"
+	"strings"
 
 	"thingfabric.dev/go-fabric/thread"
 )
 
 // The OTBR /diagnostics record translated into a
 // [thread.DiagnosticResponse], after matter.js
-// packages/thread-br-client/src/otbr-rest/translation.ts at 2fc8945be — the
-// records the ThreadNetworkDiagnostics server reads: the extended address,
-// RLOC16, mode, Route64, leader data, MAC and MLE counters, child table and
-// Thread version. Connectivity, network data, the IPv6 addresses, the
-// channel pages and the vendor strings matter.js also translates are left
-// out; nothing the module serves reads them.
+// packages/thread-br-client/src/otbr-rest/translation.ts at 2fc8945be: every
+// record the REST API carries. The child IPv6 addresses, the router
+// neighbours and the unknown TLVs are not among them.
 
 // timeoutExpMin is the child timeout exponent's floor
 // (translation.ts:22).
@@ -39,6 +37,34 @@ func (w wireMode) mode() thread.Mode {
 		RxOnWhenIdle:     w.RxOnWhenIdle.value != 0,
 		FullThreadDevice: w.DeviceType.value != 0,
 		FullNetworkData:  w.NetworkData.value != 0,
+	}
+}
+
+// wireConnectivity is a connectivity record, all nine members required
+// (translateConnectivity, translation.ts:80-92).
+type wireConnectivity struct {
+	ParentPriority   sign            `json:"parentPriority"`
+	LinkQuality3     integer[uint8]  `json:"linkQuality3"`
+	LinkQuality2     integer[uint8]  `json:"linkQuality2"`
+	LinkQuality1     integer[uint8]  `json:"linkQuality1"`
+	LeaderCost       integer[uint8]  `json:"leaderCost"`
+	IDSequence       integer[uint8]  `json:"idSequence"`
+	ActiveRouters    integer[uint8]  `json:"activeRouters"`
+	SEDBufferSize    integer[uint16] `json:"sedBufferSize"`
+	SEDDatagramCount integer[uint8]  `json:"sedDatagramCount"`
+}
+
+func (w wireConnectivity) connectivity() thread.Connectivity {
+	return thread.Connectivity{
+		ParentPriority:   w.ParentPriority.value,
+		LinkQuality3:     w.LinkQuality3.value,
+		LinkQuality2:     w.LinkQuality2.value,
+		LinkQuality1:     w.LinkQuality1.value,
+		LeaderCost:       w.LeaderCost.value,
+		IDSequence:       w.IDSequence.value,
+		ActiveRouters:    w.ActiveRouters.value,
+		SEDBufferSize:    w.SEDBufferSize.value,
+		SEDDatagramCount: w.SEDDatagramCount.value,
 	}
 }
 
@@ -189,15 +215,31 @@ func (w wireChild) entry() thread.ChildTableEntry {
 // entry may lack each of them, and one it carries in an unexpected shape
 // costs that member alone.
 type wireNodeDiagnostics struct {
-	ExtAddress  json.RawMessage `json:"extAddress"`
-	Rloc16      json.RawMessage `json:"rloc16"`
-	Mode        json.RawMessage `json:"mode"`
-	Route       json.RawMessage `json:"route"`
-	LeaderData  json.RawMessage `json:"leaderData"`
-	MacCounters json.RawMessage `json:"macCounters"`
-	MleCounters json.RawMessage `json:"mleCounters"`
-	ChildTable  json.RawMessage `json:"childTable"`
-	Version     json.RawMessage `json:"version"`
+	ExtAddress   json.RawMessage `json:"extAddress"`
+	Rloc16       json.RawMessage `json:"rloc16"`
+	Mode         json.RawMessage `json:"mode"`
+	Timeout      json.RawMessage `json:"timeout"`
+	Connectivity json.RawMessage `json:"connectivity"`
+	Route        json.RawMessage `json:"route"`
+	LeaderData   json.RawMessage `json:"leaderData"`
+	NetworkData  json.RawMessage `json:"networkData"`
+	// The IPv6 addresses have another name since 2024.
+	IPv6Addresses      json.RawMessage `json:"ipv6Addresses"`
+	IP6AddressList     json.RawMessage `json:"ip6AddressList"`
+	MacCounters        json.RawMessage `json:"macCounters"`
+	MleCounters        json.RawMessage `json:"mleCounters"`
+	BatteryLevel       json.RawMessage `json:"batteryLevel"`
+	SupplyVoltage      json.RawMessage `json:"supplyVoltage"`
+	ChildTable         json.RawMessage `json:"childTable"`
+	ChannelPages       json.RawMessage `json:"channelPages"`
+	MaxChildTimeout    json.RawMessage `json:"maxChildTimeout"`
+	EUI64              json.RawMessage `json:"eui64"`
+	Version            json.RawMessage `json:"version"`
+	VendorName         json.RawMessage `json:"vendorName"`
+	VendorModel        json.RawMessage `json:"vendorModel"`
+	VendorSwVersion    json.RawMessage `json:"vendorSwVersion"`
+	ThreadStackVersion json.RawMessage `json:"threadStackVersion"`
+	VendorAppURL       json.RawMessage `json:"vendorAppUrl"`
 }
 
 // logSkipped logs a member an entry carries in an unexpected shape: one
@@ -223,7 +265,7 @@ func part[W, R any](log *slog.Logger, member string, raw json.RawMessage, conver
 }
 
 // translateEntry types one /diagnostics entry (translateNodeJson,
-// translation.ts:264-377); ok is false for one that is not an object. A
+// translation.ts:270-377); ok is false for one that is not an object. A
 // field the entry does not carry, or carries in an unexpected shape, stays
 // nil, the latter logged on log at debug level.
 func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.DiagnosticResponse, ok bool) {
@@ -231,28 +273,109 @@ func translateEntry(entry json.RawMessage, log *slog.Logger) (out thread.Diagnos
 	if !ok {
 		return out, false
 	}
-	if s, ok := asString(w.ExtAddress); ok { // translation.ts:276-279
-		b, err := parseHexBytes(s, "extAddress", 8)
-		if err != nil {
-			logSkipped(log, "extAddress", err)
-		}
-		out.ExtMACAddress = b
-	}
-	if r, ok := parseRloc16(w.Rloc16); ok { // translation.ts:281-282
+	out.ExtMACAddress = hexField(log, "extAddress", w.ExtAddress, 8)
+	if r, ok := parseRloc16(w.Rloc16); ok {
 		out.Rloc16 = &r
 	}
-	out.Mode = part(log, "mode", w.Mode, wireMode.mode)                                    // translation.ts:284-285
-	out.Route64 = part(log, "route", w.Route, wireRoute.route64)                           // translation.ts:295-296
-	out.LeaderData = part(log, "leaderData", w.LeaderData, wireLeaderData.leaderData)      // translation.ts:298-300
-	out.MacCounters = part(log, "macCounters", w.MacCounters, wireMacCounters.macCounters) // translation.ts:327-329
-	out.MleCounters = part(log, "mleCounters", w.MleCounters, wireMleCounters.mleCounters) // translation.ts:331-333
-	if _, ok := asList(w.ChildTable); ok {                                                 // translation.ts:335-337
+	out.Mode = part(log, "mode", w.Mode, wireMode.mode)
+	out.Timeout = number[uint32](log, "timeout", w.Timeout)
+	out.Connectivity = part(log, "connectivity", w.Connectivity, wireConnectivity.connectivity)
+	out.Route64 = part(log, "route", w.Route, wireRoute.route64)
+	out.LeaderData = part(log, "leaderData", w.LeaderData, wireLeaderData.leaderData)
+	if b := hexField(log, "networkData", w.NetworkData, 0); b != nil {
+		out.NetworkData = new(thread.DecodeNetworkData(b))
+	}
+	out.IPv6Addresses = ipv6Addresses(log, w)
+	out.MacCounters = part(log, "macCounters", w.MacCounters, wireMacCounters.macCounters)
+	out.MleCounters = part(log, "mleCounters", w.MleCounters, wireMleCounters.mleCounters)
+	if _, ok := asList(w.ChildTable); ok {
 		out.ChildTable = childTable(log, w.ChildTable)
 	}
-	if v, ok := asUint(w.Version, math.MaxUint16); ok { // translation.ts:352-353
-		out.Version = new(uint16(v)) //nolint:gosec // G115: bounded by asUint
-	}
+	out.ChannelPages = hexField(log, "channelPages", w.ChannelPages, 0)
+	out.MaxChildTimeout = number[uint32](log, "maxChildTimeout", w.MaxChildTimeout)
+	out.EUI64 = hexField(log, "eui64", w.EUI64, 8)
+	out.Version = number[uint16](log, "version", w.Version)
+	out.VendorName = optionalText(w.VendorName)
+	out.VendorModel = optionalText(w.VendorModel)
+	out.VendorSwVersion = optionalText(w.VendorSwVersion)
+	out.ThreadStackVersion = optionalText(w.ThreadStackVersion)
+	out.VendorAppURL = optionalText(w.VendorAppURL)
+	out.BatteryLevel = number[uint8](log, "batteryLevel", w.BatteryLevel)
+	out.SupplyVoltage = number[uint16](log, "supplyVoltage", w.SupplyVoltage)
 	return out, true
+}
+
+// hexField is a member of size hex bytes, of any number of them when size is
+// 0; nil when the entry has none, or a malformed one, which is logged.
+func hexField(log *slog.Logger, member string, raw json.RawMessage, size int) []byte {
+	s, ok := asString(raw)
+	if !ok {
+		return nil
+	}
+	b, err := parseHexBytes(s, member, size)
+	if err != nil {
+		logSkipped(log, member, err)
+		return nil
+	}
+	return b
+}
+
+// number is a member that is a number; one that is no T is logged and left
+// out.
+func number[T uint8 | uint16 | uint32](log *slog.Logger, member string, raw json.RawMessage) *T {
+	if _, ok := asNumber(raw); !ok {
+		return nil
+	}
+	n, ok := asUint(raw, uint64(^T(0)))
+	if !ok {
+		logSkipped(log, member, protocolError("%s: %s is out of range", member, raw))
+		return nil
+	}
+	return new(T(n))
+}
+
+// optionalText is a member that is a string, nil without one.
+func optionalText(raw json.RawMessage) *string {
+	s, ok := asString(raw)
+	if !ok {
+		return nil
+	}
+	return &s
+}
+
+// ipv6Addresses is an entry's address list under the name its build gives it
+// (translation.ts:309-325), nil when it has none or an entry of it is not an
+// address.
+func ipv6Addresses(log *slog.Logger, w wireNodeDiagnostics) []netip.Addr {
+	member, raw := "ipv6Addresses", w.IPv6Addresses
+	if len(raw) == 0 || string(raw) == "null" {
+		member, raw = "ip6AddressList", w.IP6AddressList
+	}
+	list, ok := asList(raw)
+	if !ok {
+		return nil
+	}
+	out := make([]netip.Addr, 0, len(list))
+	for _, entry := range list {
+		a, err := parseIPv6(entry)
+		if err != nil {
+			logSkipped(log, member, err)
+			return nil
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+// parseIPv6 reads an IPv6 address without a zone and without a dotted IPv4
+// part (parseIpv6, translation.ts:211-262).
+func parseIPv6(raw json.RawMessage) (netip.Addr, error) {
+	s, ok := asString(raw)
+	a, err := netip.ParseAddr(s)
+	if !ok || err != nil || !a.Is6() || strings.ContainsAny(s, "%.") {
+		return netip.Addr{}, protocolError("%s is not an IPv6 address", raw)
+	}
+	return a, nil
 }
 
 // childTable is an entry's child table, nil and logged when a child in it is

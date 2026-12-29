@@ -137,8 +137,12 @@ func (e *Endpoint) Clusters() []*Cluster {
 	return out
 }
 
-// Cluster is the endpoint's cluster id, nil when it has none ready.
+// Cluster is the endpoint's cluster id, nil when it has none ready and for
+// a nil Endpoint — a [Node.Endpoint] the image does not hold.
 func (e *Endpoint) Cluster(id datatype.ClusterID) *Cluster {
+	if e == nil {
+		return nil
+	}
 	e.mu.RLock()
 	defer e.mu.RUnlock()
 	if c := e.clusters[id]; c != nil && c.injected != nil {

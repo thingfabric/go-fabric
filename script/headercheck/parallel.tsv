@@ -102,7 +102,6 @@ cluster/core/scenes_management.go	matter.js	packages/node/src/behaviors/scenes-m
 cluster/core/time_synchronization_features.go	connectedhomeip	src/app/clusters/time-synchronization-server/TimeSynchronizationCluster.cpp	order
 cluster/core/wifi_network_diagnostics.go	connectedhomeip	src/app/clusters/wifi-network-diagnostics-server/WiFiNetworkDiagnosticsCluster.cpp	order
 cluster/cover/windowcovering_server.go	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	order
-cluster/custom/custom_parity_matterjsserver_test.go	matterjs-server	packages/custom-clusters/test/AqaraClusterTest.ts	bodies
 cluster/energy/commodityprice.go	connectedhomeip	src/app/clusters/commodity-price-server/CommodityPriceCluster.cpp	order
 cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/CommodityTariffAttrsDataMgmt.cpp	order
 cluster/energy/commoditytariff.go	connectedhomeip	src/app/clusters/commodity-tariff-server/commodity-tariff-server.cpp	order
@@ -346,13 +345,17 @@ secure/setup/decode_test.go	matter.js	packages/types/test/schema/PairingCodeSche
 secure/setup/pairing_code_schema_parity_matterjs_test.go	matter.js	packages/types/test/schema/PairingCodeSchemaTest.ts	bodies
 secure/spake2/parity_matterjs_test.go	matter.js	packages/general/test/crypto/Spake2pTest.ts	order
 store/fabric_parity_test.go	connectedhomeip	src/credentials/tests/TestFabricTable.cpp	order
+thread/brdiscovery/rank.go	matter.js	packages/thread-br-client/src/selection/selectBr.ts	order
 thread/brdiscovery/registry.go	matter.js	packages/thread-br-client/src/discovery/BorderRouterRegistry.ts	order
 thread/dataset.go	matter.js	packages/protocol/src/thread/OperationalDataset.ts	order
 thread/dataset_parity_matterjs_test.go	matter.js	packages/protocol/test/thread/OperationalDatasetTest.ts	bodies
+thread/network_data.go	matter.js	packages/thread-br-client/src/tlv/diag/NetworkData.ts	order
 thread/otbr/borderrouter.go	connectedhomeip	src/platform/OpenThread/GenericThreadBorderRouterDelegate.cpp	order
 thread/otbr/client.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts	names, bodies, order
 thread/otbr/client_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestClientTest.ts	bodies, order
+thread/otbr/collect.go	matter.js	packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts	order
 thread/otbr/probe_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/OtbrRestProbeTest.ts	order
+thread/otbr/translate_parity_matterjs_test.go	matter.js	packages/thread-br-client/src/otbr-rest/translation.ts	bodies
 thread/otbr/translate_parity_matterjs_test.go	matter.js	packages/thread-br-client/test/TranslationTest.ts	order
 thread/view.go	connectedhomeip	src/lib/support/ThreadOperationalDataset.cpp	order
 tlv/codec_parity_test.go	matter.js	packages/types/test/tlv/TlvStringTest.ts	order

@@ -362,6 +362,13 @@ func ApplyAsked(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID,
 	n.apply(askedFor(ep, cluster), &b.r, true)
 }
 
+// ApplyReported applies a subscription's report of attribute 0 of ep/cluster
+// holding v with the given version.
+func ApplyReported(n *Node, ep datatype.EndpointNumber, cluster datatype.ClusterID, v spec.Node, version uint32) {
+	b := (&report{}).attr(ep, cluster, 0, v, version)
+	n.applyDeferred(context.Background(), wildcard, &b.r, false, nil)
+}
+
 // RegisterChecked is [ICDClient.Register], with checked run between its
 // checks of the node and the start of its operation.
 func RegisterChecked(ctx context.Context, c *ICDClient, opts ICDRegisterOptions, checked func()) error {

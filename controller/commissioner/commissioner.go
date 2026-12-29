@@ -30,6 +30,7 @@ import (
 	gencomm "thingfabric.dev/go-fabric/cluster/spec/generalcommissioning"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/controller/attestation"
+	"thingfabric.dev/go-fabric/controller/timesync"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/tracing"
@@ -189,6 +190,16 @@ type Options struct {
 	// RegulatoryCountryCode is the country; "" is
 	// [DefaultRegulatoryCountryCode].
 	RegulatoryCountryCode string
+	// Time, when set, is the time step 8.2 gives a device that has the
+	// TimeSynchronization cluster, so that it can judge certificates and
+	// schedules from the start. nil sends nothing, as matter.js, whose step
+	// is a stub (#synchronizeTime, ControllerCommissioningFlow.ts:1306-1318
+	// at 2fc8945be).
+	// Here it is connectedhomeip's (BD-chip-Commissioner-SynchronizeTime). A
+	// device that refuses the time or does not answer is commissioned all
+	// the same. Its Floor is the only lower bound of the clock here: that
+	// of the root certificate is the controller's, which sets it.
+	Time *timesync.Source
 	// TermsAndConditions, when set, is the acknowledgement the flow sends
 	// with SetTCAcknowledgements after the regulatory configuration — a
 	// device that serves GeneralCommissioning's TC feature refuses

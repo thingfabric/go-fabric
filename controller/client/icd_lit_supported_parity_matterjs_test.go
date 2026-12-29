@@ -19,8 +19,8 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 )
 
-// litImage is a node whose root serves BasicInformation at version and,
-// with features, IcdManagement.
+// litImage is a node whose root serves BasicInformation, at version unless
+// that is 0, and, with icd, IcdManagement with the features.
 func litImage(t *testing.T, version uint64, icd bool, features icddef.Feature) *Node {
 	t.Helper()
 	n, _, _ := testNode(t, &MemoryStore{})
@@ -30,7 +30,11 @@ func litImage(t *testing.T, version uint64, icd bool, features icddef.Feature) *
 		servers = append(servers, uint32(icddef.ClusterID))
 	}
 	b.endpoint(0, []uint64{dtRootNode}, servers)
-	b.cluster(0, basicinformation.ClusterID, 0, map[datatype.AttributeID]spec.Node{basicinformation.AttrSpecificationVersion: uintNode(version)})
+	basic := map[datatype.AttributeID]spec.Node{basicinformation.AttrVendorId: uintNode(0xFFF1)}
+	if version != 0 {
+		basic[basicinformation.AttrSpecificationVersion] = uintNode(version)
+	}
+	b.cluster(0, basicinformation.ClusterID, 0, basic)
 	if icd {
 		b.cluster(0, icddef.ClusterID, uint64(features), map[datatype.AttributeID]spec.Node{icddef.AttrIdleModeDuration: uintNode(3600)})
 	}

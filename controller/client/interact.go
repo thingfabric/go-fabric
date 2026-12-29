@@ -63,7 +63,7 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	}
 	// The versions of the answer count for this epoch only
 	// (ClientStructure.ts:349-355 at 2fc8945be).
-	in := n.s.epoch
+	s, sentIn := n.s, n.s.epoch
 	n.mu.RUnlock()
 	ia, err := n.interaction()
 	if err != nil {
@@ -72,6 +72,9 @@ func (n *Node) read(ctx context.Context, req ReadRequest, emitEvents bool) (*Rep
 	if err := n.holdICD(ctx); err != nil {
 		return nil, err
 	}
+	// Only from here on can a subscription's report overtake the answer.
+	in := n.beginRead(s, sentIn)
+	defer n.endRead(in)
 	rep, err := ia.Read(ctx, r)
 	if err != nil {
 		return nil, err
@@ -108,6 +111,14 @@ func (n *Node) holdICD(ctx context.Context) error {
 	}
 	return n.icd.hold(ctx)
 }
+
+// AwaitAwake waits until the node can hear an interaction: for a long-idle-time
+// node that sleeps until its next Check-In, [WithICDAwaitTimeout]
+// honoured; every other node, and one that is awake, passes at once. Read,
+// Write and Invoke wait the same way on their own. It is for a caller whose
+// request is made of something that ages while it waits, such as the time.
+// A node that does not wake in time is an [*ICDPeerAsleepError].
+func (n *Node) AwaitAwake(ctx context.Context) error { return n.holdICD(ctx) }
 
 // noteICDActive records the peer's answer (NodeSession.ts:374-379).
 func (n *Node) noteICDActive() {

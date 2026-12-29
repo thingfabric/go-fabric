@@ -5,6 +5,10 @@ package brdiscovery_test
 
 import (
 	"fmt"
+	"net"
+	"net/netip"
+	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -94,6 +98,10 @@ func registryOnTheCache(t *testing.T) {
 			"nn=Home", "vn=ACME", "mn=BR-100",
 		}},
 	}
+	host := func(typ uint16) dns.RR_Header {
+		return dns.RR_Header{Name: "kitchen.local.", Rrtype: typ, Class: dns.ClassINET | 0x8000, Ttl: 120}
+	}
+	m.Extra = []dns.RR{&dns.A{Hdr: host(dns.TypeA), A: net.ParseIP("192.0.2.10")}}
 	b, err := m.Pack()
 	if err != nil {
 		t.Fatal(err)
@@ -102,8 +110,11 @@ func registryOnTheCache(t *testing.T) {
 	synctest.Wait()
 	select {
 	case e := <-added:
-		want := brdiscovery.Entry{ExtAddress: "AABBCCDDEEFF0011", ExtPanID: "1122334455667788", NetworkName: "Home", VendorName: "ACME", ModelName: "BR-100", HostName: "kitchen.local", LastSeen: e.Entry.LastSeen}
-		if e.Kind != brdiscovery.EventAdded || e.Entry != want || e.Entry.LastSeen.IsZero() {
+		want := brdiscovery.Entry{
+			ExtAddress: "AABBCCDDEEFF0011", ExtPanID: "1122334455667788", NetworkName: "Home", VendorName: "ACME", ModelName: "BR-100", HostName: "kitchen.local",
+			Addresses: []netip.Addr{netip.MustParseAddr("192.0.2.10")}, MeshCoPPort: 49154, Sources: []brdiscovery.Source{brdiscovery.SourceMeshCoP}, LastSeen: e.Entry.LastSeen,
+		}
+		if e.Kind != brdiscovery.EventAdded || !reflect.DeepEqual(e.Entry, want) || e.Entry.LastSeen.IsZero() {
 			t.Fatalf("event %+v, want added %+v", e, want)
 		}
 	default:
@@ -111,6 +122,25 @@ func registryOnTheCache(t *testing.T) {
 	}
 	if got, ok := r.Get("aabbccddeeff0011"); !ok || got.NetworkName != "Home" {
 		t.Fatalf("Get %+v (%v)", got, ok)
+	}
+
+	// An address of the host in a later packet of its own.
+	later := new(dns.Msg)
+	later.Response = true
+	later.Answer = []dns.RR{&dns.AAAA{Hdr: host(dns.TypeAAAA), AAAA: net.ParseIP("fd00::1")}}
+	lb, err := later.Pack()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.out <- mdns.QueryResponse{Msg: lb}
+	synctest.Wait()
+	select {
+	case e := <-added:
+		if want := []netip.Addr{netip.MustParseAddr("192.0.2.10"), netip.MustParseAddr("fd00::1")}; e.Kind != brdiscovery.EventUpdated || !slices.Equal(e.Entry.Addresses, want) {
+			t.Fatalf("event %+v, want updated with %v", e, want)
+		}
+	default:
+		t.Fatal("the host's later address updated nothing")
 	}
 
 	// An observer may ask the cache and close the registry.

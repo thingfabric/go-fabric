@@ -624,12 +624,14 @@ func (n *Node) bootstrapRead(ctx context.Context, req SubscribeRequest, emitEven
 		EventFilters:       []EventMinimumNumber{{EventMin: n.settings.nextEventMin()}},
 		DataVersionFilters: n.s.withKnownVersions(sc, nil, false),
 	}
-	in := n.s.epoch
+	s, sentIn := n.s, n.s.epoch
 	n.mu.RUnlock()
 	ia, err := n.interaction()
 	if err != nil {
 		return err
 	}
+	in := n.beginRead(s, sentIn)
+	defer n.endRead(in)
 	rep, err := ia.Read(ctx, r)
 	if err != nil {
 		return err

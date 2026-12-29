@@ -298,6 +298,10 @@ type Config struct {
 	// OTA provider on the controller's endpoint tree ([OTAConfig],
 	// [OTAProviderEndpoint]); nil runs neither.
 	OTA *OTAConfig
+	// Time, when set, gives the nodes the host's time: at commissioning, on
+	// request ([Controller.Time]) and, with its Service, for as long as they
+	// are connected ([TimeConfig]); nil gives them none.
+	Time *TimeConfig
 	// GroupTransport is the transport group messages leave on; nil is the
 	// controller's own UDP socket, as matter.js's node sends from its own
 	// interface. A test hands a redirecting transport here.
@@ -307,6 +311,10 @@ type Config struct {
 	// thread/brdiscovery); the zero value keeps one, as matterjs-server's
 	// controller always does.
 	BorderRouters BorderRouterConfig
+	// ThreadDiagnostics turns on the diagnostics of the Thread networks
+	// around ([Controller.ThreadDiagnostics], thread/netdiag); the zero value
+	// has none.
+	ThreadDiagnostics ThreadDiagnosticsConfig
 	// Camera, when set, turns on the controller side of Matter cameras
 	// ([CameraConfig]): the controller serves a Camera Controller endpoint
 	// with a WebRtcTransportRequestor under its own identity and
@@ -429,6 +437,7 @@ type Controller struct {
 	// interfaces is [Config].Interfaces.
 	interfaces []string
 	brs        *BorderRouterRegistry
+	threadDiag *ThreadDiagnostics
 	peers      *PeerSet
 	subs       *interaction.Subscriptions
 	com        *Commissioner
@@ -476,7 +485,10 @@ type Controller struct {
 	otaHandoffs otaHandoffs
 	registry    atomic.Pointer[client.Registry]
 	armer       *peer.RebootResubscribeArmer
-	armerObs    atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
+	// time gives the nodes the host's time (time.go), nil without
+	// Config.Time; New sets it.
+	time     *Time
+	armerObs atomic.Pointer[armerObserver] // a test seam, nil in production (ota.go)
 	// groups is the groups the controller sends to (groups.go).
 	groups *Groups
 	// links is the controller's link operation (links.go), built on the
@@ -740,6 +752,7 @@ func (c *Controller) openRegistry(ctx context.Context, cfg Config, fabrics []*Fa
 	if cfg.OTA != nil {
 		c.observeOTA(c.reg) //nolint:contextcheck // the observers carry no context; the manager's work runs on its own lifetime
 	}
+	c.openTime(cfg.Time, c.reg, log) //nolint:contextcheck // the service's pushes run on its own lifetime, until Close
 	c.registry.Store(c.reg)
 	c.startTrace() //nolint:contextcheck // a missed ICD Check-In cuts the offline report on the recorder's own bounded context (cutOnce), as the observers carry none
 	c.reach.observe(c.mgr, c.peers)
@@ -914,6 +927,7 @@ func (c *Controller) openTransports(ctx context.Context, cfg Config, listen stri
 	if !cfg.BorderRouters.Disabled {
 		c.brs = brdiscovery.New(c.names, brdiscovery.Config{Clock: clk, Logger: log})
 	}
+	c.openThreadDiagnostics(cfg, clk)
 	if tl != nil {
 		c.serveTCP(ctx, tl)
 	}
@@ -1013,6 +1027,7 @@ func (c *Controller) Close(ctx context.Context) error {
 		// is the one subs.Close below returns.
 		_ = c.subs.BlockNewActivity(ctx)
 	}
+	errs = append(errs, c.time.close(ctx))
 	c.unwatchAllICD()
 	c.reach.stop()
 	c.clearLive()
@@ -1048,6 +1063,35 @@ func (c *Controller) Close(ctx context.Context) error {
 		c.peers.Close(ctx)
 		c.peers = nil
 	}
+	errs = append(errs, c.closeAdvertisements(ctx))
+	if c.stopTCP != nil {
+		c.stopTCP()
+		c.stopTCP = nil
+	}
+	if c.mgr != nil {
+		errs = append(errs, c.mgr.Close(ctx))
+		c.mgr = nil
+	}
+	c.stop()
+	c.stop = func() {}
+	errs = append(errs, c.threadDiag.Close(ctx))
+	if c.brs != nil {
+		c.brs.Close()
+	}
+	if c.names != nil {
+		errs = append(errs, c.names.Close())
+		c.names = nil
+	}
+	// A closed peer's sessions leave without SessionDeleted (its context
+	// ends first): the gauge reads none once the stack is down.
+	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
+	return errors.Join(errs...)
+}
+
+// closeAdvertisements takes back what the controller announces over DNS-SD, and
+// closes the advertiser when it is the controller's own.
+func (c *Controller) closeAdvertisements(ctx context.Context) error {
+	var errs []error
 	if c.served != nil && c.served.withdraw != nil {
 		errs = append(errs, c.served.withdraw(ctx))
 		c.served.withdraw = nil
@@ -1062,26 +1106,6 @@ func (c *Controller) Close(ctx context.Context) error {
 		}
 		c.adv = nil
 	}
-	if c.stopTCP != nil {
-		c.stopTCP()
-		c.stopTCP = nil
-	}
-	if c.mgr != nil {
-		errs = append(errs, c.mgr.Close(ctx))
-		c.mgr = nil
-	}
-	c.stop()
-	c.stop = func() {}
-	if c.brs != nil {
-		c.brs.Close()
-	}
-	if c.names != nil {
-		errs = append(errs, c.names.Close())
-		c.names = nil
-	}
-	// A closed peer's sessions leave without SessionDeleted (its context
-	// ends first): the gauge reads none once the stack is down.
-	c.sessionsOpen.Zero(c.runValues(), MetricSessionsOpen) //nolint:contextcheck // a metric of the controller's own work: the run's values, not Close's caller's
 	return errors.Join(errs...)
 }
 
@@ -1694,6 +1718,9 @@ func (c *Controller) pairOptions(passcode uint32, channel commissioner.Channel, 
 		CATs: opts.CATs, JointFabric: opts.JointFabric, Timeout: opts.PASETimeout,
 		CASEConnectionTimeout: opts.CASEConnectionTimeout, CASEConnectionTiming: opts.CASEConnectionTiming,
 		Logger: opts.rec.logger(c.log),
+	}
+	if c.time != nil {
+		o.Time = &c.time.src
 	}
 	if opts.editForTest != nil {
 		opts.editForTest(&o)

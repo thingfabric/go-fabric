@@ -70,21 +70,23 @@ func CheckDefinition(tb testing.TB, def *spec.Cluster) {
 }
 
 // CheckCustomDefinition is [CheckDefinition] for a cluster outside the Matter
-// model (cluster/custom), whose entry parity/custom.json holds. A revision or
-// a priority the entry does not state is to be unstated in def as well.
-func CheckCustomDefinition(tb testing.TB, def *spec.Cluster) {
+// model, against its entry in the snapshot file a host generated it from
+// (docs/reference/custom-clusters.md); the path is relative to the directory of
+// the test's package. A revision or a priority the entry does not state is to
+// be unstated in def as well.
+func CheckCustomDefinition(tb testing.TB, snapshot string, def *spec.Cluster) {
 	tb.Helper()
-	checkDefinition(tb, def, paritytest.CustomClusterSnapshot(tb, def.ID))
+	checkDefinition(tb, def, paritytest.CustomClusterSnapshot(tb, snapshot, def.ID))
 }
 
 // CheckCustomExtension is [CheckCustomDefinition] for what a vendor adds to a
-// standard cluster: the elements of ext against the entry of
-// parity/custom.json's "extensions", and none of them one of the standard
-// cluster's in the matter.js snapshot.
-func CheckCustomExtension(tb testing.TB, ext *spec.Extension) {
+// standard cluster: the elements of ext against the entry of the snapshot's
+// "extensions", and none of them one of the standard cluster's in the matter.js
+// snapshot.
+func CheckCustomExtension(tb testing.TB, snapshot string, ext *spec.Extension) {
 	tb.Helper()
 	def := &spec.Cluster{ID: ext.Cluster, Name: ext.Name, Attributes: ext.Attributes, Commands: ext.Commands}
-	checkDefinition(tb, def, paritytest.CustomExtensionSnapshot(tb, ext.Cluster))
+	checkDefinition(tb, def, paritytest.CustomExtensionSnapshot(tb, snapshot, ext.Cluster))
 	for _, a := range paritytest.ClusterSnapshot(tb, ext.Cluster).Attributes {
 		if ext.Attribute(datatype.AttributeID(a.ID)) != nil {
 			tb.Errorf("%s: the standard cluster has the attribute 0x%04X", ext.Name, a.ID)

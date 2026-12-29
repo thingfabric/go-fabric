@@ -13,8 +13,8 @@ import (
 func listed(r *Registry) []string {
 	entries := r.List()
 	out := make([]string, 0, len(entries))
-	for _, e := range entries {
-		out = append(out, e.ExtAddress)
+	for i := range entries {
+		out = append(out, entries[i].ExtAddress)
 	}
 	return out
 }
