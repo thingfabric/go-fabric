@@ -18,7 +18,7 @@ connectedhomeip serves Matter 1.7: at `043d5633` its revisions are the
 SpecificationVersion `0x01070000`, data model 22 and interaction model 14
 (`src/app/SpecificationDefinedRevisions.h`). matter.js, the source of this
 module's schema, models 1.6.1 at `2fc8945be`
-(`packages/model/src/common/Specification.ts:75`). No publication of 1.7 was
+(`REVISION`, `packages/model/src/common/Specification.ts:75`). No publication of 1.7 was
 found on 2026-12-29.
 
 A Matter version is three things that fit together: the protocol, the device
@@ -70,6 +70,7 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    is known to be 14 or later, never in a group. A receiver reads an absent
    flag as false in every version, except in a group write, where an absent
    SuppressResponse counts as true, as today (matter.js
+   `handleWriteRequest`,
    `packages/node/src/node/server/InteractionServer.ts:410-413`).
 
 6. **The host always names the version.** There is no default: a node or a
@@ -113,9 +114,11 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
 
 9. **Groups stays complete.** At 1.7 the full Groups server reports revision
    4, as connectedhomeip's full implementation does
-   (`src/app/clusters/groups-server/GroupsClusterImpl.cpp:201-207`).
+   (`GroupsClusterImpl::ReadAttribute`,
+   `src/app/clusters/groups-server/GroupsClusterImpl.cpp:201-207`).
    Revision 5 as connectedhomeip serves it refuses most group commands
-   (`StubbedGroupsCluster.cpp:103-118`), which would shut out a controller
+   (`StubbedGroupsCluster::InvokeCommand`,
+   `src/app/clusters/groups-server/StubbedGroupsCluster.cpp:103-118`), which would shut out a controller
    without Groupcast. The certification case that compares the revision
    (TC-IDM-10.3) fails for it; it is a `by_design` entry. ADR 0037 does not
    apply: matter.js has no 1.7 model it could depart from.

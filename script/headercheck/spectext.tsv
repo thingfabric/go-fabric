@@ -4012,7 +4012,7 @@ docs/adr/0035-module-private-seams.md	4a98626df4a0	0
 docs/adr/0036-the-server-contract.md	7f123f2b6b19	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224a84	0
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
-docs/adr/0039-matter-versions.md	ec46ca2fafb2	0
+docs/adr/0039-matter-versions.md	3fdeffc16dfb	0
 docs/adr/README.md	c1da9d5f3167	0
 docs/architecture.md	298c16466f4d	0
 docs/certifiability.md	e9a33989a397	0
