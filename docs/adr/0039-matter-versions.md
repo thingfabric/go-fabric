@@ -1,11 +1,11 @@
 # ADR 0039 — Matter versions: the current one and its predecessor, complete
 
 - **Status**: Accepted (owner, 2026-12-29: complete versions instead of
-  filters, the version apart from the level, the support policy, no silent
-  change, a preview from an overlay and its source, decision 9, the rule for
-  gaps). Decisions 3, 5 and 11, the names, the notice period in
-  decision 2, the fallback in decision 6 and a test as a source in decision 7
-  are the design that follows, open to the owner's review
+  filters, the version apart from the level, the support policy, a version the
+  host always names, a preview from an overlay and its source, decision 9, the
+  rule for gaps). Decisions 3, 5 and 11, the names, the notice period in
+  decision 2 and a test as a source in decision 7 are the design that follows,
+  open to the owner's review
 - **Date**: 2026-12-29
 - **Related**:
   [ADR 0015 — the CHIP data model is read at test time](./0015-chip-data-model-read-at-run-time.md) (addendum of 2026-12-29),
@@ -72,14 +72,20 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
    SuppressResponse counts as true, as today (matter.js
    `packages/node/src/node/server/InteractionServer.ts:410-413`).
 
-6. **No silent change.** The version is fixed from `New` to `Stop`, and the
-   store records it. A host that names none gets the default for a new node
-   and the recorded version for an existing one, also after an update of the
-   module. Persisted state a version does not know is kept and not served. A
-   change raises the ConfigurationVersion (ADR 0030 decision 6) and the data
-   version of BasicInformation. When the recorded version has left the
-   support, the node starts at the oldest supported one and says so in the log
-   and the report; a host that names an unsupported version gets an error.
+6. **The host always names the version.** There is no default: a node or a
+   controller built without one is refused with an error that lists the
+   versions the module serves, as a missing port is. So an update of the
+   module never moves a node to another version; within the line it may bring
+   a newer patch, which the CHANGELOG states. The module offers the versions it
+   serves, each with its state, complete or preview, for a host that leaves the
+   choice to its user; a default for that user is the host's. A version that has
+   left the support is refused the same way, and the host decides what its
+   nodes move to.
+
+   The version is fixed from `New` to `Stop`. The store records it only to
+   notice a change, which raises the ConfigurationVersion (ADR 0030
+   decision 6) and the data version of BasicInformation. Persisted state a
+   version does not know is kept and not served.
 
 7. **The definitions of the preview are an overlay.** The matter.js snapshot
    stays the base and the only source of 1.6. `parity/preview/<version>.json`
@@ -113,9 +119,9 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
     completeness nor stability; a change is announced in the CHANGELOG under
     "Preview" and is no break of the API. It becomes complete when the version
     is published, the list of gaps is empty and the certification families are
-    green. It becomes the default only after pairings with Apple Home, Google
-    Home and Alexa have been measured. matter.js moving on is no reason of its
-    own for either.
+    green; matter.js moving on is no reason of its own. The module's examples
+    and guides move to it only after pairings with Apple Home, Google Home and
+    Alexa have been measured.
 
 11. **matter.js's model replaces the overlay.** Each part of a preview is a row
     of the *Ahead of matter.js* register. When matter.js models the version,
@@ -133,8 +139,8 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
   version with the update of the library; here a host chooses.
 - **connectedhomeip's apps** fix the version when they are compiled.
 - **Before**, the newest version was the only complete one and a level a
-  filter on it. The level keeps its meaning, so no host has to change a
-  setting; the version is an addition.
+  filter on it. The level keeps its meaning; every host adds the version, one
+  line for a node and one for a controller.
 - **The cut:** the module owns the versions, their definitions and the report;
   the host owns the choice and the mapping of its devices; the user interface
   shows what the report says.
@@ -156,6 +162,8 @@ setting, a host that wants 1.6 would tell its controllers the revisions of 1.7.
   and the revisions a controller may not know cannot be avoided.
 - **Version and level in one setting.** `"1.7"` would switch the whole version
   and `"1.4"` only leave functions out.
+- **A default version.** One line less for a host, and either an update changes
+  the node or the module has to remember a choice the host does not see.
 - **Every version since 1.4 complete.** The definitions exist; a checked model
   of the behaviour of that time does not, so completeness could not be shown.
 - **Wait for matter.js.** No double work, and no 1.7 until then.

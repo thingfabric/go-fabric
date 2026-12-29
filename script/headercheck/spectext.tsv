@@ -4012,8 +4012,8 @@ docs/adr/0035-module-private-seams.md	4a98626df4a0	0
 docs/adr/0036-the-server-contract.md	7f123f2b6b19	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224a84	0
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
-docs/adr/0039-matter-versions.md	d8839636824b	0
-docs/adr/README.md	eea77b4d3ddb	0
+docs/adr/0039-matter-versions.md	9e5d255e7fd7	0
+docs/adr/README.md	c1da9d5f3167	0
 docs/architecture.md	298c16466f4d	0
 docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
@@ -4054,7 +4054,7 @@ docs/reference/provenance.md	85f2f44a792e	0
 docs/reference/software-map.md	37c2ef58fcfe	0
 docs/reference/spec-levels.md	aba4738699fa	0
 docs/requirements.in	6217f02d828d	0
-docs/roadmap.md	0d72f9e8f1c8	0
+docs/roadmap.md	b4735980e82a	0
 docs/security.md	349e346f5bbf	0
 docs/why-go-fabric.md	71ac07cf398e	0
 eligibility/compat.go	84fcca1bdf21	0
