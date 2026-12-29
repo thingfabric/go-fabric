@@ -337,7 +337,7 @@ type Entry struct {
 	peerTransports        uint16
 	peerMaxTCPMessageSize uint32
 	// peerInteractionModelRevision is the InteractionModelRevision the peer
-	// stated, 0 when it stated none.
+	// stated, else the one the initiator knew of it; 0 when there is neither.
 	peerInteractionModelRevision uint16
 	// isPase marks a session established via the PASE handshake. The
 	// marker survives [Manager.AdoptFabricIndex] (the session stays a
@@ -445,9 +445,10 @@ func (e *Entry) setPeerParameters(p *sessionparams.Parameters) {
 	e.peerInteractionModelRevision = p.InteractionModelRevision
 }
 
-// setKnownParameters stores the MRP intervals the initiator knew of the
-// peer before its answer (0 = not known); a nil p records nothing. Like
-// [Entry.setPeerParameters], it runs before the entry is published.
+// setKnownParameters stores what the initiator knew of the peer before its
+// answer: the MRP intervals (0 = not known), and the Interaction Model
+// revision when the answer stated none. A nil p records nothing. It runs after
+// [Entry.setPeerParameters] and, like it, before the entry is published.
 func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 	if p == nil {
 		return
@@ -455,6 +456,9 @@ func (e *Entry) setKnownParameters(p *sessionparams.Parameters) {
 	e.knownIdleIntervalMs = p.SessionIdleInterval
 	e.knownActiveIntervalMs = p.SessionActiveInterval
 	e.knownActiveThresholdMs = uint32(p.SessionActiveThreshold)
+	if e.peerInteractionModelRevision == 0 {
+		e.peerInteractionModelRevision = p.InteractionModelRevision
+	}
 }
 
 // PeerMRPIntervals returns what the peer advertised in its handshake's
@@ -470,8 +474,10 @@ func (e *Entry) PeerMRPIntervals() (idleMs, activeMs, activeThresholdMs uint32) 
 }
 
 // PeerInteractionModelRevision is the Interaction Model revision the peer
-// stated in its handshake's SessionParameters, 0 when it stated none. It is
-// the session's for as long as the session lives. No lock, for the reason
+// stated in its handshake's SessionParameters. A peer that states none in the
+// answer to a resumption keeps the resumption record's
+// ([CASESession].KnownParameters); 0 when nothing states one. It is the
+// session's for as long as the session lives. No lock, for the reason
 // [Entry.PeerMRPIntervals] gives.
 func (e *Entry) PeerInteractionModelRevision() uint16 { return e.peerInteractionModelRevision }
 
@@ -877,8 +883,9 @@ type CASESession struct {
 	// PeerParameters are what the peer stated of itself in the handshake, nil
 	// for nothing. KnownParameters are what this node knew of it before, as
 	// the initiator — on a resumption the record's. An MRP interval the peer
-	// leaves out takes the known one ([Entry.PeerMRPSchedule]); nothing else
-	// of the known ones is read, and [Entry.PeerMRPIntervals] stays what the
+	// leaves out takes the known one ([Entry.PeerMRPSchedule]), and so does
+	// its Interaction Model revision ([Entry.PeerInteractionModelRevision]);
+	// nothing else of the known ones is read, and [Entry.PeerMRPIntervals] stays what the
 	// peer stated. matter.js lays whole parameter sets over each other
 	// (packages/protocol/src/session/case/CaseClient.ts:252-255, on a
 	// resumption :185-189, at 2fc8945be), as client/handshake does for the
