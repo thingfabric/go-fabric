@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -105,7 +106,7 @@ func TestCommandAdvancesTheDataVersionOnce(t *testing.T) {
 					return nil, []contract.ClusterServer{tc.srv}
 				})
 				h.allowAll()
-				attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+				attachSpied(h.bridge, newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil))
 				root := h.bridge.Topology().FindByID(0)
 				cluster := tc.srv.MatterDescribe().ID
 				before := root.ClusterDataVersion(cluster)
@@ -165,7 +166,7 @@ func TestCommandWhoseReadPanicsEndsItsCommit(t *testing.T) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()
-		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(h.bridge, newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
 		cluster := srv.MatterDescribe().ID
 		before := root.ClusterDataVersion(cluster)

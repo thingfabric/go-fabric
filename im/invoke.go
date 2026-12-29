@@ -945,6 +945,8 @@ type CommandTargeter interface {
 // interaction, and the dispatcher's access, privilege, timed and path
 // sources.
 type invokeGate struct {
+	// version is the node's Matter version.
+	version       *schema.VersionProfile
 	ctx           context.Context
 	subject       contract.Subject
 	fabricIndex   datatype.FabricIndex
@@ -961,6 +963,7 @@ type invokeGate struct {
 func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) *invokeGate {
 	fabric, _ := subject.AccessingFabric()
 	g := &invokeGate{ctx: ctx, subject: subject, fabricIndex: fabric, pase: subject.IsPASE()}
+	g.version = d.Version()
 	g.aclChecker, g.privProvider, g.pathChecker, g.timedProvider = d, d, d, d
 	g.timed, g.largeMessage = subject.Timed, subject.LargeMessage
 	return g
@@ -970,7 +973,7 @@ func newInvokeGate(ctx context.Context, d Dispatcher, subject contract.Subject) 
 // Message quality and the session does not carry such messages
 // ([contract.Subject.LargeMessage]).
 func (g *invokeGate) refusesLargeMessage(clusterID datatype.ClusterID, commandID datatype.CommandID) bool {
-	return !g.largeMessage && schema.CommandLargeMessage(clusterID, commandID)
+	return !g.largeMessage && g.version.CommandLargeMessage(clusterID, commandID)
 }
 
 // isTimed reports whether the command needs a timed interaction: the
@@ -1044,7 +1047,7 @@ func (g *invokeGate) concrete(at ConcreteCommandPath) contract.Status {
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:293-296
 	// at 2fc8945be (`limits.fabricScoped && !this.session.fabric`). Found by
 	// the CHIP Python harness: TC-IDM-1.2 step 5 sends KeySetRead over PASE.
-	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(at.Cluster, at.Command) {
+	if !HasAccessingFabric(g.fabricIndex) && g.version.IsFabricScopedInvoke(at.Cluster, at.Command) {
 		return g.refuse(at, contract.StatusUnsupportedAccess, pairsignal.OriginMessage)
 	}
 	// A timed-required command ("T") outside a timed interaction answers
@@ -1083,7 +1086,7 @@ func (g *invokeGate) wildcardTarget(endpoint datatype.EndpointNumber, clusterID 
 	}
 	// CommandInvokeResponse.ts:394 at 2fc8945be, the same check at a
 	// wildcard path's endpoint.
-	if !HasAccessingFabric(g.fabricIndex) && schema.IsFabricScopedInvoke(clusterID, commandID) {
+	if !HasAccessingFabric(g.fabricIndex) && g.version.IsFabricScopedInvoke(clusterID, commandID) {
 		return contract.StatusUnsupportedAccess
 	}
 	if !g.timed && g.isTimed(at) {

@@ -34,6 +34,7 @@ import (
 func (b *Bridge) eventReadAuthorizer(dispatcher im.Dispatcher, subject contract.Subject) im.EventReadAuthorizer {
 	paths, _ := dispatcher.(im.EventPathChecker)
 	return im.EventReadAuthorizer{
+		Version: b.cfg.Version,
 		Checker: dispatcher,
 		Paths:   paths,
 		Subject: subject,

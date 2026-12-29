@@ -53,7 +53,7 @@ func TestAnnounceIgnoresTheReassemblyCallersRequest(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var reported []im.ConcreteAttributePath
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			reported = append(reported, paths...)

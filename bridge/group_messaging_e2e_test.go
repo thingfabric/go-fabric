@@ -33,6 +33,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/aesccm"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/store"
@@ -632,7 +633,7 @@ func TestGroupWriteReachesASubscriber(t *testing.T) {
 			return im.ConcreteAttributePath{Endpoint: ep, Cluster: 0x0003, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		}
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{identifyTime(lamps[0]), identifyTime(lamps[1])},

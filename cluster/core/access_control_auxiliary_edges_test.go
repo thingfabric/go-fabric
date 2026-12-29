@@ -321,7 +321,7 @@ func TestAuxiliaryEventOfAFabricThatWentMeanwhile(t *testing.T) {
 	t.Parallel()
 	src := &auxSource{fabrics: []datatype.FabricIndex{1, 2}}
 	acl, _ := newAuxACL(t, src)
-	log := im.NewEventLog()
+	log := im.NewEventLog(versiontest.Profile())
 	told := map[datatype.FabricIndex]bool{}
 	acl.SetMatterEventEmitter(loggingEmitter{log: log, told: func(ev contract.FabricEvent) {
 		told[ev.EventFabric()] = true

@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestFabricScopedWriteMatchesSnapshot holds the generated table against the
@@ -53,7 +53,7 @@ func TestFabricScopedWriteMatchesSnapshot(t *testing.T) {
 			if want {
 				scoped++
 			}
-			if got := schema.IsFabricScopedWrite(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
+			if got := versiontest.Profile().IsFabricScopedWrite(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
 				t.Errorf("%s (0x%04X) %s (0x%04X), rw %q fabric %q: IsFabricScopedWrite = %v, want %v",
 					c.Name, c.ID, a.Name, a.ID, acc.RW, acc.Fabric, got, want)
 			}
@@ -62,7 +62,7 @@ func TestFabricScopedWriteMatchesSnapshot(t *testing.T) {
 	if scoped == 0 {
 		t.Fatal("the snapshot names no writable fabric-scoped attribute: the test compares nothing")
 	}
-	if schema.IsFabricScopedWrite(0x0028, 0x0005) {
+	if versiontest.Profile().IsFabricScopedWrite(0x0028, 0x0005) {
 		t.Error("BasicInformation.NodeLabel is not fabric-scoped")
 	}
 }
@@ -107,7 +107,7 @@ func TestFabricScopedReadMatchesSnapshot(t *testing.T) {
 			if want {
 				scoped++
 			}
-			if got := schema.IsFabricScopedRead(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
+			if got := versiontest.Profile().IsFabricScopedRead(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want {
 				t.Errorf("%s (0x%04X) %s (0x%04X), rw %q fabric %q: IsFabricScopedRead = %v, want %v",
 					c.Name, c.ID, a.Name, a.ID, acc.RW, acc.Fabric, got, want)
 			}
@@ -116,10 +116,10 @@ func TestFabricScopedReadMatchesSnapshot(t *testing.T) {
 	if scoped == 0 {
 		t.Fatal("the snapshot names no readable fabric-scoped attribute: the test compares nothing")
 	}
-	if !schema.IsFabricScopedRead(0x003E, 0x0001) {
+	if !versiontest.Profile().IsFabricScopedRead(0x003E, 0x0001) {
 		t.Error("OperationalCredentials.Fabrics is fabric-scoped")
 	}
-	if schema.IsFabricScopedRead(0x003E, 0x0002) {
+	if versiontest.Profile().IsFabricScopedRead(0x003E, 0x0002) {
 		t.Error("OperationalCredentials.SupportedFabrics is not fabric-scoped")
 	}
 }

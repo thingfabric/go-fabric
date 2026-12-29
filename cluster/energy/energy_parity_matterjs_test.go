@@ -21,7 +21,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	matterparity "thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_EnergyServers builds every feature selection of both
@@ -112,7 +111,7 @@ func TestParityMatterJS_EnergySnapshot(t *testing.T) {
 		{0x050F, whm.ClusterID}, // WaterHeater
 		{0x0301, ep.ClusterID},  // Thermostat
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
+		if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.deviceType, c.cluster)
 		}
 	}
@@ -298,7 +297,7 @@ func TestParityMatterJS_MeterIdentification(t *testing.T) {
 	if _, err := energy.NewMeterIdentification(energy.MeterConfig{Version: versiontest.Profile(), MeterType: &bad}); err == nil {
 		t.Error("an undefined MeterType was accepted")
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(0x0511, mtrid.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(0x0511, mtrid.ClusterID); !allowed || !known {
 		t.Error("ElectricalUtilityMeter does not offer MeterIdentification")
 	}
 }

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -128,7 +129,7 @@ func requirementsNamed(vs []DeviceTypeViolation, requirement string) []DeviceTyp
 
 func TestDeviceTypeConformanceNodeParityMatterJS(t *testing.T) {
 	t.Parallel()
-	std := deviceTypeLookups()
+	std := deviceTypeLookups(versiontest.Profile())
 
 	// validation/DeviceTypeConformanceTest.ts:288-297: lightWithoutScenes lacks
 	// ScenesManagement, whose nested CopyScene is mandatory.

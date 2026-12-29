@@ -22,7 +22,6 @@ import (
 	matterid "thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 
 	// Every generated definition linked, so spec.Lookup knows each.
 	_ "thingfabric.dev/go-fabric/controller/client"
@@ -371,7 +370,7 @@ func TestEveryFabricSensitivePathHasARowAndAWalkCase(t *testing.T) {
 		t.Errorf("%d lists with fabric-sensitive data in the snapshot, the pin's 16 (10 class A, 6 class B): read the moved ones", len(paths))
 	}
 	row := func(c matterid.ClusterID, a matterid.AttributeID) bool {
-		_, ok := schema.AttributeFabricScope(c, a)
+		_, ok := versiontest.Profile().AttributeFabricScope(c, a)
 		return ok
 	}
 	for _, v := range checkSensitivePaths(paths, row, walkSelects) {
@@ -405,13 +404,13 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 		t.Fatal(err)
 	}
 	compared := 0
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			continue
 		}
 		scoped := slices.ContainsFunc(def.Attributes, func(a spec.Attribute) bool {
-			_, ok := schema.AttributeFabricScope(id, a.ID)
+			_, ok := versiontest.Profile().AttributeFabricScope(id, a.ID)
 			return ok
 		})
 		// The declaration reads the definition alone; a feature selection
@@ -428,7 +427,7 @@ func TestGeneratedDefinitionsDeclareTheTablesScope(t *testing.T) {
 		}
 		for i := range def.Attributes {
 			a := def.Attributes[i].ID
-			want, wantOK := schema.AttributeFabricScope(id, a)
+			want, wantOK := versiontest.Profile().AttributeFabricScope(id, a)
 			got, gotOK := inst.MatterDescribe().FabricScopes[a]
 			if wantOK != gotOK || want.Sensitive != got.Sensitive || !slices.Equal(want.Fields, got.Fields) {
 				t.Errorf("%s.%s: declared %+v (%v), the table %+v (%v)", def.Name, def.Attributes[i].Name, got, gotOK, want, wantOK)

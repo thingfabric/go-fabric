@@ -673,7 +673,7 @@ func (f *flow) ensureGeneralCommissioningSuccess(what string, code gencomm.Commi
 // ensureOperationalCredentialsSuccess is ControllerCommissioningFlow.ts:703-738.
 // command is the one r answers.
 func (f *flow) ensureOperationalCredentialsSuccess(command datatype.CommandID, r nocResponse) error {
-	what := commandText(opCredsCluster, command)
+	what := commandText(f.peerVersion(), opCredsCluster, command)
 	suffix := ""
 	if r.debugText != nil && *r.debugText != "" {
 		suffix += ", " + deviceText(*r.debugText)

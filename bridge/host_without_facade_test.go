@@ -79,7 +79,7 @@ func newHostRig(t *testing.T, configure ...func(b *bridge.Bridge, sessions *oper
 	// The subscription manager, whose sessions' subscriptions end with the
 	// session: registered before the attach, its observer runs before the
 	// bridge's (node/security.go wires the same order).
-	subs := subscription.NewManager(subscription.Config{Clock: r.clk}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), Clock: r.clk}, nil)
 	b.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
 	r.closed = make(chan uint16, 16)

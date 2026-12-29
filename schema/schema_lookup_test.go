@@ -16,12 +16,12 @@ import (
 // (cluster id 0x0006 → name "OnOff").
 func TestClusterName_KnownCluster(t *testing.T) {
 	t.Parallel()
-	name, ok := ClusterName(0x0006)
+	name, ok := served().ClusterName(0x0006)
 	if !ok {
-		t.Fatal("ClusterName(0x0006) returned ok=false, want true")
+		t.Fatal("served().ClusterName(0x0006) returned ok=false, want true")
 	}
 	if name != "OnOff" {
-		t.Errorf("ClusterName(0x0006) = %q, want %q", name, "OnOff")
+		t.Errorf("served().ClusterName(0x0006) = %q, want %q", name, "OnOff")
 	}
 }
 
@@ -29,12 +29,12 @@ func TestClusterName_KnownCluster(t *testing.T) {
 // ("", false) for an ID not in the snapshot.
 func TestClusterName_UnknownCluster(t *testing.T) {
 	t.Parallel()
-	name, ok := ClusterName(0xFFFF_FFFF)
+	name, ok := served().ClusterName(0xFFFF_FFFF)
 	if ok {
-		t.Fatalf("ClusterName(0xFFFFFFFF) returned ok=true (name=%q), want false", name)
+		t.Fatalf("served().ClusterName(0xFFFFFFFF) returned ok=true (name=%q), want false", name)
 	}
 	if name != "" {
-		t.Errorf("ClusterName(unknown) = %q, want empty string", name)
+		t.Errorf("served().ClusterName(unknown) = %q, want empty string", name)
 	}
 }
 
@@ -56,15 +56,15 @@ func TestClusterRevision_KnownClusters(t *testing.T) {
 	for _, tc := range cases {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			rev, ok := ClusterRevision(datatype.ClusterID(tc.id))
+			rev, ok := served().ClusterRevision(datatype.ClusterID(tc.id))
 			if !ok {
-				t.Fatalf("ClusterRevision(0x%04X) ok=false", tc.id)
+				t.Fatalf("served().ClusterRevision(0x%04X) ok=false", tc.id)
 			}
 			if rev != tc.want {
-				t.Errorf("ClusterRevision(0x%04X) = %d, want %d", tc.id, rev, tc.want)
+				t.Errorf("served().ClusterRevision(0x%04X) = %d, want %d", tc.id, rev, tc.want)
 			}
 			if rev == 0 {
-				t.Errorf("ClusterRevision(0x%04X) is 0, snapshot data looks corrupt", tc.id)
+				t.Errorf("served().ClusterRevision(0x%04X) is 0, snapshot data looks corrupt", tc.id)
 			}
 		})
 	}
@@ -77,24 +77,24 @@ func TestClusterRevision_KnownClusters(t *testing.T) {
 // (device type 0x0100 → name "OnOffLight").
 func TestDeviceTypeName_KnownDeviceType(t *testing.T) {
 	t.Parallel()
-	name, ok := DeviceTypeName(0x0100)
+	name, ok := served().DeviceTypeName(0x0100)
 	if !ok {
-		t.Fatal("DeviceTypeName(0x0100) returned ok=false, want true")
+		t.Fatal("served().DeviceTypeName(0x0100) returned ok=false, want true")
 	}
 	if name != "OnOffLight" {
-		t.Errorf("DeviceTypeName(0x0100) = %q, want %q", name, "OnOffLight")
+		t.Errorf("served().DeviceTypeName(0x0100) = %q, want %q", name, "OnOffLight")
 	}
 }
 
 // TestDeviceTypeName_UnknownDeviceType verifies ("", false) for unknown IDs.
 func TestDeviceTypeName_UnknownDeviceType(t *testing.T) {
 	t.Parallel()
-	name, ok := DeviceTypeName(0xFFFF)
+	name, ok := served().DeviceTypeName(0xFFFF)
 	if ok {
-		t.Fatalf("DeviceTypeName(unknown) returned ok=true (name=%q), want false", name)
+		t.Fatalf("served().DeviceTypeName(unknown) returned ok=true (name=%q), want false", name)
 	}
 	if name != "" {
-		t.Errorf("DeviceTypeName(unknown) = %q, want empty string", name)
+		t.Errorf("served().DeviceTypeName(unknown) = %q, want empty string", name)
 	}
 }
 
@@ -110,12 +110,12 @@ func TestDeviceTypeRevision_KnownDeviceTypes(t *testing.T) {
 	for _, id := range cases {
 		t.Run("", func(t *testing.T) {
 			t.Parallel()
-			rev, ok := DeviceTypeRevision(datatype.DeviceTypeID(id))
+			rev, ok := served().DeviceTypeRevision(datatype.DeviceTypeID(id))
 			if !ok {
-				t.Fatalf("DeviceTypeRevision(0x%04X) ok=false", id)
+				t.Fatalf("served().DeviceTypeRevision(0x%04X) ok=false", id)
 			}
 			if rev == 0 {
-				t.Errorf("DeviceTypeRevision(0x%04X) is 0, snapshot data looks corrupt", id)
+				t.Errorf("served().DeviceTypeRevision(0x%04X) is 0, snapshot data looks corrupt", id)
 			}
 		})
 	}
@@ -124,24 +124,24 @@ func TestDeviceTypeRevision_KnownDeviceTypes(t *testing.T) {
 // TestDeviceTypeRevision_Unknown verifies (0, false) for unknown device type.
 func TestDeviceTypeRevision_Unknown(t *testing.T) {
 	t.Parallel()
-	rev, ok := DeviceTypeRevision(0xFFFF)
+	rev, ok := served().DeviceTypeRevision(0xFFFF)
 	if ok {
-		t.Fatalf("DeviceTypeRevision(unknown) returned ok=true (rev=%d)", rev)
+		t.Fatalf("served().DeviceTypeRevision(unknown) returned ok=true (rev=%d)", rev)
 	}
 	if rev != 0 {
-		t.Errorf("DeviceTypeRevision(unknown) = %d, want 0", rev)
+		t.Errorf("served().DeviceTypeRevision(unknown) = %d, want 0", rev)
 	}
 }
 
 // TestClusterRevision_Unknown verifies (0, false) for an unknown cluster.
 func TestClusterRevision_Unknown(t *testing.T) {
 	t.Parallel()
-	rev, ok := ClusterRevision(0xFFFF_FFFF)
+	rev, ok := served().ClusterRevision(0xFFFF_FFFF)
 	if ok {
-		t.Fatalf("ClusterRevision(unknown) returned ok=true (rev=%d)", rev)
+		t.Fatalf("served().ClusterRevision(unknown) returned ok=true (rev=%d)", rev)
 	}
 	if rev != 0 {
-		t.Errorf("ClusterRevision(unknown) = %d, want 0", rev)
+		t.Errorf("served().ClusterRevision(unknown) = %d, want 0", rev)
 	}
 }
 
@@ -160,8 +160,8 @@ func TestDeviceTypeRequiresServerCluster(t *testing.T) {
 		{0xFFFF, 0x0004, false}, // unknown device type
 	}
 	for _, c := range cases {
-		if got := DeviceTypeRequiresServerCluster(c.dt, c.cluster); got != c.want {
-			t.Errorf("DeviceTypeRequiresServerCluster(0x%04X, 0x%04X) = %v, want %v", c.dt, c.cluster, got, c.want)
+		if got := served().DeviceTypeRequiresServerCluster(c.dt, c.cluster); got != c.want {
+			t.Errorf("served().DeviceTypeRequiresServerCluster(0x%04X, 0x%04X) = %v, want %v", c.dt, c.cluster, got, c.want)
 		}
 	}
 }
@@ -172,8 +172,8 @@ func TestSnapshotAccessorsReturnCopies(t *testing.T) {
 	t.Parallel()
 	const onOffLight datatype.DeviceTypeID = 0x0100
 	for name, get := range map[string]func(datatype.DeviceTypeID) ([]datatype.ClusterID, bool){
-		"DeviceTypeServerClusters":          DeviceTypeServerClusters,
-		"DeviceTypeMandatoryServerClusters": DeviceTypeMandatoryServerClusters,
+		"DeviceTypeServerClusters":          served().DeviceTypeServerClusters,
+		"DeviceTypeMandatoryServerClusters": served().DeviceTypeMandatoryServerClusters,
 	} {
 		ids, ok := get(onOffLight)
 		if !ok || len(ids) == 0 {
@@ -185,8 +185,8 @@ func TestSnapshotAccessorsReturnCopies(t *testing.T) {
 			t.Errorf("%s: changing the returned slice changed the table (%#x, want %#x)", name, again[0], first)
 		}
 	}
-	if ids, ok := DeviceTypeServerClusters(0xFFFF_FFFF); ok || ids != nil {
-		t.Errorf("DeviceTypeServerClusters(unknown) = %v, %v; want nil, false", ids, ok)
+	if ids, ok := served().DeviceTypeServerClusters(0xFFFF_FFFF); ok || ids != nil {
+		t.Errorf("served().DeviceTypeServerClusters(unknown) = %v, %v; want nil, false", ids, ok)
 	}
 }
 
@@ -196,7 +196,7 @@ func TestSnapshotIteratorsAscendAndCover(t *testing.T) {
 	t.Parallel()
 	var prevC datatype.ClusterID
 	n := 0
-	for id, name := range Clusters() {
+	for id, name := range served().Clusters() {
 		if n > 0 && id <= prevC {
 			t.Fatalf("Clusters yields 0x%04X after 0x%04X", id, prevC)
 		}
@@ -210,7 +210,7 @@ func TestSnapshotIteratorsAscendAndCover(t *testing.T) {
 	}
 	var prevD datatype.DeviceTypeID
 	n = 0
-	for id, name := range DeviceTypes() {
+	for id, name := range served().DeviceTypes() {
 		if n > 0 && id <= prevD {
 			t.Fatalf("DeviceTypes yields 0x%04X after 0x%04X", id, prevD)
 		}
@@ -222,7 +222,7 @@ func TestSnapshotIteratorsAscendAndCover(t *testing.T) {
 	if n != len(deviceTypeNames) {
 		t.Errorf("DeviceTypes yields %d device types, the table holds %d", n, len(deviceTypeNames))
 	}
-	for range Clusters() {
+	for range served().Clusters() {
 		break // an early stop ends the iteration without a panic
 	}
 }

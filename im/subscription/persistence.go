@@ -115,6 +115,7 @@ func (m *Manager) Restore(p PeerSubscription, sessionID datatype.SessionID, stat
 		return nil, fmt.Errorf("%w: fabric=%d quota=%d", ErrFabricQuotaExceeded, p.FabricIndex, m.cfg.MaxSubscriptionsPerFabric)
 	}
 	sub := &Subscription{
+		version:              m.cfg.Version,
 		ID:                   p.SubscriptionID,
 		FabricIndex:          p.FabricIndex,
 		PeerNodeID:           p.PeerNodeID,

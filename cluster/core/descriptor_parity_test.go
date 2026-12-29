@@ -27,7 +27,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_DescriptorServer_ProperlyExtendsEndpointType verifies
@@ -211,11 +210,11 @@ func TestParityMatterJS_DescriptorServer_RemovesPartsAutomatically(t *testing.T)
 // DescriptorServerTest.ts:146-163 (case "fully populates device types") at
 // 2fc8945be: [{deviceType:268 (0x010C), revision:5}], the revision of the
 // device type itself, which the Go side reads from the snapshot
-// (schema.DeviceTypeRevision) rather than hand-coding.
+// (schema.VersionProfile.DeviceTypeRevision) rather than hand-coding.
 func TestParityMatterJS_DescriptorServer_FullyPopulatesDeviceTypes(t *testing.T) {
 	t.Parallel()
 	// 0x010C = ColorTemperatureLight (268 decimal).
-	rev, ok := schema.DeviceTypeRevision(0x010C)
+	rev, ok := versiontest.Profile().DeviceTypeRevision(0x010C)
 	if !ok {
 		t.Fatal("schema: no revision for device type 0x010C")
 	}

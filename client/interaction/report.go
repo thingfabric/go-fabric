@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sync"
 	"unsafe"
 
@@ -178,6 +179,27 @@ func PeerVersion(session *exchange.Session) *schema.VersionProfile {
 		return schema.VersionProfileNearest(0)
 	}
 	return schema.VersionProfileNearest(session.Parameters().SpecificationVersion)
+}
+
+// modelOf is the version whose model says how a request for an element is
+// sent: the peer's when has says it knows the element, else the newest served
+// one that does. What a host asks for is sent whatever the peer's version; an
+// element of a newer version is timed, or large, as that version states it.
+func modelOf(peer *schema.VersionProfile, has func(*schema.VersionProfile) bool) *schema.VersionProfile {
+	if has(peer) {
+		return peer
+	}
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		if has(p) {
+			return p
+		}
+	}
+	return peer
+}
+
+// commandModel is [modelOf] a request command.
+func commandModel(peer *schema.VersionProfile, cluster datatype.ClusterID, command datatype.CommandID) *schema.VersionProfile {
+	return modelOf(peer, func(p *schema.VersionProfile) bool { _, ok := p.CommandName(cluster, command); return ok })
 }
 
 // add takes one DataReport chunk — InputChunk (InputChunk.ts:169-175 at 2fc8945be): the attributes,

@@ -36,7 +36,6 @@ import (
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBridgedEndpointsMeetTheirDeviceTypeConformance holds every bridged
@@ -78,7 +77,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 			mounted = append(mounted, uint32(srv.MatterDescribe().ID))
 		}
 		deviceType := uint32(ep.DeviceType)
-		name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceType))
+		name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(deviceType))
 		want, known := mandatory[deviceType]
 		if !known {
 			t.Errorf("%s (endpoint %d) advertises device type %#06x, which the schema snapshot does not know", ep.SourceKey, ep.ID, deviceType)
@@ -86,7 +85,7 @@ func TestBridgedEndpointsMeetTheirDeviceTypeConformance(t *testing.T) {
 		}
 		for _, id := range want {
 			if !slices.Contains(mounted, id) {
-				clusterName, _ := schema.ClusterName(datatype.ClusterID(id))
+				clusterName, _ := versiontest.Profile().ClusterName(datatype.ClusterID(id))
 				t.Errorf("%s (endpoint %d, %s %#06x) does not mount %s (%#06x), which the device type marks mandatory",
 					ep.SourceKey, ep.ID, name, deviceType, clusterName, id)
 			}
@@ -396,7 +395,7 @@ func TestValveTravelsThroughATarget(t *testing.T) {
 // validator reports nothing for either endpoint.
 func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeRefrigerator: "Refrigerator", deviceTypeTemperatureControlledCabinet: "TemperatureControlledCabinet"} {
-		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
+		if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}
@@ -448,7 +447,7 @@ func TestFridgeHasItsCoolingCabinetPart(t *testing.T) {
 // the root's system clusters are the bridge's, not the assembled
 // topology's, so the whole topology is not what this test judges.
 func TestWaterHeaterAndThermostatEnergyPreference(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
+	if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(deviceTypeWaterHeater)); name != "WaterHeater" {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeWaterHeater, name)
 	}
 	_, br := startFleetBridge(t)

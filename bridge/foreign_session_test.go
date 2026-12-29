@@ -592,7 +592,7 @@ func TestSubscribeGatesOnEitherStack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			onBothStacks(t, subscription.Config{}, func(t *testing.T, r *stackRig, onOther bool) {
+			onBothStacks(t, subscription.Config{Version: versiontest.Profile()}, func(t *testing.T, r *stackRig, onOther bool) {
 				t.Helper()
 				for _, id := range []datatype.SessionID{stackOwnID, stackOtherID} {
 					if _, err := r.mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: stackPeer, SessionID: id, MaxIntervalCeiling: 60, KeepSubscriptions: true, AttributePaths: []im.ConcreteAttributePath{good}}); err != nil {
@@ -636,7 +636,7 @@ func TestSubscribeQuotaOnEitherStack(t *testing.T) {
 	}
 	t.Run("a readable path", func(t *testing.T) {
 		t.Parallel()
-		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+		onBothStacks(t, subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
 			t.Helper()
 			oldest := fill(t, r)
 			_, resp := established(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
@@ -650,7 +650,7 @@ func TestSubscribeQuotaOnEitherStack(t *testing.T) {
 	})
 	t.Run("no readable path", func(t *testing.T) {
 		t.Parallel()
-		onBothStacks(t, subscription.Config{MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
+		onBothStacks(t, subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}, func(t *testing.T, r *stackRig, onOther bool) {
 			t.Helper()
 			oldest := fill(t, r)
 			if got := refusal(t, r.subscribe(t, onOther, subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{accessControlACLPath()}}))); got != contract.StatusInvalidAction {
@@ -702,7 +702,7 @@ func TestPrimingContentOnEitherStack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				r := newStackRig(t, subscription.Config{})
+				r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 				r.acl.set(tc.grant)
 				req := subscribePayload(t, im.SubscribeRequest{KeepSubscriptions: true, FabricFiltered: true, MaxIntervalCeiling: 60, AttributeRequests: tc.paths})
 				own, _ := established(t, r.subscribe(t, false, req))
@@ -753,7 +753,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("answered", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			before := len(r.other.messages())
 			r.change(time.Second)
@@ -770,7 +770,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("a keep-alive", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			before := len(r.other.messages())
 			subscriptionseam.Of(r.mgr).Tick(context.Background(), time.Now().Add(sub.SendInterval()+time.Second))
@@ -782,7 +782,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("refused", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return contract.StatusInvalidSubscription, true }
@@ -796,7 +796,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("unanswered three times", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return 0, false }
@@ -819,7 +819,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("given up by the engine's stop", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			r.other.set(func(s *fakeForeignSession) {
 				s.answer = func(int) (contract.Status, bool) { return 0, false }
@@ -854,7 +854,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 	t.Run("the grant removed", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			before := len(r.other.messages())
 			r.acl.set(otherAdminEntry(0xA0AD))
@@ -879,7 +879,7 @@ func TestReportsOnTheOtherStacksSession(t *testing.T) {
 func TestForeignSessionEnd(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		r := newStackRig(t, subscription.Config{})
+		r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 		sub := r.subscribeOther(t)
 		r.other.set(func(s *fakeForeignSession) {
 			s.answer = func(int) (contract.Status, bool) { return 0, false }
@@ -927,7 +927,7 @@ func TestForeignSessionRefused(t *testing.T) {
 	t.Parallel()
 	good := im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}}
 	inBubble(t, func(t *testing.T) {
-		r := newStackRig(t, subscription.Config{})
+		r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 		for name, d := range map[string]SessionDescriptor{
 			"PASE":                {AuthMode: datatype.AuthModePASE, Fabric: 1, PeerNodeID: stackPeer},
 			"no auth mode":        {Fabric: 1, PeerNodeID: stackPeer},
@@ -1012,7 +1012,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Run("from the other stack to the bridge", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			r.b.routes.storePeer(stackOwnID, r.addr)
 			r.b.SessionSuperseded(stackOtherID, stackOwnID)
@@ -1036,7 +1036,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Run("to a session of the bridge its peer is silent on", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			r.b.SessionSuperseded(stackOtherID, stackOwnID)
 			target, _ := r.b.plantedTarget(sub.ID)
@@ -1048,7 +1048,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Run("from the bridge to the other stack", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			_, resp := established(t, r.subscribe(t, false, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
 			r.b.SessionSuperseded(stackOwnID, stackOtherID)
 			r.change(time.Second)
@@ -1067,7 +1067,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Run("to a session that is gone", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			_, resp := established(t, r.subscribe(t, false, subscribePayload(t, im.SubscribeRequest{MaxIntervalCeiling: 60, AttributeRequests: []im.ConcreteAttributePath{stackPath(0x0006, 0)}})))
 			r.remove()
 			r.b.SessionSuperseded(stackOwnID, stackOtherID)
@@ -1079,7 +1079,7 @@ func TestSupersessionAcrossStacks(t *testing.T) {
 	t.Run("not to another subject", func(t *testing.T) {
 		t.Parallel()
 		inBubble(t, func(t *testing.T) {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			sub := r.subscribeOther(t)
 			if _, err := r.b.AddForeignSession(newFakeForeignSession(22, 2, stackPeer)); err != nil {
 				t.Fatal(err)
@@ -1111,7 +1111,7 @@ func TestPersistOnTheOtherStacksSession(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				r := newStackRig(t, subscription.Config{})
+				r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 				st := newMemSubscriptionStore()
 				r.b.AttachSubscriptionStore(st)
 				r.b.SetSubscriptionPersistence(tc.on)
@@ -1142,7 +1142,7 @@ func TestForeignSessionEndsWhilePriming(t *testing.T) {
 		t.Run(map[uint8]string{im.OpcodeReportData: "at the report", im.OpcodeSubscribeResponse: "at the response"}[at], func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				r := newStackRig(t, subscription.Config{})
+				r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 				ended := make(chan struct{})
 				r.other.set(func(s *fakeForeignSession) {
 					var once sync.Once
@@ -1183,7 +1183,7 @@ func TestForeignSessionEndsWhileARequestIsAdmitted(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		for at := 1; ; at++ {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			calls := 0
 			r.other.set(func(s *fakeForeignSession) {
 				s.onDescribe = func() {
@@ -1298,7 +1298,7 @@ func firstStatus(t *testing.T, m stackMessage) contract.Status {
 func TestStopDuringAReportOnTheOtherStacksSession(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
-		r := newStackRig(t, subscription.Config{})
+		r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 		r.subscribeOther(t)
 		r.other.set(func(s *fakeForeignSession) {
 			s.answer = func(int) (contract.Status, bool) { return 0, false }
@@ -1399,7 +1399,7 @@ func TestReadOnEitherStack(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
-				r := newStackRig(t, subscription.Config{})
+				r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 				if tc.busy {
 					for range maxChunkWaitsPerSession {
 						r.b.claimChunkWait(t.Context(), stackOwnID, true)
@@ -1450,7 +1450,7 @@ func writeAnswer(t *testing.T, m stackMessage) contract.Status {
 // newWriteRig is newStackRig with the peer allowed to write.
 func newWriteRig(t *testing.T) *stackRig {
 	t.Helper()
-	r := newStackRig(t, subscription.Config{})
+	r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 	e := stackView()
 	e.Privilege = datatype.PrivilegeAdminister
 	r.acl.set(e)
@@ -1733,7 +1733,7 @@ func TestSubscriptionKeepsTheRequestsSubject(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		targets := 0
 		for at := 1; ; at++ {
-			r := newStackRig(t, subscription.Config{})
+			r := newStackRig(t, subscription.Config{Version: versiontest.Profile()})
 			calls := 0
 			r.other.set(func(s *fakeForeignSession) {
 				s.onDescribe = func() {

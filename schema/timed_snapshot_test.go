@@ -8,8 +8,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestTimedInvokeMatchesSnapshot holds the generated timed pin against the
@@ -63,7 +63,7 @@ func TestTimedInvokeMatchesSnapshot(t *testing.T) {
 		total += len(want)
 		for id := range uint32(0x100) {
 			name, wantTimed := want[id]
-			if got := schema.IsTimedInvoke(datatype.ClusterID(c.ID), datatype.CommandID(id)); got != wantTimed {
+			if got := versiontest.Profile().IsTimedInvoke(datatype.ClusterID(c.ID), datatype.CommandID(id)); got != wantTimed {
 				t.Errorf("%s (0x%04X) command 0x%02X %s: IsTimedInvoke = %v, snapshot timed = %v", c.Name, c.ID, id, name, got, wantTimed)
 			}
 		}
@@ -106,7 +106,7 @@ func TestTimedWriteMatchesSnapshot(t *testing.T) {
 			}
 		}
 		for _, a := range c.Attributes {
-			if got := schema.IsTimedWrite(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want[a.ID] {
+			if got := versiontest.Profile().IsTimedWrite(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID)); got != want[a.ID] {
 				t.Errorf("%s (0x%04X) attribute 0x%04X %s: IsTimedWrite = %v, snapshot timed = %v", c.Name, c.ID, a.ID, a.Name, got, want[a.ID])
 			}
 		}

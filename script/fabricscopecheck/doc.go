@@ -46,7 +46,7 @@
 //
 // The dispatcher scopes every fabric-scoped attribute of the model on a
 // request, whatever the server returns: endpoint.TopologyDispatcher
-// attaches the generated scope (schema.AttributeFabricScope) and
+// attaches the generated scope (schema.VersionProfile.AttributeFabricScope) and
 // im.MaskFabricScoped applies it to the encoded value. A server returns
 // every fabric's entries whole. redaction_test.go holds both halves:
 // [TestNoHandWrittenRedactionOutsideTheMask] finds a field withheld by

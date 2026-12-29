@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_CommodityServers builds every feature selection of
@@ -82,7 +81,7 @@ func TestParityMatterJS_CommodityServers(t *testing.T) {
 		{0x0514, commtr.ClusterID},
 		{0x0514, cp.ClusterID},
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
+		if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(c.deviceType, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer cluster 0x%04X", c.deviceType, c.cluster)
 		}
 	}

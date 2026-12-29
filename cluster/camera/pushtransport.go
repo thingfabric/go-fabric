@@ -1345,7 +1345,7 @@ func (p *PushTransport) MatterRead(ctx context.Context, attrID datatype.Attribut
 	if v, ok := p.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, p.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, p.cfg.Version, p.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return p.readPlain(attrID)

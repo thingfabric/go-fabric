@@ -14,9 +14,9 @@ import "thingfabric.dev/go-fabric/datatype"
 // elevatedInvokePrivileges (invoke_access_gen.go) is generated from each
 // request command's effective writePriv in parity/schema.json, every
 // cluster of the snapshot.
-func InvokePrivilege(clusterID datatype.ClusterID, commandID datatype.CommandID) datatype.Privilege {
-	if p, ok := elevatedInvokePrivileges[clusterID][commandID]; ok {
-		return p
+func (p *VersionProfile) InvokePrivilege(clusterID datatype.ClusterID, commandID datatype.CommandID) datatype.Privilege {
+	if priv, ok := p.facts().elevatedInvokePrivileges[clusterID][commandID]; ok {
+		return priv
 	}
 	return datatype.PrivilegeOperate
 }

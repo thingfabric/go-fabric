@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -376,7 +375,7 @@ func invokeOutcomeEvents(msg *groups.Message, srcIP net.IP, report im.GroupInvok
 func (b *Bridge) handleGroupInvoke(ctx context.Context, d im.GroupDispatcher, subject contract.Subject, req im.InvokeRequest) im.GroupInvokeReport {
 	before := b.snapshotInvokedClusters(ctx, d, req)
 	defer b.reportInvokeChanges(ctx, d, before)
-	return im.HandleGroupInvoke(ctx, d, subject, req, schema.IsTimedInvoke)
+	return im.HandleGroupInvoke(ctx, d, subject, req, d.Version().IsTimedInvoke)
 }
 
 // groupDispatcher is the dispatcher a group message runs against, typed as

@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -64,7 +65,7 @@ func TestSubscriptionNamingThisNodeReportsChanges(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
 		}, nil)
 		attachSpied(b, mgr)
@@ -121,7 +122,7 @@ func TestSubscriptionNamingAnotherNodeReportsNoChange(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		b.AttachSessionLookup(fabricSessionLookup{id: uint16(sessionID), sess: sess})
 		reported := make(chan []im.ConcreteAttributePath, 4)
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			reported <- paths
 		}, nil)
 		attachSpied(b, mgr)

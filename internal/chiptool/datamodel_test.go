@@ -15,8 +15,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // The data-model sweep. It has no table of expected clusters: it reads what
@@ -124,7 +124,7 @@ func loadSchemaClusters(t *testing.T) map[uint32]*schemaCluster {
 // deviceTypeName is the snapshot's name of a DeviceTypeList entry's
 // 32-bit devtype-id, empty when the snapshot has none.
 func deviceTypeName(dt uint32) string {
-	name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(dt))
+	name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(dt))
 	return name
 }
 
@@ -250,7 +250,7 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 	}
 	for dt, rev := range ep.deviceTypes {
 		id := datatype.DeviceTypeID(dt)
-		want, ok := schema.DeviceTypeRevision(id)
+		want, ok := versiontest.Profile().DeviceTypeRevision(id)
 		if !ok {
 			t.Errorf("device type 0x%04X is not in the matter.js schema", dt)
 			continue
@@ -258,11 +258,11 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 		if rev != want {
 			t.Errorf("device type 0x%04X revision %d, schema says %d", dt, rev, want)
 		}
-		mandatory, _ := schema.DeviceTypeMandatoryServerClusters(id)
+		mandatory, _ := versiontest.Profile().DeviceTypeMandatoryServerClusters(id)
 		for _, cl := range mandatory {
 			if !ep.has(uint32(cl)) {
-				name, _ := schema.ClusterName(cl)
-				dtName, _ := schema.DeviceTypeName(id)
+				name, _ := versiontest.Profile().ClusterName(cl)
+				dtName, _ := versiontest.Profile().DeviceTypeName(id)
 				t.Errorf("device type %s (0x%04X) mandates server cluster %s (0x%04X); ServerList lacks it",
 					dtName, dt, name, cl)
 			}
@@ -276,7 +276,7 @@ func checkDescriptor(t *testing.T, f *fixture, ep *endpointInfo, wild map[uint32
 	for _, cl := range ep.servers {
 		for dt := range ep.deviceTypes {
 			if deviceTypeForbids(t, dt, cl) {
-				name, _ := schema.ClusterName(datatype.ClusterID(cl))
+				name, _ := versiontest.Profile().ClusterName(datatype.ClusterID(cl))
 				dtName := deviceTypeName(dt)
 				t.Errorf("cluster %s (0x%04X) is served, but device type %s (0x%04X) marks it X (disallowed)",
 					name, cl, dtName, dt)
@@ -406,7 +406,7 @@ func checkCluster(t *testing.T, f *fixture, epID uint16, spec *schemaCluster, wi
 	}
 
 	rev, _ := asInt(wild[attrClusterRevision])
-	if want, ok := schema.ClusterRevision(datatype.ClusterID(spec.ID)); ok && uint16(rev) != want {
+	if want, ok := versiontest.Profile().ClusterRevision(datatype.ClusterID(spec.ID)); ok && uint16(rev) != want {
 		t.Errorf("ClusterRevision %d, matter.js schema says %d", rev, want)
 	}
 

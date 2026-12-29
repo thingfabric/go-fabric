@@ -126,6 +126,9 @@ type Requestor struct {
 	// stored: a test that blocks in it holds the table as a transaction
 	// holds matter.js's lock.
 	heldForTests func()
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // signalWaiter is one held signal: the key it waits for, and whether a
@@ -161,7 +164,7 @@ func NewRequestor(cfg RequestorConfig) (*Requestor, error) {
 	if err := versiondef.Check(cfg.Version, "camera.RequestorConfig"); err != nil {
 		return nil, err
 	}
-	r := &Requestor{port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
+	r := &Requestor{profile: cfg.Version, port: cfg.Port, clock: clock.Or(cfg.Clock), log: cmp.Or(cfg.Logger, slog.Default()), holds: map[*signalHold]struct{}{}, waiters: map[*signalWaiter]struct{}{}, recheck: make(chan struct{})}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
 		wrdef.CmdOffer:         r.offer,
 		wrdef.CmdAnswer:        r.answer,
@@ -503,7 +506,7 @@ func (r *Requestor) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if v, ok := r.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, r.profile, r.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return r.readPlain(attrID)

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	fabricdevice "thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // Clusters of the conformance fixture.
@@ -116,7 +117,7 @@ func TestEndpointDevice(t *testing.T) {
 	if d := cvc.node(t).Endpoint(1).Device(); d == nil || d.ID != fabricdevice.CastingVideoClientID {
 		t.Errorf("device type 0x29: Device() = %v", d)
 	}
-	if d := newEndpoint(&n.mu, 7).Device(); d != nil {
+	if d := newEndpoint(&n.mu, versiontest.Profile(), 7).Device(); d != nil {
 		t.Errorf("an endpoint of no known type: %s", d.Name)
 	}
 }
@@ -204,7 +205,7 @@ func TestEndpointConformanceUnknown(t *testing.T) {
 	if r := ep.Conformance(); r.Status != ConformanceUnknown || r.Violations != nil {
 		t.Fatalf("unknown device type: %+v", r)
 	}
-	if r := newEndpoint(&un.mu, 9).Conformance(); r.Status != ConformanceUnknown {
+	if r := newEndpoint(&un.mu, versiontest.Profile(), 9).Conformance(); r.Status != ConformanceUnknown {
 		t.Fatalf("an endpoint off the image: %+v", r)
 	}
 

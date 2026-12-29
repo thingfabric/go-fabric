@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestChangesDuringAReportInFlightLeaveInOneNextReport: while a
@@ -30,7 +31,7 @@ func TestChangesDuringAReportInFlightLeaveInOneNextReport(t *testing.T) {
 		entered <- slices.Clone(paths)
 		<-release
 	}
-	m := newManager(subscription.Config{}, reporter)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, reporter)
 	a, b := mkPath(1, 0x0006, 0x0000), mkPath(1, 0x0006, 0x4000)
 	args := defaultArgs()
 	args.AttributePaths = []im.ConcreteAttributePath{a, b}

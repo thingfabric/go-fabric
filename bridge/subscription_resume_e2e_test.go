@@ -606,7 +606,7 @@ func startResumeDeviceWith(t *testing.T, n *memnet.Network, st SubscriptionStore
 		}
 		return entryDescriptor(e), true
 	}))
-	subs := subscription.NewManager(subscription.Config{TickInterval: 20 * time.Millisecond}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), TickInterval: 20 * time.Millisecond}, nil)
 	br.AttachSubscriptionManager(subs)
 	sessions.OnSessionClose(subs.CloseSession)
 	farewells := new(atomic.Int32)

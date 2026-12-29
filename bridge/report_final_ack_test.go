@@ -34,7 +34,7 @@ func TestReportStatusResponseAckedAtOnce(t *testing.T) {
 		const sessionID datatype.SessionID = 78
 		b, nw := newStartedBridgeNet(t)
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour))
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 

@@ -78,7 +78,7 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 	// BindingServerTest.ts:191-212.
 	t.Run("resolves a stored entry for a behavior that observes established after the entries registered", func(t *testing.T) {
 		t.Parallel()
-		def, ok := schema.DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch
+		def, ok := versiontest.Profile().DeviceTypeDefinitionOf(0x0103) // OnOffLightSwitch
 		if !ok {
 			t.Fatal("no OnOffLightSwitch in the schema")
 		}
@@ -90,7 +90,7 @@ func TestBindingServerParityMatterJS(t *testing.T) {
 			}
 		}
 		log := dormantLog{dormant: make(chan struct{}, 1)}
-		m, err := binding.New(binding.Config{Topology: switchTopology{clients: clients}, Logger: slog.New(log)})
+		m, err := binding.New(binding.Config{Version: versiontest.Profile(), Topology: switchTopology{clients: clients}, Logger: slog.New(log)})
 		if err != nil {
 			t.Fatal(err)
 		}

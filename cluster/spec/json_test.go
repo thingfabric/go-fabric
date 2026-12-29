@@ -194,7 +194,7 @@ func roundTrip(t *testing.T, what string, f *spec.Field, v any) {
 func TestJSONRoundTripEveryDefinition(t *testing.T) {
 	t.Parallel()
 	var ids []uint32
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		ids = append(ids, uint32(id))
 	}
 	clusters, values := 0, 0

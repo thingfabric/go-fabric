@@ -23,9 +23,9 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/mdns"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -222,14 +222,14 @@ func TestTopologyClusters(t *testing.T) {
 	}
 	check := func(bd node.BridgedDevice, mustHave ...uint32) {
 		t.Helper()
-		if want, _ := schema.DeviceTypeRevision(bd.DeviceType); bd.DeviceTypeRevision == 0 || bd.DeviceTypeRevision != want {
+		if want, _ := versiontest.Profile().DeviceTypeRevision(bd.DeviceType); bd.DeviceTypeRevision == 0 || bd.DeviceTypeRevision != want {
 			t.Errorf("endpoint %d device type 0x%04X revision %d, want %d", bd.Endpoint, bd.DeviceType, bd.DeviceTypeRevision, want)
 		}
 		ids := make([]uint32, 0, len(bd.Clusters))
 		for _, c := range bd.Clusters {
 			ids = append(ids, uint32(c.ID))
-			name, _ := schema.ClusterName(c.ID)
-			rev, _ := schema.ClusterRevision(c.ID)
+			name, _ := versiontest.Profile().ClusterName(c.ID)
+			rev, _ := versiontest.Profile().ClusterRevision(c.ID)
 			if c.Name == "" || c.Name != name || c.Revision != rev {
 				t.Errorf("endpoint %d cluster %+v, want name %q revision %d", bd.Endpoint, c, name, rev)
 			}

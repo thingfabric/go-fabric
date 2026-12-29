@@ -84,7 +84,7 @@ func light(f *fakeTree, parent *fakeEP, name string, extra ...datatype.DeviceTyp
 
 func TestDeviceTypeClusterRequirements(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	wantKinds(t, f.check(l, light(f, root, "light")))
@@ -126,7 +126,7 @@ func TestDeviceTypeClusterRequirements(t *testing.T) {
 
 func TestDeviceTypeElementRequirements(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	// A feature the device type requires.
@@ -167,7 +167,7 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 
 func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 
 	// An OnOffLight asserts RootNode's GroupcastListenerCond on the root
 	// (on-off-light.element.ts, location Root), so the root must serve
@@ -201,7 +201,7 @@ func TestDeviceTypeConditionsRootAssertions(t *testing.T) {
 
 func TestDeviceTypeConditionsStructural(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	a := light(f, root, "a")
 	pass := newDTPass(f, l)
@@ -245,7 +245,7 @@ func TestDeviceTypeConditionsStructural(t *testing.T) {
 
 func TestDeviceTypeConditionsNode(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 
 	// CustomNetworkConfig, which a node not commissioning over BLE states, leaves
 	// RootNode's NetworkCommissioning unrequired; without it the root must
@@ -272,7 +272,7 @@ func TestDeviceTypeConditionsNode(t *testing.T) {
 
 func TestDeviceTypeConditionsStated(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 
 	// A stated condition can make a requirement mandatory …
@@ -310,7 +310,7 @@ func TestDeviceTypeConditionsStated(t *testing.T) {
 
 func TestDeviceTypeConditionsNeverDisallow(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// LocalizationConfiguration is required under LanguageLocale; serving
 	// it without the condition is not disallowed, and IcdManagement under
@@ -325,7 +325,7 @@ func TestDeviceTypeConditionsNeverDisallow(t *testing.T) {
 
 func TestDeviceTypeConditionsDescendant(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// A Refrigerator asserts Cooler on its TemperatureControlledCabinet
 	// components (location Descendant, min 1) and requires one.
@@ -345,7 +345,7 @@ func TestDeviceTypeConditionsDescendant(t *testing.T) {
 
 func TestDeviceTypeSingletons(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	agg := f.add("aggregator", root, dtAggregator).server(clDescriptor)
 	bridged := light(f, agg, "bridged", dtBridgedNode).server(0x0039)
@@ -375,7 +375,7 @@ func TestDeviceTypeSingletons(t *testing.T) {
 
 func TestDeviceTypeViolationReportedOnce(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f, root := standardTree()
 	// OnOffLight and DimmableLight both require Identify: one report, the
 	// first listed device type's.

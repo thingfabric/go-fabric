@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/internal/inflight"
 	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/restticker"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -86,6 +87,9 @@ const (
 
 // Config tunes the manager.
 type Config struct {
+	// Version is the profile of the Matter version the node is built at;
+	// required.
+	Version *schema.VersionProfile
 	// MaxSubscriptionsPerFabric caps the number of active
 	// subscriptions per fabric. Matter floor is 3 (§2.11.2.2); 0 is
 	// [DefaultMaxSubscriptionsPerFabric].
@@ -313,6 +317,9 @@ func (m *Manager) MaxSubscriptionsPerFabric() int { return m.cfg.MaxSubscription
 // bridge's attach sets it), and a manager without one refuses
 // subscriptions ([ErrNoReportSender]).
 func NewManager(cfg Config, logger *slog.Logger) *Manager {
+	if err := versiondef.Check(cfg.Version, "subscription.Config"); err != nil {
+		panic(err)
+	}
 	if cfg.MaxSubscriptionsPerFabric == 0 {
 		cfg.MaxSubscriptionsPerFabric = DefaultMaxSubscriptionsPerFabric
 	}
@@ -467,6 +474,7 @@ func (m *Manager) Subscribe(req SubscribeArgs) (*Subscription, error) {
 		return nil, fmt.Errorf("%w: min=%d > max=%d (after clamp)", ErrCadenceInvertedAfterClamp, minFloor, maxCeil)
 	}
 	sub := &Subscription{
+		version:            m.cfg.Version,
 		ID:                 id,
 		FabricIndex:        req.FabricIndex,
 		PeerNodeID:         req.PeerNodeID,
@@ -992,7 +1000,7 @@ func (m *Manager) OnAttributesChangedLinked(link context.Context, paths []im.Con
 func (m *Manager) attributesChanged(paths []im.ConcreteAttributePath, links ...context.Context) {
 	reported := make([]im.ConcreteAttributePath, 0, len(paths))
 	for _, path := range paths {
-		if !path.HasCluster || !path.HasAttribute || !schema.AttributeChangesOmitted(path.Cluster, path.Attribute) {
+		if !path.HasCluster || !path.HasAttribute || !m.cfg.Version.AttributeChangesOmitted(path.Cluster, path.Attribute) {
 			reported = append(reported, path)
 		}
 	}

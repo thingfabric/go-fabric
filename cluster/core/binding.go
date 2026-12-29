@@ -71,6 +71,9 @@ type Binding struct {
 	// changes tells the host's listeners (device.Device.OnChanged) and the
 	// bridge's of each change of the list, with its origin.
 	changes cluster.AttributeChanges
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // BindingKey is the entry's stable identity: fabric index, node, group,
@@ -191,7 +194,7 @@ func NewBinding(cfg BindingConfig) (*Binding, error) {
 	if err != nil {
 		return nil, err
 	}
-	b := &Binding{inst: inst, bindings: []bindingdef.TargetStruct{}}
+	b := &Binding{profile: cfg.Version, inst: inst, bindings: []bindingdef.TargetStruct{}}
 	if cfg.Load != nil || cfg.Save != nil || cfg.Fabrics != nil {
 		// No request: the constructor restores at assembly time.
 		if err := b.Persist(context.Background(), cfg); err != nil {
@@ -351,7 +354,7 @@ func (b *Binding) MatterRead(ctx context.Context, attrID datatype.AttributeID) (
 	if v, ok := b.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, b.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, b.profile, b.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return b.readPlain(attrID)

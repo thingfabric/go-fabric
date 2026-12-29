@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -29,7 +30,7 @@ import (
 func deviceTypeEvents() map[string]map[string][]uint32 {
 	out := map[string]map[string][]uint32{}
 	for id := range uint32(0x10000) {
-		dt, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(id))
+		dt, ok := versiontest.Profile().DeviceTypeDefinitionOf(datatype.DeviceTypeID(id))
 		if !ok {
 			continue
 		}

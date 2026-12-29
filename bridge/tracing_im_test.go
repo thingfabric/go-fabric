@@ -93,7 +93,7 @@ func newTraceRun(t *testing.T, tracer contract.Tracer) *traceRun {
 	}
 	srv := &spanServer{}
 	mustAttachRoot(t, b, []contract.ClusterServer{srv})
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	if err := b.AttachSubscriptionManager(mgr); err != nil {
 		t.Fatal(err)
 	}

@@ -784,6 +784,9 @@ func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLo
 // to a subject that is not PASE. PASE does not lift the fabric-sensitive drop of
 // [AuthorizeEventReports], which compares a record's fabric with Subject.Fabric for every session.
 type EventReadAuthorizer struct {
+	// Version is the node's Matter version, whose model states the read
+	// privilege of an event and whether it is fabric-sensitive; required.
+	Version *schema.VersionProfile
 	Checker ACLChecker
 	Subject contract.Subject
 	// Paths answers whether a concrete event path exists; nil takes every
@@ -807,12 +810,12 @@ type EventPathChecker interface {
 
 // Allows reports whether the accessing subject may read the events of
 // (endpoint, cluster): the lowest read privilege among the cluster's events
-// in the model ([schema.ClusterEventScope]; View for a cluster it does not
+// in the model ([schema.VersionProfile.ClusterEventScope]; View for a cluster it does not
 // hold) checked against the ACL. A PASE session allows, as
 // AuthorizeEventReports does; without a Checker, or without an accessing
 // fabric, a session that is not PASE is denied.
 func (a EventReadAuthorizer) Allows(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID) bool {
-	return a.allowsAt(ctx, endpoint, cluster, schema.ClusterEventScope(cluster).ReadPrivilege)
+	return a.allowsAt(ctx, endpoint, cluster, a.Version.ClusterEventScope(cluster).ReadPrivilege)
 }
 
 // allowsAt is Allows at privilege.
@@ -883,12 +886,12 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 	out := make([]EventReport, 0, len(events))
 	for _, ev := range events {
 		if !aclBypass {
-			priv := eventScope(ev.Path.Cluster, ev.Path.Event).ReadPrivilege
+			priv := eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).ReadPrivilege
 			if status := checkSubjectACL(ctx, auth.Checker, auth.Subject, ev.Path.Endpoint, ev.Path.Cluster, priv); !status.IsSuccess() {
 				continue // subject not permitted to read this event — omit
 			}
 		}
-		if eventScope(ev.Path.Cluster, ev.Path.Event).Sensitive {
+		if eventScope(auth.Version, ev.Path.Cluster, ev.Path.Event).Sensitive {
 			if !ownedBy(ev.Fabric, ev.HasFabric, auth.Subject.Fabric) {
 				continue // of another fabric, or of none — omit
 			}
@@ -902,15 +905,15 @@ func AuthorizeEventReports(ctx context.Context, auth EventReadAuthorizer, events
 
 // eventScope is the model's scope of the (cluster, event) pair: its read
 // privilege and whether it is fabric-sensitive, generated per event from
-// parity/schema.json ([schema.EventReadScope]). An event the model does
-// not hold takes its cluster's scope ([schema.ClusterEventScope]): a
+// parity/schema.json ([schema.VersionProfile.EventReadScope]). An event the model does
+// not hold takes its cluster's scope ([schema.VersionProfile.ClusterEventScope]): a
 // cluster with a fabric-sensitive event treats an unknown one as
 // fabric-sensitive too, and a cluster outside the model is View.
-func eventScope(cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
-	if s, ok := schema.EventReadScope(cluster, event); ok {
+func eventScope(version *schema.VersionProfile, cluster datatype.ClusterID, event datatype.EventID) schema.EventScope {
+	if s, ok := version.EventReadScope(cluster, event); ok {
 		return s
 	}
-	return schema.ClusterEventScope(cluster)
+	return version.ClusterEventScope(cluster)
 }
 
 // MaxReadPaths bounds the work one Read or Subscribe can ask for, attribute
@@ -1023,7 +1026,7 @@ func deniedEventPathStatuses(ctx context.Context, auth EventReadAuthorizer, path
 		if !p.HasEndpoint || !p.HasCluster || !p.HasEvent {
 			continue
 		}
-		if status := eventPathVerdict(ctx, auth, p, eventScope(p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
+		if status := eventPathVerdict(ctx, auth, p, eventScope(auth.Version, p.Cluster, p.Event).ReadPrivilege); !status.IsSuccess() {
 			out = append(out, EventReport{Path: p, IsStatus: true, Status: StatusIB{Status: status}})
 		}
 	}

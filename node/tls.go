@@ -134,11 +134,15 @@ func (c *Config) tlsLevelErrors() []error {
 	if c.TLS == nil || c.Surface.Validate() != nil {
 		return nil
 	}
+	version, err := c.Surface.Version.Profile()
+	if err != nil {
+		return nil // Validate reports it
+	}
 	level := c.Surface.EffectiveLevel()
 	ids := []datatype.ClusterID{tlscertificatemanagement.ClusterID, tlsclientmanagement.ClusterID}
 	cands := make([]surface.Element, 0, len(ids))
 	for _, id := range ids {
-		el := rootClusterElement(id, true)
+		el := rootClusterElement(version, id, true)
 		if el.Levels != 0 && !el.Levels.Has(level) {
 			return []error{fmt.Errorf("node: Config.TLS needs TlsCertificateManagement and TlsClientManagement, which surface level %s does not have", level)}
 		}

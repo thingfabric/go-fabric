@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // allThresholds answers every TemperatureAlarm threshold, in the order the
@@ -149,7 +148,7 @@ func TestParityMatterJS_AlarmBaseSnapshot(t *testing.T) {
 		{0x0070, rfa.ClusterID}, // Refrigerator
 		{0x0071, tma.ClusterID}, // TemperatureControlledCabinet
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
+		if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)
 		}
 	}

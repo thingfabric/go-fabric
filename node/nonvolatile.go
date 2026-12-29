@@ -804,7 +804,7 @@ func nonVolatileCandidates(endpointKeys []string) []string {
 	var keys []string
 	for _, version := range schema.VersionProfiles() {
 		defs := spec.DefinitionsOf(version)
-		for clusterID := range schema.Clusters() {
+		for clusterID := range version.Clusters() {
 			def := defs.Cluster(clusterID)
 			if def == nil {
 				continue

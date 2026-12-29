@@ -9,7 +9,6 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // CommandAuthorizer decides whether a command may run at a resolved
@@ -127,7 +126,7 @@ func HandleGroupInvoke(ctx context.Context, d GroupDispatcher, subject contract.
 		// path leaves it out — matter.js runs a group invoke through the
 		// wildcard expansion (CommandInvokeResponse.ts:142-166 at 2fc8945be)
 		// and #wildcardTargetOf (:390-392).
-		if schema.CommandLargeMessage(clusterID, commandID) {
+		if d.Version().CommandLargeMessage(clusterID, commandID) {
 			return contract.StatusInvalidTransportType
 		}
 		return contract.StatusSuccess
@@ -285,7 +284,7 @@ func handleGroupWrite(ctx context.Context, d GroupDispatcher, subject contract.S
 		groupAuthorize := func(endpoint datatype.EndpointNumber, clusterID datatype.ClusterID, attrID datatype.AttributeID) contract.Status {
 			// A group write skips an attribute a chunked write holds
 			// (matter.js AttributeWriteResponse.ts:362-365).
-			if tx.heldByOther(fabricIndex, endpoint, clusterID, attrID) {
+			if tx.heldByOther(d.Version(), fabricIndex, endpoint, clusterID, attrID) {
 				return contract.StatusBusy
 			}
 			return authorize(endpoint, clusterID, d.MinWritePrivilege(endpoint, clusterID, attrID))

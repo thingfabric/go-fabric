@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func samplePeerSubscription() PeerSubscription {
@@ -71,7 +72,7 @@ func TestUnmarshalPeerSubscription_RejectsUnknownVersionAndBadIntervals(t *testi
 // negotiated ones (matter.js useAsMaxInterval / useAsSendInterval).
 func TestRestore_KeepsIDAndNegotiatedIntervals(t *testing.T) {
 	t.Parallel()
-	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
+	m := newTestManager(Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 60})
 	p := samplePeerSubscription()
 	p.SendInterval = 97 * time.Second
 	sub, err := m.Restore(p, 0x4242, nil)
@@ -108,7 +109,7 @@ func TestRestore_KeepsIDAndNegotiatedIntervals(t *testing.T) {
 
 func TestRestore_Refusals(t *testing.T) {
 	t.Parallel()
-	m := newTestManager(Config{MaxSubscriptionsPerFabric: 1})
+	m := newTestManager(Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1})
 	p := samplePeerSubscription()
 	if _, err := m.Restore(p, 1, nil); err != nil {
 		t.Fatal(err)
@@ -170,7 +171,7 @@ func TestEndedSeparatesTerminationFromClose(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			m := newTestManager(Config{})
+			m := newTestManager(Config{Version: versiontest.Profile()})
 			var ends []End
 			state := EndFunc(func(sub *Subscription, end End) {
 				ends = append(ends, end)
@@ -222,7 +223,7 @@ func TestPeerSubscription_KeepsWildcardPathFlags(t *testing.T) {
 	if got := out.AttributeRequests[1]; got != in.AttributeRequests[1] {
 		t.Fatalf("unflagged path = %+v, want %+v", got, in.AttributeRequests[1])
 	}
-	m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
+	m := newTestManager(Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 60})
 	sub, err := m.Restore(out, 0x4242, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -248,7 +249,7 @@ func TestRestore_BoundsThePersistedSendInterval(t *testing.T) {
 		{"below the floor", 3 * time.Second, 30, 30 * time.Second},
 		{"inside", 90 * time.Second, 2, 90 * time.Second},
 	} {
-		m := newTestManager(Config{MaxIntervalCeilingSeconds: 60})
+		m := newTestManager(Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 60})
 		p := samplePeerSubscription()
 		p.SendInterval, p.MinIntervalFloor = tc.send, tc.floor
 		sub, err := m.Restore(p, 0x4242, nil)

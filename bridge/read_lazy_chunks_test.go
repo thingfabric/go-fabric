@@ -219,7 +219,7 @@ func TestPrimingReportIsGeneratedChunkByChunk(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		const sessionID datatype.SessionID = 92
 		b, nw := newStartedBridgeNet(t)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
 		d := &wideCountingDispatcher{endpoints: 20, attrs: 25}

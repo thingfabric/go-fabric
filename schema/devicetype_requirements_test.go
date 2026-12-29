@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 	"thingfabric.dev/go-fabric/schema"
 )
@@ -74,20 +75,20 @@ func TestGeneratedDeviceTypeDefinitionsMatchSnapshot(t *testing.T) {
 	t.Parallel()
 	dts, bases := loadGolden(t)
 	for _, want := range dts {
-		got, ok := schema.DeviceTypeDefinitionOf(datatype.DeviceTypeID(want.ID))
+		got, ok := versiontest.Profile().DeviceTypeDefinitionOf(datatype.DeviceTypeID(want.ID))
 		if !ok {
 			t.Errorf("%s (0x%04X): no generated definition", want.Name, want.ID)
 			continue
 		}
 		compareDT(t, want, got)
 	}
-	if len(bases) != len(schema.BaseDeviceTypes()) {
-		t.Fatalf("base device types: snapshot %d, generated %d", len(bases), len(schema.BaseDeviceTypes()))
+	if len(bases) != len(versiontest.Profile().BaseDeviceTypes()) {
+		t.Fatalf("base device types: snapshot %d, generated %d", len(bases), len(versiontest.Profile().BaseDeviceTypes()))
 	}
 	for i, want := range bases {
-		compareDT(t, want, schema.BaseDeviceTypes()[i])
+		compareDT(t, want, versiontest.Profile().BaseDeviceTypes()[i])
 	}
-	if _, ok := schema.DeviceTypeDefinitionOf(0xFFFF); ok {
+	if _, ok := versiontest.Profile().DeviceTypeDefinitionOf(0xFFFF); ok {
 		t.Error("an unknown device type has a definition")
 	}
 }
@@ -226,42 +227,42 @@ func sameAST(raw json.RawMessage, c schema.Conformance) error {
 
 func TestDeviceTypeConditions(t *testing.T) {
 	t.Parallel()
-	if got := schema.DeviceTypeConditions(0x000E); !slices.Equal(got, []schema.Condition{schema.ConditionFabricSynchronization}) {
+	if got := versiontest.Profile().DeviceTypeConditions(0x000E); !slices.Equal(got, []schema.Condition{schema.ConditionFabricSynchronization}) {
 		t.Errorf("Aggregator conditions = %v", got)
 	}
-	if schema.DeviceTypeConditions(0xFFFF) != nil {
+	if versiontest.Profile().DeviceTypeConditions(0xFFFF) != nil {
 		t.Error("an unknown device type declares conditions")
 	}
 }
 
 func TestDeviceTypeElementRequirements(t *testing.T) {
 	t.Parallel()
-	got := schema.DeviceTypeElementRequirements(0x0100, 0x0006) // OnOffLight, OnOff
+	got := versiontest.Profile().DeviceTypeElementRequirements(0x0100, 0x0006) // OnOffLight, OnOff
 	if len(got) != 1 || got[0].Name != "LT" || got[0].Element != schema.RequirementFeature {
 		t.Errorf("OnOffLight OnOff element requirements = %+v, want [LT]", got)
 	}
 	// Descriptor's DeviceTypeList default requirement is an attribute
 	// requirement too.
-	if d := schema.DeviceTypeElementRequirements(0x0100, 0x001D); len(d) != 1 || d[0].Name != "DeviceTypeList" {
+	if d := versiontest.Profile().DeviceTypeElementRequirements(0x0100, 0x001D); len(d) != 1 || d[0].Name != "DeviceTypeList" {
 		t.Errorf("OnOffLight Descriptor element requirements = %+v", d)
 	}
 	// OccupancySensing is a client cluster of OnOffLight, so it has no
 	// server element requirements.
-	if schema.DeviceTypeElementRequirements(0x0100, 0x0406) != nil {
+	if versiontest.Profile().DeviceTypeElementRequirements(0x0100, 0x0406) != nil {
 		t.Error("a client-only cluster has server element requirements")
 	}
-	if schema.DeviceTypeElementRequirements(0xFFFF, 0x0006) != nil {
+	if versiontest.Profile().DeviceTypeElementRequirements(0xFFFF, 0x0006) != nil {
 		t.Error("an unknown device type has element requirements")
 	}
-	if r, ok := schema.DeviceTypeClusterRequirement(0x0100, 0x0406, schema.RequirementClientCluster); !ok || r.Conformance.Text != "O" {
+	if r, ok := versiontest.Profile().DeviceTypeClusterRequirement(0x0100, 0x0406, schema.RequirementClientCluster); !ok || r.Conformance.Text != "O" {
 		t.Errorf("OnOffLight client OccupancySensing = %+v, %v", r, ok)
 	}
-	if _, ok := schema.DeviceTypeClusterRequirement(0x0100, 0x0101, schema.RequirementServerCluster); ok {
+	if _, ok := versiontest.Profile().DeviceTypeClusterRequirement(0x0100, 0x0101, schema.RequirementServerCluster); ok {
 		t.Error("OnOffLight requires DoorLock")
 	}
 	// RootNode's AccessControl: two features and the attribute Extension.
 	kinds := make([]schema.RequirementElement, 0, 3)
-	for _, r := range schema.DeviceTypeElementRequirements(0x0016, 0x001F) { // RootNode, AccessControl
+	for _, r := range versiontest.Profile().DeviceTypeElementRequirements(0x0016, 0x001F) { // RootNode, AccessControl
 		kinds = append(kinds, r.Element)
 	}
 	if !slices.Equal(kinds, []schema.RequirementElement{schema.RequirementFeature, schema.RequirementFeature, schema.RequirementAttribute}) {
@@ -271,7 +272,7 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 	// TimeSynchronization states none in the snapshot either, so this fails
 	// only once it does and the lookup returns it.
 	for id, dt := range map[uint32]string{0x0016: "RootNode"} {
-		for _, r := range schema.DeviceTypeElementRequirements(datatype.DeviceTypeID(id), 0x0038) {
+		for _, r := range versiontest.Profile().DeviceTypeElementRequirements(datatype.DeviceTypeID(id), 0x0038) {
 			if r.Element == schema.RequirementCommandField {
 				t.Errorf("%s: command field listed", dt)
 			}
@@ -281,22 +282,22 @@ func TestDeviceTypeElementRequirements(t *testing.T) {
 
 func TestClusterFeatureAndClassificationLookups(t *testing.T) {
 	t.Parallel()
-	if got := schema.ClusterFeatureNames(0x0008, 0b11); !slices.Equal(got, []string{"OO", "LT"}) {
+	if got := versiontest.Profile().ClusterFeatureNames(0x0008, 0b11); !slices.Equal(got, []string{"OO", "LT"}) {
 		t.Errorf("LevelControl features of 0b11 = %v", got)
 	}
-	if schema.ClusterFeatureNames(0x0008, 1<<31) != nil || schema.ClusterFeatures(0xFFFF) != nil {
+	if versiontest.Profile().ClusterFeatureNames(0x0008, 1<<31) != nil || versiontest.Profile().ClusterFeatures(0xFFFF) != nil {
 		t.Error("an undefined bit or cluster yields features")
 	}
-	if fs := schema.ClusterFeatures(0x0006); len(fs) == 0 || fs[0] != (schema.ClusterFeature{Name: "LT", Bit: 0, Title: "Lighting"}) {
+	if fs := versiontest.Profile().ClusterFeatures(0x0006); len(fs) == 0 || fs[0] != (schema.ClusterFeature{Name: "LT", Bit: 0, Title: "Lighting"}) {
 		t.Errorf("OnOff features = %v", fs)
 	}
-	if c, ok := schema.ClusterClassification(0x0028); !ok || c != "node" {
+	if c, ok := versiontest.Profile().ClusterClassification(0x0028); !ok || c != "node" {
 		t.Errorf("BasicInformation classification = %q, %v", c, ok)
 	}
-	if _, ok := schema.ClusterClassification(0xFFFF); ok {
+	if _, ok := versiontest.Profile().ClusterClassification(0xFFFF); ok {
 		t.Error("an unknown cluster is classified")
 	}
-	if schema.ClusterBindable(0x0029) || !schema.ClusterBindable(0x0006) {
+	if versiontest.Profile().ClusterBindable(0x0029) || !versiontest.Profile().ClusterBindable(0x0006) {
 		t.Error("bindability: OtaSoftwareUpdateProvider must be unbindable, OnOff bindable")
 	}
 }

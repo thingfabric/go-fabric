@@ -34,7 +34,7 @@ func TestFabricLeavingFlushesTheInvokingSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	attachSpied(b, mgr)
 	path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 	subs := map[uint16]uint32{}
@@ -97,7 +97,7 @@ func TestFabricLeavingKeepsTheTurnWithoutSubscriptions(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			mgr := subscription.NewManager(subscription.Config{}, nil)
+			mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			attachSpied(b, mgr)
 			path := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 0, Cluster: 0x0028, Attribute: 0x0005}
 			if _, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: datatype.NodeID(other), SessionID: datatype.SessionID(other), MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{path}}); err != nil {

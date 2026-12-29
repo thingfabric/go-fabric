@@ -704,7 +704,7 @@ func (g *GeneralDiagnostics) MatterRead(ctx context.Context, attrID datatype.Att
 	if v, ok := g.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, g.profile, g.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return g.readPlain(attrID)

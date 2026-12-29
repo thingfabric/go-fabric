@@ -68,11 +68,11 @@ const (
 // (packages/protocol/src/action/server/AccessControl.ts:523 at 2fc8945be) as
 // AttributeWriteResponse.ts:238 (concrete write) and :338 (wildcard write)
 // consume it.
-func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
+func (p *VersionProfile) AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID) (writable, known bool) {
 	if attrID >= globalAttributeFirst && attrID <= globalAttributeLast {
 		return false, true
 	}
-	if _, readOnly := readOnlyAttributes[clusterID][attrID]; readOnly {
+	if _, readOnly := p.facts().readOnlyAttributes[clusterID][attrID]; readOnly {
 		return false, true
 	}
 	return true, false
@@ -84,9 +84,9 @@ func AttributeWritable(clusterID datatype.ClusterID, attrID datatype.AttributeID
 // AccessControl(attribute).limits.writeLevel (matter.js
 // packages/protocol/src/action/server/AttributeWriteResponse.ts authorizes
 // the write with it).
-func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
-	if p, ok := attributeWritePrivileges[clusterID][attrID]; ok {
-		return p
+func (p *VersionProfile) AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
+	if priv, ok := p.facts().attributeWritePrivileges[clusterID][attrID]; ok {
+		return priv
 	}
 	return datatype.PrivilegeOperate
 }
@@ -97,9 +97,9 @@ func AttributeWritePrivilege(clusterID datatype.ClusterID, attrID datatype.Attri
 // AccessControl(attribute).limits.readLevel, which matter.js authorizes
 // every read against (packages/protocol/src/action/server/AttributeReadResponse.ts:272,
 // :411 at 2fc8945be).
-func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
-	if p, ok := attributeReadPrivileges[clusterID][attrID]; ok {
-		return p
+func (p *VersionProfile) AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.AttributeID) datatype.Privilege {
+	if priv, ok := p.facts().attributeReadPrivileges[clusterID][attrID]; ok {
+		return priv
 	}
 	return datatype.PrivilegeView
 }
@@ -110,8 +110,8 @@ func AttributeReadPrivilege(clusterID datatype.ClusterID, attrID datatype.Attrib
 // ProtocolService.addCluster, which leaves such attributes out of the
 // changed set, and ServerBehaviorBacking, which suppresses their change
 // broadcasts. Generated from parity/schema.json (changesOmittedAttributes).
-func AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
-	_, ok := changesOmittedAttributes[clusterID][attrID]
+func (p *VersionProfile) AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.AttributeID) bool {
+	_, ok := p.facts().changesOmittedAttributes[clusterID][attrID]
 	return ok
 }
 
@@ -121,6 +121,6 @@ func AttributeChangesOmitted(clusterID datatype.ClusterID, attrID datatype.Attri
 // cluster's DataVersion filter (packages/node/src/node/client/ClientStructure.ts
 // hasChangesOmittedAttribute, :1970-1988 at 2fc8945be). The model knows every
 // snapshot cluster, so the answer does not depend on a generated definition.
-func ClusterHasChangesOmittedAttribute(clusterID datatype.ClusterID) bool {
-	return len(changesOmittedAttributes[clusterID]) > 0
+func (p *VersionProfile) ClusterHasChangesOmittedAttribute(clusterID datatype.ClusterID) bool {
+	return len(p.facts().changesOmittedAttributes[clusterID]) > 0
 }

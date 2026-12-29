@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestServerSubscriptionParity(t *testing.T) {
@@ -22,7 +23,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 
 	t.Run("selects endpoints by its event paths when it has no attribute paths", func(t *testing.T) {
 		t.Parallel()
-		m := newTestManager(Config{})
+		m := newTestManager(Config{Version: versiontest.Profile()})
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			EventPaths: []im.ConcreteEventPath{{Endpoint: 0, Cluster: 0x0028, HasEndpoint: true, HasCluster: true}},
@@ -40,7 +41,7 @@ func TestServerSubscriptionParity(t *testing.T) {
 
 	t.Run("terminates on close() but not on closeForShutdown()", func(t *testing.T) {
 		t.Parallel()
-		m := newTestManager(Config{})
+		m := newTestManager(Config{Version: versiontest.Profile()})
 		terminated := map[uint32]bool{}
 		args := SubscribeArgs{State: EndFunc(func(sub *Subscription, end End) { terminated[sub.ID] = end.Terminated() }), FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60, KeepSubscriptions: true}
 		closed, err := m.Subscribe(args)

@@ -103,7 +103,7 @@ func TestDeviceTypeRanges(t *testing.T) {
 // endpoint belongs to that node's scope only.
 func TestDeviceTypeOutsideNodeScope(t *testing.T) {
 	t.Parallel()
-	l := deviceTypeLookups()
+	l := deviceTypeLookups(versiontest.Profile())
 	f := newFakeTree()
 	top := f.add("top", nil, dtAggregator)
 	lamp := light(f, top, "lamp")

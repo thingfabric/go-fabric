@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDeviceTypeRevisionLookup verifies the DeviceTypeRevision helper returns
@@ -46,7 +46,7 @@ func TestDeviceTypeRevisionLookup(t *testing.T) {
 	}
 
 	for _, c := range cases {
-		rev, ok := schema.DeviceTypeRevision(datatype.DeviceTypeID(c.id))
+		rev, ok := versiontest.Profile().DeviceTypeRevision(datatype.DeviceTypeID(c.id))
 		if !ok {
 			t.Errorf("device type 0x%04X (%s) not found in generated schema", c.id, c.name)
 			continue
@@ -70,9 +70,9 @@ func TestSchemaCompleteness(t *testing.T) {
 	)
 
 	clusters := 0
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		clusters++
-		if _, ok := schema.ClusterRevision(id); !ok {
+		if _, ok := versiontest.Profile().ClusterRevision(id); !ok {
 			t.Errorf("cluster 0x%04X has a name but no revision", id)
 		}
 	}
@@ -80,9 +80,9 @@ func TestSchemaCompleteness(t *testing.T) {
 		t.Errorf("the snapshot has %d clusters, want at least %d — regenerate schema", clusters, minClusters)
 	}
 	deviceTypes := 0
-	for id := range schema.DeviceTypes() {
+	for id := range versiontest.Profile().DeviceTypes() {
 		deviceTypes++
-		if _, ok := schema.DeviceTypeRevision(id); !ok {
+		if _, ok := versiontest.Profile().DeviceTypeRevision(id); !ok {
 			t.Errorf("device type 0x%04X has a name but no revision", id)
 		}
 	}

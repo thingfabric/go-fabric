@@ -25,7 +25,7 @@
 // definition ([Cluster.Decoded], [spec.DecodeValue]).
 //
 // A cluster is known when spec.Lookup has its definition (this package
-// links every generated definition), named when only schema.ClusterName
+// links every generated definition), named when only schema.VersionProfile.ClusterName
 // has it — it carries its name and untyped values — and unknown otherwise,
 // named "Cluster$<hex>" as matter.js names it (PeerBehavior.ts:399-401,
 // :426-427).

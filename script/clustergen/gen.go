@@ -983,7 +983,7 @@ func (g *generator) source() ([]byte, error) {
 			}
 			if e.Access != nil && e.Access.Timed {
 				// A timed command: the invoke must be timed (InvokeTimed),
-				// schema.IsTimedInvoke says the same.
+				// schema.VersionProfile.IsTimedInvoke says the same.
 				note += ", timed"
 			}
 			w.p("\t%s datatype.CommandID = 0x%02X%s", id, cmd.ID, comment(note, g.confNote(e.Conformance), cmd.note))

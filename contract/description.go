@@ -81,7 +81,7 @@ type ClusterDescription struct {
 	// [datatype.PrivilegeManage] 4, [datatype.PrivilegeAdminister] 5) an attribute's read or
 	// write, or a command's invoke, needs above the data model's. The
 	// dispatcher takes the data model's privilege of the element as the
-	// floor (schema.AttributeReadPrivilege, AttributeWritePrivilege,
+	// floor (schema.VersionProfile.AttributeReadPrivilege, AttributeWritePrivilege,
 	// InvokePrivilege, generated from parity/schema.json); an entry can only
 	// raise it, never lower it. An element without an entry needs the data
 	// model's privilege — for a cluster outside the model View to read,
@@ -96,7 +96,7 @@ type ClusterDescription struct {
 	// TimedCommands are request commands that may only be invoked inside a
 	// timed interaction (the "T" access quality); one invoked outside
 	// answers NEEDS_TIMED_INTERACTION. They join the module's generated
-	// table (schema.IsTimedInvoke), which applies to every server: a list
+	// table (schema.VersionProfile.IsTimedInvoke), which applies to every server: a list
 	// can add a command, never drop one the model marks. Mirrors matter.js
 	// packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301
 	// at 2fc8945be (`limits.timed && !this.session.timed`), which reads the

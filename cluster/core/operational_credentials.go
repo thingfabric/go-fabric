@@ -225,6 +225,9 @@ type OperationalCredentials struct {
 	// evaluation correctly detects the cluster changed.
 	// Satisfies [contract.ClusterDataVersion].
 	dataVersion contract.DataVersionTracker
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // OnFabricRemoved registers fn to run after a fabric's removal, and
@@ -630,6 +633,7 @@ func NewOperationalCredentials(cfg OpcredsConfig) (*OperationalCredentials, erro
 		}
 	}
 	o := &OperationalCredentials{
+		profile:             cfg.Version,
 		inst:                inst,
 		description:         describeWithGlobals(inst, opcredsAttrFabrics, opcredsAttrCommissionedFabrics, opcredsAttrCurrentFabricIndex),
 		debugTextMax:        maxLength(inst.Definition().Command(opcredsdef.CmdNocResponse, spec.Response).Fields, "DebugText"),
@@ -1477,7 +1481,7 @@ func (o *OperationalCredentials) MatterRead(ctx context.Context, attrID datatype
 	if v, ok := o.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, o.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, o.profile, o.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return o.readPlain(ctx, attrID)

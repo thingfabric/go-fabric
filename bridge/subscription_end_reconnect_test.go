@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -49,7 +50,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, op2 := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil)
+			m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 2, 0xC2, 0x20)
 			b.plantTarget(sub.ID, subTarget{sessionID: 0x20})
@@ -67,7 +68,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, op1, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil)
+			m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 			b.plantTarget(sub.ID, subTarget{sessionID: 0x10, subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1}})
@@ -86,7 +87,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil)
+			m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 			b.plantTarget(sub.ID, subTarget{sessionID: 0x10})
@@ -105,7 +106,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil)
+			m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			b.AttachSubscriptionManager(m)
 			sub := subscribeOn(t, m, 1, 0xC1, 0x10)
 			b.plantTarget(sub.ID, subTarget{sessionID: 0x10})
@@ -122,7 +123,7 @@ func TestSubscriptionTerminated_StartsTheFabricsReconnect(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			nw := newTestNet()
 			b, adv, _, _ := startedEventBridge(t, nw)
-			m := subscription.NewManager(subscription.Config{}, nil)
+			m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			b.AttachSubscriptionManager(m)
 			b.plantTarget(subscribeOn(t, m, 2, 0xC2, 0x20).ID, subTarget{sessionID: 0x20})
 			b.WithdrawFabric(t.Context(), 2, [8]byte{0x02}, 0x22)

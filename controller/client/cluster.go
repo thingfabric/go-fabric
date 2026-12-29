@@ -94,7 +94,7 @@ type description struct {
 // name, schema's, or "Cluster$<hex>" (PeerBehavior.ts:399-401, :426-427).
 func describe(version *schema.VersionProfile, id datatype.ClusterID) *description {
 	d := &description{version: version, def: spec.DefinitionsOf(version).Cluster(id)}
-	switch name, ok := schema.ClusterName(id); {
+	switch name, ok := version.ClusterName(id); {
 	case d.def != nil:
 		d.name = d.def.Name
 	case ok:
@@ -177,7 +177,7 @@ func (c *Cluster) analyse() *shape {
 	// The features are named by the schema, which knows every snapshot
 	// cluster, generated definition or not (matter.clusters(shape.id) at
 	// PeerBehavior.ts:425-426 resolves a named cluster's model).
-	s.features = schema.ClusterFeatureNames(c.id, c.in.featureMap)
+	s.features = c.version().ClusterFeatureNames(c.id, c.in.featureMap)
 	for _, id := range s.attributes {
 		if isGlobal(id) || (def != nil && def.Attribute(id) != nil) {
 			continue
@@ -225,6 +225,9 @@ func idList[T ~uint32](n spec.Node) []T {
 // ID is the cluster id.
 func (c *Cluster) ID() datatype.ClusterID { return c.id }
 
+// version is the Matter version the cluster is described in.
+func (c *Cluster) version() *schema.VersionProfile { return c.desc.Load().version }
+
 // Name is the cluster's name: its definition's, the schema's for a named
 // cluster, "Cluster$<hex>" for an unknown one.
 func (c *Cluster) Name() string { return c.desc.Load().name }
@@ -265,7 +268,7 @@ func (c *Cluster) Revision() uint16 {
 	if s.revision != 0 {
 		return s.revision
 	}
-	if rev, ok := schema.ClusterRevision(c.id); ok {
+	if rev, ok := c.version().ClusterRevision(c.id); ok {
 		return rev
 	}
 	return 1
@@ -280,7 +283,7 @@ func (c *Cluster) FeatureMap() uint32 {
 }
 
 // Features are the codes of the features the FeatureMap sets
-// (schema.ClusterFeatureNames), nil for a cluster the snapshot does not
+// (schema.VersionProfile.ClusterFeatureNames), nil for a cluster the snapshot does not
 // know or whose FeatureMap sets none.
 func (c *Cluster) Features() []string {
 	if s := c.exposed(); s != nil {

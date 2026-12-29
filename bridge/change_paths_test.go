@@ -196,7 +196,7 @@ func TestEveryChangePathHoldsAdvancesAndMarks(t *testing.T) {
 					commitID, _ := tracetest.SpanFromContext(commit)
 					spans := map[int]string{changeID: "change", commitID: "commit"}
 					b.SetOnAttributeChange(func(context.Context, datatype.EndpointNumber, datatype.ClusterID, contract.Change) { got.hooks++ })
-					m := subscription.NewManager(subscription.Config{}, nil)
+					m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 					if err := b.AttachSubscriptionManager(m); err != nil {
 						t.Fatal(err)
 					}
@@ -250,7 +250,7 @@ func TestAChangeThatNamesNoAttributeAdvancesOnce(t *testing.T) {
 			hostNotifier
 		}{valueServer: valueServer{cluster: onoffdef.ClusterID}}
 		root.PublishClusterServers([]contract.ClusterServer{srv})
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		if err := b.AttachSubscriptionManager(m); err != nil {
 			t.Fatal(err)
 		}

@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_OperationalStateRevisionIDsAndAccess pins both
@@ -249,10 +248,10 @@ func TestParityMatterJS_OperationalStateDeviceTypes(t *testing.T) {
 		{opstate.DeviceTypeRoboticVacuumCleaner, "RoboticVacuumCleaner", rvcdef.ClusterID},
 	}
 	for _, tc := range cases {
-		if name, _ := schema.DeviceTypeName(tc.dt); name != tc.name {
+		if name, _ := versiontest.Profile().DeviceTypeName(tc.dt); name != tc.name {
 			t.Errorf("device type 0x%04X is %q, want %q", tc.dt, name, tc.name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(tc.dt, tc.cluster) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(tc.dt, tc.cluster) {
 			t.Errorf("%s does not mandate 0x%04X in the snapshot", tc.name, tc.cluster)
 		}
 		build := opstate.NewOperationalState

@@ -37,11 +37,12 @@ touch no network, so a UI can show the plan before anything is written.
 
 ## The clusters to propose
 
-`link.MatchClusters(clients, servers)` takes the source endpoint's Descriptor
+`link.MatchClusters(version, clients, servers)` takes the Matter version of the
+node with the clients (`client.Node.Version`), the source endpoint's Descriptor
 ClientList and the target endpoint's ServerList and returns the clusters both
 have. `Proposed` marks those a link should name unless the user says
-otherwise: the application clusters (`schema.ClusterClassification`) that the
-schema does not mark as never directed by a Binding (`schema.ClusterBindable`,
+otherwise: the application clusters (`schema.VersionProfile.ClusterClassification`) that the
+schema does not mark as never directed by a Binding (`schema.VersionProfile.ClusterBindable`,
 a mark of matter.js's own). A dimmer switch and a dimmable light so propose
 OnOff and LevelControl, and ScenesManagement when the switch is a client of
 it, but not Identify or Groups. It is the test matter.js makes of a client

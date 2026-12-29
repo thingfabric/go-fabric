@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ---- Case 1 ---------------------------------------------------------------
@@ -38,7 +39,7 @@ func TestHandlerParity_SendInterval_HalfUnder60s_Uses80Percent(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:282-287 (case "#determineSendingIntervals half<60s branch")
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 0    // kept as requested; the send interval is 0.8 × max
@@ -78,7 +79,7 @@ func TestHandlerParity_SendInterval_ClampedToMinIntervalFloor(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:286
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 20
@@ -121,7 +122,7 @@ func TestHandlerParity_SendInterval_CfgCeilingCaps_PublisherWins(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:334-340
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{MaxIntervalCeilingSeconds: 30}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 30}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -161,7 +162,7 @@ func TestHandlerParity_SendInterval_CfgCeilingCaps_PublisherWins(t *testing.T) {
 func TestHandlerParity_PeerCancel_RemovesSubscriptionFromActive(t *testing.T) {
 	// Mirrors matter.js packages/node/test/node/ServerSubscriptionTest.ts:181-198
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	args := defaultArgs()
 	args.FabricIndex = 1
@@ -212,7 +213,7 @@ func TestHandlerParity_Close_WhileDirty_StillMarksClosed(t *testing.T) {
 		mu.Unlock()
 		_ = sub // the test closes after Tick
 	}
-	m := newManager(subscription.Config{}, reporter)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, reporter)
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -254,7 +255,7 @@ func TestHandlerParity_Activate_PendingDirtyBeforeFirstTick_EmittedAfterFloor(t 
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:447-449
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -299,7 +300,7 @@ func TestHandlerParity_DirtyMarkDeduplication_MultipleChanges_SinglePath(t *test
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:349-360
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -349,7 +350,7 @@ func TestHandlerParity_ClosedSubscription_MarkDirtyIsNoop(t *testing.T) {
 	// (if (this.#isClosed ... ) return; guard at top of #handleClusterStateChanges)
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -402,7 +403,7 @@ func TestHandlerParity_Close_Idempotent_SecondCloseErrNotFound(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:797-799
 	// (#close returns when #markClosed finds it closed)
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil) //nolint:staticcheck // no reporter needed
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil) //nolint:staticcheck // no reporter needed
 
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
@@ -434,7 +435,7 @@ func TestHandlerParity_KeepSubscriptionsFalse_ClosePeerFreesQuota(t *testing.T) 
 	// Mirrors matter.js packages/node/src/node/server/InteractionServer.ts:657-669
 	// (keepSubscriptions=false path: existing subs cleared before new admission)
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 1}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}
 	m := newManager(cfg, nil)
 
 	// Fabric 1, peer 0xABCD — fill the per-fabric quota (max=1).
@@ -486,7 +487,7 @@ func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *tes
 	// (#prepareDataUpdate MinIntervalFloor guard)
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -538,7 +539,7 @@ func TestHandlerParity_PrepareDataUpdate_SecondChangeWithinFloor_Deferred(t *tes
 // marked IsClosed().
 func TestSubscribe_ReplaceSessionDuplicate_OlderClosedNewerSurvives(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 2}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 2}
 	m := newManager(cfg, nil)
 
 	// First subscribe: CASE session, fabric=1, peer=0xA1B2C3D4.
@@ -609,7 +610,7 @@ func TestSubscribe_ReplaceSessionDuplicate_OlderClosedNewerSurvives(t *testing.T
 // SessionID and leaves subscriptions from other sessions intact.
 func TestSubscribe_ReplaceSessionDuplicate_DoesNotAffectOtherSessions(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	// Session A — will be the target of the dedup.
 	argsA := subscription.SubscribeArgs{
@@ -677,7 +678,7 @@ func TestSubscribe_ReplaceSessionDuplicate_DoesNotAffectOtherSessions(t *testing
 // subscribe succeeds even when the fabric is already at capacity.
 func TestSubscribe_ReplaceSessionDuplicate_QuotaFreedForResubscribe(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 1}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}
 	m := newManager(cfg, nil)
 
 	args := subscription.SubscribeArgs{
@@ -732,7 +733,7 @@ func TestHandlerParity_EventPathsWiredFromSubscribeArgs(t *testing.T) {
 	// Mirrors matter.js packages/node/src/node/server/ServerSubscription.ts:172-175
 	// (#constructor keeps the request)
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	eventPath := im.ConcreteEventPath{
 		Endpoint:    1,

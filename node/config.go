@@ -1405,8 +1405,11 @@ func (c *Config) boundErrors() []error {
 		}
 	}
 	if dt := c.ProductDescription.DeviceType; dt != 0 {
-		if _, ok := schema.DeviceTypeRevision(dt); !ok {
-			errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of the schema", dt))
+		// A Version that resolves to none is an error of its own.
+		if p, err := c.Surface.Version.Profile(); err == nil {
+			if _, ok := p.DeviceTypeRevision(dt); !ok {
+				errs = append(errs, fmt.Errorf("node: ProductDescription.DeviceType 0x%04X is not a device type of Matter %s", dt, p.Line()))
+			}
 		}
 	}
 	if m, _ := responderOf(c.Network.MDNS); m.HostName != "" && (strings.ContainsAny(m.HostName, ". \t") || len(m.HostName) > maxHostLabel) {

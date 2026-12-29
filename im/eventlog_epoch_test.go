@@ -6,6 +6,8 @@ package im
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEventLog_Append_StampsEpochMilliseconds locks that Append auto-stamps
@@ -16,7 +18,7 @@ import (
 // path (which already emits milliseconds).
 func TestEventLog_Append_StampsEpochMilliseconds(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 
 	before := uint64(time.Now().UnixMilli()) //nolint:gosec // wall-clock ms is non-negative
 	log.AppendRecord(EventRecord{Endpoint: 1, Cluster: 0x0028, EventID: 0x00})

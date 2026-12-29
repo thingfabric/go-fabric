@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // lockedBufferW2B10 is a log sink the report goroutine and the test share.
@@ -46,7 +47,7 @@ func TestReportSenderPanicDropsTheReportNotTheProcessW2B10(t *testing.T) {
 	t.Parallel()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	m := subscription.NewManager(subscription.Config{}, logger)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, logger)
 
 	var mu sync.Mutex
 	calls := 0
@@ -102,7 +103,7 @@ func TestFlushSenderPanicDropsTheFlushNotTheProcessW2B10(t *testing.T) {
 	t.Parallel()
 	logs := &lockedBufferW2B10{}
 	logger := slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
-	m := subscription.NewManager(subscription.Config{}, logger)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, logger)
 
 	var mu sync.Mutex
 	var flushes, reports int

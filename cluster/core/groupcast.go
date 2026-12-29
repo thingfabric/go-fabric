@@ -208,6 +208,9 @@ type Groupcast struct {
 	nextNotifier    uint64
 
 	dataVersion contract.DataVersionTracker
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // Compile-time assertions.
@@ -239,7 +242,8 @@ func NewGroupcast(cfg GroupcastConfig) (*Groupcast, error) {
 		return nil, errors.New("core: Groupcast: the Listener feature requires AccessControl with the Auxiliary feature")
 	}
 	g := &Groupcast{
-		groups: cfg.Groups, gkm: cfg.GroupKeyManagement, acl: cfg.AccessControl, timer: cfg.TestingTimer,
+		profile: cfg.Version,
+		groups:  cfg.Groups, gkm: cfg.GroupKeyManagement, acl: cfg.AccessControl, timer: cfg.TestingTimer,
 		maxMembers: groupcastMaxMembership(cfg.Groups.MaxGroupsPerFabric()), maxMcastAddr: cfg.MaxMcastAddrCount,
 	}
 	if g.maxMcastAddr == 0 {
@@ -347,7 +351,7 @@ func (g *Groupcast) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if v, ok := g.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, g.profile, g.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return g.readPlain(ctx, attrID)
@@ -390,8 +394,7 @@ func (g *Groupcast) read(ctx context.Context, attrID datatype.AttributeID, filte
 	case spec.AttrFeatureMap:
 		return g.featureMap(), true
 	case spec.AttrClusterRevision:
-		rev, _ := schema.ClusterRevision(GroupcastClusterID)
-		return rev, true
+		return groupcastdef.Definition(g.profile).Revision, true
 	}
 	return nil, false
 }

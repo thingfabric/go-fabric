@@ -15,7 +15,7 @@ import (
 )
 
 // holdACLCluster and holdACLAttribute name AccessControl.ACL, an attribute
-// whose write access is fabric-scoped (schema.IsFabricScopedWrite).
+// whose write access is fabric-scoped (schema.VersionProfile.IsFabricScopedWrite).
 const (
 	holdACLCluster   datatype.ClusterID   = 0x001F
 	holdACLAttribute datatype.AttributeID = 0

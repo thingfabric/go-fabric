@@ -239,8 +239,8 @@ func buildDevice(ctx context.Context, t *Type, opts Options, s *settings) (*Devi
 	}
 	opts.Name = endpoint.ComposeNodeLabel(s.version, opts.Name, "")
 	for _, id := range opts.DeviceTypes {
-		if _, ok := schema.DeviceTypeRevision(id); !ok {
-			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in the schema", t.Name, uint32(id))
+		if _, ok := s.version.DeviceTypeRevision(id); !ok {
+			return nil, fmt.Errorf("device: %s: Options.DeviceTypes: device type 0x%04X is not in Matter %s", t.Name, uint32(id), s.version.Line())
 		}
 	}
 	if err := core.CheckTagList(opts.Tags); err != nil {
@@ -769,7 +769,7 @@ func (d *Device) MatterClusterServers() []contract.ClusterServer { return d.Serv
 // (Parts.ts:195-213) and leaves composition to device-type validation;
 // the device layer refuses here what it can judge without a topology: a
 // part whose device type the device type does not name as a component
-// (its deviceType requirements, schema.DeviceTypeDefinitionOf, through its
+// (its deviceType requirements, schema.VersionProfile.DeviceTypeDefinitionOf, through its
 // base types), except under a BridgedNode, whose "Separate Endpoints"
 // pattern hosts any application device type on descendants
 // (packages/node/src/endpoints/bridged-node.ts:39-73 at 2fc8945be).
@@ -1015,7 +1015,7 @@ func composes(owner, part *Type) bool {
 	seen := map[string]bool{}
 	for t := owner; t != nil && !seen[t.Name]; t = typeByName(t.Base) {
 		seen[t.Name] = true
-		dt, ok := schema.DeviceTypeDefinitionOf(t.ID)
+		dt, ok := matter16.DeviceTypeDefinitionOf(t.ID)
 		if !ok {
 			continue
 		}

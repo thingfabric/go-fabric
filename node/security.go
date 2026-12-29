@@ -748,6 +748,7 @@ func responderSessionParams(version *schema.VersionProfile, tcp bridge.TCPConfig
 // (window_acceptor.go). life is the node's lifetime.
 func wireSecurity(
 	life context.Context,
+	version *schema.VersionProfile,
 	br *Bridge,
 	st StorePort,
 	ids *caseIdentities,
@@ -769,7 +770,7 @@ func wireSecurity(
 
 	// The attach installs the bridge's report sender: every report of
 	// the manager goes out through it.
-	subs := subscription.NewManager(limits.subscriptionConfig(br.Clock()), logger)
+	subs := subscription.NewManager(limits.subscriptionConfig(version, br.Clock()), logger)
 	attachErrs = append(attachErrs, br.AttachSubscriptionManager(subs)) //nolint:contextcheck // a report runs under the subscription's own lifetime
 	// Three close observers, run in the order they are registered: the
 	// session's subscriptions fall with it; then the bridge forgets its

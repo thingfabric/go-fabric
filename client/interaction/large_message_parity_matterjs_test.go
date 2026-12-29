@@ -24,6 +24,7 @@ import (
 	"thingfabric.dev/go-fabric/client/peer"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/route"
 )
 
@@ -168,7 +169,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 	// (camera-av-stream-management.element.ts:299).
 	captureSnapshot := im.ConcreteCommandPath{Endpoint: 1, Cluster: 0x0551, Command: 0x0C}
 	inferred := func(paths ...im.ConcreteCommandPath) bool {
-		return (InvokeOptions{}).inferLargeMessage(paths...).large()
+		return (InvokeOptions{}).inferLargeMessage(versiontest.Profile(), paths...).large()
 	}
 	t.Run("inferLargeMessage", func(t *testing.T) {
 		t.Parallel()
@@ -201,7 +202,7 @@ func TestInferLargeMessageParity(t *testing.T) {
 		t.Run("preserves an explicit largeMessage:false on a command with L quality", func(t *testing.T) {
 			var o InvokeOptions
 			o.LargeMessage = &no
-			got := o.inferLargeMessage(provideOffer)
+			got := o.inferLargeMessage(versiontest.Profile(), provideOffer)
 			if got.LargeMessage != &no || *got.LargeMessage {
 				t.Errorf("LargeMessage %v, want the caller's false", got.LargeMessage)
 			}

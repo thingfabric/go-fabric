@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -1098,6 +1097,6 @@ func (offSwitch) SetOnOff(context.Context, bool) error { return nil }
 // snapshotRevision is the cluster's revision in the generated schema
 // snapshot, 0 for a cluster it does not hold.
 func snapshotRevision(id datatype.ClusterID) uint16 {
-	rev, _ := schema.ClusterRevision(id)
+	rev, _ := versiontest.Profile().ClusterRevision(id)
 	return rev
 }

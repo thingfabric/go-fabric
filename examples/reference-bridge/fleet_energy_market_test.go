@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/cluster/energy"
@@ -21,7 +22,6 @@ import (
 	egc "thingfabric.dev/go-fabric/cluster/spec/electricalgridconditions"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestEnergyMarketWireShapes fires the triggers TC-SETRF-2.2 (step 3) and
@@ -94,7 +94,7 @@ func TestEnergyMarketWireShapes(t *testing.T) {
 // (BD-Matter-ElectricalEnergyTariffWithoutTagList); anything else fails.
 func TestEnergyMarketDevices(t *testing.T) {
 	for id, want := range map[uint16]string{deviceTypeElectricalEnergyTariff: "ElectricalEnergyTariff", deviceTypeElectricalMeter: "ElectricalMeter"} {
-		if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
+		if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); name != want {
 			t.Errorf("device type 0x%04X is %q in the snapshot, want %q", id, name, want)
 		}
 	}

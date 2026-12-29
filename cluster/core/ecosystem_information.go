@@ -93,6 +93,9 @@ type EcosystemInformation struct {
 	host   specserver.HostHandlers
 	events specserver.Events
 	veto   specserver.WriteVeto
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // Compile-time assertions.
@@ -134,7 +137,7 @@ func NewEcosystemInformation(cfg EcosystemInformationConfig) (*EcosystemInformat
 	if err != nil {
 		return nil, err
 	}
-	return &EcosystemInformation{Elements: inst, dir: cfg.Directory}, nil
+	return &EcosystemInformation{profile: cfg.Version, Elements: inst, dir: cfg.Directory}, nil
 }
 
 // DirectoryChanged tells the server the host's directory moved: both
@@ -184,7 +187,7 @@ func (e *EcosystemInformation) MatterRead(ctx context.Context, attrID datatype.A
 	if v, ok := e.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, e.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, e.profile, e.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return e.readPlain(ctx, attrID)

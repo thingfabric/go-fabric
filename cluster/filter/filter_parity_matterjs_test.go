@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_FilterServers builds every feature selection and
@@ -76,7 +75,7 @@ func TestParityMatterJS_FilterSnapshot(t *testing.T) {
 			t.Errorf("LastChangedTime %+v", a)
 		}
 		for _, dt := range []uint32{0x002D, 0x007A} { // AirPurifier, ExtractorHood
-			if allowed, known := schema.DeviceTypeAllowsServerCluster(datatype.DeviceTypeID(dt), datatype.ClusterID(id)); !allowed || !known {
+			if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(datatype.DeviceTypeID(dt), datatype.ClusterID(id)); !allowed || !known {
 				t.Errorf("device type 0x%04X does not offer 0x%04X", dt, id)
 			}
 		}

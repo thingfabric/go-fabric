@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestIsTimedInvoke covers timed-required (cluster, command) pairs of
@@ -48,7 +48,7 @@ func TestIsTimedInvoke(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
-			if got := schema.IsTimedInvoke(tc.clusterID, tc.commandID); got != tc.want {
+			if got := versiontest.Profile().IsTimedInvoke(tc.clusterID, tc.commandID); got != tc.want {
 				t.Errorf("IsTimedInvoke(0x%04X, 0x%X) = %v, want %v", tc.clusterID, tc.commandID, got, tc.want)
 			}
 		})
@@ -192,7 +192,7 @@ func TestTimedInvokeParity(t *testing.T) {
 			// tc.want) is caught too.
 			for id := range tc.idRange {
 				_, wantTimed := tc.want[id]
-				gotTimed := schema.IsTimedInvoke(tc.clusterID, datatype.CommandID(id))
+				gotTimed := versiontest.Profile().IsTimedInvoke(tc.clusterID, datatype.CommandID(id))
 				if gotTimed != wantTimed {
 					t.Errorf("IsTimedInvoke(0x%04X, 0x%X) = %v, want %v (matter.js parity)", tc.clusterID, id, gotTimed, wantTimed)
 				}

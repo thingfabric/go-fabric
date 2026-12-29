@@ -8,7 +8,6 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestKeptElsewhereNamesNonVolatileAttributes: every entry of
@@ -23,7 +22,7 @@ import (
 func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 	t.Parallel()
 	for ca := range keptElsewhere {
-		if _, ok := schema.AttributeName(ca.cluster, ca.attribute); !ok {
+		if _, ok := versiontest.Profile().AttributeName(ca.cluster, ca.attribute); !ok {
 			t.Errorf("keptElsewhere 0x%04X/0x%04X: no such attribute in the schema", ca.cluster, ca.attribute)
 			continue
 		}
@@ -40,7 +39,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 		}
 	}
 	for c := range keptElsewhereClusters {
-		if _, ok := schema.ClusterName(c); !ok {
+		if _, ok := versiontest.Profile().ClusterName(c); !ok {
 			t.Errorf("keptElsewhereClusters 0x%04X: no such cluster in the schema", c)
 			continue
 		}
@@ -71,7 +70,7 @@ func TestKeptElsewhereNamesNonVolatileAttributes(t *testing.T) {
 func TestKeptListsHaveADecoder(t *testing.T) {
 	t.Parallel()
 	restored := map[string]bool{"CameraAvStreamManagement.StreamUsagePriorities": true}
-	for clusterID := range schema.Clusters() {
+	for clusterID := range versiontest.Profile().Clusters() {
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(clusterID)
 		if def == nil {
 			continue

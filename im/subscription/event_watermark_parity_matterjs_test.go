@@ -16,6 +16,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 func TestEventWatermarkParity(t *testing.T) {
@@ -27,8 +28,8 @@ func TestEventWatermarkParity(t *testing.T) {
 	urgentPath.IsUrgent = true
 	subscribe := func(t *testing.T, floor uint16) (*Manager, *im.EventLog, *Subscription) {
 		t.Helper()
-		m := newTestManager(Config{})
-		log := im.NewEventLog()
+		m := newTestManager(Config{Version: versiontest.Profile()})
+		log := im.NewEventLog(versiontest.Profile())
 		m.SetEventSource(log)
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1,

@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -464,13 +465,13 @@ func TestParityMatterJSBaseRequirements(t *testing.T) {
 // conformance naming them matches.
 func TestParityMatterJSStructuralConditionSpelling(t *testing.T) {
 	t.Parallel()
-	base := schema.BaseDeviceTypes()[0]
+	base := versiontest.Profile().BaseDeviceTypes()[0]
 	for _, name := range []string{string(schema.ConditionNode), string(schema.ConditionApp), string(schema.ConditionSimple), string(schema.ConditionDynamic), string(schema.ConditionComposed), string(schema.ConditionClient), string(schema.ConditionServer), string(schema.ConditionDuplicate), string(schema.ConditionEthernet), string(schema.ConditionWiFi), string(schema.ConditionThread)} {
 		if !slices.Contains(base.Conditions, schema.Condition(name)) {
 			t.Errorf("Base declares no condition spelled %q", name)
 		}
 	}
-	root, _ := schema.DeviceTypeDefinitionOf(rootID)
+	root, _ := versiontest.Profile().DeviceTypeDefinitionOf(rootID)
 	if !slices.Contains(root.Conditions, schema.ConditionCustomNetworkConfig) {
 		t.Error("RootNode declares no CustomNetworkConfig")
 	}

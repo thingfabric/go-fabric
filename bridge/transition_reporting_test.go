@@ -115,7 +115,7 @@ func TestCommandLeavesSelfReportedAttributesToTheServer(t *testing.T) {
 		}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		currentLevel := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0008, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		onLevel := currentLevel
 		onLevel.Attribute = 0x0011

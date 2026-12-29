@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // modeBase is ModeBase itself (mode-base.element.ts:19-56). It has no
@@ -195,7 +194,7 @@ func TestParityMatterJS_ModeBaseFeatures(t *testing.T) {
 func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 	t.Parallel()
 	const rvc, washer, dishwasher, dryer = 0x0074, 0x0073, 0x0075, 0x007C
-	if !schema.DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
+	if !versiontest.Profile().DeviceTypeRequiresServerCluster(rvc, rvcrunmode.ClusterID) {
 		t.Error("RoboticVacuumCleaner does not mandate RvcRunMode")
 	}
 	for _, c := range []struct {
@@ -207,7 +206,7 @@ func TestParityMatterJS_ModeBaseDeviceTypes(t *testing.T) {
 		{dryer, laundrywashermode.ClusterID},
 		{dishwasher, dishwashermode.ClusterID},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
+		if ok, _ := versiontest.Profile().DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}

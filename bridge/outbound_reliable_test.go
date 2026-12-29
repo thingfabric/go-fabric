@@ -473,7 +473,7 @@ func TestReport_PeerUnreachable_ClosesSubscriptionWithoutMRP(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
 
 		b.mu.Lock()
@@ -537,7 +537,7 @@ func TestReport_PeerUnreachable_RetriesBeforeEviction(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		mgr.SetReportSender(b.sendSubscriptionReport) // the manager is not attached
 
 		b.mu.Lock()

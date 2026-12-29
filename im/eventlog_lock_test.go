@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestEventLog_PersistRunsWithoutTheLock (ADR 0026 principle 6): the counter
@@ -18,7 +19,7 @@ import (
 // persisted.
 func TestEventLog_PersistRunsWithoutTheLock(t *testing.T) {
 	t.Parallel()
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	var (
 		mu     sync.Mutex
 		stored uint64

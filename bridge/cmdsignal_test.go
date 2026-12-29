@@ -396,7 +396,7 @@ func TestSignalEndpointsNamedAndEstablished(t *testing.T) {
 	}
 	b.signalEndpointsNamed(pairsignal.OpInvoke, 7, func() []uint16 { return invokeEndpoints(inv) })
 	b.signalEndpointsNamed(pairsignal.OpWrite, 7, func() []uint16 { return nil })
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(m)
 	s, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 2, PeerNodeID: 0x1234, SessionID: 7, MaxIntervalCeiling: 60,

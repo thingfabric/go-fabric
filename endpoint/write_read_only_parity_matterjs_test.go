@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	matterparity "thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // storingServer is a cluster server that refuses nothing: it lists the
@@ -130,8 +129,8 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 		{"no privilege", 0, contract.StatusUnsupportedAccess},
 	}
 	for _, a := range attributes {
-		if writable, known := schema.AttributeWritable(a.cluster, a.attr); !known || writable {
-			t.Errorf("%s: schema.AttributeWritable = (writable %v, known %v), want a read-only attribute", a.name, writable, known)
+		if writable, known := versiontest.Profile().AttributeWritable(a.cluster, a.attr); !known || writable {
+			t.Errorf("%s: versiontest.Profile().AttributeWritable = (writable %v, known %v), want a read-only attribute", a.name, writable, known)
 		}
 		for _, s := range subjects {
 			for _, stale := range []bool{false, true} {
@@ -171,8 +170,8 @@ func TestWriteToReadOnlyAttributeParity(t *testing.T) {
 func TestWriteToWritableAttributeKeepsItsGates(t *testing.T) {
 	t.Parallel()
 	const cluster, attr = datatype.ClusterID(0x0071), datatype.AttributeID(0x0004)
-	if writable, _ := schema.AttributeWritable(cluster, attr); !writable {
-		t.Fatalf("schema.AttributeWritable(0x%04X, 0x%04X) is read-only, want writable", cluster, attr)
+	if writable, _ := versiontest.Profile().AttributeWritable(cluster, attr); !writable {
+		t.Fatalf("versiontest.Profile().AttributeWritable(0x%04X, 0x%04X) is read-only, want writable", cluster, attr)
 	}
 	cases := []struct {
 		name   string

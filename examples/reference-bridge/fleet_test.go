@@ -67,7 +67,7 @@ func TestDeviceSideChangeReachesASubscriberThroughTheMountedEndpoint(t *testing.
 	// The test's subscription manager is attached before Start: from
 	// Start on the bridge's required ports are fixed
 	// (bridge.ErrRequiredPortFixed).
-	mgr := subscription.NewManager(subscription.Config{}, nil)
+	mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	f, n := startFleetNodeWith(t, func(n *node.Node) {
 		if err := n.Bridge().AttachSubscriptionManager(mgr); err != nil {
 			t.Fatalf("AttachSubscriptionManager: %v", err)

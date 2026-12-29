@@ -84,7 +84,7 @@ func TestWindowTransitionsReachSubscribers(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{

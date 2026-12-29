@@ -523,9 +523,9 @@ after the log recorded it and the subscriptions were told — the node-wide
 broadcast matter.js's `ChangeNotificationService` makes of each occurrence.
 It runs on the emitter's goroutine, or queued through `Node.ObserveAsync`.
 
-`schema.AttributeName`, `CommandName`, `ResponseCommandName` and
-`EventName` name the elements of every cluster of the snapshot, and
-`schema.ClusterFeatures` carries each feature's `Title`.
+`schema.VersionProfile.AttributeName`, `CommandName`, `ResponseCommandName` and
+`EventName` name the elements of every cluster of the version, and
+`schema.VersionProfile.ClusterFeatures` carries each feature's `Title`.
 
 On the controller side, each `controller/client.Node` keeps a bounded
 history of the events it delivered to `Hooks.Event` — the default

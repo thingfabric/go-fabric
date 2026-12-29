@@ -44,7 +44,7 @@ func (DispatcherCapabilities) MinInvokePrivilege(datatype.EndpointNumber, dataty
 
 // IsTimedCommand is the generated schema's verdict.
 func (DispatcherCapabilities) IsTimedCommand(_ datatype.EndpointNumber, clusterID datatype.ClusterID, cmdID datatype.CommandID) bool {
-	return schema.IsTimedInvoke(clusterID, cmdID)
+	return versiontest.Profile().IsTimedInvoke(clusterID, cmdID)
 }
 
 // AttributePathStatus answers every path as existing: its value is read at

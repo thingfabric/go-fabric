@@ -15,6 +15,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // ---- helpers ----
@@ -86,7 +87,7 @@ func newManager(cfg subscription.Config, reporter subscription.AttrsHook) *subsc
 func TestNewManager_ZeroConfig_AppliesDefaults(t *testing.T) {
 	t.Parallel()
 	// Subscribe with a valid cadence to confirm the manager accepted floor/ceiling defaults.
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	// The default floor honours the request: a MinIntervalFloor of 0 stays
 	// 0, as matter.js ServerSubscription keeps the requested floor.
 	args := defaultArgs()
@@ -100,7 +101,7 @@ func TestNewManager_ZeroConfig_AppliesDefaults(t *testing.T) {
 		t.Errorf("MinIntervalFloor = %d, want the requested 0", sub.MinIntervalFloor)
 	}
 	// A host floor still lifts it.
-	lifted, err := newManager(subscription.Config{MinIntervalFloorSeconds: 1}, nil).Subscribe(args)
+	lifted, err := newManager(subscription.Config{Version: versiontest.Profile(), MinIntervalFloorSeconds: 1}, nil).Subscribe(args)
 	if err != nil || lifted.MinIntervalFloor != 1 {
 		t.Errorf("host floor 1: MinIntervalFloor = %v (%v), want 1", lifted, err)
 	}
@@ -114,7 +115,7 @@ func TestNewManager_NilLogger_NilReporter(t *testing.T) {
 	t.Parallel()
 	// No logger, and newManager's sender discards the reports: construction
 	// and Subscribe must not panic.
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -128,7 +129,7 @@ func TestNewManager_NilLogger_NilReporter(t *testing.T) {
 
 func TestSubscribe_Success_UniqueID_ActiveOne(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -163,7 +164,7 @@ func TestSubscribe_DoesNotEmitImmediateKeepAlive(t *testing.T) {
 	// quickly. MaxIntervalCeiling=60 s, MinIntervalFloor=1 s — the
 	// engine's sendInterval clamps to ~48 s, so a properly-stamped
 	// subscription must NOT report in the 100 ms test window.
-	m := newManager(subscription.Config{TickInterval: 10 * time.Millisecond}, reporter)
+	m := newManager(subscription.Config{Version: versiontest.Profile(), TickInterval: 10 * time.Millisecond}, reporter)
 	_, err := m.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -188,7 +189,7 @@ func TestSubscribe_DoesNotEmitImmediateKeepAlive(t *testing.T) {
 
 func TestSubscribe_MultipleIDs_AreUnique(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	seen := make(map[uint32]bool)
 	for i := range 5 {
 		args := defaultArgs()
@@ -208,7 +209,7 @@ func TestSubscribe_MultipleIDs_AreUnique(t *testing.T) {
 
 func TestSubscribe_MinGtMax_ErrCadenceOutOfRange(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	args := defaultArgs()
 	args.MinIntervalFloor = 60
 	args.MaxIntervalCeiling = 30 // min > max
@@ -220,7 +221,7 @@ func TestSubscribe_MinGtMax_ErrCadenceOutOfRange(t *testing.T) {
 
 func TestSubscribe_MinBelowFloor_IsClamped(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MinIntervalFloorSeconds: 5}
+	cfg := subscription.Config{Version: versiontest.Profile(), MinIntervalFloorSeconds: 5}
 	m := newManager(cfg, nil)
 	args := defaultArgs()
 	args.MinIntervalFloor = 2 // below floor
@@ -236,7 +237,7 @@ func TestSubscribe_MinBelowFloor_IsClamped(t *testing.T) {
 
 func TestSubscribe_MaxAboveCeiling_IsCapped(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxIntervalCeilingSeconds: 120}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 120}
 	m := newManager(cfg, nil)
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -254,7 +255,7 @@ func TestSubscribe_MaxAboveCeiling_IsCapped(t *testing.T) {
 
 func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 2}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 2}
 	m := newManager(cfg, nil)
 	for i := range 2 {
 		args := defaultArgs()
@@ -282,7 +283,7 @@ func TestSubscribe_FabricQuotaExceeded(t *testing.T) {
 // at 043d5633).
 func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 3}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 3}, nil)
 	var terminated []uint32
 	state := subscription.EndFunc(func(sub *subscription.Subscription, end subscription.End) {
 		if end == subscription.EndForGood {
@@ -333,7 +334,7 @@ func TestSubscribe_EvictAtQuotaEndsTheFabricsOldest(t *testing.T) {
 
 func TestGet_Hit(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -349,7 +350,7 @@ func TestGet_Hit(t *testing.T) {
 
 func TestGet_Miss_ErrNotFound(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	_, err := m.Get(0xDEADBEEF)
 	if !errors.Is(err, subscription.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound, got %v", err)
@@ -360,7 +361,7 @@ func TestGet_Miss_ErrNotFound(t *testing.T) {
 
 func TestClose_Hit_RemovesAndMarksClosed(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, err := m.Subscribe(defaultArgs())
 	if err != nil {
 		t.Fatalf("Subscribe: %v", err)
@@ -378,7 +379,7 @@ func TestClose_Hit_RemovesAndMarksClosed(t *testing.T) {
 
 func TestClose_Miss_ErrNotFound(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	err := m.Close(0xCAFE)
 	if !errors.Is(err, subscription.ErrNotFound) {
 		t.Fatalf("expected ErrNotFound for Close miss, got %v", err)
@@ -387,7 +388,7 @@ func TestClose_Miss_ErrNotFound(t *testing.T) {
 
 func TestClose_AfterClose_GetMiss(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	sub, _ := m.Subscribe(defaultArgs())
 	_ = m.Close(sub.ID)
 	_, err := m.Get(sub.ID)
@@ -400,7 +401,7 @@ func TestClose_AfterClose_GetMiss(t *testing.T) {
 
 func TestCloseSession_OnlyAffectsMatchingSession(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	// Session 1: two subs.
 	args1 := defaultArgs()
@@ -433,7 +434,7 @@ func TestCloseSession_OnlyAffectsMatchingSession(t *testing.T) {
 
 func TestCloseFabric_OnlyAffectsTargetFabric(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	// Fabric 1: two subs.
 	args1 := defaultArgs()
@@ -470,7 +471,7 @@ func TestCloseFabric_OnlyAffectsTargetFabric(t *testing.T) {
 func TestOnAttributeChanged_NoMatchingPath_NoEffect(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -505,7 +506,7 @@ func TestOnAttributeChanged_NoMatchingPath_NoEffect(t *testing.T) {
 func TestOnAttributeChanged_MatchingPath_MarksDirty(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -540,7 +541,7 @@ func TestOnAttributeChanged_MatchingPath_MarksDirty(t *testing.T) {
 func TestWildcardPath_NoEndpoint_MatchesAllEndpoints(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	// Subscribe with a cluster-only wildcard (no Endpoint constraint).
 	args := defaultArgs()
@@ -569,7 +570,7 @@ func TestWildcardPath_NoEndpoint_MatchesAllEndpoints(t *testing.T) {
 func TestFullWildcard_MatchesAnyPath(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.AttributePaths = []im.ConcreteAttributePath{mkFullWildcard()}
@@ -593,7 +594,7 @@ func TestFullWildcard_MatchesAnyPath(t *testing.T) {
 func TestTick_MinIntervalNotElapsed_DirtyPathsRetained(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	cfg := subscription.Config{MinIntervalFloorSeconds: 5}
+	cfg := subscription.Config{Version: versiontest.Profile(), MinIntervalFloorSeconds: 5}
 	m := newManager(cfg, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
@@ -629,7 +630,7 @@ func TestTick_MinIntervalNotElapsed_DirtyPathsRetained(t *testing.T) {
 func TestTick_MinIntervalElapsed_ReporterCalledWithDirtyPaths(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -663,7 +664,7 @@ func TestTick_MinIntervalElapsed_ReporterCalledWithDirtyPaths(t *testing.T) {
 func TestTick_AfterDirtyReport_PendingDirtyEmpty(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -696,7 +697,7 @@ func TestTick_AfterDirtyReport_PendingDirtyEmpty(t *testing.T) {
 func TestTick_MaxIntervalElapsed_KeepAlive_NilPaths(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -734,7 +735,7 @@ func TestTick_MaxIntervalElapsed_KeepAlive_NilPaths(t *testing.T) {
 func TestTick_Heartbeat_FiresAtSendInterval(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -779,7 +780,7 @@ func TestTick_Heartbeat_FiresAtSendInterval(t *testing.T) {
 func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 10
@@ -818,7 +819,7 @@ func TestTick_Heartbeat_HonorsMinIntervalFloor(t *testing.T) {
 func TestTick_Heartbeat_CappedAtMaxIntervalCeiling(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -854,7 +855,7 @@ func TestTick_Heartbeat_CappedAtMaxIntervalCeiling(t *testing.T) {
 
 func TestTick_NilReporter_NoPanic(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -875,7 +876,7 @@ func TestTick_NilReporter_NoPanic(t *testing.T) {
 func TestTick_ClosedSubscription_Skipped(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	subscribedPath := mkPath(1, 0x0006, 0x0000)
 	args := defaultArgs()
@@ -904,7 +905,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 	// Not t.Parallel() — the goroutines themselves provide parallelism
 	// and this test is designed as a race detector target.
 	ch := make(chan reporterCall, 256)
-	m := newManager(subscription.Config{MaxSubscriptionsPerFabric: 16}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 16}, chanReporter(ch))
 	ctx := context.Background()
 
 	var wg sync.WaitGroup
@@ -975,7 +976,7 @@ func TestConcurrent_OnAttributeChanged_Tick_Subscribe_Close(t *testing.T) {
 // leaves non-matching subscriptions intact.
 func TestManager_ClosePeer_RemovesMatchingSubs(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	// sub1 + sub2: target (fabric=2, peer=0xABCD)
 	args1 := defaultArgs()
@@ -1051,7 +1052,7 @@ func TestManager_ClosePeer_RemovesMatchingSubs(t *testing.T) {
 // and leaves the existing subscription intact when no (fabric, peer) pair matches.
 func TestManager_ClosePeer_NoMatch_ReturnsZero(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	args := defaultArgs()
 	args.FabricIndex = 2
@@ -1078,7 +1079,7 @@ func TestManager_ClosePeer_NoMatch_ReturnsZero(t *testing.T) {
 // are released.
 func TestManager_ClosePeer_DecrementsFabricQuota(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 2}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 2}
 	m := newManager(cfg, nil)
 
 	// Fill fabric=1 to capacity.
@@ -1149,7 +1150,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 		evMu.Unlock()
 	})
 
-	m := newManager(subscription.Config{}, reporter)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, reporter)
 	subscription.HooksOf(m).SetEventsWithPaths(eventReporter)
 
 	eventPath := im.ConcreteEventPath{
@@ -1173,7 +1174,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 	sub.TouchLastReport(t0) // prime lastReport so keepalive doesn't immediately fire
 
 	// Fire a Critical event at t0: in the log first, as the bridge does.
-	log := im.NewEventLog()
+	log := im.NewEventLog(versiontest.Profile())
 	m.SetEventSource(log)
 	num := appended(log, im.EventRecord{Priority: im.EventPriorityCritical, Endpoint: 1, Cluster: 0x0006, EventID: 0x0001}).Number
 	m.OnEventFired(subscription.EventFiring{
@@ -1225,7 +1226,7 @@ func TestTick_UrgentEventAndDirty_OneReport(t *testing.T) {
 // cadence and is refused with ErrCadenceInvertedAfterClamp.
 func TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{MaxIntervalCeilingSeconds: 5}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 5}, nil)
 	args := defaultArgs()
 	args.MinIntervalFloor = 10
 	args.MaxIntervalCeiling = 30
@@ -1237,7 +1238,7 @@ func TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp(t *testing.T)
 		t.Fatalf("negotiated min=%d max=%d, want 10 and 10", sub.MinIntervalFloor, sub.MaxIntervalCeiling)
 	}
 
-	m2 := newManager(subscription.Config{MaxIntervalCeilingSeconds: 5, MinIntervalFloorSeconds: 8}, nil)
+	m2 := newManager(subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 5, MinIntervalFloorSeconds: 8}, nil)
 	args = defaultArgs()
 	args.MinIntervalFloor = 1
 	args.MaxIntervalCeiling = 30
@@ -1251,7 +1252,7 @@ func TestSubscribe_PostClampInversion_ErrCadenceInvertedAfterClamp(t *testing.T)
 // does not reject legitimate subscriptions.
 func TestSubscribe_PostClampNoInversion_Succeeds(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxIntervalCeilingSeconds: 30}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxIntervalCeilingSeconds: 30}
 	m := newManager(cfg, nil)
 
 	args := defaultArgs()
@@ -1275,7 +1276,7 @@ func TestSubscribe_PostClampNoInversion_Succeeds(t *testing.T) {
 func TestStartStop_Idempotent(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		m := newManager(subscription.Config{}, nil)
+		m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 
@@ -1299,7 +1300,7 @@ func TestStartStop_Idempotent(t *testing.T) {
 
 func TestStart_ContextCancel_RunGoroutineEnds(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{TickInterval: 10 * time.Millisecond}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile(), TickInterval: 10 * time.Millisecond}, nil)
 	ctx, cancel := context.WithCancel(context.Background())
 
 	m.Start(ctx)
@@ -1322,6 +1323,7 @@ func TestStart_TickLoop_ReporterFires(t *testing.T) {
 		ch := make(chan reporterCall, 8)
 		const tick = 10 * time.Millisecond
 		m := newManager(subscription.Config{
+			Version:                   versiontest.Profile(),
 			TickInterval:              tick,
 			MaxIntervalCeilingSeconds: 1,
 			MinIntervalFloorSeconds:   1,
@@ -1365,7 +1367,7 @@ func TestStart_TickLoop_ReporterFires(t *testing.T) {
 // CloseSession tears down subscriptions on the given session.
 func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	// Two subscriptions on different sessions.
 	args1 := defaultArgs()
@@ -1407,7 +1409,7 @@ func TestCloseSession_ClosesMatchingSessionSubscription(t *testing.T) {
 // wire before the commissioner re-CASEs.
 func TestCloseFabricExcept_PreservesExceptSession(t *testing.T) {
 	t.Parallel()
-	cfg := subscription.Config{MaxSubscriptionsPerFabric: 4}
+	cfg := subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 4}
 	m := newManager(cfg, nil)
 
 	// Two fabric-1 subscriptions on different sessions.
@@ -1485,7 +1487,7 @@ func TestCloseFabricExcept_PreservesExceptSession(t *testing.T) {
 // no subscription carries SessionID==0.
 func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 	t.Parallel()
-	m := newManager(subscription.Config{}, nil)
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, nil)
 
 	args1 := defaultArgs()
 	args1.FabricIndex = 1
@@ -1529,7 +1531,7 @@ func TestCloseFabricExcept_ZeroExcept_ClosesAll(t *testing.T) {
 func TestPrimingSubscriptionStaysSilent(t *testing.T) {
 	t.Parallel()
 	var reports int
-	m := subscription.NewHookedManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) { reports++ }, nil)
+	m := subscription.NewHookedManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) { reports++ }, nil)
 	path := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x28, Attribute: 5, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	sub, err := m.Subscribe(subscription.SubscribeArgs{PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 3, AttributePaths: []im.ConcreteAttributePath{path}, Priming: true})
 	if err != nil {
@@ -1572,7 +1574,7 @@ func TestStart_SlowReportDoesNotStallOthers(t *testing.T) {
 				<-release
 			}
 		}
-		m := newManager(subscription.Config{TickInterval: tick, MinIntervalFloorSeconds: 1}, reporter)
+		m := newManager(subscription.Config{Version: versiontest.Profile(), TickInterval: tick, MinIntervalFloorSeconds: 1}, reporter)
 		slowArgs := defaultArgs()
 		slowArgs.AttributePaths = []im.ConcreteAttributePath{mkPath(1, 6, 0)}
 		slowSub, err := m.Subscribe(slowArgs)
@@ -1638,7 +1640,7 @@ func TestStart_SlowReportDoesNotStallOthers(t *testing.T) {
 func TestOnAttributeChanged_ChangesOmittedNeverReports(t *testing.T) {
 	t.Parallel()
 	ch := make(chan reporterCall, 4)
-	m := newManager(subscription.Config{}, chanReporter(ch))
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, chanReporter(ch))
 
 	args := defaultArgs()
 	args.MinIntervalFloor = 1
@@ -1677,7 +1679,7 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	t.Parallel()
 	var mu sync.Mutex
 	var reports [][]im.ConcreteAttributePath
-	m := newManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		mu.Lock()
 		reports = append(reports, paths)
 		mu.Unlock()
@@ -1700,7 +1702,7 @@ func TestZeroFloorReportsAChangeRightAfterAReport(t *testing.T) {
 	}
 
 	// A floor the subscriber asked for still holds it.
-	held := newManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
+	held := newManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
 		t.Error("a report inside the requested 1 s floor")
 	})
 	args.MinIntervalFloor = 1
@@ -1729,7 +1731,7 @@ func TestDeferReports(t *testing.T) {
 			var start time.Time
 			var mu sync.Mutex
 			var now time.Duration
-			m := newManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
+			m := newManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
 				mu.Lock()
 				reports = append(reports, now)
 				mu.Unlock()
@@ -1784,7 +1786,7 @@ func TestDeferReports(t *testing.T) {
 	// endpoint of the invoke.
 	var mu sync.Mutex
 	n := 0
-	m := newManager(subscription.Config{}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
+	m := newManager(subscription.Config{Version: versiontest.Profile()}, func(context.Context, *subscription.Subscription, []im.ConcreteAttributePath) {
 		mu.Lock()
 		n++
 		mu.Unlock()

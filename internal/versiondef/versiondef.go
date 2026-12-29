@@ -71,3 +71,16 @@ func (d *Derived[D, T]) At(p *schema.VersionProfile) (T, error) {
 	}
 	return v, err
 }
+
+// Any is the first served version's answer to ask, ascending: for a name in a
+// text or a register, where no version is at hand. A name is the same in
+// every version that has it, so which version answers does not show.
+func Any[T any](ask func(p *schema.VersionProfile) (T, bool)) (T, bool) {
+	for _, p := range schema.VersionProfiles() {
+		if v, ok := ask(p); ok {
+			return v, true
+		}
+	}
+	var none T
+	return none, false
+}

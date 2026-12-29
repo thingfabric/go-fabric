@@ -70,7 +70,7 @@ func TestHandleInvokeRequest_TimedFromProvider(t *testing.T) {
 }
 
 // TestHandleInvokeRequest_TimedSchemaFallback: a dispatcher without the
-// provider is answered by schema.IsTimedInvoke — EnergyEvse.EnableCharging
+// provider is answered by schema.VersionProfile.IsTimedInvoke — EnergyEvse.EnableCharging
 // (0x0099/0x02) is "T" in the snapshot.
 func TestHandleInvokeRequest_TimedSchemaFallback(t *testing.T) {
 	t.Parallel()

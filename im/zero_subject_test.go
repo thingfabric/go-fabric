@@ -105,7 +105,7 @@ func TestZeroSubjectIsRefusedByTheSubjectCheck(t *testing.T) {
 func TestZeroSubjectReadsNoEvent(t *testing.T) {
 	t.Parallel()
 	for _, s := range notPeers {
-		auth := EventReadAuthorizer{Checker: &grantingDispatcher{}, Subject: s}
+		auth := EventReadAuthorizer{Version: versiontest.Profile(), Checker: &grantingDispatcher{}, Subject: s}
 		if got := AuthorizeEventReports(context.Background(), auth, []EventReport{plainEventReport()}); len(got) != 0 {
 			t.Errorf("%v: events: %+v, want none", s.AuthMode, got)
 		}

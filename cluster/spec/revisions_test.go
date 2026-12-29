@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -18,7 +19,7 @@ func TestDefinitionsHaveTheVersionsRevisions(t *testing.T) {
 	t.Parallel()
 	for _, p := range schema.VersionProfiles() {
 		held := 0
-		for id, name := range schema.Clusters() {
+		for id, name := range versiontest.Profile().Clusters() {
 			def := spec.DefinitionsOf(p).Cluster(id)
 			if def == nil {
 				continue // a cluster without a definition package

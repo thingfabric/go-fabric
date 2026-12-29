@@ -83,7 +83,7 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 				t.Fatal(err)
 			}
 			h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
-			h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+			h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 			ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0073]))
 			v0 := ep.ClusterDataVersion(srv.MatterDescribe().ID)
 			step := func(when string, advance uint32) {
@@ -111,7 +111,7 @@ func TestQuieterServerAttributeAdvancesAtTheChange(t *testing.T) {
 		inBubble(t, func(t *testing.T) {
 			srv := &colourServer{}
 			h := newAppHarness(t, appDevice{deviceType: 0x0073, servers: []contract.ClusterServer{srv}})
-			mgr := subscription.NewManager(subscription.Config{}, nil)
+			mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 			h.bridge.AttachSubscriptionManager(mgr)
 			ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0073]))
 			v0 := ep.ClusterDataVersion(ccdef.ClusterID)
@@ -185,7 +185,7 @@ func TestQuieterChangeDuringACommandAdvancesAtTheCommand(t *testing.T) {
 		port := &engineLevelPort{level: 10}
 		srv := mustServer(levelcontrol.New(levelcontrol.PortConfig{Version: versiontest.Profile(), Source: port, Transitions: &levelcontrol.Transitions{Clock: clk}}))
 		h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
-		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		h.bridge.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		epID := h.endpoints[0x0101]
 		ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(epID))
 		v0 := ep.ClusterDataVersion(lvldef.ClusterID)

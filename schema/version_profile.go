@@ -21,15 +21,14 @@ import (
 // built, and every layer below them takes a value from the profile: none
 // compares a version.
 //
-// The table (version_profiles_gen.go) is generated from parity/schema.json.
-// A profile is immutable; the zero value is none.
+// It is also where every fact of the version's model is looked up: names,
+// access, order, the timed and Large Message qualities, the requirements of
+// the device types. There is no lookup without a version. A cluster's whole
+// definition is cluster/spec.DefinitionsOf(p); a server serves the
+// ClusterRevision of that definition, which a test holds to the profile's.
 //
-// A server does NOT yet serve its ClusterRevision from the profile: it
-// serves the one of its cluster's definition (cluster/spec/<cluster>), of
-// which there is one for all versions. [VersionProfile.ClusterRevision]
-// states the version's, a test holds the definitions to it, and it becomes
-// the source once the definitions exist by version. The device type
-// revisions are served from the profile.
+// The profiles (version_profiles_gen.go) are generated from the versions'
+// snapshots. A profile is immutable; the zero value is none.
 type VersionProfile struct {
 	line                     string
 	level                    Level
@@ -37,8 +36,17 @@ type VersionProfile struct {
 	specificationVersion     uint32
 	dataModelRevision        uint16
 	interactionModelRevision datatype.InteractionModelRevision
-	clusterRevisions         map[datatype.ClusterID]uint16
-	deviceTypeRevisions      map[datatype.DeviceTypeID]uint16
+	// tables hold the facts; a method reads them through facts.
+	tables tables
+}
+
+// facts are the tables of p. A lookup without a version is a wiring fault: a
+// part built without the Version of its configuration.
+func (p *VersionProfile) facts() *tables {
+	if p == nil {
+		panic("schema: a model lookup without a Matter version: something was built from a configuration without its Version")
+	}
+	return &p.tables
 }
 
 // Line is the version as a host names it, a line such as "1.6".
@@ -67,18 +75,20 @@ func (p *VersionProfile) InteractionModelRevision() datatype.InteractionModelRev
 }
 
 // ClusterRevision is the cluster's revision in the version; false for a
-// cluster the version does not have. It is not yet what a server serves;
-// see [VersionProfile].
+// cluster the version does not have.
+// Mirrors matter.js packages/model/src/standard/elements/<name>.element.ts
+// ClusterRevision attribute defaults.
 func (p *VersionProfile) ClusterRevision(id datatype.ClusterID) (uint16, bool) {
-	rev, ok := p.clusterRevisions[id]
+	rev, ok := p.facts().clusterRevisions[id]
 	return rev, ok
 }
 
 // DeviceTypeRevision is the revision a Descriptor's DeviceTypeList states
 // for the device type in the version; false for a device type the version
 // does not have.
+// Mirrors matter.js packages/node/src/devices/<name>.ts revision fields.
 func (p *VersionProfile) DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, bool) {
-	rev, ok := p.deviceTypeRevisions[id]
+	rev, ok := p.facts().deviceTypeRevisions[id]
 	return rev, ok
 }
 
@@ -149,8 +159,9 @@ func init() {
 			panic(fmt.Sprintf("schema: the module serves %q: it is no test preview", v.Line))
 		}
 		base := versionProfiles[len(versionProfiles)-1]
-		types := maps.Clone(base.deviceTypeRevisions)
-		maps.Copy(types, v.DeviceTypes)
+		facts := base.tables
+		facts.deviceTypeRevisions = maps.Clone(facts.deviceTypeRevisions)
+		maps.Copy(facts.deviceTypeRevisions, v.DeviceTypes)
 		testPreviews.mu.Lock()
 		defer testPreviews.mu.Unlock()
 		if testPreviews.byLine == nil {
@@ -164,7 +175,7 @@ func init() {
 			line: v.Line, level: Level(v.Level), preview: true,
 			specificationVersion: v.SpecificationVersion, dataModelRevision: v.DataModelRevision,
 			interactionModelRevision: v.InteractionModelRevision,
-			clusterRevisions:         base.clusterRevisions, deviceTypeRevisions: types,
+			tables:                   facts,
 		}
 	}
 }

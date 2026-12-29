@@ -6,6 +6,8 @@ package subscription
 import (
 	"testing"
 	"time"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestKeepSubscriptionsFalseLeavesAPrimingSubscription: the teardown a
@@ -18,7 +20,7 @@ import (
 // a controller that subscribes twice at once keeps the first.
 func TestKeepSubscriptionsFalseLeavesAPrimingSubscription(t *testing.T) {
 	t.Parallel()
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	established, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 0xABCD, SessionID: 7, MaxIntervalCeiling: 60})
 	if err != nil {
 		t.Fatal(err)

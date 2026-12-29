@@ -28,6 +28,9 @@ const rootNodeDeviceType datatype.DeviceTypeID = 0x0016
 // ClientNode with its EndpointStructure (ClientStructure.ts:1897-1907). Its
 // methods are safe for concurrent use.
 type Endpoint struct {
+	// version is the Matter version the peer is described in.
+	version *schema.VersionProfile
+
 	// mu is the owning Node's lock (Node.mu), shared by the structure and
 	// every Endpoint and Cluster of the image; it guards this endpoint's
 	// fields.
@@ -50,8 +53,8 @@ type Endpoint struct {
 // newEndpoint is the endpoint #endpointFor creates (ClientStructure.ts:1122-1148):
 // "Unknown", of the unknown device type and revision, classified simple
 // (EndpointType.ts:31).
-func newEndpoint(mu *sync.RWMutex, number datatype.EndpointNumber) *Endpoint {
-	return &Endpoint{mu: mu, number: number, deviceType: UnknownDeviceType, classification: schema.DeviceClassSimple, name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
+func newEndpoint(mu *sync.RWMutex, version *schema.VersionProfile, number datatype.EndpointNumber) *Endpoint {
+	return &Endpoint{version: version, mu: mu, number: number, deviceType: UnknownDeviceType, classification: schema.DeviceClassSimple, name: "Unknown", clusters: map[datatype.ClusterID]*Cluster{}}
 }
 
 // Number is the endpoint number.

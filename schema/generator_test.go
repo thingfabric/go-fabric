@@ -267,3 +267,98 @@ func TestGeneratorStatesTheEnumsAndRefusesAnUnknownValue(t *testing.T) {
 		}
 	}
 }
+
+// laterSnapshot is snap as the snapshot of Matter 1.7.0 from another commit.
+func laterSnapshot(snap string) string {
+	return strings.NewReplacer(`"1.6.1"`, `"1.7.0"`, `17170688`, `17235968`, `0123456789`, `9876543210`).Replace(snap)
+}
+
+// runGeneratorInputs runs the generator over the snapshots, written as
+// a.json, b.json and so on, in that order; schema/ starts with an old
+// clusters.go.
+func runGeneratorInputs(t *testing.T, snaps ...string) (root, out string, err error) {
+	t.Helper()
+	root = t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "schema"), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "schema", "clusters.go"), []byte("old clusters\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	names := make([]string, len(snaps))
+	for i, snap := range snaps {
+		names[i] = string(rune('a'+i)) + ".json"
+		if err := os.WriteFile(filepath.Join(root, names[i]), []byte(snap), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := exec.Command(schemaGenerator(t), "-root", root, "-inputs", strings.Join(names, ",")).CombinedOutput() //nolint:gosec // G204: the generator built above
+	return root, string(b), err
+}
+
+// TestGeneratorWritesTheTablesOfTwoVersions: over the snapshots of two
+// Matter versions a table the second states otherwise gets a complete
+// variable of its own, one it states alike is held once by both profiles,
+// and a name only one version has says so.
+func TestGeneratorWritesTheTablesOfTwoVersions(t *testing.T) {
+	t.Parallel()
+	const (
+		percent = `{"id":1,"name":"Percent","effective":{"access":{"rw":"RW","readPriv":"V","writePriv":"O"}}}`
+		fresh   = `{"id":2,"name":"Fresh","effective":{"access":{"rw":"RW","readPriv":"V","writePriv":"M"}}}`
+	)
+	first := strings.Replace(synthSnapshot(percent, ``), `"conditions":[]`, `"conditions":["Sample"]`, 1)
+	second := strings.NewReplacer(`"revision":1,"featureMap"`, `"revision":2,"featureMap"`, `"conditions":[]`, `"conditions":["Sample","Other"]`).
+		Replace(laterSnapshot(synthSnapshot(percent+`,`+fresh, ``)))
+	root, out, err := runGeneratorInputs(t, first, second)
+	if err != nil {
+		t.Fatalf("generator: %v\n%s", err, out)
+	}
+	clusters, names := readGenerated(t, root, "clusters.go"), readGenerated(t, root, "element_names_gen.go")
+	profiles := strings.Join(strings.Fields(readGenerated(t, root, "version_profiles_gen.go")), " ")
+	for _, c := range []struct{ what, in, want string }{
+		{"the first version's revision", tableRows(clusters, "clusterRevisions"), "0x0006: 1,"},
+		{"the second version's revision", tableRows(clusters, "clusterRevisionsV1_7"), "0x0006: 2,"},
+		{"the comment of a table of its own", clusters, "// clusterRevisionsV1_7 is [clusterRevisions] of Matter 1.7."},
+		{"the first version's names", tableRows(names, "attributeNames"), `"Percent"`},
+		{"the second version's names, the shared one", tableRows(names, "attributeNamesV1_7"), `"Percent"`},
+		{"the second version's names, the added one", tableRows(names, "attributeNamesV1_7"), `"Fresh"`},
+		{"the profile of the first version", profiles, "clusterRevisions: clusterRevisions,"},
+		{"the profile of the second version", profiles, "clusterRevisions: clusterRevisionsV1_7,"},
+		{"a condition of one version", readGenerated(t, root, "devicetype_requirements_gen.go"), "Matter 1.7"},
+		{"the second snapshot's digest", readGenerated(t, root, "schema_provenance_gen.go"), "SchemaSnapshotSHA256V1_7"},
+	} {
+		if !strings.Contains(c.in, c.want) {
+			t.Errorf("%s: no %q in\n%.600s", c.what, c.want, c.in)
+		}
+	}
+	if strings.Contains(tableRows(names, "attributeNames"), "Fresh") {
+		t.Error("the first version's table has the second version's attribute")
+	}
+	if strings.Contains(clusters, "clusterNamesV1_7") || strings.Count(profiles, "clusterNames: clusterNames,") != 2 {
+		t.Error("the clusters' names, alike in both versions, are not one table held by both profiles")
+	}
+}
+
+// TestGeneratorRefusesASecondSnapshot: snapshots that are not ascending
+// versions, and a second one that fails, stop the generation by the name of
+// what is wrong and leave every file as it was.
+func TestGeneratorRefusesASecondSnapshot(t *testing.T) {
+	t.Parallel()
+	good := synthSnapshot(``, ``)
+	for name, c := range map[string]struct {
+		snaps []string
+		want  string
+	}{
+		"descending":        {[]string{laterSnapshot(good), good}, "1.6"},
+		"one version twice": {[]string{good, good}, "1.6"},
+		"a failing table":   {[]string{good, laterSnapshot(strings.Replace(good, `"globalAttributeOrder":[65533]`, `"globalAttributeOrder":[]`, 1))}, "matter 1.7"},
+	} {
+		root, out, err := runGeneratorInputs(t, c.snaps...)
+		if err == nil || !strings.Contains(out, c.want) {
+			t.Errorf("%s: generator %v, want a refusal naming %q\n%s", name, err, c.want, out)
+		}
+		if got := readGenerated(t, root, "clusters.go"); got != "old clusters\n" {
+			t.Errorf("%s: clusters.go was rewritten by a failed run", name)
+		}
+	}
+}

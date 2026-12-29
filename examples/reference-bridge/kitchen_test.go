@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dishwasheralarm "thingfabric.dev/go-fabric/cluster/spec/dishwasheralarm"
@@ -27,7 +28,6 @@ import (
 	tcdef "thingfabric.dev/go-fabric/cluster/spec/temperaturecontrol"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestOvenHasItsHeatingCavityPart: the Oven's mandatory
@@ -36,7 +36,7 @@ import (
 // OvenCavityOperationalState and TemperatureControl (TN); the device-type
 // validator reports nothing for either endpoint.
 func TestOvenHasItsHeatingCavityPart(t *testing.T) {
-	if name, _ := schema.DeviceTypeName(datatype.DeviceTypeID(deviceTypeOven)); name != "Oven" {
+	if name, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(deviceTypeOven)); name != "Oven" {
 		t.Errorf("device type 0x%04X is %q in the snapshot", deviceTypeOven, name)
 	}
 	_, br := startFleetBridge(t)

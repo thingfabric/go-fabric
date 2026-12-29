@@ -29,14 +29,14 @@ var matter16, _ = schema.VersionProfileOf("1.6")
 // at 2fc8945be (`Requirement({ name: "FixedLabel", id: 0x40, conformance:
 // "O", element: "serverCluster" })`, UserLabel likewise): the Base
 // requirements hold wherever a device type of any kind is listed
-// (ModelLookups.baseDeviceTypes; schema.BaseDeviceTypes). Read from the
+// (ModelLookups.baseDeviceTypes; schema.VersionProfile.BaseDeviceTypes). Read from the
 // snapshot, not hand-coded, so a regeneration that moves them moves the rule.
 // Descriptor (mandatory, the assembler's) and Binding (`Simple &
 // Client`, :45 — a condition the kit does not evaluate here) are not
 // plain optional and stay out.
 var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 	var out []ClusterRequirement
-	for _, b := range schema.BaseDeviceTypes() {
+	for _, b := range matter16.BaseDeviceTypes() {
 		for _, r := range b.Requirements {
 			if r.Element != schema.RequirementServerCluster || !r.HasID || r.Conformance.Text != "O" {
 				continue

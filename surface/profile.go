@@ -12,6 +12,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/surfaceseam"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -74,8 +75,8 @@ func (p ElementPattern) Matches(e Element) bool {
 }
 
 // String renders the pattern in the register's form: "cluster 0x0201
-// feature MSCH" (the feature's code from the pin's schema, its mask when
-// the schema names none), "cluster 0x0006 attribute 0x4000", "device-type
+// feature MSCH" (the feature's code, its mask when no served version names
+// one), "cluster 0x0006 attribute 0x4000", "device-type
 // 0x0301", and "level" for the zero value.
 func (p ElementPattern) String() string {
 	switch p.Kind {
@@ -84,10 +85,15 @@ func (p ElementPattern) String() string {
 	case KindDeviceType:
 		return fmt.Sprintf("device-type 0x%04X", p.ID)
 	case KindFeature:
-		for _, f := range schema.ClusterFeatures(p.Cluster) {
-			if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
-				return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, f.Name)
+		if code, ok := versiondef.Any(func(v *schema.VersionProfile) (string, bool) {
+			for _, f := range v.ClusterFeatures(p.Cluster) {
+				if f.Bit < 32 && uint32(1)<<f.Bit == p.ID {
+					return f.Name, true
+				}
 			}
+			return "", false
+		}); ok {
+			return fmt.Sprintf("cluster 0x%04X feature %s", p.Cluster, code)
 		}
 		return fmt.Sprintf("cluster 0x%04X feature 0x%X", p.Cluster, p.ID)
 	default:

@@ -83,10 +83,10 @@ func lmConcreteInvoke(cluster datatype.ClusterID, cmd datatype.CommandID) Comman
 // a wildcard path; a command without the quality is never refused.
 func TestInvokeLargeMessageGate(t *testing.T) {
 	t.Parallel()
-	if !schema.CommandLargeMessage(lmProviderCluster, datatype.CommandID(lmProvideOffer)) {
+	if !versiontest.Profile().CommandLargeMessage(lmProviderCluster, datatype.CommandID(lmProvideOffer)) {
 		t.Fatal("precondition: WebRtcTransportProvider.ProvideOffer has no Large Message quality in the schema")
 	}
-	if schema.CommandLargeMessage(lmOnOffCluster, datatype.CommandID(lmToggle)) {
+	if versiontest.Profile().CommandLargeMessage(lmOnOffCluster, datatype.CommandID(lmToggle)) {
 		t.Fatal("precondition: OnOff.Toggle has the Large Message quality")
 	}
 	base := contract.WithSubject(context.Background(), contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x77})

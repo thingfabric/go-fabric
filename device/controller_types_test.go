@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -154,7 +155,7 @@ func TestControllerDeviceTypesParity(t *testing.T) {
 			if !slices.Equal(cm, c.clientMandatory) || !slices.Equal(co, c.clientOptional) {
 				t.Errorf("clients %v / %v, want %v / %v", cm, co, c.clientMandatory, c.clientOptional)
 			}
-			def, ok := schema.DeviceTypeDefinitionOf(c.id)
+			def, ok := versiontest.Profile().DeviceTypeDefinitionOf(c.id)
 			if !ok {
 				t.Fatal("not in the snapshot")
 			}

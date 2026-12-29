@@ -12,7 +12,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_ServiceAreaServer builds every feature selection with
@@ -77,7 +76,7 @@ func TestParityMatterJS_ServiceAreaSnapshot(t *testing.T) {
 	if c := js.Command(t, "SkipArea"); c.Conformance != "[CurrentArea | Progress]" || c.Response != "SkipAreaResponse" {
 		t.Errorf("SkipArea %+v", c)
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(servicearea.DeviceTypeRoboticVacuumCleaner, sa.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(servicearea.DeviceTypeRoboticVacuumCleaner, sa.ClusterID); !allowed || !known {
 		t.Error("RoboticVacuumCleaner does not offer ServiceArea")
 	}
 }

@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -326,7 +325,7 @@ func TestIdentifyOnEveryBridgedEndpointNotOnEveryPart(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(0x0510), identifyClusterID) {
+	if versiontest.Profile().DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(0x0510), identifyClusterID) {
 		t.Fatal("the snapshot's ElectricalSensor mandates Identify now; the departure this test pins is gone — re-read by_design")
 	}
 	if !serves(topo.Endpoints[2]) {

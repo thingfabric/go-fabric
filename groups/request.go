@@ -11,6 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -88,10 +89,7 @@ func groupRequestEncoding(rev datatype.InteractionModelRevision, opts RequestOpt
 // and the destination for a group session; the path has no endpoint
 // (matter.js prints "*.onOff.on") and suppressResponse is set.
 func (s *Sender) logInvoke(ctx context.Context, path im.WildcardCommandPath, exchangeID datatype.ExchangeID) {
-	cluster, ok := schema.ClusterName(path.Cluster)
-	if !ok {
-		cluster = fmt.Sprintf("0x%x", path.Cluster)
-	}
+	cluster := clusterName(path.Cluster)
 	s.logSent(ctx, "matter.groups.invoke", exchangeID, slog.String("cluster", cluster), slog.String("command", fmt.Sprintf("0x%02x", path.Command)))
 }
 
@@ -100,11 +98,18 @@ func (s *Sender) logInvoke(ctx context.Context, path im.WildcardCommandPath, exc
 // ClientInteraction.ts:443-449 at 2fc8945be (peerAddressDiagnostic), which logs every write at info.
 // The value is left out: it may be a secret.
 func (s *Sender) logWrite(ctx context.Context, path im.ConcreteAttributePath, exchangeID datatype.ExchangeID) {
-	cluster, ok := schema.ClusterName(path.Cluster)
-	if !ok {
-		cluster = fmt.Sprintf("0x%x", path.Cluster)
-	}
+	cluster := clusterName(path.Cluster)
 	s.logSent(ctx, "matter.groups.write", exchangeID, slog.String("cluster", cluster), slog.String("attribute", fmt.Sprintf("0x%04x", path.Attribute)))
+}
+
+// clusterName is the cluster's name in the log, its id for one no served
+// version has.
+func clusterName(id datatype.ClusterID) string {
+	name, ok := versiondef.Any(func(p *schema.VersionProfile) (string, bool) { return p.ClusterName(id) })
+	if !ok {
+		return fmt.Sprintf("0x%x", id)
+	}
+	return name
 }
 
 // logSent is the line of a group request: the group, where the message goes,

@@ -240,7 +240,7 @@ type clusterWatch struct {
 func watchCluster(t *testing.T, h *appHarness, epID datatype.EndpointNumber, cluster datatype.ClusterID) *clusterWatch {
 	t.Helper()
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{{Endpoint: epID, Cluster: cluster, HasEndpoint: true, HasCluster: true}},
@@ -446,7 +446,7 @@ func TestOverlappingWritesSettleTheHoldOnce(t *testing.T) {
 	ep := &endpoint.Endpoint{Version: versiontest.Profile(), ID: 3}
 	p := im.ConcreteAttributePath{Endpoint: 3, Cluster: onoffdef.ClusterID, Attribute: onoffdef.AttrOnTime, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 	spy := &reachAttrReporterSpy{}
-	mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+	mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 	if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 		PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 600,
 		AttributePaths: []im.ConcreteAttributePath{p},

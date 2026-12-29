@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
@@ -63,8 +64,8 @@ func TestDeniedEventPathStatusesUnsupportedNode(t *testing.T) {
 	local.Node, local.HasNode = evtLocalNode, true
 	wildOther := im.ConcreteEventPath{Node: evtOtherNode, HasNode: true}
 	// A subject without any grant: the access check would deny every path.
-	denyAll := im.EventReadAuthorizer{Checker: denyingACL{}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: evtLocalNode}}
-	allowAll := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: evtLocalNode}}
+	denyAll := im.EventReadAuthorizer{Version: versiontest.Profile(), Checker: denyingACL{}, Subject: contract.Subject{AuthMode: datatype.AuthModeCASE, Fabric: 1, NodeID: 0x1111, LocalNodeID: evtLocalNode}}
+	allowAll := im.EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE, LocalNodeID: evtLocalNode}}
 	ctx := context.Background()
 
 	got := deniedStatuses(ctx, denyAll, []im.ConcreteEventPath{other})

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	electricalenergymeasurement "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
@@ -123,7 +124,7 @@ func TestCumulativeEnergyMeasuredEvent(t *testing.T) {
 			}}}})
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		var ep datatype.EndpointNumber
 		for _, e := range b.Topology().Bridged() {
 			ep = e.ID

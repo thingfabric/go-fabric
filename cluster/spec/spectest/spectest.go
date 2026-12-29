@@ -337,8 +337,7 @@ func RoundTripEvent(tb testing.TB, def *spec.Cluster, eventID datatype.EventID, 
 		tb.Fatalf("%s: no event 0x%02X", def.Name, eventID)
 	}
 	roundTripVia(tb, def.Name+"."+e.Name, e.Decode, v)
-	scope, _ := schema.EventReadScope(def.ID, eventID)
-	checkEventFabric(tb, def.Name+"."+e.Name, scope.Sensitive, v)
+	checkEventFabric(tb, def.Name+"."+e.Name, e.Access.Fabric == spec.FabricSensitive, v)
 }
 
 // checkEventFabric holds the payload of a fabric-sensitive event to
@@ -533,7 +532,7 @@ func checkWrites(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, a
 // FeatureMap is the server's own, held to the bits def defines and to
 // def's feature conformance ([spec.CheckFeatures]), and a write reaches
 // the server through the dispatcher's schema gate
-// (schema.AttributeWritable, endpoint/dispatcher.go), which answers a
+// (schema.VersionProfile.AttributeWritable, endpoint/dispatcher.go), which answers a
 // read-only attribute UNSUPPORTED_WRITE before the server sees it — as
 // matter.js's AttributeWriteResponse.ts:238-241 at 2fc8945be answers it.
 func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster) {
@@ -550,7 +549,7 @@ func CheckHandWrittenServer(tb testing.TB, srv contract.ClusterServer, def *spec
 		tb.Errorf("%s: FeatureMap 0x%X: %v", def.Name, features, err)
 	}
 	checkServer(tb, srv, def, features, func(ctx context.Context, attrID datatype.AttributeID, value any) ([]datatype.AttributeID, error) {
-		if writable, known := schema.AttributeWritable(def.ID, attrID); known && !writable {
+		if a := def.Attribute(attrID); a != nil && !a.Writable() {
 			return nil, unsupportedWrite{}
 		}
 		return srv.MatterWrite(ctx, attrID, value)

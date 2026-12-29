@@ -70,7 +70,7 @@ func TestWildcardAndGroupInvokeChangesReachASubscriber(t *testing.T) {
 				ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 				b := newReachabilityBridge(t, ep)
 				spy := &reachAttrReporterSpy{}
-				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+				mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 				breadcrumb := im.ConcreteAttributePath{Endpoint: 7, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 				if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 					PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 60,
@@ -126,7 +126,7 @@ func TestInvokeCommitAdvancesWithoutAManager(t *testing.T) {
 	inBubble(t, func(t *testing.T) {
 		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
-		attachSpied(b, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(b, newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil))
 		topoEP := b.Topology().FindByID(7)
 		v0 := topoEP.ClusterDataVersion(0x0030)
 		d := &invokeChangeDispatcher{}

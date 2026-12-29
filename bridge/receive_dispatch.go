@@ -632,7 +632,7 @@ func allConcreteInvokes(invokes []im.CommandInvocation) bool {
 // (a mismatch either way is TIMED_REQUEST_MISMATCH, an expired window
 // TIMEOUT — InteractionServer.ts:998-1009 at 2fc8945be), and a command marked
 // "T" in the matter.js model (the resolved server's
-// contract.ClusterDescription, else schema.IsTimedInvoke) invoked outside a
+// contract.ClusterDescription, else schema.VersionProfile.IsTimedInvoke) invoked outside a
 // timed interaction answers NEEDS_TIMED_INTERACTION for its own path in the
 // InvokeResponse (CommandInvokeResponse.ts:298-301), via
 // [contract.Subject.Timed].

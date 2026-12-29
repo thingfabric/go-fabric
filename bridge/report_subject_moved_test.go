@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // taggedSessions is a [supersessionRegistry] whose sessions carry CATs.
@@ -60,7 +61,7 @@ func taggedSubscription(t *testing.T) (*Bridge, *subscription.Subscription, tagg
 		map[datatype.SessionID][]uint32{taggedFormer: {readingTag}, taggedNewer: {readingTag}},
 	}
 	b.AttachSessionLookup(sessions)
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(m)
 	sub, err := m.Subscribe(subscription.SubscribeArgs{
 		FabricIndex: 1, PeerNodeID: peer, SessionID: taggedFormer, MaxIntervalCeiling: 60,

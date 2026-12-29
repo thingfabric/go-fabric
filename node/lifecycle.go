@@ -238,11 +238,11 @@ type ClusterInfo struct {
 	// ID is the cluster id.
 	ID datatype.ClusterID
 	// Name is the cluster's name in the generated schema
-	// (schema.ClusterName: "OnOff", "LevelControl", …); empty for a
+	// (schema.VersionProfile.ClusterName: "OnOff", "LevelControl", …); empty for a
 	// cluster the schema does not know (a manufacturer-specific one).
 	Name string
 	// Revision is the schema's ClusterRevision of the cluster
-	// (schema.ClusterRevision); 0 for a cluster the schema does not know.
+	// (schema.VersionProfile.ClusterRevision); 0 for a cluster the schema does not know.
 	Revision uint16
 }
 
@@ -303,8 +303,8 @@ func mountedClusters(ep *endpoint.Endpoint) []ClusterInfo {
 		}
 		seen[id] = true
 		info := ClusterInfo{ID: id}
-		info.Name, _ = schema.ClusterName(id)
-		info.Revision, _ = schema.ClusterRevision(id)
+		info.Name, _ = ep.Version.ClusterName(id)
+		info.Revision, _ = ep.Version.ClusterRevision(id)
 		out = append(out, info)
 	}
 	return out

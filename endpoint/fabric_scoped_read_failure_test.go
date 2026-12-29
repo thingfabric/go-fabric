@@ -293,7 +293,7 @@ func TestFabricScopedReadFailureAnswersFailure(t *testing.T) {
 type hostScopedReader struct{}
 
 func (hostScopedReader) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	if cluster.ScopedReadFailed(ctx, 0x003E, attrID) {
+	if cluster.ScopedReadFailed(ctx, versiontest.Profile(), 0x003E, attrID) {
 		return nil, false
 	}
 	return []uint8{1, 2}, true

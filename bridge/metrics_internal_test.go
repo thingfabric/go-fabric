@@ -190,7 +190,7 @@ func TestSubscriptionsActiveGaugePerFabric(t *testing.T) {
 	b := &Bridge{cfg: Config{Version: versiontest.Profile()}}
 	m := &recordingMetrics{}
 	b.AttachMetrics(m)
-	subs := subscription.NewManager(subscription.Config{}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	subs.SetReportSender(func(context.Context, *subscription.Subscription, subscription.Report) {})
 	sub := func(f datatype.FabricIndex, sid datatype.SessionID) *subscription.Subscription {
 		t.Helper()

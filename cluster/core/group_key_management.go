@@ -125,6 +125,9 @@ type GroupKeyManagement struct {
 	// fabric drop's removal of GroupKeyMap rows and GroupTable entries
 	// ([GroupKeyManagement.OnAttributeChange]).
 	changes cluster.AttributeChanges
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // fabricMarks is a set of fabrics; the zero value is empty and ready.
@@ -257,6 +260,7 @@ func NewGroupKeyManagement(cfg GroupKeyMgmtConfig) (*GroupKeyManagement, error) 
 		logger = slog.Default()
 	}
 	g := &GroupKeyManagement{
+		profile:               cfg.Version,
 		inst:                  inst,
 		description:           describeWithGlobals(inst, groupKeyMgmtAttrGroupTable),
 		store:                 s,
@@ -688,7 +692,7 @@ func (g *GroupKeyManagement) MatterRead(ctx context.Context, attrID datatype.Att
 	if v, ok := g.read(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, g.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, g.profile, g.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return g.readPlain(ctx, attrID)

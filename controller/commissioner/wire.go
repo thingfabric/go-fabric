@@ -44,8 +44,8 @@ func nocStatusName(status opcredsdef.NodeOperationalCertStatusEnum) string {
 
 // commandText is a command's name as the flow's messages write it, its
 // first letter small: "addNoc".
-func commandText(cluster datatype.ClusterID, command datatype.CommandID) string {
-	name, ok := schema.CommandName(cluster, command)
+func commandText(version *schema.VersionProfile, cluster datatype.ClusterID, command datatype.CommandID) string {
+	name, ok := version.CommandName(cluster, command)
 	if !ok {
 		return fmt.Sprintf("command 0x%02X", command)
 	}

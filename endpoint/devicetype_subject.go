@@ -94,7 +94,7 @@ type DeviceTypeTree struct {
 // The violations come back endpoint by endpoint in tree order.
 func (tree DeviceTypeTree) Validate() []DeviceTypeViolation {
 	facts := newSubjectFacts(tree)
-	pass := newDTPass(facts, deviceTypeLookups())
+	pass := newDTPass(facts, deviceTypeLookups(tree.Version))
 	var out []DeviceTypeViolation
 	for _, s := range tree.Endpoints {
 		if s != nil {
@@ -151,12 +151,13 @@ func (tree DeviceTypeTree) Check(ep datatype.EndpointNumber) []DeviceTypeViolati
 	if _, ok := facts.byID[ep]; !ok {
 		return nil
 	}
-	return newDTPass(facts, deviceTypeLookups()).check(ep)
+	return newDTPass(facts, deviceTypeLookups(tree.Version)).check(ep)
 }
 
 // subjectFacts answers dtFacts over a [DeviceTypeTree]: the one adapter
 // between the validation pass and its inputs.
 type subjectFacts struct {
+	version  *schema.VersionProfile
 	byID     map[datatype.EndpointNumber]DeviceTypeSubject
 	parent   map[datatype.EndpointNumber]datatype.EndpointNumber
 	children map[datatype.EndpointNumber][]datatype.EndpointNumber
@@ -172,7 +173,8 @@ type shapeAnswer struct {
 
 func newSubjectFacts(tree DeviceTypeTree) *subjectFacts {
 	f := &subjectFacts{
-		byID: map[datatype.EndpointNumber]DeviceTypeSubject{}, parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}, children: map[datatype.EndpointNumber][]datatype.EndpointNumber{},
+		version: tree.Version,
+		byID:    map[datatype.EndpointNumber]DeviceTypeSubject{}, parent: map[datatype.EndpointNumber]datatype.EndpointNumber{}, children: map[datatype.EndpointNumber][]datatype.EndpointNumber{},
 		node: tree.NodeConditions, shapes: map[datatype.EndpointNumber]map[datatype.ClusterID]shapeAnswer{},
 	}
 	// The first subject of an endpoint number is told from a later
@@ -280,7 +282,7 @@ func (f *subjectFacts) features(ep datatype.EndpointNumber, cluster datatype.Clu
 	if !ok || !sh.FeaturesKnown {
 		return nil
 	}
-	return schema.ClusterFeatureNames(cluster, sh.FeatureMap)
+	return f.version.ClusterFeatureNames(cluster, sh.FeatureMap)
 }
 
 // supports reads the server's AttributeList, AcceptedCommandList or event

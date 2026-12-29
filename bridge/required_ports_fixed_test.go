@@ -40,7 +40,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 	lookup := &missLookup{}
 	reg := &fakeSessionRegistry{}
 	tracker := mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)
-	subs := subscription.NewManager(subscription.Config{}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	provider := NewPerExchangeCaseProvider(nil)
 	for _, err := range []error{
 		b.AttachACLLister(acl), b.AttachSessionLookup(lookup), b.AttachSessionRegistry(reg),
@@ -76,7 +76,7 @@ func TestRequiredPortsAreFixedOnceStarted(t *testing.T) {
 		{"AckTracker replaced", func() error { return b.AttachAckTracker(mrp.NewAckTracker(mrp.DefaultStandaloneAckDelay)) }},
 		{"AckTracker removed", func() error { return b.AttachAckTracker(nil) }},
 		{"SubscriptionManager replaced", func() error {
-			return b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+			return b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		}},
 		{"SubscriptionManager removed", func() error { return b.AttachSubscriptionManager(nil) }},
 		{"CaseHandlerProvider replaced", func() error { return b.AttachCaseHandlerProvider(NewPerExchangeCaseProvider(nil)) }},

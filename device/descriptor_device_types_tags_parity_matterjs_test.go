@@ -21,7 +21,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // descriptorOf is the Descriptor server of d's endpoint.
@@ -53,7 +53,7 @@ func deviceTypeList(t *testing.T, desc contract.ClusterServer) []descriptordef.D
 
 func revisionOf(t *testing.T, id datatype.DeviceTypeID) uint16 {
 	t.Helper()
-	r, ok := schema.DeviceTypeRevision(id)
+	r, ok := versiontest.Profile().DeviceTypeRevision(id)
 	if !ok {
 		t.Fatalf("device type 0x%04X not in the schema", uint32(id))
 	}

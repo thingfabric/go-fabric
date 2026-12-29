@@ -141,7 +141,7 @@ func TestDeviceAdvertiserIcdAdvertisementProvider(t *testing.T) {
 func TestDeviceAdvertiserStartupWithASubscription(t *testing.T) {
 	t.Parallel()
 	b, rec := deviceAdvertiserBridge(t, TCPConfig{})
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(m)
 	announce := func(what string, want ...mdns.BroadcastEvent) {
 		t.Helper()

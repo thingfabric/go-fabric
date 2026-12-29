@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // The PumpConfigurationAndControl entry of parity/schema.json, the
@@ -210,11 +209,11 @@ func TestParityMatterJS_PumpEventsAndPriorities(t *testing.T) {
 // cluster and OnOff.
 func TestParityMatterJS_PumpDeviceType(t *testing.T) {
 	t.Parallel()
-	if name, _ := schema.DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
+	if name, _ := versiontest.Profile().DeviceTypeName(pump.DeviceTypePump); name != "Pump" {
 		t.Errorf("device type 0x%04X is %q", pump.DeviceTypePump, name)
 	}
 	for _, c := range []uint32{uint32(pumpdef.ClusterID), 0x0006} {
-		if !schema.DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(pump.DeviceTypePump, datatype.ClusterID(c)) {
 			t.Errorf("Pump does not mandate 0x%04X in the snapshot", c)
 		}
 	}

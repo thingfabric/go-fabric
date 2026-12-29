@@ -132,7 +132,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			for i := range 100 {
 				lightWithoutIdentify(f, root, "light"+strconv.Itoa(i))
 			}
-			s := newService(t, DeviceTypeValidationWarn, deviceTypeLookups(), f)
+			s := newService(t, DeviceTypeValidationWarn, deviceTypeLookups(versiontest.Profile()), f)
 			if n := countLines(s.mustPass(), "Identify"); n != 100 {
 				t.Errorf("%d lines name Identify, want 100", n)
 			}
@@ -272,7 +272,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 			// RootNode's NetworkCommissioning.
 			f, root := nodeTree()
 			f.node = assembledNodeConditions(true)(0)
-			s := newService(t, DeviceTypeValidationStrict, deviceTypeLookups(), f)
+			s := newService(t, DeviceTypeValidationStrict, deviceTypeLookups(versiontest.Profile()), f)
 			_, err := s.pass()
 			var refusal *DeviceTypeConformanceError
 			if !errors.As(err, &refusal) || len(refusal.Violations) == 0 {
@@ -322,7 +322,7 @@ func TestConstructionValidationParityMatterJS(t *testing.T) {
 				for i := range 3 {
 					lightWithoutIdentify(f, root, "light"+strconv.Itoa(i))
 				}
-				s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(), f)
+				s := newService(t, DeviceTypeValidationOff, deviceTypeLookups(versiontest.Profile()), f)
 				first := s.mustPass()
 				fridge, _ := fridgeOf(f, root, "fridge", 0)
 				second := s.mustPass()

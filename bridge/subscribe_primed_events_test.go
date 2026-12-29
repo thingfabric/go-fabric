@@ -30,7 +30,7 @@ func TestEventInThePrimingReportIsNotReportedAgain(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newACLTestBridgeNet(t, &aclStoreFake{})
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		attachSpied(b, mgr)
 		attachPASETestPeer(t, b)
 		var mu sync.Mutex
@@ -103,7 +103,7 @@ func TestReestablishedSubscriptionEventInThePrimingReportIsNotReportedAgain(t *t
 		if err := b.Reassemble(context.Background()); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		attachSpied(b, mgr)
 		lookup, peerSess := newPASETestSessions(t)
 		b.AttachSessionLookup(caseOnFabricLookup{SessionLookup: lookup, id: uint16(paseTestSessionID), fabric: fabric})

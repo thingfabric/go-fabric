@@ -43,7 +43,7 @@ func TestReassembleMarksEveryChangedPartsList(t *testing.T) {
 		}
 		b := newStartedBridgeWithSnapshotter(t, snap)
 		var got []uint16
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			mu.Lock()
 			defer mu.Unlock()
 			for _, p := range paths {

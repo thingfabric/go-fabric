@@ -19,7 +19,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 var ovenStates = []opstate.StateEntry{
@@ -79,10 +78,10 @@ func TestParityMatterJS_OvenCavitySnapshot(t *testing.T) {
 			}
 		}
 	}
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(opstate.DeviceTypeTemperatureControlledCabinet, ovendef.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(opstate.DeviceTypeTemperatureControlledCabinet, ovendef.ClusterID); !allowed || !known {
 		t.Error("TemperatureControlledCabinet does not offer OvenCavityOperationalState")
 	}
-	if !schema.DeviceTypeRequiresServerCluster(opstate.DeviceTypeMicrowaveOven, opdef.ClusterID) {
+	if !versiontest.Profile().DeviceTypeRequiresServerCluster(opstate.DeviceTypeMicrowaveOven, opdef.ClusterID) {
 		t.Error("MicrowaveOven does not mandate OperationalState")
 	}
 	srv, err := opstate.NewOperationalState(opstate.Config{Version: versiontest.Profile(), States: washerStates, DeviceType: opstate.DeviceTypeMicrowaveOven})

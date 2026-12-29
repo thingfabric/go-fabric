@@ -16,7 +16,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // flowSnapshot is the FlowMeasurement entry of parity/schema.json with
@@ -155,13 +154,13 @@ func TestParityMatterJS_FlowMeasurementConstraints(t *testing.T) {
 func TestParityMatterJS_FlowSensorDeviceType(t *testing.T) {
 	t.Parallel()
 	dt := contract.MeasurementClassDeviceType(contract.MeasurementFlow)
-	if name, _ := schema.DeviceTypeName(dt); name != "FlowSensor" {
+	if name, _ := versiontest.Profile().DeviceTypeName(dt); name != "FlowSensor" {
 		t.Errorf("MeasurementFlow device type 0x%04X is %q in matter.js, want FlowSensor", dt, name)
 	}
 	if contract.MeasurementClassClusterID(contract.MeasurementFlow) != flowdef.ClusterID {
 		t.Error("MeasurementFlow does not project to FlowMeasurement")
 	}
-	if !schema.DeviceTypeRequiresServerCluster(dt, flowdef.ClusterID) {
+	if !versiontest.Profile().DeviceTypeRequiresServerCluster(dt, flowdef.ClusterID) {
 		t.Error("FlowSensor does not mandate FlowMeasurement in the snapshot")
 	}
 }

@@ -14,6 +14,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 )
 
@@ -27,7 +28,7 @@ func TestIdleReaperSparesASessionWithASubscription(t *testing.T) {
 	t.Parallel()
 	clk := clocktest.New(time.UnixMilli(1_700_000_000_000))
 	b := newUnstartedBridge(t)
-	subs := subscription.NewManager(subscription.Config{Clock: clk}, nil)
+	subs := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), Clock: clk}, nil)
 	b.AttachSubscriptionManager(subs)
 	sessions := operational.NewManager()
 	sessions.SetClock(clk)

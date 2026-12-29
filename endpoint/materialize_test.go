@@ -167,7 +167,7 @@ func TestClusterServersBothNilReturnsNil(t *testing.T) {
 // generated schema table and not from a constant, so that a regenerated
 // schema with another revision changes what is served.
 // The lookup goes via `deviceTypeRevision(0x0013)` →
-// `schema.DeviceTypeRevision(0x13)`.
+// `schema.VersionProfile.DeviceTypeRevision(0x13)`.
 func TestBridgedNodeRevisionFromSchema(t *testing.T) {
 	t.Parallel()
 	// matter.js's BridgedNode has revision 3 (DeviceTypeList default,

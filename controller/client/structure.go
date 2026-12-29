@@ -147,7 +147,7 @@ func newStructure(mu *sync.RWMutex, log *slog.Logger, p *persister) *structure {
 		keptOffTheNode: map[uint16]bool{},
 		epoch:          &epoch{trusted: true},
 	}
-	s.root = newEndpoint(mu, 0)
+	s.root = newEndpoint(mu, s.version, 0)
 	s.root.deviceType, s.root.classification, s.root.name, s.root.installed = rootNodeDeviceType, schema.DeviceClassNode, "RootNode", true
 	s.endpoints[0] = s.root
 	s.bytes = imageEndpointBytes
@@ -263,6 +263,7 @@ func (s *structure) describePeer(specificationVersion spec.Node) {
 	}
 	s.version = version
 	for _, ep := range s.endpoints {
+		ep.version = version
 		for _, c := range ep.clusters {
 			c.desc.Store(describe(version, c.id))
 			c.current = nil
@@ -337,9 +338,9 @@ func hasChangesOmittedAttribute(c *Cluster) bool {
 		return false
 	}
 	if !c.in.attributeListReported {
-		return schema.ClusterHasChangesOmittedAttribute(c.id)
+		return c.version().ClusterHasChangesOmittedAttribute(c.id)
 	}
-	return slices.ContainsFunc(c.in.attributes, func(id datatype.AttributeID) bool { return schema.AttributeChangesOmitted(c.id, id) })
+	return slices.ContainsFunc(c.in.attributes, func(id datatype.AttributeID) bool { return c.version().AttributeChangesOmitted(c.id, id) })
 }
 
 // batch is an AttributeUpdates (ClientStructure.ts:1891-1895 at 2fc8945be): the values
@@ -715,12 +716,6 @@ func isApplication(classification schema.DeviceClass) bool {
 }
 
 // synchronizeDeviceTypes is the DeviceTypeList half of
-// deviceTypeDefinition is the snapshot's definition of a Descriptor
-// entry's 32-bit devtype-id; none for a manufacturer-specific one.
-func deviceTypeDefinition(devtype datatype.DeviceTypeID) (*schema.DeviceTypeDefinition, bool) {
-	return schema.DeviceTypeDefinitionOf(devtype)
-}
-
 // synchronizeDeviceTypes gives the endpoint its type and revision from the
 // entries of its DeviceTypeList (#synchronizeDescriptor,
 // ClientStructure.ts:1012-1061 at 2fc8945be).
@@ -733,7 +728,7 @@ func (s *structure) synchronizeDeviceTypes(ep *Endpoint, entries []descriptor.De
 		s.checkRootDeviceTypes(entries)
 	}
 	for _, dt := range entries {
-		def, known := deviceTypeDefinition(dt.DeviceType)
+		def, known := s.version.DeviceTypeDefinitionOf(dt.DeviceType)
 		isApp := known && isApplication(def.Classification)
 		// The root keeps its type and takes the revision of the first entry.
 		if ep.number == 0 && ep.deviceType != rootNodeDeviceType {
@@ -766,7 +761,7 @@ func (s *structure) noteComposition(ep *Endpoint, entries []descriptor.DeviceTyp
 	}
 	comp := schema.CompositionTree
 	for _, dt := range entries {
-		if def, ok := deviceTypeDefinition(dt.DeviceType); ok && def.Composition == schema.CompositionFullFamily {
+		if def, ok := s.version.DeviceTypeDefinitionOf(dt.DeviceType); ok && def.Composition == schema.CompositionFullFamily {
 			comp = schema.CompositionFullFamily
 		}
 	}
@@ -854,7 +849,7 @@ func (s *structure) endpointFor(number datatype.EndpointNumber) *Endpoint {
 	if ep := s.endpoints[number]; ep != nil {
 		return ep
 	}
-	ep := newEndpoint(s.mu, number)
+	ep := newEndpoint(s.mu, s.version, number)
 	s.endpoints[number] = ep
 	s.bytes += imageEndpointBytes
 	return ep

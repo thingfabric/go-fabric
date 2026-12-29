@@ -552,7 +552,7 @@ func (r *OTASoftwareUpdateRequestor) MatterRead(ctx context.Context, attrID data
 	if v, ok := r.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, r.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, r.cfg.Version, r.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return r.readPlain(attrID)

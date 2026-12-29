@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/message"
 )
 
@@ -118,7 +119,7 @@ func TestSubscriptionReportsStateWhetherTheirRouteCarriesLargeMessages(t *testin
 				if err := b.Reassemble(context.Background()); err != nil {
 					t.Fatalf("Reassemble: %v", err)
 				}
-				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, slog.New(slog.DiscardHandler)))
+				b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, slog.New(slog.DiscardHandler)))
 				attachPASETestPeer(t, b)
 				_, peerAddr := newSubscribeTestPeer(t, nw)
 				var src net.Addr = peerAddr

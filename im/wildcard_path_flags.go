@@ -51,11 +51,14 @@ const (
 // that neither the path ids nor package schema carry: the Diagnostics (K)
 // quality of a cluster and the Fixed (F) quality of an attribute. Every
 // [Dispatcher] answers them for the clusters it serves, so a filter cannot
-// lose one. The Changes Omitted (C) quality is [schema.AttributeChangesOmitted],
+// lose one. The Changes Omitted (C) quality is [schema.VersionProfile.AttributeChangesOmitted],
 // and the five global attributes are Fixed without asking.
 type ElementQualities interface {
 	DiagnosticsCluster(cluster datatype.ClusterID) bool
 	AttributeFixed(cluster datatype.ClusterID, attribute datatype.AttributeID) bool
+	// Version is the node's Matter version, whose model says which
+	// attributes are Changes Omitted.
+	Version() *schema.VersionProfile
 }
 
 // ApplyWildcardPathFlags drops from results — the expansion of the request
@@ -161,8 +164,8 @@ var wildcardSkips = []wildcardSkip{
 		return isCommandList(p.Attribute) || p.Attribute == globalAttributeList || p.Attribute == globalFeatureMap ||
 			p.Attribute == globalClusterRevision || q.AttributeFixed(p.Cluster, p.Attribute)
 	}},
-	{WildcardSkipChangesOmittedAttributes, func(_ ElementQualities, p ConcreteAttributePath) bool {
-		return schema.AttributeChangesOmitted(p.Cluster, p.Attribute)
+	{WildcardSkipChangesOmittedAttributes, func(q ElementQualities, p ConcreteAttributePath) bool {
+		return q.Version().AttributeChangesOmitted(p.Cluster, p.Attribute)
 	}},
 	{WildcardSkipDiagnosticsClusters, func(q ElementQualities, p ConcreteAttributePath) bool { return q.DiagnosticsCluster(p.Cluster) }},
 }

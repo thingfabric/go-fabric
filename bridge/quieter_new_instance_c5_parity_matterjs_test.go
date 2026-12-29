@@ -41,7 +41,7 @@ func newQuietMeterRigA7(t *testing.T, attr datatype.AttributeID, inst *atomic.In
 		}}}})
 	}
 	r.b = startOn(t, newTestNet(), r.snap, nil, Config{Version: versiontest.Profile(), Listen: "127.0.0.1:0", Clock: r.clk}, nil)
-	r.mgr = newSpiedManager(subscription.Config{Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
+	r.mgr = newSpiedManager(subscription.Config{Version: versiontest.Profile(), Clock: r.clk}, func(_ context.Context, _ *subscription.Subscription, paths []im.ConcreteAttributePath) {
 		r.reported <- paths
 	}, nil)
 	attachSpied(r.b, r.mgr)

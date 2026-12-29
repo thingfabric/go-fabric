@@ -50,7 +50,7 @@ func TestSubscribeAdmittedAtTheQuotaLogsNoRefusal(t *testing.T) {
 		if err := b.Reassemble(ctx); err != nil {
 			t.Fatalf("Reassemble: %v", err)
 		}
-		mgr := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: 1}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: 1}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)
 

@@ -160,7 +160,7 @@ func TestSetReachable_DirtiesReachableAttribute(t *testing.T) {
 		b, ep := newAssembledDeviceBridge(t)
 
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		sub, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex:        0,
 			PeerNodeID:         1,

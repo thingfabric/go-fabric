@@ -1030,7 +1030,7 @@ func (s *ICDManagement) MatterRead(ctx context.Context, attrID datatype.Attribut
 	if v, ok := s.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, s.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, s.profile, s.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return s.readPlain(attrID)

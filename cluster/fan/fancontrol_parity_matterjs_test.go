@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // The FanControl entry of parity/schema.json, the matter.js HEAD pin.
@@ -188,10 +187,10 @@ func TestParityMatterJS_FanControlDeviceTypes(t *testing.T) {
 	for id, name := range map[uint16]string{
 		uint16(fan.DeviceTypeFan): "Fan", uint16(fan.DeviceTypeAirPurifier): "AirPurifier", uint16(fan.DeviceTypeExtractorHood): "ExtractorHood",
 	} {
-		if got, _ := schema.DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
+		if got, _ := versiontest.Profile().DeviceTypeName(datatype.DeviceTypeID(id)); got != name {
 			t.Errorf("device type 0x%04X is %q, want %q", id, got, name)
 		}
-		if !schema.DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fandef.ClusterID) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(datatype.DeviceTypeID(id), fandef.ClusterID) {
 			t.Errorf("%s does not mandate FanControl in the snapshot", name)
 		}
 	}

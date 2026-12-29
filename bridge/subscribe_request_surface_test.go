@@ -85,7 +85,7 @@ func TestSubscriptionPassMaterialisesEachEndpointOnce(t *testing.T) {
 			}}, nil
 		}
 		b, nw := newStartedBridgeWithSnapshotterNet(t, snap)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b) // a PASE subscriber passes the ACL gate
 		peerConn, peerAddr := newSubscribeTestPeer(t, nw)

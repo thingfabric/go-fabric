@@ -18,7 +18,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -550,7 +549,7 @@ func TestNilSourceReadsNullAndRefusesCommands(t *testing.T) {
 func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 	t.Parallel()
 
-	want, ok := schema.ClusterRevision(msdef.ClusterID)
+	want, ok := versiontest.Profile().ClusterRevision(msdef.ClusterID)
 	if !ok {
 		t.Fatalf("cluster %#04x missing from the generated schema", msdef.ClusterID)
 	}
@@ -562,6 +561,6 @@ func TestRevisionComesFromTheGeneratedSnapshot(t *testing.T) {
 // snapshotRevision is the cluster's revision in the generated schema
 // snapshot, 0 for a cluster it does not hold.
 func snapshotRevision(id datatype.ClusterID) uint16 {
-	rev, _ := schema.ClusterRevision(id)
+	rev, _ := versiontest.Profile().ClusterRevision(id)
 	return rev
 }

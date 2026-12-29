@@ -14,7 +14,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/measurement"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBuiltinMaterializersAreInstalled pins which built-in classes carry
@@ -135,7 +134,7 @@ func (s *recordingServer) MatterDescribe() contract.ClusterDescription {
 }
 
 // TestEveryMeasurementDeviceTypeHasASchemaName: every device type a
-// built-in measurement class advertises is named by schema.DeviceTypeName,
+// built-in measurement class advertises is named by schema.VersionProfile.DeviceTypeName,
 // the module's one device-type name — the guard contract.DeviceTypeName's
 // test held for issue #57 (SoilSensor, 0x0045).
 func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
@@ -145,12 +144,12 @@ func TestEveryMeasurementDeviceTypeHasASchemaName(t *testing.T) {
 		if dt == 0 {
 			continue
 		}
-		if name, ok := schema.DeviceTypeName(dt); !ok || name == "" {
+		if name, ok := versiontest.Profile().DeviceTypeName(dt); !ok || name == "" {
 			t.Errorf("measurement class %d advertises 0x%04X, which schema does not name", class, dt)
 		}
 	}
-	if name, _ := schema.DeviceTypeName(0x0045); name != "SoilSensor" {
-		t.Errorf("schema.DeviceTypeName(0x0045) = %q, want SoilSensor", name)
+	if name, _ := versiontest.Profile().DeviceTypeName(0x0045); name != "SoilSensor" {
+		t.Errorf("versiontest.Profile().DeviceTypeName(0x0045) = %q, want SoilSensor", name)
 	}
 }
 

@@ -50,7 +50,7 @@ func listedDeviceTypes(ep *Endpoint) []datatype.DeviceTypeID {
 // effectiveComposition is EndpointComposition.FullFamily).
 func composesFullFamily(ep *Endpoint) bool {
 	for _, id := range listedDeviceTypes(ep) {
-		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok && dt.Composition == schema.CompositionFullFamily {
+		if dt, ok := ep.Version.DeviceTypeDefinitionOf(id); ok && dt.Composition == schema.CompositionFullFamily {
 			return true
 		}
 	}

@@ -31,7 +31,7 @@ func TestInvokeDelayReportDataDefersSubscriptions(t *testing.T) {
 		b := newReachabilityBridge(t, &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x0100})
 		var mu sync.Mutex
 		reported := map[uint32]int{}
-		mgr := newSpiedManager(subscription.Config{}, func(_ context.Context, sub *subscription.Subscription, _ []im.ConcreteAttributePath) {
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(_ context.Context, sub *subscription.Subscription, _ []im.ConcreteAttributePath) {
 			mu.Lock()
 			reported[sub.ID]++
 			mu.Unlock()

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestPrimedEventsAreNotReportedAgain: an event that fires while a
@@ -22,8 +23,8 @@ func TestPrimedEventsAreNotReportedAgain(t *testing.T) {
 	path := im.ConcreteEventPath{HasEndpoint: true, HasCluster: true, HasEvent: true, Endpoint: 1, Cluster: 0x003B, Event: 0x01}
 	setup := func(t *testing.T) (*Manager, *im.EventLog, *Subscription) {
 		t.Helper()
-		m := newTestManager(Config{})
-		log := im.NewEventLog()
+		m := newTestManager(Config{Version: versiontest.Profile()})
+		log := im.NewEventLog(versiontest.Profile())
 		m.SetEventSource(log)
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 3600,

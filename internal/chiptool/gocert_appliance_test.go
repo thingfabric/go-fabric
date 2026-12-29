@@ -18,7 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/windowcovering"
 	"thingfabric.dev/go-fabric/controller/client"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The appliance cases: matter.js's TS files whose DUT is a ModeSelect,
@@ -52,7 +52,7 @@ func init() {
 // a 2 s timeout (TC-DRLK-3.2.test.ts:59, :69).
 func commandSucceeds(th *goTH, n *client.Node, cluster datatype.ClusterID, cmd datatype.CommandID, fields spec.Encodable, statusTag int) (client.Result, error) {
 	var opts client.InvokeOptions
-	if schema.IsTimedInvoke(cluster, cmd) {
+	if versiontest.Profile().IsTimedInvoke(cluster, cmd) {
 		opts = client.InvokeOptions{Timed: true, TimedTimeout: 2 * time.Second}
 	}
 	r, err := th.invoke(n, cmdPath(th.ep, cluster, cmd), fields, false, opts)

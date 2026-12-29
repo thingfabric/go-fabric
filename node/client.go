@@ -514,7 +514,7 @@ func (n *Node) Bindings() *BindingManager { return n.bindings }
 
 // newBindings builds the binding manager over the node.
 func (n *Node) newBindings() (*BindingManager, error) {
-	cfg := binding.Config{Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
+	cfg := binding.Config{Version: n.version, Topology: nodeTopology{n}, Logger: n.logger, Interaction: interaction.Config{Logger: n.logger, Clock: n.cfg.Clock}}
 	// A group entry resolves through the node's group sender: the target
 	// invokes without an endpoint, suppressResponse forced.
 	cfg.Groups = binding.GroupSenderFunc(func(ctx context.Context, fabricIndex datatype.FabricIndex, groupID datatype.GroupID) (binding.GroupTarget, error) {

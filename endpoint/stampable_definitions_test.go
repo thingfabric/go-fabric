@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -22,10 +21,10 @@ import (
 func TestEveryFabricScopedAttributeIsStamped(t *testing.T) {
 	t.Parallel()
 	checked := 0
-	for cluster, name := range schema.Clusters() {
+	for cluster, name := range versiontest.Profile().Clusters() {
 		scoped := func(yield func(datatype.AttributeID) bool) {
 			for id := range datatype.AttributeID(0x5000) { // past every id of the snapshot but the global ones
-				if _, ok := schema.AttributeFabricScope(cluster, id); ok && !yield(id) {
+				if _, ok := versiontest.Profile().AttributeFabricScope(cluster, id); ok && !yield(id) {
 					return
 				}
 			}
@@ -49,7 +48,7 @@ func TestEveryFabricScopedAttributeIsStamped(t *testing.T) {
 				continue
 			}
 			checked++
-			if _, ok := schema.AttributeFabricScope(cluster, a.ID); !ok {
+			if _, ok := versiontest.Profile().AttributeFabricScope(cluster, a.ID); !ok {
 				t.Errorf("%s.%s: fabric-scoped in its definition, not for the dispatcher", name, a.Name)
 			}
 			if a.Type.Kind != spec.KindList || a.Decode == nil {

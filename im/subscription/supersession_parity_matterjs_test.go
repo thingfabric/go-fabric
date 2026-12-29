@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/im"
@@ -68,7 +69,7 @@ func (s *recordingSender) reports() []sentReport {
 func newSupersessionManager(t *testing.T) (*Manager, *recordingSender, *clocktest.Fake) {
 	t.Helper()
 	clk := clocktest.New(supersessionT0)
-	m := NewManager(Config{Clock: clk}, nil)
+	m := NewManager(Config{Version: versiontest.Profile(), Clock: clk}, nil)
 	rs := &recordingSender{clk: clk}
 	m.SetReportSender(rs.send)
 	return m, rs, clk
@@ -328,7 +329,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 	t.Run("resends attribute and event data of an update that failed on the session it left (characterization)", func(t *testing.T) {
 		t.Parallel()
 		m, rs, _ := newSupersessionManager(t)
-		log := im.NewEventLog()
+		log := im.NewEventLog(versiontest.Profile())
 		m.SetEventSource(log)
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0x1234, SessionID: 1, MaxIntervalCeiling: 60,
@@ -369,7 +370,7 @@ func TestServerSubscriptionSupersession(t *testing.T) {
 	t.Run("resends attribute and event data of an update that failed on its own session (characterization)", func(t *testing.T) {
 		t.Parallel()
 		m, rs, _ := newSupersessionManager(t)
-		log := im.NewEventLog()
+		log := im.NewEventLog(versiontest.Profile())
 		m.SetEventSource(log)
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0x1234, SessionID: 1, MaxIntervalCeiling: 60,

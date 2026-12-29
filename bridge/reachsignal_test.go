@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestMarkPeerCancel: the subscriptions a teardown may end are named
@@ -29,7 +30,7 @@ func TestMarkPeerCancel(t *testing.T) {
 			mu.Unlock()
 		}
 	})
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.AttachSubscriptionManager(m)
 	sub := func(peer datatype.NodeID, session datatype.SessionID) uint32 {
 		s, err := m.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: peer, SessionID: session, MaxIntervalCeiling: 60})
@@ -58,6 +59,6 @@ func TestMarkPeerCancel(t *testing.T) {
 func TestMarkPeerCancelWithoutRecorder(t *testing.T) {
 	t.Parallel()
 	b := newStartedBridge(t)
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	b.markPeerCancel(m, func(subscription.Info) bool { t.Fatal("a snapshot was taken without a recorder"); return false })()
 }

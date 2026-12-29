@@ -457,7 +457,7 @@ func TestKindString(t *testing.T) {
 			t.Errorf("%d: %q", k, k.String())
 		}
 	}
-	if _, err := New(Config{}); !errors.Is(err, ErrNoTopology) {
+	if _, err := New(Config{Version: versiontest.Profile()}); !errors.Is(err, ErrNoTopology) {
 		t.Fatal(err)
 	}
 	var f GroupSenderFunc = func(context.Context, datatype.FabricIndex, datatype.GroupID) (GroupTarget, error) {

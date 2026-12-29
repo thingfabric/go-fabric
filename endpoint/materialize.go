@@ -326,7 +326,7 @@ func (ep *Endpoint) measuredServers() []contract.ClusterServer {
 // PowerSourceServer and its Descriptor only).
 func partClusterServers(ep *Endpoint, inner []contract.ClusterServer) []contract.ClusterServer {
 	out := make([]contract.ClusterServer, 0, len(inner)+2)
-	if schema.DeviceTypeRequiresServerCluster(ep.DeviceType, identifyClusterID) {
+	if ep.Version.DeviceTypeRequiresServerCluster(ep.DeviceType, identifyClusterID) {
 		out = append(out, ep.identifyServer())
 	}
 	out = append(out, inner...)
@@ -461,13 +461,13 @@ func mountGroups(ep *Endpoint, identify *mattercore.Identify, inner []contract.C
 // (packages/node/src/endpoint/type/MutableEndpoint.ts:95-112).
 func stackClusterWanted(ep *Endpoint, id datatype.ClusterID) bool {
 	dt := ep.DeviceType
-	if schema.DeviceTypeRequiresServerCluster(dt, id) {
+	if ep.Version.DeviceTypeRequiresServerCluster(dt, id) {
 		return true
 	}
 	if !slices.Contains(ep.OptIn, id) {
 		return false
 	}
-	allowed, _ := schema.DeviceTypeAllowsServerCluster(dt, id)
+	allowed, _ := ep.Version.DeviceTypeAllowsServerCluster(dt, id)
 	return allowed
 }
 

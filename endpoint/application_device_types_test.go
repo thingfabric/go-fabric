@@ -27,7 +27,6 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/groups"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // The application device types the cluster/alarm, cluster/fan,
@@ -38,7 +37,7 @@ import (
 // Groups where the device type mandates it, Descriptor and
 // BridgedDeviceBasicInformation. Each case must come out carrying every
 // server cluster the matter.js Device Library makes mandatory for its
-// type (schema.DeviceTypeMandatoryServerClusters, generated from
+// type (schema.VersionProfile.DeviceTypeMandatoryServerClusters, generated from
 // packages/model/src/standard/elements/<device>.element.ts) and a
 // Descriptor that says so.
 
@@ -91,7 +90,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	servers := ClusterServers(ep)
 	mounted := clusterIDs(servers)
 
-	mandatory, known := schema.DeviceTypeMandatoryServerClusters(deviceType)
+	mandatory, known := versiontest.Profile().DeviceTypeMandatoryServerClusters(deviceType)
 	if !known {
 		t.Fatalf("device type 0x%04X has no mandatory-cluster entry in the snapshot", deviceType)
 	}
@@ -106,7 +105,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 		if id == mattercore.BridgedDeviceBasicInformationClusterID {
 			continue
 		}
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(deviceType, id); !ok {
+		if ok, _ := versiontest.Profile().DeviceTypeAllowsServerCluster(deviceType, id); !ok {
 			t.Errorf("device type 0x%04X: cluster 0x%04X is mounted but not a server cluster of the type", deviceType, id)
 		}
 	}
@@ -134,7 +133,7 @@ func assertMandatoryClusterSet(t *testing.T, ep *Endpoint, deviceType datatype.D
 	}
 	v, _ = desc.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), 0x0000) // DeviceTypeList
 	types, _ := v.([]descdef.DeviceTypeStruct)
-	wantRev, _ := schema.DeviceTypeRevision(deviceType)
+	wantRev, _ := versiontest.Profile().DeviceTypeRevision(deviceType)
 	if len(types) == 0 || types[0].DeviceType != deviceType || types[0].Revision != wantRev {
 		t.Errorf("DeviceTypeList = %+v, want the primary 0x%04X rev %d first", types, deviceType, wantRev)
 	}

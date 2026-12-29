@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/datatype"
 
@@ -33,7 +34,7 @@ func TestManagerStopDoesNotWaitOutAnUnansweredReportChunk(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-		mgr := subscription.NewManager(subscription.Config{TickInterval: 10 * time.Millisecond}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), TickInterval: 10 * time.Millisecond}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {
@@ -90,7 +91,7 @@ func TestSubscriptionCloseEndsAnOngoingReportWait(t *testing.T) {
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		var paths []im.ConcreteAttributePath
 		for _, ep := range b.Topology().Endpoints {

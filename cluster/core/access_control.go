@@ -646,7 +646,7 @@ func (a *AccessControl) MatterRead(ctx context.Context, attrID datatype.Attribut
 	if v, ok := a.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, a.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, a.profile, a.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return a.readPlain(attrID)

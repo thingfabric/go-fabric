@@ -106,7 +106,7 @@ func TestSubscribeExchangeLeavesNoReplyRoute(t *testing.T) {
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{}, nil))
+		b.AttachSubscriptionManager(subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil))
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)
 
@@ -209,7 +209,7 @@ func TestSubscribeResponseWaitsForThePrimingReportsAck(t *testing.T) {
 		)
 		b, nw := newStartedBridgeWithSnapshotterNet(t, manyTempSensorsSnapshotterForTest())
 		b.AttachAckTracker(mrp.NewAckTracker(time.Hour)) // attached after Start: no pump
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		peerConn, peerSess, peerAddr := chunkTestPeer(t, b, nw, sessionID)
 		markPASE(b, sessionID)

@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
 
@@ -58,7 +59,7 @@ func reportStateBridge(t *testing.T, quota int) (*Bridge, *subscription.Manager,
 	acl := &switchableACL{}
 	acl.set(otherAdminEntry(0xA0AD))
 	b := readsNothingBridge(t, acl, &countingOnOff{})
-	m := subscription.NewManager(subscription.Config{MaxSubscriptionsPerFabric: quota}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile(), MaxSubscriptionsPerFabric: quota}, nil)
 	if err := b.AttachSubscriptionManager(m); err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +246,7 @@ func TestARefusedFlushStartsNoReconnect(t *testing.T) {
 			t.Parallel()
 			inBubble(t, func(t *testing.T) {
 				b, adv, _, _ := startedEventBridge(t, newTestNet())
-				m := subscription.NewManager(subscription.Config{}, nil)
+				m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 				b.AttachSubscriptionManager(m)
 				sub := subscribeOn(t, m, 2, 0xC2, 0x20)
 				b.plantTarget(sub.ID, subTarget{sessionID: 0x20})
@@ -274,7 +275,7 @@ func newFailingReportRig(t *testing.T) *failingReportRig {
 	t.Helper()
 	b, nw := newStartedBridgeNet(t)
 	_, _, peer := chunkTestPeer(t, b, nw, 75)
-	r := &failingReportRig{b: b, m: subscription.NewManager(subscription.Config{}, nil)}
+	r := &failingReportRig{b: b, m: subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)}
 	b.AttachSubscriptionManager(r.m)
 	r.m.SetReportSender(func(ctx context.Context, sub *subscription.Subscription, rep subscription.Report) {
 		r.reports = append(r.reports, rep)

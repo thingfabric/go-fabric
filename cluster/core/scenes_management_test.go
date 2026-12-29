@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/core"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // sceneOnOff is an OnOff server whose On/Off commands set its state.
@@ -284,7 +283,7 @@ func TestScenesRemainingCapacityIsBoundByTheTable(t *testing.T) {
 func TestScenesParityWithSchema(t *testing.T) {
 	t.Parallel()
 	s, _ := newScenes(t, &sceneOnOff{}, nil)
-	want, ok := schema.ClusterRevision(scenesdef.ClusterID)
+	want, ok := versiontest.Profile().ClusterRevision(scenesdef.ClusterID)
 	if !ok {
 		t.Fatal("ScenesManagement missing from the schema")
 	}

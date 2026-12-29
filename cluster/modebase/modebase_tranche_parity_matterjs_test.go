@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/modebase"
 	"thingfabric.dev/go-fabric/datatype"
 	matterparity "thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // snapshotEnums reads a cluster's enum datatypes from the matter.js
@@ -148,7 +147,7 @@ func TestParityMatterJS_ModeBaseTrancheDeviceTypes(t *testing.T) {
 		{evse, energyevsemode.ClusterID},
 		{waterHeater, waterheatermode.ClusterID},
 	} {
-		if !schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) {
+		if !versiontest.Profile().DeviceTypeRequiresServerCluster(c.dt, c.cluster) {
 			t.Errorf("device type 0x%04X does not mandate 0x%04X", c.dt, c.cluster)
 		}
 	}
@@ -161,7 +160,7 @@ func TestParityMatterJS_ModeBaseTrancheDeviceTypes(t *testing.T) {
 		{cabinet, ovenmode.ClusterID},
 		{dem, deviceenergymanagementmode.ClusterID},
 	} {
-		if ok, _ := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
+		if ok, _ := versiontest.Profile().DeviceTypeAllowsServerCluster(c.dt, c.cluster); !ok {
 			t.Errorf("device type 0x%04X does not allow 0x%04X", c.dt, c.cluster)
 		}
 	}

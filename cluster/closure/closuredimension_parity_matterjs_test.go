@@ -13,7 +13,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_DimensionServer builds every FeatureMap the
@@ -68,7 +67,7 @@ func TestParityMatterJS_DimensionSnapshot(t *testing.T) {
 	if c := cd.Definition(versiontest.Profile()).Command(cd.CmdSetTarget, spec.Request).Fields[0].Constraint.Text; c != "max 10000" {
 		t.Errorf("SetTarget Position constraint %q", c)
 	}
-	allowed, known := schema.DeviceTypeAllowsServerCluster(closure.DeviceTypeClosurePanel, cd.ClusterID)
+	allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(closure.DeviceTypeClosurePanel, cd.ClusterID)
 	if !allowed || !known {
 		t.Error("ClosurePanel does not offer ClosureDimension")
 	}

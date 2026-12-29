@@ -81,7 +81,7 @@ var (
 type PeerSessionRequirement struct {
 	// LargeMessage requires a session that carries Large Messages — one
 	// bound to a TCP connection — for a command with the Large Message
-	// quality (schema.CommandLargeMessage). A required transport is the
+	// quality (schema.VersionProfile.CommandLargeMessage). A required transport is the
 	// only one a session is taken from (matter.js
 	// packages/protocol/src/peer/Peer.ts:374-381, :430-438 at 2fc8945be).
 	LargeMessage bool

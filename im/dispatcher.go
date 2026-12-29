@@ -173,7 +173,7 @@ type CommandInvokePrivilegeProvider interface {
 // [HandleInvokeRequest] consults for whether a concrete command needs a
 // timed interaction: the dispatcher asks the cluster server it resolves
 // (contract.ClusterDescription, answered from a generated definition's model)
-// and falls back to schema.IsTimedInvoke for a hand-written server or a
+// and falls back to schema.VersionProfile.IsTimedInvoke for a hand-written server or a
 // path it does not resolve. Mirrors matter.js
 // packages/protocol/src/action/server/CommandInvokeResponse.ts:298-301,
 // which reads `limits.timed` from the command's model.

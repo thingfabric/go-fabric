@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 	"thingfabric.dev/go-fabric/transport/message"
 )
@@ -101,7 +102,7 @@ func TestHostEncoderPanicInOngoingReportKeepsTheNodeW2B10(t *testing.T) {
 			t.Fatalf("Reassemble: %v", err)
 		}
 		logs := &logSinkW2B10{}
-		mgr := subscription.NewManager(subscription.Config{},
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()},
 			slog.New(slog.NewTextHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
 		b.AttachSubscriptionManager(mgr)
 		attachPASETestPeer(t, b)

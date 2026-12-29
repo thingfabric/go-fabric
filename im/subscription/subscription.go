@@ -15,6 +15,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/schema"
 )
 
 // maxSendInterval caps the publisher heartbeat so at least two reports
@@ -31,6 +32,10 @@ const maxSendInterval = 2 * time.Minute
 // map to drive reports. This file ports parts of matter.js
 // packages/node/src/node/server/ServerSubscription.ts.
 type Subscription struct {
+	// version is the node's Matter version, whose model orders the
+	// attributes of a report.
+	version *schema.VersionProfile
+
 	// reporting is set while a report for this subscription is on the
 	// wire: the engine starts no second one until it completes, as
 	// matter.js ServerSubscription #triggerSendUpdate defers an update
@@ -617,7 +622,7 @@ func (s *Subscription) takeDirtyLocked() []im.ConcreteAttributePath {
 		if c := cmp.Compare(a.Cluster, b.Cluster); c != 0 {
 			return c
 		}
-		return im.CompareAttributeIDs(a.Cluster, a.Attribute, b.Attribute)
+		return im.CompareAttributeIDs(s.version, a.Cluster, a.Attribute, b.Attribute)
 	})
 	out := make([]im.ConcreteAttributePath, len(rs))
 	for i, r := range rs {

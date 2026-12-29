@@ -157,10 +157,10 @@ func TestWrittenFabricIndexIsTheWriters(t *testing.T) {
 	t.Parallel()
 	entries := writtenEntries(7)
 	checked := 0
-	for cluster, name := range schema.Clusters() {
+	for cluster, name := range versiontest.Profile().Clusters() {
 		for id := range datatype.AttributeID(0x5000) { // past every id of the snapshot but the global ones
-			_, scoped := schema.AttributeFabricScope(cluster, id)
-			if _, readOnly := schema.AttributeWritable(cluster, id); !scoped || readOnly {
+			_, scoped := versiontest.Profile().AttributeFabricScope(cluster, id)
+			if _, readOnly := versiontest.Profile().AttributeWritable(cluster, id); !scoped || readOnly {
 				continue
 			}
 			checked++

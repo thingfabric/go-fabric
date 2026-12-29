@@ -895,7 +895,7 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 		advertiser:     advertiser,
 		sessions:       noopSessionLookup{},
 		groupMessaging: noopGroupMessaging{},
-		eventLog:       im.NewEventLog(),
+		eventLog:       im.NewEventLog(cfg.Version),
 	}
 	br.eventLog.SetClock(br.clock)
 	br.sc.init()
@@ -907,6 +907,10 @@ func New(snap Snapshotter, advertiser mdns.Advertiser, cfg Config, logger *slog.
 
 // ErrNoVersion refuses a [Config] without a Version.
 var ErrNoVersion = errors.New("bridge: no Matter version")
+
+// Version is the Matter version the bridge serves, that of its Config: a port
+// built for it is built at the same one.
+func (b *Bridge) Version() *schema.VersionProfile { return b.cfg.Version }
 
 // imRevision is the node's Interaction Model revision, which every message
 // the bridge sends states.

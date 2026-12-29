@@ -59,7 +59,7 @@ func golden(t *testing.T, name string, got []string) {
 func definitions(t *testing.T) []*spec.Cluster {
 	t.Helper()
 	var out []*spec.Cluster
-	for _, id := range slices.Sorted(maps.Keys(maps.Collect(schema.Clusters()))) {
+	for _, id := range slices.Sorted(maps.Keys(maps.Collect(versiontest.Profile().Clusters()))) {
 		if def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id); def != nil {
 			out = append(out, def)
 		}
@@ -176,11 +176,11 @@ func TestDefinitionsConformanceGolden(t *testing.T) {
 			walk(rs[n].Requirements)
 		}
 	}
-	for _, dt := range schema.BaseDeviceTypes() {
+	for _, dt := range versiontest.Profile().BaseDeviceTypes() {
 		walk(dt.Requirements)
 	}
-	for id := range schema.DeviceTypes() {
-		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok {
+	for id := range versiontest.Profile().DeviceTypes() {
+		if dt, ok := versiontest.Profile().DeviceTypeDefinitionOf(id); ok {
 			walk(dt.Requirements)
 		}
 	}

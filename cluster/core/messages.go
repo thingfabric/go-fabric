@@ -143,6 +143,9 @@ type Messages struct {
 	// them (removeFabric).
 	takeDowns  []messagesTakeDown
 	takingDown bool
+
+	// profile is the Matter version the server is built at.
+	profile *schema.VersionProfile
 }
 
 // messagesTakeDown is one removal's take-down at the presenter: the
@@ -220,7 +223,7 @@ func NewMessages(cfg MessagesConfig) (*Messages, error) {
 	if err != nil {
 		return nil, fmt.Errorf("core: Messages: %w", err)
 	}
-	m := &Messages{Elements: inst, presenter: cfg.Presenter}
+	m := &Messages{profile: cfg.Version, Elements: inst, presenter: cfg.Presenter}
 	m.log.Store(cfg.Logger)
 	return m, nil
 }
@@ -300,7 +303,7 @@ func (m *Messages) MatterRead(ctx context.Context, attrID datatype.AttributeID) 
 	if v, ok := m.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, m.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, m.profile, m.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return m.readPlain(attrID)

@@ -31,7 +31,6 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/tlv"
 )
@@ -192,7 +191,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 	// checked (script/fabricscopecheck holds the selection to the
 	// snapshot's ten lists with fabric-sensitive entry fields and six
 	// fabric-sensitive lists).
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			continue
@@ -338,7 +337,7 @@ func (s scopeStub) MatterRead(ctx context.Context, attr datatype.AttributeID) (a
 	case attr == 0xFFFC:
 		return uint32(0), true
 	case attr == 0xFFFD:
-		rev, _ := schema.ClusterRevision(s.cluster)
+		rev, _ := versiontest.Profile().ClusterRevision(s.cluster)
 		return rev, true
 	}
 	return nil, false

@@ -603,7 +603,7 @@ func (m *ClientManagement) MatterRead(ctx context.Context, attrID datatype.Attri
 	if v, ok := m.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, m.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, m.cfg.Version, m.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return m.readPlain(attrID)

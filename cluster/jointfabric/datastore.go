@@ -1012,7 +1012,7 @@ func (d *Datastore) MatterRead(ctx context.Context, attrID datatype.AttributeID)
 	if v, ok := d.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, d.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, d.profile, d.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return d.readPlain(attrID)

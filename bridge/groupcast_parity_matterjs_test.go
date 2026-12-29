@@ -21,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	gkmdef "thingfabric.dev/go-fabric/cluster/spec/groupkeymanagement"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	groupcastdef "thingfabric.dev/go-fabric/cluster/spec/groupcast"
 
@@ -28,7 +29,6 @@ import (
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -92,7 +92,7 @@ func encodeValue(t *testing.T, v any) string {
 
 // encodeScoped encodes an AccessControl attribute's value as fabric 1
 // reads it unfiltered: the value writer's bytes with the read's scope
-// applied (im.MaskFabricScoped over schema.AttributeFabricScope), so
+// applied (im.MaskFabricScoped over schema.VersionProfile.AttributeFabricScope), so
 // another fabric's entry keeps its FabricIndex alone.
 func encodeScoped(t *testing.T, v any, attrID datatype.AttributeID) string {
 	t.Helper()
@@ -100,7 +100,7 @@ func encodeScoped(t *testing.T, v any, attrID datatype.AttributeID) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope, ok := schema.AttributeFabricScope(acldef.ClusterID, attrID)
+	scope, ok := versiontest.Profile().AttributeFabricScope(acldef.ClusterID, attrID)
 	if !ok {
 		t.Fatalf("AccessControl 0x%04X has no fabric scope", attrID)
 	}

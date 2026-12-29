@@ -44,7 +44,7 @@ func TestWrittenAttributeReachesASubscriber(t *testing.T) {
 		b := newReachabilityBridge(t, ep)
 
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		nodeLabel := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: core.BridgedDeviceBasicInformationClusterID, Attribute: 0x0005,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -98,7 +98,7 @@ func TestUnchangedWrittenAttributeIsNotReported(t *testing.T) {
 		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("u"), Scope: "s", Source: labelSource{labels}}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		labelList := im.ConcreteAttributePath{
 			Endpoint: 7, Cluster: userlabeldef.ClusterID, Attribute: userlabeldef.AttrLabelList,
 			HasEndpoint: true, HasCluster: true, HasAttribute: true,
@@ -211,7 +211,7 @@ func TestCommandChangedAttributeReachesASubscriber(t *testing.T) {
 		ep := &endpointpkg.Endpoint{Version: versiontest.Profile(), ID: 7, DeviceType: 0x010A, SourceKey: endpointpkg.StringKey("i"), Scope: "s"}
 		b := newReachabilityBridge(t, ep)
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		breadcrumb := im.ConcreteAttributePath{Endpoint: 0, Cluster: 0x0030, Attribute: 0x0000, HasEndpoint: true, HasCluster: true, HasAttribute: true}
 		regulatory := breadcrumb
 		regulatory.Attribute = 0x0002

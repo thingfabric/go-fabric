@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 type linkKey struct{}
@@ -24,7 +25,7 @@ func TestReportLinks(t *testing.T) {
 	onTime := onOff
 	onTime.Attribute = 0x4001
 	level := im.ConcreteAttributePath{HasEndpoint: true, HasCluster: true, HasAttribute: true, Endpoint: 1, Cluster: 0x0008, Attribute: 0x0000}
-	m := newTestManager(Config{})
+	m := newTestManager(Config{Version: versiontest.Profile()})
 	subscribe := func(p im.ConcreteAttributePath) *Subscription {
 		t.Helper()
 		sub, err := m.Subscribe(SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: 1, MaxIntervalCeiling: 3600, AttributePaths: []im.ConcreteAttributePath{p}})

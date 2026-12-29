@@ -15,8 +15,8 @@ import (
 	pscdef "thingfabric.dev/go-fabric/cluster/spec/powersourceconfiguration"
 	userlabeldef "thingfabric.dev/go-fabric/cluster/spec/userlabel"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/internal/wrapseam"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestBaseOptionalServers: the Base device type's plain optional server
@@ -115,7 +115,7 @@ func TestBridgedPowerSourceServers(t *testing.T) {
 		got[0].Mandatory || got[1].Mandatory || got[0].Definition == nil || got[1].Definition == nil {
 		t.Fatalf("bridged power-source servers %+v, want PowerSourceConfiguration and PowerSource with their definitions", got)
 	}
-	for _, b := range schema.BaseDeviceTypes() {
+	for _, b := range versiontest.Profile().BaseDeviceTypes() {
 		if slices.Contains(b.Conditions, ConditionBridgedPowerSourceInfo) {
 			return
 		}

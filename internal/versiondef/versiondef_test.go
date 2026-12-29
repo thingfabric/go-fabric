@@ -92,3 +92,15 @@ func TestDerive(t *testing.T) {
 		t.Errorf("derived %d times, want an error tried again", calls)
 	}
 }
+
+func TestAny(t *testing.T) {
+	t.Parallel()
+	asked := 0
+	name, ok := versiondef.Any(func(p *schema.VersionProfile) (string, bool) { asked++; return p.ClusterName(0x0006) })
+	if !ok || name != "OnOff" || asked != 1 {
+		t.Errorf("Any = %q, %v after %d versions, want the first version's OnOff", name, ok, asked)
+	}
+	if name, ok := versiondef.Any(func(p *schema.VersionProfile) (string, bool) { return p.ClusterName(0xFFF1_FC00) }); ok {
+		t.Errorf("Any = %q for a cluster no version has", name)
+	}
+}

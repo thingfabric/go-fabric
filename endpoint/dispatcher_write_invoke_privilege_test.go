@@ -426,7 +426,7 @@ func TestHandleInvokeRequest_AdministerPrivilegeNotBlockedByGate(t *testing.T) {
 // the per-element privilege check does not over-reject ordinary writes.
 // The target is a writable Thermostat attribute (OccupiedHeatingSetpoint
 // 0x0012, access "RW VO") so the outcome isolates the privilege gate from
-// the schema read-only-write gate (schema.AttributeWritable).
+// the schema read-only-write gate (schema.VersionProfile.AttributeWritable).
 func TestHandleWriteRequest_OperateAttributeNotBlockedByPrivilegeGate(t *testing.T) {
 	t.Parallel()
 	d := NewTopologyDispatcher(privilegeTestTopology(t))
@@ -552,7 +552,7 @@ func TestHandleWriteRequest_WildcardEndpointAuthorizesEveryResolvedEndpoint(t *t
 }
 
 // TestTopologyDispatcher_MinReadPrivilege locks the read privilege the
-// dispatcher reports: the data model's (schema.AttributeReadPrivilege),
+// dispatcher reports: the data model's (schema.VersionProfile.AttributeReadPrivilege),
 // View for an attribute the data
 // model reads at View, and View for a path that does not resolve — an
 // attribute its cluster does not list included, so a View subject is told

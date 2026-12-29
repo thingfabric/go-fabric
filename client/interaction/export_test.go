@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -39,8 +40,8 @@ func FlushingBatches(c *Interaction) int { return int(c.flushing.Load()) }
 // snapshot carries the timed quality at the pin).
 func SetTimedWrite(cluster datatype.ClusterID, attribute datatype.AttributeID) (restore func()) {
 	prev := isTimedWrite
-	isTimedWrite = func(c datatype.ClusterID, a datatype.AttributeID) bool {
-		return (c == cluster && a == attribute) || prev(c, a)
+	isTimedWrite = func(p *schema.VersionProfile, c datatype.ClusterID, a datatype.AttributeID) bool {
+		return (c == cluster && a == attribute) || prev(p, c, a)
 	}
 	return func() { isTimedWrite = prev }
 }

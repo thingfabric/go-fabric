@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/channel"
 )
 
@@ -81,7 +82,7 @@ func TestServerSubscriptionSupersessionReporter(t *testing.T) {
 			// supersession guard moves only onto a described one.
 			d: SessionDescriptor{AuthMode: datatype.AuthModeCASE, Fabric: 1, PeerNodeID: 0xBBBB4444},
 		})
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 0xBBBB4444, SessionID: datatype.SessionID(former),
@@ -250,7 +251,7 @@ func TestSupersessionRefusesAnUndescribedNewerSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	b.AttachSessionLookup(sessionLookupFunc(func(uint16) (*channel.Session, bool) { return live, true }))
-	m := subscription.NewManager(subscription.Config{}, nil)
+	m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 	if b.supersedingSubjectMatches(m, 40, 41) {
 		t.Fatal("an undescribed newer session was taken as the same subject")
 	}

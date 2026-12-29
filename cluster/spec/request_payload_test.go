@@ -10,7 +10,6 @@ import (
 	"thingfabric.dev/go-fabric/cluster/spec"
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -33,7 +32,7 @@ func TestEveryRequestNamesItsCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	requests := 0
-	for id := range schema.Clusters() {
+	for id := range versiontest.Profile().Clusters() {
 		def := spec.DefinitionsOf(versiontest.Profile()).Cluster(id)
 		if def == nil {
 			continue

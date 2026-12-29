@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
 )
 
@@ -29,7 +30,7 @@ import (
 func sortedByCluster(cluster datatype.ClusterID, ids []uint32) []uint32 {
 	out := slices.Clone(ids)
 	slices.SortFunc(out, func(a, b uint32) int {
-		return CompareAttributeIDs(cluster, datatype.AttributeID(a), datatype.AttributeID(b))
+		return CompareAttributeIDs(versiontest.Profile(), cluster, datatype.AttributeID(a), datatype.AttributeID(b))
 	})
 	return out
 }

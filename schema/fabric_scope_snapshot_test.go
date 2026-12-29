@@ -10,8 +10,8 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/parity"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // scopeSnapshot is the part of parity/schema.json the scope table is
@@ -99,7 +99,7 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 		}
 		for _, a := range c.Attributes {
 			acc := a.Effective.Access
-			got, ok := schema.AttributeFabricScope(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID))
+			got, ok := versiontest.Profile().AttributeFabricScope(datatype.ClusterID(c.ID), datatype.AttributeID(a.ID))
 			if acc.Fabric == "" || acc.RW == "W" {
 				if ok {
 					t.Errorf("%s.%s: a scope row for an attribute that is not fabric-scoped", c.Name, a.Name)
@@ -147,7 +147,7 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 		}
 		for _, e := range c.Events {
 			acc := e.Effective.Access
-			got, ok := schema.EventReadScope(datatype.ClusterID(c.ID), datatype.EventID(e.ID))
+			got, ok := versiontest.Profile().EventReadScope(datatype.ClusterID(c.ID), datatype.EventID(e.ID))
 			if !ok {
 				t.Errorf("%s.%s: no event row", c.Name, e.Name)
 				continue
@@ -172,22 +172,22 @@ func TestFabricScopeTableMatchesSnapshot(t *testing.T) {
 // handing out a copy: a caller that edits Fields does not edit the table.
 func TestAttributeFabricScopeFieldsAreTheCallersCopy(t *testing.T) {
 	t.Parallel()
-	s, ok := schema.AttributeFabricScope(0x001F, 0x0000)
+	s, ok := versiontest.Profile().AttributeFabricScope(0x001F, 0x0000)
 	if !ok || len(s.Fields) == 0 {
 		t.Fatalf("AccessControl.Acl: scope %+v, %v", s, ok)
 	}
 	s.Fields[0] = 0xFF
-	again, _ := schema.AttributeFabricScope(0x001F, 0x0000)
+	again, _ := versiontest.Profile().AttributeFabricScope(0x001F, 0x0000)
 	if again.Fields[0] == 0xFF {
 		t.Error("the table's Fields were edited through a returned scope")
 	}
-	if s := schema.ClusterEventScope(0x0006); s.ReadPrivilege != 1 || s.Sensitive {
+	if s := versiontest.Profile().ClusterEventScope(0x0006); s.ReadPrivilege != 1 || s.Sensitive {
 		t.Errorf("OnOff: ClusterEventScope = %+v, want View, not sensitive", s)
 	}
-	if s := schema.ClusterEventScope(0x001F); s.ReadPrivilege != 5 || !s.Sensitive {
+	if s := versiontest.Profile().ClusterEventScope(0x001F); s.ReadPrivilege != 5 || !s.Sensitive {
 		t.Errorf("AccessControl: ClusterEventScope = %+v, want Administer, sensitive", s)
 	}
-	if s := schema.ClusterEventScope(0xFFF1FC00); s.ReadPrivilege != 1 || s.Sensitive {
+	if s := versiontest.Profile().ClusterEventScope(0xFFF1FC00); s.ReadPrivilege != 1 || s.Sensitive {
 		t.Errorf("a cluster outside the snapshot: ClusterEventScope = %+v, want View, not sensitive", s)
 	}
 }

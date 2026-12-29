@@ -52,7 +52,7 @@ func TestLevelControlSetAttributesAdvancesOnce(t *testing.T) {
 				}
 				h := newAppHarness(t, appDevice{deviceType: 0x0101, servers: []contract.ClusterServer{srv}})
 				spy := &reachAttrReporterSpy{}
-				mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+				mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 				attachSpied(h.bridge, mgr)
 				ep := h.bridge.Topology().FindByID(datatype.EndpointNumber(h.endpoints[0x0101]))
 				path := func(attr datatype.AttributeID) im.ConcreteAttributePath {

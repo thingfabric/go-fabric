@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/contract"
 
@@ -180,7 +181,7 @@ func TestSubscriptionPeerOfAnUnsecuredFrameW2B2b(t *testing.T) {
 // event path counts.
 func TestEventPathAllowedWithoutDispatcherW2B2b(t *testing.T) {
 	t.Parallel()
-	if !eventPathAllowed(context.Background(), nil, im.EventReadAuthorizer{}, im.ConcreteEventPath{}) {
+	if !eventPathAllowed(context.Background(), nil, im.EventReadAuthorizer{Version: versiontest.Profile()}, im.ConcreteEventPath{}) {
 		t.Fatal("an event path without a dispatcher does not count")
 	}
 }
@@ -192,7 +193,7 @@ func TestSubscribeResponseMaxIntervalIsTheSubscriptionsW2B2b(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b := newStartedBridge(t)
-		mgr := subscription.NewManager(subscription.Config{}, nil)
+		mgr := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(mgr)
 		sub, err := mgr.Subscribe(subscription.SubscribeArgs{FabricIndex: 0, PeerNodeID: 0x5A5A, MaxIntervalCeiling: 100, AttributePaths: noMatchPathsW2B2b(1), Priming: true})
 		if err != nil {

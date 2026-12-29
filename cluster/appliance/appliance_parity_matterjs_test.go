@@ -15,7 +15,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // TestParityMatterJS_ApplianceServers builds every feature selection and
@@ -103,10 +102,10 @@ func TestParityMatterJS_ApplianceSnapshot(t *testing.T) {
 		{0x0073, lwc.ClusterID, false}, // LaundryWasher
 		{0x007C, ldc.ClusterID, false}, // LaundryDryer
 	} {
-		if allowed, known := schema.DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
+		if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(c.dt, c.cluster); !allowed || !known {
 			t.Errorf("device type 0x%04X does not offer 0x%04X", c.dt, c.cluster)
 		}
-		if schema.DeviceTypeRequiresServerCluster(c.dt, c.cluster) != c.required {
+		if versiontest.Profile().DeviceTypeRequiresServerCluster(c.dt, c.cluster) != c.required {
 			t.Errorf("device type 0x%04X requires 0x%04X: want %v", c.dt, c.cluster, c.required)
 		}
 	}

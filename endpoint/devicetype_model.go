@@ -38,20 +38,20 @@ type dtModel struct {
 	bindable       func(cluster datatype.ClusterID) bool
 }
 
-// standardDTModel is the schema's model.
-func standardDTModel() *dtModel {
+// standardDTModel is the model of a Matter version.
+func standardDTModel(p *schema.VersionProfile) *dtModel {
 	m := &dtModel{
 		deviceTypes: map[datatype.DeviceTypeID]*schema.DeviceTypeDefinition{},
-		base:        schema.BaseDeviceTypes(),
-		features:    schema.ClusterFeatures,
+		base:        p.BaseDeviceTypes(),
+		features:    p.ClusterFeatures,
 		classification: func(cluster datatype.ClusterID) schema.ClusterClass {
-			c, _ := schema.ClusterClassification(cluster)
+			c, _ := p.ClusterClassification(cluster)
 			return c
 		},
-		bindable: schema.ClusterBindable,
+		bindable: p.ClusterBindable,
 	}
-	for id := range schema.DeviceTypes() {
-		if dt, ok := schema.DeviceTypeDefinitionOf(id); ok {
+	for id := range p.DeviceTypes() {
+		if dt, ok := p.DeviceTypeDefinitionOf(id); ok {
 			m.deviceTypes[id] = dt
 		}
 	}
@@ -103,9 +103,18 @@ type dtScope struct {
 	unqualified, names map[string]bool
 }
 
-// deviceTypeLookups returns the lookups of the schema's model, built on
-// first use.
-var deviceTypeLookups = sync.OnceValue(func() *dtLookups { return buildDeviceTypeLookups(standardDTModel()) })
+// lookupsByVersion are the lookups of the versions' models, by profile.
+var lookupsByVersion sync.Map
+
+// deviceTypeLookups returns the lookups of the model of p's Matter version,
+// built on first use.
+func deviceTypeLookups(p *schema.VersionProfile) *dtLookups {
+	if l, ok := lookupsByVersion.Load(p); ok {
+		return l.(*dtLookups) //nolint:forcetypeassert // the map's one value type
+	}
+	l, _ := lookupsByVersion.LoadOrStore(p, buildDeviceTypeLookups(standardDTModel(p)))
+	return l.(*dtLookups) //nolint:forcetypeassert // the map's one value type
+}
 
 func buildDeviceTypeLookups(m *dtModel) *dtLookups {
 	all := m.all()

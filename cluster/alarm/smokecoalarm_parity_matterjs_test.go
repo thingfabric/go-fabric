@@ -17,7 +17,6 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // The SmokeCoAlarm entry of parity/schema.json, the matter.js HEAD pin.
@@ -214,10 +213,10 @@ func TestParityMatterJS_SmokeCoAlarmEventPriorities(t *testing.T) {
 // server is mounted on: SmokeCoAlarm (0x0076) mandates the cluster.
 func TestParityMatterJS_SmokeCoAlarmDeviceType(t *testing.T) {
 	t.Parallel()
-	if name, _ := schema.DeviceTypeName(alarm.DeviceTypeSmokeCoAlarm); name != "SmokeCoAlarm" {
+	if name, _ := versiontest.Profile().DeviceTypeName(alarm.DeviceTypeSmokeCoAlarm); name != "SmokeCoAlarm" {
 		t.Errorf("device type 0x%04X is %q", alarm.DeviceTypeSmokeCoAlarm, name)
 	}
-	if !schema.DeviceTypeRequiresServerCluster(alarm.DeviceTypeSmokeCoAlarm, sdef.ClusterID) {
+	if !versiontest.Profile().DeviceTypeRequiresServerCluster(alarm.DeviceTypeSmokeCoAlarm, sdef.ClusterID) {
 		t.Error("SmokeCoAlarm does not mandate the SmokeCoAlarm cluster in the snapshot")
 	}
 }

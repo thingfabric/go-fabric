@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // goneEvents is an event source whose log no longer holds what was fired.
@@ -46,7 +47,7 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 	for name, src := range sources {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			m := newTestManager(Config{})
+			m := newTestManager(Config{Version: versiontest.Profile()})
 			sub, err := m.Subscribe(SubscribeArgs{
 				FabricIndex: 1, PeerNodeID: 1, SessionID: 1,
 				MinIntervalFloor: 10, MaxIntervalCeiling: 60,
@@ -79,8 +80,8 @@ func TestEventDrainThatSendsNothingIsNoReport(t *testing.T) {
 
 	t.Run("a drain that sends is a report", func(t *testing.T) {
 		t.Parallel()
-		m := newTestManager(Config{})
-		log := im.NewEventLog()
+		m := newTestManager(Config{Version: versiontest.Profile()})
+		log := im.NewEventLog(versiontest.Profile())
 		m.SetEventSource(log)
 		sub, err := m.Subscribe(SubscribeArgs{
 			FabricIndex: 1, PeerNodeID: 1, SessionID: 1,

@@ -184,7 +184,7 @@ func TestBridge_ReadEvent_ReturnsBufferedEvents(t *testing.T) {
 
 		// Also verify NewEventReports returns them for a wildcard path, to a
 		// PASE subject.
-		pase := im.EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+		pase := im.EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 		_, reports := im.NewEventReports(ctx, pase, b.EventLog(), []im.ConcreteEventPath{{}}, nil)
 		if len(reports) != 3 {
 			t.Fatalf("NewEventReports returned %d reports, want 3", len(reports))

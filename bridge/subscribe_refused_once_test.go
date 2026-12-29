@@ -23,7 +23,7 @@ func TestRefusedReportIsClosedByItsWaiterOnly(t *testing.T) {
 	t.Parallel()
 	inBubble(t, func(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
-		m := subscription.NewManager(subscription.Config{}, nil)
+		m := subscription.NewManager(subscription.Config{Version: versiontest.Profile()}, nil)
 		b.AttachSubscriptionManager(m)
 		attachPASETestPeer(t, b)
 		sub, err := m.Subscribe(subscription.SubscribeArgs{FabricIndex: 1, PeerNodeID: 1, SessionID: paseTestSessionID, MaxIntervalCeiling: 60, AttributePaths: []im.ConcreteAttributePath{{}}})

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 )
 
@@ -64,7 +65,7 @@ func linesAt(lines []string, ep *fakeEP) []string {
 
 func TestDeviceTypeConformanceServiceParityMatterJS(t *testing.T) {
 	t.Parallel()
-	std := deviceTypeLookups()
+	std := deviceTypeLookups(versiontest.Profile())
 
 	// DeviceTypeConformanceServiceTest.ts:63-77: one line for the endpoint, naming each violation.
 	t.Run("logs one warning listing every violation of an endpoint", func(t *testing.T) {

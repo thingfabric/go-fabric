@@ -11,7 +11,7 @@
 // accessor, device/doc_gen.go, the package doc with the lists of typed
 // cluster packages and device types, docs/reference/device-types.md, the
 // requirement tables of every type (docs.go). The device-type name is
-// schema.DeviceTypeName's; the module keeps no second label table.
+// schema.VersionProfile.DeviceTypeName's; the module keeps no second label table.
 //
 // Its counterpart is matter.js support/codegen/src/endpoints: matter.js
 // generates packages/node/src/devices and packages/node/src/endpoints from

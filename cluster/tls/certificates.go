@@ -1003,7 +1003,7 @@ func (c *CertificateManagement) MatterRead(ctx context.Context, attrID datatype.
 	if v, ok := c.readScoped(ctx, attrID); ok {
 		return v, true
 	}
-	if cluster.ScopedReadFailed(ctx, c.MatterDescribe().ID, attrID) {
+	if cluster.ScopedReadFailed(ctx, c.cfg.Version, c.MatterDescribe().ID, attrID) {
 		return nil, false
 	}
 	return c.readPlain(attrID)

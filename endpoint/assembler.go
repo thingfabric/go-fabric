@@ -38,7 +38,7 @@ type Config struct {
 	ProductID uint16
 	// Groups is the node's group state. When set, every bridged endpoint
 	// whose device type mandates the Groups cluster (an on-off light, a
-	// plug-in unit, … — schema.DeviceTypeRequiresServerCluster)
+	// plug-in unit, … — schema.VersionProfile.DeviceTypeRequiresServerCluster)
 	// serves a real Groups server over it, and a Groups server a source
 	// supplies itself is replaced by one: group membership is stack state,
 	// as in matter.js (GroupsServer keeps it in the root's

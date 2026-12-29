@@ -22,7 +22,6 @@ import (
 	"thingfabric.dev/go-fabric/internal/paritytest"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiontest"
-	"thingfabric.dev/go-fabric/schema"
 )
 
 // recordingSink records the controller writes the server hands over.
@@ -81,7 +80,7 @@ func TestParityMatterJS_ThermostatUIServer(t *testing.T) {
 		}
 	}
 	const thermostat = 0x0301
-	if allowed, known := schema.DeviceTypeAllowsServerCluster(thermostat, tsuic.ClusterID); !allowed || !known {
+	if allowed, known := versiontest.Profile().DeviceTypeAllowsServerCluster(thermostat, tsuic.ClusterID); !allowed || !known {
 		t.Error("Thermostat does not offer ThermostatUserInterfaceConfiguration")
 	}
 }

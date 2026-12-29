@@ -79,7 +79,7 @@ func TestWildcardInvokeSkipsTimedCommandWithoutTimedRequest(t *testing.T) {
 		onOff                   uint32 = 0x0006
 		toggle                  uint32 = 0x02
 	)
-	if !schema.IsTimedInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)) {
+	if !versiontest.Profile().IsTimedInvoke(datatype.ClusterID(adminCommissioning), datatype.CommandID(openCommissioningWindow)) {
 		t.Fatal("precondition: AdministratorCommissioning.OpenCommissioningWindow is not timed in the schema")
 	}
 	type dispatcher interface {

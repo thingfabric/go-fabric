@@ -383,7 +383,7 @@ func loadPackages(logger *slog.Logger, absRoot string) ([]*packages.Package, err
 // (`package schema` in schema/schema_lookup_test.go) is compiled into a variant
 // whose path is the production path, character for character. Gating on the path
 // therefore drops every in-package test from the root set — which, measured on
-// this module, silently turned schema.ClusterName, tlv.ImplicitTag and
+// this module, silently turned schema.VersionProfile.ClusterName, tlv.ImplicitTag and
 // mdns.Diagnose into "unreached" although each is called by name from a test two
 // directories away. The file suffix is what `go test` itself keys on.
 func collectTestRoots(prog *ssa.Program, ssaPkgs []*ssa.Package) (roots []*ssa.Function, testedPkgs []string) {

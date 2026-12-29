@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/im/subscription"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestStart_SecondCallStartsNoSecondEngine pins the "Idempotent" the
@@ -22,7 +23,7 @@ import (
 // Not parallel: the count is the process's.
 func TestStart_SecondCallStartsNoSecondEngine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		m := newManager(subscription.Config{TickInterval: time.Hour}, nil)
+		m := newManager(subscription.Config{Version: versiontest.Profile(), TickInterval: time.Hour}, nil)
 		t.Cleanup(m.Stop)
 		m.Start(t.Context())
 		m.Start(t.Context())

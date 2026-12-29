@@ -92,3 +92,16 @@ func TestVersionProfileOf(t *testing.T) {
 	}()
 	versionseam.AddPreview(versionseam.Preview{Line: versiontest.Current})
 }
+
+// TestALookupWithoutAVersionPanics: a lookup on no profile is a part built
+// without the Version of its configuration, which the panic says.
+func TestALookupWithoutAVersionPanics(t *testing.T) {
+	t.Parallel()
+	defer func() {
+		if got, _ := recover().(string); !strings.Contains(got, "without a Matter version") {
+			t.Errorf("panic %q, want one that names the missing version", got)
+		}
+	}()
+	var none *schema.VersionProfile
+	none.ClusterName(0x0006)
+}

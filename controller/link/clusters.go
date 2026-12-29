@@ -26,13 +26,13 @@ type ClusterMatch struct {
 //
 // Proposed are the application clusters the schema does not mark as never
 // directed by a Binding, so neither Identify nor Groups, which are of another
-// class. The mark is matter.js's own (schema.ClusterBindable).
+// class. The mark is matter.js's own (schema.VersionProfile.ClusterBindable).
 // matter.js asks the same of a client cluster to tell whether its endpoint
 // needs a Binding server (hasBindableApplicationClient,
 // packages/model/src/logic/device-types/ResolvedEndpoint.ts:136-146 at
 // 2fc8945be). A cluster the schema does not classify, such as a
 // manufacturer's own, is matched and not proposed: this module's choice.
-func MatchClusters(clients, servers []datatype.ClusterID) []ClusterMatch {
+func MatchClusters(version *schema.VersionProfile, clients, servers []datatype.ClusterID) []ClusterMatch {
 	var ids []datatype.ClusterID
 	for _, c := range clients {
 		if slices.Contains(servers, c) && !slices.Contains(ids, c) {
@@ -42,8 +42,8 @@ func MatchClusters(clients, servers []datatype.ClusterID) []ClusterMatch {
 	slices.Sort(ids)
 	out := make([]ClusterMatch, 0, len(ids))
 	for _, c := range ids {
-		class, _ := schema.ClusterClassification(c)
-		out = append(out, ClusterMatch{Cluster: c, Proposed: class == schema.ClusterClassApplication && schema.ClusterBindable(c)})
+		class, _ := version.ClusterClassification(c)
+		out = append(out, ClusterMatch{Cluster: c, Proposed: class == schema.ClusterClassApplication && version.ClusterBindable(c)})
 	}
 	return out
 }

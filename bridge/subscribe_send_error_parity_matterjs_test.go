@@ -23,6 +23,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/subscriptionseam"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/secure/operational"
 	"thingfabric.dev/go-fabric/transport/mrp"
 )
@@ -46,7 +47,7 @@ func TestFailedReportRetriesTheSameDataParity(t *testing.T) {
 		b, nw := newStartedBridgeNet(t)
 		r := &rig{b: b}
 		_, _, peerAddr := chunkTestPeer(t, r.b, nw, sessionID)
-		r.m = newSpiedManager(subscription.Config{}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
+		r.m = newSpiedManager(subscription.Config{Version: versiontest.Profile()}, func(ctx context.Context, sub *subscription.Subscription, paths []im.ConcreteAttributePath) {
 			r.mu.Lock()
 			r.paths = append(r.paths, paths)
 			r.mu.Unlock()

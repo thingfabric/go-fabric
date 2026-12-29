@@ -13,8 +13,8 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
-	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -71,7 +71,7 @@ func TestEndpointsEqualsTheWire(t *testing.T) {
 		types := make([]node.DeviceTypeInfo, 0, len(st.DeviceTypeList))
 		for _, dt := range st.DeviceTypeList {
 			types = append(types, node.DeviceTypeInfo{ID: dt.DeviceType, Revision: dt.Revision})
-			if want, ok := schema.DeviceTypeRevision(dt.DeviceType); ok && dt.Revision != want {
+			if want, ok := versiontest.Profile().DeviceTypeRevision(dt.DeviceType); ok && dt.Revision != want {
 				t.Errorf("endpoint %d device type 0x%04X revision %d, schema %d", e.Endpoint, dt.DeviceType, dt.Revision, want)
 			}
 		}

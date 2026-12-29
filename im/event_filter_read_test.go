@@ -10,6 +10,7 @@ import (
 
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -176,13 +177,13 @@ func TestNewEventReports_AppliesEventMinFromWire(t *testing.T) {
 	// A wildcard event path — the filter, not the path, does the gating.
 	req.EventRequests = []ConcreteEventPath{{}}
 
-	log := NewEventLog()
+	log := NewEventLog(versiontest.Profile())
 	log.SeedNumber(38)
 	for range 4 { // numbers 39, 40, 41, 42
 		log.AppendRecord(EventRecord{Priority: EventPriorityInfo, Endpoint: 2, Cluster: 0x0045, EventID: 0x00})
 	}
 
-	pase := EventReadAuthorizer{Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
+	pase := EventReadAuthorizer{Version: versiontest.Profile(), Subject: contract.Subject{AuthMode: datatype.AuthModePASE}}
 	statuses, reports := NewEventReports(context.Background(), pase, log, req.EventRequests, req.EventFilters)
 	if len(statuses) != 0 {
 		t.Fatalf("statuses: %+v, want none for a wildcard path", statuses)

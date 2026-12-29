@@ -11,7 +11,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/paritytest"
-	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestDispatcherIsTheFakeDefault pins what a fake that embeds
@@ -27,7 +27,7 @@ func TestDispatcherIsTheFakeDefault(t *testing.T) {
 	if d.MinReadPrivilege(1, 6, 0) != 1 || d.MinWritePrivilege(1, 6, 0) != 3 || d.MinInvokePrivilege(1, 6, 0) != 3 {
 		t.Error("privileges are not View, Operate, Operate")
 	}
-	if got, want := d.IsTimedCommand(0, 0x0101, 0x00), schema.IsTimedInvoke(0x0101, 0x00); got != want {
+	if got, want := d.IsTimedCommand(0, 0x0101, 0x00), versiontest.Profile().IsTimedInvoke(0x0101, 0x00); got != want {
 		t.Errorf("IsTimedCommand = %v, want the schema's %v", got, want)
 	}
 	path := im.ConcreteAttributePath{Endpoint: 1, Cluster: 6, HasEndpoint: true, HasCluster: true, HasAttribute: true}

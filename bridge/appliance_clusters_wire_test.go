@@ -399,7 +399,7 @@ func TestOperationalStateChangesReachASubscriber(t *testing.T) {
 		h := newAppHarness(t, appDevice{deviceType: opstate.DeviceTypeDishwasher, servers: []contract.ClusterServer{srv}})
 		ep := h.endpoints[uint16(opstate.DeviceTypeDishwasher)]
 		spy := &reachAttrReporterSpy{}
-		mgr := newSpiedManager(subscription.Config{}, spy.report, nil)
+		mgr := newSpiedManager(subscription.Config{Version: versiontest.Profile()}, spy.report, nil)
 		if _, err := mgr.Subscribe(subscription.SubscribeArgs{
 			FabricIndex: h.fabric, PeerNodeID: harnessControllerNodeID, SessionID: 1, MaxIntervalCeiling: 60,
 			AttributePaths: []im.ConcreteAttributePath{{HasEndpoint: true, HasCluster: true, Endpoint: datatype.EndpointNumber(ep), Cluster: operationalstate.ClusterID}},

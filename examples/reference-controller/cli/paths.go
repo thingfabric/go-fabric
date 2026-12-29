@@ -97,9 +97,11 @@ func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err erro
 	if n, perr := parseU32(s); perr == nil {
 		return datatype.ClusterID(n), clusterDefinition(datatype.ClusterID(n)), nil
 	}
-	for cid, name := range schema.Clusters() {
-		if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
-			return cid, clusterDefinition(cid), nil
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		for cid, name := range p.Clusters() {
+			if strings.EqualFold(name, s) || strings.EqualFold(strings.ReplaceAll(name, " ", ""), s) {
+				return cid, clusterDefinition(cid), nil
+			}
 		}
 	}
 	return 0, nil, fmt.Errorf("unknown cluster %q", s)
@@ -107,8 +109,10 @@ func lookupCluster(s string) (id datatype.ClusterID, def *spec.Cluster, err erro
 
 // clusterName is the name of a cluster id for output.
 func clusterName(id datatype.ClusterID) string {
-	if n, ok := schema.ClusterName(id); ok {
-		return n
+	for _, p := range slices.Backward(schema.VersionProfiles()) {
+		if n, ok := p.ClusterName(id); ok {
+			return n
+		}
 	}
 	return fmt.Sprintf("0x%04X", id)
 }

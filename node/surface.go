@@ -174,10 +174,10 @@ const rootNodeType datatype.DeviceTypeID = 0x0016
 // [Node.levelRootClusters] judges: mandatory when the RootNode device type
 // may mandate it at the pin, host-declared when the configuration adds
 // it (configured), a kit default otherwise.
-func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element {
+func rootClusterElement(version *schema.VersionProfile, id datatype.ClusterID, configured bool) surface.Element {
 	el := surface.Element{Cluster: id, Kind: surface.KindCluster, ID: uint32(id), Provenance: surface.ProvenanceKitDefault}
 	switch {
-	case rootMandatory(id):
+	case rootMandatory(version, id):
 		el.Provenance, el.Mandatory = surface.ProvenanceDeviceType, true
 	case configured:
 		el.Provenance = surface.ProvenanceHostDeclared
@@ -189,7 +189,7 @@ func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element 
 
 // rootMandatory reports whether the RootNode device type may mandate the
 // server cluster id at the pin: its requirement's conformance
-// (schema.DeviceTypeClusterRequirement) is "M", or mandatory under a
+// (schema.VersionProfile.DeviceTypeClusterRequirement) is "M", or mandatory under a
 // condition — a name, a negated name, "|" or "&" of those, or an otherwise
 // list with such a term. Groupcast's "GroupcastListenerCond,
 // GroupcastSenderCond, O" is one: the device types a host adds later
@@ -197,8 +197,8 @@ func rootClusterElement(id datatype.ClusterID, configured bool) surface.Element 
 // which the root's clusters are judged before. An element the pin may
 // mandate is never removed by an operator-side policy (ADR 0030
 // decision 3); the level keeps it.
-func rootMandatory(id datatype.ClusterID) bool {
-	r, ok := schema.DeviceTypeClusterRequirement(rootNodeType, id, schema.RequirementServerCluster)
+func rootMandatory(version *schema.VersionProfile, id datatype.ClusterID) bool {
+	r, ok := version.DeviceTypeClusterRequirement(rootNodeType, id, schema.RequirementServerCluster)
 	return ok && mayBeMandatory(r.Conformance)
 }
 
@@ -245,7 +245,7 @@ func (n *Node) levelRootClusters() error {
 	cands := make([]surface.Element, 0, len(n.root.servers))
 	for _, s := range n.root.servers {
 		id := s.MatterDescribe().ID
-		cands = append(cands, rootClusterElement(id, configured[id]))
+		cands = append(cands, rootClusterElement(n.version, id, configured[id]))
 	}
 	kept, decisions, err := surface.Evaluate(cands, n.cfg.Surface)
 	if err != nil {

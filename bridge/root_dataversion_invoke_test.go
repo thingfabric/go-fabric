@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im/subscription"
 	"thingfabric.dev/go-fabric/internal/paritytest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/store"
 )
 
@@ -55,7 +56,7 @@ func TestRootInvokeChangeAdvancesTheEndpointHeldVersion(t *testing.T) {
 			return nil, []contract.ClusterServer{srv}
 		})
 		h.allowAll()
-		attachSpied(h.bridge, newSpiedManager(subscription.Config{}, (&reachAttrReporterSpy{}).report, nil))
+		attachSpied(h.bridge, newSpiedManager(subscription.Config{Version: versiontest.Profile()}, (&reachAttrReporterSpy{}).report, nil))
 		root := h.bridge.Topology().FindByID(0)
 		before := root.ClusterDataVersion(srv.MatterDescribe().ID)
 		h.invoke(0, srv.MatterDescribe().ID, 0, nil)

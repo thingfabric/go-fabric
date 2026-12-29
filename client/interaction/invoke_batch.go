@@ -98,7 +98,7 @@ func (c *Interaction) InvokeBatch(ctx context.Context, cmds []CommandRequest, ma
 		}
 		paths[i] = cmd.Path()
 	}
-	opts = opts.inferLargeMessage(paths...)
+	opts = opts.inferLargeMessage(PeerVersion(c.Session()), paths...)
 	// One batch is one exchange, whose attributes the span takes; several
 	// run in parallel and leave them off.
 	batchSpan := sp
