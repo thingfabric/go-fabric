@@ -12,28 +12,28 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// PowerSource device type identity: 0x0011, revision 1.
-const (
-	PowerSourceID       datatype.DeviceTypeID = 0x0011
-	PowerSourceRevision uint16                = 1
-)
+// PowerSourceID is the id of the PowerSource device type.
+const PowerSourceID datatype.DeviceTypeID = 0x0011
 
-// PowerSourceType returns the PowerSource device type, matter.js's packages/node/src/endpoints/power-source.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#powersource. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func PowerSourceType() *Type { return typePowerSource.clone() }
+// PowerSourceType returns the PowerSource device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/power-source.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#powersource. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func PowerSourceType(p *schema.VersionProfile) *Type { return typeAt(p, PowerSourceID) }
 
-// typePowerSource holds [PowerSourceType]'s cluster requirements.
-var typePowerSource = Type{
-	ID: PowerSourceID, Name: "PowerSource", Revision: PowerSourceRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x002F, Name: "PowerSource", Conformance: "M",
-			Mandatory:  true,
-			Definition: powersourcedef.Definition(matter16),
+// typePowerSource is [PowerSourceType] in Matter 1.6: revision 1.
+func typePowerSource(p *schema.VersionProfile) Type {
+	return Type{
+		ID: PowerSourceID, Name: "PowerSource", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x002F, Name: "PowerSource", Conformance: "M",
+				Mandatory:  true,
+				Definition: powersourcedef.Definition(p),
+			},
 		},
-	},
+	}
 }
 
 // PowerSource is an endpoint of the PowerSource device type.

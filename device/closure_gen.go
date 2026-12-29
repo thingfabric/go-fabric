@@ -14,39 +14,39 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Closure device type identity: 0x0230, revision 1.
-const (
-	ClosureID       datatype.DeviceTypeID = 0x0230
-	ClosureRevision uint16                = 1
-)
+// ClosureID is the id of the Closure device type.
+const ClosureID datatype.DeviceTypeID = 0x0230
 
-// ClosureType returns the Closure device type, matter.js's packages/node/src/devices/closure.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#closure. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ClosureType() *Type { return typeClosure.clone() }
+// ClosureType returns the Closure device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/closure.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#closure. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ClosureType(p *schema.VersionProfile) *Type { return typeAt(p, ClosureID) }
 
-// typeClosure holds [ClosureType]'s cluster requirements.
-var typeClosure = Type{
-	ID: ClosureID, Name: "Closure", Revision: ClosureRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001D, Name: "Descriptor",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition(matter16),
+// typeClosure is [ClosureType] in Matter 1.6: revision 1.
+func typeClosure(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ClosureID, Name: "Closure", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001D, Name: "Descriptor",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"TAGLIST"},
+				Definition: descriptordef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0104, Name: "ClosureControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: closurecontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0104, Name: "ClosureControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: closurecontroldef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // Closure is an endpoint of the Closure device type.

@@ -82,7 +82,7 @@ func TestFabricSensitiveFieldsWithheldFromOtherFabrics(t *testing.T) {
 		},
 		Prepare: func(n *node.Node) {
 			ctx := context.Background()
-			for _, ty := range device.Types() {
+			for _, ty := range device.Types(versiontest.Profile()) {
 				dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("fs:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)})
 				if err != nil {
 					refused++ // a type whose defaults need the host's declarations

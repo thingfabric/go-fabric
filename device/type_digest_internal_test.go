@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/internal/canonical"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestTypeDigests holds every generated device type of Matter 1.6, the
@@ -20,8 +21,11 @@ import (
 func TestTypeDigests(t *testing.T) {
 	t.Parallel()
 	got := map[string]string{}
-	for _, ty := range committedTypes {
-		got[fmt.Sprintf("0x%04X %s", ty.ID, ty.Name)] = canonical.Digest(ty)
+	for _, ty := range typesAt(versiontest.Profile()).all {
+		// The version is what the record is of, not part of it.
+		stated := *ty
+		stated.Version = nil
+		got[fmt.Sprintf("0x%04X %s", ty.ID, ty.Name)] = canonical.Digest(&stated)
 	}
 	record, err := os.ReadFile("testdata/types-1.6.tsv")
 	if err != nil {

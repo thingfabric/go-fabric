@@ -17,49 +17,49 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// AirPurifier device type identity: 0x002D, revision 3.
-const (
-	AirPurifierID       datatype.DeviceTypeID = 0x002D
-	AirPurifierRevision uint16                = 3
-)
+// AirPurifierID is the id of the AirPurifier device type.
+const AirPurifierID datatype.DeviceTypeID = 0x002D
 
-// AirPurifierType returns the AirPurifier device type, matter.js's packages/node/src/devices/air-purifier.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#airpurifier. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func AirPurifierType() *Type { return typeAirPurifier.clone() }
+// AirPurifierType returns the AirPurifier device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/air-purifier.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#airpurifier. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func AirPurifierType(p *schema.VersionProfile) *Type { return typeAt(p, AirPurifierID) }
 
-// typeAirPurifier holds [AirPurifierType]'s cluster requirements.
-var typeAirPurifier = Type{
-	ID: AirPurifierID, Name: "AirPurifier", Revision: AirPurifierRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeAirPurifier is [AirPurifierType] in Matter 1.6: revision 3.
+func typeAirPurifier(p *schema.VersionProfile) Type {
+	return Type{
+		ID: AirPurifierID, Name: "AirPurifier", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: fancontroldef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+				Definition: groupsdef.Definition(p),
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "O",
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
+				Definition: hepafiltermonitoringdef.Definition(p),
+			},
+			{
+				ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
+				Definition: activatedcarbonfiltermonitoringdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: fancontroldef.Definition(matter16),
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Definition: onoffdef.Definition(matter16),
-		},
-		{
-			ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
-			Definition: hepafiltermonitoringdef.Definition(matter16),
-		},
-		{
-			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
-			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // AirPurifier is an endpoint of the AirPurifier device type.

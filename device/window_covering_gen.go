@@ -14,37 +14,37 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WindowCovering device type identity: 0x0202, revision 7.
-const (
-	WindowCoveringID       datatype.DeviceTypeID = 0x0202
-	WindowCoveringRevision uint16                = 7
-)
+// WindowCoveringID is the id of the WindowCovering device type.
+const WindowCoveringID datatype.DeviceTypeID = 0x0202
 
-// WindowCoveringType returns the WindowCovering device type, matter.js's packages/node/src/devices/window-covering.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#windowcovering. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func WindowCoveringType() *Type { return typeWindowCovering.clone() }
+// WindowCoveringType returns the WindowCovering device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/window-covering.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#windowcovering. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func WindowCoveringType(p *schema.VersionProfile) *Type { return typeAt(p, WindowCoveringID) }
 
-// typeWindowCovering holds [WindowCoveringType]'s cluster requirements.
-var typeWindowCovering = Type{
-	ID: WindowCoveringID, Name: "WindowCovering", Revision: WindowCoveringRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeWindowCovering is [WindowCoveringType] in Matter 1.6: revision 7.
+func typeWindowCovering(p *schema.VersionProfile) Type {
+	return Type{
+		ID: WindowCoveringID, Name: "WindowCovering", Revision: 7,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0102, Name: "WindowCovering", Conformance: "M",
+				Mandatory:  true,
+				Definition: windowcoveringdef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "Active, O",
+				Definition: groupsdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0102, Name: "WindowCovering", Conformance: "M",
-			Mandatory:  true,
-			Definition: windowcoveringdef.Definition(matter16),
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "Active, O",
-			Definition: groupsdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // WindowCovering is an endpoint of the WindowCovering device type.

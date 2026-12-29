@@ -17,6 +17,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/surface"
 )
 
@@ -52,7 +53,7 @@ func TestDeclaredCommandNeedsAHandler(t *testing.T) {
 	stopped := opdef.OperationalStateStopped
 	build := func(d opdef.Declare) (*device.Device, error) {
 		d.Initial.OperationalState = &stopped
-		return device.New(context.Background(), device.LaundryWasherType(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
+		return device.New(context.Background(), device.LaundryWasherType(versiontest.Profile()), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("washer"), Name: "washer"}, d)
 	}
 	accepted := func(t *testing.T, d *device.Device) []datatype.CommandID {
 		t.Helper()
@@ -120,7 +121,7 @@ func TestACommandsChangeThroughTheTypedServer(t *testing.T) {
 		states = append(states, opdef.OperationalStateStruct{OperationalStateId: id})
 	}
 	running, left := opdef.OperationalStateRunning, spec.ValueOf(uint32(60))
-	d, err := device.New(t.Context(), device.LaundryWasherType(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("washer"), Name: "washer"}, opdef.Declare{
+	d, err := device.New(t.Context(), device.LaundryWasherType(versiontest.Profile()), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("washer"), Name: "washer"}, opdef.Declare{
 		Commands: opdef.Commands{Pause: true, Resume: true}, CommandHandler: port,
 		Initial: opdef.Patch{OperationalStateList: &states, OperationalState: &running, CountdownTime: &left},
 	})

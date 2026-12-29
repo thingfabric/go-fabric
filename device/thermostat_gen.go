@@ -16,62 +16,62 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Thermostat device type identity: 0x0301, revision 7.
-const (
-	ThermostatID       datatype.DeviceTypeID = 0x0301
-	ThermostatRevision uint16                = 7
-)
+// ThermostatID is the id of the Thermostat device type.
+const ThermostatID datatype.DeviceTypeID = 0x0301
 
-// ThermostatType returns the Thermostat device type, matter.js's packages/node/src/devices/thermostat.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#thermostat. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ThermostatType() *Type { return typeThermostat.clone() }
+// ThermostatType returns the Thermostat device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/thermostat.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#thermostat. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ThermostatType(p *schema.VersionProfile) *Type { return typeAt(p, ThermostatID) }
 
-// typeThermostat holds [ThermostatType]'s cluster requirements.
-var typeThermostat = Type{
-	ID: ThermostatID, Name: "Thermostat", Revision: ThermostatRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeThermostat is [ThermostatType] in Matter 1.6: revision 7.
+func typeThermostat(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ThermostatID, Name: "Thermostat", Revision: 7,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0201, Name: "Thermostat", Conformance: "M",
+				Mandatory:  true,
+				Definition: thermostatdef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "Active",
+				Definition: groupsdef.Definition(p),
+			},
+			{
+				ID: 0x009B, Name: "EnergyPreference", Conformance: "O",
+				Definition: energypreferencedef.Definition(p),
+			},
+			{
+				ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
+				Definition: thermostatuserinterfaceconfigurationdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0201, Name: "Thermostat", Conformance: "M",
-			Mandatory:  true,
-			Definition: thermostatdef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "O",
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
+			{
+				ID: 0x0431, Name: "AmbientContextSensing", Conformance: "P, [Rev >= v6]",
+			},
 		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "Active",
-			Definition: groupsdef.Definition(matter16),
-		},
-		{
-			ID: 0x009B, Name: "EnergyPreference", Conformance: "O",
-			Definition: energypreferencedef.Definition(matter16),
-		},
-		{
-			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
-			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "O",
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-		},
-		{
-			ID: 0x0431, Name: "AmbientContextSensing", Conformance: "P, [Rev >= v6]",
-		},
-	},
+	}
 }
 
 // Thermostat is an endpoint of the Thermostat device type.

@@ -15,40 +15,42 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// SecondaryNetworkInterface device type identity: 0x0019, revision 1.
-const (
-	SecondaryNetworkInterfaceID       datatype.DeviceTypeID = 0x0019
-	SecondaryNetworkInterfaceRevision uint16                = 1
-)
+// SecondaryNetworkInterfaceID is the id of the SecondaryNetworkInterface device type.
+const SecondaryNetworkInterfaceID datatype.DeviceTypeID = 0x0019
 
-// SecondaryNetworkInterfaceType returns the SecondaryNetworkInterface device type, matter.js's packages/node/src/endpoints/secondary-network-interface.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#secondarynetworkinterface. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func SecondaryNetworkInterfaceType() *Type { return typeSecondaryNetworkInterface.clone() }
+// SecondaryNetworkInterfaceType returns the SecondaryNetworkInterface device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/secondary-network-interface.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#secondarynetworkinterface. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func SecondaryNetworkInterfaceType(p *schema.VersionProfile) *Type {
+	return typeAt(p, SecondaryNetworkInterfaceID)
+}
 
-// typeSecondaryNetworkInterface holds [SecondaryNetworkInterfaceType]'s cluster requirements.
-var typeSecondaryNetworkInterface = Type{
-	ID: SecondaryNetworkInterfaceID, Name: "SecondaryNetworkInterface", Revision: SecondaryNetworkInterfaceRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0031, Name: "NetworkCommissioning", Conformance: "M",
-			Mandatory:  true,
-			Definition: networkcommissioningdef.Definition(matter16),
+// typeSecondaryNetworkInterface is [SecondaryNetworkInterfaceType] in Matter 1.6: revision 1.
+func typeSecondaryNetworkInterface(p *schema.VersionProfile) Type {
+	return Type{
+		ID: SecondaryNetworkInterfaceID, Name: "SecondaryNetworkInterface", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0031, Name: "NetworkCommissioning", Conformance: "M",
+				Mandatory:  true,
+				Definition: networkcommissioningdef.Definition(p),
+			},
+			{
+				ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
+				Definition: threadnetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
+				Definition: wifinetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
+				Definition: ethernetnetworkdiagnosticsdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "[Thread]",
-			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0036, Name: "WiFiNetworkDiagnostics", Conformance: "[WiFi]",
-			Definition: wifinetworkdiagnosticsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0037, Name: "EthernetNetworkDiagnostics", Conformance: "[Ethernet]",
-			Definition: ethernetnetworkdiagnosticsdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // SecondaryNetworkInterface is an endpoint of the SecondaryNetworkInterface device type.

@@ -22,74 +22,74 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// RoomAirConditioner device type identity: 0x0072, revision 4.
-const (
-	RoomAirConditionerID       datatype.DeviceTypeID = 0x0072
-	RoomAirConditionerRevision uint16                = 4
-)
+// RoomAirConditionerID is the id of the RoomAirConditioner device type.
+const RoomAirConditionerID datatype.DeviceTypeID = 0x0072
 
-// RoomAirConditionerType returns the RoomAirConditioner device type, matter.js's packages/node/src/devices/room-air-conditioner.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#roomairconditioner. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func RoomAirConditionerType() *Type { return typeRoomAirConditioner.clone() }
+// RoomAirConditionerType returns the RoomAirConditioner device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/room-air-conditioner.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#roomairconditioner. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func RoomAirConditionerType(p *schema.VersionProfile) *Type { return typeAt(p, RoomAirConditionerID) }
 
-// typeRoomAirConditioner holds [RoomAirConditionerType]'s cluster requirements.
-var typeRoomAirConditioner = Type{
-	ID: RoomAirConditionerID, Name: "RoomAirConditioner", Revision: RoomAirConditionerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-			Features:  0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition(matter16),
-		},
-		{
-			ID: 0x0201, Name: "Thermostat", Conformance: "M",
-			Mandatory:  true,
-			Definition: thermostatdef.Definition(matter16),
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-			Definition: groupsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-			Definition: scenesmanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
-			Definition: hepafiltermonitoringdef.Definition(matter16),
-		},
-		{
-			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
-			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
-		},
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "O",
-			Definition: fancontroldef.Definition(matter16),
-		},
-		{
-			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
+// typeRoomAirConditioner is [RoomAirConditionerType] in Matter 1.6: revision 4.
+func typeRoomAirConditioner(p *schema.VersionProfile) Type {
+	return Type{
+		ID: RoomAirConditionerID, Name: "RoomAirConditioner", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
 			},
-			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+				Features:  0x2, FeatureNames: []string{"DF"},
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0201, Name: "Thermostat", Conformance: "M",
+				Mandatory:  true,
+				Definition: thermostatdef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+				Definition: groupsdef.Definition(p),
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+				Definition: scenesmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0071, Name: "HepaFilterMonitoring", Conformance: "O",
+				Definition: hepafiltermonitoringdef.Definition(p),
+			},
+			{
+				ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "O",
+				Definition: activatedcarbonfiltermonitoringdef.Definition(p),
+			},
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "O",
+				Definition: fancontroldef.Definition(p),
+			},
+			{
+				ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
+				},
+				Definition: thermostatuserinterfaceconfigurationdef.Definition(p),
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+				Definition: temperaturemeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
+				Definition: relativehumiditymeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-			Definition: temperaturemeasurementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0405, Name: "RelativeHumidityMeasurement", Conformance: "O",
-			Definition: relativehumiditymeasurementdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // RoomAirConditioner is an endpoint of the RoomAirConditioner device type.

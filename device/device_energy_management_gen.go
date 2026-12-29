@@ -13,38 +13,40 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// DeviceEnergyManagement device type identity: 0x050D, revision 3.
-const (
-	DeviceEnergyManagementID       datatype.DeviceTypeID = 0x050D
-	DeviceEnergyManagementRevision uint16                = 3
-)
+// DeviceEnergyManagementID is the id of the DeviceEnergyManagement device type.
+const DeviceEnergyManagementID datatype.DeviceTypeID = 0x050D
 
-// DeviceEnergyManagementType returns the DeviceEnergyManagement device type, matter.js's packages/node/src/endpoints/device-energy-management.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#deviceenergymanagement. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DeviceEnergyManagementType() *Type { return typeDeviceEnergyManagement.clone() }
+// DeviceEnergyManagementType returns the DeviceEnergyManagement device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/device-energy-management.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#deviceenergymanagement. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DeviceEnergyManagementType(p *schema.VersionProfile) *Type {
+	return typeAt(p, DeviceEnergyManagementID)
+}
 
-// typeDeviceEnergyManagement holds [DeviceEnergyManagementType]'s cluster requirements.
-var typeDeviceEnergyManagement = Type{
-	ID: DeviceEnergyManagementID, Name: "DeviceEnergyManagement", Revision: DeviceEnergyManagementRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Conditions: []schema.Condition{schema.ConditionControllableEsa},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0098, Name: "DeviceEnergyManagement", Conformance: "M",
-			Mandatory:  true,
-			Definition: deviceenergymanagementdef.Definition(matter16),
+// typeDeviceEnergyManagement is [DeviceEnergyManagementType] in Matter 1.6: revision 3.
+func typeDeviceEnergyManagement(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DeviceEnergyManagementID, Name: "DeviceEnergyManagement", Revision: 3,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Conditions: []schema.Condition{schema.ConditionControllableEsa},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0098, Name: "DeviceEnergyManagement", Conformance: "M",
+				Mandatory:  true,
+				Definition: deviceenergymanagementdef.Definition(p),
+			},
+			{
+				ID: 0x009F, Name: "DeviceEnergyManagementMode", Conformance: "ControllableEsa, O",
+				Definition: deviceenergymanagementmodedef.Definition(p),
+			},
 		},
-		{
-			ID: 0x009F, Name: "DeviceEnergyManagementMode", Conformance: "ControllableEsa, O",
-			Definition: deviceenergymanagementmodedef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x00A0, Name: "ElectricalGridConditions", Conformance: "O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x00A0, Name: "ElectricalGridConditions", Conformance: "O",
-		},
-	},
+	}
 }
 
 // DeviceEnergyManagement is an endpoint of the DeviceEnergyManagement device type.

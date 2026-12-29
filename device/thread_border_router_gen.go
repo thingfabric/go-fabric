@@ -14,37 +14,37 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ThreadBorderRouter device type identity: 0x0091, revision 2.
-const (
-	ThreadBorderRouterID       datatype.DeviceTypeID = 0x0091
-	ThreadBorderRouterRevision uint16                = 2
-)
+// ThreadBorderRouterID is the id of the ThreadBorderRouter device type.
+const ThreadBorderRouterID datatype.DeviceTypeID = 0x0091
 
-// ThreadBorderRouterType returns the ThreadBorderRouter device type, matter.js's packages/node/src/devices/thread-border-router.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#threadborderrouter. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ThreadBorderRouterType() *Type { return typeThreadBorderRouter.clone() }
+// ThreadBorderRouterType returns the ThreadBorderRouter device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/thread-border-router.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#threadborderrouter. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ThreadBorderRouterType(p *schema.VersionProfile) *Type { return typeAt(p, ThreadBorderRouterID) }
 
-// typeThreadBorderRouter holds [ThreadBorderRouterType]'s cluster requirements.
-var typeThreadBorderRouter = Type{
-	ID: ThreadBorderRouterID, Name: "ThreadBorderRouter", Revision: ThreadBorderRouterRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
-			Mandatory:  true,
-			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
+// typeThreadBorderRouter is [ThreadBorderRouterType] in Matter 1.6: revision 2.
+func typeThreadBorderRouter(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ThreadBorderRouterID, Name: "ThreadBorderRouter", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
+				Mandatory:  true,
+				Definition: threadnetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
+				Mandatory:  true,
+				Definition: threadborderroutermanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "O",
+				Definition: threadnetworkdirectorydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
-			Mandatory:  true,
-			Definition: threadborderroutermanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "O",
-			Definition: threadnetworkdirectorydef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // ThreadBorderRouter is an endpoint of the ThreadBorderRouter device type.

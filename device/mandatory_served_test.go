@@ -33,7 +33,7 @@ import (
 func unserved(t *testing.T) []string {
 	t.Helper()
 	var out []string
-	for _, typ := range device.Types() {
+	for _, typ := range device.Types(versiontest.Profile()) {
 		d, err := device.New(context.Background(), typ, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("k")}, device.InitialFor(typ.Name)...)
 		if err != nil {
 			continue // a type whose default selection the host must make

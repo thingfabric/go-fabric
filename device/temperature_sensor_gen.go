@@ -14,40 +14,40 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// TemperatureSensor device type identity: 0x0302, revision 3.
-const (
-	TemperatureSensorID       datatype.DeviceTypeID = 0x0302
-	TemperatureSensorRevision uint16                = 3
-)
+// TemperatureSensorID is the id of the TemperatureSensor device type.
+const TemperatureSensorID datatype.DeviceTypeID = 0x0302
 
-// TemperatureSensorType returns the TemperatureSensor device type, matter.js's packages/node/src/devices/temperature-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#temperaturesensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func TemperatureSensorType() *Type { return typeTemperatureSensor.clone() }
+// TemperatureSensorType returns the TemperatureSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/temperature-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#temperaturesensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func TemperatureSensorType(p *schema.VersionProfile) *Type { return typeAt(p, TemperatureSensorID) }
 
-// typeTemperatureSensor holds [TemperatureSensorType]'s cluster requirements.
-var typeTemperatureSensor = Type{
-	ID: TemperatureSensorID, Name: "TemperatureSensor", Revision: TemperatureSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: temperaturemeasurementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
+// typeTemperatureSensor is [TemperatureSensorType] in Matter 1.6: revision 3.
+func typeTemperatureSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: TemperatureSensorID, Name: "TemperatureSensor", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: temperaturemeasurementdef.Definition(p),
 			},
-			Definition: thermostatuserinterfaceconfigurationdef.Definition(matter16),
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0204, Name: "ThermostatUserInterfaceConfiguration", Conformance: "O",
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementAttribute, Name: "KeypadLockout", ID: 0x0001, Presence: PresenceOptional},
+				},
+				Definition: thermostatuserinterfaceconfigurationdef.Definition(p),
+			},
 		},
-	},
+	}
 }
 
 // TemperatureSensor is an endpoint of the TemperatureSensor device type.

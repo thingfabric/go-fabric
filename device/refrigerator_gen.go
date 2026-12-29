@@ -15,39 +15,39 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Refrigerator device type identity: 0x0070, revision 3.
-const (
-	RefrigeratorID       datatype.DeviceTypeID = 0x0070
-	RefrigeratorRevision uint16                = 3
-)
+// RefrigeratorID is the id of the Refrigerator device type.
+const RefrigeratorID datatype.DeviceTypeID = 0x0070
 
-// RefrigeratorType returns the Refrigerator device type, matter.js's packages/node/src/devices/refrigerator.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#refrigerator. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func RefrigeratorType() *Type { return typeRefrigerator.clone() }
+// RefrigeratorType returns the Refrigerator device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/refrigerator.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#refrigerator. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func RefrigeratorType(p *schema.VersionProfile) *Type { return typeAt(p, RefrigeratorID) }
 
-// typeRefrigerator holds [RefrigeratorType]'s cluster requirements.
-var typeRefrigerator = Type{
-	ID: RefrigeratorID, Name: "Refrigerator", Revision: RefrigeratorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
+// typeRefrigerator is [RefrigeratorType] in Matter 1.6: revision 3.
+func typeRefrigerator(p *schema.VersionProfile) Type {
+	return Type{
+		ID: RefrigeratorID, Name: "Refrigerator", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "O",
+				Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition(p),
+			},
+			{
+				ID: 0x0057, Name: "RefrigeratorAlarm", Conformance: "O",
+				Definition: refrigeratoralarmdef.Definition(p),
+			},
+			{
+				ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "[Rev >= v3]",
+				Definition: activatedcarbonfiltermonitoringdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0052, Name: "RefrigeratorAndTemperatureControlledCabinetMode", Conformance: "O",
-			Definition: refrigeratorandtemperaturecontrolledcabinetmodedef.Definition(matter16),
-		},
-		{
-			ID: 0x0057, Name: "RefrigeratorAlarm", Conformance: "O",
-			Definition: refrigeratoralarmdef.Definition(matter16),
-		},
-		{
-			ID: 0x0072, Name: "ActivatedCarbonFilterMonitoring", Conformance: "[Rev >= v3]",
-			Definition: activatedcarbonfiltermonitoringdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // Refrigerator is an endpoint of the Refrigerator device type.

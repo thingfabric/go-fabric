@@ -6,7 +6,6 @@ package device
 import (
 	"slices"
 	"strings"
-	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	fixedlabeldef "thingfabric.dev/go-fabric/cluster/spec/fixedlabel"
@@ -16,12 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// matter16 is the version the generated types are stated for until they are
-// stated by version.
-var matter16, _ = schema.VersionProfileOf("1.6")
-
-// baseOptionalServers are the server clusters the Base device type allows
-// on every endpoint with plain optional conformance ("O"): FixedLabel
+// baseOptionalServers are the server clusters the Base device type of p's
+// Matter version allows on every endpoint with plain optional conformance ("O"): FixedLabel
 // (0x0040) and UserLabel (0x0041) at the pin. A device of any type may
 // declare them; the type's own list does not name them.
 //
@@ -34,15 +29,15 @@ var matter16, _ = schema.VersionProfileOf("1.6")
 // Descriptor (mandatory, the assembler's) and Binding (`Simple &
 // Client`, :45 — a condition the kit does not evaluate here) are not
 // plain optional and stay out.
-var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
+func baseOptionalServers(p *schema.VersionProfile) []ClusterRequirement {
 	var out []ClusterRequirement
-	for _, b := range matter16.BaseDeviceTypes() {
+	for _, b := range p.BaseDeviceTypes() {
 		for _, r := range b.Requirements {
 			if r.Element != schema.RequirementServerCluster || !r.HasID || r.Conformance.Text != "O" {
 				continue
 			}
 			id := datatype.ClusterID(r.ID) // a server-cluster requirement names a cluster
-			def := spec.DefinitionsOf(matter16).Cluster(id)
+			def := spec.DefinitionsOf(p).Cluster(id)
 			if def == nil {
 				continue // no generated definition committed: not declarable
 			}
@@ -50,7 +45,7 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 		}
 	}
 	return out
-})
+}
 
 // withBaseOptional returns t with the Base device type's optional server
 // clusters the declarations name and t does not list appended, as optional
@@ -58,7 +53,7 @@ var baseOptionalServers = sync.OnceValue(func() []ClusterRequirement {
 // device's construction: the device keeps t as its type.
 func withBaseOptional(t *Type, s *settings) *Type {
 	var extra []ClusterRequirement
-	for _, r := range baseOptionalServers() {
+	for _, r := range typesAt(s.version).baseOptional {
 		if _, listed := t.Server(r.ID); listed || !s.at(r.ID).names() {
 			continue
 		}
@@ -80,7 +75,7 @@ func withBaseOptional(t *Type, s *settings) *Type {
 // BridgedNode rule ([withBridgedPowerSource]).
 const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
 
-// bridgedPowerSourceServers are the server clusters the BridgedNode device
+// bridgedPowerSourceServers are the server clusters a version's BridgedNode device
 // type lists under the condition BridgedPowerSourceInfo: PowerSource
 // (0x002F, "BridgedPowerSourceInfo") and PowerSourceConfiguration
 // (0x002E, "BridgedPowerSourceInfo, D") at the pin. Every endpoint the
@@ -94,16 +89,16 @@ const ConditionBridgedPowerSourceInfo = "BridgedPowerSourceInfo"
 //
 // Mirrors matter.js packages/model/src/standard/elements/bridged-node.element.ts:22-23
 // at 2fc8945be. Read from the generated BridgedNode type, not hand-coded.
-var bridgedPowerSourceServers = sync.OnceValue(func() []ClusterRequirement {
+func bridgedPowerSourceServers(bridgedNode *Type) []ClusterRequirement {
 	var out []ClusterRequirement
-	for _, r := range typeBridgedNode.Servers {
+	for _, r := range bridgedNode.Servers {
 		if !strings.HasPrefix(r.Conformance, ConditionBridgedPowerSourceInfo) || r.Definition == nil {
 			continue
 		}
 		out = append(out, ClusterRequirement{ID: r.ID, Name: r.Name, Conformance: r.Conformance, Definition: r.Definition})
 	}
 	return out
-})
+}
 
 // withBridgedPowerSource returns t with the BridgedNode clusters under
 // BridgedPowerSourceInfo appended, and whether it appended any: a declared
@@ -118,7 +113,7 @@ var bridgedPowerSourceServers = sync.OnceValue(func() []ClusterRequirement {
 // it.
 func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 	var stated bool
-	for _, r := range bridgedPowerSourceServers() {
+	for _, r := range typesAt(s.version).bridgedPowerSource {
 		if _, listed := t.Server(r.ID); !listed && r.Conformance == ConditionBridgedPowerSourceInfo && s.at(r.ID).names() {
 			stated = true
 		}
@@ -127,7 +122,7 @@ func withBridgedPowerSource(t *Type, s *settings) (*Type, bool) {
 		return t, false
 	}
 	var extra []ClusterRequirement
-	for _, r := range bridgedPowerSourceServers() {
+	for _, r := range typesAt(s.version).bridgedPowerSource {
 		if _, listed := t.Server(r.ID); listed {
 			continue
 		}

@@ -16,8 +16,8 @@ import (
 func TestBodyRefusesAnUnknownClassification(t *testing.T) {
 	t.Parallel()
 	shared := testGenerator(t)
-	snap := *shared.snap
-	snap.DeviceTypes = slices.Clone(shared.snap.DeviceTypes)
+	snap := *shared[0].snap
+	snap.DeviceTypes = slices.Clone(shared[0].snap.DeviceTypes)
 	for i, dt := range snap.DeviceTypes {
 		if dt.Name == "DimmableLight" {
 			novel := *dt
@@ -25,7 +25,7 @@ func TestBodyRefusesAnUnknownClassification(t *testing.T) {
 			snap.DeviceTypes[i] = &novel
 		}
 	}
-	g := &generator{snap: &snap, defs: shared.defs}
+	g := versions{&generator{snap: &snap, defs: shared[0].defs}}
 	if _, err := g.generate("DimmableLight"); err == nil || !strings.Contains(err.Error(), `"novel"`) {
 		t.Errorf("generate with classification novel: %v, want a refusal naming it", err)
 	}
@@ -46,8 +46,8 @@ func TestBodyRefusesAnUnknownClassification(t *testing.T) {
 func TestBodyRefusesAConditionWithoutConstant(t *testing.T) {
 	t.Parallel()
 	shared := testGenerator(t)
-	snap := *shared.snap
-	snap.DeviceTypes = slices.Clone(shared.snap.DeviceTypes)
+	snap := *shared[0].snap
+	snap.DeviceTypes = slices.Clone(shared[0].snap.DeviceTypes)
 	for i, dt := range snap.DeviceTypes {
 		if dt.Name == "DimmableLight" {
 			novel := *dt
@@ -55,7 +55,7 @@ func TestBodyRefusesAConditionWithoutConstant(t *testing.T) {
 			snap.DeviceTypes[i] = &novel
 		}
 	}
-	g := &generator{snap: &snap, defs: shared.defs}
+	g := versions{&generator{snap: &snap, defs: shared[0].defs}}
 	if _, err := g.generate("DimmableLight"); err == nil || !strings.Contains(err.Error(), "NoSuchCondition") {
 		t.Errorf("generate with condition NoSuchCondition: %v, want a refusal naming it", err)
 	}

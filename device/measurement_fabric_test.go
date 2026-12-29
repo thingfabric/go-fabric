@@ -144,7 +144,7 @@ func TestMeasurementServesEveryBuiltinClassOverTheWire(t *testing.T) {
 	bridged := make([]node.Endpoint, 0, len(cases)+1)
 	devices := make([]*device.Device, len(cases))
 	for i, c := range cases {
-		typ, ok := device.Lookup(contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
+		typ, ok := device.Lookup(versiontest.Profile(), contract.MeasurementClassDeviceType(c.src.MatterMeasurementClass()))
 		if !ok {
 			t.Fatalf("%s: no device type", c.name)
 		}

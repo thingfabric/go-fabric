@@ -38,6 +38,7 @@ import (
 	"thingfabric.dev/go-fabric/cluster/thermo"
 	"thingfabric.dev/go-fabric/cluster/valve"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // The fake host ports of declaredCases, in the generated types.
@@ -139,72 +140,72 @@ func declaredCases() []struct {
 		want    any
 	}{
 		{pumpdef.ClusterID, func() (*Device, error) {
-			return newWith(PumpType(), testOptions("pump"), pumpdef.Declare{Features: pumpdef.FeatureConstantPressure, StateSource: fakePump{}})
+			return newWith(PumpType(versiontest.Profile()), testOptions("pump"), pumpdef.Declare{Features: pumpdef.FeatureConstantPressure, StateSource: fakePump{}})
 		}, (*pump.Server)(nil)},
 		{valvedef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), WaterValveType(), testOptions("valve"), valvedef.Declare{StateSource: fakeValve{}})
+			return New(context.Background(), WaterValveType(versiontest.Profile()), testOptions("valve"), valvedef.Declare{StateSource: fakeValve{}})
 		}, (*valve.Server)(nil)},
 		{msdef.ClusterID, func() (*Device, error) {
-			return newWith(ModeSelectType(), testOptions("ms"), msdef.Declare{ModeSource: fakeModes2{}})
+			return newWith(ModeSelectType(versiontest.Profile()), testOptions("ms"), msdef.Declare{ModeSource: fakeModes2{}})
 		}, (*modeselect.Server)(nil)},
 		{sadef.ClusterID, func() (*Device, error) {
-			return newWith(RoboticVacuumCleanerType(), testOptions("sa"), sadef.Declare{Selector: fakeArea{}})
+			return newWith(RoboticVacuumCleanerType(versiontest.Profile()), testOptions("sa"), sadef.Declare{Selector: fakeArea{}})
 		}, (*servicearea.Server)(nil)},
 		{ccldef.ClusterID, func() (*Device, error) {
-			return newWith(ClosureType(), testOptions("cc"), ccldef.Declare{
+			return newWith(ClosureType(versiontest.Profile()), testOptions("cc"), ccldef.Declare{
 				Features: ccldef.FeaturePositioning | ccldef.FeatureVentilation, Mover: fakeMover{},
 			})
 		}, (*closure.ControlServer)(nil)},
 		{cddef.ClusterID, func() (*Device, error) {
 			res, step := uint16(100), uint16(1000)
-			return newWith(ClosurePanelType(), testOptions("cd"), cddef.Declare{
+			return newWith(ClosurePanelType(versiontest.Profile()), testOptions("cd"), cddef.Declare{
 				Features: cddef.FeaturePositioning | cddef.FeatureTranslation, DimensionHandler: fakePanel{},
 				Initial: cddef.Patch{Resolution: &res, StepValue: &step},
 			})
 		}, (*closure.DimensionServer)(nil)},
 		{tcdef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), TemperatureControlledCabinetType(), testOptions("tc"), tcdef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(versiontest.Profile()), testOptions("tc"), tcdef.Declare{
 				Features: tcdef.FeatureTemperatureNumber, TemperatureSetter: fakeTemp{},
 				Initial: tcdef.Patch{MinTemperature: &minT, MaxTemperature: &maxT, TemperatureSetpoint: &setT},
 			})
 		}, (*thermo.TemperatureControlServer)(nil)},
 		{mwocdef.ClusterID, func() (*Device, error) {
-			return newWith(MicrowaveOvenType(), testOptions("mwoc"), mwocdef.Declare{
+			return newWith(MicrowaveOvenType(versiontest.Profile()), testOptions("mwoc"), mwocdef.Declare{
 				Features: mwocdef.FeaturePowerAsNumber, Oven: fakeOven{}, Initial: mwocdef.Patch{MaxCookTime: &maxCook, PowerSetting: &power},
 			})
 		}, (*appliance.MicrowaveServer)(nil)},
 		{mwomdef.ClusterID, func() (*Device, error) {
-			return newWith(MicrowaveOvenType(), testOptions("mwom"), mwocdef.Declare{Features: mwocdef.FeaturePowerAsNumber},
+			return newWith(MicrowaveOvenType(versiontest.Profile()), testOptions("mwom"), mwocdef.Declare{Features: mwocdef.FeaturePowerAsNumber},
 				mwomdef.Declare{Initial: mwomdef.Patch{SupportedModes: &normal}})
 		}, (*modebase.Server)(nil)},
 		{whmgdef.ClusterID, func() (*Device, error) {
-			return newWith(WaterHeaterType(), testOptions("whmg"), withFeatures(0x0201, 1),
+			return newWith(WaterHeaterType(versiontest.Profile()), testOptions("whmg"), withFeatures(0x0201, 1),
 				whmgdef.Declare{Booster: fakeBoost{}, Initial: whmgdef.Patch{HeaterTypes: &heater}})
 		}, (*energy.WaterHeaterManagementServer)(nil)},
 		{demdef.ClusterID, func() (*Device, error) {
-			return newWith(DeviceEnergyManagementType(), testOptions("dem"),
+			return newWith(DeviceEnergyManagementType(versiontest.Profile()), testOptions("dem"),
 				demdef.Declare{Features: demdef.FeaturePowerForecastReporting, DemManager: energy.NopDemManager{}})
 		}, (*energy.DeviceEnergyManagementServer)(nil)},
 		{ldcdef.ClusterID, func() (*Device, error) {
-			return newWith(LaundryDryerType(), testOptions("ldc"), ldcdef.Declare{Initial: ldcdef.Patch{SupportedDrynessLevels: &levels}})
+			return newWith(LaundryDryerType(versiontest.Profile()), testOptions("ldc"), ldcdef.Declare{Initial: ldcdef.Patch{SupportedDrynessLevels: &levels}})
 		}, (*appliance.DryerServer)(nil)},
 		{smokedef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), SmokeCoAlarmType(), testOptions("smoke"), smokedef.Declare{Features: smokedef.FeatureSmokeAlarm, StateSource: fakeSmoke{}})
+			return New(context.Background(), SmokeCoAlarmType(versiontest.Profile()), testOptions("smoke"), smokedef.Declare{Features: smokedef.FeatureSmokeAlarm, StateSource: fakeSmoke{}})
 		}, (*alarm.Server)(nil)},
 		{tadef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), TemperatureControlledCabinetType(), testOptions("ta"), tadef.Declare{
+			return New(context.Background(), TemperatureControlledCabinetType(versiontest.Profile()), testOptions("ta"), tadef.Declare{
 				Features: tadef.FeatureOverTemperature, Initial: tadef.Patch{CriticalOverTemperatureThreshold: &critical},
 			})
 		}, (*alarmbase.Server)(nil)},
 		{ctdef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), ElectricalEnergyTariffType(), testOptions("ct"), ctdef.Declare{Features: ctdef.FeaturePricing})
+			return New(context.Background(), ElectricalEnergyTariffType(versiontest.Profile()), testOptions("ct"), ctdef.Declare{Features: ctdef.FeaturePricing})
 		}, (*energy.CommodityTariffServer)(nil)},
 		{bsdef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), ContactSensorType(), testOptions("bs"), bsdef.Declare{Features: bsdef.FeatureChangeEvent})
+			return New(context.Background(), ContactSensorType(versiontest.Profile()), testOptions("bs"), bsdef.Declare{Features: bsdef.FeatureChangeEvent})
 		}, (*measurement.HeldBooleanState)(nil)},
 		{epdef.ClusterID, func() (*Device, error) {
 			zero := uint8(0)
-			return New(context.Background(), ThermostatType(), testOptions("ep"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), epdef.Declare{
+			return New(context.Background(), ThermostatType(versiontest.Profile()), testOptions("ep"), withFeatures(0x0201, uint32(tdef.FeatureHeating)), epdef.Declare{
 				Features: epdef.FeatureEnergyBalance,
 				Initial:  epdef.Patch{EnergyBalances: &balances, EnergyPriorities: &priorities, CurrentEnergyBalance: &zero},
 			})

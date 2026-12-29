@@ -25,85 +25,85 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// CastingVideoPlayer device type identity: 0x0023, revision 2.
-const (
-	CastingVideoPlayerID       datatype.DeviceTypeID = 0x0023
-	CastingVideoPlayerRevision uint16                = 2
-)
+// CastingVideoPlayerID is the id of the CastingVideoPlayer device type.
+const CastingVideoPlayerID datatype.DeviceTypeID = 0x0023
 
-// CastingVideoPlayerType returns the CastingVideoPlayer device type, matter.js's packages/node/src/devices/casting-video-player.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#castingvideoplayer. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CastingVideoPlayerType() *Type { return typeCastingVideoPlayer.clone() }
+// CastingVideoPlayerType returns the CastingVideoPlayer device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/casting-video-player.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#castingvideoplayer. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CastingVideoPlayerType(p *schema.VersionProfile) *Type { return typeAt(p, CastingVideoPlayerID) }
 
-// typeCastingVideoPlayer holds [CastingVideoPlayerType]'s cluster requirements.
-var typeCastingVideoPlayer = Type{
-	ID: CastingVideoPlayerID, Name: "CastingVideoPlayer", Revision: CastingVideoPlayerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Conditions: []schema.Condition{schema.ConditionContentAppPlatform, schema.ConditionPhysicalInputs},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory:  true,
-			Definition: onoffdef.Definition(matter16),
+// typeCastingVideoPlayer is [CastingVideoPlayerType] in Matter 1.6: revision 2.
+func typeCastingVideoPlayer(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CastingVideoPlayerID, Name: "CastingVideoPlayer", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Conditions: []schema.Condition{schema.ConditionContentAppPlatform, schema.ConditionPhysicalInputs},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory:  true,
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
+				Mandatory:  true,
+				Definition: mediaplaybackdef.Definition(p),
+			},
+			{
+				ID: 0x0509, Name: "KeypadInput", Conformance: "M",
+				Mandatory:  true,
+				Definition: keypadinputdef.Definition(p),
+			},
+			{
+				ID: 0x050A, Name: "ContentLauncher", Conformance: "M",
+				Mandatory:  true,
+				Definition: contentlauncherdef.Definition(p),
+			},
+			{
+				ID: 0x0097, Name: "Messages", Conformance: "[Rev >= v2]",
+				Definition: messagesdef.Definition(p),
+			},
+			{
+				ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
+				Definition: wakeonlandef.Definition(p),
+			},
+			{
+				ID: 0x0504, Name: "Channel", Conformance: "O",
+				Definition: channeldef.Definition(p),
+			},
+			{
+				ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
+				Definition: targetnavigatordef.Definition(p),
+			},
+			{
+				ID: 0x0507, Name: "MediaInput", Conformance: "PhysicalInputs",
+				Definition: mediainputdef.Definition(p),
+			},
+			{
+				ID: 0x0508, Name: "LowPower", Conformance: "O",
+				Definition: lowpowerdef.Definition(p),
+			},
+			{
+				ID: 0x050B, Name: "AudioOutput", Conformance: "O",
+				Definition: audiooutputdef.Definition(p),
+			},
+			{
+				ID: 0x050C, Name: "ApplicationLauncher", Conformance: "ContentAppPlatform",
+				Features: 0x1, FeatureNames: []string{"AP"},
+				Definition: applicationlauncherdef.Definition(p),
+			},
+			{
+				ID: 0x050E, Name: "AccountLogin", Conformance: "O",
+				Definition: accountlogindef.Definition(p),
+			},
+			{
+				ID: 0x050F, Name: "ContentControl", Conformance: "P, [Rev >= v2]",
+				Definition: contentcontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
-			Mandatory:  true,
-			Definition: mediaplaybackdef.Definition(matter16),
-		},
-		{
-			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
-			Mandatory:  true,
-			Definition: keypadinputdef.Definition(matter16),
-		},
-		{
-			ID: 0x050A, Name: "ContentLauncher", Conformance: "M",
-			Mandatory:  true,
-			Definition: contentlauncherdef.Definition(matter16),
-		},
-		{
-			ID: 0x0097, Name: "Messages", Conformance: "[Rev >= v2]",
-			Definition: messagesdef.Definition(matter16),
-		},
-		{
-			ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
-			Definition: wakeonlandef.Definition(matter16),
-		},
-		{
-			ID: 0x0504, Name: "Channel", Conformance: "O",
-			Definition: channeldef.Definition(matter16),
-		},
-		{
-			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-			Definition: targetnavigatordef.Definition(matter16),
-		},
-		{
-			ID: 0x0507, Name: "MediaInput", Conformance: "PhysicalInputs",
-			Definition: mediainputdef.Definition(matter16),
-		},
-		{
-			ID: 0x0508, Name: "LowPower", Conformance: "O",
-			Definition: lowpowerdef.Definition(matter16),
-		},
-		{
-			ID: 0x050B, Name: "AudioOutput", Conformance: "O",
-			Definition: audiooutputdef.Definition(matter16),
-		},
-		{
-			ID: 0x050C, Name: "ApplicationLauncher", Conformance: "ContentAppPlatform",
-			Features: 0x1, FeatureNames: []string{"AP"},
-			Definition: applicationlauncherdef.Definition(matter16),
-		},
-		{
-			ID: 0x050E, Name: "AccountLogin", Conformance: "O",
-			Definition: accountlogindef.Definition(matter16),
-		},
-		{
-			ID: 0x050F, Name: "ContentControl", Conformance: "P, [Rev >= v2]",
-			Definition: contentcontroldef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // CastingVideoPlayer is an endpoint of the CastingVideoPlayer device type.

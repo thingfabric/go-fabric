@@ -15,43 +15,43 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WaterHeater device type identity: 0x050F, revision 1.
-const (
-	WaterHeaterID       datatype.DeviceTypeID = 0x050F
-	WaterHeaterRevision uint16                = 1
-)
+// WaterHeaterID is the id of the WaterHeater device type.
+const WaterHeaterID datatype.DeviceTypeID = 0x050F
 
-// WaterHeaterType returns the WaterHeater device type, matter.js's packages/node/src/devices/water-heater.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#waterheater. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func WaterHeaterType() *Type { return typeWaterHeater.clone() }
+// WaterHeaterType returns the WaterHeater device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/water-heater.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#waterheater. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func WaterHeaterType(p *schema.VersionProfile) *Type { return typeAt(p, WaterHeaterID) }
 
-// typeWaterHeater holds [WaterHeaterType]'s cluster requirements.
-var typeWaterHeater = Type{
-	ID: WaterHeaterID, Name: "WaterHeater", Revision: WaterHeaterRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0094, Name: "WaterHeaterManagement", Conformance: "M",
-			Mandatory:  true,
-			Definition: waterheatermanagementdef.Definition(matter16),
+// typeWaterHeater is [WaterHeaterType] in Matter 1.6: revision 1.
+func typeWaterHeater(p *schema.VersionProfile) Type {
+	return Type{
+		ID: WaterHeaterID, Name: "WaterHeater", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0094, Name: "WaterHeaterManagement", Conformance: "M",
+				Mandatory:  true,
+				Definition: waterheatermanagementdef.Definition(p),
+			},
+			{
+				ID: 0x009E, Name: "WaterHeaterMode", Conformance: "M",
+				Mandatory:  true,
+				Definition: waterheatermodedef.Definition(p),
+			},
+			{
+				ID: 0x0201, Name: "Thermostat", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"HEAT"},
+				Definition: thermostatdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x009E, Name: "WaterHeaterMode", Conformance: "M",
-			Mandatory:  true,
-			Definition: waterheatermodedef.Definition(matter16),
-		},
-		{
-			ID: 0x0201, Name: "Thermostat", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"HEAT"},
-			Definition: thermostatdef.Definition(matter16),
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // WaterHeater is an endpoint of the WaterHeater device type.

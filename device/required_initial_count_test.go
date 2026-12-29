@@ -6,6 +6,8 @@ package device
 import (
 	"slices"
 	"testing"
+
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestRequiredInitialSetIsPinned: the refusal set as built — the
@@ -27,7 +29,7 @@ func TestRequiredInitialSetIsPinned(t *testing.T) {
 	const wantRows = 36
 	var got []string
 	rows := 0
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		req, err := ty.RequiredInitial()
 		if err != nil || len(req) == 0 {
 			continue

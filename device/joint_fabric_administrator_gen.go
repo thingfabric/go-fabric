@@ -13,33 +13,35 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// JointFabricAdministrator device type identity: 0x0130, revision 1.
-const (
-	JointFabricAdministratorID       datatype.DeviceTypeID = 0x0130
-	JointFabricAdministratorRevision uint16                = 1
-)
+// JointFabricAdministratorID is the id of the JointFabricAdministrator device type.
+const JointFabricAdministratorID datatype.DeviceTypeID = 0x0130
 
-// JointFabricAdministratorType returns the JointFabricAdministrator device type, matter.js's packages/node/src/endpoints/joint-fabric-administrator.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#jointfabricadministrator. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func JointFabricAdministratorType() *Type { return typeJointFabricAdministrator.clone() }
+// JointFabricAdministratorType returns the JointFabricAdministrator device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/joint-fabric-administrator.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#jointfabricadministrator. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func JointFabricAdministratorType(p *schema.VersionProfile) *Type {
+	return typeAt(p, JointFabricAdministratorID)
+}
 
-// typeJointFabricAdministrator holds [JointFabricAdministratorType]'s cluster requirements.
-var typeJointFabricAdministrator = Type{
-	ID: JointFabricAdministratorID, Name: "JointFabricAdministrator", Revision: JointFabricAdministratorRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0752, Name: "JointFabricDatastore", Conformance: "M",
-			Mandatory:  true,
-			Definition: jointfabricdatastoredef.Definition(matter16),
+// typeJointFabricAdministrator is [JointFabricAdministratorType] in Matter 1.6: revision 1.
+func typeJointFabricAdministrator(p *schema.VersionProfile) Type {
+	return Type{
+		ID: JointFabricAdministratorID, Name: "JointFabricAdministrator", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0752, Name: "JointFabricDatastore", Conformance: "M",
+				Mandatory:  true,
+				Definition: jointfabricdatastoredef.Definition(p),
+			},
+			{
+				ID: 0x0753, Name: "JointFabricAdministrator", Conformance: "M",
+				Mandatory:  true,
+				Definition: jointfabricadministratordef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0753, Name: "JointFabricAdministrator", Conformance: "M",
-			Mandatory:  true,
-			Definition: jointfabricadministratordef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // JointFabricAdministrator is an endpoint of the JointFabricAdministrator device type.

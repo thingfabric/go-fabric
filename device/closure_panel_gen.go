@@ -13,34 +13,34 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ClosurePanel device type identity: 0x0231, revision 1.
-const (
-	ClosurePanelID       datatype.DeviceTypeID = 0x0231
-	ClosurePanelRevision uint16                = 1
-)
+// ClosurePanelID is the id of the ClosurePanel device type.
+const ClosurePanelID datatype.DeviceTypeID = 0x0231
 
-// ClosurePanelType returns the ClosurePanel device type, matter.js's packages/node/src/devices/closure-panel.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#closurepanel. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ClosurePanelType() *Type { return typeClosurePanel.clone() }
+// ClosurePanelType returns the ClosurePanel device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/closure-panel.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#closurepanel. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ClosurePanelType(p *schema.VersionProfile) *Type { return typeAt(p, ClosurePanelID) }
 
-// typeClosurePanel holds [ClosurePanelType]'s cluster requirements.
-var typeClosurePanel = Type{
-	ID: ClosurePanelID, Name: "ClosurePanel", Revision: ClosurePanelRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001D, Name: "Descriptor",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition(matter16),
+// typeClosurePanel is [ClosurePanelType] in Matter 1.6: revision 1.
+func typeClosurePanel(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ClosurePanelID, Name: "ClosurePanel", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001D, Name: "Descriptor",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"TAGLIST"},
+				Definition: descriptordef.Definition(p),
+			},
+			{
+				ID: 0x0105, Name: "ClosureDimension", Conformance: "M",
+				Mandatory:  true,
+				Definition: closuredimensiondef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0105, Name: "ClosureDimension", Conformance: "M",
-			Mandatory:  true,
-			Definition: closuredimensiondef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // ClosurePanel is an endpoint of the ClosurePanel device type.

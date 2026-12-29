@@ -12,26 +12,27 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestLookup: the registry finds a generated type by its 32-bit device
 // type id and misses an unknown id and one above 0xFFFF.
 func TestLookup(t *testing.T) {
 	t.Parallel()
-	if ty, ok := Lookup(OnOffPlugInUnitID); !ok || ty.ID != OnOffPlugInUnitID || ty.Name != "OnOffPlugInUnit" {
-		t.Fatalf("Lookup(OnOffPlugInUnit) %v %v", ty, ok)
+	if ty, ok := Lookup(versiontest.Profile(), OnOffPlugInUnitID); !ok || ty.ID != OnOffPlugInUnitID || ty.Name != "OnOffPlugInUnit" {
+		t.Fatalf("Lookup(versiontest.Profile(), OnOffPlugInUnit) %v %v", ty, ok)
 	}
 	for _, id := range []uint32{
 		0xFFF1_0001, // manufacturer-specific
 		0x0001_010A, // above 0xFFFF: not OnOffPlugInUnit
 		0xFFFF_FFFF, // the client view's unknown device type
 	} {
-		if ty, ok := Lookup(datatype.DeviceTypeID(id)); ok || ty != nil {
+		if ty, ok := Lookup(versiontest.Profile(), datatype.DeviceTypeID(id)); ok || ty != nil {
 			t.Errorf("Lookup(%#x) = %v", id, ty.Name)
 		}
 	}
-	for _, ty := range Types() {
-		if got, ok := Lookup(ty.ID); !ok || got.ID != ty.ID || got.Name != ty.Name {
+	for _, ty := range Types(versiontest.Profile()) {
+		if got, ok := Lookup(versiontest.Profile(), ty.ID); !ok || got.ID != ty.ID || got.Name != ty.Name {
 			t.Errorf("Lookup(%#x) misses %s", ty.ID, ty.Name)
 		}
 	}
@@ -46,7 +47,7 @@ func TestEveryGeneratedFileIsRegistered(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	decl := regexp.MustCompile(`(?m)^var type(\w+) = Type\{`)
+	decl := regexp.MustCompile(`(?m)^func type(\w+)\(p \*schema.VersionProfile\) Type \{`)
 	var declared []string
 	for _, f := range files {
 		if strings.HasSuffix(f, "_test.go") {
@@ -60,8 +61,8 @@ func TestEveryGeneratedFileIsRegistered(t *testing.T) {
 			declared = append(declared, m[1])
 		}
 	}
-	registered := make([]string, 0, len(committedTypes))
-	for _, ty := range committedTypes {
+	registered := make([]string, 0, len(typesAt(versiontest.Profile()).all))
+	for _, ty := range typesAt(versiontest.Profile()).all {
 		registered = append(registered, ty.Name)
 	}
 	slices.Sort(declared)

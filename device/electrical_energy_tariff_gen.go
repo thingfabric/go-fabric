@@ -15,42 +15,44 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ElectricalEnergyTariff device type identity: 0x0513, revision 1.
-const (
-	ElectricalEnergyTariffID       datatype.DeviceTypeID = 0x0513
-	ElectricalEnergyTariffRevision uint16                = 1
-)
+// ElectricalEnergyTariffID is the id of the ElectricalEnergyTariff device type.
+const ElectricalEnergyTariffID datatype.DeviceTypeID = 0x0513
 
-// ElectricalEnergyTariffType returns the ElectricalEnergyTariff device type, matter.js's packages/node/src/devices/electrical-energy-tariff.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#electricalenergytariff. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ElectricalEnergyTariffType() *Type { return typeElectricalEnergyTariff.clone() }
+// ElectricalEnergyTariffType returns the ElectricalEnergyTariff device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/electrical-energy-tariff.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#electricalenergytariff. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ElectricalEnergyTariffType(p *schema.VersionProfile) *Type {
+	return typeAt(p, ElectricalEnergyTariffID)
+}
 
-// typeElectricalEnergyTariff holds [ElectricalEnergyTariffType]'s cluster requirements.
-var typeElectricalEnergyTariff = Type{
-	ID: ElectricalEnergyTariffID, Name: "ElectricalEnergyTariff", Revision: ElectricalEnergyTariffRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Conditions: []schema.Condition{schema.ConditionActiveTariff},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x001D, Name: "Descriptor",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"TAGLIST"},
-			Definition: descriptordef.Definition(matter16),
+// typeElectricalEnergyTariff is [ElectricalEnergyTariffType] in Matter 1.6: revision 1.
+func typeElectricalEnergyTariff(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ElectricalEnergyTariffID, Name: "ElectricalEnergyTariff", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Conditions: []schema.Condition{schema.ConditionActiveTariff},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x001D, Name: "Descriptor",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"TAGLIST"},
+				Definition: descriptordef.Definition(p),
+			},
+			{
+				ID: 0x0095, Name: "CommodityPrice", Conformance: "[ActiveTariff].a+",
+				Definition: commoditypricedef.Definition(p),
+			},
+			{
+				ID: 0x00A0, Name: "ElectricalGridConditions", Conformance: "O",
+				Definition: electricalgridconditionsdef.Definition(p),
+			},
+			{
+				ID: 0x0700, Name: "CommodityTariff", Conformance: "O.a+",
+				Definition: commoditytariffdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0095, Name: "CommodityPrice", Conformance: "[ActiveTariff].a+",
-			Definition: commoditypricedef.Definition(matter16),
-		},
-		{
-			ID: 0x00A0, Name: "ElectricalGridConditions", Conformance: "O",
-			Definition: electricalgridconditionsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0700, Name: "CommodityTariff", Conformance: "O.a+",
-			Definition: commoditytariffdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // ElectricalEnergyTariff is an endpoint of the ElectricalEnergyTariff device type.

@@ -161,7 +161,7 @@ func needsFeatureSelection(clusterID datatype.ClusterID) bool {
 func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 	excluded := devicegenExcluded(t)
 	committed := map[string]*Type{}
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		committed[ty.Name] = ty
 	}
 
@@ -196,7 +196,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 		// validator refuses the endpoint, a warn-mode one reports it. With the
 		// tags matter.js's fixture gives it (ClosureTag.Door) nothing is owed.
 		t.Run("refuses a Closure endpoint without the tags its Descriptor TagList requires", func(t *testing.T) {
-			bare, err := newWith(ClosureType(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
+			bare, err := newWith(ClosureType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:bare"), Name: "bare"}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -218,7 +218,7 @@ func TestStandardDeviceTypeCorpusParityMatterJS(t *testing.T) {
 				t.Errorf("warn-mode validation refused: %v", err)
 			}
 
-			tagged, err := newWith(ClosureType(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
+			tagged, err := newWith(ClosureType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("test:tagged"), Name: "tagged", Tags: []SemanticTag{closureDoorTag}}, testWith(t, "Closure")...)
 			if err != nil {
 				t.Fatal(err)
 			}

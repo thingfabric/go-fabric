@@ -6,10 +6,15 @@ package device
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiondef"
+	"thingfabric.dev/go-fabric/schema"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Spec is a device as data: its device type by id, its [Options], its
@@ -43,10 +48,19 @@ type Spec struct {
 // as arguments come from s.Parts — a missing one is refused with the
 // constructor's [ErrComposition]. A part that is refused refuses the
 // device.
+//
+// The type is the one of the Matter version in s.Options.Surface. For a type
+// that version does not have but another served one does, FromSpec returns the
+// device withheld, as [New] does for a type its level does not know, and the
+// report's decision names the version (surface.ReasonAbsentAtVersion): a host
+// is written once, and its operator chooses the version.
 func FromSpec(ctx context.Context, s Spec) (*Device, error) {
-	t, ok := typesByID[s.Type]
-	if !ok {
-		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
+	t, has, err := typeOfSpec(s)
+	if err != nil {
+		return nil, err
+	}
+	if !has {
+		return withheldByVersion(t, s)
 	}
 	if missing := missingComponents(t, s.Parts); len(missing) > 0 {
 		return nil, fmt.Errorf("%w: %s needs its components %s", ErrComposition, t.Name, strings.Join(missing, " and "))
@@ -69,13 +83,68 @@ func FromSpec(ctx context.Context, s Spec) (*Device, error) {
 	return d, nil
 }
 
+// typeOfSpec is the generated type s names and whether s's Matter version has
+// it; else the type is the first served version's that does.
+func typeOfSpec(s Spec) (t *Type, has bool, err error) {
+	version, err := s.Options.Surface.Version.Profile()
+	if err != nil {
+		return nil, false, fmt.Errorf("device type 0x%04X: %w", uint32(s.Type), err)
+	}
+	if t := typeAt(version, s.Type); t != nil {
+		return t, true, nil
+	}
+	t, ok := versiondef.Any(func(p *schema.VersionProfile) (*Type, bool) { return Lookup(p, s.Type) })
+	if !ok {
+		return nil, false, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, uint32(s.Type))
+	}
+	return t, false, nil
+}
+
+// versionPolicyName names the version in a [surface.Decision] it decides.
+const versionPolicyName = "version"
+
+// withheldByVersion is the device s describes when its Matter version does
+// not have the type t: it serves nothing and reports the decision, with the
+// *surface.WithheldError a level gives.
+func withheldByVersion(t *Type, s Spec) (*Device, error) {
+	if s.Options.StableKey == nil {
+		return nil, fmt.Errorf("%w: %s needs a StableKey", ErrConfiguration, t.Name)
+	}
+	if err := s.Options.Surface.Validate(); err != nil {
+		return nil, fmt.Errorf("%s: %w", t.Name, err)
+	}
+	version, err := s.Options.Surface.Version.Profile()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", t.Name, err)
+	}
+	logger := s.Options.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	clk := &deviceClock{}
+	d := &Device{version: version, typ: t, opts: s.Options, clock: clk, queue: newQueue(clk, logger)}
+	d.source = d
+	d.report = s.Options.Surface.Report()
+	key := endpoint.RenderSourceKey(s.Options.StableKey)
+	el := surface.Element{Endpoint: key, Kind: surface.KindDeviceType, ID: uint32(t.ID), Provenance: surface.ProvenanceDeviceType, Mandatory: true}
+	d.report.Decisions = []surface.Decision{{
+		Element: el, Policy: versionPolicyName, Verdict: surface.Keep,
+		Reason: surface.Reason{Code: surface.ReasonAbsentAtVersion, Detail: string(s.Options.Surface.Version)},
+	}}
+	d.report.Withheld = []surface.Element{el}
+	return d, fmt.Errorf("%s: %w", t.Name, &surface.WithheldError{Endpoint: key, Elements: []surface.Element{el}, Report: d.report.Clone()})
+}
+
 // newOfSpec is [New] with s's type, options and declarations — no parts
 // and no component check: what a generated constructor builds before it
 // adds the components it took as arguments.
 func newOfSpec(ctx context.Context, s Spec) (*Device, error) {
-	t, ok := typesByID[s.Type]
-	if !ok {
-		return nil, fmt.Errorf("%w: no generated device type 0x%04X", ErrConfiguration, s.Type)
+	t, has, err := typeOfSpec(s)
+	if err != nil {
+		return nil, err
+	}
+	if !has {
+		return withheldByVersion(t, s)
 	}
 	return New(ctx, t, s.Options, s.Declarations...)
 }
@@ -87,7 +156,7 @@ func missingComponents(t *Type, parts []Spec) []string {
 	for _, c := range t.components {
 		if !slices.ContainsFunc(parts, func(p Spec) bool { return p.Type == c }) {
 			name := fmt.Sprintf("0x%04X", uint32(c))
-			if ct, ok := typesByID[c]; ok {
+			if ct, ok := typesAt(t.Version).byID[c]; ok {
 				name = ct.Name
 			}
 			missing = append(missing, name)

@@ -70,21 +70,22 @@ func (e *Endpoint) DeviceType() datatype.DeviceTypeID {
 }
 
 // Device is the generated device type ([fabricdevice.Type]) of the endpoint's
-// device type — the one [Endpoint.DeviceType] reports — or nil for a
-// device type device/ does not generate: the unknown device type, a
-// manufacturer-specific or unknown id, and the snapshot types
-// script/devicegen excludes (see [fabricdevice.Lookup]: the camera and media
-// families and ThreadBorderRouter, NetworkInfrastructureManager,
-// JointFabricAdministrator, OtaProvider).
+// device type — the one [Endpoint.DeviceType] reports — in the Matter version
+// the peer is described in, or nil for a device type device/ does not generate
+// there: the unknown device type and a manufacturer-specific or unknown id
+// (see [fabricdevice.Lookup]).
 //
 // matter.js gives a client endpoint its type from the model
 // (packages/node/src/node/client/ClientStructure.ts:1023-1062,
 // this.#node.matter.deviceTypes(dt.deviceType)) and installs no generated
 // device type on it; the Go view answers the generated one beside it, so a
 // host reads the requirements the device layer mounts a server by. Its
-// Revision is the snapshot's; the peer's is [Endpoint.DeviceRevision].
+// Revision is that of the version the peer is described in ([Node.Version]);
+// the peer's own is [Endpoint.DeviceRevision].
 func (e *Endpoint) Device() *fabricdevice.Type {
-	t, _ := fabricdevice.Lookup(e.DeviceType())
+	e.mu.RLock()
+	defer e.mu.RUnlock()
+	t, _ := fabricdevice.Lookup(e.version, e.deviceType)
 	return t
 }
 

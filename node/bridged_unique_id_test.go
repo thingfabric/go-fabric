@@ -11,6 +11,7 @@ import (
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -28,7 +29,7 @@ func uidLamp(t *testing.T, key, uid string) *device.Device {
 	if uid != "" {
 		stated = append(stated, bdbidef.Declare{Initial: bdbidef.Patch{UniqueId: &uid}})
 	}
-	d, err := device.New(context.Background(), device.OnOffLightType(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key)}, stated...)
+	d, err := device.New(context.Background(), device.OnOffLightType(versiontest.Profile()), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey(key)}, stated...)
 	if err != nil {
 		t.Fatal(err)
 	}

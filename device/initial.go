@@ -58,24 +58,22 @@ func (r InitialRequirement) String() string {
 // not measured: the error is that refusal, and New with the host's
 // declarations names what is still missing. No rows and no error: the
 // type's defaults answer every attribute they list (a nil type requires
-// nothing). The rows are those of the newest complete Matter version.
+// nothing). The rows are those of the type's Matter version.
 func (t *Type) RequiredInitial() ([]InitialRequirement, error) {
 	if t == nil {
 		return nil, nil
 	}
-	newest := newestComplete()
-	version, err := newest.Profile()
-	if err != nil {
-		return nil, fmt.Errorf("device: %s: %w", t.Name, err)
+	if t.Version == nil {
+		return nil, fmt.Errorf("%w: device type %s has no Matter version", ErrConfiguration, t.Name)
 	}
 	s := newSettings()
-	s.version = version
+	s.version = t.Version
 	s.key = "device.RequiredInitial:" + t.Name
 	s.logger = slog.New(slog.DiscardHandler)
 	s.clock = &deviceClock{}
 	s.skipInitialCheck = true
 	d, err := buildDevice(context.Background(), t.clone(), Options{
-		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: newest},
+		StableKey: endpoint.StringKey(s.key), Logger: s.logger, Surface: surface.Policies{Version: surface.Version(t.Version.Line())},
 	}, s)
 	if err != nil {
 		return nil, fmt.Errorf("device: %s: the defaults do not build without declarations, nothing measured: %w", t.Name, err)
@@ -280,16 +278,4 @@ func declarePackage(clusterName string) string {
 		name += "cluster"
 	}
 	return name + "def"
-}
-
-// newestComplete is the newest version the module serves complete
-// ([surface.Versions]).
-func newestComplete() surface.Version {
-	var v surface.Version
-	for _, i := range surface.Versions() {
-		if i.State == surface.VersionComplete {
-			v = i.Version
-		}
-	}
-	return v
 }

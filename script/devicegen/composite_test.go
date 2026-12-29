@@ -26,13 +26,13 @@ func TestCompositeComponents(t *testing.T) {
 		"SmokeCoAlarm":     nil,
 		"DimmableLight":    nil,
 	} {
-		got, err := compositeComponents(g.snap.deviceType(name), all)
+		got, err := compositeComponents(g[0].snap.deviceType(name), all)
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: %v %v, want %v", name, got, err, want)
 		}
 	}
 	delete(all, "Doorbell")
-	if _, err := compositeComponents(g.snap.deviceType("VideoDoorbell"), all); err == nil {
+	if _, err := compositeComponents(g[0].snap.deviceType("VideoDoorbell"), all); err == nil {
 		t.Error("an uncommitted component was accepted")
 	}
 }

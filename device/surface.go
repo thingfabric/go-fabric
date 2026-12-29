@@ -47,15 +47,10 @@ func (d *Device) Surface() surface.Report {
 
 // effective is the device's effective surface, read from its servers as
 // the dispatcher serves them ([endpoint.SurfaceEndpoint]): one endpoint,
-// listing the device's own type at the revision its Matter version gives
-// it; a type the version does not know keeps its own.
+// listing the device's own type at its revision.
 func (d *Device) effective() surface.Surface {
 	ep := endpoint.SurfaceEndpoint(endpoint.RenderSourceKey(d.opts.StableKey), d.servers)
-	rev := d.typ.Revision
-	if r, ok := d.version.DeviceTypeRevision(d.typ.ID); ok {
-		rev = r
-	}
-	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: rev}}
+	ep.DeviceTypes = []surface.DeviceTypeRef{{ID: d.typ.ID, Revision: d.typ.Revision}}
 	return surface.Surface{Endpoints: []surface.Endpoint{ep}}
 }
 

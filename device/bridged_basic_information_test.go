@@ -11,6 +11,7 @@ import (
 
 	bdbidef "thingfabric.dev/go-fabric/cluster/spec/bridgeddevicebasicinformation"
 	"thingfabric.dev/go-fabric/datatype"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 // TestBridgedBasicInformationDeclaration: New takes a
@@ -21,7 +22,7 @@ import (
 func TestBridgedBasicInformationDeclaration(t *testing.T) {
 	t.Parallel()
 	serial, label := "SN-1", "Desk"
-	d, err := New(context.Background(), OnOffLightType(), testOptions("lamp-sn"), bdbidef.Declare{Initial: bdbidef.Patch{SerialNumber: &serial}})
+	d, err := New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("lamp-sn"), bdbidef.Declare{Initial: bdbidef.Patch{SerialNumber: &serial}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -31,7 +32,7 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 	}
 	opts := testOptions("lamp-label")
 	opts.Name = ""
-	d, err = New(context.Background(), OnOffLightType(), opts, &bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}})
+	d, err = New(context.Background(), OnOffLightType(versiontest.Profile()), opts, &bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +52,7 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 		"Reachable":    {testOptions("c"), bdbidef.Declare{Initial: bdbidef.Patch{Reachable: &reach}}, "not the declaration's"},
 		"stated twice": {named, bdbidef.Declare{Initial: bdbidef.Patch{NodeLabel: &label}}, "one fact twice"},
 	} {
-		_, err := New(context.Background(), OnOffLightType(), tc.opts, tc.decl)
+		_, err := New(context.Background(), OnOffLightType(versiontest.Profile()), tc.opts, tc.decl)
 		if !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want ErrConfiguration naming %q", name, err, tc.want)
 		}
@@ -64,7 +65,7 @@ func TestBridgedBasicInformationDeclaration(t *testing.T) {
 func TestBridgedUniqueIDDeclaration(t *testing.T) {
 	t.Parallel()
 	declare := func(uid *string) (*Device, error) {
-		return New(context.Background(), OnOffLightType(), testOptions("lamp-uid"), bdbidef.Declare{Initial: bdbidef.Patch{UniqueId: uid}})
+		return New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("lamp-uid"), bdbidef.Declare{Initial: bdbidef.Patch{UniqueId: uid}})
 	}
 	uid := "the device's own"
 	d, err := declare(&uid)

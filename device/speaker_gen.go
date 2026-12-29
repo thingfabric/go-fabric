@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Speaker device type identity: 0x0022, revision 1.
-const (
-	SpeakerID       datatype.DeviceTypeID = 0x0022
-	SpeakerRevision uint16                = 1
-)
+// SpeakerID is the id of the Speaker device type.
+const SpeakerID datatype.DeviceTypeID = 0x0022
 
-// SpeakerType returns the Speaker device type, matter.js's packages/node/src/devices/speaker.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#speaker. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func SpeakerType() *Type { return typeSpeaker.clone() }
+// SpeakerType returns the Speaker device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/speaker.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#speaker. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func SpeakerType(p *schema.VersionProfile) *Type { return typeAt(p, SpeakerID) }
 
-// typeSpeaker holds [SpeakerType]'s cluster requirements.
-var typeSpeaker = Type{
-	ID: SpeakerID, Name: "Speaker", Revision: SpeakerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory:  true,
-			Definition: onoffdef.Definition(matter16),
+// typeSpeaker is [SpeakerType] in Matter 1.6: revision 1.
+func typeSpeaker(p *schema.VersionProfile) Type {
+	return Type{
+		ID: SpeakerID, Name: "Speaker", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory:  true,
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: levelcontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: levelcontroldef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // Speaker is an endpoint of the Speaker device type.

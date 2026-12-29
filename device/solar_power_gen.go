@@ -12,27 +12,27 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// SolarPower device type identity: 0x0017, revision 1.
-const (
-	SolarPowerID       datatype.DeviceTypeID = 0x0017
-	SolarPowerRevision uint16                = 1
-)
+// SolarPowerID is the id of the SolarPower device type.
+const SolarPowerID datatype.DeviceTypeID = 0x0017
 
-// SolarPowerType returns the SolarPower device type, matter.js's packages/node/src/devices/solar-power.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#solarpower. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func SolarPowerType() *Type { return typeSolarPower.clone() }
+// SolarPowerType returns the SolarPower device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/solar-power.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#solarpower. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func SolarPowerType(p *schema.VersionProfile) *Type { return typeAt(p, SolarPowerID) }
 
-// typeSolarPower holds [SolarPowerType]'s cluster requirements.
-var typeSolarPower = Type{
-	ID: SolarPowerID, Name: "SolarPower", Revision: SolarPowerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
+// typeSolarPower is [SolarPowerType] in Matter 1.6: revision 1.
+func typeSolarPower(p *schema.VersionProfile) Type {
+	return Type{
+		ID: SolarPowerID, Name: "SolarPower", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-	},
+	}
 }
 
 // SolarPower is an endpoint of the SolarPower device type.

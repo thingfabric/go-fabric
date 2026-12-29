@@ -14,46 +14,46 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Doorbell device type identity: 0x0148, revision 2.
-const (
-	DoorbellID       datatype.DeviceTypeID = 0x0148
-	DoorbellRevision uint16                = 2
-)
+// DoorbellID is the id of the Doorbell device type.
+const DoorbellID datatype.DeviceTypeID = 0x0148
 
-// DoorbellType returns the Doorbell device type, matter.js's packages/node/src/devices/doorbell.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#doorbell. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DoorbellType() *Type { return typeDoorbell.clone() }
+// DoorbellType returns the Doorbell device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/doorbell.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#doorbell. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DoorbellType(p *schema.VersionProfile) *Type { return typeAt(p, DoorbellID) }
 
-// typeDoorbell holds [DoorbellType]'s cluster requirements.
-var typeDoorbell = Type{
-	ID: DoorbellID, Name: "Doorbell", Revision: DoorbellRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeDoorbell is [DoorbellType] in Matter 1.6: revision 2.
+func typeDoorbell(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DoorbellID, Name: "Doorbell", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x003B, Name: "Switch", Conformance: "M",
+				Mandatory: true,
+				Features:  0x2, FeatureNames: []string{"MS"},
+				Definition: switchclusterdef.Definition(p),
+			},
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x003B, Name: "Switch", Conformance: "M",
-			Mandatory: true,
-			Features:  0x2, FeatureNames: []string{"MS"},
-			Definition: switchclusterdef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0556, Name: "Chime", Conformance: "M",
+				Mandatory: true,
+			},
 		},
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition(matter16),
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0556, Name: "Chime", Conformance: "M",
-			Mandatory: true,
-		},
-	},
+	}
 }
 
 // Doorbell is an endpoint of the Doorbell device type.

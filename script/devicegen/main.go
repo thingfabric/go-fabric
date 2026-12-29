@@ -3,15 +3,20 @@
 
 // Command devicegen generates the device layer's device types from the
 // resolved layer of parity/schema.json (the matter.js model extract): one
-// file per device type in scope under device/, holding the type's id and
-// revision, its [device.Type] with the cluster requirements matter.js's
-// generator derives, a constructor and the typed accessors of its default
+// file per device type in scope under device/, holding the type's id,
+// its [device.Type] in each Matter version with the cluster requirements
+// matter.js's generator derives, a constructor and the typed accessors of its default
 // servers — plus device/types_gen.go, the registry of every generated
 // type, device/types_gen_test.go, which calls every constructor and
 // accessor, device/doc_gen.go, the package doc with the lists of typed
 // cluster packages and device types, docs/reference/device-types.md, the
 // requirement tables of every type (docs.go). The device-type name is
 // schema.VersionProfile.DeviceTypeName's; the module keeps no second label table.
+//
+// It reads the snapshot of each served Matter version (script/versioninput),
+// ascending, and names none itself (versions.go): a device type is one Go
+// type and one constructor, and one complete requirement literal per version,
+// written once for versions that state it alike.
 //
 // Its counterpart is matter.js support/codegen/src/endpoints: matter.js
 // generates packages/node/src/devices and packages/node/src/endpoints from
@@ -41,12 +46,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 const (
-	snapshotPath = "parity/schema.json"
-	outDir       = "device"
-	specDir      = "cluster/spec"
+	outDir  = "device"
+	specDir = "cluster/spec"
 )
 
 func main() {
@@ -68,7 +74,11 @@ func run(args []string, stdout io.Writer) error {
 	if err != nil {
 		return err
 	}
-	g, err := newGenerator(root)
+	inputs, err := versioninput.Read(root)
+	if err != nil {
+		return err
+	}
+	g, err := newVersions(root, inputs)
 	if err != nil {
 		return err
 	}
@@ -76,7 +86,7 @@ func run(args []string, stdout io.Writer) error {
 	if dir == "" {
 		dir = filepath.Join(root, outDir)
 	}
-	files, err := g.all()
+	files, err := g.all(committed)
 	if err != nil {
 		return err
 	}
@@ -112,13 +122,9 @@ func writeAll(stdout io.Writer, dir string, files ...*output) error {
 	return nil
 }
 
-// newGenerator loads the snapshot and notes which cluster definitions are
-// committed under cluster/spec.
-func newGenerator(root string) (*generator, error) {
-	snap, err := loadSnapshot(filepath.Join(root, snapshotPath))
-	if err != nil {
-		return nil, err
-	}
+// newVersions parses the versions' snapshots and notes which cluster
+// definitions are committed under cluster/spec.
+func newVersions(root string, inputs []versioninput.Input) (versions, error) {
 	defs := map[string]bool{}
 	entries, err := os.ReadDir(filepath.Join(root, specDir))
 	if err != nil {
@@ -136,36 +142,44 @@ func newGenerator(root string) (*generator, error) {
 			defs[e.Name()] = true
 		}
 	}
-	return &generator{snap: snap, defs: defs}, nil
+	out := make(versions, 0, len(inputs))
+	for _, in := range inputs {
+		snap, err := parseSnapshot(in.Snapshot)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", in.Name, err)
+		}
+		out = append(out, &generator{line: in.Line, source: in.Name, snap: snap, defs: defs})
+	}
+	return out, nil
 }
 
-// all generates every committed file.
-func (g *generator) all() ([]*output, error) {
+// all generates every file of the named device types.
+func (v versions) all(names []string) ([]*output, error) {
 	var files []*output
-	for _, name := range committed {
-		o, err := g.generate(name)
+	for _, name := range names {
+		o, err := v.generate(name)
 		if err != nil {
 			return nil, err
 		}
 		files = append(files, o)
 	}
-	reg, err := g.generateRegistry(committed)
+	reg, err := v.generateRegistry(names)
 	if err != nil {
 		return nil, err
 	}
-	test, err := g.generateTest(committed)
+	test, err := v.generateTest(names)
 	if err != nil {
 		return nil, err
 	}
-	doc, err := g.generatePackageDoc(committed)
+	doc, err := v.generatePackageDoc(names)
 	if err != nil {
 		return nil, err
 	}
-	hosts, err := g.generateHostServers()
+	hosts, err := v.generateHostServers()
 	if err != nil {
 		return nil, err
 	}
-	fills, err := g.generateConfigFills()
+	fills, err := v.generateConfigFills()
 	if err != nil {
 		return nil, err
 	}

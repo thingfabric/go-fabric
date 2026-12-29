@@ -12,32 +12,32 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// HeatPump device type identity: 0x0309, revision 1.
-const (
-	HeatPumpID       datatype.DeviceTypeID = 0x0309
-	HeatPumpRevision uint16                = 1
-)
+// HeatPumpID is the id of the HeatPump device type.
+const HeatPumpID datatype.DeviceTypeID = 0x0309
 
-// HeatPumpType returns the HeatPump device type, matter.js's packages/node/src/devices/heat-pump.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#heatpump. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func HeatPumpType() *Type { return typeHeatPump.clone() }
+// HeatPumpType returns the HeatPump device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/heat-pump.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#heatpump. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func HeatPumpType(p *schema.VersionProfile) *Type { return typeAt(p, HeatPumpID) }
 
-// typeHeatPump holds [HeatPumpType]'s cluster requirements.
-var typeHeatPump = Type{
-	ID: HeatPumpID, Name: "HeatPump", Revision: HeatPumpRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
+// typeHeatPump is [HeatPumpType] in Matter 1.6: revision 1.
+func typeHeatPump(p *schema.VersionProfile) Type {
+	return Type{
+		ID: HeatPumpID, Name: "HeatPump", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0201, Name: "Thermostat", Conformance: "O",
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0201, Name: "Thermostat", Conformance: "O",
+			},
 		},
-	},
+	}
 }
 
 // HeatPump is an endpoint of the HeatPump device type.

@@ -11,6 +11,7 @@ import (
 
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/endpoint"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
 const (
@@ -35,7 +36,7 @@ func TestOptionalGroupsAndScenes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-			ty := typeByName(name)
+			ty := typesAt(versiontest.Profile()).byName[name]
 			with := testWith(t, name)
 			for _, id := range ids {
 				with = append(with, withOptional(id))
@@ -89,10 +90,10 @@ func TestOptInRefusals(t *testing.T) {
 		ty   *Type
 		with []Declaration
 	}{
-		"Groups on a type that does not list it": {TemperatureSensorType(), []Declaration{withOptional(groupsID)}},
-		"Identify":                               {AirPurifierType(), []Declaration{withOptional(0x0003)}},
-		"a host Groups server":                   {AirPurifierType(), []Declaration{withOptional(groupsID), withServer(&hostServer{id: groupsID})}},
-		"initial values for Groups":              {AirPurifierType(), []Declaration{withOptional(groupsID), withInitial(groupsID, map[datatype.AttributeID]any{0: uint8(0)})}},
+		"Groups on a type that does not list it": {TemperatureSensorType(versiontest.Profile()), []Declaration{withOptional(groupsID)}},
+		"Identify":                               {AirPurifierType(versiontest.Profile()), []Declaration{withOptional(0x0003)}},
+		"a host Groups server":                   {AirPurifierType(versiontest.Profile()), []Declaration{withOptional(groupsID), withServer(&hostServer{id: groupsID})}},
+		"initial values for Groups":              {AirPurifierType(versiontest.Profile()), []Declaration{withOptional(groupsID), withInitial(groupsID, map[datatype.AttributeID]any{0: uint8(0)})}},
 	} {
 		if _, err := New(context.Background(), c.ty, testOptions("r"), c.with...); !errors.Is(err, ErrConfiguration) {
 			t.Errorf("%s: %v, want ErrConfiguration", name, err)

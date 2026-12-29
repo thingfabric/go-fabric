@@ -22,71 +22,71 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// BasicVideoPlayer device type identity: 0x0028, revision 2.
-const (
-	BasicVideoPlayerID       datatype.DeviceTypeID = 0x0028
-	BasicVideoPlayerRevision uint16                = 2
-)
+// BasicVideoPlayerID is the id of the BasicVideoPlayer device type.
+const BasicVideoPlayerID datatype.DeviceTypeID = 0x0028
 
-// BasicVideoPlayerType returns the BasicVideoPlayer device type, matter.js's packages/node/src/devices/basic-video-player.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#basicvideoplayer. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func BasicVideoPlayerType() *Type { return typeBasicVideoPlayer.clone() }
+// BasicVideoPlayerType returns the BasicVideoPlayer device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/basic-video-player.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#basicvideoplayer. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func BasicVideoPlayerType(p *schema.VersionProfile) *Type { return typeAt(p, BasicVideoPlayerID) }
 
-// typeBasicVideoPlayer holds [BasicVideoPlayerType]'s cluster requirements.
-var typeBasicVideoPlayer = Type{
-	ID: BasicVideoPlayerID, Name: "BasicVideoPlayer", Revision: BasicVideoPlayerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Conditions: []schema.Condition{schema.ConditionPhysicalInputs},
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory:  true,
-			Definition: onoffdef.Definition(matter16),
+// typeBasicVideoPlayer is [BasicVideoPlayerType] in Matter 1.6: revision 2.
+func typeBasicVideoPlayer(p *schema.VersionProfile) Type {
+	return Type{
+		ID: BasicVideoPlayerID, Name: "BasicVideoPlayer", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Conditions: []schema.Condition{schema.ConditionPhysicalInputs},
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory:  true,
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
+				Mandatory:  true,
+				Definition: mediaplaybackdef.Definition(p),
+			},
+			{
+				ID: 0x0509, Name: "KeypadInput", Conformance: "M",
+				Mandatory:  true,
+				Definition: keypadinputdef.Definition(p),
+			},
+			{
+				ID: 0x0097, Name: "Messages", Conformance: "[Rev >= v2]",
+				Definition: messagesdef.Definition(p),
+			},
+			{
+				ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
+				Definition: wakeonlandef.Definition(p),
+			},
+			{
+				ID: 0x0504, Name: "Channel", Conformance: "O",
+				Definition: channeldef.Definition(p),
+			},
+			{
+				ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
+				Definition: targetnavigatordef.Definition(p),
+			},
+			{
+				ID: 0x0507, Name: "MediaInput", Conformance: "PhysicalInputs",
+				Definition: mediainputdef.Definition(p),
+			},
+			{
+				ID: 0x0508, Name: "LowPower", Conformance: "O",
+				Definition: lowpowerdef.Definition(p),
+			},
+			{
+				ID: 0x050B, Name: "AudioOutput", Conformance: "O",
+				Definition: audiooutputdef.Definition(p),
+			},
+			{
+				ID: 0x050F, Name: "ContentControl", Conformance: "P, [Rev >= v2]",
+				Definition: contentcontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0506, Name: "MediaPlayback", Conformance: "M",
-			Mandatory:  true,
-			Definition: mediaplaybackdef.Definition(matter16),
-		},
-		{
-			ID: 0x0509, Name: "KeypadInput", Conformance: "M",
-			Mandatory:  true,
-			Definition: keypadinputdef.Definition(matter16),
-		},
-		{
-			ID: 0x0097, Name: "Messages", Conformance: "[Rev >= v2]",
-			Definition: messagesdef.Definition(matter16),
-		},
-		{
-			ID: 0x0503, Name: "WakeOnLan", Conformance: "O",
-			Definition: wakeonlandef.Definition(matter16),
-		},
-		{
-			ID: 0x0504, Name: "Channel", Conformance: "O",
-			Definition: channeldef.Definition(matter16),
-		},
-		{
-			ID: 0x0505, Name: "TargetNavigator", Conformance: "O",
-			Definition: targetnavigatordef.Definition(matter16),
-		},
-		{
-			ID: 0x0507, Name: "MediaInput", Conformance: "PhysicalInputs",
-			Definition: mediainputdef.Definition(matter16),
-		},
-		{
-			ID: 0x0508, Name: "LowPower", Conformance: "O",
-			Definition: lowpowerdef.Definition(matter16),
-		},
-		{
-			ID: 0x050B, Name: "AudioOutput", Conformance: "O",
-			Definition: audiooutputdef.Definition(matter16),
-		},
-		{
-			ID: 0x050F, Name: "ContentControl", Conformance: "P, [Rev >= v2]",
-			Definition: contentcontroldef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // BasicVideoPlayer is an endpoint of the BasicVideoPlayer device type.

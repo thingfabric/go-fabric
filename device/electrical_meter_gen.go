@@ -14,38 +14,38 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ElectricalMeter device type identity: 0x0514, revision 1.
-const (
-	ElectricalMeterID       datatype.DeviceTypeID = 0x0514
-	ElectricalMeterRevision uint16                = 1
-)
+// ElectricalMeterID is the id of the ElectricalMeter device type.
+const ElectricalMeterID datatype.DeviceTypeID = 0x0514
 
-// ElectricalMeterType returns the ElectricalMeter device type, matter.js's packages/node/src/devices/electrical-meter.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#electricalmeter. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ElectricalMeterType() *Type { return typeElectricalMeter.clone() }
+// ElectricalMeterType returns the ElectricalMeter device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/electrical-meter.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#electricalmeter. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ElectricalMeterType(p *schema.VersionProfile) *Type { return typeAt(p, ElectricalMeterID) }
 
-// typeElectricalMeter holds [ElectricalMeterType]'s cluster requirements.
-var typeElectricalMeter = Type{
-	ID: ElectricalMeterID, Name: "ElectricalMeter", Revision: ElectricalMeterRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Base: "ElectricalEnergyTariff",
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: electricalpowermeasurementdef.Definition(matter16),
+// typeElectricalMeter is [ElectricalMeterType] in Matter 1.6: revision 1.
+func typeElectricalMeter(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ElectricalMeterID, Name: "ElectricalMeter", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Base: "ElectricalEnergyTariff",
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: electricalpowermeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "M",
+				Mandatory:  true,
+				Definition: electricalenergymeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0B07, Name: "CommodityMetering", Conformance: "P, M",
+				Definition: commoditymeteringdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "M",
-			Mandatory:  true,
-			Definition: electricalenergymeasurementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0B07, Name: "CommodityMetering", Conformance: "P, M",
-			Definition: commoditymeteringdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // ElectricalMeter is an endpoint of the ElectricalMeter device type.

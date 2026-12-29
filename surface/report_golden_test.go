@@ -121,6 +121,7 @@ func TestReasonAndLevelOriginText(t *testing.T) {
 		{surface.Reason{Code: surface.ReasonServerInternal}, "kept: server-internal, not level-controlled"},
 		{surface.Reason{Code: surface.ReasonProfileRemove, Detail: "a: r (s)"}, "removed by profile a: r (s)"},
 		{surface.Reason{Code: surface.ReasonProfileWarn, Detail: "warning (Reported) profile a: r (s)"}, "warning (Reported) profile a: r (s)"},
+		{surface.Reason{Code: surface.ReasonAbsentAtVersion, Detail: "1.6"}, "not in Matter 1.6"},
 		{surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonAbsentAtLevel, Detail: "1.4"}, "kept: mandatory at pin (absent at level 1.4)"},
 		{surface.Reason{Code: surface.ReasonMandatoryAtPin, Overruled: surface.ReasonCustom, Detail: "x"}, "kept: mandatory at pin (x)"},
 	} {

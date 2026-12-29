@@ -14,37 +14,37 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// OccupancySensor device type identity: 0x0107, revision 4.
-const (
-	OccupancySensorID       datatype.DeviceTypeID = 0x0107
-	OccupancySensorRevision uint16                = 4
-)
+// OccupancySensorID is the id of the OccupancySensor device type.
+const OccupancySensorID datatype.DeviceTypeID = 0x0107
 
-// OccupancySensorType returns the OccupancySensor device type, matter.js's packages/node/src/devices/occupancy-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#occupancysensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func OccupancySensorType() *Type { return typeOccupancySensor.clone() }
+// OccupancySensorType returns the OccupancySensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/occupancy-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#occupancysensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func OccupancySensorType(p *schema.VersionProfile) *Type { return typeAt(p, OccupancySensorID) }
 
-// typeOccupancySensor holds [OccupancySensorType]'s cluster requirements.
-var typeOccupancySensor = Type{
-	ID: OccupancySensorID, Name: "OccupancySensor", Revision: OccupancySensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeOccupancySensor is [OccupancySensorType] in Matter 1.6: revision 4.
+func typeOccupancySensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: OccupancySensorID, Name: "OccupancySensor", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "M",
+				Mandatory:  true,
+				Definition: occupancysensingdef.Definition(p),
+			},
+			{
+				ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
+				Definition: booleanstateconfigurationdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "M",
-			Mandatory:  true,
-			Definition: occupancysensingdef.Definition(matter16),
-		},
-		{
-			ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
-			Definition: booleanstateconfigurationdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // OccupancySensor is an endpoint of the OccupancySensor device type.

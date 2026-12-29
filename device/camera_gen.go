@@ -19,68 +19,68 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Camera device type identity: 0x0142, revision 1.
-const (
-	CameraID       datatype.DeviceTypeID = 0x0142
-	CameraRevision uint16                = 1
-)
+// CameraID is the id of the Camera device type.
+const CameraID datatype.DeviceTypeID = 0x0142
 
-// CameraType returns the Camera device type, matter.js's packages/node/src/devices/camera.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#camera. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func CameraType() *Type { return typeCamera.clone() }
+// CameraType returns the Camera device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/camera.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#camera. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func CameraType(p *schema.VersionProfile) *Type { return typeAt(p, CameraID) }
 
-// typeCamera holds [CameraType]'s cluster requirements.
-var typeCamera = Type{
-	ID: CameraID, Name: "Camera", Revision: CameraRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
-			Mandatory: true,
-			Features:  0x7, FeatureNames: []string{"VDO", "ADO", "SNP"},
-			Definition: cameraavstreammanagementdef.Definition(matter16),
+// typeCamera is [CameraType] in Matter 1.6: revision 1.
+func typeCamera(p *schema.VersionProfile) Type {
+	return Type{
+		ID: CameraID, Name: "Camera", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0551, Name: "CameraAvStreamManagement", Conformance: "M",
+				Mandatory: true,
+				Features:  0x7, FeatureNames: []string{"VDO", "ADO", "SNP"},
+				Definition: cameraavstreammanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
+				Mandatory:  true,
+				Definition: webrtctransportproviderdef.Definition(p),
+			},
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "O",
+				Definition: webrtctransportrequestordef.Definition(p),
+			},
+			{
+				ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
+				Definition: pushavstreamtransportdef.Definition(p),
+			},
+			{
+				ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
+				Definition: cameraavsettingsuserlevelmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
+				Features: 0x1, FeatureNames: []string{"TWODCART"},
+				Definition: zonemanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+				Definition: occupancysensingdef.Definition(p),
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "M",
-			Mandatory:  true,
-			Definition: webrtctransportproviderdef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "O",
+			},
 		},
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "O",
-			Definition: webrtctransportrequestordef.Definition(matter16),
-		},
-		{
-			ID: 0x0555, Name: "PushAvStreamTransport", Conformance: "O",
-			Definition: pushavstreamtransportdef.Definition(matter16),
-		},
-		{
-			ID: 0x0552, Name: "CameraAvSettingsUserLevelManagement", Conformance: "O",
-			Definition: cameraavsettingsuserlevelmanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0550, Name: "ZoneManagement", Conformance: "O",
-			Features: 0x1, FeatureNames: []string{"TWODCART"},
-			Definition: zonemanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
-			Definition: occupancysensingdef.Definition(matter16),
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
-		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0554, Name: "WebRtcTransportRequestor", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0553, Name: "WebRtcTransportProvider", Conformance: "O",
-		},
-	},
+	}
 }
 
 // Camera is an endpoint of the Camera device type.

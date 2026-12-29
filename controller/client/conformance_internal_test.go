@@ -102,7 +102,7 @@ func TestEndpointDevice(t *testing.T) {
 	if d := plug.Device(); d == nil || d.ID != fabricdevice.OnOffPlugInUnitID || d.Name != "OnOffPlugInUnit" {
 		t.Fatalf("Device() = %v", d)
 	}
-	if rev, ok := plug.DeviceRevision(); !ok || rev != 1 || plug.Device().Revision != fabricdevice.OnOffPlugInUnitRevision {
+	if rev, ok := plug.DeviceRevision(); !ok || rev != 1 || plug.Device().Revision != fabricdevice.OnOffPlugInUnitType(versiontest.Profile()).Revision {
 		t.Fatalf("peer revision %d %v, snapshot %d", rev, ok, plug.Device().Revision)
 	}
 	for _, dt := range []uint64{0xFFF1_0001, 0xFFFF_FFFF} { // manufacturer-specific; the client view's unknown device type

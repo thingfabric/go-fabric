@@ -35,7 +35,7 @@ func TestQuieterServersReportAndQuiesce(t *testing.T) {
 	t.Parallel()
 	seen := map[string]string{}
 	built := 0
-	for _, ty := range device.Types() {
+	for _, ty := range device.Types(versiontest.Profile()) {
 		dev, err := device.New(context.Background(), ty, device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: device.StringKey("q:" + ty.Name), Name: ty.Name, Logger: slog.New(slog.DiscardHandler)}, device.InitialFor(ty.Name)...)
 		if err != nil {
 			continue // a type whose defaults need a feature selection or a port

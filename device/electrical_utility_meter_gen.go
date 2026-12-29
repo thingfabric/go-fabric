@@ -12,29 +12,31 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ElectricalUtilityMeter device type identity: 0x0511, revision 1.
-const (
-	ElectricalUtilityMeterID       datatype.DeviceTypeID = 0x0511
-	ElectricalUtilityMeterRevision uint16                = 1
-)
+// ElectricalUtilityMeterID is the id of the ElectricalUtilityMeter device type.
+const ElectricalUtilityMeterID datatype.DeviceTypeID = 0x0511
 
-// ElectricalUtilityMeterType returns the ElectricalUtilityMeter device type, matter.js's packages/node/src/devices/electrical-utility-meter.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#electricalutilitymeter. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ElectricalUtilityMeterType() *Type { return typeElectricalUtilityMeter.clone() }
+// ElectricalUtilityMeterType returns the ElectricalUtilityMeter device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/electrical-utility-meter.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#electricalutilitymeter. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ElectricalUtilityMeterType(p *schema.VersionProfile) *Type {
+	return typeAt(p, ElectricalUtilityMeterID)
+}
 
-// typeElectricalUtilityMeter holds [ElectricalUtilityMeterType]'s cluster requirements.
-var typeElectricalUtilityMeter = Type{
-	ID: ElectricalUtilityMeterID, Name: "ElectricalUtilityMeter", Revision: ElectricalUtilityMeterRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Base: "MeterReferencePoint",
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0B06, Name: "MeterIdentification", Conformance: "M",
-			Mandatory:  true,
-			Definition: meteridentificationdef.Definition(matter16),
+// typeElectricalUtilityMeter is [ElectricalUtilityMeterType] in Matter 1.6: revision 1.
+func typeElectricalUtilityMeter(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ElectricalUtilityMeterID, Name: "ElectricalUtilityMeter", Revision: 1,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Base: "MeterReferencePoint",
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0B06, Name: "MeterIdentification", Conformance: "M",
+				Mandatory:  true,
+				Definition: meteridentificationdef.Definition(p),
+			},
 		},
-	},
+	}
 }
 
 // ElectricalUtilityMeter is an endpoint of the ElectricalUtilityMeter device type.

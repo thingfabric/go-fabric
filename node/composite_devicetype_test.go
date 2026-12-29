@@ -10,6 +10,7 @@ import (
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/endpoint"
 	"thingfabric.dev/go-fabric/fabrictest"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -65,7 +66,7 @@ func TestCompositeDeviceTypesValidate(t *testing.T) {
 
 	// The bare composite, without its components, carries the violations
 	// matter.js pins for it.
-	bare, err := device.New(context.Background(), device.VideoDoorbellType(), opts("bare"))
+	bare, err := device.New(context.Background(), device.VideoDoorbellType(versiontest.Profile()), opts("bare"))
 	must(err)
 	site2, lg2 := loggingSite(t)
 	_ = site2.AddDevice(fabrictest.Topology{Bridged: []node.Endpoint{bare}})

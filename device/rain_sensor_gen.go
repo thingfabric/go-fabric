@@ -14,41 +14,41 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// RainSensor device type identity: 0x0044, revision 2.
-const (
-	RainSensorID       datatype.DeviceTypeID = 0x0044
-	RainSensorRevision uint16                = 2
-)
+// RainSensorID is the id of the RainSensor device type.
+const RainSensorID datatype.DeviceTypeID = 0x0044
 
-// RainSensorType returns the RainSensor device type, matter.js's packages/node/src/devices/rain-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#rainsensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func RainSensorType() *Type { return typeRainSensor.clone() }
+// RainSensorType returns the RainSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/rain-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#rainsensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func RainSensorType(p *schema.VersionProfile) *Type { return typeAt(p, RainSensorID) }
 
-// typeRainSensor holds [RainSensorType]'s cluster requirements.
-var typeRainSensor = Type{
-	ID: RainSensorID, Name: "RainSensor", Revision: RainSensorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0045, Name: "BooleanState", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"CHGEVENT"},
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "StateChange", ID: 0x0000, Presence: PresenceMandatory},
+// typeRainSensor is [RainSensorType] in Matter 1.6: revision 2.
+func typeRainSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: RainSensorID, Name: "RainSensor", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
 			},
-			Definition: booleanstatedef.Definition(matter16),
+			{
+				ID: 0x0045, Name: "BooleanState", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"CHGEVENT"},
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "StateChange", ID: 0x0000, Presence: PresenceMandatory},
+				},
+				Definition: booleanstatedef.Definition(p),
+			},
+			{
+				ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
+				Definition: booleanstateconfigurationdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
-			Definition: booleanstateconfigurationdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // RainSensor is an endpoint of the RainSensor device type.

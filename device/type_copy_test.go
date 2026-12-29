@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	airqualitydef "thingfabric.dev/go-fabric/cluster/spec/airquality"
 	"thingfabric.dev/go-fabric/device"
@@ -45,14 +46,14 @@ func TestRegistryUnreachable(t *testing.T) {
 		}
 		ty.Servers = ty.Servers[:0]
 	}
-	vandalise(device.OnOffLightType())
-	got, _ := device.Lookup(device.OnOffLightID)
+	vandalise(device.OnOffLightType(versiontest.Profile()))
+	got, _ := device.Lookup(versiontest.Profile(), device.OnOffLightID)
 	vandalise(got)
-	for _, ty := range device.Types() {
+	for _, ty := range device.Types(versiontest.Profile()) {
 		vandalise(ty)
 	}
 	vandalise(before.Type())
-	again := device.OnOffLightType()
+	again := device.OnOffLightType(versiontest.Profile())
 	if again.Revision == 99 || again.Name != "OnOffLight" || len(again.Servers) == 0 || slices.Contains(again.Conditions, "vandal") {
 		t.Fatalf("the registry changed through a returned Type: %+v", again)
 	}
@@ -65,7 +66,7 @@ func TestRegistryUnreachable(t *testing.T) {
 	}
 
 	// A host-made Type is copied at New.
-	host := device.OnOffLightType()
+	host := device.OnOffLightType(versiontest.Profile())
 	d, err := device.New(context.Background(), host, opts("host"))
 	if err != nil {
 		t.Fatal(err)
@@ -120,29 +121,29 @@ func TestFromSpecBuildsParts(t *testing.T) {
 // defaults answer everything lists nothing.
 func TestRequiredInitial(t *testing.T) {
 	t.Parallel()
-	req, err := device.AirQualitySensorType().RequiredInitial()
+	req, err := device.AirQualitySensorType(versiontest.Profile()).RequiredInitial()
 	if err != nil || len(req) != 1 || req[0].Cluster != airqualitydef.ClusterID || req[0].Attribute != airqualitydef.AttrAirQuality ||
 		req[0].Declare != "airqualitydef.Declare{Initial: airqualitydef.Patch{AirQuality: …}}" {
 		t.Fatalf("AirQualitySensor RequiredInitial = %+v, %v", req, err)
 	}
 	// OperationalError has a model default matter.js builds from the
 	// struct's child default: not required.
-	if req, err := device.DishwasherType().RequiredInitial(); err != nil || len(req) != 1 || req[0].Attribute != 0x0004 {
+	if req, err := device.DishwasherType(versiontest.Profile()).RequiredInitial(); err != nil || len(req) != 1 || req[0].Attribute != 0x0004 {
 		t.Errorf("Dishwasher RequiredInitial = %+v, %v; want OperationalState alone", req, err)
 	}
 	if _, err := device.NewAirQualitySensor(context.Background(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("aq-bare"), Name: "aq"}); !errors.Is(err, device.ErrConfiguration) ||
 		!strings.Contains(err.Error(), "airqualitydef.Declare{Initial: airqualitydef.Patch{AirQuality: …}}") {
 		t.Errorf("a bare AirQualitySensor = %v, want the refusal naming the declaration", err)
 	}
-	if req, err := device.DimmableLightType().RequiredInitial(); err != nil || len(req) != 0 {
+	if req, err := device.DimmableLightType(versiontest.Profile()).RequiredInitial(); err != nil || len(req) != 0 {
 		t.Errorf("DimmableLight RequiredInitial = %+v, %v; want none", req, err)
 	}
 	// A type whose bare defaults do not build is not measured: an error,
 	// not the empty list "nothing required" is.
-	if _, bareErr := device.New(context.Background(), device.GenericSwitchType(), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sw-bare"), Name: "sw"}); bareErr == nil {
+	if _, bareErr := device.New(context.Background(), device.GenericSwitchType(versiontest.Profile()), device.Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("sw-bare"), Name: "sw"}); bareErr == nil {
 		t.Fatal("a bare GenericSwitch builds; pick a type whose defaults do not")
 	}
-	if req, err := device.GenericSwitchType().RequiredInitial(); err == nil || req != nil {
+	if req, err := device.GenericSwitchType(versiontest.Profile()).RequiredInitial(); err == nil || req != nil {
 		t.Errorf("GenericSwitch RequiredInitial = %+v, %v; want no rows and the refusal", req, err)
 	}
 	q := airqualitydef.AirQualityGood

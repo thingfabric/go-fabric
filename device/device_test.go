@@ -142,15 +142,15 @@ func TestOptionsRefused(t *testing.T) {
 		want string
 	}{
 		"nil type":         {nil, opts, nil, "no device type"},
-		"no key":           {OnOffLightType(), Options{Surface: surface.Policies{Version: surface.Matter16}}, nil, "needs a StableKey"},
-		"nil server":       {OnOffLightType(), opts, []Declaration{mountServer(nil)}, "HostServer(nil)"},
-		"declared cluster": {OnOffLightType(), opts, []Declaration{mountServer(&hostServer{id: 6})}, "declare it, onoffdef.Declare{HostServer"},
-		"foreign cluster":  {OnOffLightType(), opts, []Declaration{withOptional(0x0201)}, "no server cluster requirement for cluster 0x0201"},
-		"assembler's":      {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 0x0003})}, "mounts Identify (0x0003) itself"},
-		"features of host": {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 6}), withFeatures(6, 1)}, "Features for cluster 0x0006"},
-		"initial of host":  {OnOffLightType(), opts, []Declaration{withServer(&hostServer{id: 6}), withInitial(6, nil)}, "Initial for cluster 0x0006"},
-		"bad initial":      {OnOffLightType(), opts, []Declaration{withInitial(6, map[datatype.AttributeID]any{0: uint8(7)})}, "OnOff"},
-		"no definition":    {RootNodeType(), opts, nil, "no generated definition"},
+		"no key":           {OnOffLightType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}}, nil, "needs a StableKey"},
+		"nil server":       {OnOffLightType(versiontest.Profile()), opts, []Declaration{mountServer(nil)}, "HostServer(nil)"},
+		"declared cluster": {OnOffLightType(versiontest.Profile()), opts, []Declaration{mountServer(&hostServer{id: 6})}, "declare it, onoffdef.Declare{HostServer"},
+		"foreign cluster":  {OnOffLightType(versiontest.Profile()), opts, []Declaration{withOptional(0x0201)}, "no server cluster requirement for cluster 0x0201"},
+		"assembler's":      {OnOffLightType(versiontest.Profile()), opts, []Declaration{withServer(&hostServer{id: 0x0003})}, "mounts Identify (0x0003) itself"},
+		"features of host": {OnOffLightType(versiontest.Profile()), opts, []Declaration{withServer(&hostServer{id: 6}), withFeatures(6, 1)}, "Features for cluster 0x0006"},
+		"initial of host":  {OnOffLightType(versiontest.Profile()), opts, []Declaration{withServer(&hostServer{id: 6}), withInitial(6, nil)}, "Initial for cluster 0x0006"},
+		"bad initial":      {OnOffLightType(versiontest.Profile()), opts, []Declaration{withInitial(6, map[datatype.AttributeID]any{0: uint8(7)})}, "OnOff"},
+		"no definition":    {RootNodeType(versiontest.Profile()), opts, nil, "no generated definition"},
 	} {
 		_, err := New(context.Background(), tc.ty, tc.opts, tc.with...)
 		if err == nil || !strings.Contains(err.Error(), tc.want) {
@@ -158,7 +158,7 @@ func TestOptionsRefused(t *testing.T) {
 		}
 	}
 	// A nil Declaration is ignored.
-	if _, err := newWith(OnOffLightType(), opts, nil); err != nil {
+	if _, err := newWith(OnOffLightType(versiontest.Profile()), opts, nil); err != nil {
 		t.Error(err)
 	}
 }
@@ -233,7 +233,7 @@ func TestDimmableLightServesMinAndMaxLevel(t *testing.T) {
 // (ClusterRequirements.ts:151-176).
 func TestElementAlterationsApply(t *testing.T) {
 	t.Parallel()
-	ty := &Type{ID: 0xFFF0, Name: "Synthetic", Servers: []ClusterRequirement{{
+	ty := &Type{Version: versiontest.Profile(), ID: 0xFFF0, Name: "Synthetic", Servers: []ClusterRequirement{{
 		ID: levelcontroldef.ClusterID, Name: "LevelControl", Mandatory: true, Features: 0x3, FeatureNames: []string{"OO", "LT"},
 		Elements: []ElementRequirement{
 			{Element: schema.RequirementAttribute, Name: "MinLevel", ID: uint32(levelcontroldef.AttrMinLevel), Presence: PresenceMandatory, HasDefault: true, Default: 1},
@@ -386,20 +386,20 @@ func TestSpec(t *testing.T) {
 // TestTypeLookups covers the registry and the requirement lookups.
 func TestTypeLookups(t *testing.T) {
 	t.Parallel()
-	if ty, ok := Lookup(DimmableLightID); !ok || ty.ID != DimmableLightID {
-		t.Error("Lookup(uint32(DimmableLight))")
+	if ty, ok := Lookup(versiontest.Profile(), DimmableLightID); !ok || ty.ID != DimmableLightID {
+		t.Error("Lookup(versiontest.Profile(), uint32(DimmableLight))")
 	}
-	if _, ok := Lookup(datatype.DeviceTypeID(0xFFFF)); ok {
-		t.Error("Lookup(uint32(0xFFFF))")
+	if _, ok := Lookup(versiontest.Profile(), datatype.DeviceTypeID(0xFFFF)); ok {
+		t.Error("Lookup(versiontest.Profile(), uint32(0xFFFF))")
 	}
-	if typeByName("Nope") != nil {
-		t.Error("typeByName(Nope)")
+	if typesAt(versiontest.Profile()).byName["Nope"] != nil {
+		t.Error("typesAt(versiontest.Profile()).byName[Nope]")
 	}
-	r, ok := DimmableLightType().Server(levelcontroldef.ClusterID)
+	r, ok := DimmableLightType(versiontest.Profile()).Server(levelcontroldef.ClusterID)
 	if !ok {
 		t.Fatal("no LevelControl requirement")
 	}
-	if _, ok := DimmableLightType().Server(0x0201); ok {
+	if _, ok := DimmableLightType(versiontest.Profile()).Server(0x0201); ok {
 		t.Error("Thermostat requirement on a light")
 	}
 	if e, ok := r.Element(schema.RequirementAttribute, uint32(levelcontroldef.AttrMinLevel)); !ok || e.Default != 1 {
@@ -443,7 +443,7 @@ func TestTypedDefault(t *testing.T) {
 // mask is the features named, through the definition's Feature list.
 func TestFeatureMasksMatchTheDefinitions(t *testing.T) {
 	t.Parallel()
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		for _, r := range ty.Servers {
 			if r.Definition == nil {
 				continue

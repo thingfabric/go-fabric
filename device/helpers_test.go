@@ -15,6 +15,8 @@ import (
 	"thingfabric.dev/go-fabric/endpoint/endpointtest"
 	"thingfabric.dev/go-fabric/endpoint/memstore"
 	"thingfabric.dev/go-fabric/groups"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/store"
 	"thingfabric.dev/go-fabric/surface"
 )
@@ -22,9 +24,20 @@ import (
 // testSurface are the policies a test device gets: the version alone.
 var testSurface = surface.Policies{Version: surface.Matter16}
 
+// testSurfaceOf is testSurface, at the first version that has the type of the
+// name when testSurface's does not.
+func testSurfaceOf(name string) surface.Policies {
+	for _, p := range append([]*schema.VersionProfile{versiontest.Profile()}, schema.VersionProfiles()...) {
+		if typesAt(p).byName[name] != nil {
+			return surface.Policies{Version: surface.Version(p.Line())}
+		}
+	}
+	return testSurface
+}
+
 // testOptions are the Options a test device of a given name gets.
 func testOptions(name string) Options {
-	return Options{Surface: testSurface, StableKey: endpoint.StringKey("test:" + name), Name: name, Tags: fixtureTags[name]}
+	return Options{Surface: testSurfaceOf(name), StableKey: endpoint.StringKey("test:" + name), Name: name, Tags: fixtureTags[name]}
 }
 
 // nopGroupStore is a group store with one fabric and nothing else, so the

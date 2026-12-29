@@ -13,65 +13,65 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// PumpController device type identity: 0x0304, revision 5.
-const (
-	PumpControllerID       datatype.DeviceTypeID = 0x0304
-	PumpControllerRevision uint16                = 5
-)
+// PumpControllerID is the id of the PumpController device type.
+const PumpControllerID datatype.DeviceTypeID = 0x0304
 
-// PumpControllerType returns the PumpController device type, matter.js's packages/node/src/devices/pump-controller.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#pumpcontroller. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func PumpControllerType() *Type { return typePumpController.clone() }
+// PumpControllerType returns the PumpController device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/pump-controller.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#pumpcontroller. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func PumpControllerType(p *schema.VersionProfile) *Type { return typeAt(p, PumpControllerID) }
 
-// typePumpController holds [PumpControllerType]'s cluster requirements.
-var typePumpController = Type{
-	ID: PumpControllerID, Name: "PumpController", Revision: PumpControllerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typePumpController is [PumpControllerType] in Matter 1.6: revision 5.
+func typePumpController(p *schema.VersionProfile) Type {
+	return Type{
+		ID: PumpControllerID, Name: "PumpController", Revision: 5,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0200, Name: "PumpConfigurationAndControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "O",
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+			},
+			{
+				ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
+			},
+			{
+				ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0200, Name: "PumpConfigurationAndControl", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "O",
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-		},
-		{
-			ID: 0x0402, Name: "TemperatureMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0403, Name: "PressureMeasurement", Conformance: "O",
-		},
-		{
-			ID: 0x0404, Name: "FlowMeasurement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // PumpController is an endpoint of the PumpController device type.

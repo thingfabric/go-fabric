@@ -25,6 +25,7 @@ import (
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/deviceseam"
 	"thingfabric.dev/go-fabric/internal/idvalue"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -132,7 +133,7 @@ func wireRead(t *testing.T, topo *endpoint.Topology, id uint16) map[datatype.Clu
 // clusters are the assembler's own.
 func TestSurfaceEqualsTheWire(t *testing.T) {
 	var devices []*Device
-	for _, typ := range Types() {
+	for _, typ := range Types(versiontest.Profile()) {
 		d, err := New(context.Background(), typ, testOptions(typ.Name))
 		if err != nil {
 			continue
@@ -140,10 +141,10 @@ func TestSurfaceEqualsTheWire(t *testing.T) {
 		devices = append(devices, d)
 	}
 	// A device with a feature selection and an optional element declared.
-	r, _ := OnOffLightType().Server(onOffID)
+	r, _ := OnOffLightType(versiontest.Profile()).Server(onOffID)
 	base, bit := optionalFeature(t, r)
 	cid, attr := optionalAttribute(t)
-	declared, err := New(context.Background(), OnOffLightType(), testOptions("declared"),
+	declared, err := New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("declared"),
 		withFeatures(onOffID, base|bit), withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}}))
 	if err != nil {
 		t.Fatal(err)
@@ -237,8 +238,8 @@ func optionalFeature(t *testing.T, r ClusterRequirement) (base, bit uint32) {
 // clusters, found in the definition at the default selection.
 func optionalAttribute(t *testing.T) (cid datatype.ClusterID, attr datatype.AttributeID) {
 	t.Helper()
-	for i := range OnOffLightType().Servers {
-		r := OnOffLightType().Servers[i]
+	for i := range OnOffLightType(versiontest.Profile()).Servers {
+		r := OnOffLightType(versiontest.Profile()).Servers[i]
 		if _, mounted := assemblerMounted[r.ID]; mounted || r.Definition == nil {
 			continue
 		}
@@ -255,14 +256,14 @@ func optionalAttribute(t *testing.T) (cid datatype.ClusterID, attr datatype.Attr
 }
 
 func TestSurfaceRemoveFeature(t *testing.T) {
-	r, ok := OnOffLightType().Server(onOffID)
+	r, ok := OnOffLightType(versiontest.Profile()).Server(onOffID)
 	if !ok {
 		t.Fatal("OnOffLight lists no OnOff")
 	}
 	base, bit := optionalFeature(t, r)
 	opts := testOptions("light")
 	// Without a policy the host's selection is served (the control).
-	plain, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
+	plain, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +272,7 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 	}
 	policies := surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID, ID: bit})}}
 	opts.Surface = policies
-	d, err := New(context.Background(), OnOffLightType(), opts, withFeatures(onOffID, base|bit))
+	d, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts, withFeatures(onOffID, base|bit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -297,14 +298,14 @@ func TestSurfaceRemoveFeature(t *testing.T) {
 }
 
 func TestSurfaceMandatoryFeatureKept(t *testing.T) {
-	r, _ := OnOffLightType().Server(onOffID)
+	r, _ := OnOffLightType(versiontest.Profile()).Server(onOffID)
 	if r.Features == 0 {
 		t.Fatal("OnOffLight mandates no OnOff feature; the test needs one")
 	}
 	bit := uint32(1) << bits.TrailingZeros32(r.Features)
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindFeature, surfacetest.Match{Cluster: onOffID})}}
-	d, err := New(context.Background(), OnOffLightType(), opts)
+	d, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +328,7 @@ func TestSurfaceMandatoryFeatureKept(t *testing.T) {
 func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	cid, attr := optionalAttribute(t)
 	decl := withElements(cid, specserver.Selection{Attributes: []datatype.AttributeID{attr}})
-	plain, err := New(context.Background(), OnOffLightType(), testOptions("light"), decl)
+	plain, err := New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("light"), decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -336,7 +337,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	}
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindAttribute, surfacetest.Match{Cluster: cid, ID: uint32(attr)})}}
-	d, err := New(context.Background(), OnOffLightType(), opts, decl)
+	d, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts, decl)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,9 +351,9 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 	// An opted-in optional cluster is not built once removed; its
 	// declaration's hooks go with it.
 	var optional uint32
-	for _, r := range OnOffLightType().Servers {
+	for _, r := range OnOffLightType(versiontest.Profile()).Servers {
 		if _, mounted := assemblerMounted[r.ID]; !mounted && !r.Mandatory && r.Definition != nil {
-			if _, err := New(context.Background(), OnOffLightType(), testOptions("probe"), withOptional(r.ID)); err == nil {
+			if _, err := New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("probe"), withOptional(r.ID)); err == nil {
 				optional = uint32(r.ID)
 				break
 			}
@@ -363,7 +364,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 		t.Fatal("OnOffLight has no buildable optional cluster")
 	}
 	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Remove(surface.KindCluster, surfacetest.Match{ID: optional})}}
-	d, err = New(context.Background(), OnOffLightType(), opts, withOptional(datatype.ClusterID(optional)))
+	d, err = New(context.Background(), OnOffLightType(versiontest.Profile()), opts, withOptional(datatype.ClusterID(optional)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +376,7 @@ func TestSurfaceRemoveElementAndCluster(t *testing.T) {
 func TestSurfaceRefuse(t *testing.T) {
 	opts := testOptions("light")
 	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{surfacetest.Refuse(surface.KindCluster, surfacetest.Match{ID: uint32(onOffID)})}}
-	_, err := New(context.Background(), OnOffLightType(), opts)
+	_, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts)
 	if !errors.Is(err, surface.ErrRefused) {
 		t.Fatalf("err = %v, want ErrRefused", err)
 	}
@@ -385,7 +386,7 @@ func TestSurfaceRefuse(t *testing.T) {
 		}
 	}
 	opts.Surface = surface.Policies{Version: surface.Matter16, Custom: []surface.Policy{nil}}
-	if _, err := New(context.Background(), OnOffLightType(), opts); err == nil {
+	if _, err := New(context.Background(), OnOffLightType(versiontest.Profile()), opts); err == nil {
 		t.Fatal("a nil policy composed")
 	}
 }
@@ -394,7 +395,7 @@ func TestSurfaceRefuse(t *testing.T) {
 // type, every cluster the device layer builds, every FeatureMap bit of
 // its default servers — and the zero value speaks once per candidate.
 func TestSurfaceReportComplete(t *testing.T) {
-	for _, typ := range Types() {
+	for _, typ := range Types(versiontest.Profile()) {
 		d, err := New(context.Background(), typ, testOptions(typ.Name))
 		if err != nil {
 			continue
@@ -437,7 +438,7 @@ func TestSurfaceReportComplete(t *testing.T) {
 // TestSurfaceNumberOnceAssembled: the report states no endpoint number
 // before the device has one, the number once a node has it, and is a copy.
 func TestSurfaceNumberOnceAssembled(t *testing.T) {
-	d, err := New(context.Background(), OnOffLightType(), testOptions("light"))
+	d, err := New(context.Background(), OnOffLightType(versiontest.Profile()), testOptions("light"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -479,7 +480,7 @@ func clusterOf(r surface.Report, id datatype.ClusterID) surface.Cluster {
 
 func TestConformanceOf(t *testing.T) {
 	var def *spec.Cluster
-	for _, typ := range Types() {
+	for _, typ := range Types(versiontest.Profile()) {
 		for i := range typ.Servers {
 			if d := typ.Servers[i].Definition; d != nil && len(d.Events) > 0 && len(d.Commands) > 0 {
 				def = d
@@ -514,7 +515,7 @@ func TestConformanceOf(t *testing.T) {
 // TestSurfaceTypeMandatedElementDeclared: an element the host declares
 // that the device type already mandates is one candidate, the type's.
 func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
-	for _, typ := range Types() {
+	for _, typ := range Types(versiontest.Profile()) {
 		for i := range typ.Servers {
 			r := &typ.Servers[i]
 			if _, mounted := assemblerMounted[r.ID]; mounted || r.Definition == nil || !r.Mandatory {
@@ -556,7 +557,7 @@ func TestSurfaceTypeMandatedElementDeclared(t *testing.T) {
 func TestEveryKitServerListsItsCommandsAscending(t *testing.T) {
 	t.Parallel()
 	var devices []*Device
-	for _, ty := range Types() {
+	for _, ty := range Types(versiontest.Profile()) {
 		if _, refused := refusedDefaults[ty.Name]; refused {
 			continue
 		}

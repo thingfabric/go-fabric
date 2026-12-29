@@ -13,59 +13,59 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ColorDimmerSwitch device type identity: 0x0105, revision 4.
-const (
-	ColorDimmerSwitchID       datatype.DeviceTypeID = 0x0105
-	ColorDimmerSwitchRevision uint16                = 4
-)
+// ColorDimmerSwitchID is the id of the ColorDimmerSwitch device type.
+const ColorDimmerSwitchID datatype.DeviceTypeID = 0x0105
 
-// ColorDimmerSwitchType returns the ColorDimmerSwitch device type, matter.js's packages/node/src/devices/color-dimmer-switch.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#colordimmerswitch. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ColorDimmerSwitchType() *Type { return typeColorDimmerSwitch.clone() }
+// ColorDimmerSwitchType returns the ColorDimmerSwitch device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/color-dimmer-switch.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#colordimmerswitch. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ColorDimmerSwitchType(p *schema.VersionProfile) *Type { return typeAt(p, ColorDimmerSwitchID) }
 
-// typeColorDimmerSwitch holds [ColorDimmerSwitchType]'s cluster requirements.
-var typeColorDimmerSwitch = Type{
-	ID: ColorDimmerSwitchID, Name: "ColorDimmerSwitch", Revision: ColorDimmerSwitchRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Base: "DimmerSwitch",
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeColorDimmerSwitch is [ColorDimmerSwitchType] in Matter 1.6: revision 4.
+func typeColorDimmerSwitch(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ColorDimmerSwitchID, Name: "ColorDimmerSwitch", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Base: "DimmerSwitch",
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
+				Mandatory:    true,
+				BaseMandated: true,
+				Definition:   bindingdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x001E, Name: "Binding", Conformance: "Simple & Client",
-			Mandatory:    true,
-			BaseMandated: true,
-			Definition:   bindingdef.Definition(matter16),
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0300, Name: "ColorControl", Conformance: "M",
+				Mandatory: true,
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "O",
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0300, Name: "ColorControl", Conformance: "M",
-			Mandatory: true,
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "O",
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "O",
-		},
-	},
+	}
 }
 
 // ColorDimmerSwitch is an endpoint of the ColorDimmerSwitch device type.

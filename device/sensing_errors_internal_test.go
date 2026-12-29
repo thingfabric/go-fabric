@@ -23,7 +23,7 @@ func TestSensingValueErrorIsAConfigurationError(t *testing.T) {
 	t.Parallel()
 	hold := uint16(5)
 	limits := occdef.HoldTimeLimitsStruct{HoldTimeMin: 10, HoldTimeMax: 100, HoldTimeDefault: 20}
-	_, err := New(context.Background(), OccupancySensorType(), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("occ")}, occdef.Declare{
+	_, err := New(context.Background(), OccupancySensorType(versiontest.Profile()), Options{Surface: surface.Policies{Version: surface.Matter16}, StableKey: endpoint.StringKey("occ")}, occdef.Declare{
 		Features: occdef.FeaturePassiveInfrared,
 		Initial:  occdef.Patch{HoldTime: &hold, HoldTimeLimits: &limits},
 	})

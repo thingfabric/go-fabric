@@ -15,42 +15,42 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// Fan device type identity: 0x002B, revision 5.
-const (
-	FanID       datatype.DeviceTypeID = 0x002B
-	FanRevision uint16                = 5
-)
+// FanID is the id of the Fan device type.
+const FanID datatype.DeviceTypeID = 0x002B
 
-// FanType returns the Fan device type, matter.js's packages/node/src/devices/fan.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#fan. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func FanType() *Type { return typeFan.clone() }
+// FanType returns the Fan device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/fan.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#fan. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func FanType(p *schema.VersionProfile) *Type { return typeAt(p, FanID) }
 
-// typeFan holds [FanType]'s cluster requirements.
-var typeFan = Type{
-	ID: FanID, Name: "Fan", Revision: FanRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeFan is [FanType] in Matter 1.6: revision 5.
+func typeFan(p *schema.VersionProfile) Type {
+	return Type{
+		ID: FanID, Name: "Fan", Revision: 5,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "M",
+				Mandatory:  true,
+				Definition: groupsdef.Definition(p),
+			},
+			{
+				ID: 0x0202, Name: "FanControl", Conformance: "M",
+				Mandatory:  true,
+				Definition: fancontroldef.Definition(p),
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "O",
+				Definition: onoffdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "M",
-			Mandatory:  true,
-			Definition: groupsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0202, Name: "FanControl", Conformance: "M",
-			Mandatory:  true,
-			Definition: fancontroldef.Definition(matter16),
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Definition: onoffdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // Fan is an endpoint of the Fan device type.

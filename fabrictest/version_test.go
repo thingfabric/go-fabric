@@ -477,7 +477,7 @@ func TestEveryEntryPointNeedsAVersion(t *testing.T) {
 	ctx := context.Background()
 	for name, build := range map[string]func(surface.Version) error{
 		"device.New": func(v surface.Version) error {
-			_, err := device.New(ctx, device.OnOffLightType(), device.Options{Surface: surface.Policies{Version: v}, StableKey: device.StringKey("light")})
+			_, err := device.New(ctx, device.OnOffLightType(versiontest.Profile()), device.Options{Surface: surface.Policies{Version: v}, StableKey: device.StringKey("light")})
 			return err
 		},
 		"device.NewOnOffLight": func(v surface.Version) error {

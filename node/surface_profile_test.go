@@ -12,6 +12,7 @@ import (
 
 	onoffdef "thingfabric.dev/go-fabric/cluster/spec/onoff"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/node"
 	"thingfabric.dev/go-fabric/surface"
 	"thingfabric.dev/go-fabric/surface/surfacetest"
@@ -32,11 +33,11 @@ func TestNodeRejectsAnUnknownProfile(t *testing.T) {
 // refused.
 func TestNodeProfile(t *testing.T) {
 	ctx := context.Background()
-	r, _ := device.OnOffLightType().Server(onoffdef.ClusterID)
+	r, _ := device.OnOffLightType(versiontest.Profile()).Server(onoffdef.ClusterID)
 	mandated := r.Features & -r.Features
 	prof := surface.Profile{Name: "synthetic", Rules: []surface.ProfileRule{
 		{Element: surface.ElementPattern{Kind: surface.KindFeature, Cluster: onoffdef.ClusterID, ID: mandated}, Effect: surface.EffectRemove, Confidence: surface.Reproduced, Source: "s1", Reason: "r1"},
-		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(device.OnOffLightType().ID)}, Effect: surface.EffectWarn, Confidence: surface.Reported, Source: "s2", Reason: "r2"},
+		{Element: surface.ElementPattern{Kind: surface.KindDeviceType, ID: uint32(device.OnOffLightType(versiontest.Profile()).ID)}, Effect: surface.EffectWarn, Confidence: surface.Reported, Source: "s2", Reason: "r2"},
 	}}
 	p := surfacetest.WithProfiles(surface.Policies{Version: surface.Matter16}, prof)
 	n := surfaceNode(t, p)

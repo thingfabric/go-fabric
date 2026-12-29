@@ -17,52 +17,52 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// LaundryDryer device type identity: 0x007C, revision 2.
-const (
-	LaundryDryerID       datatype.DeviceTypeID = 0x007C
-	LaundryDryerRevision uint16                = 2
-)
+// LaundryDryerID is the id of the LaundryDryer device type.
+const LaundryDryerID datatype.DeviceTypeID = 0x007C
 
-// LaundryDryerType returns the LaundryDryer device type, matter.js's packages/node/src/devices/laundry-dryer.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#laundrydryer. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func LaundryDryerType() *Type { return typeLaundryDryer.clone() }
+// LaundryDryerType returns the LaundryDryer device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/laundry-dryer.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#laundrydryer. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func LaundryDryerType(p *schema.VersionProfile) *Type { return typeAt(p, LaundryDryerID) }
 
-// typeLaundryDryer holds [LaundryDryerType]'s cluster requirements.
-var typeLaundryDryer = Type{
-	ID: LaundryDryerID, Name: "LaundryDryer", Revision: LaundryDryerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0060, Name: "OperationalState", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+// typeLaundryDryer is [LaundryDryerType] in Matter 1.6: revision 2.
+func typeLaundryDryer(p *schema.VersionProfile) Type {
+	return Type{
+		ID: LaundryDryerID, Name: "LaundryDryer", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0060, Name: "OperationalState", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "OperationCompletion", ID: 0x0001, Presence: PresenceMandatory},
+				},
+				Definition: operationalstatedef.Definition(p),
 			},
-			Definition: operationalstatedef.Definition(matter16),
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "O",
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0051, Name: "LaundryWasherMode", Conformance: "O",
+				Definition: laundrywashermodedef.Definition(p),
+			},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "O",
+				Features: 0x2, FeatureNames: []string{"DF"},
+				Definition: onoffdef.Definition(p),
+			},
+			{
+				ID: 0x004A, Name: "LaundryDryerControls", Conformance: "O",
+				Definition: laundrydryercontrolsdef.Definition(p),
+			},
+			{
+				ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
+				Definition: temperaturecontroldef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "O",
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0051, Name: "LaundryWasherMode", Conformance: "O",
-			Definition: laundrywashermodedef.Definition(matter16),
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "O",
-			Features: 0x2, FeatureNames: []string{"DF"},
-			Definition: onoffdef.Definition(matter16),
-		},
-		{
-			ID: 0x004A, Name: "LaundryDryerControls", Conformance: "O",
-			Definition: laundrydryercontrolsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0056, Name: "TemperatureControl", Conformance: "O",
-			Definition: temperaturecontroldef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // LaundryDryer is an endpoint of the LaundryDryer device type.

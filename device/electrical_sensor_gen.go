@@ -14,36 +14,36 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// ElectricalSensor device type identity: 0x0510, revision 1.
-const (
-	ElectricalSensorID       datatype.DeviceTypeID = 0x0510
-	ElectricalSensorRevision uint16                = 1
-)
+// ElectricalSensorID is the id of the ElectricalSensor device type.
+const ElectricalSensorID datatype.DeviceTypeID = 0x0510
 
-// ElectricalSensorType returns the ElectricalSensor device type, matter.js's packages/node/src/endpoints/electrical-sensor.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#electricalsensor. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func ElectricalSensorType() *Type { return typeElectricalSensor.clone() }
+// ElectricalSensorType returns the ElectricalSensor device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/endpoints/electrical-sensor.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#electricalsensor. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func ElectricalSensorType(p *schema.VersionProfile) *Type { return typeAt(p, ElectricalSensorID) }
 
-// typeElectricalSensor holds [ElectricalSensorType]'s cluster requirements.
-var typeElectricalSensor = Type{
-	ID: ElectricalSensorID, Name: "ElectricalSensor", Revision: ElectricalSensorRevision,
-	Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x009C, Name: "PowerTopology", Conformance: "M",
-			Mandatory:  true,
-			Definition: powertopologydef.Definition(matter16),
+// typeElectricalSensor is [ElectricalSensorType] in Matter 1.6: revision 1.
+func typeElectricalSensor(p *schema.VersionProfile) Type {
+	return Type{
+		ID: ElectricalSensorID, Name: "ElectricalSensor", Revision: 1,
+		Classification: schema.DeviceClassUtility, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x009C, Name: "PowerTopology", Conformance: "M",
+				Mandatory:  true,
+				Definition: powertopologydef.Definition(p),
+			},
+			{
+				ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "O.a+",
+				Definition: electricalpowermeasurementdef.Definition(p),
+			},
+			{
+				ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "O.a+",
+				Definition: electricalenergymeasurementdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0090, Name: "ElectricalPowerMeasurement", Conformance: "O.a+",
-			Definition: electricalpowermeasurementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0091, Name: "ElectricalEnergyMeasurement", Conformance: "O.a+",
-			Definition: electricalenergymeasurementdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // ElectricalSensor is an endpoint of the ElectricalSensor device type.

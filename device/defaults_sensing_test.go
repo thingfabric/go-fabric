@@ -20,7 +20,7 @@ import (
 // server: no device type at the pin lists the cluster, so the kit's
 // default is exercised on a type that does.
 func acsType() *Type {
-	t := *ContactSensorType()
+	t := *ContactSensorType(versiontest.Profile())
 	t.Servers = append(slices.Clone(t.Servers), ClusterRequirement{
 		ID: acsdef.ClusterID, Name: acsdef.Name, Conformance: "O", Definition: acsdef.Definition(versiontest.Profile()),
 	})
@@ -49,7 +49,7 @@ func sensingCases() []struct {
 	}{
 		{acsdef.ClusterID, func() (*Device, error) { return New(context.Background(), acsType(), testOptions("acs"), acsHA()) }, (*sensing.AmbientContext)(nil)},
 		{occdef.ClusterID, func() (*Device, error) {
-			return New(context.Background(), OccupancySensorType(), testOptions("occ"), withFeatures(occdef.ClusterID, uint32(occdef.FeaturePassiveInfrared)))
+			return New(context.Background(), OccupancySensorType(versiontest.Profile()), testOptions("occ"), withFeatures(occdef.ClusterID, uint32(occdef.FeaturePassiveInfrared)))
 		}, (*sensing.Occupancy)(nil)},
 	}
 }
@@ -85,7 +85,7 @@ func TestAmbientContextKit(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(own.Close)
-	d, err = New(context.Background(), ContactSensorType(), testOptions("acs-host"), acsdef.Declare{HostServer: own})
+	d, err = New(context.Background(), ContactSensorType(versiontest.Profile()), testOptions("acs-host"), acsdef.Declare{HostServer: own})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestAmbientContextKit(t *testing.T) {
 func TestOccupancyKit(t *testing.T) {
 	hold := uint16(10)
 	limits := occdef.HoldTimeLimitsStruct{HoldTimeMin: 1, HoldTimeMax: 300, HoldTimeDefault: hold}
-	d, err := New(context.Background(), OccupancySensorType(), testOptions("occ"), occdef.Declare{
+	d, err := New(context.Background(), OccupancySensorType(versiontest.Profile()), testOptions("occ"), occdef.Declare{
 		Features: occdef.FeaturePassiveInfrared | occdef.FeatureOccupancyEvent,
 		Initial:  occdef.Patch{HoldTime: &hold, HoldTimeLimits: &limits, PirOccupiedToUnoccupiedDelay: &hold},
 	})
@@ -126,7 +126,7 @@ func TestOccupancyKit(t *testing.T) {
 	if !slices.Contains(srv.MatterDescribe().Events, occdef.EventOccupancyChanged) {
 		t.Errorf("events %v lack OccupancyChanged", srv.MatterDescribe().Events)
 	}
-	if _, err := New(context.Background(), OccupancySensorType(), testOptions("occ-none"), occdef.Declare{Features: occdef.FeatureOccupancyEvent}); err == nil {
+	if _, err := New(context.Background(), OccupancySensorType(versiontest.Profile()), testOptions("occ-none"), occdef.Declare{Features: occdef.FeatureOccupancyEvent}); err == nil {
 		t.Error("OccupancyEvent alone accepted")
 	}
 }

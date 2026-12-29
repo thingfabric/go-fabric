@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	"thingfabric.dev/go-fabric/cluster/closure"
 	ccldef "thingfabric.dev/go-fabric/cluster/spec/closurecontrol"
@@ -59,10 +60,10 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 			Initial: valvedef.Patch{LevelStep: &step, DefaultOpenLevel: new(uint8(100))},
 		}
 	}
-	if _, err := newWith(ClosureType(), testOptions("cc-off"), ccDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
+	if _, err := newWith(ClosureType(versiontest.Profile()), testOptions("cc-off"), ccDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Errorf("ClosureControl LT|SP|CL without the extension: %v, want ErrExtensionNotEnabled", err)
 	}
-	if _, err := New(context.Background(), WaterValveType(), testOptions("v-off"), vDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
+	if _, err := New(context.Background(), WaterValveType(versiontest.Profile()), testOptions("v-off"), vDecl()); !errors.Is(err, surface.ErrExtensionNotEnabled) {
 		t.Errorf("Valve LVL|TS without the extension: %v, want ErrExtensionNotEnabled", err)
 	}
 	on := func(name string) Options {
@@ -70,7 +71,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 		o.Surface = surface.Policies{Version: surface.Matter16, Extensions: surface.NewExtensions(append(closure.Ahead.IDs(), valve.Ahead.IDs()...)...)}
 		return o
 	}
-	cc, err := newWith(ClosureType(), on("cc"), ccDecl())
+	cc, err := newWith(ClosureType(versiontest.Profile()), on("cc"), ccDecl())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,7 +79,7 @@ func TestDeclaredClosureAndValveAheadFeatures(t *testing.T) {
 	if !ok || srv.FeatureMap() != uint32(ccDecl().Features) {
 		t.Fatalf("ClosureControl server %T, FeatureMap %v", cc.Server(ccldef.ClusterID), srv)
 	}
-	v, err := New(context.Background(), WaterValveType(), on("v"), vDecl())
+	v, err := New(context.Background(), WaterValveType(versiontest.Profile()), on("v"), vDecl())
 	if err != nil {
 		t.Fatal(err)
 	}

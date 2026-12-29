@@ -159,6 +159,9 @@ var assemblerMounted = map[datatype.ClusterID]string{
 // carries (OnWrite, Handle…) is installed on its cluster's server, the
 // kit's or the host's.
 //
+// t is of the Matter version of [Options].Surface: New refuses a type of
+// another version, and one without ([Type.Version]).
+//
 // Under [Options].Surface New first rejects a level the policies do not
 // know (surface.Policies.Validate). When the specification level does not
 // know the type or a cluster the type mandates, New returns the device
@@ -195,6 +198,9 @@ func New(ctx context.Context, t *Type, opts Options, decls ...Declaration) (*Dev
 	version, err := opts.Surface.Version.Profile()
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", t.Name, err)
+	}
+	if err := version.Holds(t.Version); err != nil {
+		return nil, fmt.Errorf("%w: device type %s: %w", ErrConfiguration, t.Name, err)
 	}
 	s.version = version
 	if opts.StableKey != nil {
@@ -1013,9 +1019,9 @@ func composes(owner, part *Type) bool {
 		return true
 	}
 	seen := map[string]bool{}
-	for t := owner; t != nil && !seen[t.Name]; t = typeByName(t.Base) {
+	for t := owner; t != nil && !seen[t.Name]; t = typesAt(owner.Version).byName[t.Base] {
 		seen[t.Name] = true
-		dt, ok := matter16.DeviceTypeDefinitionOf(t.ID)
+		dt, ok := owner.Version.DeviceTypeDefinitionOf(t.ID)
 		if !ok {
 			continue
 		}

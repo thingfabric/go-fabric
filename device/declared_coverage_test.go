@@ -417,8 +417,8 @@ func TestAHookForAClusterThatIsNotMounted(t *testing.T) {
 func TestComposesWithoutADefinition(t *testing.T) {
 	t.Parallel()
 
-	unknown := &Type{ID: 0xFFFF, Name: "NoSuchType"}
-	if composes(unknown, OnOffLightType()) {
+	unknown := &Type{Version: versiontest.Profile(), ID: 0xFFFF, Name: "NoSuchType"}
+	if composes(unknown, OnOffLightType(versiontest.Profile())) {
 		t.Error("a type without a definition composes a part")
 	}
 }

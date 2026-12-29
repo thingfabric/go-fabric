@@ -15,43 +15,45 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// NetworkInfrastructureManager device type identity: 0x0090, revision 2.
-const (
-	NetworkInfrastructureManagerID       datatype.DeviceTypeID = 0x0090
-	NetworkInfrastructureManagerRevision uint16                = 2
-)
+// NetworkInfrastructureManagerID is the id of the NetworkInfrastructureManager device type.
+const NetworkInfrastructureManagerID datatype.DeviceTypeID = 0x0090
 
-// NetworkInfrastructureManagerType returns the NetworkInfrastructureManager device type, matter.js's packages/node/src/devices/network-infrastructure-manager.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#networkinfrastructuremanager. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func NetworkInfrastructureManagerType() *Type { return typeNetworkInfrastructureManager.clone() }
+// NetworkInfrastructureManagerType returns the NetworkInfrastructureManager device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/network-infrastructure-manager.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#networkinfrastructuremanager. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func NetworkInfrastructureManagerType(p *schema.VersionProfile) *Type {
+	return typeAt(p, NetworkInfrastructureManagerID)
+}
 
-// typeNetworkInfrastructureManager holds [NetworkInfrastructureManagerType]'s cluster requirements.
-var typeNetworkInfrastructureManager = Type{
-	ID: NetworkInfrastructureManagerID, Name: "NetworkInfrastructureManager", Revision: NetworkInfrastructureManagerRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
-			Mandatory:  true,
-			Definition: threadnetworkdiagnosticsdef.Definition(matter16),
+// typeNetworkInfrastructureManager is [NetworkInfrastructureManagerType] in Matter 1.6: revision 2.
+func typeNetworkInfrastructureManager(p *schema.VersionProfile) Type {
+	return Type{
+		ID: NetworkInfrastructureManagerID, Name: "NetworkInfrastructureManager", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0035, Name: "ThreadNetworkDiagnostics", Conformance: "M",
+				Mandatory:  true,
+				Definition: threadnetworkdiagnosticsdef.Definition(p),
+			},
+			{
+				ID: 0x0451, Name: "WiFiNetworkManagement", Conformance: "M",
+				Mandatory:  true,
+				Definition: wifinetworkmanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
+				Mandatory:  true,
+				Definition: threadborderroutermanagementdef.Definition(p),
+			},
+			{
+				ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "M",
+				Mandatory:  true,
+				Definition: threadnetworkdirectorydef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0451, Name: "WiFiNetworkManagement", Conformance: "M",
-			Mandatory:  true,
-			Definition: wifinetworkmanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0452, Name: "ThreadBorderRouterManagement", Conformance: "M",
-			Mandatory:  true,
-			Definition: threadborderroutermanagementdef.Definition(matter16),
-		},
-		{
-			ID: 0x0453, Name: "ThreadNetworkDirectory", Conformance: "M",
-			Mandatory:  true,
-			Definition: threadnetworkdirectorydef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // NetworkInfrastructureManager is an endpoint of the NetworkInfrastructureManager device type.

@@ -16,66 +16,66 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// DimmablePlugInUnit device type identity: 0x010B, revision 6.
-const (
-	DimmablePlugInUnitID       datatype.DeviceTypeID = 0x010B
-	DimmablePlugInUnitRevision uint16                = 6
-)
+// DimmablePlugInUnitID is the id of the DimmablePlugInUnit device type.
+const DimmablePlugInUnitID datatype.DeviceTypeID = 0x010B
 
-// DimmablePlugInUnitType returns the DimmablePlugInUnit device type, matter.js's packages/node/src/devices/dimmable-plug-in-unit.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#dimmablepluginunit. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DimmablePlugInUnitType() *Type { return typeDimmablePlugInUnit.clone() }
+// DimmablePlugInUnitType returns the DimmablePlugInUnit device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/dimmable-plug-in-unit.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#dimmablepluginunit. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DimmablePlugInUnitType(p *schema.VersionProfile) *Type { return typeAt(p, DimmablePlugInUnitID) }
 
-// typeDimmablePlugInUnit holds [DimmablePlugInUnitType]'s cluster requirements.
-var typeDimmablePlugInUnit = Type{
-	ID: DimmablePlugInUnitID, Name: "DimmablePlugInUnit", Revision: DimmablePlugInUnitRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementCommand, Name: "TriggerEffect", ID: 0x0040, Presence: PresenceMandatory},
+// typeDimmablePlugInUnit is [DimmablePlugInUnitType] in Matter 1.6: revision 6.
+func typeDimmablePlugInUnit(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DimmablePlugInUnitID, Name: "DimmablePlugInUnit", Revision: 6,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementCommand, Name: "TriggerEffect", ID: 0x0040, Presence: PresenceMandatory},
+				},
+				Definition: identifydef.Definition(p),
 			},
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0004, Name: "Groups", Conformance: "M",
-			Mandatory:  true,
-			Definition: groupsdef.Definition(matter16),
-		},
-		{
-			ID: 0x0006, Name: "OnOff", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"LT"},
-			Definition: onoffdef.Definition(matter16),
-		},
-		{
-			ID: 0x0008, Name: "LevelControl", Conformance: "M",
-			Mandatory: true,
-			Features:  0x3, FeatureNames: []string{"OO", "LT"},
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementAttribute, Name: "CurrentLevel", ID: 0x0000, HasMin: true, Min: 1, HasMax: true, Max: 254},
-				{Element: schema.RequirementAttribute, Name: "MinLevel", ID: 0x0002, HasDefault: true, Default: 1, HasMin: true, Min: 1, HasMax: true, Max: 1},
-				{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: 0x0003, HasDefault: true, Default: 254, HasMin: true, Min: 254, HasMax: true, Max: 254},
+			{
+				ID: 0x0004, Name: "Groups", Conformance: "M",
+				Mandatory:  true,
+				Definition: groupsdef.Definition(p),
 			},
-			Definition: levelcontroldef.Definition(matter16),
-		},
-		{
-			ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
-			Mandatory: true,
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementCommand, Name: "CopyScene", ID: 0x0040, Presence: PresenceMandatory},
+			{
+				ID: 0x0006, Name: "OnOff", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"LT"},
+				Definition: onoffdef.Definition(p),
 			},
-			Definition: scenesmanagementdef.Definition(matter16),
+			{
+				ID: 0x0008, Name: "LevelControl", Conformance: "M",
+				Mandatory: true,
+				Features:  0x3, FeatureNames: []string{"OO", "LT"},
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementAttribute, Name: "CurrentLevel", ID: 0x0000, HasMin: true, Min: 1, HasMax: true, Max: 254},
+					{Element: schema.RequirementAttribute, Name: "MinLevel", ID: 0x0002, HasDefault: true, Default: 1, HasMin: true, Min: 1, HasMax: true, Max: 1},
+					{Element: schema.RequirementAttribute, Name: "MaxLevel", ID: 0x0003, HasDefault: true, Default: 254, HasMin: true, Min: 254, HasMax: true, Max: 254},
+				},
+				Definition: levelcontroldef.Definition(p),
+			},
+			{
+				ID: 0x0062, Name: "ScenesManagement", Conformance: "M",
+				Mandatory: true,
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementCommand, Name: "CopyScene", ID: 0x0040, Presence: PresenceMandatory},
+				},
+				Definition: scenesmanagementdef.Definition(p),
+			},
 		},
-	},
-	Clients: []ClusterRequirement{
-		{
-			ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+		Clients: []ClusterRequirement{
+			{
+				ID: 0x0406, Name: "OccupancySensing", Conformance: "O",
+			},
 		},
-	},
+	}
 }
 
 // DimmablePlugInUnit is an endpoint of the DimmablePlugInUnit device type.

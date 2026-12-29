@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// DoorLock device type identity: 0x000A, revision 4.
-const (
-	DoorLockID       datatype.DeviceTypeID = 0x000A
-	DoorLockRevision uint16                = 4
-)
+// DoorLockID is the id of the DoorLock device type.
+const DoorLockID datatype.DeviceTypeID = 0x000A
 
-// DoorLockType returns the DoorLock device type, matter.js's packages/node/src/devices/door-lock.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#doorlock. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func DoorLockType() *Type { return typeDoorLock.clone() }
+// DoorLockType returns the DoorLock device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/door-lock.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#doorlock. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func DoorLockType(p *schema.VersionProfile) *Type { return typeAt(p, DoorLockID) }
 
-// typeDoorLock holds [DoorLockType]'s cluster requirements.
-var typeDoorLock = Type{
-	ID: DoorLockID, Name: "DoorLock", Revision: DoorLockRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeDoorLock is [DoorLockType] in Matter 1.6: revision 4.
+func typeDoorLock(p *schema.VersionProfile) Type {
+	return Type{
+		ID: DoorLockID, Name: "DoorLock", Revision: 4,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x0101, Name: "DoorLock", Conformance: "M",
+				Mandatory:  true,
+				Definition: doorlockdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0101, Name: "DoorLock", Conformance: "M",
-			Mandatory:  true,
-			Definition: doorlockdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // DoorLock is an endpoint of the DoorLock device type.

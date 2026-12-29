@@ -19,7 +19,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Aggregator: constructed without a StableKey")
 	}
 	if d, err := NewAggregator(t.Context(), testOptions("Aggregator"), testWith(t, "Aggregator")...); err == nil {
-		if d.Type().ID != AggregatorType().ID {
+		if d.Type().ID != AggregatorID {
 			t.Errorf("Aggregator: type %v", d.Type().Name)
 		}
 		if s, srv := d.Actions(), d.Server(0x0025); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -42,7 +42,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("AirPurifier: constructed without a StableKey")
 	}
 	if d, err := NewAirPurifier(t.Context(), testOptions("AirPurifier"), testWith(t, "AirPurifier")...); err == nil {
-		if d.Type().ID != AirPurifierType().ID {
+		if d.Type().ID != AirPurifierID {
 			t.Errorf("AirPurifier: type %v", d.Type().Name)
 		}
 		if s := d.FanControl(); s == nil || s.Underlying() != d.Server(0x0202) {
@@ -71,7 +71,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("AirQualitySensor: constructed without a StableKey")
 	}
 	if d, err := NewAirQualitySensor(t.Context(), testOptions("AirQualitySensor"), testWith(t, "AirQualitySensor")...); err == nil {
-		if d.Type().ID != AirQualitySensorType().ID {
+		if d.Type().ID != AirQualitySensorID {
 			t.Errorf("AirQualitySensor: type %v", d.Type().Name)
 		}
 		if s := d.AirQuality(); s == nil || s.Underlying() != d.Server(0x005B) {
@@ -127,7 +127,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("AudioDoorbell: constructed without a StableKey")
 	}
 	if d, err := NewAudioDoorbell(t.Context(), testOptions("AudioDoorbell"), testWith(t, "AudioDoorbell")...); err == nil {
-		if d.Type().ID != AudioDoorbellType().ID {
+		if d.Type().ID != AudioDoorbellID {
 			t.Errorf("AudioDoorbell: type %v", d.Type().Name)
 		}
 		if s := d.Switch(); s == nil || s.Underlying() != d.Server(0x003B) {
@@ -162,7 +162,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("BasicVideoPlayer: constructed without a StableKey")
 	}
 	if d, err := NewBasicVideoPlayer(t.Context(), testOptions("BasicVideoPlayer"), testWith(t, "BasicVideoPlayer")...); err == nil {
-		if d.Type().ID != BasicVideoPlayerType().ID {
+		if d.Type().ID != BasicVideoPlayerID {
 			t.Errorf("BasicVideoPlayer: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -212,7 +212,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("BatteryStorage: constructed without a StableKey")
 	}
 	if d, err := NewBatteryStorage(t.Context(), testOptions("BatteryStorage"), testWith(t, "BatteryStorage")...); err == nil {
-		if d.Type().ID != BatteryStorageType().ID {
+		if d.Type().ID != BatteryStorageID {
 			t.Errorf("BatteryStorage: type %v", d.Type().Name)
 		}
 		if s, err := FromSpec(t.Context(), Spec{Type: BatteryStorageID, Options: testOptions("BatteryStorage"), Declarations: testWith(t, "BatteryStorage")}); err != nil {
@@ -229,7 +229,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("BridgedNode: constructed without a StableKey")
 	}
 	if d, err := NewBridgedNode(t.Context(), testOptions("BridgedNode"), testWith(t, "BridgedNode")...); err == nil {
-		if d.Type().ID != BridgedNodeType().ID {
+		if d.Type().ID != BridgedNodeID {
 			t.Errorf("BridgedNode: type %v", d.Type().Name)
 		}
 		if s, srv := d.PowerSourceConfiguration(), d.Server(0x002E); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -258,7 +258,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Camera: constructed without a StableKey")
 	}
 	if d, err := NewCamera(t.Context(), testOptions("Camera"), testWith(t, "Camera")...); err == nil {
-		if d.Type().ID != CameraType().ID {
+		if d.Type().ID != CameraID {
 			t.Errorf("Camera: type %v", d.Type().Name)
 		}
 		if s := d.CameraAvStreamManagement(); s == nil || s.Underlying() != d.Server(0x0551) {
@@ -296,7 +296,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("CameraController: constructed without a StableKey")
 	}
 	if d, err := NewCameraController(t.Context(), testOptions("CameraController"), testWith(t, "CameraController")...); err == nil {
-		if d.Type().ID != CameraControllerType().ID {
+		if d.Type().ID != CameraControllerID {
 			t.Errorf("CameraController: type %v", d.Type().Name)
 		}
 		if s := d.WebRtcTransportRequestor(); s == nil || s.Underlying() != d.Server(0x0554) {
@@ -316,7 +316,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("CastingVideoClient: constructed without a StableKey")
 	}
 	if d, err := NewCastingVideoClient(t.Context(), testOptions("CastingVideoClient"), testWith(t, "CastingVideoClient")...); err == nil {
-		if d.Type().ID != CastingVideoClientType().ID {
+		if d.Type().ID != CastingVideoClientID {
 			t.Errorf("CastingVideoClient: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -339,7 +339,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("CastingVideoPlayer: constructed without a StableKey")
 	}
 	if d, err := NewCastingVideoPlayer(t.Context(), testOptions("CastingVideoPlayer"), testWith(t, "CastingVideoPlayer")...); err == nil {
-		if d.Type().ID != CastingVideoPlayerType().ID {
+		if d.Type().ID != CastingVideoPlayerID {
 			t.Errorf("CastingVideoPlayer: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -398,7 +398,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Chime: constructed without a StableKey")
 	}
 	if d, err := NewChime(t.Context(), testOptions("Chime"), testWith(t, "Chime")...); err == nil {
-		if d.Type().ID != ChimeType().ID {
+		if d.Type().ID != ChimeID {
 			t.Errorf("Chime: type %v", d.Type().Name)
 		}
 		if s := d.Chime(); s == nil || s.Underlying() != d.Server(0x0556) {
@@ -418,7 +418,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Closure: constructed without a StableKey")
 	}
 	if d, err := NewClosure(t.Context(), testOptions("Closure"), testWith(t, "Closure")...); err == nil {
-		if d.Type().ID != ClosureType().ID {
+		if d.Type().ID != ClosureID {
 			t.Errorf("Closure: type %v", d.Type().Name)
 		}
 		if s := d.ClosureControl(); s == nil || s.Underlying() != d.Server(0x0104) {
@@ -438,7 +438,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ClosureController: constructed without a StableKey")
 	}
 	if d, err := NewClosureController(t.Context(), testOptions("ClosureController"), testWith(t, "ClosureController")...); err == nil {
-		if d.Type().ID != ClosureControllerType().ID {
+		if d.Type().ID != ClosureControllerID {
 			t.Errorf("ClosureController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -458,7 +458,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ClosurePanel: constructed without a StableKey")
 	}
 	if d, err := NewClosurePanel(t.Context(), testOptions("ClosurePanel"), testWith(t, "ClosurePanel")...); err == nil {
-		if d.Type().ID != ClosurePanelType().ID {
+		if d.Type().ID != ClosurePanelID {
 			t.Errorf("ClosurePanel: type %v", d.Type().Name)
 		}
 		if s := d.ClosureDimension(); s == nil || s.Underlying() != d.Server(0x0105) {
@@ -478,7 +478,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ColorDimmerSwitch: constructed without a StableKey")
 	}
 	if d, err := NewColorDimmerSwitch(t.Context(), testOptions("ColorDimmerSwitch"), testWith(t, "ColorDimmerSwitch")...); err == nil {
-		if d.Type().ID != ColorDimmerSwitchType().ID {
+		if d.Type().ID != ColorDimmerSwitchID {
 			t.Errorf("ColorDimmerSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -498,7 +498,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ColorTemperatureLight: constructed without a StableKey")
 	}
 	if d, err := NewColorTemperatureLight(t.Context(), testOptions("ColorTemperatureLight"), testWith(t, "ColorTemperatureLight")...); err == nil {
-		if d.Type().ID != ColorTemperatureLightType().ID {
+		if d.Type().ID != ColorTemperatureLightID {
 			t.Errorf("ColorTemperatureLight: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -524,7 +524,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ContactSensor: constructed without a StableKey")
 	}
 	if d, err := NewContactSensor(t.Context(), testOptions("ContactSensor"), testWith(t, "ContactSensor")...); err == nil {
-		if d.Type().ID != ContactSensorType().ID {
+		if d.Type().ID != ContactSensorID {
 			t.Errorf("ContactSensor: type %v", d.Type().Name)
 		}
 		if s := d.BooleanState(); s == nil || s.Underlying() != d.Server(0x0045) {
@@ -547,7 +547,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ContentApp: constructed without a StableKey")
 	}
 	if d, err := NewContentApp(t.Context(), testOptions("ContentApp"), testWith(t, "ContentApp")...); err == nil {
-		if d.Type().ID != ContentAppType().ID {
+		if d.Type().ID != ContentAppID {
 			t.Errorf("ContentApp: type %v", d.Type().Name)
 		}
 		if s := d.KeypadInput(); s == nil || s.Underlying() != d.Server(0x0509) {
@@ -588,7 +588,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ControlBridge: constructed without a StableKey")
 	}
 	if d, err := NewControlBridge(t.Context(), testOptions("ControlBridge"), testWith(t, "ControlBridge")...); err == nil {
-		if d.Type().ID != ControlBridgeType().ID {
+		if d.Type().ID != ControlBridgeID {
 			t.Errorf("ControlBridge: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -608,7 +608,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("CookSurface: constructed without a StableKey")
 	}
 	if d, err := NewCookSurface(t.Context(), testOptions("CookSurface"), testWith(t, "CookSurface")...); err == nil {
-		if d.Type().ID != CookSurfaceType().ID {
+		if d.Type().ID != CookSurfaceID {
 			t.Errorf("CookSurface: type %v", d.Type().Name)
 		}
 		if s, srv := d.OnOff(), d.Server(0x0006); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -634,7 +634,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Cooktop: constructed without a StableKey")
 	}
 	if d, err := NewCooktop(t.Context(), testOptions("Cooktop"), testWith(t, "Cooktop")...); err == nil {
-		if d.Type().ID != CooktopType().ID {
+		if d.Type().ID != CooktopID {
 			t.Errorf("Cooktop: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -654,7 +654,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DeviceEnergyManagement: constructed without a StableKey")
 	}
 	if d, err := NewDeviceEnergyManagement(t.Context(), testOptions("DeviceEnergyManagement"), testWith(t, "DeviceEnergyManagement")...); err == nil {
-		if d.Type().ID != DeviceEnergyManagementType().ID {
+		if d.Type().ID != DeviceEnergyManagementID {
 			t.Errorf("DeviceEnergyManagement: type %v", d.Type().Name)
 		}
 		if s := d.DeviceEnergyManagement(); s == nil || s.Underlying() != d.Server(0x0098) {
@@ -677,7 +677,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DimmableLight: constructed without a StableKey")
 	}
 	if d, err := NewDimmableLight(t.Context(), testOptions("DimmableLight"), testWith(t, "DimmableLight")...); err == nil {
-		if d.Type().ID != DimmableLightType().ID {
+		if d.Type().ID != DimmableLightID {
 			t.Errorf("DimmableLight: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -700,7 +700,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DimmablePlugInUnit: constructed without a StableKey")
 	}
 	if d, err := NewDimmablePlugInUnit(t.Context(), testOptions("DimmablePlugInUnit"), testWith(t, "DimmablePlugInUnit")...); err == nil {
-		if d.Type().ID != DimmablePlugInUnitType().ID {
+		if d.Type().ID != DimmablePlugInUnitID {
 			t.Errorf("DimmablePlugInUnit: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -723,7 +723,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DimmerSwitch: constructed without a StableKey")
 	}
 	if d, err := NewDimmerSwitch(t.Context(), testOptions("DimmerSwitch"), testWith(t, "DimmerSwitch")...); err == nil {
-		if d.Type().ID != DimmerSwitchType().ID {
+		if d.Type().ID != DimmerSwitchID {
 			t.Errorf("DimmerSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -743,7 +743,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Dishwasher: constructed without a StableKey")
 	}
 	if d, err := NewDishwasher(t.Context(), testOptions("Dishwasher"), testWith(t, "Dishwasher")...); err == nil {
-		if d.Type().ID != DishwasherType().ID {
+		if d.Type().ID != DishwasherID {
 			t.Errorf("Dishwasher: type %v", d.Type().Name)
 		}
 		if s := d.OperationalState(); s == nil || s.Underlying() != d.Server(0x0060) {
@@ -775,7 +775,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DoorLock: constructed without a StableKey")
 	}
 	if d, err := NewDoorLock(t.Context(), testOptions("DoorLock"), testWith(t, "DoorLock")...); err == nil {
-		if d.Type().ID != DoorLockType().ID {
+		if d.Type().ID != DoorLockID {
 			t.Errorf("DoorLock: type %v", d.Type().Name)
 		}
 		if s := d.DoorLock(); s == nil || s.Underlying() != d.Server(0x0101) {
@@ -795,7 +795,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("DoorLockController: constructed without a StableKey")
 	}
 	if d, err := NewDoorLockController(t.Context(), testOptions("DoorLockController"), testWith(t, "DoorLockController")...); err == nil {
-		if d.Type().ID != DoorLockControllerType().ID {
+		if d.Type().ID != DoorLockControllerID {
 			t.Errorf("DoorLockController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -815,7 +815,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Doorbell: constructed without a StableKey")
 	}
 	if d, err := NewDoorbell(t.Context(), testOptions("Doorbell"), testWith(t, "Doorbell")...); err == nil {
-		if d.Type().ID != DoorbellType().ID {
+		if d.Type().ID != DoorbellID {
 			t.Errorf("Doorbell: type %v", d.Type().Name)
 		}
 		if s := d.Switch(); s == nil || s.Underlying() != d.Server(0x003B) {
@@ -838,7 +838,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ElectricalEnergyTariff: constructed without a StableKey")
 	}
 	if d, err := NewElectricalEnergyTariff(t.Context(), testOptions("ElectricalEnergyTariff"), testWith(t, "ElectricalEnergyTariff")...); err == nil {
-		if d.Type().ID != ElectricalEnergyTariffType().ID {
+		if d.Type().ID != ElectricalEnergyTariffID {
 			t.Errorf("ElectricalEnergyTariff: type %v", d.Type().Name)
 		}
 		if s, srv := d.CommodityPrice(), d.Server(0x0095); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -864,7 +864,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ElectricalMeter: constructed without a StableKey")
 	}
 	if d, err := NewElectricalMeter(t.Context(), testOptions("ElectricalMeter"), testWith(t, "ElectricalMeter")...); err == nil {
-		if d.Type().ID != ElectricalMeterType().ID {
+		if d.Type().ID != ElectricalMeterID {
 			t.Errorf("ElectricalMeter: type %v", d.Type().Name)
 		}
 		if s := d.ElectricalPowerMeasurement(); s == nil || s.Underlying() != d.Server(0x0090) {
@@ -890,7 +890,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ElectricalSensor: constructed without a StableKey")
 	}
 	if d, err := NewElectricalSensor(t.Context(), testOptions("ElectricalSensor"), testWith(t, "ElectricalSensor")...); err == nil {
-		if d.Type().ID != ElectricalSensorType().ID {
+		if d.Type().ID != ElectricalSensorID {
 			t.Errorf("ElectricalSensor: type %v", d.Type().Name)
 		}
 		if s := d.PowerTopology(); s == nil || s.Underlying() != d.Server(0x009C) {
@@ -916,7 +916,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ElectricalUtilityMeter: constructed without a StableKey")
 	}
 	if d, err := NewElectricalUtilityMeter(t.Context(), testOptions("ElectricalUtilityMeter"), testWith(t, "ElectricalUtilityMeter")...); err == nil {
-		if d.Type().ID != ElectricalUtilityMeterType().ID {
+		if d.Type().ID != ElectricalUtilityMeterID {
 			t.Errorf("ElectricalUtilityMeter: type %v", d.Type().Name)
 		}
 		if s := d.MeterIdentification(); s == nil || s.Underlying() != d.Server(0x0B06) {
@@ -936,7 +936,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("EnergyEvse: constructed without a StableKey")
 	}
 	if d, err := NewEnergyEvse(t.Context(), testOptions("EnergyEvse"), testWith(t, "EnergyEvse")...); err == nil {
-		if d.Type().ID != EnergyEvseType().ID {
+		if d.Type().ID != EnergyEvseID {
 			t.Errorf("EnergyEvse: type %v", d.Type().Name)
 		}
 		if s := d.EnergyEvse(); s == nil || s.Underlying() != d.Server(0x0099) {
@@ -962,7 +962,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ExtendedColorLight: constructed without a StableKey")
 	}
 	if d, err := NewExtendedColorLight(t.Context(), testOptions("ExtendedColorLight"), testWith(t, "ExtendedColorLight")...); err == nil {
-		if d.Type().ID != ExtendedColorLightType().ID {
+		if d.Type().ID != ExtendedColorLightID {
 			t.Errorf("ExtendedColorLight: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -988,7 +988,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ExtractorHood: constructed without a StableKey")
 	}
 	if d, err := NewExtractorHood(t.Context(), testOptions("ExtractorHood"), testWith(t, "ExtractorHood")...); err == nil {
-		if d.Type().ID != ExtractorHoodType().ID {
+		if d.Type().ID != ExtractorHoodID {
 			t.Errorf("ExtractorHood: type %v", d.Type().Name)
 		}
 		if s := d.FanControl(); s == nil || s.Underlying() != d.Server(0x0202) {
@@ -1014,7 +1014,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Fan: constructed without a StableKey")
 	}
 	if d, err := NewFan(t.Context(), testOptions("Fan"), testWith(t, "Fan")...); err == nil {
-		if d.Type().ID != FanType().ID {
+		if d.Type().ID != FanID {
 			t.Errorf("Fan: type %v", d.Type().Name)
 		}
 		if s := d.FanControl(); s == nil || s.Underlying() != d.Server(0x0202) {
@@ -1052,7 +1052,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("FloodlightCamera: %v", err)
 		}
-		if d.Type().ID != FloodlightCameraType().ID {
+		if d.Type().ID != FloodlightCameraID {
 			t.Errorf("FloodlightCamera: type %v", d.Type().Name)
 		}
 		if parts := d.Parts(); len(parts) != 2 || parts[0] != onOffLight.Device || parts[1] != camera.Device {
@@ -1069,7 +1069,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("FlowSensor: constructed without a StableKey")
 	}
 	if d, err := NewFlowSensor(t.Context(), testOptions("FlowSensor"), testWith(t, "FlowSensor")...); err == nil {
-		if d.Type().ID != FlowSensorType().ID {
+		if d.Type().ID != FlowSensorID {
 			t.Errorf("FlowSensor: type %v", d.Type().Name)
 		}
 		if s := d.FlowMeasurement(); s == nil || s.Underlying() != d.Server(0x0404) {
@@ -1089,7 +1089,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("GenericSwitch: constructed without a StableKey")
 	}
 	if d, err := NewGenericSwitch(t.Context(), testOptions("GenericSwitch"), testWith(t, "GenericSwitch")...); err == nil {
-		if d.Type().ID != GenericSwitchType().ID {
+		if d.Type().ID != GenericSwitchID {
 			t.Errorf("GenericSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Switch(); s == nil || s.Underlying() != d.Server(0x003B) {
@@ -1109,7 +1109,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("HeatPump: constructed without a StableKey")
 	}
 	if d, err := NewHeatPump(t.Context(), testOptions("HeatPump"), testWith(t, "HeatPump")...); err == nil {
-		if d.Type().ID != HeatPumpType().ID {
+		if d.Type().ID != HeatPumpID {
 			t.Errorf("HeatPump: type %v", d.Type().Name)
 		}
 		if s, err := FromSpec(t.Context(), Spec{Type: HeatPumpID, Options: testOptions("HeatPump"), Declarations: testWith(t, "HeatPump")}); err != nil {
@@ -1126,7 +1126,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("HumiditySensor: constructed without a StableKey")
 	}
 	if d, err := NewHumiditySensor(t.Context(), testOptions("HumiditySensor"), testWith(t, "HumiditySensor")...); err == nil {
-		if d.Type().ID != HumiditySensorType().ID {
+		if d.Type().ID != HumiditySensorID {
 			t.Errorf("HumiditySensor: type %v", d.Type().Name)
 		}
 		if s := d.RelativeHumidityMeasurement(); s == nil || s.Underlying() != d.Server(0x0405) {
@@ -1146,7 +1146,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Intercom: constructed without a StableKey")
 	}
 	if d, err := NewIntercom(t.Context(), testOptions("Intercom"), testWith(t, "Intercom")...); err == nil {
-		if d.Type().ID != IntercomType().ID {
+		if d.Type().ID != IntercomID {
 			t.Errorf("Intercom: type %v", d.Type().Name)
 		}
 		if s := d.CameraAvStreamManagement(); s == nil || s.Underlying() != d.Server(0x0551) {
@@ -1175,7 +1175,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("IrrigationSystem: constructed without a StableKey")
 	}
 	if d, err := NewIrrigationSystem(t.Context(), testOptions("IrrigationSystem"), testWith(t, "IrrigationSystem")...); err == nil {
-		if d.Type().ID != IrrigationSystemType().ID {
+		if d.Type().ID != IrrigationSystemID {
 			t.Errorf("IrrigationSystem: type %v", d.Type().Name)
 		}
 		if s, srv := d.OperationalState(), d.Server(0x0060); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -1198,7 +1198,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("JointFabricAdministrator: constructed without a StableKey")
 	}
 	if d, err := NewJointFabricAdministrator(t.Context(), testOptions("JointFabricAdministrator"), testWith(t, "JointFabricAdministrator")...); err == nil {
-		if d.Type().ID != JointFabricAdministratorType().ID {
+		if d.Type().ID != JointFabricAdministratorID {
 			t.Errorf("JointFabricAdministrator: type %v", d.Type().Name)
 		}
 		if s := d.JointFabricDatastore(); s == nil || s.Underlying() != d.Server(0x0752) {
@@ -1221,7 +1221,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("LaundryDryer: constructed without a StableKey")
 	}
 	if d, err := NewLaundryDryer(t.Context(), testOptions("LaundryDryer"), testWith(t, "LaundryDryer")...); err == nil {
-		if d.Type().ID != LaundryDryerType().ID {
+		if d.Type().ID != LaundryDryerID {
 			t.Errorf("LaundryDryer: type %v", d.Type().Name)
 		}
 		if s := d.OperationalState(); s == nil || s.Underlying() != d.Server(0x0060) {
@@ -1253,7 +1253,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("LaundryWasher: constructed without a StableKey")
 	}
 	if d, err := NewLaundryWasher(t.Context(), testOptions("LaundryWasher"), testWith(t, "LaundryWasher")...); err == nil {
-		if d.Type().ID != LaundryWasherType().ID {
+		if d.Type().ID != LaundryWasherID {
 			t.Errorf("LaundryWasher: type %v", d.Type().Name)
 		}
 		if s := d.OperationalState(); s == nil || s.Underlying() != d.Server(0x0060) {
@@ -1285,7 +1285,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("LightSensor: constructed without a StableKey")
 	}
 	if d, err := NewLightSensor(t.Context(), testOptions("LightSensor"), testWith(t, "LightSensor")...); err == nil {
-		if d.Type().ID != LightSensorType().ID {
+		if d.Type().ID != LightSensorID {
 			t.Errorf("LightSensor: type %v", d.Type().Name)
 		}
 		if s := d.IlluminanceMeasurement(); s == nil || s.Underlying() != d.Server(0x0400) {
@@ -1305,7 +1305,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("MeterReferencePoint: constructed without a StableKey")
 	}
 	if d, err := NewMeterReferencePoint(t.Context(), testOptions("MeterReferencePoint"), testWith(t, "MeterReferencePoint")...); err == nil {
-		if d.Type().ID != MeterReferencePointType().ID {
+		if d.Type().ID != MeterReferencePointID {
 			t.Errorf("MeterReferencePoint: type %v", d.Type().Name)
 		}
 		if s, err := FromSpec(t.Context(), Spec{Type: MeterReferencePointID, Options: testOptions("MeterReferencePoint"), Declarations: testWith(t, "MeterReferencePoint")}); err != nil {
@@ -1322,7 +1322,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("MicrowaveOven: constructed without a StableKey")
 	}
 	if d, err := NewMicrowaveOven(t.Context(), testOptions("MicrowaveOven"), testWith(t, "MicrowaveOven")...); err == nil {
-		if d.Type().ID != MicrowaveOvenType().ID {
+		if d.Type().ID != MicrowaveOvenID {
 			t.Errorf("MicrowaveOven: type %v", d.Type().Name)
 		}
 		if s := d.OperationalState(); s == nil || s.Underlying() != d.Server(0x0060) {
@@ -1351,7 +1351,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ModeSelect: constructed without a StableKey")
 	}
 	if d, err := NewModeSelect(t.Context(), testOptions("ModeSelect"), testWith(t, "ModeSelect")...); err == nil {
-		if d.Type().ID != ModeSelectType().ID {
+		if d.Type().ID != ModeSelectID {
 			t.Errorf("ModeSelect: type %v", d.Type().Name)
 		}
 		if s := d.ModeSelect(); s == nil || s.Underlying() != d.Server(0x0050) {
@@ -1371,7 +1371,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("MountedDimmableLoadControl: constructed without a StableKey")
 	}
 	if d, err := NewMountedDimmableLoadControl(t.Context(), testOptions("MountedDimmableLoadControl"), testWith(t, "MountedDimmableLoadControl")...); err == nil {
-		if d.Type().ID != MountedDimmableLoadControlType().ID {
+		if d.Type().ID != MountedDimmableLoadControlID {
 			t.Errorf("MountedDimmableLoadControl: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1394,7 +1394,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("MountedOnOffControl: constructed without a StableKey")
 	}
 	if d, err := NewMountedOnOffControl(t.Context(), testOptions("MountedOnOffControl"), testWith(t, "MountedOnOffControl")...); err == nil {
-		if d.Type().ID != MountedOnOffControlType().ID {
+		if d.Type().ID != MountedOnOffControlID {
 			t.Errorf("MountedOnOffControl: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1417,7 +1417,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("NetworkInfrastructureManager: constructed without a StableKey")
 	}
 	if d, err := NewNetworkInfrastructureManager(t.Context(), testOptions("NetworkInfrastructureManager"), testWith(t, "NetworkInfrastructureManager")...); err == nil {
-		if d.Type().ID != NetworkInfrastructureManagerType().ID {
+		if d.Type().ID != NetworkInfrastructureManagerID {
 			t.Errorf("NetworkInfrastructureManager: type %v", d.Type().Name)
 		}
 		if s := d.ThreadNetworkDiagnostics(); s == nil || s.Underlying() != d.Server(0x0035) {
@@ -1446,7 +1446,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OccupancySensor: constructed without a StableKey")
 	}
 	if d, err := NewOccupancySensor(t.Context(), testOptions("OccupancySensor"), testWith(t, "OccupancySensor")...); err == nil {
-		if d.Type().ID != OccupancySensorType().ID {
+		if d.Type().ID != OccupancySensorID {
 			t.Errorf("OccupancySensor: type %v", d.Type().Name)
 		}
 		if s := d.OccupancySensing(); s == nil || s.Underlying() != d.Server(0x0406) {
@@ -1469,7 +1469,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OnOffLight: constructed without a StableKey")
 	}
 	if d, err := NewOnOffLight(t.Context(), testOptions("OnOffLight"), testWith(t, "OnOffLight")...); err == nil {
-		if d.Type().ID != OnOffLightType().ID {
+		if d.Type().ID != OnOffLightID {
 			t.Errorf("OnOffLight: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1492,7 +1492,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OnOffLightSwitch: constructed without a StableKey")
 	}
 	if d, err := NewOnOffLightSwitch(t.Context(), testOptions("OnOffLightSwitch"), testWith(t, "OnOffLightSwitch")...); err == nil {
-		if d.Type().ID != OnOffLightSwitchType().ID {
+		if d.Type().ID != OnOffLightSwitchID {
 			t.Errorf("OnOffLightSwitch: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -1512,7 +1512,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OnOffPlugInUnit: constructed without a StableKey")
 	}
 	if d, err := NewOnOffPlugInUnit(t.Context(), testOptions("OnOffPlugInUnit"), testWith(t, "OnOffPlugInUnit")...); err == nil {
-		if d.Type().ID != OnOffPlugInUnitType().ID {
+		if d.Type().ID != OnOffPlugInUnitID {
 			t.Errorf("OnOffPlugInUnit: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1535,7 +1535,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OnOffSensor: constructed without a StableKey")
 	}
 	if d, err := NewOnOffSensor(t.Context(), testOptions("OnOffSensor"), testWith(t, "OnOffSensor")...); err == nil {
-		if d.Type().ID != OnOffSensorType().ID {
+		if d.Type().ID != OnOffSensorID {
 			t.Errorf("OnOffSensor: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -1555,7 +1555,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OtaProvider: constructed without a StableKey")
 	}
 	if d, err := NewOtaProvider(t.Context(), testOptions("OtaProvider"), testWith(t, "OtaProvider")...); err == nil {
-		if d.Type().ID != OtaProviderType().ID {
+		if d.Type().ID != OtaProviderID {
 			t.Errorf("OtaProvider: type %v", d.Type().Name)
 		}
 		if s := d.OtaSoftwareUpdateProvider(); s == nil || s.Underlying() != d.Server(0x0029) {
@@ -1575,7 +1575,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("OtaRequestor: constructed without a StableKey")
 	}
 	if d, err := NewOtaRequestor(t.Context(), testOptions("OtaRequestor"), testWith(t, "OtaRequestor")...); err == nil {
-		if d.Type().ID != OtaRequestorType().ID {
+		if d.Type().ID != OtaRequestorID {
 			t.Errorf("OtaRequestor: type %v", d.Type().Name)
 		}
 		if s := d.OtaSoftwareUpdateRequestor(); s == nil || s.Underlying() != d.Server(0x002A) {
@@ -1595,7 +1595,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Oven: constructed without a StableKey")
 	}
 	if d, err := NewOven(t.Context(), testOptions("Oven"), testWith(t, "Oven")...); err == nil {
-		if d.Type().ID != OvenType().ID {
+		if d.Type().ID != OvenID {
 			t.Errorf("Oven: type %v", d.Type().Name)
 		}
 		if s, err := FromSpec(t.Context(), Spec{Type: OvenID, Options: testOptions("Oven"), Declarations: testWith(t, "Oven")}); err != nil {
@@ -1612,7 +1612,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("PowerSource: constructed without a StableKey")
 	}
 	if d, err := NewPowerSource(t.Context(), testOptions("PowerSource"), testWith(t, "PowerSource")...); err == nil {
-		if d.Type().ID != PowerSourceType().ID {
+		if d.Type().ID != PowerSourceID {
 			t.Errorf("PowerSource: type %v", d.Type().Name)
 		}
 		if s := d.PowerSource(); s == nil || s.Underlying() != d.Server(0x002F) {
@@ -1632,7 +1632,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("PressureSensor: constructed without a StableKey")
 	}
 	if d, err := NewPressureSensor(t.Context(), testOptions("PressureSensor"), testWith(t, "PressureSensor")...); err == nil {
-		if d.Type().ID != PressureSensorType().ID {
+		if d.Type().ID != PressureSensorID {
 			t.Errorf("PressureSensor: type %v", d.Type().Name)
 		}
 		if s := d.PressureMeasurement(); s == nil || s.Underlying() != d.Server(0x0403) {
@@ -1652,7 +1652,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Pump: constructed without a StableKey")
 	}
 	if d, err := NewPump(t.Context(), testOptions("Pump"), testWith(t, "Pump")...); err == nil {
-		if d.Type().ID != PumpType().ID {
+		if d.Type().ID != PumpID {
 			t.Errorf("Pump: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1687,7 +1687,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("PumpController: constructed without a StableKey")
 	}
 	if d, err := NewPumpController(t.Context(), testOptions("PumpController"), testWith(t, "PumpController")...); err == nil {
-		if d.Type().ID != PumpControllerType().ID {
+		if d.Type().ID != PumpControllerID {
 			t.Errorf("PumpController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -1707,7 +1707,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("RainSensor: constructed without a StableKey")
 	}
 	if d, err := NewRainSensor(t.Context(), testOptions("RainSensor"), testWith(t, "RainSensor")...); err == nil {
-		if d.Type().ID != RainSensorType().ID {
+		if d.Type().ID != RainSensorID {
 			t.Errorf("RainSensor: type %v", d.Type().Name)
 		}
 		if s := d.BooleanState(); s == nil || s.Underlying() != d.Server(0x0045) {
@@ -1730,7 +1730,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Refrigerator: constructed without a StableKey")
 	}
 	if d, err := NewRefrigerator(t.Context(), testOptions("Refrigerator"), testWith(t, "Refrigerator")...); err == nil {
-		if d.Type().ID != RefrigeratorType().ID {
+		if d.Type().ID != RefrigeratorID {
 			t.Errorf("Refrigerator: type %v", d.Type().Name)
 		}
 		if s, srv := d.RefrigeratorAndTemperatureControlledCabinetMode(), d.Server(0x0052); (s == nil) != (srv == nil) || s != nil && s.Underlying() != srv {
@@ -1756,7 +1756,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("RoboticVacuumCleaner: constructed without a StableKey")
 	}
 	if d, err := NewRoboticVacuumCleaner(t.Context(), testOptions("RoboticVacuumCleaner"), testWith(t, "RoboticVacuumCleaner")...); err == nil {
-		if d.Type().ID != RoboticVacuumCleanerType().ID {
+		if d.Type().ID != RoboticVacuumCleanerID {
 			t.Errorf("RoboticVacuumCleaner: type %v", d.Type().Name)
 		}
 		if s := d.RvcRunMode(); s == nil || s.Underlying() != d.Server(0x0054) {
@@ -1785,7 +1785,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("RoomAirConditioner: constructed without a StableKey")
 	}
 	if d, err := NewRoomAirConditioner(t.Context(), testOptions("RoomAirConditioner"), testWith(t, "RoomAirConditioner")...); err == nil {
-		if d.Type().ID != RoomAirConditionerType().ID {
+		if d.Type().ID != RoomAirConditionerID {
 			t.Errorf("RoomAirConditioner: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -1826,7 +1826,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("RootNode: constructed without a StableKey")
 	}
 	if d, err := newRootNode(t.Context(), testOptions("RootNode"), testWith(t, "RootNode")...); err == nil {
-		if d.Type().ID != RootNodeType().ID {
+		if d.Type().ID != RootNodeID {
 			t.Errorf("RootNode: type %v", d.Type().Name)
 		}
 		if s := d.BasicInformation(); s == nil || s.Underlying() != d.Server(0x0028) {
@@ -1900,7 +1900,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("SecondaryNetworkInterface: constructed without a StableKey")
 	}
 	if d, err := NewSecondaryNetworkInterface(t.Context(), testOptions("SecondaryNetworkInterface"), testWith(t, "SecondaryNetworkInterface")...); err == nil {
-		if d.Type().ID != SecondaryNetworkInterfaceType().ID {
+		if d.Type().ID != SecondaryNetworkInterfaceID {
 			t.Errorf("SecondaryNetworkInterface: type %v", d.Type().Name)
 		}
 		if s := d.NetworkCommissioning(); s == nil || s.Underlying() != d.Server(0x0031) {
@@ -1929,7 +1929,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("SmokeCoAlarm: constructed without a StableKey")
 	}
 	if d, err := NewSmokeCoAlarm(t.Context(), testOptions("SmokeCoAlarm"), testWith(t, "SmokeCoAlarm")...); err == nil {
-		if d.Type().ID != SmokeCoAlarmType().ID {
+		if d.Type().ID != SmokeCoAlarmID {
 			t.Errorf("SmokeCoAlarm: type %v", d.Type().Name)
 		}
 		if s := d.SmokeCoAlarm(); s == nil || s.Underlying() != d.Server(0x005C) {
@@ -1958,7 +1958,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("SnapshotCamera: constructed without a StableKey")
 	}
 	if d, err := NewSnapshotCamera(t.Context(), testOptions("SnapshotCamera"), testWith(t, "SnapshotCamera")...); err == nil {
-		if d.Type().ID != SnapshotCameraType().ID {
+		if d.Type().ID != SnapshotCameraID {
 			t.Errorf("SnapshotCamera: type %v", d.Type().Name)
 		}
 		if s := d.CameraAvStreamManagement(); s == nil || s.Underlying() != d.Server(0x0551) {
@@ -1987,7 +1987,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("SoilSensor: constructed without a StableKey")
 	}
 	if d, err := NewSoilSensor(t.Context(), testOptions("SoilSensor"), testWith(t, "SoilSensor")...); err == nil {
-		if d.Type().ID != SoilSensorType().ID {
+		if d.Type().ID != SoilSensorID {
 			t.Errorf("SoilSensor: type %v", d.Type().Name)
 		}
 		if s := d.SoilMeasurement(); s == nil || s.Underlying() != d.Server(0x0430) {
@@ -2010,7 +2010,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("SolarPower: constructed without a StableKey")
 	}
 	if d, err := NewSolarPower(t.Context(), testOptions("SolarPower"), testWith(t, "SolarPower")...); err == nil {
-		if d.Type().ID != SolarPowerType().ID {
+		if d.Type().ID != SolarPowerID {
 			t.Errorf("SolarPower: type %v", d.Type().Name)
 		}
 		if s, err := FromSpec(t.Context(), Spec{Type: SolarPowerID, Options: testOptions("SolarPower"), Declarations: testWith(t, "SolarPower")}); err != nil {
@@ -2027,7 +2027,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Speaker: constructed without a StableKey")
 	}
 	if d, err := NewSpeaker(t.Context(), testOptions("Speaker"), testWith(t, "Speaker")...); err == nil {
-		if d.Type().ID != SpeakerType().ID {
+		if d.Type().ID != SpeakerID {
 			t.Errorf("Speaker: type %v", d.Type().Name)
 		}
 		if s := d.OnOff(); s == nil || s.Underlying() != d.Server(0x0006) {
@@ -2050,7 +2050,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("TemperatureControlledCabinet: constructed without a StableKey")
 	}
 	if d, err := NewTemperatureControlledCabinet(t.Context(), testOptions("TemperatureControlledCabinet"), testWith(t, "TemperatureControlledCabinet")...); err == nil {
-		if d.Type().ID != TemperatureControlledCabinetType().ID {
+		if d.Type().ID != TemperatureControlledCabinetID {
 			t.Errorf("TemperatureControlledCabinet: type %v", d.Type().Name)
 		}
 		if s := d.TemperatureControl(); s == nil || s.Underlying() != d.Server(0x0056) {
@@ -2085,7 +2085,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("TemperatureSensor: constructed without a StableKey")
 	}
 	if d, err := NewTemperatureSensor(t.Context(), testOptions("TemperatureSensor"), testWith(t, "TemperatureSensor")...); err == nil {
-		if d.Type().ID != TemperatureSensorType().ID {
+		if d.Type().ID != TemperatureSensorID {
 			t.Errorf("TemperatureSensor: type %v", d.Type().Name)
 		}
 		if s := d.TemperatureMeasurement(); s == nil || s.Underlying() != d.Server(0x0402) {
@@ -2108,7 +2108,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("Thermostat: constructed without a StableKey")
 	}
 	if d, err := NewThermostat(t.Context(), testOptions("Thermostat"), testWith(t, "Thermostat")...); err == nil {
-		if d.Type().ID != ThermostatType().ID {
+		if d.Type().ID != ThermostatID {
 			t.Errorf("Thermostat: type %v", d.Type().Name)
 		}
 		if s := d.Thermostat(); s == nil || s.Underlying() != d.Server(0x0201) {
@@ -2134,7 +2134,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ThermostatController: constructed without a StableKey")
 	}
 	if d, err := NewThermostatController(t.Context(), testOptions("ThermostatController"), testWith(t, "ThermostatController")...); err == nil {
-		if d.Type().ID != ThermostatControllerType().ID {
+		if d.Type().ID != ThermostatControllerID {
 			t.Errorf("ThermostatController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -2154,7 +2154,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("ThreadBorderRouter: constructed without a StableKey")
 	}
 	if d, err := NewThreadBorderRouter(t.Context(), testOptions("ThreadBorderRouter"), testWith(t, "ThreadBorderRouter")...); err == nil {
-		if d.Type().ID != ThreadBorderRouterType().ID {
+		if d.Type().ID != ThreadBorderRouterID {
 			t.Errorf("ThreadBorderRouter: type %v", d.Type().Name)
 		}
 		if s := d.ThreadNetworkDiagnostics(); s == nil || s.Underlying() != d.Server(0x0035) {
@@ -2195,7 +2195,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		if err != nil {
 			t.Fatalf("VideoDoorbell: %v", err)
 		}
-		if d.Type().ID != VideoDoorbellType().ID {
+		if d.Type().ID != VideoDoorbellID {
 			t.Errorf("VideoDoorbell: type %v", d.Type().Name)
 		}
 		if parts := d.Parts(); len(parts) != 2 || parts[0] != camera.Device || parts[1] != doorbell.Device {
@@ -2212,7 +2212,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("VideoRemoteControl: constructed without a StableKey")
 	}
 	if d, err := NewVideoRemoteControl(t.Context(), testOptions("VideoRemoteControl"), testWith(t, "VideoRemoteControl")...); err == nil {
-		if d.Type().ID != VideoRemoteControlType().ID {
+		if d.Type().ID != VideoRemoteControlID {
 			t.Errorf("VideoRemoteControl: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {
@@ -2232,7 +2232,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WaterFreezeDetector: constructed without a StableKey")
 	}
 	if d, err := NewWaterFreezeDetector(t.Context(), testOptions("WaterFreezeDetector"), testWith(t, "WaterFreezeDetector")...); err == nil {
-		if d.Type().ID != WaterFreezeDetectorType().ID {
+		if d.Type().ID != WaterFreezeDetectorID {
 			t.Errorf("WaterFreezeDetector: type %v", d.Type().Name)
 		}
 		if s := d.BooleanState(); s == nil || s.Underlying() != d.Server(0x0045) {
@@ -2255,7 +2255,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WaterHeater: constructed without a StableKey")
 	}
 	if d, err := NewWaterHeater(t.Context(), testOptions("WaterHeater"), testWith(t, "WaterHeater")...); err == nil {
-		if d.Type().ID != WaterHeaterType().ID {
+		if d.Type().ID != WaterHeaterID {
 			t.Errorf("WaterHeater: type %v", d.Type().Name)
 		}
 		if s := d.WaterHeaterManagement(); s == nil || s.Underlying() != d.Server(0x0094) {
@@ -2281,7 +2281,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WaterLeakDetector: constructed without a StableKey")
 	}
 	if d, err := NewWaterLeakDetector(t.Context(), testOptions("WaterLeakDetector"), testWith(t, "WaterLeakDetector")...); err == nil {
-		if d.Type().ID != WaterLeakDetectorType().ID {
+		if d.Type().ID != WaterLeakDetectorID {
 			t.Errorf("WaterLeakDetector: type %v", d.Type().Name)
 		}
 		if s := d.BooleanState(); s == nil || s.Underlying() != d.Server(0x0045) {
@@ -2304,7 +2304,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WaterValve: constructed without a StableKey")
 	}
 	if d, err := NewWaterValve(t.Context(), testOptions("WaterValve"), testWith(t, "WaterValve")...); err == nil {
-		if d.Type().ID != WaterValveType().ID {
+		if d.Type().ID != WaterValveID {
 			t.Errorf("WaterValve: type %v", d.Type().Name)
 		}
 		if s := d.ValveConfigurationAndControl(); s == nil || s.Underlying() != d.Server(0x0081) {
@@ -2327,7 +2327,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WindowCovering: constructed without a StableKey")
 	}
 	if d, err := NewWindowCovering(t.Context(), testOptions("WindowCovering"), testWith(t, "WindowCovering")...); err == nil {
-		if d.Type().ID != WindowCoveringType().ID {
+		if d.Type().ID != WindowCoveringID {
 			t.Errorf("WindowCovering: type %v", d.Type().Name)
 		}
 		if s := d.WindowCovering(); s == nil || s.Underlying() != d.Server(0x0102) {
@@ -2347,7 +2347,7 @@ func TestGeneratedConstructorsAndAccessors(t *testing.T) {
 		t.Error("WindowCoveringController: constructed without a StableKey")
 	}
 	if d, err := NewWindowCoveringController(t.Context(), testOptions("WindowCoveringController"), testWith(t, "WindowCoveringController")...); err == nil {
-		if d.Type().ID != WindowCoveringControllerType().ID {
+		if d.Type().ID != WindowCoveringControllerID {
 			t.Errorf("WindowCoveringController: type %v", d.Type().Name)
 		}
 		if s := d.Binding(); s == nil || s.Underlying() != d.Server(0x001E) {

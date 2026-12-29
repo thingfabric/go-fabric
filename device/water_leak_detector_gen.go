@@ -14,41 +14,41 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// WaterLeakDetector device type identity: 0x0043, revision 2.
-const (
-	WaterLeakDetectorID       datatype.DeviceTypeID = 0x0043
-	WaterLeakDetectorRevision uint16                = 2
-)
+// WaterLeakDetectorID is the id of the WaterLeakDetector device type.
+const WaterLeakDetectorID datatype.DeviceTypeID = 0x0043
 
-// WaterLeakDetectorType returns the WaterLeakDetector device type, matter.js's packages/node/src/devices/water-leak-detector.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#waterleakdetector. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func WaterLeakDetectorType() *Type { return typeWaterLeakDetector.clone() }
+// WaterLeakDetectorType returns the WaterLeakDetector device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/water-leak-detector.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#waterleakdetector. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func WaterLeakDetectorType(p *schema.VersionProfile) *Type { return typeAt(p, WaterLeakDetectorID) }
 
-// typeWaterLeakDetector holds [WaterLeakDetectorType]'s cluster requirements.
-var typeWaterLeakDetector = Type{
-	ID: WaterLeakDetectorID, Name: "WaterLeakDetector", Revision: WaterLeakDetectorRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
-		},
-		{
-			ID: 0x0045, Name: "BooleanState", Conformance: "M",
-			Mandatory: true,
-			Features:  0x1, FeatureNames: []string{"CHGEVENT"},
-			Elements: []ElementRequirement{
-				{Element: schema.RequirementEvent, Name: "StateChange", ID: 0x0000, Presence: PresenceMandatory},
+// typeWaterLeakDetector is [WaterLeakDetectorType] in Matter 1.6: revision 2.
+func typeWaterLeakDetector(p *schema.VersionProfile) Type {
+	return Type{
+		ID: WaterLeakDetectorID, Name: "WaterLeakDetector", Revision: 2,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
 			},
-			Definition: booleanstatedef.Definition(matter16),
+			{
+				ID: 0x0045, Name: "BooleanState", Conformance: "M",
+				Mandatory: true,
+				Features:  0x1, FeatureNames: []string{"CHGEVENT"},
+				Elements: []ElementRequirement{
+					{Element: schema.RequirementEvent, Name: "StateChange", ID: 0x0000, Presence: PresenceMandatory},
+				},
+				Definition: booleanstatedef.Definition(p),
+			},
+			{
+				ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
+				Definition: booleanstateconfigurationdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x0080, Name: "BooleanStateConfiguration", Conformance: "O",
-			Definition: booleanstateconfigurationdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // WaterLeakDetector is an endpoint of the WaterLeakDetector device type.

@@ -7,10 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
 )
 
-// The parts of parity/schema.json the device generator reads: every device
+// The parts of a snapshot (parity/schema.json) the device generator reads: every device
 // type's resolved layer ("effective": composition, base, conditions and the
 // requirements with their nested element requirements), the Base device
 // type, and the clusters' features, elements and classification. It is
@@ -101,14 +100,6 @@ type element struct {
 	Effective struct {
 		Conformance *conformance `json:"conformance"`
 	} `json:"effective"`
-}
-
-func loadSnapshot(path string) (*snapshot, error) {
-	raw, err := os.ReadFile(path) //nolint:gosec // the module's own snapshot, or a test's
-	if err != nil {
-		return nil, err
-	}
-	return parseSnapshot(raw)
 }
 
 func parseSnapshot(raw []byte) (*snapshot, error) {

@@ -52,6 +52,11 @@ const (
 	// are the removing policy's reason, its code and its detail
 	// ([Decision].Policy names the policy).
 	ReasonMandatoryAtPin
+	// ReasonAbsentAtVersion: the Matter version of the policies does not
+	// have the element, which another served version has; Detail is the
+	// version. A device type it is said of withholds its endpoint
+	// ([ErrWithheld]).
+	ReasonAbsentAtVersion
 )
 
 var reasonCodeNames = map[ReasonCode]string{
@@ -60,12 +65,14 @@ var reasonCodeNames = map[ReasonCode]string{
 	ReasonFeatureSetInvalid: "feature-set-invalid", ReasonSurfaceChangeSignal: "surface-change-signal",
 	ReasonServerInternal: "server-internal", ReasonProfileRemove: "profile-remove",
 	ReasonProfileWarn: "profile-warn", ReasonMandatoryAtPin: "mandatory-at-pin",
+	ReasonAbsentAtVersion: "absent-at-version",
 }
 
 // String returns the code's name ("" for no reason, "custom",
 // "extension-not-enabled", "absent-at-level", "withheld",
 // "feature-set-invalid", "surface-change-signal", "server-internal",
-// "profile-remove", "profile-warn", "mandatory-at-pin").
+// "profile-remove", "profile-warn", "mandatory-at-pin",
+// "absent-at-version").
 func (c ReasonCode) String() string { return enumName(reasonCodeNames, c) }
 
 // MarshalText implements [encoding.TextMarshaler].
@@ -108,6 +115,8 @@ func (r Reason) String() string {
 		return "kept: server-internal, not level-controlled"
 	case ReasonProfileRemove:
 		return "removed by profile " + r.Detail
+	case ReasonAbsentAtVersion:
+		return "not in Matter " + r.Detail
 	case ReasonMandatoryAtPin:
 		return "kept: mandatory at pin (" + r.overruled().String() + ")"
 	default:

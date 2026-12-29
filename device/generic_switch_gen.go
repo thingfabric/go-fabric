@@ -13,33 +13,33 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 )
 
-// GenericSwitch device type identity: 0x000F, revision 3.
-const (
-	GenericSwitchID       datatype.DeviceTypeID = 0x000F
-	GenericSwitchRevision uint16                = 3
-)
+// GenericSwitchID is the id of the GenericSwitch device type.
+const GenericSwitchID datatype.DeviceTypeID = 0x000F
 
-// GenericSwitchType returns the GenericSwitch device type, matter.js's packages/node/src/devices/generic-switch.ts;
-// its cluster requirements are listed in docs/reference/device-types.md#genericswitch. It is a copy of the
-// registry's value, as [Lookup]'s: modifying it changes nothing else.
-func GenericSwitchType() *Type { return typeGenericSwitch.clone() }
+// GenericSwitchType returns the GenericSwitch device type as p's Matter version states it, nil
+// for a version without it: matter.js's packages/node/src/devices/generic-switch.ts;
+// its cluster requirements are listed in docs/reference/device-types.md#genericswitch. It is a copy, as
+// [Lookup]'s: modifying it changes nothing else.
+func GenericSwitchType(p *schema.VersionProfile) *Type { return typeAt(p, GenericSwitchID) }
 
-// typeGenericSwitch holds [GenericSwitchType]'s cluster requirements.
-var typeGenericSwitch = Type{
-	ID: GenericSwitchID, Name: "GenericSwitch", Revision: GenericSwitchRevision,
-	Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
-	Servers: []ClusterRequirement{
-		{
-			ID: 0x0003, Name: "Identify", Conformance: "M",
-			Mandatory:  true,
-			Definition: identifydef.Definition(matter16),
+// typeGenericSwitch is [GenericSwitchType] in Matter 1.6: revision 3.
+func typeGenericSwitch(p *schema.VersionProfile) Type {
+	return Type{
+		ID: GenericSwitchID, Name: "GenericSwitch", Revision: 3,
+		Classification: schema.DeviceClassSimple, Composition: schema.CompositionTree,
+		Servers: []ClusterRequirement{
+			{
+				ID: 0x0003, Name: "Identify", Conformance: "M",
+				Mandatory:  true,
+				Definition: identifydef.Definition(p),
+			},
+			{
+				ID: 0x003B, Name: "Switch", Conformance: "M",
+				Mandatory:  true,
+				Definition: switchclusterdef.Definition(p),
+			},
 		},
-		{
-			ID: 0x003B, Name: "Switch", Conformance: "M",
-			Mandatory:  true,
-			Definition: switchclusterdef.Definition(matter16),
-		},
-	},
+	}
 }
 
 // GenericSwitch is an endpoint of the GenericSwitch device type.
