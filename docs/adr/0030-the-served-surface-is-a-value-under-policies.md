@@ -1,6 +1,6 @@
 # ADR 0030 — The served surface is a value under policies
 
-- **Status**: Accepted (owner, 2026-10-30); decisions 3 and 5 amended 2026-12-29 ([ADR 0039](./0039-the-preview-level.md))
+- **Status**: Accepted (owner, 2026-10-30); decisions 3 and 5 amended 2026-12-29 ([ADR 0039](./0039-matter-versions.md))
 - **Date**: 2026-10-30
 - **Related**:
   issues #331 and #332,
@@ -94,13 +94,15 @@ value.
    controller in this project's own bring-up); *Reported* and *Inherited*
    rows stand in the register and appear in the log as warnings.
 
-## Amendment 2026-12-29 — the preview level
+## Amendment 2026-12-29 — Matter versions
 
-[ADR 0039](./0039-the-preview-level.md) adds one level above the pin. For it,
-two sentences above no longer hold: `ClusterRevision` is the preview's own
-(decision 3), and its definitions come from an overlay on the matter.js
-snapshot (decision 5). For the pin and every level below it both decisions
-stand as written.
+[ADR 0039](./0039-matter-versions.md) puts a version beside the level: the
+current Matter version and its predecessor are complete, and a level limits
+the optional elements within the version chosen. Where decision 3 says that
+`ClusterRevision` stays the pin's, it is now the chosen version's. Where
+decision 5 names matter.js as the only source, the definitions of a version in
+preview come from an overlay on its snapshot. The levels themselves stand as
+written.
 
 ## Consequences
 

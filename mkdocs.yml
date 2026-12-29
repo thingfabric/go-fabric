@@ -144,7 +144,7 @@ nav:
           - "ADR 0036 — The server contract: one write, one description, capabilities by rule": adr/0036-the-server-contract.md
           - "ADR 0037 — Spec over matter.js, when a certification case tests the obligation": adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md
           - "ADR 0038 — The node's operational key lives behind a keystore port": adr/0038-operational-keystore-port.md
-          - "ADR 0039 — One preview level above the pin": adr/0039-the-preview-level.md
+          - "ADR 0039 — Matter versions, the current one and its predecessor, complete": adr/0039-matter-versions.md
       - Glossary: reference/glossary.md
       - Device types: reference/device-types.md
       - Custom clusters: reference/custom-clusters.md

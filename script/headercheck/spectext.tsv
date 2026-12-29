@@ -32,7 +32,7 @@ CLAUDE.md	8f7643143f7f	0
 CONTRIBUTING.md	7b317bbbfb95	0
 Makefile	01976b90cb92	0
 NOTICE	077efdb07f4a	0
-README.md	097a5b9ebd0b	0
+README.md	1ebeb7c9d1bb	0
 THIRD-PARTY-NOTICES.md	e50c5f21c731	0
 bdx/bdx_parity_matterjs_test.go	3afd5fd38277	0
 bdx/body_sealed_internal_test.go	4b9ff06c01f0	0
@@ -3988,7 +3988,7 @@ docs/adr/0011-certifiability-is-a-goal.md	952527db4c94	0
 docs/adr/0012-scenesmanagement-server.md	311d3bdcac8a	0
 docs/adr/0013-generated-cluster-definitions.md	fa4fff6e4ffd	0
 docs/adr/0014-transitions-optional-per-endpoint.md	a741d3222098	0
-docs/adr/0015-chip-data-model-read-at-run-time.md	09d6dfefda2a	0
+docs/adr/0015-chip-data-model-read-at-run-time.md	58c10fa5d9b2	0
 docs/adr/0016-device-type-validation.md	9bf436d19108	0
 docs/adr/0017-generated-default-cluster-server.md	5420abf388c2	0
 docs/adr/0018-device-layer-and-node-facade.md	2b9148b02a46	0
@@ -4003,7 +4003,7 @@ docs/adr/0026-architecture-principles.md	7a9ca56599a0	0
 docs/adr/0027-thread-border-router-over-otbr-rest.md	7a884698256e	0
 docs/adr/0028-site-paces-by-counted-work.md	f4d46bb805d5	0
 docs/adr/0029-icd-split-by-role.md	6bc5973752ad	0
-docs/adr/0030-the-served-surface-is-a-value-under-policies.md	ca49d5743fb5	0
+docs/adr/0030-the-served-surface-is-a-value-under-policies.md	4153910984b1	0
 docs/adr/0031-ble-and-wifi-provisioning-on-the-device-side.md	ad620ceecc2a	0
 docs/adr/0032-the-device-sides-peer-path.md	40a2b31ff942	0
 docs/adr/0033-cluster-spec-split-vocabulary-and-server-runtime.md	ca80196cd27f	0
@@ -4012,8 +4012,8 @@ docs/adr/0035-module-private-seams.md	4a98626df4a0	0
 docs/adr/0036-the-server-contract.md	7f123f2b6b19	0
 docs/adr/0037-spec-over-matterjs-when-a-certification-case-tests-it.md	1a891b224a84	0
 docs/adr/0038-operational-keystore-port.md	aba8bef3b00e	0
-docs/adr/0039-the-preview-level.md	8dc02db77ea1	0
-docs/adr/README.md	4e77c2c7367d	0
+docs/adr/0039-matter-versions.md	d8839636824b	0
+docs/adr/README.md	eea77b4d3ddb	0
 docs/architecture.md	298c16466f4d	0
 docs/certifiability.md	e9a33989a397	0
 docs/chip-datamodel-crosscheck.md	9273bf7039d3	0
@@ -4054,7 +4054,7 @@ docs/reference/provenance.md	85f2f44a792e	0
 docs/reference/software-map.md	37c2ef58fcfe	0
 docs/reference/spec-levels.md	aba4738699fa	0
 docs/requirements.in	6217f02d828d	0
-docs/roadmap.md	9beabfbeb5d3	0
+docs/roadmap.md	0d72f9e8f1c8	0
 docs/security.md	349e346f5bbf	0
 docs/why-go-fabric.md	71ac07cf398e	0
 eligibility/compat.go	84fcca1bdf21	0

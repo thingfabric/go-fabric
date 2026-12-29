@@ -109,10 +109,10 @@ whatever its form:
   (`testdata/gen_pics.py`). `TestSlicesHoldOnlyWhatTheDeviceHas` and
   `TestNoFileListsCodesTheDeviceLacks` hold the tree to it.
 
-## Addendum 2026-12-29 — the preview level
+## Addendum 2026-12-29 — a version in preview
 
-[ADR 0039](./0039-the-preview-level.md) has the cross-check also read
-`data_model/<preview>` and compare it with the overlay of the preview level.
+[ADR 0039](./0039-matter-versions.md) has the cross-check also read
+`data_model/<preview>` and compare it with the overlay of the version in preview.
 The rule is the same: read at test time, in memory, nothing derived from the
 XML committed. A finding shows that a value of the overlay differs; it is never
 the source of the value.
