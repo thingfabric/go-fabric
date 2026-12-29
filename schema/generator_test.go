@@ -51,7 +51,7 @@ func synthSnapshot(attributes, commands string) string {
 
 // synthSnapshotFeatures is synthSnapshot with the cluster's features.
 func synthSnapshotFeatures(attributes, commands, features string) string {
-	return `{"matter":{"revision":"1.6.1","sourceCommit":"0123456789"},
+	return `{"matter":{"revision":"1.6.1","sourceCommit":"0123456789","specificationVersion":17170688,"dataModelRevision":21,"interactionModelRevision":12},
 "clusters":[{"id":6,"name":"A","revision":1,"featureMap":0,"classification":"application",
   "attributes":[` + attributes + `],"commands":[` + commands + `],"events":[],"features":[` + features + `],"datatypes":[],"attributeOrder":[65533]}],
 "deviceTypes":[{"id":256,"name":"D","classification":"simple","revision":1,"requirements":[],

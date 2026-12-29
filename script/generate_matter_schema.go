@@ -37,6 +37,8 @@
 //   - attribute_order_gen.go — attributeOrder (each cluster's attribute
 //     ids ranked in the order matter.js serves them, the snapshot's
 //     attributeOrder) and globalAttributeOrder
+//   - version_profiles_gen.go — versionProfiles (the served Matter version's
+//     profile, from the snapshot's "matter" block)
 //   - schema_provenance_gen.go — SchemaSnapshotSHA256
 //
 // It reads the same bytes package parity embeds rather than a second copy of
@@ -85,6 +87,7 @@ const (
 	clustersFile    = "schema/clusters.go"
 	devicetypesFile = "schema/devicetypes.go"
 	provenanceFile  = "schema/schema_provenance_gen.go"
+	versionFile     = "schema/version_profiles_gen.go"
 	accessFile      = "schema/attribute_access_gen.go"
 	requirementFile = "schema/devicetype_requirements_gen.go"
 	timedFile       = "schema/timed_gen.go"
@@ -344,8 +347,18 @@ type snapshotDTRequirement struct {
 	Requirements []snapshotDTRequirement `json:"requirements"`
 }
 
+// snapshotMatter mirrors the revisions parity/schema.json states of the
+// specification it models.
+type snapshotMatter struct {
+	Revision                 string `json:"revision"`
+	SpecificationVersion     uint32 `json:"specificationVersion"`
+	DataModelRevision        uint16 `json:"dataModelRevision"`
+	InteractionModelRevision uint8  `json:"interactionModelRevision"`
+}
+
 // snapshot is the top-level structure of parity/schema.json.
 type snapshot struct {
+	Matter          snapshotMatter       `json:"matter"`
 	Clusters        []snapshotCluster    `json:"clusters"`
 	DeviceTypes     []snapshotDeviceType `json:"deviceTypes"`
 	BaseDeviceTypes []snapshotDeviceType `json:"baseDeviceTypes"`
@@ -484,6 +497,12 @@ func main() {
 	}
 	fmt.Printf("wrote %s\n", requirementFile)
 
+	if err := writeVersionFile(snap.Matter); err != nil {
+		fmt.Fprintf(os.Stderr, "write %s: %v\n", versionFile, err)
+		os.Exit(1)
+	}
+	fmt.Printf("wrote %s\n", versionFile)
+
 	if err := writeProvenanceFile(snapshotSHA256); err != nil {
 		fmt.Fprintf(os.Stderr, "write %s: %v\n", provenanceFile, err)
 		os.Exit(1)
@@ -609,6 +628,32 @@ func writeDeviceTypesFile(dts []snapshotDeviceType) error {
 	buf.WriteString("}\n")
 
 	return writeIfChanged(devicetypesFile, buf.Bytes())
+}
+
+// writeVersionFile emits the profile of the Matter version the snapshot
+// models. Its line is the revision's first two numbers; the cluster and
+// device type revisions are the tables of clusters.go and devicetypes.go,
+// not a second copy. A revision the snapshot does not state is an error.
+func writeVersionFile(m snapshotMatter) error {
+	parts := strings.Split(m.Revision, ".")
+	if len(parts) < 2 {
+		return fmt.Errorf("matter.revision %q names no line", m.Revision)
+	}
+	if m.SpecificationVersion == 0 || m.DataModelRevision == 0 || m.InteractionModelRevision == 0 {
+		return fmt.Errorf("matter: specificationVersion %d, dataModelRevision %d, interactionModelRevision %d: the snapshot states not all of them",
+			m.SpecificationVersion, m.DataModelRevision, m.InteractionModelRevision)
+	}
+	var buf bytes.Buffer
+	buf.WriteString(fileHeaderTpl)
+	buf.WriteString("// versionProfiles are the Matter versions the module serves, ascending.\n")
+	buf.WriteString("var versionProfiles = []*VersionProfile{\n\t{\n")
+	fmt.Fprintf(&buf, "\t\tline: %q,\n", strings.Join(parts[:2], "."))
+	fmt.Fprintf(&buf, "\t\tlevel: %q,\n", m.Revision)
+	fmt.Fprintf(&buf, "\t\tspecificationVersion: 0x%08X,\n", m.SpecificationVersion)
+	fmt.Fprintf(&buf, "\t\tdataModelRevision: %d,\n", m.DataModelRevision)
+	fmt.Fprintf(&buf, "\t\tinteractionModelRevision: %d,\n", m.InteractionModelRevision)
+	buf.WriteString("\t\tclusterRevisions: clusterRevisions,\n\t\tdeviceTypeRevisions: deviceTypeRevisions,\n\t},\n}\n")
+	return writeIfChanged(versionFile, buf.Bytes())
 }
 
 func writeProvenanceFile(sha256hex string) error {
