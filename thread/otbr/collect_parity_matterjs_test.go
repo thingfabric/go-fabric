@@ -192,13 +192,14 @@ func TestCollectDiagnosticsAbandoned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		var s sweeps
 		release := make(chan struct{})
-		var running, most atomic.Int32
+		var running, most, abandoned atomic.Int32
 		collect := func(ctx context.Context) ([]thread.DiagnosticResponse, error) {
 			most.Store(max(most.Load(), running.Add(1)))
 			defer running.Add(-1)
 			select {
 			case <-ctx.Done():
 				<-release // a slow end
+				abandoned.Add(1)
 				return nil, ctx.Err()
 			case <-time.After(time.Second):
 				return []thread.DiagnosticResponse{{}}, nil
@@ -210,7 +211,9 @@ func TestCollectDiagnosticsAbandoned(t *testing.T) {
 			if _, err := s.share(first, collect); !errors.Is(err, context.Canceled) {
 				t.Errorf("abandoned: %v", err)
 			}
-			if running.Load() != 0 {
+			// Its own collection, not running: the caller that waits for this
+			// end may have started the next one by now.
+			if abandoned.Load() != 1 {
 				t.Error("the last caller left before its collection ended")
 			}
 		})

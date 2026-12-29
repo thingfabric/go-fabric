@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"slices"
 	"strconv"
 	"strings"
@@ -76,14 +77,31 @@ func runBlockAfter(t *testing.T, wf, anchor string) string {
 	return ""
 }
 
-// runStepScript runs script as GitHub runs a step without `shell:` on
-// Linux (`bash -e {0}`) with env added, and reports its exit code.
-func runStepScript(t *testing.T, script string, env []string) int {
+// stepBash is the bash the workflow's steps are run with. The steps run on
+// Linux runners and use what bash 4.4 brought (mapfile, an empty array
+// under `set -u`); the 3.2 macOS ships cannot run them, so a test there is
+// skipped unless a newer one is first on PATH. On Linux an older bash fails.
+func stepBash(t *testing.T) string {
 	t.Helper()
 	bash, err := exec.LookPath("bash")
 	if err != nil {
 		t.Fatalf("bash, which runs the workflow's steps, is not on PATH: %v", err)
 	}
+	const probe = `[ "${BASH_VERSINFO[0]}" -gt 4 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 4 ]; }`
+	if err := exec.Command(bash, "--noprofile", "--norc", "-c", probe).Run(); err != nil { //nolint:gosec // a fixed script
+		if runtime.GOOS != "linux" {
+			t.Skipf("%s is older than the 4.4 the workflow's steps need; they run on Linux", bash)
+		}
+		t.Fatalf("%s is older than the 4.4 the workflow's steps need: %v", bash, err)
+	}
+	return bash
+}
+
+// runStepScript runs script as GitHub runs a step without `shell:` on
+// Linux (`bash -e {0}`) with env added, and reports its exit code.
+func runStepScript(t *testing.T, script string, env []string) int {
+	t.Helper()
+	bash := stepBash(t)
 	f := filepath.Join(t.TempDir(), "step.sh")
 	if err := os.WriteFile(f, []byte(script), 0o600); err != nil {
 		t.Fatal(err)

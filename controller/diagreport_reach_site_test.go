@@ -74,6 +74,11 @@ func TestControllerReachabilityOffline(t *testing.T) {
 		if f.Probe == diagreport.ProbeLiveness && !f.OK {
 			t.Fatalf("liveness probe failed on a connected node: %+v", f)
 		}
+		// The site's network is in memory: the kernel's routing table knows
+		// nothing of it, and macOS names no route to its addresses.
+		if f.Probe == diagreport.ProbeRoute {
+			t.Fatalf("the kernel was asked for a route on a socket that is not its own: %+v", f)
+		}
 	}
 
 	if err := dev.Stop(ctx); err != nil {

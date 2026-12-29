@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -438,12 +440,32 @@ func TestNodeReachabilityTwoFabrics(t *testing.T) {
 	if !sigma1 || !opened {
 		t.Fatalf("fabric B's record: attributed Sigma1 %v, session with its address %v; events %+v", sigma1, opened, rb.Reachability.Events)
 	}
-	route := false
-	for _, f := range rb.Findings {
-		route = route || f.Probe == diagreport.ProbeRoute
+	if hasRouteProbe(rb) {
+		t.Fatalf("findings %+v: the kernel was asked for a route on an in-memory network", rb.Findings)
 	}
-	if !route {
-		t.Fatalf("findings %+v, want the route probe to B's controller", rb.Findings)
+}
+
+func hasRouteProbe(r *diagreport.Report) bool {
+	return slices.ContainsFunc(r.Findings, func(f diagreport.Finding) bool { return f.Probe == diagreport.ProbeRoute })
+}
+
+// TestNodeReachabilityRouteProbeOnKernelSocket: on a socket of the kernel's,
+// one the host opened included, the report asks it for a route to the
+// controller the record holds.
+func TestNodeReachabilityRouteProbeOnKernelSocket(t *testing.T) {
+	site := fabrictest.NewSite(t, fabrictest.Options{Loopback: true, Logger: slog.New(slog.DiscardHandler)})
+	ctx := parityCtx(t)
+	dev := site.AddDevice(fabrictest.Topology{})
+	p, err := site.AddController(fabrictest.ControllerOptions{}).Commission(ctx, dev, fabrictest.CommissionOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := dev.Node().DiagnoseReachability(ctx, fabricIndexOf(t, p))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !hasRouteProbe(r) {
+		t.Fatalf("findings %+v, want the route probe to the controller", r.Findings)
 	}
 }
 
