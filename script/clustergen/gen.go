@@ -151,6 +151,39 @@ type dataInfo struct {
 	def string
 }
 
+type generator struct {
+	snap     *snapshot
+	c        *cluster
+	pkg      string
+	used     map[string]string
+	data     map[string]*dataInfo
+	dataList []*dataInfo
+	payloads []*payload
+	anon     []*payload
+	attrType map[uint32]typeInfo
+	// attrRelaxed is the relaxation table's reference line per relaxed
+	// attribute (relaxed.go).
+	attrRelaxed map[uint32]string
+	// definitionOnly: the cluster is in the definitionOnly list — a
+	// definition and a typed state, no generated server and no Declare
+	// (a hand-written server in this module serves it).
+	definitionOnly bool
+	// base is the cluster the cluster derives from when that is a cluster
+	// of the snapshot with a committed package (OperationalState for
+	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
+	// snapshot).
+	base *cluster
+	// style is set for a cluster of a host's snapshot.
+	style *style
+	// v are the versions of the package; nil for a host's cluster, which
+	// belongs to every version.
+	v *versioned
+	// descriptorOf names the version's descriptor variables by datatype,
+	// decoderOf the version's own decoders by Go type
+	// ([versioned.decoders]).
+	descriptorOf, decoderOf map[string]string
+}
+
 // descriptor is the expression of di's descriptor: the package's exported
 // variable for a host's cluster, the version's variable otherwise.
 func (g *generator) descriptor(di *dataInfo) string {
@@ -199,39 +232,6 @@ type requestCheck struct {
 	ref     string
 }
 
-type generator struct {
-	snap     *snapshot
-	c        *cluster
-	pkg      string
-	used     map[string]string
-	data     map[string]*dataInfo
-	dataList []*dataInfo
-	payloads []*payload
-	anon     []*payload
-	attrType map[uint32]typeInfo
-	// attrRelaxed is the relaxation table's reference line per relaxed
-	// attribute (relaxed.go).
-	attrRelaxed map[uint32]string
-	// definitionOnly: the cluster is in the definitionOnly list — a
-	// definition and a typed state, no generated server and no Declare
-	// (a hand-written server in this module serves it).
-	definitionOnly bool
-	// base is the cluster the cluster derives from when that is a cluster
-	// of the snapshot with a committed package (OperationalState for
-	// RvcOperationalState); nil otherwise (ModeBase is no cluster of the
-	// snapshot).
-	base *cluster
-	// style is set for a cluster of a host's snapshot.
-	style *style
-	// v are the versions of the package; nil for a host's cluster, which
-	// belongs to every version.
-	v *versioned
-	// descriptorOf names the version's descriptor variables by datatype,
-	// decoderOf the version's own decoders by Go type
-	// ([versioned.decoders]).
-	descriptorOf, decoderOf map[string]string
-}
-
 // custom reports whether the cluster is one of a host's snapshot: a
 // definition the host registers, with no server and no typed state.
 func (g *generator) custom() bool { return g.style != nil }
@@ -268,10 +268,10 @@ func generateVersions(u *unionSnapshot, name string) (out *output, err error) {
 	union.v = v
 	for _, ver := range u.versions {
 		own := ver.snap.cluster(name)
-		switch {
-		case own == nil:
+		switch own {
+		case nil:
 			continue
-		case own == c:
+		case c:
 			v.gens[ver.line] = union
 			continue
 		}
@@ -290,6 +290,8 @@ func generateVersions(u *unionSnapshot, name string) (out *output, err error) {
 }
 
 // recoverRender turns a [renderError] into the error of cluster name.
+//
+//nolint:gocritic // it sets the caller's named results
 func recoverRender(name string, out **output, err *error) {
 	if r := recover(); r != nil {
 		ce, ok := r.(renderError)
@@ -919,6 +921,63 @@ func (w *writer) p(line string, args ...any) {
 	w.WriteByte('\n')
 }
 
+// writeFeatures writes the Feature type and its bits.
+// A cluster without features has no FeatureMap bit, no Feature constant
+// and no Declare.Features field, so it has no Feature type either.
+func (g *generator) writeFeatures(w *writer) error {
+	c := g.c
+	if len(c.Features) == 0 {
+		return nil
+	}
+	w.p("// Feature is a %s FeatureMap bit.", c.Name)
+	w.p("type Feature uint32")
+	w.p("")
+	w.p("// FeatureMap bits.")
+	w.p("const (")
+	for _, f := range c.Features {
+		id := "Feature" + exportName(featureTitle(f))
+		if err := g.claim(id, "feature "+f.Name); err != nil {
+			return err
+		}
+		w.p("\t%s Feature = 1 << %d // %s", id, *f.Bit, joined(f.Name, confText(f.Effective.Conformance), f.note))
+	}
+	w.p(")")
+	w.p("")
+	// #40: the feature a server asks about is the typed constant
+	// (spec.FeatureBit), never a name.
+	w.p("// FeatureMask implements spec.FeatureBit.")
+	w.p("func (f Feature) FeatureMask() uint32 { return uint32(f) }")
+	w.p("")
+	w.p("// FeatureCluster implements spec.FeatureBit: the %s cluster.", c.Name)
+	w.p("func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }")
+	w.p("")
+	return nil
+}
+
+// writeDecoders writes the package's payload and attribute decoders that
+// definitions, the source of the versions' definitions, names: one no
+// version's definition names — each has its own — is not written.
+func (g *generator) writeDecoders(w *writer, definitions string) {
+	named := func(decoder string) bool {
+		return strings.Contains(definitions, "Decode: "+decoder+",")
+	}
+	for _, p := range g.payloads {
+		if !named("decode" + p.goName) {
+			continue
+		}
+		w.p("func decode%s(n spec.Node) (any, error) { return spec.DecodeStruct[%s](n) }", p.goName, p.goName)
+		w.p("")
+	}
+	for _, a := range g.attributes() {
+		if dec := g.attrDecoder(a); dec != "" && named("decodeAttr"+exportName(a.Name)) {
+			w.p("func decodeAttr%s(n spec.Node) (any, error) {", exportName(a.Name))
+			w.p("\t%s", dec)
+			w.p("}")
+			w.p("")
+		}
+	}
+}
+
 //nolint:funlen // a template: the sections of a generated file in order
 func (g *generator) source() ([]byte, error) {
 	w := &writer{}
@@ -1004,33 +1063,9 @@ func (g *generator) source() ([]byte, error) {
 		w.p(")")
 		w.p("")
 	}
-	// A cluster without features has no FeatureMap bit, no Feature constant
-	// and no Declare.Features field, so it has no Feature type either.
-	if len(c.Features) > 0 {
-		w.p("// Feature is a %s FeatureMap bit.", c.Name)
-		w.p("type Feature uint32")
-		w.p("")
-		w.p("// FeatureMap bits.")
-		w.p("const (")
-		for _, f := range c.Features {
-			id := "Feature" + exportName(featureTitle(f))
-			if err := g.claim(id, "feature "+f.Name); err != nil {
-				return nil, err
-			}
-			w.p("\t%s Feature = 1 << %d // %s", id, *f.Bit, joined(f.Name, confText(f.Effective.Conformance), f.note))
-		}
-		w.p(")")
-		w.p("")
-		// #40: the feature a server asks about is the typed constant
-		// (spec.FeatureBit), never a name.
-		w.p("// FeatureMask implements spec.FeatureBit.")
-		w.p("func (f Feature) FeatureMask() uint32 { return uint32(f) }")
-		w.p("")
-		w.p("// FeatureCluster implements spec.FeatureBit: the %s cluster.", c.Name)
-		w.p("func (Feature) FeatureCluster() datatype.ClusterID { return ClusterID }")
-		w.p("")
+	if err := g.writeFeatures(w); err != nil {
+		return nil, err
 	}
-
 	for _, di := range g.dataList {
 		if err := g.writeDatatype(w, di); err != nil {
 			return nil, err
@@ -1046,29 +1081,9 @@ func (g *generator) source() ([]byte, error) {
 		}
 		g.writePayload(w, p, what)
 	}
-	// A decoder no version's definition names — each has its own — is not
-	// written.
 	definitions := &writer{}
 	g.writeDefinitions(definitions)
-	named := func(decoder string) bool {
-		return strings.Contains(definitions.String(), "Decode: "+decoder+",")
-	}
-	for _, p := range g.payloads {
-		if !named("decode" + p.goName) {
-			continue
-		}
-		w.p("func decode%s(n spec.Node) (any, error) { return spec.DecodeStruct[%s](n) }", p.goName, p.goName)
-		w.p("")
-	}
-	for _, a := range g.attributes() {
-		if dec := g.attrDecoder(a); dec != "" && named("decodeAttr"+exportName(a.Name)) {
-			w.p("func decodeAttr%s(n spec.Node) (any, error) {", exportName(a.Name))
-			w.p("\t%s", dec)
-			w.p("}")
-			w.p("")
-		}
-	}
-
+	g.writeDecoders(w, definitions.String())
 	for _, d := range own {
 		d.write(w)
 	}
@@ -1374,7 +1389,7 @@ func (g *generator) descriptorLiteral(di *dataInfo) string {
 		}
 		w.WriteString("}}")
 	default:
-		fmt.Fprintf(w, "&spec.Struct{Name: %q, Fields: %s}", d.Name, g.fieldsLiteral("struct "+d.Name, di.fields))
+		_, _ = fmt.Fprintf(w, "&spec.Struct{Name: %q, Fields: %s}", d.Name, g.fieldsLiteral("struct "+d.Name, di.fields))
 	}
 	return w.String()
 }
@@ -1831,6 +1846,14 @@ func (g *generator) definitionLiteral() string {
 		}
 		w.p("\t},")
 	}
+	g.writeCommandsAndEvents(w)
+	w.WriteString("}")
+	return w.String()
+}
+
+// writeCommandsAndEvents writes the commands and the events of the definition.
+func (g *generator) writeCommandsAndEvents(w *writer) {
+	c := g.c
 	if len(c.Commands) > 0 {
 		w.p("\tCommands: []spec.Command{")
 		for i, cmd := range c.Commands {
@@ -1879,8 +1902,6 @@ func (g *generator) definitionLiteral() string {
 		}
 		w.p("\t},")
 	}
-	w.WriteString("}")
-	return w.String()
 }
 
 // payloadDecoder is the Decode of a command or an event: the package's

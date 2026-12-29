@@ -98,9 +98,9 @@ func (p *VersionProfile) DeviceTypeRevision(id datatype.DeviceTypeID) (uint16, b
 func (p *VersionProfile) Holds(other *VersionProfile) error {
 	switch {
 	case other == nil:
-		return errors.New("it has no Matter version")
+		return errors.New("schema: no Matter version")
 	case other != p:
-		return fmt.Errorf("it is at Matter %s, not %s", other.line, p.line)
+		return fmt.Errorf("schema: Matter %s, not %s", other.line, p.line)
 	}
 	return nil
 }

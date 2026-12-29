@@ -61,10 +61,10 @@ var typeSets sync.Map
 // typesAt is the set of p's Matter version.
 func typesAt(p *schema.VersionProfile) *typeSet {
 	if set, ok := typeSets.Load(p); ok {
-		return set.(*typeSet) //nolint:forcetypeassert // the map's one value type
+		return set.(*typeSet) //nolint:errcheck,forcetypeassert // the map's one value type
 	}
 	set, _ := typeSets.LoadOrStore(p, newTypeSet(p))
-	return set.(*typeSet) //nolint:forcetypeassert // the map's one value type
+	return set.(*typeSet) //nolint:errcheck,forcetypeassert // the map's one value type
 }
 
 func newTypeSet(p *schema.VersionProfile) *typeSet {

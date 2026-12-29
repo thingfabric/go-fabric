@@ -25,20 +25,23 @@ var models sync.Map
 // The served versions' models are built with the package, so a definition
 // that states less than a check needs shows at the start and not at the
 // first offer.
-var _ = func() struct{} {
-	for _, p := range schema.VersionProfiles() {
-		modelAt(p)
+var _ = modelsAt(schema.VersionProfiles())
+
+func modelsAt(ps []*schema.VersionProfile) []*model {
+	out := make([]*model, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, modelAt(p))
 	}
-	return struct{}{}
-}()
+	return out
+}
 
 // modelAt is the model of p's version. It panics when the version's
 // definitions lack an element a check needs.
 func modelAt(p *schema.VersionProfile) *model {
 	if m, ok := models.Load(p); ok {
-		return m.(*model)
+		return m.(*model) //nolint:errcheck,forcetypeassert // the map's one value type
 	}
 	ice := iceLimitsAt(p)
 	m, _ := models.LoadOrStore(p, &model{ranges: cameraRangesAt(p), ice: ice, contracts: providerContractsAt(p, &ice)})
-	return m.(*model)
+	return m.(*model) //nolint:errcheck,forcetypeassert // the map's one value type
 }

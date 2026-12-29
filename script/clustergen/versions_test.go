@@ -282,7 +282,8 @@ func TestTwoVersionsAreWritten(t *testing.T) {
 	if err != nil {
 		t.Skip("no go tool on PATH")
 	}
-	args := []string{"test", "-c", "-vet=off", "-overlay", file, "-o", scratch + string(filepath.Separator)}
+	args := make([]string, 0, 16)
+	args = append(args, "test", "-c", "-vet=off", "-overlay", file, "-o", scratch+string(filepath.Separator))
 	for _, p := range []string{"gone", "kept", "probe"} {
 		args = append(args, "./"+virtual+"/"+p)
 	}

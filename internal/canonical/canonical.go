@@ -43,7 +43,7 @@ func Differences(recorded string, got map[string]string) []string {
 		case !ok:
 			out = append(out, fmt.Sprintf("the record's line %q is no name and digest", line))
 		case !has:
-			out = append(out, fmt.Sprintf("%s: recorded, and gone", name))
+			out = append(out, name+": recorded, and gone")
 		case digest != want:
 			out = append(out, fmt.Sprintf("%s: digest %s, recorded %s", name, digest, want))
 		}

@@ -32,7 +32,8 @@ import (
 func baseOptionalServers(p *schema.VersionProfile) []ClusterRequirement {
 	var out []ClusterRequirement
 	for _, b := range p.BaseDeviceTypes() {
-		for _, r := range b.Requirements {
+		for ri := range b.Requirements {
+			r := &b.Requirements[ri]
 			if r.Element != schema.RequirementServerCluster || !r.HasID || r.Conformance.Text != "O" {
 				continue
 			}

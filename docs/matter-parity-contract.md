@@ -171,7 +171,14 @@ other `*_gen.go` tables), `script/clustergen` the cluster definitions under
 which clusters: `script/clustergen/clusters.go`), `script/devicegen` the
 device types under `device/` ([ADR 0018](adr/0018-device-layer-and-node-facade.md);
 which: `script/devicegen/devicetypes.go`, every other snapshot device type in
-its `excluded` list).
+its `excluded` list). All three read one ordered list, a snapshot for each
+Matter version the module defines (`script/versioninput`): a package has one
+set of Go types for all of them and one complete definition for each, and what
+two versions state alike is written once. The versions may not contradict each
+other in what a Go type can hold only once — an element of one name with two
+ids, a type of two shapes: the generator stops and names both. The values of
+1.6 are held to digests taken before the definitions were split by version
+(`cluster/spec/testdata`, `schema/testdata`, `device/testdata`).
 
 `make generate-matter-schema` does both halves. It builds `packages/model`
 at the checkout's HEAD, copies the extractor into the matter.js tree (so its
@@ -185,7 +192,7 @@ Afterwards, `go test ./schema/... ./node/...`:
 `TestMatterSchemaSnapshotHashMatchesEmbedded` fails when the generation half
 was skipped, and node's `TestServedClusterRevisionAndFeatureMap` flags every
 constructed server whose ClusterRevision or FeatureMap no longer matches the
-new snapshot — update the hand-stated revision constant to match.
+new snapshot.
 `go test ./script/clustergen/...` fails when a committed cluster definition
 is stale, and generates and compiles every cluster of the new snapshot;
 `go test ./script/devicegen/...` fails when a committed device file is stale

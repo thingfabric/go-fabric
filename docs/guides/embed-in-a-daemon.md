@@ -191,7 +191,7 @@ one:
 
 ```go
 uid := "4f1c…" // read from the device itself
-dev, err := device.New(ctx, device.OnOffLightType(), device.Options{StableKey: key, Surface: policies},
+dev, err := device.New(ctx, device.OnOffLightType(policies.Version.Profile()), device.Options{StableKey: key, Surface: policies},
 	bridgeddevicebasicinformationdef.Declare{
 		Initial: bridgeddevicebasicinformationdef.Patch{UniqueId: &uid},
 	})

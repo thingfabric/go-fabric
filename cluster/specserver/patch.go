@@ -25,7 +25,8 @@ import (
 // — or the null when it is nullable and states none. A field whose
 // conformance the features leave optional or disallow stays absent. An
 // exported Go field the definition does not declare is refused
-// ([ErrInvalidValue], "<field> is not a property of <struct>"). The value
+// ([ErrInvalidValue], "<field> is not a property of <struct>"), unless it is
+// a nil pointer: a field of another Matter version, left out. The value
 // the host handed over is not changed: a struct is copied before a field
 // is set. A scalar value is returned as it is.
 //
@@ -145,7 +146,7 @@ func (i *Elements) patchStruct(ctx schema.FeatureContext, name string, s *spec.S
 	rt := v.Type()
 	goName, declared := structGoNames(rt, s)
 	for n := range rt.NumField() {
-		if sf := rt.Field(n); sf.IsExported() && declared[sf.Name] == nil {
+		if sf := rt.Field(n); sf.IsExported() && declared[sf.Name] == nil && (sf.Type.Kind() != reflect.Pointer || !v.Field(n).IsNil()) {
 			return v, false, spec.Errorf(contract.StatusConstraintError, "%s: %s is not a property of %s", i.def.Name, sf.Name, s.Name)
 		}
 	}

@@ -375,18 +375,18 @@ func TestPatchBranches(t *testing.T) {
 	}
 	// A refusal inside a list entry and a nested struct propagates.
 	type stray struct{ Y *uint8 }
-	if _, err := inst.PatchDefaults(1, []stray{{}}); err == nil {
+	if _, err := inst.PatchDefaults(1, []stray{{Y: new(uint8)}}); err == nil {
 		t.Error("a stray entry field was accepted")
 	}
 	type outer struct{ N *stray }
-	if _, _, err := inst.patchStruct(featuresOnly(spec.Context(def, 0)), "V", &spec.Struct{Name: "O", Fields: []spec.Field{{Name: "N", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}}, reflect.ValueOf(outer{N: &stray{}})); err == nil {
+	if _, _, err := inst.patchStruct(featuresOnly(spec.Context(def, 0)), "V", &spec.Struct{Name: "O", Fields: []spec.Field{{Name: "N", Type: spec.Type{Kind: spec.KindStruct, Struct: inner}}}}, reflect.ValueOf(outer{N: &stray{Y: new(uint8)}})); err == nil {
 		t.Error("a stray nested field was accepted")
 	}
 	srv, err := New(def, Selection{}, Config{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := srv.Set(context.Background(), 1, []stray{{}}); err == nil {
+	if err := srv.Set(context.Background(), 1, []stray{{Y: new(uint8)}}); err == nil {
 		t.Error("Set accepted a stray entry field")
 	}
 	_ = context.Background

@@ -36,8 +36,8 @@ func TestNewRefusesATypeOfAnotherVersion(t *testing.T) {
 	none := OnOffLightType(versiontest.Profile())
 	none.Version = nil
 	for want, ty := range map[string]*Type{
-		"it is at Matter " + versiontest.Preview().Line(): OnOffLightType(versiontest.Preview()),
-		"no Matter version":                               none,
+		"schema: Matter " + versiontest.Preview().Line(): OnOffLightType(versiontest.Preview()),
+		"no Matter version": none,
 	} {
 		if _, err := New(t.Context(), ty, testOptions("OnOffLight")); !errors.Is(err, ErrConfiguration) || !strings.Contains(err.Error(), want) {
 			t.Errorf("New: %v, want ErrConfiguration with %q", err, want)

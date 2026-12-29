@@ -426,6 +426,11 @@ func (i *Elements) checkStruct(name string, s *spec.Struct, value any, scope nam
 	if scope.conformance {
 		return i.checkFields(i.def.Name+": "+name, s, rv, scope, fieldValue)
 	}
+	if f := lackedField(s.Fields, rv); f != "" {
+		if err := scope.reject(spec.Errorf(contract.StatusConstraintError, "%s: %s has no field %s", i.def.Name, name, f)); err != nil {
+			return err
+		}
+	}
 	for fi := range s.Fields {
 		if err := scope.reject(fieldValue(&s.Fields[fi])); err != nil {
 			return err

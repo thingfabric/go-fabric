@@ -114,11 +114,13 @@ func (s stated) at(p *schema.VersionProfile) *Cluster {
 }
 
 // registry holds what the linked packages and the host state, by cluster id;
-// a [Definitions] reads it for its version.
+// a [Definitions] reads it for its version. vendors are the values [Register]
+// took, so that stating one again changes nothing.
 var registry = struct {
 	sync.RWMutex
 	clusters map[datatype.ClusterID]stated
-}{clusters: map[datatype.ClusterID]stated{}}
+	vendors  map[*Cluster]bool
+}{clusters: map[datatype.ClusterID]stated{}, vendors: map[*Cluster]bool{}}
 
 // RegisterVersions states a cluster's definition by Matter version: define
 // returns the version's, nil for a version without the cluster. A generated
@@ -161,10 +163,10 @@ func Register(defs ...*Cluster) {
 		held, ok := registry.clusters[d.ID]
 		switch {
 		case !ok:
-			registry.clusters[d.ID] = stated{vendor: d}
+			registry.clusters[d.ID], registry.vendors[d] = stated{vendor: d}, true
 		case held.define != nil:
 			panic(fmt.Sprintf("spec: cluster 0x%04X (%s) registered as a vendor cluster: the Matter versions define it", d.ID, d.Name))
-		case held.vendor != d:
+		case !registry.vendors[d]:
 			panic(fmt.Sprintf("spec: cluster 0x%04X registered twice (%s, then %s)", d.ID, held.vendor.Name, d.Name))
 		}
 	}

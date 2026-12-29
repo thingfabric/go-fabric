@@ -137,7 +137,7 @@ func payloadValue(cmd *spec.Command, v any, nilPointerAbsent bool) (reflect.Valu
 	return reflect.Value{}, false
 }
 
-// payloadTypes caches [payloadType]: *Command → reflect.Type.
+// payloadTypes caches [decodedType]: *Command or *Event → reflect.Type.
 var payloadTypes sync.Map
 
 // payloadType is the Go type of cmd's generated payload — the type its
@@ -146,19 +146,23 @@ var payloadTypes sync.Map
 // error), a pointer type dereferenced as [payloadValue] dereferences the
 // payload it compares with it; nil for a command without a decoder or
 // one that returns an untyped nil there (see [spec.Command.Decode]).
-func payloadType(c *spec.Command) reflect.Type {
-	if t, ok := payloadTypes.Load(c); ok {
+func payloadType(c *spec.Command) reflect.Type { return decodedType(c, c.Decode) }
+
+// decodedType is the Go type decode returns, cached by the element it is the
+// decoder of ([payloadType]).
+func decodedType(element any, decode func(spec.Node) (any, error)) reflect.Type {
+	if t, ok := payloadTypes.Load(element); ok {
 		rt, _ := t.(reflect.Type)
 		return rt
 	}
-	if c.Decode == nil {
+	if decode == nil {
 		return nil
 	}
-	v, _ := c.Decode(spec.Node{El: tlv.Element{Type: tlv.TypeStructure, IsContainer: true}})
+	v, _ := decode(spec.Node{El: tlv.Element{Type: tlv.TypeStructure, IsContainer: true}})
 	t := reflect.TypeOf(v)
 	for t != nil && t.Kind() == reflect.Pointer {
 		t = t.Elem()
 	}
-	payloadTypes.Store(c, t)
+	payloadTypes.Store(element, t)
 	return t
 }

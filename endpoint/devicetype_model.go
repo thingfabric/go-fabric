@@ -110,10 +110,10 @@ var lookupsByVersion sync.Map
 // built on first use.
 func deviceTypeLookups(p *schema.VersionProfile) *dtLookups {
 	if l, ok := lookupsByVersion.Load(p); ok {
-		return l.(*dtLookups) //nolint:forcetypeassert // the map's one value type
+		return l.(*dtLookups) //nolint:errcheck,forcetypeassert // the map's one value type
 	}
 	l, _ := lookupsByVersion.LoadOrStore(p, buildDeviceTypeLookups(standardDTModel(p)))
-	return l.(*dtLookups) //nolint:forcetypeassert // the map's one value type
+	return l.(*dtLookups) //nolint:errcheck,forcetypeassert // the map's one value type
 }
 
 func buildDeviceTypeLookups(m *dtModel) *dtLookups {

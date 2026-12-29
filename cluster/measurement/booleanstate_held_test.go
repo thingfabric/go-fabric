@@ -120,7 +120,7 @@ var stateNotStoring = []string{
 	"HeldBooleanState.Accepts", "HeldBooleanState.Begin", "HeldBooleanState.CheckConformance",
 	"HeldBooleanState.CheckRequest", "HeldBooleanState.CheckSet", "HeldBooleanState.CheckValue",
 	"HeldBooleanState.Context", "HeldBooleanState.Definition", "HeldBooleanState.EmitEvent",
-	"HeldBooleanState.Emits", "HeldBooleanState.EnumSupported", "HeldBooleanState.EventPriority",
+	"HeldBooleanState.CheckEvent", "HeldBooleanState.Emits", "HeldBooleanState.EnumSupported", "HeldBooleanState.EventPriority",
 	"HeldBooleanState.FeatureMap", "HeldBooleanState.Handle", "HeldBooleanState.Handles",
 	"HeldBooleanState.HasFeature", "HeldBooleanState.IsTimed", "HeldBooleanState.MarkChanged",
 	"HeldBooleanState.MarkQuietChanged", "HeldBooleanState.MatterClose", "HeldBooleanState.MatterDataVersion",

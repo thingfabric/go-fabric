@@ -171,7 +171,7 @@ func TestValuePatcherParityMatterJS(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		_, err = inst.PatchDefaults(0, []any{strayWidget{Id: one}})
+		_, err = inst.PatchDefaults(0, []any{strayWidget{Id: one, Nope: one}})
 		if err == nil || !strings.Contains(err.Error(), "Nope is not a property of WidgetStruct") {
 			t.Fatalf("PatchDefaults = %v, want Nope is not a property of WidgetStruct", err)
 		}

@@ -62,8 +62,8 @@ type eventSink interface {
 // would refuse it. The caller holds the lock that orders the server's
 // decisions.
 func (q *eventQueue) raise(ctx context.Context, srv *specserver.Server, eventID datatype.EventID, data any) error {
-	if !srv.Emits(eventID) {
-		return fmt.Errorf("energy: %w: %s event 0x%02X", specserver.ErrNotEmitted, srv.Definition().Name, eventID)
+	if err := srv.CheckEvent(eventID, data); err != nil {
+		return fmt.Errorf("energy: %w", err)
 	}
 	q.mu.Lock()
 	q.pending = append(q.pending, queuedEvent{ctx: ctx, eventID: eventID, data: data})

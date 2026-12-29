@@ -122,7 +122,7 @@ flowchart TD
   L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|46| L0
+  L8 -->|47| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -139,13 +139,13 @@ flowchart TD
   L5 -->|33| L4
   L5 -->|155| L3
   L5 -->|1| L1
-  L5 -->|17| L0
+  L5 -->|18| L0
   L4 -->|293| L3
   L4 -->|14| L2
-  L4 -->|190| L0
+  L4 -->|191| L0
   L3 -->|26| L2
   L3 -->|13| L1
-  L3 -->|621| L0
+  L3 -->|625| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|15| L0
@@ -196,7 +196,7 @@ flowchart TD
 | `script/clustergen` | Command clustergen generates cluster definitions from the resolved layer of parity/schema.json (the matter.js model extract): one package per cluster under cluster/spec/, holding the cluster's ids, typed enums, bitmaps and structs with their TLV codecs, the command and event payloads, the spec.Cluster definition the cluster/spec runtime works from, and a generated test that holds the definition against the snapshot and round-trips every codec. |
 | `script/coverfloor` | Package main implements the per-package statement-coverage floor for go-fabric. |
 | `script/dclsnapshot` | Command dclsnapshot refreshes controller/dcl/snapshot/data from the CSA Distributed Compliance Ledger: \`make update-dcl-snapshot\`. |
-| `script/devicegen` | Command devicegen generates the device layer's device types from the resolved layer of parity/schema.json (the matter.js model extract): one file per device type in scope under device/, holding the type's id and revision, its \[device.Type\] with the cluster requirements matter.js's generator derives, a constructor and the typed accessors of its default servers — plus device/types\_gen.go, the registry of every generated type, device/types\_gen\_test.go, which calls every constructor and accessor, device/doc\_gen.go, the package doc with the lists of typed cluster packages and device types, docs/reference/device-types.md, the requirement tables of every type (docs.go). |
+| `script/devicegen` | Command devicegen generates the device layer's device types from the resolved layer of parity/schema.json (the matter.js model extract): one file per device type in scope under device/, holding the type's id, its \[device.Type\] in each Matter version with the cluster requirements matter.js's generator derives, a constructor and the typed accessors of its default servers — plus device/types\_gen.go, the registry of every generated type, device/types\_gen\_test.go, which calls every constructor and accessor, device/doc\_gen.go, the package doc with the lists of typed cluster packages and device types, docs/reference/device-types.md, the requirement tables of every type (docs.go). |
 | `script/docscheck` | Package docscheck holds the guards of the developer documentation that a reader on GitHub, on the published site and in \`go doc\` relies on: the programs a page walks through are shown inline and equal the files the build compiles, and every in-repository file:line citation resolves. |
 | `script/errprefix` | Package errprefix guards the error-text convention of ADR 0026 principle 11: an error built with errors.New or fmt.Errorf from a string literal starts with "&lt;prefix&gt;:" where prefix is the name of the package the file belongs to (or of its directory), so a message read in a log names the layer it came from. |
 | `script/fabricscopecheck` | Package fabricscopecheck guards two rules of fabric-scoped data: the removal of a fabric's state, and its scoping on a read. |

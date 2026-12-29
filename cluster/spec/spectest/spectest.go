@@ -97,7 +97,12 @@ func CheckCustomExtension(tb testing.TB, snapshot string, ext *spec.Extension) {
 
 func checkDefinition(tb testing.TB, def *spec.Cluster, js *paritytest.Cluster) {
 	tb.Helper()
-	if def.Name != js.Name || def.Revision != js.Revision || def.Base != js.Base {
+	type identity struct {
+		name     string
+		revision uint16
+		base     string
+	}
+	if (identity{def.Name, def.Revision, def.Base}) != (identity{js.Name, js.Revision, js.Base}) {
 		tb.Errorf("%s: identity %s rev %d base %q, snapshot %s rev %d base %q",
 			def.Name, def.Name, def.Revision, def.Base, js.Name, js.Revision, js.Base)
 	}
@@ -402,11 +407,14 @@ func checkServer(tb testing.TB, srv contract.ClusterServer, def *spec.Cluster, f
 	if srv.MatterDescribe().ID != def.ID {
 		tb.Errorf("cluster id 0x%04X, want 0x%04X", srv.MatterDescribe().ID, def.ID)
 	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrFeatureMap); !ok || v != features {
-		tb.Errorf("%s: FeatureMap = %v (%v), want 0x%X", def.Name, v, ok, features)
-	}
-	if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), spec.AttrClusterRevision); !ok || v != def.Revision {
-		tb.Errorf("%s: ClusterRevision = %v (%v), want %d", def.Name, v, ok, def.Revision)
+	for _, a := range []struct {
+		name string
+		id   datatype.AttributeID
+		want any
+	}{{"FeatureMap", spec.AttrFeatureMap, features}, {"ClusterRevision", spec.AttrClusterRevision, def.Revision}} {
+		if v, ok := srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), a.id); !ok || v != a.want {
+			tb.Errorf("%s: %s = %v (%v), want %v", def.Name, a.name, v, ok, a.want)
+		}
 	}
 	ctx := spec.Context(def, features)
 

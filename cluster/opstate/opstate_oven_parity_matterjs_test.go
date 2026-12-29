@@ -44,8 +44,8 @@ func TestParityMatterJS_OvenCavityServer(t *testing.T) {
 			t.Fatal(err)
 		}
 		spectest.CheckServer(t, srv, ovendef.Definition(versiontest.Profile()), 0)
-		if srv.MatterDescribe().ID != ovendef.ClusterID || ovendef.Definition(versiontest.Profile()).Revision != ovendef.Definition(versiontest.Profile()).Revision {
-			t.Errorf("cluster 0x%04X revision %d", srv.MatterDescribe().ID, ovendef.Definition(versiontest.Profile()).Revision)
+		if srv.MatterDescribe().ID != ovendef.ClusterID {
+			t.Errorf("cluster 0x%04X", srv.MatterDescribe().ID)
 		}
 	}
 }

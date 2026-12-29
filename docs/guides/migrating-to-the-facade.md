@@ -342,7 +342,7 @@ a host writes now.
 | `node.New(cfg)` | `node.New(ctx, cfg)`: ctx bounds the store work; nothing runs before `Start` |
 | `node.Health.OnSample`, `node.OTAProviderConfig.OnStatusChange`, the `error` result of every `node.Observers` hook | `Node.OnHealthSample` / `OnHealthSampleAsync`, `Node.OnOTAProviderStatus` / `OnOTAProviderStatusAsync`; hooks return nothing; `Node.ObserveAsync` for the queued form |
 | `device.Logger` | `device.Options.Logger` per device (nil is `slog.Default()`) |
-| `device.WithServer`, `device.Option`, `device.TypeByID` | `device.HostServer(srv)`; `device.Declaration`; `device.Lookup(uint32(id))` |
+| `device.WithServer`, `device.Option`, `device.TypeByID` | `device.HostServer(srv)`; `device.Declaration`; `device.Lookup(p, id)` |
 | `Node.PairingCodes`, `Aggregator.IncreaseConfigurationVersion`, `WindowCredentials.Iterations`, `Commissioning.PBKDFIterations int` | `Node.SetupPayload()` (`.QR`, `.Manual`); `Aggregator.IncreaseConfigurationVersions(ctx, keys...)` (`node.ErrNotStarted` before `Start`); `WindowCredentials.PBKDFIterations`; `Commissioning.PBKDFIterations uint32` |
 | `node.Client` (`Enabled`), `Config.DisableTimeSynchronization`, `Config.TimeSynchronization *TimeSynchronizationConfig`, `Network.ReannounceInterval`, `Network.DisableReannounce`, `MDNS.Disabled`, `Config.Health Health`, `Network.WiFi WiFi` | `Config.Client *ClientConfig` (nil off); `Config.TimeSynchronization{Off, Config}`; drop the re-announce settings (`Network.Reannounce` is gone too, [the mDNS responder](#removed-or-changed-in-v0170-the-mdns-responder)); `MDNS.Off`; `Config.Health *Health` (nil off); `Network.WiFi *WiFi` (nil off) |
 | `node.OTAConfig.Harness`, `node.Network.WiFiCommissioning`, `node.WiFiCommissioning`, `node.Config.BootID`, `node.BootID` | `node.OTAConfig.CanConsent` and `node.OTAConfig.AnnouncedUpdateQueryDelay` (the harness mode is gone since v0.36.0); `node.Network.WiFi.Driver` ([above](#removed-in-v0220-fabrictestusewificommissioning)); `bootid.EnableRotation()` before `node.New` |
@@ -961,6 +961,14 @@ wall clock) with `fabrictest.ErrWaited` instead of waiting forever.
 | `im.MatterInteractionModelRevision`, `cluster.SpecificationVersion` | `InteractionModelRevision()`, `SpecificationVersion()` of the version's profile (`surface.Matter16.Profile()`) |
 | an `im` encoder, `MarshalTLV(enc, …)` | `MarshalTLV(enc, rev, …)`, `rev` from the profile |
 | `bridge.New`, `exchange.NewManager`, `endpoint.New`, `core.NewBasicInformation`, `ble.Dial` with their configuration | the same with its `Version`, the profile |
+| `onoff.Definition`, `onoff.StartUpOnOffEnumDef`, `onoff.Revision` (packages under `cluster/spec`) | `onoff.Definition(p)`, `onoff.StartUpOnOffEnumDef(p)`, `onoff.Definition(p).Revision`; `p := policies.Version.Profile()` |
+| `spec.Lookup(id)`, `spec.StateFrom[S](def, values)` | `spec.DefinitionsOf(p).Cluster(id)`, `spec.StateFrom[S](values)` |
+| `schema.ClusterName(id)` and every other lookup of `schema` | `p.ClusterName(id)` |
+| `device.OnOffLightType()`, `device.OnOffLightRevision`, `device.Lookup(id)`, `device.Types()` | `device.OnOffLightType(p)`, `device.OnOffLightType(p).Revision`, `device.Lookup(p, id)`, `device.Types(p)`; a `device.Type` of the host's own sets `Version` |
+| a cluster server the host builds itself, `core.NewIdentify(core.IdentifyConfig{…})` | the same with `Version: p` |
+| `subscription.Config`, `binding.Config`, `im.NewEventLog()` of a host without `node` | the same with `Version: p`, `im.NewEventLog(p)`; `p := bridge.Version()` |
+| `client.AttributeField(cluster, id)`, `link.MatchClusters(clients, servers)` | `client.AttributeField(peer.Version(), cluster, id)`, `link.MatchClusters(p, clients, servers)` |
+| `endpoint.ComposeNodeLabel(name, id)`, `device.ComposeNodeLabel(name, id)` | the same with `p` first |
 
 What a host that leaves the choice to its user offers, and what the version
 decides: [Matter versions](../reference/spec-levels.md#matter-version-and-level).

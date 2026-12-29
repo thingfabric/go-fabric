@@ -1461,7 +1461,8 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 
 // EmitEvent emits eventID with data on the endpoint the server is mounted
 // on, with the priority the definition gives it. An event outside
-// EventList is an error ([ErrNotEmitted]), and so is one while the server
+// EventList, and data that carries what the definition does not state, is an
+// error ([Elements.CheckEvent]), and so is one while the server
 // is not in the topology ([ErrNotMounted]): before it knows its endpoint
 // ([Server.SetEndpoint]) — it is never emitted on endpoint 0 in its place
 // — and while it has no emitter: before mounting, or after the bridge
@@ -1476,8 +1477,8 @@ func (s *Server) SetEndpoint(endpoint datatype.EndpointNumber) {
 // nothing. The event emitter — the event log and every event observer
 // behind it — sees the entered context.
 func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data any) error {
-	if !s.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
+	if err := s.CheckEvent(eventID, data); err != nil {
+		return err
 	}
 	s.mu.Lock()
 	emitter, endpoint, mounted := s.emitter, s.endpoint, s.mounted
@@ -1494,8 +1495,8 @@ func (s *Server) EmitEvent(ctx context.Context, eventID datatype.EventID, data a
 // an emitter the event is dropped. It is [SelfHeld.Emit]'s
 // ([EventEmitting]); ctx is the emitting work's, handed to the emitter.
 func (s *Server) emitOn(ctx context.Context, endpoint datatype.EndpointNumber, eventID datatype.EventID, data any) error {
-	if !s.Emits(eventID) {
-		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, s.def.Name, eventID)
+	if err := s.CheckEvent(eventID, data); err != nil {
+		return err
 	}
 	s.mu.Lock()
 	emitter := s.emitter

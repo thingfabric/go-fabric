@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 
 	"thingfabric.dev/go-fabric/script/versioninput"
@@ -166,8 +167,9 @@ func (m *merger) note(of []string) string { return versioninput.Note(m.lines, of
 
 func (m *merger) clusters(vs []version, get func(*snapshot) []*cluster) []*cluster {
 	of := present(vs, func(v version) ([]*cluster, bool) { return get(v.snap), true })
-	var out []*cluster
-	for _, same := range joinedBy(of, func(c *cluster) string { return c.Name }) {
+	joined := joinedBy(of, func(c *cluster) string { return c.Name })
+	out := make([]*cluster, 0, len(joined))
+	for _, same := range joined {
 		out = append(out, m.cluster(same))
 	}
 	return out
@@ -208,7 +210,7 @@ func lists[C, T any](of []at[C], get func(C) []T) []at[[]T] {
 // oneToOne reports a name with two ids and, unless names may share an id, an
 // id with two names. An element with a second name would be a second field
 // of one value.
-func oneToOne[T any](m *merger, owner, kind string, of []at[[]T], name func(T) string, id func(T) string, shared bool) {
+func oneToOne[T any](m *merger, owner, kind string, of []at[[]T], name, id func(T) string, shared bool) {
 	ids, names := map[string]at[string]{}, map[string]at[string]{}
 	for _, v := range of {
 		for _, x := range v.v {
@@ -230,13 +232,14 @@ func oneToOne[T any](m *merger, owner, kind string, of []at[[]T], name func(T) s
 func (m *merger) elements(owner, kind string, of []at[[]*element], space func(*element) string) []*element {
 	key := func(e *element) string { return e.Name + space(e) }
 	oneToOne(m, owner, kind, of, key, func(e *element) string { return strings.TrimSpace(space(e) + fmt.Sprintf(" 0x%02X", e.ID)) }, false)
-	var out []*element
-	for _, same := range joinedBy(of, key) {
+	joined := joinedBy(of, key)
+	out := make([]*element, 0, len(joined))
+	for _, same := range joined {
 		first := same[0].v
 		e, eff := *first, *first.Effective
 		e.note = m.note(linesOf(same))
 		what := kind + " " + e.Name
-		eff.value = *m.value(owner, what, lists(same, func(e *element) []*value { return []*value{&e.Effective.value} }))
+		eff.value = *m.value(lists(same, func(e *element) []*value { return []*value{&e.Effective.value} }))
 		eff.Fields = m.fields(owner, what, lists(same, func(e *element) []*value { return e.Effective.Fields }))
 		if kind == "attribute" {
 			// An inline struct's fields: the value's ([parseSnapshot]).
@@ -249,7 +252,7 @@ func (m *merger) elements(owner, kind string, of []at[[]*element], space func(*e
 }
 
 // value is the union of one value's statements, each a list of one.
-func (m *merger) value(owner, what string, of []at[[]*value]) *value {
+func (m *merger) value(of []at[[]*value]) *value {
 	out := *of[0].v[0]
 	for _, v := range of[1:] {
 		x := v.v[0]
@@ -261,7 +264,7 @@ func (m *merger) value(owner, what string, of []at[[]*value]) *value {
 		}
 	}
 	if entries := entriesOf(of); len(entries) == len(of) {
-		out.Entry = m.value(owner, what+" entry", entries)
+		out.Entry = m.value(entries)
 	}
 	return &out
 }
@@ -285,10 +288,11 @@ func (m *merger) fields(owner, what string, of []at[[]*value]) []*value {
 		// A member without an id or a type carries nothing ([generator.fields]).
 		typed = append(typed, at[[]*value]{v.line, slices.DeleteFunc(slices.Clone(v.v), func(x *value) bool { return x.Metatype == "" || x.ID == nil })})
 	}
-	oneToOne(m, owner, "field", typed, func(x *value) string { return x.Name }, func(x *value) string { return fmt.Sprint(*x.ID) }, false)
-	var out []*value
-	for _, same := range joinedBy(typed, func(x *value) string { return x.Name }) {
-		f := m.value(owner, "field "+same[0].v.Name, lists(same, func(x *value) []*value { return []*value{x} }))
+	oneToOne(m, owner, "field", typed, func(x *value) string { return x.Name }, func(x *value) string { return strconv.FormatUint(uint64(*x.ID), 10) }, false)
+	joined := joinedBy(typed, func(x *value) string { return x.Name })
+	out := make([]*value, 0, len(joined))
+	for _, same := range joined {
+		f := m.value(lists(same, func(x *value) []*value { return []*value{x} }))
 		if len(same) < len(of) {
 			f.optional = true
 		}
@@ -303,8 +307,9 @@ func (m *merger) fields(owner, what string, of []at[[]*value]) []*value {
 
 func (m *merger) features(owner string, of []at[[]*feature]) []*feature {
 	oneToOne(m, owner, "feature", of, featureTitle, func(f *feature) string { return fmt.Sprintf("bit %d", *f.Bit) }, true)
-	var out []*feature
-	for _, same := range joinedBy(of, featureTitle) {
+	joined := joinedBy(of, featureTitle)
+	out := make([]*feature, 0, len(joined))
+	for _, same := range joined {
 		f := *same[0].v
 		f.note = m.note(linesOf(same))
 		out = append(out, &f)
@@ -313,8 +318,9 @@ func (m *merger) features(owner string, of []at[[]*feature]) []*feature {
 }
 
 func (m *merger) datatypes(owner string, of []at[[]*datatype]) []*datatype {
-	var out []*datatype
-	for _, same := range joinedBy(of, func(d *datatype) string { return d.Name }) {
+	joined := joinedBy(of, func(d *datatype) string { return d.Name })
+	out := make([]*datatype, 0, len(joined))
+	for _, same := range joined {
 		d := *same[0].v
 		for _, v := range same[1:] {
 			if v.v.Metatype != d.Metatype || v.v.Primitive != d.Primitive {
@@ -351,8 +357,9 @@ func (m *merger) members(owner, metatype string, of []at[[]*value]) []*value {
 	}
 	name := func(x *value) string { return x.Name }
 	oneToOne(m, owner, "constant", of, name, number, true)
-	var out []*value
-	for _, same := range joinedBy(of, name) {
+	joined := joinedBy(of, name)
+	out := make([]*value, 0, len(joined))
+	for _, same := range joined {
 		x := *same[0].v
 		x.note = m.note(linesOf(same))
 		out = append(out, &x)
@@ -392,16 +399,6 @@ func (v *versioned) checkTypes() error {
 // wireType is a field's Go type with the shape it is encoded in.
 func wireType(f *fieldInfo) string {
 	return fmt.Sprintf("%s (%s of %d bits)", f.goType(), f.t.kind, f.t.bits)
-}
-
-// payload is the package's payload or anonymous struct of that Go name.
-func (g *generator) payload(goName string) *payload {
-	for _, p := range slices.Concat(g.anon, g.payloads) {
-		if p.goName == goName {
-			return p
-		}
-	}
-	return nil
 }
 
 // structs are the package's structs and payloads, by their Go name.

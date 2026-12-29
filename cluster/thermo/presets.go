@@ -104,18 +104,6 @@ func presetName(p tdef.PresetStruct) *string {
 	return &p.Name.Value
 }
 
-// scenarioName is the PresetScenarioEnum name of a scenario, for
-// the messages.
-func (r presetRules) scenarioName(sc tdef.PresetScenarioEnum) string {
-	values := r.scenarios.Values
-	for i := range values {
-		if values[i].Value == uint64(sc) {
-			return values[i].Name
-		}
-	}
-	return fmt.Sprintf("%d", sc)
-}
-
 // presetRules is what the preset validation reads besides the presets:
 // the feature selection, the effective setpoint limits, the preset types
 // and the count.
@@ -126,6 +114,18 @@ type presetRules struct {
 	numberOfPresets  int
 	types            []tdef.PresetTypeStruct
 	scenarios        *spec.Enum
+}
+
+// scenarioName is the PresetScenarioEnum name of a scenario, for
+// the messages.
+func (r presetRules) scenarioName(sc tdef.PresetScenarioEnum) string {
+	values := r.scenarios.Values
+	for i := range values {
+		if values[i].Value == uint64(sc) {
+			return values[i].Name
+		}
+	}
+	return fmt.Sprintf("%d", sc)
 }
 
 // presetRules reads the rules from the server's state; the caller holds

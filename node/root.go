@@ -280,8 +280,8 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("access control: %w", err)
 	}
-	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{
-		Version:               d.version, //nolint:contextcheck // the constructor takes no context; it repairs the store once
+	r.GroupKeyManagement, err = mattercore.NewGroupKeyManagement(mattercore.GroupKeyMgmtConfig{ //nolint:contextcheck // the constructor takes no context; it repairs the store once
+		Version:               d.version,
 		Store:                 d.st,
 		MaxGroupsPerFabric:    cfg.Limits.MaxGroupsPerFabric,
 		MaxGroupKeysPerFabric: cfg.Limits.MaxGroupKeysPerFabric,
@@ -292,8 +292,8 @@ func buildRoot(ctx context.Context, d rootDeps) (*RootClusters, error) { //nolin
 	if err != nil {
 		return nil, fmt.Errorf("group key management: %w", err)
 	}
-	r.Groupcast, err = mattercore.NewGroupcast(mattercore.GroupcastConfig{
-		Version: d.version, //nolint:contextcheck // the constructor takes no context
+	r.Groupcast, err = mattercore.NewGroupcast(mattercore.GroupcastConfig{ //nolint:contextcheck // the constructor takes no context
+		Version: d.version,
 		Groups:  d.groups, GroupKeyManagement: r.GroupKeyManagement, AccessControl: r.AccessControl,
 		Clock: cfg.Clock,
 	})

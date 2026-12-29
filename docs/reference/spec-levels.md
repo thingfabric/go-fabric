@@ -16,8 +16,20 @@ The version decides what the node says about itself: SpecificationVersion and
 DataModelRevision in BasicInformation, the device type revisions in every
 Descriptor, the revisions in the session parameters, and the
 InteractionModelRevision in every message. They come from one table
-(`schema.VersionProfiles`). A `ClusterRevision` is still the one of the
-cluster's definition, of which there is one for all versions.
+(`schema.VersionProfiles`).
+
+It also decides what there is to serve. Every cluster has one complete
+definition for each version (`onoff.Definition(p)`, with `p` the version's
+`schema.VersionProfile`), and with it its `ClusterRevision`, attributes,
+commands and events; the access, name and requirement lookups of `schema` are
+methods of the profile, and a device type is the one of its version
+(`device.OnOffLightType(p)`). The Go types are the same in every version, so a
+host's code compiles for all of them. A device of a type the version does not
+have is withheld, as one a level removes is: `surface.WithheldError`, and one
+decision in the report (`absent-at-version`) that names the version. A struct
+field, an enum value or a bit the version does not have is refused by `Set`
+and by an event (`specserver.ErrInvalidValue`), and an event it does not have
+is `specserver.ErrNotEmitted`.
 
 A node that starts at another version than before raises its
 ConfigurationVersion. Its fabrics, endpoint numbers and state stay; a session

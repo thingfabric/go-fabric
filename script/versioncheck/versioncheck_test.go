@@ -16,7 +16,18 @@
 //     result of a schema.VersionProfile method, or a field, variable or
 //     method named SpecificationVersion, DataModelRevision or
 //     InteractionModelRevision;
+//   - the same with the revision of a cluster or a device type: the Revision
+//     of a spec.Cluster or a device.Type, the results of
+//     schema.VersionProfile.ClusterRevision and DeviceTypeRevision, and a
+//     variable that holds one;
+//   - the identity of two cluster definitions (spec.Cluster), which are one
+//     value a version;
+//   - a use of the line versiondef.Line returns outside a generated file, where
+//     the switch over it is the definition's lookup;
 //   - a call of schema.LevelSet.Has.
+//
+// Whether a definition has an element (def.Attribute(id) != nil) is what a
+// version states, not which one it is, and is not judged.
 //
 // A comparison with "", 0 or nil asks whether a value is there and is not
 // judged. The packages schema and surface are the resolution and are not
@@ -121,10 +132,78 @@ func typeName(t types.Type) string {
 	return n.Obj().Pkg().Path() + "." + n.Obj().Name()
 }
 
+// revisionOwners are the types whose Revision a version decides.
+var revisionOwners = map[string]bool{modulePath + "/cluster/spec.Cluster": true, modulePath + "/device.Type": true}
+
+// lineFunc returns a version's line: the key of the generated lookups.
+const lineFunc = modulePath + "/internal/versiondef.Line"
+
+// facts are a package's types and the variables that hold a revision.
+type facts struct {
+	*types.Info
+	revisions map[types.Object]bool
+}
+
+// factsOf collects the variables of p that are given a revision: rev, ok :=
+// p.ClusterRevision(id) has two results, so the variable is the only operand a
+// comparison shows.
+func factsOf(p *packages.Package) facts {
+	f := facts{p.TypesInfo, map[types.Object]bool{}}
+	for _, file := range p.Syntax {
+		ast.Inspect(file, func(n ast.Node) bool {
+			a, ok := n.(*ast.AssignStmt)
+			if !ok {
+				return true
+			}
+			for i, r := range a.Rhs {
+				id, ok := a.Lhs[i].(*ast.Ident)
+				if !ok || !isRevision(f, r) {
+					continue
+				}
+				if o := f.ObjectOf(id); o != nil && o.Name() != "_" {
+					f.revisions[o] = true
+				}
+			}
+			return true
+		})
+	}
+	return f
+}
+
+// isRevision reports whether x is a definition's or a device type's revision.
+func isRevision(info facts, x ast.Expr) bool {
+	switch e := ast.Unparen(x).(type) {
+	case *ast.SelectorExpr:
+		return e.Sel.Name == "Revision" && revisionOwners[typeName(info.TypeOf(e.X))]
+	case *ast.CallExpr:
+		f := callee(info, e)
+		return f == modulePath+"/schema.ClusterRevision" || f == modulePath+"/schema.DeviceTypeRevision"
+	}
+	return false
+}
+
+// callee is the function x calls, "" when it is none of a package.
+func callee(info facts, x *ast.CallExpr) string {
+	var id *ast.Ident
+	switch f := ast.Unparen(x.Fun).(type) {
+	case *ast.SelectorExpr:
+		id = f.Sel
+	case *ast.Ident:
+		id = f
+	default:
+		return ""
+	}
+	f, ok := info.Uses[id].(*types.Func)
+	if !ok || f.Pkg() == nil {
+		return ""
+	}
+	return f.Pkg().Path() + "." + f.Name()
+}
+
 // isVersion reports whether x is a version or a revision: by its type, by
 // the VersionProfile method it calls, or by the name it travels under. A
 // conversion, a dereference and a parenthesis hide nothing.
-func isVersion(info *types.Info, x ast.Expr) bool {
+func isVersion(info facts, x ast.Expr) bool {
 	x = ast.Unparen(x)
 	if versionTypes[typeName(info.TypeOf(x))] {
 		return true
@@ -133,12 +212,15 @@ func isVersion(info *types.Info, x ast.Expr) bool {
 	case *ast.StarExpr:
 		return isVersion(info, e.X)
 	case *ast.Ident:
-		return versionNames[e.Name]
+		return versionNames[e.Name] || info.revisions[info.ObjectOf(e)]
 	case *ast.SelectorExpr:
-		return versionNames[e.Sel.Name]
+		return versionNames[e.Sel.Name] || isRevision(info, e)
 	case *ast.CallExpr:
 		if tv, ok := info.Types[e.Fun]; ok && tv.IsType() && len(e.Args) == 1 {
 			return isVersion(info, e.Args[0])
+		}
+		if callee(info, e) == lineFunc {
+			return true
 		}
 		if sel, ok := ast.Unparen(e.Fun).(*ast.SelectorExpr); ok {
 			return versionNames[sel.Sel.Name] || typeName(info.TypeOf(sel.X)) == modulePath+"/schema.VersionProfile"
@@ -149,7 +231,7 @@ func isVersion(info *types.Info, x ast.Expr) bool {
 
 // isAbsence reports whether x is "", 0 or nil: a comparison with it asks
 // whether a value is there.
-func isAbsence(info *types.Info, x ast.Expr) bool {
+func isAbsence(info facts, x ast.Expr) bool {
 	tv := info.Types[x]
 	if tv.IsNil() {
 		return true
@@ -168,12 +250,15 @@ func isAbsence(info *types.Info, x ast.Expr) bool {
 }
 
 // comparesVersion reports whether n decides by a version.
-func comparesVersion(info *types.Info, n ast.Node) bool {
+func comparesVersion(info facts, n ast.Node) bool {
 	switch n := n.(type) {
 	case *ast.BinaryExpr:
 		switch n.Op {
 		case token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ:
-			return (isVersion(info, n.X) || isVersion(info, n.Y)) && !isAbsence(info, n.X) && !isAbsence(info, n.Y)
+			if isAbsence(info, n.X) || isAbsence(info, n.Y) {
+				return false
+			}
+			return isVersion(info, n.X) || isVersion(info, n.Y) || typeName(info.TypeOf(n.X)) == modulePath+"/cluster/spec.Cluster"
 		default:
 			return false
 		}
@@ -187,13 +272,23 @@ func comparesVersion(info *types.Info, n ast.Node) bool {
 		if sel.Sel.Name == "Has" && typeName(info.TypeOf(sel.X)) == modulePath+"/schema.LevelSet" {
 			return true
 		}
-		f, ok := info.Uses[sel.Sel].(*types.Func)
-		if !ok || f.Pkg() == nil || !comparers[f.Pkg().Path()+"."+f.Name()] {
+		if !comparers[callee(info, n)] {
 			return false
 		}
 		return slices.ContainsFunc(n.Args, func(a ast.Expr) bool { return isVersion(info, a) })
 	}
 	return false
+}
+
+// isLookup reports whether n is a generated file's switch over the line of a
+// version: the definition's lookup by version.
+func isLookup(info facts, f *ast.File, n ast.Node) bool {
+	sw, ok := n.(*ast.SwitchStmt)
+	if !ok || !ast.IsGenerated(f) {
+		return false
+	}
+	call, ok := sw.Tag.(*ast.CallExpr)
+	return ok && callee(info, call) == lineFunc
 }
 
 // funcName is the exception key's function part: "Recv.Name", "Name", or
@@ -223,6 +318,7 @@ func funcName(fd *ast.FuncDecl) string {
 func scan(pkgs []*packages.Package, root string) (found map[string]int, where []string) {
 	found = map[string]int{}
 	for _, p := range pkgs {
+		info := factsOf(p)
 		for _, f := range p.Syntax {
 			file := p.Fset.Position(f.Pos()).Filename
 			rel, err := filepath.Rel(root, file)
@@ -233,7 +329,7 @@ func scan(pkgs []*packages.Package, root string) (found map[string]int, where []
 			for _, d := range f.Decls {
 				fn, _ := d.(*ast.FuncDecl)
 				ast.Inspect(d, func(n ast.Node) bool {
-					if n != nil && comparesVersion(p.TypesInfo, n) {
+					if n != nil && !isLookup(info, f, n) && comparesVersion(info, n) {
 						found[rel+": "+funcName(fn)]++
 						where = append(where, fmt.Sprintf("%s:%d in %s", rel, p.Fset.Position(n.Pos()).Line, funcName(fn)))
 					}
@@ -298,7 +394,7 @@ func TestTheGuardSeesAComparison(t *testing.T) {
 	}
 	found, where := scan(load(t, "./script/versioncheck/testdata/fixture"), root)
 	const file = "script/versioncheck/testdata/fixture/fixture.go: "
-	names := []string{"Constant", "Contained", "Converted", "Level", "LevelSet", "Peer", "Profile", "Revision", "Switched"}
+	names := []string{"ClusterRevision", "Constant", "Contained", "Converted", "DefinitionRevision", "Definitions", "DeviceTypeRevision", "Level", "LevelSet", "Line", "Peer", "Profile", "Revision", "Switched", "TypeRevision"}
 	want := make([]string, 0, len(names))
 	for _, n := range names {
 		want = append(want, file+"compares"+n)

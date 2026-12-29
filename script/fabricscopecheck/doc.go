@@ -27,8 +27,9 @@
 //     and each must implement contract.FabricScopedState, or [listed]
 //     gives the reason the cluster's server holds no fabric state;
 //   - every package that builds a server over the cluster's generated
-//     definition — a call of specserver.NewElements, specserver.New or mustInstance with
-//     the definition package's Definition, outside cluster/spec — must
+//     definition — a call of specserver.NewElements, specserver.New,
+//     mustInstance, derived, boundOnce or versiondef.Derive with the definition
+//     package's Definition, outside cluster/spec — must
 //     have a registry entry for the cluster in that package, or the
 //     cluster is listed. This is how a new hand-written server is found.
 //
