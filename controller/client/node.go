@@ -271,8 +271,9 @@ func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, d
 	// The job takes its place in the queue under the lock, so two applies
 	// that run concurrently write and deliver in the order they changed
 	// the image.
+	held := jobCharge(em, saves)
 	if !deferred {
-		claimed := n.jobs.claim(job)
+		claimed := n.jobs.claim(job, held)
 		n.mu.Unlock()
 		if claimed {
 			n.jobs.runClaimed(job)
@@ -280,9 +281,26 @@ func (n *Node) applyWith(ctx context.Context, sc scope, r *Report, emitEvents, d
 		return
 	}
 	// The back-pressure wait comes after the lock, since a job may need it.
-	pending := n.jobs.add(job)
+	full := n.jobs.addHolding(job, held)
 	n.mu.Unlock()
-	n.jobs.throttle(pending)
+	n.jobs.throttle(full)
+}
+
+// jobCharge is what a report's job holds until it ran: its events
+// ([eventCharge]) and the stored form of the values it writes.
+func jobCharge(em []emission, saves []saveJob) int {
+	charge := 0
+	for i := range em {
+		if em[i].kind == emitEvent {
+			charge += eventCharge(&em[i].event)
+		}
+	}
+	for i := range saves {
+		for _, b := range saves[i].values {
+			charge += len(b)
+		}
+	}
+	return charge
 }
 
 // deliverApplied runs the hooks of one applied report: the structure's
@@ -399,6 +417,7 @@ func (n *Node) IntervalBounds(floor, ceiling peer.Setting[time.Duration]) (minFl
 // (applyWith). A panic in an observer is logged, never raised
 // (ClientStructureEvents.ts:155-161).
 func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
+	raised := false
 	for i := range em {
 		e := &em[i]
 		switch e.kind {
@@ -414,8 +433,11 @@ func (n *Node) deliver(ctx context.Context, em []emission, live bool) {
 			fire(ctx, n, "changed", &n.on.changed, &n.all.changed, struct{}{})
 			n.evaluateSeeded(ctx)
 		case emitEvent:
-			n.deliverEvent(ctx, &e.event, live)
+			raised = n.deliverEvent(ctx, &e.event, live) || raised
 		}
+	}
+	if raised {
+		n.saveEventCursor() //nolint:contextcheck // the node's own store write runs under its storeIO: a cancelled caller must not cut it off
 	}
 }
 

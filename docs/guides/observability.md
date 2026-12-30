@@ -533,7 +533,8 @@ subscription's, its bootstrap read's and the newly-commissioned read's:
 `Node.EventHistory(since, limit)` returns them oldest first (`since`
 inclusive, a positive `limit` keeps the newest) as `client.RecordedEvent`,
 the event with its decoded payload. `Config.EventHistory` sizes it (0 keeps
-`client.DefaultEventHistory`, 100; negative keeps none); it is memory only
+`client.DefaultEventHistory`, 100; negative keeps none), and large events
+take the place of several ([Limits](limits.md)); it is memory only
 and `Node.Erase` clears it. An event is in the history when `Hooks.Event`
 runs, so that hook is its change notification. matter.js's `ClientNode`
 keeps no history; this is the module's own (`BD-Matter-ClientNodeEventHistory`).

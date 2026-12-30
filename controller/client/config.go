@@ -24,7 +24,9 @@ type Config struct {
 	FlushInterval time.Duration
 	// EventHistory is the number of events the node keeps for
 	// [Node.EventHistory], the oldest dropped first: 0 keeps
-	// [DefaultEventHistory], a negative value none.
+	// [DefaultEventHistory], a negative value none. Large events take the
+	// place of several: the history holds 16 KiB for each event it has room
+	// for.
 	EventHistory int
 	// Logger receives the diagnostics; nil is the registry's logger.
 	Logger *slog.Logger
