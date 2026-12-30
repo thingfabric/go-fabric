@@ -23,6 +23,10 @@ import (
 // (packages/protocol/src/dcl/DclVendorInfoService.ts:41-48 at 2fc8945be):
 // the ledger's vendor record normalised, an unset preferred name or
 // landing page "" (#normalizeDclVendor, :391-403).
+//
+// Every text is the vendor's own, as it wrote it into the ledger, and
+// VendorLandingPageURL is not checked: a host that shows it as a link takes an
+// https:// or http:// URL only and refuses any other scheme.
 type VendorInfo struct {
 	VendorID             datatype.VendorID `json:"vendorId"`
 	VendorName           string            `json:"vendorName"`
@@ -37,6 +41,10 @@ type VendorInfo struct {
 // ledger with its bitmaps kept as the ledger states them (matter.js decodes
 // them into flag objects) and the maintenance URL under its ProductInfo
 // name. An unset URL is "", an unset revision 0.
+//
+// Every text and URL is the vendor's own, as it wrote it into the ledger, and
+// none is checked: a host that shows a URL as a link takes an https:// or
+// http:// URL only and refuses any other scheme, and shows a text as text.
 type ProductInfo struct {
 	DeviceTypeID                               datatype.DeviceTypeID
 	ProductName                                string

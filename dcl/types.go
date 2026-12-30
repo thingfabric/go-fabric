@@ -124,9 +124,11 @@ type SoftwareVersion struct {
 	// MaxApplicableSoftwareVersion is math.MaxUint32 when the record
 	// states no maximum (unbounded).
 	MaxApplicableSoftwareVersion uint32
-	ReleaseNotesURL              string
-	SpecificationVersion         uint32
-	SchemaVersion                int
+	// ReleaseNotesURL is the vendor's text, not checked: a host that shows it
+	// as a link takes an https:// or http:// URL only.
+	ReleaseNotesURL      string
+	SpecificationVersion uint32
+	SchemaVersion        int
 }
 
 // rawSoftwareVersion is DclDeviceSoftwareVersionModelRaw
