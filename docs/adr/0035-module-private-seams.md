@@ -106,8 +106,8 @@ compiler did not check.
    `exchange.SendOptions.OnTransmitted`.
 5. **The one real cycle and the leaf helpers leave the seams.**
    `internal/sessionturn` (the session turn `cluster/camera` leaves) and
-   `internal/dclguard` (the response-body bound and the "destination
-   refused" sentinel) are shared internals, not seams; `internal/specbase`
+   `internal/destguard` (the HTTP client that refuses a destination that is
+   not public) are shared internals, not seams; `internal/specbase`
    carries the module-internal map form of a patch.
 
 ## Compared with the others and with before, the right cut
@@ -140,7 +140,7 @@ compiler did not check.
 ## Consequences
 
 - `README.md` §API stability lists `internal/sessionturn`,
-  `internal/dclguard`, `internal/specbase`, `internal/observe` and
+  `internal/destguard`, `internal/specbase`, `internal/observe` and
   `internal/serverlife` among the shared internals and no longer names
   `specseam` or `udpseam`; `script/docscheck` holds the list to the tree,
   `script/archcheck/layers.json` the layers.

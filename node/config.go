@@ -1101,8 +1101,10 @@ type OTAConfig struct {
 	// hosts; a list without [OTADownloadBDXSynchronous] fails the build.
 	TransferProtocols []OTADownloadProtocol
 	// HTTPClient sends an HTTPS download's GET; nil is the module's client,
-	// which follows a redirect only to an https:// target. A host's client
-	// keeps its own redirect policy (mattercore.OTARequestorConfig).
+	// which connects to public addresses only and follows a redirect only to
+	// an https:// target. Where the images are on the local network the host
+	// passes its own, such as an *http.Client; which addresses and redirects
+	// that one takes is the host's policy (mattercore.OTARequestorConfig).
 	HTTPClient OTAHTTPClient
 	// MaxDownloadSize is the largest OTA image in bytes a BDX or an HTTPS
 	// download accepts; 0 is 102,400,000 bytes, matter.js's default

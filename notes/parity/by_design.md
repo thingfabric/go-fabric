@@ -3006,8 +3006,8 @@ Content-Length, a failure while streaming being an `OtaDownloadError` with
 the status and the bytes received (`:1052-1060`). `cluster/core`'s
 requestor does the same, opt-in through `OTARequestorConfig.TransferProtocols`
 (`node.OTAConfig.TransferProtocols`; empty is BDX alone), the GET through
-an `OTAHTTPClient` (nil is the module's client over
-`http.DefaultTransport`), the body through the BDX path's `bdx.FileSink`
+an `OTAHTTPClient` (nil is the module's client, which connects to public
+addresses only, below), the body through the BDX path's `bdx.FileSink`
 temporary file, then `validateUpdateFile`. The size bound is matter.js's
 since `effbe2151`: one `maxDownloadSize` for BDX and HTTPS, default
 102,400,000 bytes (`OtaSoftwareUpdateRequestorServer.ts:1435-1441` at
@@ -3018,7 +3018,7 @@ since `effbe2151`: one `maxDownloadSize` for BDX and HTTPS, default
 received for that long — waiting for the response or between two reads of
 the body — is a stall; no total time is bounded, since a total timeout couples the image size to the link
 speed); and the module's client refusing a redirect whose target is not
-`https://` (`otaCheckRedirect`, at most ten redirects as `net/http`'s
+`https://` (`otaDefaultHTTPClient`, at most ten redirects as `net/http`'s
 default, `net/http/client.go` "stopped after 10 redirects"), which `fetch`
 would follow (the requestor refuses an `http://`
 image URI, and `validateUpdateFile` checks no signature, so a downgrade
@@ -3051,6 +3051,21 @@ since no total time is bounded (sentence
 corrected 2026-11-14); and a redirect must not
 lower the transport below the URI the requestor accepted; a host that needs
 more raises the idle timeout or supplies its own client.
+
+A fourth: the module's client connects to public addresses only. matter.js
+hands the provider's URI to `fetch` as it came
+(`OtaSoftwareUpdateRequestorServer.ts:1033` at `2fc8945be`). Here a loopback,
+private, link-local, unspecified or multicast address is refused when it is
+dialled, after the name is resolved, for the URI and every redirect, and
+behind the environment's proxy by the host the URL names: the guard of
+`BD-Matter-Controller-DclDownloadDestination`, one client for both
+(`internal/destguard`). A refused address is a GET without a response, so the
+provider counts as without update. Reasoning: the provider names the URI and
+the node sends the request, so the node must not be the way into the network
+it stands in. Who sees it: a node whose provider names an image on the local
+network, whose host passes its own `HTTPClient`; that one is not judged.
+Pinned by `cluster/core:TestOTARequestorHTTPS_PublicDestinationsOnly` and
+`internal/destguard:TestClientReachesAdmittedAddressesOnly`.
 
 ### BD-Matter-OTARequestor-AnnouncementAnsweredAtOnce — an AnnounceOTAProvider that arrives during a query is answered at once and handled when the query ends
 
@@ -10543,7 +10558,7 @@ matter.js holds a peer's sessions in one set over one exchange layer: the peer's
 
 ### BD-Matter-Controller-DclDownloadDestination — a URL a ledger names is fetched from public addresses only, an OTA record's over https only
 
-matter.js hands a ledger record's OTA URL to the platform's `fetch` with the method and a timeout and no redirect option (`packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693` at `db021da0`), so redirects are the platform fetch's default, and a CRL distribution point's URL the same way (`packages/protocol/src/dcl/DclCertificateService.ts:1639-1641`), with no check of the scheme in that file; the schema text it carries allows either scheme for a distribution point (Core §11.23.11.8 allows http and https for the URL; `packages/types/src/dcl/device-attestation-revocation.ts:98-101`). connectedhomeip's revocation-set script fetches a distribution point with no scheme check either (`credentials/generate_revocation_set.py:356`, `:459` at `6170af84`). Here, in `controller/dcl`, without a host `Client.HTTPClient`: a URL a ledger record names (an OTA image, or a CRL distribution point over http or https) and a URL the GitHub development-certificate mirror's API answers name connect to public addresses only. Loopback, private, link-local, unspecified and multicast destinations (IPv4, IPv6, IPv4-mapped) are refused at the dial, for the URL and every redirect hop. Behind the environment's proxy, a URL or redirect hop whose host is `localhost` or such an IP address is refused before it is handed over; the host is judged as net/http sends it, lower-cased, without a trailing dot, an IPv4 address in any inet_aton-style spelling counts, a host outside ASCII is not handed to a proxy, and a host name behind a proxy is the proxy's to resolve. Other special-use ranges (100.64.0.0/10, 64:ff9b::/96, 2002::/16) are not refused. A ledger record's OTA URL is fetched over `https:` only. A URL the host supplies itself (`OTAVersions.DownloadHostURL`, which `softwareupdate.Images.UpdateInfoFromURL` uses) keeps http and any address. `Client.AllowPrivateDestinations` admits the refused destinations, read from the client of the download (the `TestClient` for a test-net record); a host `HTTPClient` is the host's policy and is not guarded. By design: these URLs come from ledger data, not from the host; a distribution point keeps http, as the schema allows and both references fetch it. Who sees it: a lab whose ledger names hosts on its local network, which sets `AllowPrivateDestinations`; a ledger record whose OTA URL is `http:`, whose download fails. Pinned by `controller/dcl:TestPublicDestination`, `TestOTADownloadConnectsToPublicDestinationsOnly`, `TestOTADownloadByURLSchemesAndDestinations` and `TestGuardJudgesTheHostAsSent`, and by `controller/softwareupdate:TestImagesDownloadByOrigin`.
+matter.js hands a ledger record's OTA URL to the platform's `fetch` with the method and a timeout and no redirect option (`packages/protocol/src/dcl/DclOtaUpdateService.ts:690-693` at `db021da0`), so redirects are the platform fetch's default, and a CRL distribution point's URL the same way (`packages/protocol/src/dcl/DclCertificateService.ts:1639-1641`), with no check of the scheme in that file; the schema text it carries allows either scheme for a distribution point (Core §11.23.11.8 allows http and https for the URL; `packages/types/src/dcl/device-attestation-revocation.ts:98-101`). connectedhomeip's revocation-set script fetches a distribution point with no scheme check either (`credentials/generate_revocation_set.py:356`, `:459` at `6170af84`). Here, in `controller/dcl`, without a host `Client.HTTPClient`: a URL a ledger record names (an OTA image, or a CRL distribution point over http or https) and a URL the GitHub development-certificate mirror's API answers name connect to public addresses only. Loopback, private, link-local, unspecified and multicast destinations (IPv4, IPv6, IPv4-mapped) are refused at the dial, for the URL and every redirect hop. Behind the environment's proxy, a URL or redirect hop whose host is `localhost` or such an IP address is refused before it is handed over; the host is judged as net/http sends it, lower-cased, without a trailing dot, an IPv4 address in any inet_aton-style spelling counts, a host outside ASCII is not handed to a proxy, and a host name behind a proxy is the proxy's to resolve. Other special-use ranges (100.64.0.0/10, 64:ff9b::/96, 2002::/16) are not refused. A ledger record's OTA URL is fetched over `https:` only. A URL the host supplies itself (`OTAVersions.DownloadHostURL`, which `softwareupdate.Images.UpdateInfoFromURL` uses) keeps http and any address. `Client.AllowPrivateDestinations` admits the refused destinations, read from the client of the download (the `TestClient` for a test-net record); a host `HTTPClient` is the host's policy and is not guarded. By design: these URLs come from ledger data, not from the host; a distribution point keeps http, as the schema allows and both references fetch it. Who sees it: a lab whose ledger names hosts on its local network, which sets `AllowPrivateDestinations`; a ledger record whose OTA URL is `http:`, whose download fails. Pinned by `internal/destguard:TestPublicDestination`, `dcl:TestOTADownloadConnectsToPublicDestinationsOnly` and `TestOTADownloadByURLSchemesAndDestinations`, `controller/dcl:TestGuardJudgesTheHostAsSent`, and by `controller/softwareupdate:TestImagesDownloadByOrigin`.
 
 ### BD-Matter-OwedFabricEvents — a fabric's rolled-back add or update is recorded in the store until the fabric hooks have heard it
 

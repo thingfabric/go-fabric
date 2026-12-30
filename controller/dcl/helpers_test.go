@@ -36,8 +36,8 @@ import (
 	"thingfabric.dev/go-fabric/controller/attestation"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/dcl"
-	"thingfabric.dev/go-fabric/internal/dclguard"
 	"thingfabric.dev/go-fabric/internal/dclseam"
+	"thingfabric.dev/go-fabric/internal/destguard"
 )
 
 var (
@@ -551,7 +551,7 @@ func standInCSA(signer testCert) cdSignerCheck {
 // guardedClient is a ledger client whose ledger-named downloads go through
 // a destination guard built from cfg (dclseam.Client.SetTestGuard): the guard is
 // dcl's, reached through the seam.
-func guardedClient(t *testing.T, cfg dclguard.GuardConfig) *dcl.Client {
+func guardedClient(t *testing.T, cfg destguard.Config) *dcl.Client {
 	t.Helper()
 	c := &dcl.Client{}
 	dclseam.Of(c).SetTestGuard(cfg)

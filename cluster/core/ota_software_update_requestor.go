@@ -31,6 +31,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
+	"thingfabric.dev/go-fabric/internal/destguard"
 	"thingfabric.dev/go-fabric/internal/hostcall"
 	"thingfabric.dev/go-fabric/internal/pairsignal"
 	"thingfabric.dev/go-fabric/internal/versiondef"
@@ -187,10 +188,15 @@ type OTARequestorConfig struct {
 	// refused, as is another protocol.
 	TransferProtocols []provdef.DownloadProtocolEnum
 	// HTTPClient sends the GET of an HTTPS download; *http.Client
-	// implements it. nil is the module's client: http.DefaultTransport,
-	// and a redirect followed only to an https:// target, ten at most. A
-	// host's client — proxy, TLS roots — keeps its own redirect policy,
-	// so the https-only rule is the host's to set there.
+	// implements it. The provider names the URL, so nil is a client of the
+	// module that connects to public addresses only: a loopback, private,
+	// link-local, unspecified or multicast address is refused when it is
+	// dialled, for the URL and every redirect, and a redirect is followed
+	// only to an https:// target, ten at most. The environment's proxy is
+	// used, which resolves the names it is handed. A host whose provider
+	// names images on the local network passes a client of its own; that one
+	// — proxy, TLS roots, addresses — is the host's policy, redirects
+	// included.
 	HTTPClient OTAHTTPClient
 	// MaxDownloadSize is the size in bytes up to which an image is
 	// downloaded, over BDX as over HTTPS: the room the device has for one.
@@ -255,7 +261,8 @@ type OTAProviderConnector interface {
 // context, which ends when the download stalls for
 // [OTARequestorConfig].HTTPSIdleTimeout. Its redirect policy is its own:
 // only the module's client, used when [OTARequestorConfig].HTTPClient is
-// nil, refuses a redirect to a target other than https://.
+// nil, refuses a redirect to a target other than https:// and an address
+// that is not public.
 type OTAHTTPClient interface {
 	Do(req *http.Request) (*http.Response, error)
 }
@@ -442,8 +449,8 @@ func NewOTASoftwareUpdateRequestor(cfg OTARequestorConfig) (*OTASoftwareUpdateRe
 	} else {
 		cfg.TransferProtocols = slices.Clone(cfg.TransferProtocols)
 	}
-	if cfg.HTTPClient == nil {
-		cfg.HTTPClient = otaDefaultHTTPClient(nil)
+	if cfg.HTTPClient == nil && slices.Contains(cfg.TransferProtocols, provdef.DownloadProtocolHttps) {
+		cfg.HTTPClient = otaDefaultHTTPClient(destguard.Default())
 	}
 	switch {
 	case cfg.MaxDownloadSize < 0:

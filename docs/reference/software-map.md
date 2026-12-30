@@ -142,7 +142,7 @@ flowchart TD
   L5 -->|19| L0
   L4 -->|294| L3
   L4 -->|14| L2
-  L4 -->|191| L0
+  L4 -->|192| L0
   L3 -->|26| L2
   L3 -->|13| L1
   L3 -->|634| L0
@@ -498,7 +498,7 @@ flowchart TD
 | `internal/caseauth` | Package caseauth tells a request that arrived over a CASE session apart, for the cluster servers that answer a command over CASE only (the connectedhomeip servers' \`authMode == Access::AuthMode::kCase\`). |
 | `internal/changetx` | Package changetx is the call-scoped collector of one host set: the notifications a cluster server's SetAttributes makes while it applies one host set are collected in a \[Tx\] the call created on its own stack and passed to the setters it calls, and told once when the call closes it — one \[contract.Change\] to the change listeners, then one to the report listeners — so the bridge, which advances a cluster's DataVersion once per Change, advances it once for the set. |
 | `internal/commissionbound` | Package commissionbound is the bound on a commissioning that controller.PairOptions.CommissionTimeout and client.CommissionOptions.CommissionTimeout set (go-fabric#554, #675): one implementation for both. |
-| `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard. |
+| `internal/dclseam` | Package dclseam carries the one-way seam through which the commissioner's ledger machinery in controller/dcl reaches the internals of the ledger client in package dcl: the guarded client of a ledger-named download, the client of a host-configured request and, for the tests of the CRL and GitHub downloads, the test seam of the destination guard, which is internal/destguard's. |
 | `internal/exchangeseam` | Package exchangeseam carries the one-way seams into client/exchange that are not public API. |
 | `internal/interactionseam` | Package interactionseam carries the one-way seams into client/interaction that are not public API. |
 | `internal/keysetrule` | Package keysetrule is the one rule of which epochs a group key set has: what a member takes of a KeySetWrite (cluster/core) is what a controller keeps to send with (controller.Groups). |
@@ -576,9 +576,9 @@ flowchart TD
 | `internal/attestcert` | Package attestcert parses an attestation certificate by its role: a DAC, a PAI, a PAA or a CD signer, each with the extensions and the profile matter.js asks of it (Certificate.parseAsn1Certificate and Paa/Pai/Dac.fromAsn1, packages/protocol/src/certificate/kinds/Certificate.ts and AttestationCertificates.ts at effbe2151), on top of crypto/x509's parser. |
 | `internal/attestids` | Package attestids reads the Matter vendor and product id of an attestation certificate's distinguished name — the one implementation of that rule. |
 | `internal/clockvar` | Package clockvar holds a \[clock.Clock\] that a component's SetClock may replace while its goroutines read it: an atomic pointer, so a reader never needs the component's own lock (some read it while holding that lock, which a mutex-guarded clock would deadlock on). |
-| `internal/dclguard` | Package dclguard holds what the ledger client in package dcl and the commissioner's downloads in controller/dcl share about the destination guard of a ledger-named download and the bound on an answer: plain values both import, so neither reads them through a seam (the CRL download and the GitHub fallback stayed with the commissioner, the guard with dcl). |
 | `internal/deepcopy` | Package deepcopy holds the one list copy the cluster servers share: a list of generated values copied entry by entry through each entry's generated Clone (clustergen), so a list a server hands out or takes in shares no list, octet string or pointer with the state it serves. |
 | `internal/der` | Package der is the module's one decoder of DER as a tree of nodes, for input nobody vouches for: a device's attestation certificates and Certification Declaration (controller/attestation) and a CRL from the network (controller/dcl). |
+| `internal/destguard` | Package destguard is the HTTP client of a download whose URL somebody else named: a record of the ledger, an answer of the GitHub API, an OTA provider. |
 | `internal/forward` | Package forward has the switches of behaviour that is written before the specification revision it belongs to is out. |
 | `internal/hostcall` | Package hostcall is the entry of a host call: the context a host hands a method that changes module state — a generated typed server's Set, MarkChanged and Record&lt;Event&gt;, a kit server's host mutator, specserver's SetAttributes and EmitEvent — passes \[Enter\] before any of the call's work sees it (issue #811). |
 | `internal/idvalue` | Package idvalue turns the Matter identifier types of package datatype back into the plain integers they are on the wire, for the code that dispatches on a value's dynamic Go type: the attribute value writers, the numeric coercions of a written value and the store's sealing. |

@@ -643,23 +643,18 @@ var (
 )
 
 // otaDefaultHTTPClient is the client of a requestor without
-// [OTARequestorConfig].HTTPClient: rt (nil is http.DefaultTransport), and
-// [otaCheckRedirect].
-func otaDefaultHTTPClient(rt http.RoundTripper) *http.Client {
-	return &http.Client{Transport: rt, CheckRedirect: otaCheckRedirect}
-}
-
-// otaCheckRedirect follows a redirect to an https:// target only — fetch
-// follows any (BD-Matter-OTARequestor-HTTPS) — and stops after ten, as
-// net/http's default policy does.
-func otaCheckRedirect(req *http.Request, via []*http.Request) error {
-	if req.URL.Scheme != "https" {
-		return errOtaHTTPSRedirectScheme
+// [OTARequestorConfig].HTTPClient: guarded ([destguard.Default]), which connects
+// to public addresses only, and a redirect followed to an https:// target only —
+// fetch follows any (BD-Matter-OTARequestor-HTTPS), to any address.
+func otaDefaultHTTPClient(guarded *http.Client) *http.Client {
+	c := *guarded
+	c.CheckRedirect = func(req *http.Request, via []*http.Request) error {
+		if req.URL.Scheme != "https" {
+			return errOtaHTTPSRedirectScheme
+		}
+		return guarded.CheckRedirect(req, via)
 	}
-	if len(via) >= 10 {
-		return errors.New("core: OTA HTTPS download stopped after 10 redirects")
-	}
-	return nil
+	return &c
 }
 
 // otaFetchRejected is a GET that got no response: matter.js's fetch

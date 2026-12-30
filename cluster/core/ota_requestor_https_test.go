@@ -5,9 +5,13 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
+	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"os"
 	"slices"
 	"strconv"
@@ -17,6 +21,7 @@ import (
 
 	"thingfabric.dev/go-fabric/cluster/spec"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/internal/destguard"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 
 	provdef "thingfabric.dev/go-fabric/cluster/spec/otasoftwareupdateprovider"
@@ -34,17 +39,23 @@ import (
 // otaHTTPSServer serves the harness image over TLS. handler, when set,
 // replaces the plain answer; hits counts the requests.
 type otaHTTPSServer struct {
-	srv  *httptest.Server
-	hits atomic.Int32
+	srv         *httptest.Server
+	hits, conns atomic.Int32
 }
 
 func newOtaHTTPSServer(t *testing.T, handler http.HandlerFunc) *otaHTTPSServer {
 	t.Helper()
 	s := &otaHTTPSServer{}
-	s.srv = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	s.srv = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.hits.Add(1)
 		handler(w, r)
 	}))
+	s.srv.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			s.conns.Add(1)
+		}
+	}
+	s.srv.StartTLS()
 	t.Cleanup(s.srv.Close)
 	return s
 }
@@ -236,9 +247,9 @@ func TestOTARequestorHTTPS_Redirect(t *testing.T) {
 			})
 			h := newHTTPSHarness(t, s, func(c *OTARequestorConfig) {
 				if !tc.hostClient {
-					// The module's client, over a transport that trusts the
-					// test server's certificate.
-					c.HTTPClient = otaDefaultHTTPClient(s.srv.Client().Transport)
+					// The module's client, which trusts the test server's
+					// certificate and admits its loopback address.
+					c.HTTPClient = otaDefaultHTTPClient(destguard.New(destguard.Config{TLS: trustingOf(s.srv), Admit: admitting(s.srv)}))
 				}
 			})
 			img = h.image(2)
@@ -254,6 +265,56 @@ func TestOTARequestorHTTPS_Redirect(t *testing.T) {
 				t.Fatalf("%d+%d requests, applied %v", s.hits.Load(), plainHits.Load(), h.applier.applied)
 			}
 		})
+	}
+}
+
+// trustingOf is a TLS configuration that trusts srv, and admitting the guard's
+// exception for its address.
+func trustingOf(srv *httptest.Server) *tls.Config {
+	pool := x509.NewCertPool()
+	pool.AddCert(srv.Certificate())
+	return &tls.Config{RootCAs: pool, MinVersion: tls.VersionTLS12}
+}
+
+func admitting(srv *httptest.Server) func(netip.AddrPort) bool {
+	own := netip.MustParseAddrPort(srv.Listener.Addr().String())
+	return func(ap netip.AddrPort) bool { return ap == own }
+}
+
+// TestOTARequestorHTTPS_PublicDestinationsOnly: without a client of the host
+// the image is fetched from public addresses only. A URI on loopback, and a
+// redirect to another loopback server, end the update without a connection
+// there; a host's client reaches the server.
+func TestOTARequestorHTTPS_PublicDestinationsOnly(t *testing.T) {
+	t.Parallel()
+	var img []byte
+	image := newOtaHTTPSServer(t, func(w http.ResponseWriter, r *http.Request) { imageHandler(img, true)(w, r) })
+	redirecting := newOtaHTTPSServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, image.srv.URL+"/image.ota", http.StatusFound)
+	})
+	for _, tc := range []struct {
+		name   string
+		asked  *otaHTTPSServer
+		client OTAHTTPClient
+	}{
+		{"the URI", image, nil},
+		{"a redirect", redirecting, otaDefaultHTTPClient(destguard.New(destguard.Config{TLS: trustingOf(redirecting.srv), Admit: admitting(redirecting.srv)}))},
+	} {
+		h := newHTTPSHarness(t, tc.asked, func(c *OTARequestorConfig) { c.HTTPClient = tc.client })
+		img = h.image(2)
+		h.r.performUpdateQuery(context.Background())
+		if image.hits.Load() != 0 || image.conns.Load() != 0 || len(h.applier.applied) != 0 {
+			t.Errorf("%s: %d connections and %d requests to the loopback server, applied %v", tc.name, image.conns.Load(), image.hits.Load(), h.applier.applied)
+		}
+	}
+	if redirecting.hits.Load() != 1 {
+		t.Errorf("the redirecting server had %d requests, want 1", redirecting.hits.Load())
+	}
+	h := newHTTPSHarness(t, image, nil)
+	img = h.image(2)
+	h.r.performUpdateQuery(context.Background())
+	if len(h.applier.applied) != 1 {
+		t.Error("a client of the host does not reach the loopback server")
 	}
 }
 
@@ -571,7 +632,7 @@ func TestOTARequestorHTTPS_Config(t *testing.T) {
 	}
 	list[1] = provdef.DownloadProtocolBdxSynchronous
 	hc, ok := r.cfg.HTTPClient.(*http.Client)
-	if r.cfg.TransferProtocols[1] != provdef.DownloadProtocolHttps || !ok || hc.Transport != nil || hc.CheckRedirect == nil ||
+	if r.cfg.TransferProtocols[1] != provdef.DownloadProtocolHttps || !ok || hc.Transport != destguard.Default().Transport || hc.CheckRedirect == nil ||
 		r.cfg.MaxDownloadSize != defaultOtaMaxDownloadSize || r.cfg.HTTPSIdleTimeout != defaultOtaHTTPSIdleTimeout {
 		t.Fatalf("config %+v", r.cfg)
 	}
@@ -587,13 +648,13 @@ func TestOTARequestorHTTPS_Config(t *testing.T) {
 		}
 		return q
 	}
-	if err := otaCheckRedirect(req("https://a.example/x"), make([]*http.Request, 9)); err != nil {
+	if err := hc.CheckRedirect(req("https://a.example/x"), make([]*http.Request, 9)); err != nil {
 		t.Fatal(err)
 	}
-	if err := otaCheckRedirect(req("https://a.example/x"), make([]*http.Request, 10)); err == nil {
+	if err := hc.CheckRedirect(req("https://a.example/x"), make([]*http.Request, 10)); err == nil {
 		t.Fatal("an eleventh redirect followed")
 	}
-	if err := otaCheckRedirect(req("http://a.example/x"), nil); !errors.Is(err, errOtaHTTPSRedirectScheme) {
+	if err := hc.CheckRedirect(req("http://a.example/x"), nil); !errors.Is(err, errOtaHTTPSRedirectScheme) {
 		t.Fatalf("http:// target: %v", err)
 	}
 }
