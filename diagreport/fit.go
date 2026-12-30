@@ -7,9 +7,9 @@ import "encoding/json"
 
 // Fit shortens r until its JSON — indented, as [Report.JSON] writes it —
 // is at most limit bytes (≤ 0 is [MaxBytes]). It drops entries from the
-// middle of the log and then of the messages — the first entries show how
-// the attempt began, the last how it ended — then the host's sections,
-// then the steps' data, and names each cut in r.Truncated, adding to a
+// middle of the log, then of the messages and then of a camera session's
+// signals — the first entries show how the attempt began, the last how it
+// ended — then the host's sections, then the steps' data, and names each cut in r.Truncated, adding to a
 // cut a recorder made before. A report still over the limit after every
 // cut carries the cut "over-limit" with its excess in bytes: it is never
 // given up on silently. Fit reports whether it cut anything.
@@ -31,6 +31,8 @@ func (r *Report) Fit(limit int) bool {
 			r.Messages = dropMiddle(r, "messages", r.Messages, over, func(Message) int { return messageBytes })
 		case len(r.Log) > 2:
 			r.Log = dropMiddle(r, "log", r.Log, over, recordBytes)
+		case r.Camera != nil && len(r.Camera.Signals) > 2:
+			r.Camera.Signals = dropMiddle(r, "camera.signals", r.Camera.Signals, over, signalBytes)
 		case len(r.Sections) > 0:
 			r.noteTruncated("sections", len(r.Sections))
 			r.Sections = nil
@@ -58,6 +60,15 @@ func (r *Report) dropStepData() bool {
 
 // messageBytes is about one message's JSON.
 const messageBytes = 420
+
+// signalBytes is a camera signal's size in a report's indented JSON.
+func signalBytes(s CameraSignal) int {
+	b, err := json.MarshalIndent(s, "      ", "  ")
+	if err != nil {
+		return messageBytes
+	}
+	return len(b)
+}
 
 func recordBytes(l LogRecord) int {
 	n := 80 + len(l.Message)
