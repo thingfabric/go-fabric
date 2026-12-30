@@ -47,10 +47,13 @@ func (d *display) CancelMessage(_ context.Context, id []byte) error {
 }
 
 // msgEvents records the events of a Messages server.
-type msgEvents struct{ ids []datatype.EventID }
+type msgEvents struct {
+	ids  []datatype.EventID
+	data []any
+}
 
-func (e *msgEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, _ any, _ contract.EventPriority) {
-	e.ids = append(e.ids, event)
+func (e *msgEvents) MatterEmitEvent(_ context.Context, _ datatype.EndpointNumber, _ datatype.ClusterID, event datatype.EventID, data any, _ contract.EventPriority) {
+	e.ids, e.data = append(e.ids, event), append(e.data, data)
 }
 
 func messageID(b byte) []byte { return bytes.Repeat([]byte{b}, 16) }
