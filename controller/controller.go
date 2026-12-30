@@ -1449,7 +1449,8 @@ type PairOptions struct {
 	Progress func(ctx context.Context, step PairingStep)
 	// NodeID is the operational node id the commissioning assigns the
 	// device (commissioner.Options.NodeID); 0 draws a random one no peer
-	// of the fabric has. Any other id outside the operational range
+	// of the fabric has. A peer's id, and the controller's own, is
+	// [commissioner.ErrNodeIDConflict]. Any other id outside the operational range
 	// ([datatype.NodeID.IsOperational]) is [ErrConfiguration] before
 	// anything is sent.
 	NodeID datatype.NodeID

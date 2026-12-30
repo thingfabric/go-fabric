@@ -37,7 +37,7 @@ var (
 	// matter.js it is a class (ControllerCommissioningFlow.ts:249).
 	ErrFabricLabelConflict = errors.New("commissioner: fabric label conflict")
 	// ErrNodeIDConflict: the node id is already a peer of the fabric
-	// (ControllerCommissioningFlow.ts:261).
+	// (ControllerCommissioningFlow.ts:261), or the controller's own.
 	ErrNodeIDConflict = errors.New("commissioner: node id conflict")
 	// ErrOperativeConnectionFailed: there was no operational CASE connection
 	// (ControllerCommissioningFlow.ts:264).
