@@ -270,7 +270,7 @@ var variableKeySites = map[string][]string{
 	// SetSettings of configVersionValues and each drift's storeKey
 	// (surfaceKeys: rootSurfaceKey, endpointSurfaceKey + key or + "@" +
 	// the endpoint number)
-	"node/surface_stability.go:Node.announceSurface": {
+	"node/surface_stability.go:Node.persistAnnouncement": {
 		"basic_information.configuration_version", "bridged_configuration_version.<key>",
 		"basic_information.surface_digest", "bridged_surface_digest.<key>", "bridged_surface_digest.@<endpoint>",
 	},
