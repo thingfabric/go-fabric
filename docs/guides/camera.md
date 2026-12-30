@@ -74,7 +74,8 @@ the provider. While a hold for the peer exists, a signal for a session
 the requestor does not track waits for the registration — at most
 `camera.EarlySignalHoldTime` (5 s) from its arrival, timed on
 `RequestorConfig.Clock` — and is refused as in step 4 when the hold is
-released, the time runs out or the bridge quiesces the server. A
+released, the time runs out or the bridge quiesces the server. At most 32
+signals of one peer wait at once; one more is refused without a wait. A
 waiting signal does not hold up the peer's other messages on the same
 CASE session. Signals held for one session reach the port in no
 particular order once it is registered, as in matter.js: candidates may

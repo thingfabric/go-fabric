@@ -131,6 +131,14 @@ type Requestor struct {
 	profile *schema.VersionProfile
 }
 
+// maxHeldSignals is how many signals of one peer wait for their registration
+// at once. A camera that signals before its response is read sends an Offer
+// and the candidates it has until then; each signal that waits keeps its
+// payload and the goroutine that handles it. The module's own judgement:
+// matter.js holds any number
+// (WebRtcTransportRequestorServer.ts:361-388 at 2fc8945be).
+const maxHeldSignals = 32
+
 // signalWaiter is one held signal: the key it waits for, and whether a
 // committed change tracked that key since the signal started waiting
 // (matter.js re-checks #isHeld in the continuation of the committed change,
@@ -321,6 +329,16 @@ func (r *Requestor) isHeldLocked(key wrdef.SessionKey) bool {
 		}
 	}
 	return false
+}
+
+// waitingLocked is how many signals of key's peer wait. The caller holds mu.
+func (r *Requestor) waitingLocked(key wrdef.SessionKey) (n int) {
+	for w := range r.waiters {
+		if w.key.FabricIndex == key.FabricIndex && w.key.PeerNodeID == key.PeerNodeID {
+			n++
+		}
+	}
+	return n
 }
 
 // firstStream is a stream list's first id, null for none (matter.js
@@ -693,7 +711,9 @@ func (r *Requestor) refuse(ctx context.Context, signal wrdef.Signal, key wrdef.S
 // neither pub, nor mu, nor the spec server's lock (matter.js
 // lockOnInvoke = false, :57), and it hands its CASE session's turn to the
 // session's next message first, so the peer's other signals on that
-// session are not queued behind it. Mirrors matter.js
+// session are not queued behind it. With [maxHeldSignals] of its peer waiting
+// a signal does not wait, and is refused as after its time
+// (BD-Matter-Camera-HeldSignalsBounded). Mirrors matter.js
 // WebRtcTransportRequestorServer.ts:361-388 (#awaitRegistration).
 func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id uint16) (wrdef.SessionKey, error) {
 	// Only a peer has a node session behind it, and its fabric is the one
@@ -709,7 +729,7 @@ func (r *Requestor) awaitSession(ctx context.Context, signal wrdef.Signal, id ui
 	key := wrdef.SessionKey{ID: id, FabricIndex: fabric, PeerNodeID: node}
 	w := &signalWaiter{key: key}
 	r.mu.Lock()
-	held := r.isHeldLocked(key)
+	held := r.isHeldLocked(key) && r.waitingLocked(key) < maxHeldSignals
 	if held {
 		r.waiters[w] = struct{}{}
 	}

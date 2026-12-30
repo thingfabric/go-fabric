@@ -178,6 +178,38 @@ func (r *recorder) refused() []refusal {
 	return slices.Clone(r.refusals)
 }
 
+// TestHeldSignalsOfAPeerAreBounded: a hold keeps a bounded number of one
+// peer's signals; one more is refused at once, as after its wait. Another
+// peer's have a place of their own, and a wait that ends frees one.
+func TestHeldSignalsOfAPeerAreBounded(t *testing.T) {
+	t.Parallel()
+	const held = 32
+	f := newHoldFixture(t)
+	other := datatype.NodeID(peerNode + 1)
+	f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), datatype.NodeID(peerNode))
+	f.r.HoldUnknownSignals(datatype.FabricIndex(fabric1), other)
+	waiting := make([]<-chan error, held)
+	for i := range waiting {
+		waiting[i] = f.held(t, uint16(100+i)) //nolint:gosec // a small test count
+	}
+	if err := settled(t, f.offer(sessionID)); statusOf(err) != contract.StatusNotFound {
+		t.Fatalf("the signal above the bound: %v, want NOT_FOUND", err)
+	}
+	if got := f.clk.Pending(); got != held {
+		t.Fatalf("%d signals wait, want %d", got, held)
+	}
+	f.signal(commandCases[0], sessionID, datatype.FabricIndex(fabric1), other)
+	f.waitArmed(t, held+1)
+
+	f.register(t, 100)
+	if err := settled(t, waiting[0]); err != nil {
+		t.Fatal(err)
+	}
+	f.waitArmed(t, held)
+	f.held(t, sessionID)
+	f.clk.Advance(camera.EarlySignalHoldTime)
+}
+
 // TestParityMatterJS_RequestorHoldUnknownSignals is "holdUnknownSignals"
 // (WebRtcTransportRequestorServerTest.ts:712-1038).
 func TestParityMatterJS_RequestorHoldUnknownSignals(t *testing.T) { //nolint:gocognit,gocyclo,funlen,maintidx // one subtest per matter.js case
