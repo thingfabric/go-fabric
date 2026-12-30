@@ -19,7 +19,9 @@ import (
 // [Sink], the [thermostat.SchedulePort], the [thermostat.PresetStore] or the
 // [SuggestionStore]. The write or command waits for that call. The server
 // knows it by the call's context: under another one it does wait, and
-// neither returns. Once the call returned, its context is any other.
+// neither returns. Once the call returned, its context is any other. A change
+// listener is not refused and must not send them
+// ([ThermostatServer.OnAttributeChange]).
 var ErrInCommand = errors.New("thermo: sent from inside the host's call of a running thermostat write or command, which it would wait for")
 
 // inCall runs call, a call to a host's port made while the server's queue is

@@ -1520,7 +1520,13 @@ func companionsMoved(attrID datatype.AttributeID, st, next setpointState, saw, r
 
 // OnAttributeChange implements [contract.AttributeChangeNotifier]:
 // the setpoints a write's reconcile moved besides the written attribute.
-// cb gets the change's context, its cancellation stripped.
+// cb gets the change's context, its cancellation stripped. It may run while the
+// write, the command or the setter that made the change still holds the
+// server's queue, so it must not send the server what waits for that queue
+// ([ErrInCommand] lists it), nor wait for a goroutine that does; the server
+// cannot refuse it, since a listener may hand its context to work that runs
+// later and may wait. A goroutine of its own is free to
+// (device.Device.OnChangedAsync).
 func (s *ThermostatServer) OnAttributeChange(cb func(ctx context.Context, change contract.Change)) (unsubscribe func()) {
 	return s.changes.OnAttributeChange(cb)
 }
