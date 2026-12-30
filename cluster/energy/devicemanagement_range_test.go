@@ -11,11 +11,14 @@ import (
 	"testing/synctest"
 	"time"
 
+	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/cluster/energy"
 	"thingfabric.dev/go-fabric/cluster/spec"
 	dem "thingfabric.dev/go-fabric/cluster/spec/deviceenergymanagement"
+	"thingfabric.dev/go-fabric/cluster/spec/spectest"
 	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
+	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/versiontest"
 )
 
@@ -92,7 +95,7 @@ func TestDEMPowerRangeSelection(t *testing.T) {
 }
 
 // TestDEMPowerRangeChecks follows HandlePowerRangeAdjustRequest and
-// HandleCancelPowerRangeAdjustRequest (DeviceEnergyManagementCluster.cpp:838-934).
+// HandleCancelPowerRangeAdjustRequest (DeviceEnergyManagementCluster.cpp:840-935).
 func TestDEMPowerRangeChecks(t *testing.T) {
 	t.Parallel()
 	host := &rangeHost{}
@@ -120,6 +123,20 @@ func TestDEMPowerRangeChecks(t *testing.T) {
 		t.Fatal(err)
 	}
 	demWantStatus(t, "fault", demInvoke(srv, dem.CmdPowerRangeAdjustRequest, rangeRequest(mid, nil)), contract.StatusInvalidInState)
+	// On the wire the duration is held as the request is decoded, before the
+	// handler looks at the ESAState (BD-Matter-Preview17-RequestBounds).
+	for _, req := range []dem.PowerRangeAdjustRequestRequest{never, long} {
+		_, err := dem.Definition(versiontest.Of("1.7")).Command(dem.CmdPowerRangeAdjustRequest, spec.Request).Decode(spectest.Decode(t, spectest.Encode(t, req)))
+		demWantStatus(t, "on the wire", err, contract.StatusConstraintError)
+	}
+	// An ESAState the host set itself is no running adjustment.
+	if err := srv.SetEsaState(t.Context(), dem.ESAStatePowerAdjustActive); err != nil {
+		t.Fatal(err)
+	}
+	demWantStatus(t, "cancel without an adjustment", demInvoke(srv, dem.CmdCancelPowerRangeAdjustRequest, dem.CancelPowerRangeAdjustRequestRequest{}), contract.StatusFailure)
+	if st := srv.EsaState(); st != dem.ESAStatePowerAdjustActive {
+		t.Errorf("ESAState %d after a failed cancel, want the host's", st)
+	}
 	if len(host.calls) != 0 || len(ev.take()) != 0 || srv.PowerRangeAdjustment() != nil {
 		t.Errorf("a refused request reached the host: %v", host.calls)
 	}
@@ -209,6 +226,79 @@ func TestDEMPowerRangeLifecycle(t *testing.T) {
 		}
 		ended(dem.CauseUserOptOut, 0)
 	})
+}
+
+// TestDEMOptOutEndsThePauseBeforeTheRange: an opt-out ends a pause and a power
+// range adjustment in the order of SetOptOutState
+// (DeviceEnergyManagementDelegateImpl.cpp:1313-1337).
+func TestDEMOptOutEndsThePauseBeforeTheRange(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		cfg := rangeConfig(&rangeHost{})
+		cfg.Features |= dem.FeaturePowerForecastReporting | dem.FeaturePausable
+		cfg.AbsMinPower, cfg.AbsMaxPower = 1200000, 7600000
+		srv, err := energy.NewDeviceEnergyManagement(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ev := &energyEvents{}
+		srv.SetMatterEventEmitter(ev)
+		srv.SetEndpoint(3)
+		t.Cleanup(srv.Close)
+		forecast := triggerForecast(demEpoch(time.Now()))
+		for i := range forecast.Slots { // FA's fields
+			slot := &forecast.Slots[i]
+			slot.MinPowerAdjustment, slot.MaxPowerAdjustment, slot.MinDurationAdjustment, slot.MaxDurationAdjustment = nil, nil, nil, nil
+		}
+		forecast.EarliestStartTime, forecast.LatestEndTime = nil, nil // STA's
+		if err := srv.SetForecast(t.Context(), forecast); err != nil {
+			t.Fatal(err)
+		}
+		if err := demInvoke(srv, dem.CmdPowerRangeAdjustRequest, rangeRequest(new(int64(2000000)), nil)); err != nil {
+			t.Fatal(err)
+		}
+		if err := demInvoke(srv, dem.CmdPauseRequest, dem.PauseRequestRequest{Duration: 20, Cause: dem.AdjustmentCauseLocalOptimization}); err != nil {
+			t.Fatal(err)
+		}
+		ev.take()
+		if err := srv.SetOptOutState(t.Context(), dem.OptOutStateLocalOptOut); err != nil {
+			t.Fatal(err)
+		}
+		if ids := ev.ids(); !slices.Equal(ids, []datatype.EventID{dem.EventResumed, dem.EventPowerRangeAdjustEnd}) {
+			t.Errorf("events %v, want Resumed, then PowerRangeAdjustEnd", ids)
+		}
+	})
+}
+
+// TestDEMPowerRangeEndWithoutATime: an adjustment that ends while the node has
+// no time is told all the same, with Duration 0 (BD-Matter-Preview17-PowerRangeEnd).
+func TestDEMPowerRangeEndWithoutATime(t *testing.T) {
+	t.Parallel()
+	clk := clocktest.New(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC))
+	cfg := rangeConfig(&rangeHost{demHost{energyUs: 300}})
+	cfg.Clock = clk
+	srv, err := energy.NewDeviceEnergyManagement(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev := &energyEvents{}
+	srv.SetMatterEventEmitter(ev)
+	srv.SetEndpoint(3)
+	t.Cleanup(srv.Close)
+	if err := demInvoke(srv, dem.CmdPowerRangeAdjustRequest, rangeRequest(new(int64(2000)), nil)); err != nil {
+		t.Fatal(err)
+	}
+	ev.take()
+	clk.Set(time.Unix(0, 0)) // before the epoch of Matter: no time
+	if err := demInvoke(srv, dem.CmdCancelPowerRangeAdjustRequest, dem.CancelPowerRangeAdjustRequestRequest{}); err != nil {
+		t.Fatal(err)
+	}
+	if evs := ev.take(); len(evs) != 1 || evs[0].data != (dem.PowerRangeAdjustEndEvent{Cause: dem.CauseCancelled, EnergyUse: 300}) {
+		t.Errorf("events %+v, want PowerRangeAdjustEnd with Duration 0", evs)
+	}
+	if srv.PowerRangeAdjustment() != nil || srv.EsaState() != dem.ESAStateOnline {
+		t.Errorf("after the end: %+v, ESAState %d", srv.PowerRangeAdjustment(), srv.EsaState())
+	}
 }
 
 // TestDEMPowerRangeOverAReassembly: MatterClose holds the timer, SetEndpoint

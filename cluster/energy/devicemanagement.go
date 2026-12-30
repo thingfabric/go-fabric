@@ -400,9 +400,9 @@ func (s *DeviceEnergyManagementServer) SetForecast(ctx context.Context, f *dem.F
 // SetOptOutState records the user's opt-out and cancels what it opts out of,
 // as chip's delegate does (DeviceEnergyManagementDelegateImpl.cpp:1274-1377):
 // a Local opt-out over a Grid one, or the other way round, is OptOut; a
-// running power adjustment or pause whose cause the new state opts out of
-// ends with cause UserOptOut; a forecast adjusted for an opted-out cause
-// returns to InternalOptimization.
+// running power adjustment, pause or power range adjustment whose cause the new
+// state opts out of ends with cause UserOptOut, in that order; a forecast
+// adjusted for an opted-out cause returns to InternalOptimization.
 //
 // ctx is the host's: entered (internal/hostcall.Enter), the change's
 // observers and events see it, and the call is not abortable.
@@ -437,18 +437,18 @@ func (s *DeviceEnergyManagementServer) setOptOutState(ctx context.Context, tx *s
 			errs = append(errs, s.cancelPowerAdjustLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
 		}
 	}
-	if s.rangeInProgress {
-		if a := s.PowerRangeAdjustment(); a != nil &&
-			((local && a.Cause == dem.PowerAdjustReasonLocalOptimizationAdjustment) ||
-				(grid && a.Cause == dem.PowerAdjustReasonGridOptimizationAdjustment)) {
-			errs = append(errs, s.cancelRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
-		}
-	}
 	if s.pauseInProgress {
 		if f := s.Forecast(); f != nil &&
 			((local && f.ForecastUpdateReason == dem.ForecastUpdateReasonLocalOptimization) ||
 				(grid && f.ForecastUpdateReason == dem.ForecastUpdateReasonGridOptimization)) {
 			errs = append(errs, s.cancelPauseLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
+		}
+	}
+	if s.rangeInProgress {
+		if a := s.PowerRangeAdjustment(); a != nil &&
+			((local && a.Cause == dem.PowerAdjustReasonLocalOptimizationAdjustment) ||
+				(grid && a.Cause == dem.PowerAdjustReasonGridOptimizationAdjustment)) {
+			errs = append(errs, s.cancelRangeLocked(ctx, tx, contract.OriginHostSet, dem.CauseUserOptOut))
 		}
 	}
 	if f := s.Forecast(); f != nil {
@@ -775,7 +775,7 @@ func (s *DeviceEnergyManagementServer) cancelPowerAdjustRequest(ctx context.Cont
 }
 
 // powerRangeAdjustRequest is HandlePowerRangeAdjustRequest
-// (DeviceEnergyManagementCluster.cpp:840-909): the opt-out, the ESAState, the
+// (DeviceEnergyManagementCluster.cpp:840-910): the opt-out, the ESAState, the
 // duration and the bounds, each held to the absolute range and to the other;
 // what the host does with a bound the device cannot keep is its own answer.
 func (s *DeviceEnergyManagementServer) powerRangeAdjustRequest(ctx context.Context, fields any) (_ any, err error) {
@@ -867,19 +867,15 @@ func (s *DeviceEnergyManagementServer) rangeExpired(ctx context.Context, gen uin
 	_ = s.hook(func() error { return s.ranges.PowerRangeAdjustCompleted(ctx) })
 }
 
-// endRangeLocked clears the adjustment, returns to Online and tells the end;
-// without a running one it emits nothing.
+// endRangeLocked clears the running adjustment, returns to Online and tells
+// the end.
 func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, cause dem.CauseEnum) error {
 	s.rangeTimer.stop()
-	running := s.rangeInProgress
 	s.rangeInProgress = false
 	err := errors.Join(
 		s.setLocked(ctx, tx, origin, dem.AttrEsaState, dem.ESAStateOnline),
 		s.setLocked(ctx, tx, origin, dem.AttrPowerRangeAdjustment, nil),
 	)
-	if !running {
-		return err
-	}
 	var energy int64
 	_ = s.hook(func() error { energy = s.manager.ApproxEnergyDuringSession(ctx); return nil })
 	var duration uint32
@@ -891,7 +887,8 @@ func (s *DeviceEnergyManagementServer) endRangeLocked(ctx context.Context, tx *s
 
 // cancelRangeLocked asks the host to end the adjustment and ends it. A
 // controller's cancel the host refuses changes nothing; the user's opt-out
-// ends it all the same.
+// ends it all the same (notes/parity/by_design.md
+// BD-Matter-Preview17-PowerRangeEnd).
 func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx *specserver.Tx, origin contract.Origin, cause dem.CauseEnum) error {
 	refused := s.hook(func() error { return s.ranges.CancelPowerRangeAdjust(ctx, cause) })
 	if refused != nil && cause == dem.CauseCancelled {
@@ -901,7 +898,10 @@ func (s *DeviceEnergyManagementServer) cancelRangeLocked(ctx context.Context, tx
 }
 
 // cancelPowerRangeAdjustRequest is HandleCancelPowerRangeAdjustRequest
-// (DeviceEnergyManagementCluster.cpp:912-934).
+// (DeviceEnergyManagementCluster.cpp:912-935) over CancelPowerRangeAdjustRequest
+// (DeviceEnergyManagementDelegateImpl.cpp:1082-1098): without a running
+// adjustment, an ESAState the host set itself, it fails before the host is
+// asked.
 func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context.Context, _ any) (_ any, err error) {
 	tx, end := s.begin(ctx, nil)
 	defer end(&err) // after op and mu: see mu
@@ -911,6 +911,9 @@ func (s *DeviceEnergyManagementServer) cancelPowerRangeAdjustRequest(ctx context
 	defer s.mu.Unlock()
 	if st := s.EsaState(); st != dem.ESAStatePowerAdjustActive {
 		return nil, demInvalidInState("ESAState %d, not PowerAdjustActive", st)
+	}
+	if !s.rangeInProgress {
+		return nil, demFailure("CancelPowerRangeAdjustRequest: no adjustment runs")
 	}
 	return nil, s.cancelRangeLocked(ctx, tx, contract.OriginCommand, dem.CauseCancelled)
 }
