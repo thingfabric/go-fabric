@@ -18,7 +18,7 @@ import (
 // The two versions of the cluster Probe below. The later one adds an
 // attribute, an enum value, a struct field, a command and a feature, gives
 // Percent a wider bound and another quality, lets the struct field Tag be
-// absent, and has no attribute Old.
+// absent, gives the command Fill a second field, and has no attribute Old.
 const (
 	mandatory = `"conformance":{"text":"M","ast":{"type":"M"}}`
 	optional  = `"conformance":{"text":"O","ast":{"type":"O"}}`
@@ -28,7 +28,7 @@ const (
 			{"id":0,"name":"Mode","effective":{"type":"ModeEnum","metatype":"enum","primitive":"uint8",` + mandatory + `}},
 			{"id":1,"name":"Percent","effective":{"type":"uint8","metatype":"integer","primitive":"uint8",` + mandatory + `,"constraint":{"text":"max 100","max":100}}},
 			{"id":2,"name":"Old","effective":{"type":"bool","metatype":"boolean",` + optional + `}},
-			{"id":3,"name":"Slots","effective":{"type":"list","metatype":"array",` + mandatory + `,"entry":{"type":"SlotStruct","metatype":"object","primitive":"struct"}}}
+			{"id":3,"name":"Slots","effective":{"type":"list","metatype":"array","access":{"rw":"RW","readPriv":"V","writePriv":"O"},` + mandatory + `,"entry":{"type":"SlotStruct","metatype":"object","primitive":"struct"}}}
 		],
 		"commands":[
 			{"id":0,"name":"Fill","effective":{"direction":"request","response":"status",` + mandatory + `,"fields":[{"id":0,"name":"Slot","type":"SlotStruct","metatype":"object","primitive":"struct",` + mandatory + `}]}},
@@ -44,11 +44,11 @@ const (
 		"attributes":[
 			{"id":0,"name":"Mode","effective":{"type":"ModeEnum","metatype":"enum","primitive":"uint8",` + mandatory + `}},
 			{"id":1,"name":"Percent","effective":{"type":"uint8","metatype":"integer","primitive":"uint8",` + mandatory + `,"constraint":{"text":"max 200","max":200},"quality":{"nonvolatile":true}}},
-			{"id":3,"name":"Slots","effective":{"type":"list","metatype":"array",` + mandatory + `,"entry":{"type":"SlotStruct","metatype":"object","primitive":"struct"}}},
+			{"id":3,"name":"Slots","effective":{"type":"list","metatype":"array","access":{"rw":"RW","readPriv":"V","writePriv":"O"},` + mandatory + `,"entry":{"type":"SlotStruct","metatype":"object","primitive":"struct"}}},
 			{"id":4,"name":"Fresh","effective":{"type":"uint32","metatype":"integer","primitive":"uint32",` + optional + `}}
 		],
 		"commands":[
-			{"id":0,"name":"Fill","effective":{"direction":"request","response":"status",` + mandatory + `,"fields":[{"id":0,"name":"Slot","type":"SlotStruct","metatype":"object","primitive":"struct",` + mandatory + `}]}},
+			{"id":0,"name":"Fill","effective":{"direction":"request","response":"status",` + mandatory + `,"fields":[{"id":0,"name":"Slot","type":"SlotStruct","metatype":"object","primitive":"struct",` + mandatory + `},{"id":1,"name":"Extra","type":"uint8","metatype":"integer","primitive":"uint8",` + optional + `}]}},
 			{"id":1,"name":"Stop","effective":{"direction":"request","response":"status",` + mandatory + `,"fields":[{"id":0,"name":"Mode","type":"ModeEnum","metatype":"enum","primitive":"uint8",` + mandatory + `}]}},
 			{"id":2,"name":"Pause","effective":{"direction":"request","response":"status",` + optional + `,"fields":[]}}
 		],
@@ -230,8 +230,102 @@ func TestVersionsCollide(t *testing.T) {
 	}
 }
 
+// newerFields runs in the package Probe of two versions: a node at Matter 1.6
+// that gets a field only 1.7 has does not know it, at any depth, in a request
+// and in a write.
+const newerFields = `package probe
+
+import (
+	"testing"
+
+	"thingfabric.dev/go-fabric/cluster/spec"
+	"thingfabric.dev/go-fabric/cluster/specserver"
+	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/tlv"
+)
+
+func read(t *testing.T, write func(enc *tlv.Encoder)) spec.Node {
+	t.Helper()
+	enc := tlv.NewEncoder()
+	write(enc)
+	raw, err := enc.Bytes()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := spec.ReadElement(tlv.NewDecoder(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+// newerSlot is a SlotStruct of 1.7 with its Note.
+func newerSlot(enc *tlv.Encoder, tag tlv.Tag) {
+	note := "of 1.7"
+	SlotStruct{Id: 1, Tag: new(uint16), Note: &note}.EncodeTLV(enc, tag)
+}
+
+func TestNewerFieldsAreIgnored(t *testing.T) {
+	def := spec.DefinitionsOf(versiontest.Of("1.6")).Cluster(ClusterID)
+	if def == nil || def.Revision != 1 {
+		t.Fatalf("the definition of 1.6 is %v", def)
+	}
+	el, err := specserver.NewElements(def, specserver.Selection{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	request := read(t, func(enc *tlv.Encoder) {
+		enc.StartStruct(tlv.AnonymousTag())
+		newerSlot(enc, tlv.ContextTag(0))
+		enc.PutUint32(tlv.ContextTag(1), 7)
+		_ = enc.EndContainer()
+	})
+	fields, err := def.Command(CmdFill, spec.Request).DecodeRequest(request)
+	if err != nil {
+		t.Fatalf("the request is not decoded: %v", err)
+	}
+	got, ok := fields.(FillRequest)
+	if !ok || got.Slot.Id != 1 || got.Extra != nil || got.Slot.Note != nil {
+		t.Errorf("the request reads %#v, want the fields of 1.6", fields)
+	}
+	if err := el.CheckRequest(CmdFill, fields, nil); err != nil {
+		t.Errorf("the request is refused: %v", err)
+	}
+
+	slots := read(t, func(enc *tlv.Encoder) {
+		enc.StartArray(tlv.AnonymousTag())
+		newerSlot(enc, tlv.AnonymousTag())
+		_ = enc.EndContainer()
+	})
+	value, err := def.Attribute(AttrSlots).Decode(slots)
+	if err != nil {
+		t.Fatalf("the written value is not decoded: %v", err)
+	}
+	if list, ok := value.(spec.List[SlotStruct]); !ok || len(list) != 1 || list[0].Id != 1 || list[0].Note != nil {
+		t.Errorf("the written value reads %#v, want the fields of 1.6", value)
+	}
+	if _, err := el.ValidateWrite(AttrSlots, value, nil); err != nil {
+		t.Errorf("the write is refused: %v", err)
+	}
+	if err := specserver.CheckWrite(def, 0, AttrSlots, value, nil); err != nil {
+		t.Errorf("the write is refused: %v", err)
+	}
+
+	// The newer reading of the same bytes has the fields, and would be refused.
+	newer, err := spec.DecodeStruct[FillRequest](request)
+	if err != nil || newer.Extra == nil || newer.Slot.Note == nil {
+		t.Fatalf("1.7 reads %#v, %v", newer, err)
+	}
+	if el.CheckRequest(CmdFill, newer, nil) == nil {
+		t.Error("a request with the fields filled in passes at 1.6")
+	}
+}
+`
+
 // TestTwoVersionsAreWritten: the packages of two versions compile with the
-// tests written for them, a second run writes nothing, and a run that fails
+// tests written for them, what a node at the older one gets of the newer is
+// ignored ([newerFields]), a second run writes nothing, and a run that fails
 // on one cluster leaves every file as it was.
 func TestTwoVersionsAreWritten(t *testing.T) {
 	t.Parallel()
@@ -272,11 +366,16 @@ func TestTwoVersionsAreWritten(t *testing.T) {
 	for name := range before {
 		replace[filepath.Join(root, virtual, name)] = filepath.Join(dir, name)
 	}
+	scratch := t.TempDir()
+	fields := filepath.Join(scratch, "newer_fields.go")
+	if err := os.WriteFile(fields, []byte(newerFields), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	replace[filepath.Join(root, virtual, "probe", "newer_fields_test.go")] = fields
 	overlay, err := json.Marshal(struct{ Replace map[string]string }{replace})
 	if err != nil {
 		t.Fatal(err)
 	}
-	scratch := t.TempDir()
 	file := filepath.Join(scratch, "overlay.json")
 	if err := os.WriteFile(file, overlay, 0o600); err != nil {
 		t.Fatal(err)
@@ -294,7 +393,11 @@ func TestTwoVersionsAreWritten(t *testing.T) {
 	cmd.Dir = root
 	cmd.Env = append(os.Environ(), "GOWORK=off", "GOFLAGS=", "GOPROXY=off")
 	if out, err := cmd.CombinedOutput(); err != nil {
-		t.Errorf("the packages do not compile: %v\n%s", err, out)
+		t.Fatalf("the packages do not compile: %v\n%s", err, out)
+	}
+	run := exec.CommandContext(t.Context(), filepath.Join(scratch, "probe.test"), "-test.run", "TestNewerFieldsAreIgnored", "-test.v") //nolint:gosec // the test binary just built
+	if out, err := run.CombinedOutput(); err != nil || !bytes.Contains(out, []byte("--- PASS: TestNewerFieldsAreIgnored")) {
+		t.Errorf("a node at 1.6 and the fields of 1.7: %v\n%s", err, out)
 	}
 }
 
