@@ -550,6 +550,10 @@ chiptool-build: ## build the reference daemon the chip-tool guard commissions
 CHIPTOOL_TIMEOUT      ?= 5400s
 CHIP_FAMILIES_TIMEOUT ?= 10h
 
+# GOFABRIC_MATTER_VERSION=1.7 in the environment runs chiptool-test, chiptool-gocert and
+# chiptool-families at that Matter version, held to the fixtures below testdata/1.7; without it they
+# run at 1.6 (internal/chiptool/doc.go, "The Matter version of a run").
+
 # The top-level tests `make chiptool-test` leaves to their own targets.
 # CI's chip-tool job adds TestGoCertificationCases, which its gocert job
 # runs in groups (`make chiptool-test CHIPTOOL_TEST_SKIP_GOCERT=1`).

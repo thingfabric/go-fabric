@@ -145,6 +145,9 @@ func newNode(ctx context.Context, path string, network node.Network) (*node.Node
 }
 ```
 
+The policies name Matter 1.6, the complete version;
+[Choosing a Matter version](../guides/choosing-a-matter-version.md) has the 1.7 preview.
+
 Run it, scan the QR code or enter the manual code in a commissioner, and the
 light appears under the bridge:
 

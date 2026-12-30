@@ -11,6 +11,8 @@ There is no default. `surface.Versions` lists what the module serves, each
 with its state, complete or preview, and the newest patch it implements; a
 missing or an unsupported version is refused with that list
 (`surface.ErrNoVersion`, `surface.ErrUnsupportedVersion`).
+[Choosing a Matter version](../guides/choosing-a-matter-version.md) says which
+one to name and how a paired node moves to another.
 
 The version decides what the node says about itself: SpecificationVersion and
 DataModelRevision in BasicInformation, the device type revisions in every
@@ -38,7 +40,8 @@ one is withheld as a whole, with `surface.ErrWithheld` and
 it is never served without the feature in silence.
 
 A node that starts at another version than before raises its
-ConfigurationVersion. Its fabrics, endpoint numbers and state stay; a session
+ConfigurationVersion, once in a run even when its store refuses the record of
+the change. Its fabrics, endpoint numbers and state stay; a session
 opened before the change keeps its parameters while it lives, and the next
 one, resumed or new, states the new version.
 

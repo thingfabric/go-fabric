@@ -238,6 +238,9 @@ that already holds nodes too, so a second device is not mistaken for the
 first; without it, it uses the first node an earlier run paired and says
 which.
 
+`Version` is the controller's own Matter version, whatever the version of the nodes it pairs;
+[Choosing a Matter version](../guides/choosing-a-matter-version.md) has the 1.7 preview.
+
 The test opens the controller twice on one database and checks that the
 second run is the same fabric. It also checks that a malformed code is
 refused and that a valid code that no device answers ends at the deadline
