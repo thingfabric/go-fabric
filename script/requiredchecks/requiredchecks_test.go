@@ -95,6 +95,10 @@ type decision struct {
 	reason   string
 }
 
+// previewReason is why no job at a Matter version in preview is required.
+const previewReason = "a recorded decision: \"SHOWN, NOT REQUIRED, while 1.7 is a preview\" (the header of chiptool-1.7.yml); " +
+	"the required gate does not need the job that calls it."
+
 // notRequired lists every job of a pull-request workflow that is not a
 // required check.
 var notRequired = []decision{
@@ -132,6 +136,18 @@ var notRequired = []decision{
 			"long-on-base in chiptool.yml); the required gate job needs it and fails such a pull request unless it passed.",
 	},
 	{
+		"chiptool.yml", "Matter 1.7 (preview) / chip-tool commissions the reference daemon", advisory, previewReason,
+	},
+	{
+		"chiptool.yml", "Matter 1.7 (preview) / Go-TH certification cases (${{ matrix.group }})${{ inputs.update_fixtures && ' (fixture update)' || '' }}", advisory, previewReason,
+	},
+	{
+		"chiptool.yml", "Matter 1.7 (preview) / certification families (${{ matrix.group }})${{ inputs.update_fixtures && ' (fixture update)' || '' }}", advisory, previewReason,
+	},
+	{
+		"chiptool.yml", "Matter 1.7 (preview) / gate, not required", advisory, previewReason,
+	},
+	{
 		"ci.yml", "test (windows)", pending,
 		"new with #732: it enters the branch protection after its first green run, as test (linux/386) did " +
 			"(the comment over the job in ci.yml).",
@@ -150,12 +166,14 @@ var notRequired = []decision{
 }
 
 // offPullRequest lists the workflows no pull request starts, each with the
-// events its `on:` names. None of their jobs can report on a pull request,
-// so none is decided job by job; the test fails when a listed workflow's
-// events are no longer these.
+// events its `on:` names. None of their jobs can report on a pull request
+// under this file, so none is decided job by job; those of a workflow that is
+// called are decided under the caller's name ([expandCalls]). The test fails
+// when a listed workflow's events are no longer these.
 var offPullRequest = map[string]string{
 	"ble-virtual.yml":           "schedule,workflow_dispatch",
 	"chip-image.yml":            "workflow_dispatch",
+	"chiptool-1.7.yml":          "workflow_call",
 	"chiptool-on-merge.yml":     "push",
 	"chiptool-release-wait.yml": "schedule,workflow_dispatch,workflow_run",
 	"lock.yml":                  "schedule,workflow_dispatch",

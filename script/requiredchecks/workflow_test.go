@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -30,6 +31,9 @@ type job struct {
 	id   string
 	name string
 	line int
+	// uses is the file of the reusable workflow the job calls, "" for a job of
+	// its own; [expandCalls] puts the called workflow's jobs in its place.
+	uses string
 }
 
 // key is the name a table row holds the job by.
@@ -55,7 +59,7 @@ var (
 // one job per two-space key, its `name:` at four — and it refuses every
 // form it does not model rather than reading past it: a tab, an odd
 // indentation under `jobs:`, a `name:` that is a block scalar, a job that
-// calls a reusable workflow (its checks are named "caller / callee").
+// calls a reusable workflow outside .github/workflows.
 func parseWorkflow(file, src string) (workflow, error) {
 	wf := workflow{file: file}
 	section := ""
@@ -125,7 +129,11 @@ func parseWorkflow(file, src string) (workflow, error) {
 				cur := &wf.jobs[len(wf.jobs)-1]
 				switch m[1] {
 				case "uses":
-					return wf, fmt.Errorf("%s:%d: job %s calls a reusable workflow; its check names are not modelled", file, n+1, cur.id)
+					uses, ok := strings.CutPrefix(stripComment(m[2]), "./.github/workflows/")
+					if !ok || uses == "" || strings.ContainsAny(uses, "/@") {
+						return wf, fmt.Errorf("%s:%d: job %s calls %q, which is no workflow of this repository", file, n+1, cur.id, stripComment(m[2]))
+					}
+					cur.uses = uses
 				case "name":
 					if cur.name != "" {
 						return wf, fmt.Errorf("%s:%d: job %s has two names", file, n+1, cur.id)
@@ -240,7 +248,71 @@ func loadWorkflows(t *testing.T) []workflow {
 		}
 		out = append(out, wf)
 	}
+	out, err = expandCalls(out)
+	if err != nil {
+		t.Fatal(err)
+	}
 	return out
+}
+
+// expandCalls replaces each job that calls a reusable workflow by the jobs it
+// calls, named as their checks are, "caller / callee". When the caller's `if:`
+// is false GitHub reports one check under the caller's own name; no row stands
+// for that one, since nothing ran under it.
+func expandCalls(workflows []workflow) ([]workflow, error) {
+	byFile := map[string]workflow{}
+	for _, wf := range workflows {
+		byFile[wf.file] = wf
+	}
+	out := make([]workflow, 0, len(workflows))
+	for _, wf := range workflows {
+		var jobs []job
+		for _, j := range wf.jobs {
+			if j.uses == "" {
+				jobs = append(jobs, j)
+				continue
+			}
+			called, ok := byFile[j.uses]
+			if !ok || !slices.Contains(called.events, "workflow_call") {
+				return nil, fmt.Errorf("%s:%d: job %s calls %s, which is no reusable workflow here", wf.file, j.line, j.id, j.uses)
+			}
+			for _, c := range called.jobs {
+				if c.uses != "" {
+					return nil, fmt.Errorf("%s:%d: job %s of a called workflow calls another; its check names are not modelled", called.file, c.line, c.id)
+				}
+				jobs = append(jobs, job{id: j.id + "/" + c.id, name: j.key() + " / " + c.key(), line: j.line})
+			}
+		}
+		wf.jobs = jobs
+		out = append(out, wf)
+	}
+	return out, nil
+}
+
+// TestExpandCalls: a called workflow's jobs stand under the caller's name, and
+// a call of a workflow that is missing, is not reusable or calls on is refused.
+func TestExpandCalls(t *testing.T) {
+	caller := workflow{file: "a.yml", events: []string{"pull_request"}, jobs: []job{{id: "own"}, {id: "call", name: "Call", line: 7, uses: "b.yml"}}}
+	called := workflow{file: "b.yml", events: []string{"workflow_call"}, jobs: []job{{id: "x", name: "the x"}, {id: "y"}}}
+	got, err := expandCalls([]workflow{caller, called})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := make([]string, 0, len(got[0].jobs))
+	for _, j := range got[0].jobs {
+		keys = append(keys, j.key())
+	}
+	if s := strings.Join(keys, "|"); s != "own|Call / the x|Call / y" {
+		t.Errorf("jobs = %s", s)
+	}
+	pushed, nested := called, called
+	pushed.events = []string{"push"}
+	nested.jobs = []job{{id: "z", uses: "b.yml"}}
+	for name, wfs := range map[string][]workflow{"missing": {caller}, "not reusable": {caller, pushed}, "nested": {caller, nested}} {
+		if _, err := expandCalls(wfs); err == nil {
+			t.Errorf("%s: the call was accepted", name)
+		}
+	}
 }
 
 // TestParseWorkflow holds the reader to the forms it models and to a
@@ -305,7 +377,7 @@ jobs:
 	for name, src := range map[string]string{
 		"tab":               "on: push\njobs:\n\ta:\n",
 		"odd indentation":   "on: push\njobs:\n   a:\n    runs-on: x\n",
-		"reusable workflow": "on: push\njobs:\n  a:\n    uses: ./.github/workflows/x.yml\n",
+		"reusable workflow": "on: push\njobs:\n  a:\n    uses: owner/repo/.github/workflows/x.yml@v1\n",
 		"block scalar name": "on: push\njobs:\n  a:\n    name: >\n      x\n",
 		"escaped name":      "on: push\njobs:\n  a:\n    name: \"a\\\"b\"\n",
 		"no jobs":           "on: push\njobs:\n",
