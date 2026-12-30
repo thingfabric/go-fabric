@@ -176,6 +176,9 @@ func TestVersionsCollide(t *testing.T) {
 	structOf := func(field string) string {
 		return datatype(`{"name":"S","type":"struct","metatype":"object","primitive":"struct","fields":[` + field + `]}`)
 	}
+	numbered := func(id int) string {
+		return fmt.Sprintf(`{"id":%d,"name":"P","attributes":[],"commands":[],"events":[]}`, id)
+	}
 	enumOf := func(primitive string, value int) string {
 		return datatype(fmt.Sprintf(`{"name":"KindEnum","type":"enum8","metatype":"enum","primitive":%q,"fields":[{"id":%d,"name":"A"}]}`, primitive, value))
 	}
@@ -208,7 +211,7 @@ func TestVersionsCollide(t *testing.T) {
 			enumOf("uint8", 1), enumOf("uint16", 1), []string{"P.KindEnum", "Go type differs", "Matter 1.6", "Matter 1.7"},
 		},
 		"another cluster id": {
-			`{"id":1,"name":"P","attributes":[],"commands":[],"events":[]}`, `{"id":2,"name":"P","attributes":[],"commands":[],"events":[]}`,
+			numbered(1), numbered(2),
 			[]string{"cluster P", "0x0001", "0x0002", "Matter 1.6", "Matter 1.7"},
 		},
 	} {

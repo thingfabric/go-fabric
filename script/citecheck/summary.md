@@ -7,7 +7,7 @@ Second tree: a sentence naming matterjs-server is checked against `MATTERJS_SERV
 | Metric | Count |
 |---|---|
 | Citations | 15820 |
-| Go files citing | 2261 |
+| Go files citing | 2262 |
 | Resolved: exact path from a tree root (packages/, support/, examples/) | 3976 |
 | Resolved: unique suffix | 367 |
 | Resolved: unique basename | 11477 |
@@ -33,7 +33,7 @@ Line citations whose sentence names a matter.js commit other than the pin are ch
 
 | Reference | Count |
 |---|---|
-| A .ts file named without a line part | 2725 |
+| A .ts file named without a line part | 2724 |
 | … whose sentence names another matter.js commit | 57 |
 | A bare line part bound to the .ts file named before it (checked; not a citation, drift or hard error of the run) | 617 |
 | … checked at another matter.js commit | 3 |
