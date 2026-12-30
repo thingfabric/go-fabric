@@ -50,6 +50,35 @@ func asList(raw json.RawMessage) ([]json.RawMessage, bool) {
 	return l, err == nil && l != nil
 }
 
+// entryList is the first [maxEntries] entries of a JSON array; more is that
+// it has further ones.
+type entryList struct {
+	list []json.RawMessage
+	more bool
+}
+
+// firstEntries is [asList] of an array of any length: the entries past the
+// bound are not decoded.
+func firstEntries(raw json.RawMessage) (entryList, bool) {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	if open, err := dec.Token(); err != nil || open != json.Delim('[') {
+		return entryList{}, false
+	}
+	out := entryList{list: []json.RawMessage{}}
+	for dec.More() {
+		if len(out.list) == maxEntries {
+			out.more = true
+			break
+		}
+		var entry json.RawMessage
+		if err := dec.Decode(&entry); err != nil {
+			return entryList{}, false
+		}
+		out.list = append(out.list, entry)
+	}
+	return out, true
+}
+
 func asString(raw json.RawMessage) (string, bool) {
 	var s *string
 	if json.Unmarshal(raw, &s) != nil || s == nil {

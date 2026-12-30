@@ -49,8 +49,10 @@ type Config struct {
 	// connection — that follows no redirect: a 3xx
 	// answer is a status error, so neither a GET nor the dataset PUT —
 	// the network key in its body — is sent where the border router's
-	// answer points. A host that needs redirects followed passes its own
-	// client, which is used as given.
+	// answer points. It uses no proxy, whatever the environment names: the
+	// requests are plain HTTP to a border router, and the dataset among them
+	// is not a third machine's to read. A host that needs redirects followed
+	// or a proxy passes its own client, which is used as given.
 	HTTPClient *http.Client
 	// Clock measures Timeout and stamps a [Probe]'s Capability.ProbedAt;
 	// the system clock when nil.
@@ -103,11 +105,14 @@ func NewClient(cfg Config) (*Client, error) {
 }
 
 // ownTransport is a clone of http.DefaultTransport, so the default
-// client keeps its own connection pool; a host that replaced
-// http.DefaultTransport with another RoundTripper keeps it (nil).
+// client keeps its own connection pool, and without the environment's proxy;
+// a host that replaced http.DefaultTransport with another RoundTripper keeps
+// it (nil).
 func ownTransport() http.RoundTripper {
 	if t, ok := http.DefaultTransport.(*http.Transport); ok {
-		return t.Clone()
+		own := t.Clone()
+		own.Proxy = nil
+		return own
 	}
 	return nil
 }
@@ -202,6 +207,13 @@ func bodyLimit(path string) int64 {
 	}
 	return maxResponseBody
 }
+
+// maxEntries is how many entries of an answer with one per device are read.
+// An entry of a few bytes costs hundreds decoded, so the bound of the body
+// does not bound the memory. The number is the module's own, four times the
+// devices a collection queries: a border router that kept the results of
+// earlier collections sends them as well.
+const maxEntries = 4 * maxDevices
 
 // The endpoints with one entry per device.
 const (
@@ -381,13 +393,14 @@ func (c *Client) ProbeNode(ctx context.Context) (format KeyFormat, networkName s
 // OtbrRestClient.ts:234-251, with translation.ts:264-377). A field a record
 // does not carry, or carries in an unexpected shape, stays nil, the latter
 // logged at debug level on the [Config]'s Logger (a [BorderRouter] logs on
-// its [BorderRouterConfig].Logger); an entry that is not an object is left out.
+// its [BorderRouterConfig].Logger). An entry that is not an object is left
+// out; past 1024 entries the rest is, with a warning.
 func (c *Client) Diagnostics(ctx context.Context) ([]thread.DiagnosticResponse, error) {
 	return c.diagnostics(ctx, c.logger)
 }
 
 func (c *Client) diagnostics(ctx context.Context, log *slog.Logger) ([]thread.DiagnosticResponse, error) {
-	entries, err := fetch(ctx, c, pathDiagnostics, "an array", asList)
+	entries, err := c.entries(ctx, log, pathDiagnostics, firstEntries)
 	if err != nil {
 		return nil, err
 	}
@@ -558,28 +571,39 @@ func (c *Client) Joiners(ctx context.Context) ([]json.RawMessage, error) {
 // collection reads a collection response as an array, the bare form or
 // the JSON:API envelope {data: [...]} (asCollectionArray,
 // OtbrRestClient.ts:92-100).
-func collection(body json.RawMessage) ([]json.RawMessage, bool) {
+func collection(body json.RawMessage) (entryList, bool) {
 	if envelope, ok := asRecord[struct {
 		Data json.RawMessage `json:"data"`
 	}](body); ok {
 		body = envelope.Data
 	}
-	return asList(body)
+	return firstEntries(body)
+}
+
+// entries fetches an answer with one entry per device, at most [maxEntries]
+// of them.
+func (c *Client) entries(ctx context.Context, log *slog.Logger, path string, read func(json.RawMessage) (entryList, bool)) ([]json.RawMessage, error) {
+	answer, err := fetch(ctx, c, path, "an array", read)
+	if answer.more {
+		log.Warn("otbr.diagnostics.entries_left_out", slog.String("path", path), slog.Int("max", maxEntries))
+	}
+	return answer.list, err
 }
 
 // DiagnosticsCollection fetches the post-2024 diagnostics collection
 // /api/diagnostics, each entry as the border router sent it
 // (getDiagnosticsCollection, OtbrRestClient.ts:627-634). It holds what the
 // border router's actions last collected; [Client.CollectDiagnostics] has it
-// collect them anew.
+// collect them anew. Past 1024 entries the rest is left out, with a warning.
 func (c *Client) DiagnosticsCollection(ctx context.Context) ([]json.RawMessage, error) {
-	return fetch(ctx, c, pathDiagnosticsCollection, "an array", collection)
+	return c.entries(ctx, c.logger, pathDiagnosticsCollection, collection)
 }
 
 // Devices fetches the discovered-device directory /api/devices, each entry
-// as the border router sent it (listDevices, OtbrRestClient.ts:636-640).
+// as the border router sent it (listDevices, OtbrRestClient.ts:636-640). Past
+// 1024 entries the rest is left out, with a warning.
 func (c *Client) Devices(ctx context.Context) ([]json.RawMessage, error) {
-	return fetch(ctx, c, pathDevices, "an array", collection)
+	return c.entries(ctx, c.logger, pathDevices, collection)
 }
 
 // DiagnosticsAPI is the diagnostics flavour a border router serves
@@ -676,10 +700,10 @@ func (c *Client) startAction(ctx context.Context, kind actionKind, attributes an
 		return "", statusError(http.MethodPost, path, r.status)
 	}
 	started, _ := collection(r.body)
-	if len(started) > 0 {
+	if len(started.list) > 0 {
 		w, _ := asRecord[struct {
 			ID text `json:"id"`
-		}](started[0])
+		}](started.list[0])
 		id = w.ID.value
 	}
 	if !usableActionID(id) {

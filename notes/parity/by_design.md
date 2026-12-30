@@ -7105,11 +7105,16 @@ type it is told and puts the action id the border router answered into a path
 (`postAction`, `packages/thread-br-client/src/otbr-rest/OtbrRestClient.ts:581-599` at
 `2fc8945be`); a collection asks every device of the directory and has no limit
 of its own (`#collectViaActions`,
-`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`).
+`packages/thread-br-client/src/otbr-rest/OtbrRestDiagnosticSource.ts:252-315`),
+nor has the number of records it returns, one without an RLOC16 being kept
+whatever else it lacks (`dedupeByRloc16`, `OtbrRestDiagnosticSource.ts:339-351`).
 `thread/otbr` starts the two diagnostic tasks and no other, takes an action id
 of at most 128 characters a URL leaves unescaped, reads at most 8 MiB of devices
-or diagnostics, queries at most 256 devices for at most
-three minutes and then returns what there is. `otbr.DiagnosticsTransport`
+or diagnostics and at most 1024 entries of them, queries at most 256 devices
+for at most three minutes and then returns what there is. A collection
+leaves out a record with neither an extended address nor an RLOC16: nothing tells it from
+another or places it in the network. `thread/netdiag` holds at most 1024 nodes
+of one collection, whatever the source. `otbr.DiagnosticsTransport`
 connects only to an address its policy allows, by default one of the host's own
 networks (`OnLink`), checked where the connection is made; it uses no proxy,
 follows no redirect, probes at most four addresses of a border router and four
@@ -7118,8 +7123,13 @@ left out with a line in the log otherwise (`number`), where matter.js takes any
 number (`asNumber`, `packages/thread-br-client/src/otbr-rest/translation.ts:44-46`).
 Reason: the addresses come from DNS-SD, where any host of the link
 announces what it likes, and no host names the border router as it does for the
-management server. Pinned by `TestCollectDiagnosticsSendsOnlyItsRequests`,
-`TestCollectDiagnosticsBounds`, `TestStartActionID` and the tests of
+management server; an entry of a few bytes costs hundreds decoded, so a bound
+in bytes alone does not bound the memory. The client a host does not supply
+uses no proxy of the environment either (`ownTransport`), since the dataset
+crosses that link in clear. Pinned by `TestCollectDiagnosticsSendsOnlyItsRequests`,
+`TestCollectDiagnosticsBounds`, `TestDiagnosticsEntryBound`,
+`TestDiagnosticsRecordWithoutDevice`, `TestDefaultClientUsesNoProxy`,
+`TestNodesOfACollectionAreBounded`, `TestStartActionID` and the tests of
 `thread/otbr/transport_test.go`.
 
 ### BD-matterjs-server-ThreadDiagnostics — the diagnostics of Thread networks after matterjs-server's ThreadDiagnosticsService

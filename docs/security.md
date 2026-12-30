@@ -333,7 +333,9 @@ ones included:
   Thread variant of NetworkCommissioning and ThreadBorderRouterManagement —
   runs against a host's border router over the OTBR REST API
   (`thread/otbr`), a plaintext HTTP link the operational dataset crosses
-  in clear ([Thread border router](guides/thread-border-router.md)). BLE
+  in clear ([Thread border router](guides/thread-border-router.md)); the
+  module's own client goes to the border router itself, not through a proxy
+  the environment names. BLE
   on the device side is the host's radio (`node.Network.GATT`): its pairing
   and link security are the platform's, and the node is on it only while
   it has no fabric.

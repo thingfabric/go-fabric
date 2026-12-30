@@ -48,6 +48,9 @@ const (
 	maxWaiting = 64
 	// maxNetworks bounds the cache, whose keys callers choose.
 	maxNetworks = 256
+	// maxNodes bounds the nodes of one collection, whose number is the
+	// source's to say; it is what the REST source reads of one answer.
+	maxNodes = 1024
 )
 
 // ErrExtPANID is an extended PAN id that is not 16 hex digits.
@@ -498,7 +501,8 @@ func (s *Service) collect(network string, again bool, c *collection) {
 }
 
 // stream asks the source and publishes what arrived after 5 s, then whenever
-// the nodes pause; it returns with every node in b. Mirrors matterjs-server
+// the nodes pause; it returns with every node in b, but for those past
+// [maxNodes]. Mirrors matterjs-server
 // packages/ws-controller/src/controller/ThreadDiagnosticsService.ts:720-817 at
 // 9df552b.
 func (s *Service) stream(ctx context.Context, from *router, c *collection, b *Batch) Reason {
@@ -515,10 +519,19 @@ func (s *Service) stream(ctx context.Context, from *router, c *collection, b *Ba
 	var nodes ordered.Map[string, thread.DiagnosticResponse]
 	timer := s.clock.NewTimer(firstBatch)
 	defer timer.Stop()
+	leftOut := false
 	for answered := false; ; {
 		select {
 		case n := <-arrived:
-			nodes.Set(nodeKey(n, nodes.Len()), n)
+			key := nodeKey(n, nodes.Len())
+			if nodes.Len() == maxNodes && !nodes.Has(key) {
+				if !leftOut {
+					leftOut = true
+					s.log.Warn("thread.netdiag.nodes_left_out", slog.String("border_router", from.entry.ExtAddress), slog.Int("max", maxNodes))
+				}
+				continue
+			}
+			nodes.Set(key, n)
 			if answered {
 				timer.Reset(debounce)
 			}
