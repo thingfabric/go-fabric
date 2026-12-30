@@ -450,7 +450,7 @@ func (r *OTASoftwareUpdateRequestor) validateApplyUpdate(ctx context.Context, re
 		return false
 	case provdef.ApplyUpdateActionAwaitNextAction:
 		if waited >= otaMaxDelay {
-			r.logger.InfoContext(ctx, "matter.ota.apply_never_released", slog.Duration("waited", waited))
+			r.logger.InfoContext(ctx, "matter.ota.apply_never_released", slog.Duration("after", waited))
 			r.dropDownloadedImage(ctx)
 			r.markActiveOtaProviderNoUpdate(ctx, loc)
 			r.resetStateToIdle(ctx, otadef.ChangeReasonFailure)

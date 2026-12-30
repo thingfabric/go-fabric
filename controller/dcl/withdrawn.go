@@ -98,7 +98,7 @@ func (s *CertificateStore) judgeRoots(ctx context.Context, refs []dcl.SubjectRef
 	s.mu.Unlock()
 
 	if refused {
-		s.log.WarnContext(ctx, "dcl.certificates.withdrawals_refused", slog.Int("missing", len(absent)), slog.Int("known", known), slog.Int("listed", len(listed)),
+		s.log.WarnContext(ctx, "dcl.certificates.withdrawals_refused", slog.Int("missing", len(absent)), slog.Int("total", known), slog.Int("count", len(listed)),
 			slog.String("message", "The production ledger's list lacks so many of the known roots that it is taken for incomplete; none of them is withdrawn"))
 		absent = nil
 	}

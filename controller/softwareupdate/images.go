@@ -950,7 +950,7 @@ func (i *Images) Trim(ctx context.Context, needed func(vid datatype.VendorID, pi
 		i.log.InfoContext(ctx, "ota.images.evicted", slog.String("file", st.Filename), slog.Int("bytes", st.Size))
 	}
 	if total > i.maxTotal {
-		i.log.WarnContext(ctx, "ota.images.over_total_size", slog.Int64("bytes", total), slog.Int64("limit", i.maxTotal))
+		i.log.WarnContext(ctx, "ota.images.over_total_size", slog.Int64("bytes", total), slog.Int64("max", i.maxTotal))
 	}
 	return removed, nil
 }
