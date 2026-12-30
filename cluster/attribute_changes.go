@@ -313,5 +313,5 @@ func (q *Quieter) interval() time.Duration {
 
 // afterFunc arms f after d on the throttle's clock and returns its stop.
 func (q *Quieter) afterFunc(d time.Duration, f func()) func() bool {
-	return clock.Or(q.Clock).AfterFunc(d, f).Stop
+	return clock.Or(q.Clock).AfterFunc(d, observe.Contained(nil, "matter.cluster.panic", "quiet_report", f)).Stop
 }

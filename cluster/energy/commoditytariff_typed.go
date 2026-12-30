@@ -12,6 +12,7 @@ import (
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // The typed server's optional interfaces: Handle, Emit and SetBeforeWrite
@@ -115,7 +116,7 @@ func (s *CommodityTariffServer) startSyncLocked(ctx context.Context) {
 		return
 	}
 	armed := hostcall.Enter(ctx)
-	s.syncTimer = s.clock.AfterFunc(s.syncEvery, func() { s.syncTick(armed) })
+	s.syncTimer = s.clock.AfterFunc(s.syncEvery, observe.Contained(logger(), "matter.energy.panic", "tariff_sync", func() { s.syncTick(armed) }))
 }
 
 // syncTick is one time sync: [CommodityTariffServer.SyncTime], then the

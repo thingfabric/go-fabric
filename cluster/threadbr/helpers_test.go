@@ -9,6 +9,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"thingfabric.dev/go-fabric/contract"
@@ -91,6 +92,7 @@ func withoutTLV(ds []byte, typ byte) []byte {
 // pending dataset's set alike, holdRevert the revert until it is closed;
 // notFound answers no active dataset (CHIP_ERROR_NOT_FOUND).
 type fakeBorderRouter struct {
+	panics          atomic.Bool // SetActiveDataset panics
 	mu              sync.Mutex
 	name            string
 	agentID         []byte
@@ -170,6 +172,9 @@ func (f *fakeBorderRouter) SetActiveDataset(ctx context.Context, dataset []byte)
 	wait, err := f.deferActivation, f.activateErr
 	f.mu.Unlock()
 	f.started <- dataset
+	if f.panics.Load() {
+		panic("the border router's driver")
+	}
 	if wait {
 		select {
 		case err = <-f.release:

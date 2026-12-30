@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"thingfabric.dev/go-fabric/clock"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // DefaultInterval is how often a running [Watcher] compares the interfaces. An
@@ -201,7 +202,8 @@ func (w *Watcher) tick(gen, tickGen uint64) {
 	if !ok {
 		return
 	}
-	w.Check()
+	// The snapshot may be the host's: one that panics leaves the next check.
+	observe.Contain(nil, "matter.netwatch.panic", "check", func() { w.Check() })
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if current() {

@@ -9,6 +9,7 @@ import (
 
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 )
 
 // heldTimer is a server's one-shot timer that survives a reassembly: hold
@@ -45,7 +46,7 @@ func (t *heldTimer) arm(ctx context.Context, d time.Duration, held bool) {
 func (t *heldTimer) run(d time.Duration) {
 	t.gen++
 	gen, ctx := t.gen, t.ctx
-	t.timer = t.clock.AfterFunc(d, func() { t.expired(ctx, gen) })
+	t.timer = t.clock.AfterFunc(d, observe.Contained(logger(), "matter.energy.panic", "timer", func() { t.expired(ctx, gen) }))
 }
 
 // halt stops a running timer and reports whether there was one.

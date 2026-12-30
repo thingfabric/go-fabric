@@ -172,6 +172,12 @@ func Contain(logger *slog.Logger, msg, event string, fn func()) (panicked bool) 
 	return true
 }
 
+// Contained is fn under [Contain], for a clock to call: a timer's callback
+// runs on a goroutine of its own, with nothing above it that recovers.
+func Contained(logger *slog.Logger, msg, event string, fn func()) func() {
+	return func() { Contain(logger, msg, event, fn) }
+}
+
 // recovered is a panic's value and the stack it was raised on.
 type recovered struct {
 	value any

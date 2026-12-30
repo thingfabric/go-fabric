@@ -3591,7 +3591,8 @@ clean-up included, is not stopped by a host's observer. The same guard (`observe
 goroutines of the module's own that run a host's code or handle a peer's message outside a listener's
 dispatch, where a Go panic ends the process: a queued callback, a BDX responder, a peer-opened exchange of the
 client side, the re-establishment of a peer's subscriptions, the re-announcements, the health probe, the
-fail-safe's expiry. A fabric's removal and a fail-safe's end go on with the next server or participant
+fail-safe's expiry, a cluster server's timer. A transition whose step panics ends as one whose step was refused;
+an enabled EVSE supply is checked again 30 s later. A fabric's removal and a fail-safe's end go on with the next server or participant
 after one that panicked. ADR 0025 principle 8 has the rule. By design: one
 host's defect does not take the node's fabric bookkeeping with it.
 The listeners of an attribute's change (`cluster.AttributeChanges`) are no part of this divergence:

@@ -83,6 +83,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/opqueue"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/ordered"
 )
 
@@ -138,7 +139,8 @@ type Config struct {
 	Read func(attr datatype.AttributeID) (value float64, ok bool)
 	// Apply writes the values of one step, or of an immediate transition.
 	// A step's error ends every transition of the engine, each settled and
-	// RemainingTime 0 reported where something was (see the package doc).
+	// RemainingTime 0 reported where something was (see the package doc);
+	// so does a panic of any callback during a step.
 	// It runs with the engine's operation lock held (one step at a time):
 	// it must not start or stop a transition of the same engine.
 	Apply func(changes []Change) error
@@ -753,7 +755,11 @@ func (e *Engine) tick(gen uint64) {
 	e.timer = nil
 	e.mu.Unlock()
 
-	e.step(now)
+	// Nothing above a timer's goroutine recovers a panic of the server's
+	// host. What the step had not told yet is told by the abort.
+	if observe.Contain(nil, "matter.transition.panic", "step", func() { e.step(now) }) {
+		observe.Contain(nil, "matter.transition.panic", "abort", e.abort)
+	}
 
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -808,7 +814,7 @@ func (e *Engine) step(now time.Time) {
 	}
 }
 
-// abort ends every transition after a refused step. The caller holds op.
+// abort ends every transition after a step that was refused or panicked. The caller holds op.
 func (e *Engine) abort() {
 	ended := slices.Collect(e.running.Keys())
 	e.mu.Lock()

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 	"thingfabric.dev/go-fabric/schema"
 
@@ -653,7 +654,7 @@ func (t *TimeSynchronization) armTransitionLocked() {
 			wait = time.Duration(d) * time.Microsecond //nolint:gosec // below transitionMaxWait
 		}
 	}
-	t.transition = clock.Or(t.clock.Load()).AfterFunc(wait, t.onTransition)
+	t.transition = clock.Or(t.clock.Load()).AfterFunc(wait, observe.Contained(nil, "matter.timesync.panic", "transition", t.onTransition))
 }
 
 // onTransition is the transition timer's work: it settles the state at
