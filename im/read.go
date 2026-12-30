@@ -4,7 +4,6 @@
 package im
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -655,9 +654,9 @@ func eventFloor(filters []EventMinimumNumber, localNodeID datatype.NodeID) datat
 // at 2fc8945be (get). Wildcard-expand-then-filter semantics and sort-by-Number ascending output order
 // match the matter.js reference implementation.
 //
-// Each [ConcreteEventPath] is evaluated independently; results are
-// de-duplicated by [EventRecord].Number before returning so a wildcard
-// path that overlaps with a concrete path does not produce duplicates.
+// The log is walked once, whatever the number of paths, so a record several
+// paths select is reported once and the order is the log's, ascending by
+// number.
 //
 // floor is the lowest event number returned (Matter §10.6.6; [eventFloor]), 0
 // for all buffered events.
@@ -670,31 +669,10 @@ func buildEventReports(paths []ConcreteEventPath, log *EventLog, floor datatype.
 	if log == nil || len(paths) == 0 {
 		return nil
 	}
-	seen := make(map[datatype.EventNumber]struct{})
 	var out []EventReport
-	for _, path := range paths {
-		// The path's wildcards are its absent fields: a concrete
-		// 0xFFFF / 0xFFFFFFFF names that id and selects no other, where
-		// [EventLog.Query]'s sentinels would read it as "any".
-		records := log.queryPath(path, floor)
-		for _, rec := range records {
-			if _, dup := seen[rec.Number]; dup {
-				continue
-			}
-			seen[rec.Number] = struct{}{}
-			out = append(out, rec.Report())
-		}
+	for _, rec := range log.selected(paths, floor) {
+		out = append(out, rec.Report())
 	}
-	// Each path is queried on its own, so out is a sequence of
-	// independently ascending runs. The wire order must be globally
-	// ascending: matter.js registers the allowed paths first and then
-	// walks the occurrence store exactly once
-	// (packages/protocol/src/action/server/EventReadResponse.ts:335
-	// #readAllowedEvents), so a controller that tracks the last
-	// EventNumber it saw never observes a descending step.
-	slices.SortFunc(out, func(a, b EventReport) int {
-		return cmp.Compare(a.Number, b.Number)
-	})
 	return out
 }
 
@@ -738,7 +716,7 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 //  2. the filter: the one EventFilterIB that applies to this node
 //     ([eventFloor]);
 //  3. the build: the log's records the paths select from that floor on,
-//     de-duplicated and in ascending event-number order
+//     each once and in ascending event-number order
 //     (buildEventReports);
 //  4. the ACL verdict: each event at its read privilege, and the
 //     fabric-sensitive drop ([AuthorizeEventReports]);
@@ -757,13 +735,11 @@ func EventPathsForNode(paths []ConcreteEventPath, localNodeID datatype.NodeID) [
 // 2fc8945be (process): the first EventFilterIB for this node sets the
 // floor (:68-77), each path is registered or answered with its status
 // (:84-95), then the allowed events are read (:97-101), statuses before
-// values. Two differences in form: matter.js checks
-// access while it registers a path (#addConcrete :204-207 and :220-225,
-// #addEventForWildcard :305-311) and walks the log once
-// (#readAllowedEvents :335-367 over
-// packages/protocol/src/events/OccurrenceManager.ts:250-285, get),
-// where this function queries the log per path, sorts, and judges each
-// record.
+// values. Both walk the log once (#readAllowedEvents :335-367 over
+// packages/protocol/src/events/OccurrenceManager.ts:250-285, get). One
+// difference in form: matter.js checks access while it registers a path
+// (#addConcrete :204-207 and :220-225, #addEventForWildcard :305-311),
+// where this function judges each record the paths select.
 func NewEventReports(ctx context.Context, auth EventReadAuthorizer, log *EventLog, paths []ConcreteEventPath, filters []EventMinimumNumber) (statuses, events []EventReport) {
 	localNodeID := auth.Subject.LocalNodeID
 	selected := EventPathsForNode(paths, localNodeID)

@@ -554,7 +554,7 @@ func (l *EventLog) Query(endpoint datatype.EndpointNumber, cluster datatype.Clus
 	defer l.mu.RUnlock()
 
 	// One buffer in append order, so the result is already ascending by
-	// Number — the order the wire requires (see buildEventReports).
+	// Number — the order the wire requires.
 	var out []EventRecord
 	for _, rec := range l.occurrences {
 		if matchRecord(rec, endpoint, cluster, eventID, minNumber) {
@@ -564,26 +564,66 @@ func (l *EventLog) Query(endpoint datatype.EndpointNumber, cluster datatype.Clus
 	return out
 }
 
-// queryPath returns the buffered events path selects with Number >=
-// minNumber, in ascending Number order: [EventLog.Query] with the path's
-// wildcards taken from its Has* flags, so a concrete id equal to one of
-// Query's sentinels selects that id alone.
-func (l *EventLog) queryPath(path ConcreteEventPath, minNumber datatype.EventNumber) []EventRecord {
+// selected returns the buffered events with Number >= minNumber that at
+// least one of paths selects, each once, in ascending Number order. A path's
+// wildcards are its absent fields: a concrete id equal to one of
+// [EventLog.Query]'s sentinels selects that id alone. The buffer is walked
+// once and each record looked up in the paths' set, so neither a repeated
+// nor an overlapping path adds a walk or a copy.
+func (l *EventLog) selected(paths []ConcreteEventPath, minNumber datatype.EventNumber) []EventRecord {
+	set := newEventPathSet(paths)
 	l.mu.RLock()
 	defer l.mu.RUnlock()
 	var out []EventRecord
 	for _, rec := range l.occurrences {
-		if rec.Number < minNumber {
-			continue
-		}
-		if path.Matches(ConcreteEventPath{
-			Endpoint: rec.Endpoint, Cluster: rec.Cluster, Event: rec.EventID,
-			HasEndpoint: true, HasCluster: true, HasEvent: true,
-		}) {
+		if rec.Number >= minNumber && set.selects(rec) {
 			out = append(out, rec)
 		}
 	}
 	return out
+}
+
+// eventPathSet is the distinct paths of a request by what they select, and
+// the shapes among them: which of endpoint, cluster and event a path names.
+type eventPathSet struct {
+	paths  map[ConcreteEventPath]struct{}
+	shapes []ConcreteEventPath // the Has* flags alone, eight at most
+}
+
+func newEventPathSet(paths []ConcreteEventPath) eventPathSet {
+	s := eventPathSet{paths: make(map[ConcreteEventPath]struct{}, min(len(paths), 64))}
+	for _, p := range paths {
+		shape := ConcreteEventPath{HasEndpoint: p.HasEndpoint, HasCluster: p.HasCluster, HasEvent: p.HasEvent}
+		if !slices.Contains(s.shapes, shape) {
+			s.shapes = append(s.shapes, shape)
+		}
+		s.paths[shape.at(p.Endpoint, p.Cluster, p.Event)] = struct{}{}
+	}
+	return s
+}
+
+// at is p, a shape, with the ids it names filled in.
+func (p ConcreteEventPath) at(endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID) ConcreteEventPath {
+	if p.HasEndpoint {
+		p.Endpoint = endpoint
+	}
+	if p.HasCluster {
+		p.Cluster = cluster
+	}
+	if p.HasEvent {
+		p.Event = event
+	}
+	return p
+}
+
+// selects reports whether a path of s selects rec.
+func (s eventPathSet) selects(rec EventRecord) bool {
+	for _, shape := range s.shapes {
+		if _, ok := s.paths[shape.at(rec.Endpoint, rec.Cluster, rec.EventID)]; ok {
+			return true
+		}
+	}
+	return false
 }
 
 // matchRecord returns true when rec matches the wildcard-aware filter
