@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (175)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (37)"]
+  L0["foundation (38)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -564,7 +564,7 @@ flowchart TD
 
 ### foundation
 
-37 packages.
+38 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -596,6 +596,7 @@ flowchart TD
 | `internal/serverlife` | Package serverlife is the background work one cluster server owns: a context of the server's own, which the work a command starts after its answer runs under, and the goroutines that run it. |
 | `internal/sessionturn` | Package sessionturn carries the turn of a session's message through the context its handler runs under: of a session's messages the bridge handles one after the other (bridge/session\_order.go), and a handler that waits for something other than the session's next message — the peer's answer on the same session, a held WebRTC signal — hands the turn on first, so the message it waits for is not queued behind it. |
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
+| `internal/udperr` | Package udperr classifies the error of a read on a UDP socket: \[Oversized\] reports that one datagram was longer than the receive buffer, which says nothing about the socket, so a receive loop drops that datagram and reads on. |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
 | `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve (ADR 0039): a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile. |
