@@ -185,7 +185,7 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - `cluster/camera`: while `Requestor.HoldUnknownSignals` holds, at most 32 signals of one peer wait for their session. One more is refused with NOT_FOUND at once.
 - `client/interaction`: `Interaction.Probe` answers false at the fourth report with more to come.
 - `controller/client`: the log line about endpoints that stay in the image under another one names at most 16 and gives their number as `count`.
-- **Breaking:** `store`: `Port` has a further area, `store.EndpointRecords`, with the method `DeleteEndpointRecords(ctx, endpointKeys...)`: it deletes in one write everything the store keeps in areas of its own under an endpoint's key — a lock's users, credentials and schedules, a thermostat's presets and suggestions. Migration: a host with a `store.Port` of its own implements it (`store/storetest` has the case `endpoint-records/delete`); one that uses `store.New`, `store.NewSealed` or `store/memstore`, or embeds a `store.Port`, changes nothing.
+- **Breaking:** `store`: `Port` has a further area, `store.EndpointRecords`, with the method `store.EndpointRecords.DeleteEndpointRecords(ctx, endpointKeys...)`: it deletes in one write everything the store keeps in areas of its own under an endpoint's key — a lock's users, credentials and schedules, a thermostat's presets and suggestions. Migration: a host with a `store.Port` of its own implements it (`store/storetest` has the case `endpoint-records/delete`); one that uses `store.New`, `store.NewSealed` or `store/memstore`, or embeds a `store.Port`, changes nothing.
 - `node`: a node that serves test attestation material from `AttestationMaterial` or a provider logs it once as a warning, `matter.attestation.test_material`.
 - `store`, `controller/client/sqlstore`: the first `NewSealed` of a database always rewrites the file once, also when no secret was in clear.
 - **An unpaired node opens its own commissioning window again when its lockout ends.** After 20 failed commissioning attempts the window closes and PASE is refused for 15 minutes, doubling up to 4 hours. A node without a fabric stayed without a window after that until its host or a restart opened one; it now opens its own window again by itself, with the configured credentials and for the time the closed one was opened for. That open does not reset the doubling. It does not happen when a window opened or the host closed or revoked it (`Node.CloseWindow`) meanwhile, while commissioning is blocked, or with `Commissioning.WindowOnDemand`. matter.js opens none (`BD-Matter-PASE-TimedLockout`).
@@ -197,6 +197,17 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - **An OTA update its provider holds back with AwaitNextAction ends after 24 hours in all**: the image is dropped, the state is Idle with reason Failure, and the next query goes to the provider asked longest ago.
 - **Joint commissioning: the administrator's fabric id has to be the one its NOC names.** `jcm.Verify` answers `jcm.ErrSignature` for another one.
 - The reference controller keeps the certificates of the test net under the store key `controller.dcl.trust.testnet`.
+- `mdns`: `ParseDNSMessage` leaves out a question or a record whose name or target cannot be written into a message again, and `PackDNSQueries` leaves out such a known answer and such a question for itself: it returns the messages for the others together with an error that names the question. It returned no message before. Migration: send the messages it returns also beside an error.
+- `mdns`: the connection of `OpenQueryConn` and `OpenQueryConnOn` delivers a message only when its source is on a link of the host, as in matter.js: IPv6 link-local, on the network of any interface, or an IPv6 unique local address that starts with `fd`. An answer from another IPv4 subnet on the same segment is no longer taken (`docs/guides/operations.md`).
+- `mdns`: once every receive loop of such a connection gave up, its `Send` returns `mdns.ErrReceiveStopped` and sends nothing.
+- `client/discovery`: the DNS-SD cache takes no A or AAAA record whose address is unspecified, multicast, broadcast or reserved, so `Service.Addresses`, the commissioner, a node's CASE sessions and an ICD's Check-In have the rule `client/peer` had. Loopback and link-local addresses stay.
+- `client/discovery`: the DNS-SD cache is bounded in bytes (8 MiB of names and values) and per name (8 SRV, 8 TXT, 4096 PTR records), and leaves out a TXT record above 1300 bytes or 64 entries (`docs/guides/limits.md`).
+- `client/discovery`: `matter.discovery.srv_unavailable`, `srv_target_changed`, `staged_addresses_evicted`, `cache_records_evicted` and `solicit` are logged at their level ten times a minute each, and past that at debug level; the next line has `suppressed_since_last`.
+- `thread/otbr`: at most 1024 entries of a border router's answer with one entry per device (`Client.Diagnostics`, `DiagnosticsCollection`, `Devices`) are decoded; the rest is left out with the warning `otbr.diagnostics.entries_left_out`. `Client.CollectDiagnostics` leaves out a record with neither an extended address nor an RLOC16 (`docs/guides/limits.md`).
+- `thread/netdiag`: a batch holds at most 1024 nodes, whatever the source; the rest is left out with the warning `thread.netdiag.nodes_left_out`.
+- `thread/otbr`: the client `NewClient` makes when `Config.HTTPClient` is nil uses no proxy of the environment (`HTTP_PROXY`). Migration: a host that reaches its border router through a proxy passes its own `HTTPClient`.
+- Reference bridge: `--th-observe` refuses a file that is there already and that others than its owner may read or write. A malformed `--app-pipe` line is logged by its length, not its text.
+- CI: Dependabot's updates of GitHub Actions wait for a person; those of the Go modules are merged automatically as before.
 
 ### Preview
 
@@ -230,6 +241,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - `transport/udp`: `Listener.KernelSocket` reports whether the listener's socket is the operating system's.
 - `diagreport`: `AttestationFromProvider` (`"provider"`), the attestation source a start report states for a node whose `Config.Attestation` is a provider: its material is not known before a commissioner asks.
 - `attestation.PAA.WithdrawnAt`, `dcl.CertificateMetadata.WithdrawnAt`, `dcl.CertificateOptions.Snapshot` with the interface `dcl.LedgerSnapshot`, and `snapshot.Snapshot.Roots`: a root certificate the ledger lists no more, and the embedded snapshot a store judges by the same list.
+- Reference controller: `pair --code`, `--passcode`, the API key in `--bluetooth-proxy` and `--bluetooth-proxy-key`, `group create --key` and `discover --code` take `@file`. Without the flag the values come from `GOFABRIC_PAIRING_CODE`, `GOFABRIC_PASSCODE`, `GOFABRIC_BLUETOOTH_PROXY_KEYS` (`name=key`, separated by spaces) and `GOFABRIC_GROUP_KEY`. `examples/ble-wifi-light` takes `--passcode @file` and `GOFABRIC_PASSCODE`.
 
 ### Fixed
 
@@ -249,6 +261,11 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - **`Commission` no longer waits without a bound for a device that states very long session intervals.** CommissioningComplete and the steps after it, the command that ends the fail-safe, and the requests of a certificate update wait at most five minutes each and then fail with `exchange.PeerUnresponsiveError`. A read ends with the caller's context also while the acknowledgement of its last status is outstanding.
 - **A CRL's entries are read once its signature has verified**, the names of indirect entries are compared once per named issuer, and a cancelled lookup ends the reading.
 - Documentation: what an `OTAApplier` has to verify before it installs (payload digest, vendor and product, signature), and that the ledger's vendor texts and URLs are not checked.
+- `client/discovery`: a record with a name no query can carry no longer keeps the questions of the same query from being sent.
+- `mdns`: the querier on every interface reads on after a failed read, and logs it (`mdns.querier.read_err`, `mdns.querier.receive_stopped`); its receive loop ended at the first one without a line.
+- `mdns`: on Windows a datagram longer than the receive buffer no longer counts as a read error of the responder and the querier.
+- `mdns`: the responder goes through each question of a query once, however often a packet repeats it; the answer is the same.
+- `ble/esphome`: a keyed proxy found over DNS-SD joins as soon as it answers itself, after another device answered under its name in plaintext or with another key. It stayed out until its name disappeared or its `config_hash` changed. Such a refusal is tried again at every browse and logged once; one the device states on the keyed connection still lasts.
 
 ### Documentation
 

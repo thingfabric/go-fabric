@@ -391,7 +391,7 @@ func isMessageMissing(err error) bool {
 // The status of the final report goes out although ctx ended, and ctx ends the
 // wait for its acknowledgement: the reading has its result, and the peer's
 // intervals pace the retransmissions. matter.js does not wait for it at all
-// (trackEndMessage, :1062-1065).
+// (trackEndMessage, :1061-1064).
 func (m *messenger) sendReportStatus(ctx context.Context, rd *im.ReportData) error {
 	var opts exchange.SendOptions
 	if !rd.MoreChunkedMessages {

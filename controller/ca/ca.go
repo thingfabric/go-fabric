@@ -229,8 +229,10 @@ type Config struct {
 	// record in the Store; what the medium under it keeps of the former
 	// value is the caller's to clear, as only it knows the medium: a
 	// database file with store.Scrub, as controller.New does for its own.
-	// A copy made before still holds the key. matter.js has no such seam
-	// (its CertificateAuthority keeps the key pair in its storage).
+	// A copy made before still holds the key. matter.js has no such seam:
+	// its CertificateAuthority stores the root key pair, which it may lack
+	// only when an ICAC signs (CertificateAuthority.ts:213, :359-361 at
+	// 2fc8945be).
 	RootSigner crypto.Signer
 	// ICACSigner is RootSigner for the ICAC key, with IntermediateCA; what
 	// RootSigner says of a key the record held holds for it.

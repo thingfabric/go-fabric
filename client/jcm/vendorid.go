@@ -177,9 +177,9 @@ func Verify(ctx context.Context, info *Info, clientChallenge, attestationChallen
 	}
 	// The signature covers the fabric id info states, and the signer is who
 	// states it; the certificate says which fabric the administrator is of. As
-	// matter.js, which signs the check with the certificate's id
-	// (VendorIdVerification.ts:177-293 at 2fc8945be), a difference is a
-	// signature that does not verify.
+	// with matter.js, whose verifyData builds the message it verifies from the
+	// NOC subject's fabric id (VendorIdVerification.ts:200-220 at 2fc8945be), a
+	// difference is a signature that does not verify.
 	if admin.FabricID != info.AdminFabricID {
 		return fmt.Errorf("%w: the NOC is of fabric %016X, the peer stated %016X", ErrSignature, uint64(admin.FabricID), uint64(info.AdminFabricID))
 	}
