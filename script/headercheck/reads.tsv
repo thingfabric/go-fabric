@@ -522,7 +522,7 @@ cluster/core/administrator_commissioning_pase_reject_test.go	b35b1abeb409	mirror
 cluster/core/administrator_commissioning_spec_parity_matterjs_test.go	d6322a743cbc	mirrors behaviour	matter.js	packages/model/src/standard/elements/administrator-commissioning.element.ts	whole	-
 cluster/core/administrator_commissioning_test.go	b79f83e0e899	ported test	matter.js	packages/node/test/behaviors/administrator-commissioning/AdministratorCommissioningServerTest.ts	passages	-
 cluster/core/ahead.go	853596f74b55	own	-	-	whole	-
-cluster/core/basic_information.go	bb6d9b69656b	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class
+cluster/core/basic_information.go	88b309d8c2ba	mirrors behaviour	matter.js	packages/node/src/behaviors/basic-information/BasicInformationServer.ts	whole	Datasource.ts: a stored label shortened and a version set, from two places of a general class
 cluster/core/basic_information_doc_test.go	5bdcd5bfcfd5	own	-	-	whole	-
 cluster/core/basic_information_ota_test.go	d37d35cf5594	mirrors behaviour	matter.js	packages/node/src/behavior/internal/ServerBehaviorBacking.ts	passages	-
 cluster/core/basic_information_parity_test.go	ede13bcb66bc	mirrors behaviour	matter.js	packages/model/src/standard/elements/basic-information.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
@@ -566,7 +566,7 @@ cluster/core/general_commissioning_rolled_back_test.go	4845beea4834	mirrors beha
 cluster/core/general_commissioning_tc.go	770bd02c970a	mirrors behaviour	connectedhomeip	src/app/clusters/general-commissioning-server/GeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_tc_chip_test.go	bb8283852cd2	ported test	connectedhomeip	src/app/clusters/general-commissioning-server/tests/TestGeneralCommissioningCluster.cpp	whole	-
 cluster/core/general_commissioning_waited_rollback_test.go	8c1c8123dc4a	own	-	-	whole	-
-cluster/core/general_diagnostics.go	0755df1d57a2	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
+cluster/core/general_diagnostics.go	0720614eb119	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	whole	GeneralDiagnosticsServer.ts: a check, a dispatch and a size rule, each in its own form
 cluster/core/general_diagnostics_operational_hours_parity_matterjs_test.go	7a521222f4fe	ported test	matter.js	packages/node/test/behaviors/general-diagnostics/GeneralDiagnosticsOperationalHoursTest.ts	passages	-
 cluster/core/general_diagnostics_test.go	a1893ab37523	mirrors behaviour	matter.js	packages/node/src/behaviors/general-diagnostics/GeneralDiagnosticsServer.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/core/gkm_mapping_rules_internal_test.go	e4ee33015102	own	-	-	whole	-
@@ -664,7 +664,7 @@ cluster/cover/windowcovering_appclim_test.go	f120c8601084	own	-	-	whole	-
 cluster/cover/windowcovering_parity_matterjs_test.go	4239166b3155	mirrors behaviour	matter.js	packages/model/src/standard/elements/window-covering-cluster.element.ts	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 cluster/cover/windowcovering_parity_test.go	28462930a000	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	passages	-
 cluster/cover/windowcovering_payload_shapes_test.go	79d9bd96de4d	mirrors behaviour	matter.js	packages/model/src/standard/elements/window-covering-cluster.element.ts	passages	-
-cluster/cover/windowcovering_server.go	5e98a9755edc	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	whole	WindowCoveringServer.ts: a status byte, a write and a parser of its own
+cluster/cover/windowcovering_server.go	c9d75ff7eb27	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	whole	WindowCoveringServer.ts: a status byte, a write and a parser of its own
 cluster/cover/windowcovering_typed.go	6d4c099eae6e	mirrors behaviour	matter.js	packages/node/src/behavior/Transitions.ts	whole	-
 cluster/cover/windowcovering_unknown_position_parity_matterjs_test.go	df4788f332da	mirrors behaviour	matter.js	packages/node/src/behaviors/window-covering/WindowCoveringServer.ts	passages	-
 cluster/cover/write_commit_test.go	5e7efbdf4bd9	mirrors behaviour	matter.js	packages/node/src/behavior/state/managed/Datasource.ts	passages	-
@@ -705,7 +705,7 @@ cluster/filter/lifecycle_test.go	f33fadd9713e	own	-	-	whole	-
 cluster/filter/typed.go	aeba5ff3469c	own	-	-	whole	-
 cluster/jointfabric/administrator.go	1557983bc124	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/joint-fabric-administrator-server.cpp	whole	-
 cluster/jointfabric/commissionee.go	f9edb4f6cbb1	parallel structure	connectedhomeip	src/app/clusters/joint-fabric-administrator-server/JCMCommissionee.cpp	whole	-
-cluster/jointfabric/datastore.go	e56f720b6c52	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric
+cluster/jointfabric/datastore.go	4f9e41452849	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	JointFabricDatastore.h: two setters; the third acts at the removal of a fabric
 cluster/jointfabric/datastore_commands.go	0106e20717af	mirrors behaviour	connectedhomeip	src/app/clusters/joint-fabric-datastore-server/joint-fabric-datastore-server.cpp	whole	-
 cluster/jointfabric/datastore_ops.go	c47cce5291d8	parallel structure	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
 cluster/jointfabric/datastore_refresh.go	c4b74a78f207	mirrors behaviour	connectedhomeip	src/app/server/JointFabricDatastore.cpp	whole	-
