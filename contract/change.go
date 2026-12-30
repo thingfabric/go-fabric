@@ -5,6 +5,8 @@ package contract
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 
 	"thingfabric.dev/go-fabric/datatype"
 )
@@ -55,12 +57,105 @@ func (o Origin) String() string {
 }
 
 // Change is one change a cluster server reports: the attributes that
-// changed and where the change came from.
+// changed, where the change came from, and the values it changed them from
+// and to, as far as the server states them.
+//
+// A value in it is the change's own, captured in the step that stored it,
+// not the state when the listener runs: another change may have been stored
+// by then. matter.js hands a `$Changed` observer the new and the old value
+// the same way, captured inside the commit and not read again when the
+// observer runs (packages/node/src/behavior/state/managed/Datasource.ts:1692-1711
+// #noteIfChanged, emitted :1494-1534, at 2fc8945be). It emits once for each
+// attribute; here the attributes one act changed are one Change.
+//
+// Two changes made at the same time by two goroutines may be told in the other
+// order than they were stored, unless the server says that it keeps it. The
+// last change told is then not the last one stored: a listener that needs the
+// state the server is in reads it, one that needs what a change did takes the
+// values.
+//
+// A Change prints and logs without its values ([Change.String],
+// [Change.LogValue]): they may be those of an attribute that is sensitive or
+// belongs to one fabric.
 type Change struct {
-	// Attributes are the ids of the attributes that changed, ascending.
+	// Attributes are the ids of all attributes that changed, ascending.
 	Attributes []datatype.AttributeID
 	// Origin is where the change came from.
 	Origin Origin
+	// Values are the changed values the server states: at most one entry for
+	// an attribute, ascending, each of an attribute in Attributes. An
+	// attribute of Attributes without an entry has changed to a value the
+	// server did not state; a read of it answers the state of that moment,
+	// which may be another than the change's. Nothing fills an entry in by
+	// such a read. A server that reports through [ChangeNotifier] states no
+	// value, and a report of [AttributeReportNotifier] carries none.
+	//
+	// The slice is the listener's own. What its values point to — a list, a
+	// byte string — is shared with the server and the other listeners, and
+	// must not be modified; the server replaces it and never changes it in
+	// place, and a host that gave the server the list leaves it as it was
+	// given. The values are whole: a fabric-scoped list has the entries of
+	// every fabric.
+	Values []AttributeValue
+}
+
+// AttributeValue is what a [Change] states of one attribute. A value has the
+// stored form, the one MatterRead answers a local actor with; nil is null.
+type AttributeValue struct {
+	// ID is the attribute.
+	ID datatype.AttributeID
+	// New is the value the change stored.
+	New any
+	// Old is the value New replaced, when HasOld says it is known.
+	Old any
+	// HasOld is false when the attribute had no value before the change, or
+	// when the server does not know the replaced one: a device behind a host
+	// port holds it, and reading it there would not be one step with the
+	// change.
+	HasOld bool
+}
+
+// Value returns the value the change gave the attribute id; ok is false when
+// the change does not state it ([Change].Values). A null is (nil, true).
+func (c Change) Value(id datatype.AttributeID) (v any, ok bool) {
+	for i := range c.Values {
+		if c.Values[i].ID == id {
+			return c.Values[i].New, true
+		}
+	}
+	return nil, false
+}
+
+// Old returns the value the attribute id had before the change; ok is false
+// when the change does not state it ([AttributeValue].HasOld). A null is
+// (nil, true).
+func (c Change) Old(id datatype.AttributeID) (v any, ok bool) {
+	for i := range c.Values {
+		if c.Values[i].ID == id {
+			return c.Values[i].Old, c.Values[i].HasOld
+		}
+	}
+	return nil, false
+}
+
+// String names the attributes and the origin and counts the stated values; it
+// shows none of them.
+func (c Change) String() string {
+	return fmt.Sprintf("{attributes:%v origin:%v values:%d}", c.Attributes, c.Origin, len(c.Values))
+}
+
+// LogValue implements [slog.LogValuer] with what [Change.String] shows.
+func (c Change) LogValue() slog.Value {
+	return slog.GroupValue(slog.Any("attributes", c.Attributes), slog.String("origin", c.Origin.String()), slog.Int("values", len(c.Values)))
+}
+
+// String names the attribute; it shows neither value.
+func (v AttributeValue) String() string { return fmt.Sprintf("{attribute:%v}", v.ID) }
+
+// LogValue implements [slog.LogValuer] with what [AttributeValue.String]
+// shows.
+func (v AttributeValue) LogValue() slog.Value {
+	return slog.GroupValue(slog.Any("attribute", v.ID))
 }
 
 // originKey is the context key of a request's origin.

@@ -876,8 +876,9 @@ type ChangeNotifier interface {
 // from ([Change], [Origin]) — the session matter.js hands every change
 // observer with the new and the old value
 // (packages/node/src/behavior/state/managed/Datasource.ts:1702-1708);
-// a server that cannot tell reports [OriginUnknown]. The ids are the
-// listener's own.
+// a server that cannot tell reports [OriginUnknown]. It states the values it
+// captured where it stored them, and an attribute without one is unknown to
+// the listener ([Change].Values). The ids are the listener's own.
 //
 // cb takes the context of the change, first — matter.js hands every
 // `ChangedObservable` observer (an attribute's $Changed event) the
