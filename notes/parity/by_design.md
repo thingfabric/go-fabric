@@ -9649,6 +9649,20 @@ handshake's retransmissions and the wait for their acknowledgement. Pinned by
 in `docs/guides/limits.md`. Register row above; the row closes when matter.js
 bounds the session-parameter intervals it accepts.
 
+The secure session's intervals stay as stated, so what they pace needs an end of
+its own where the caller cannot give one. matter.js sends CommissioningComplete
+and what follows it without the caller's signal
+(`packages/protocol/src/peer/ControllerCommissioningFlow.ts:557-559`, `:2176` at
+`2fc8945be`), and the exchange's schedule is the bound. The commissioner here
+keeps the cut-off and gives each such request at most five minutes
+(`uncancelableWait`, `controller/commissioner/overdue.go`), the end of the
+fail-safe and the requests of a certificate update too; a device silent that
+long counts as one that stopped responding. Reasoning: a device that states the
+longest interval and withholds one acknowledgement would otherwise hold the call
+for months. Who sees it: a caller whose device answers later than that. Pinned by
+`controller/commissioner:TestCommissionStepsPastTheCutOffAreBounded`,
+`TestFailsafeEndIsBounded` and `TestUncancelable`.
+
 ### BD-Matter-Controller-DnssdCacheBounded — the controller's DNS-SD cache holds at most 8192 records
 
 matter.js keeps the names it collected in a map with no size limit

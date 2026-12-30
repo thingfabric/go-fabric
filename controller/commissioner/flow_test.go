@@ -29,6 +29,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/im"
 	"thingfabric.dev/go-fabric/internal/versiontest"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/tlv"
 )
 
@@ -132,8 +133,15 @@ func newTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool)) (*f
 // requests lose names (scriptedDevice.lose).
 func newLossyTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool), lose func(imRequest) bool) (f *flow, clock *fakeClock) {
 	t.Helper()
+	return newPacedTestFlow(t, handle, lose, nil)
+}
+
+// newPacedTestFlow is newLossyTestFlow over a device that stated params, whose
+// intervals pace the exchange's retransmissions to it.
+func newPacedTestFlow(t *testing.T, handle func(imRequest) (uint8, []byte, bool), lose func(imRequest) bool, params *sessionparams.Parameters) (f *flow, clock *fakeClock) {
+	t.Helper()
 	clock = newFakeClock()
-	dev := &scriptedDevice{session: 0x0101, inbox: make(chan []byte, 1024), stop: make(chan struct{}), handle: handle, lose: lose}
+	dev := &scriptedDevice{session: 0x0101, inbox: make(chan []byte, 1024), stop: make(chan struct{}), handle: handle, lose: lose, params: params}
 	defer func() { flowDevices.Store(f, dev) }()
 	mgr, err := exchange.NewManager(&deviceConn{dev: dev}, exchange.Config{Version: versiontest.Profile(), Clock: clock, Rand: func() float64 { return 0.5 }})
 	if err != nil {

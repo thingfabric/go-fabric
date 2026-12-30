@@ -393,10 +393,13 @@ func (c *Commissioner) Interaction(p *peer.Peer) *interaction.Interaction {
 // own bounds are the ones the device states: each step's timeout, and the
 // total by the device's MaxCumulativeFailsafeSeconds (up to about 18
 // hours), so a device that answers every step just inside its timeout
-// keeps Commission running that long unless ctx ends first; a caller that
-// wants a shorter bound gives ctx a deadline. Once CommissioningComplete is
-// started ctx no longer ends the call: the device's answer and each
-// exchange's response timeout bound steps 20.1 and 98.1.
+// keeps Commission running that long unless ctx ends first. A step's timeout
+// starts once the device acknowledged the request, and the retransmissions
+// before it follow the intervals the device states, however long; ctx ends
+// those too. A caller that wants a bound of its own gives ctx a deadline. Once
+// CommissioningComplete is started ctx no longer ends the call: the device's
+// answer and each exchange's response timeout bound steps 20.1 and 98.1, and
+// five minutes per request whatever the device states.
 //
 // A node id the call determines is held until it returns: a concurrent
 // Commission with the same NodeID is [ErrNodeIDConflict].

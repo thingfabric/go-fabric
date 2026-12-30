@@ -18,6 +18,7 @@ import (
 	"thingfabric.dev/go-fabric/client/exchange"
 	"thingfabric.dev/go-fabric/clock/clocktest"
 	"thingfabric.dev/go-fabric/secure/channel"
+	"thingfabric.dev/go-fabric/secure/sessionparams"
 	"thingfabric.dev/go-fabric/transport/message"
 	"thingfabric.dev/go-fabric/transport/route"
 )
@@ -92,6 +93,9 @@ type scriptedDevice struct {
 	// the network would — the device neither acknowledges nor answers it.
 	lose func(req imRequest) bool
 
+	// params are the session parameters the device stated; nil states none.
+	params *sessionparams.Parameters
+
 	mu      sync.Mutex
 	counter datatype.MessageCounter
 	inbox   chan []byte
@@ -112,7 +116,7 @@ func newScriptedSession(t *testing.T, mgr *exchange.Manager, dev *scriptedDevice
 	s, err := mgr.NewSecureSession(exchange.SecureSessionConfig{
 		ID: datatype.SessionID(dev.session), Route: route.FromUDPAddr(deviceAddr),
 		Channel:              channel.Config{EncryptKey: i2r, DecryptKey: r2i, LocalNodeID: 0, PeerNodeID: 0, PeerSessionID: datatype.SessionID(0x7000 + dev.session)},
-		PeerParameters:       exchange.PeerParameters(nil),
+		PeerParameters:       exchange.PeerParameters(dev.params),
 		AttestationChallenge: bytes.Repeat([]byte{0xCC}, 16),
 		SuppressPeerLoss:     true,
 	})
