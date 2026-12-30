@@ -11331,3 +11331,11 @@ By design: this module's own decision where the two servers of the reference dis
 - **Here** a server takes part in its endpoint's scenes when its cluster's definition gives an attribute the scene quality and it has the port for the recall (`core.SceneValuesApplier`); the scenes server names no cluster for it. `modeselect.Server` has the port, so it joins at 1.7 and stays outside at 1.6. The recall takes the closest supported mode and asks the host's ModeSource only for a change; a refusal is logged and the recall answers success, as for every cluster. ChangeToMode to another mode ends the current scene. ModeSelect of the device kit without a ModeSource has no port and takes no part.
 
 By design (ADR 0039 decision 7). Pinned by `cluster/core:TestScenesOfTheVersion`, `cluster/core:TestAStoredTableOfTheNextVersion` and `cluster/modeselect:TestSceneRecallTakesTheClosestMode`.
+
+### BD-Matter-Preview17-MediaPlaybackContent — MediaPlayback at 1.7 always has AvailableCommands and ContentInfo
+
+- **matter.js** at `2fc8945be` has no model of 1.7.
+- **connectedhomeip** at `043d5633` states both attributes without `optional` in the XML (`src/app/zap-templates/zcl/data-model/chip/media-playback-cluster.xml:104-105`). Its server treats them as optional: it has them only where the application enables them (`src/app/clusters/media-playback-server/MediaPlaybackCluster.h:29-30`, `MediaPlaybackCluster.cpp:94-97`, `:184-194`), and its delegate answers the empty list and null by default (`media-playback-delegate.h:60-61`).
+- **Here** the definition follows the XML, so a MediaPlayback server at 1.7 always has both. Without a value of the host they read as the empty list and as null, the defaults of that delegate.
+
+By design (ADR 0039 decision 7: the overlay is what the XML states). A controller that finds the attributes empty learns the same as from their absence, that the player names nothing. At 1.6 neither exists. Pinned by `cluster/media:TestPlaybackContentByVersion`.

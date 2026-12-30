@@ -34,12 +34,14 @@ func playbackValues(st mpdef.State) map[datatype.AttributeID]any {
 }
 
 // commandsOrNone is *p, or the empty list when p is nil: a host that states no
-// available commands names none. The attribute's null is set through
+// available commands names none, as one that states no ContentInfo has null. The attribute's null is set through
 // [specserver.Server]'s Set and stays until the host states another value.
 //
 // Mirrors connectedhomeip
-// src/app/clusters/media-playback-server/media-playback-delegate.h:60
-// (HandleGetAvailableCommands) at 043d5633.
+// src/app/clusters/media-playback-server/media-playback-delegate.h:60-61
+// (HandleGetAvailableCommands, HandleGetContentInfo) at 043d5633. That server
+// has the two attributes only where its application asks for them, this one
+// always (BD-Matter-Preview17-MediaPlaybackContent).
 func commandsOrNone(p *[]uint32) []uint32 {
 	if p == nil || *p == nil {
 		return []uint32{}
