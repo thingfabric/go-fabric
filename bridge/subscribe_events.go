@@ -11,7 +11,9 @@ import (
 	"sync"
 
 	"thingfabric.dev/go-fabric/cluster/measurement"
+	"thingfabric.dev/go-fabric/cluster/spec"
 	eemdef "thingfabric.dev/go-fabric/cluster/spec/electricalenergymeasurement"
+	"thingfabric.dev/go-fabric/cluster/specserver"
 	"thingfabric.dev/go-fabric/contract"
 	"thingfabric.dev/go-fabric/datatype"
 	endpointpkg "thingfabric.dev/go-fabric/endpoint"
@@ -178,6 +180,12 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // at 043d5633); matter.js encodes at report time instead (#625,
 // notes/parity/by_design.md).
 //
+// Nor is a payload recorded that carries a field the bridge's Matter version
+// does not state ([specserver.CheckEventFields]), whichever server emits it:
+// the payload's Go type has the fields of every version and its encoder writes
+// each one that is set. It is logged at ERROR
+// (BD-Matter-VersionGate-Refuses).
+//
 // ctx is the context of the work that emits the event
 // ([contract.EventEmitter]). No value of it decides anything here, and
 // the event is encoded, appended to the log and fanned out whatever
@@ -186,6 +194,17 @@ func (b *Bridge) reportEventsWith(ctx context.Context, sub *subscription.Subscri
 // goes out under the subscription's own context.
 func (b *Bridge) EmitEvent(ctx context.Context, endpoint datatype.EndpointNumber, cluster datatype.ClusterID, event datatype.EventID, data any, priority contract.EventPriority) {
 	if data != nil {
+		if def := spec.DefinitionsOf(b.Version()).Cluster(cluster); def != nil {
+			if err := specserver.CheckEventFields(def, event, data); err != nil {
+				b.logger.ErrorContext(ctx, "matter.event.foreign_field",
+					slog.Int("endpoint", int(endpoint)),
+					slog.Uint64("cluster", uint64(cluster)),
+					slog.Uint64("event", uint64(event)),
+					slog.String("version", b.Version().Line()),
+					slog.Any("err", err))
+				return
+			}
+		}
 		if _, err := encodeValueIsolated(im.AttributeValue{Value: data}); err != nil {
 			logEncodeFailure(b.logger, "matter.event.encode_failed", err,
 				slog.Int("endpoint", int(endpoint)),

@@ -49,6 +49,27 @@ func (i *Elements) CheckEvent(eventID datatype.EventID, data any) error {
 	if ev == nil || !i.Emits(eventID) {
 		return fmt.Errorf("%w: %s event 0x%02X", ErrNotEmitted, i.def.Name, eventID)
 	}
+	return lackedEvent(i.def, ev, data, true)
+}
+
+// CheckEventFields reports a payload of def's event eventID, in the
+// definition's generated form, that carries a struct field def does not state,
+// at any depth: [ErrInvalidValue] naming it. It is what holds for an event
+// whoever emits it, a hand-written server included; the enum values and bits
+// are the emitter's ([Elements.CheckEvent]), as are the constraints and the
+// conformance. An event def does not state, and a payload in another form, are
+// not judged.
+func CheckEventFields(def *spec.Cluster, eventID datatype.EventID, data any) error {
+	if ev := def.Event(eventID); ev != nil {
+		return lackedEvent(def, ev, data, false)
+	}
+	return nil
+}
+
+// lackedEvent is an [ErrInvalidValue] that names what the payload data carries
+// that def's event ev does not state; the enum values and bits count with
+// values.
+func lackedEvent(def *spec.Cluster, ev *spec.Event, data any, values bool) error {
 	if d, ok := data.(DefinitionFormer); ok {
 		data = d.DefinitionForm()
 	}
@@ -59,15 +80,15 @@ func (i *Elements) CheckEvent(eventID datatype.EventID, data any) error {
 	if rv.Kind() != reflect.Struct || rv.Type() != decodedType(ev, ev.Decode) {
 		return nil
 	}
-	if lacked := lackedStruct(ev.Name, ev.Fields, rv); lacked != "" {
-		return fmt.Errorf("%w: %w", ErrInvalidValue, spec.Errorf(contract.StatusConstraintError, "%s: %s", i.def.Name, lacked))
+	if lacked := lackedStruct(ev.Name, ev.Fields, rv, values); lacked != "" {
+		return fmt.Errorf("%w: %w", ErrInvalidValue, spec.Errorf(contract.StatusConstraintError, "%s: %s", def.Name, lacked))
 	}
 	return nil
 }
 
 // lackedStruct names what the struct value rv carries that fields do not
-// state, "" when there is nothing.
-func lackedStruct(where string, fields []spec.Field, rv reflect.Value) string {
+// state, "" when there is nothing; the enum values and bits count with values.
+func lackedStruct(where string, fields []spec.Field, rv reflect.Value, values bool) string {
 	if name := lackedField(fields, rv); name != "" {
 		return fmt.Sprintf("%s has no field %s", where, name)
 	}
@@ -80,7 +101,7 @@ func lackedStruct(where string, fields []spec.Field, rv reflect.Value) string {
 		if fv.Kind() == reflect.Pointer {
 			fv = fv.Elem()
 		}
-		if lacked := lackedValue(where+"."+f.Name, f.Type, fv); lacked != "" {
+		if lacked := lackedValue(where+"."+f.Name, f.Type, fv, values); lacked != "" {
 			return lacked
 		}
 	}
@@ -88,21 +109,21 @@ func lackedStruct(where string, fields []spec.Field, rv reflect.Value) string {
 }
 
 // lackedValue names what the value rv of the type t carries that t does not
-// state, "" when there is nothing.
-func lackedValue(where string, t spec.Type, rv reflect.Value) string {
+// state, "" when there is nothing; enum values and bits count with values.
+func lackedValue(where string, t spec.Type, rv reflect.Value, values bool) string {
 	v := entryValue(rv.Interface())
 	switch t.Kind {
 	case spec.KindEnum:
-		if n, ok := asUint(v); ok && enumUndefined(t.Enum, n) {
+		if n, ok := asUint(v); values && ok && enumUndefined(t.Enum, n) {
 			return fmt.Sprintf("%s: %s has no value %d", where, t.Enum.Name, n)
 		}
 	case spec.KindBitmap:
-		if n, ok := asUint(v); ok && t.Bitmap != nil && n&^t.Bitmap.Defined() != 0 {
+		if n, ok := asUint(v); values && ok && t.Bitmap != nil && n&^t.Bitmap.Defined() != 0 {
 			return fmt.Sprintf("%s: %s has no bits 0x%X", where, t.Bitmap.Name, n&^t.Bitmap.Defined())
 		}
 	case spec.KindStruct:
 		if sv := reflect.ValueOf(v); t.Struct != nil && sv.Kind() == reflect.Struct {
-			return lackedStruct(where, t.Struct.Fields, sv)
+			return lackedStruct(where, t.Struct.Fields, sv, values)
 		}
 	case spec.KindList:
 		lv := reflect.ValueOf(v)
@@ -110,7 +131,7 @@ func lackedValue(where string, t spec.Type, rv reflect.Value) string {
 			return ""
 		}
 		for n := range lv.Len() {
-			if lacked := lackedValue(fmt.Sprintf("%s[%d]", where, n), t.Entry.Type, lv.Index(n)); lacked != "" {
+			if lacked := lackedValue(fmt.Sprintf("%s[%d]", where, n), t.Entry.Type, lv.Index(n), values); lacked != "" {
 				return lacked
 			}
 		}
