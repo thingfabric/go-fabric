@@ -60,3 +60,27 @@ func TestInitiatorRecordKeepsTheMergedParameters(t *testing.T) {
 		t.Fatalf("full CASE with nothing known saved %+v, want nothing", none)
 	}
 }
+
+// TestInitiatorRecordKeepsTheRevisionOfASilentPeer: a peer whose full CASE
+// states no SessionParameters has an unknown Interaction Model revision for
+// that session (bridge, TestInitiatedSessionPeerRevision), and the record
+// keeps the one it stated last, which a resumption it answers without
+// parameters goes by; one it does state replaces the record's.
+func TestInitiatorRecordKeepsTheRevisionOfASilentPeer(t *testing.T) {
+	t.Parallel()
+	composed := &sessionparams.Parameters{SessionIdleInterval: 4321} // what the bridge knows: the timing alone
+	record := initiatorRecordParameters(sigma.InitiatorResult{}, &sessionparams.Parameters{InteractionModelRevision: 14}, composed)
+	if record.InteractionModelRevision != 14 || record.SessionIdleInterval != 4321 {
+		t.Fatalf("a full CASE without parameters saved %+v, want revision 14 with the composed timing", record)
+	}
+	resumed := initiatorRecordParameters(sigma.InitiatorResult{Resumed: true}, &record, &record)
+	if resumed.InteractionModelRevision != 14 {
+		t.Errorf("a resumption without parameters saved revision %d, want 14", resumed.InteractionModelRevision)
+	}
+	for _, r := range []bool{false, true} {
+		stated := initiatorRecordParameters(sigma.InitiatorResult{Resumed: r, PeerSessionParams: &sessionparams.Parameters{InteractionModelRevision: 13}}, &record, nil)
+		if stated.InteractionModelRevision != 13 {
+			t.Errorf("resumed %t: a stated revision 13 saved %d", r, stated.InteractionModelRevision)
+		}
+	}
+}
