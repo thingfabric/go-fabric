@@ -80,16 +80,33 @@ response, else the source node id of a request), so one initiator's message
 counters reach its duplicate window in the order they arrived. Messages of
 different initiators run concurrently.
 
-**Everything else runs concurrently:** group messages and an unsecured
-message that names no node id. Concurrent unordered
+**Group messages are one stream, and unicast messages wait for it.** The
+node takes the group messages of all groups singly, in the order they
+arrived. A unicast message read after a group message starts once that one was handled,
+so a Read a controller sends right behind a group command sees what the
+command did. The wait is one-sided, since a group message never waits for a
+unicast one, and it is bounded: 250 ms after its own arrival a unicast
+message is handled anyway, however many group messages are still ahead. A
+group command whose handler blocks therefore delays the messages of every
+session, by at most that much each. A host callback that a group command
+runs and that waits for a peer's answer on the same socket gets the answer
+with that delay; hand such work to a goroutine of your own. The order holds
+on the UDP socket, where group messages arrive; a message on a TCP or BLE
+connection does not wait for them.
+
+**A datagram without a stream runs concurrently:** an unsecured message that
+names no node id, and one too short for its header. It waits for no group
+message either. Concurrent unordered
 handlers are bounded at 1024. A datagram that arrives when every slot is
 taken is dropped, and the peer's MRP retransmits it. Per session, at most
-256 datagrams queue; beyond that a datagram is dropped too.
+256 datagrams queue, and at most 64 group messages; beyond that a datagram
+is dropped too. A dropped group message is lost, because nobody sends it
+again, and nothing waits for it.
 
 Between sessions there is no ordering. Two controllers act on the same
 server concurrently.
 
-*Source: `bridge/session_order.go` (`handleOrderedDatagram`), `internal/sessionturn/sessionturn.go` (`Leave`), `transport/message/message.go` (`SessionOrderKey`), `controller/controller.go` (`Controller.openNetwork`), `node/client.go` (`newClientStack`), `transport/udp/ordered.go` (`Listener.ServeOrdered`, `maxOrderedBacklog`), `transport/udp/listener.go` (`maxConcurrentDispatch`, `Listener.Serve`), `transport/tcp/doc.go` (the package doc).*
+*Source: `bridge/session_order.go` (`handleOrderedDatagram`), `internal/sessionturn/sessionturn.go` (`Leave`), `transport/message/message.go` (`SessionOrderKey`), `controller/controller.go` (`Controller.openNetwork`), `node/client.go` (`newClientStack`), `transport/udp/ordered.go` (`Listener.ServeOrdered`, `maxOrderedBacklog`, `maxBarrierBacklog`, `maxBarrierWait`), `bridge/receive.go` (`Bridge.dispatch`), `transport/udp/listener.go` (`maxConcurrentDispatch`, `Listener.Serve`), `transport/tcp/doc.go` (the package doc).*
 
 ## What a host callback may do
 

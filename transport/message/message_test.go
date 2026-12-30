@@ -587,8 +587,9 @@ func TestProtocolHeaderWithSecuredExt(t *testing.T) {
 // TestSessionOrderKey: the order key is the session id of a unicast secure
 // message and, for an unsecured message, the node id of the handshake's
 // initiator — its destination node id when it carries one, else its source
-// node id; group messages, an unsecured message without a node id and a
-// datagram too short for its header have none.
+// node id. A group message is of the barrier stream, whatever its session id;
+// an unsecured message without a node id, a datagram too short for its header
+// and one of a session type no version defines have no key.
 func TestSessionOrderKey(t *testing.T) {
 	t.Parallel()
 	unsecured := func(src, dst *uint64) []byte {
@@ -603,27 +604,31 @@ func TestSessionOrderKey(t *testing.T) {
 	}
 	a, b := uint64(0x1122334455667788), uint64(0x0102030405060708)
 	keyOf := func(buf []byte) uint32 {
-		k, ok := SessionOrderKey(buf)
-		if !ok {
-			t.Fatalf("no key for % x", buf)
+		k, barrier, ok := SessionOrderKey(buf)
+		if !ok || barrier {
+			t.Fatalf("no stream of its own for % x", buf)
 		}
 		return k
 	}
 	for name, tc := range map[string]struct {
-		buf  []byte
-		key  uint32
-		want bool
+		buf     []byte
+		key     uint32
+		barrier bool
+		want    bool
 	}{
-		"unicast secure":               {[]byte{0x00, 0x34, 0x12, 0x00}, 0x1234, true},
-		"unsecured, no node id":        {unsecured(nil, nil), 0, false},
-		"group":                        {[]byte{0x00, 0x34, 0x12, 0x01}, 0, false},
-		"short":                        {[]byte{0x00, 0x34}, 0, false},
-		"unsecured, short":             {unsecured(&a, nil)[:10], 0, false},
-		"unsecured, short destination": {unsecured(&a, &b)[:20], 0, false},
+		"unicast secure":               {[]byte{0x00, 0x34, 0x12, 0x00}, 0x1234, false, true},
+		"unsecured, no node id":        {unsecured(nil, nil), 0, false, false},
+		"group":                        {[]byte{0x00, 0x34, 0x12, 0x01}, 0, true, true},
+		"group, privacy":               {[]byte{0x00, 0x34, 0x12, 0x81}, 0, true, true},
+		"group, short":                 {[]byte{0x00, 0x34, 0x12}, 0, false, false},
+		"reserved session type":        {[]byte{0x00, 0x34, 0x12, 0x02}, 0, false, false},
+		"short":                        {[]byte{0x00, 0x34}, 0, false, false},
+		"unsecured, short":             {unsecured(&a, nil)[:10], 0, false, false},
+		"unsecured, short destination": {unsecured(&a, &b)[:20], 0, false, false},
 	} {
-		key, ok := SessionOrderKey(tc.buf)
-		if ok != tc.want || (ok && key != tc.key) {
-			t.Errorf("%s: (%#x, %v), want (%#x, %v)", name, key, ok, tc.key, tc.want)
+		key, barrier, ok := SessionOrderKey(tc.buf)
+		if ok != tc.want || barrier != tc.barrier || (ok && key != tc.key) {
+			t.Errorf("%s: (%#x, %v, %v), want (%#x, %v, %v)", name, key, barrier, ok, tc.key, tc.barrier, tc.want)
 		}
 	}
 	request, response := keyOf(unsecured(&a, nil)), keyOf(unsecured(nil, &a))

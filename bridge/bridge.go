@@ -538,11 +538,6 @@ type Config struct {
 type Bridge struct {
 	// clock is cfg.Clock resolved; it never changes after New.
 	clock clock.Clock
-	// groupRx serialises the group-message receive path: decode, replay
-	// check, dispatch and the GroupcastTesting outcome of one datagram
-	// complete before the next group datagram is looked at. See
-	// [Bridge.dispatch].
-	groupRx sync.Mutex
 
 	// load counts the Interaction Model traffic GeneralDiagnostics'
 	// DeviceLoadStatus reports (see device_load.go).

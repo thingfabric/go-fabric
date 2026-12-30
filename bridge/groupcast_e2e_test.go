@@ -14,8 +14,8 @@ import (
 	"bytes"
 	"context"
 	"slices"
-	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	acldef "thingfabric.dev/go-fabric/cluster/spec/accesscontrol"
@@ -264,7 +264,7 @@ func TestGroupcastChangeReachesASubscriber(t *testing.T) {
 }
 
 // TestGroupcastTestingDuplicateCopiesKeepOrder delivers each group message
-// twice at once, as a controller that sends on two interfaces does (chip
+// twice back to back through the listener, as a controller that sends on two interfaces does (chip
 // SessionManager under CHIP_SYSTEM_CONFIG_MULTICAST_HOMING). The second copy
 // is a replay — MessageReplay, as matter.js and chip report it — and it is
 // reported after the first copy's Success, never before: connectedhomeip's TC-ACE-1.6 reads the
@@ -288,16 +288,9 @@ func TestGroupcastTestingDuplicateCopiesKeepOrder(t *testing.T) {
 		mark := gh.lastEventNumber()
 		for range rounds {
 			datagram := sender.seal(0x0303, im.OpcodeInvokeRequest, toggle)
-			start := make(chan struct{})
-			var wg sync.WaitGroup
-			for range 2 {
-				wg.Go(func() {
-					<-start
-					gh.deliver(datagram)
-				})
-			}
-			close(start)
-			wg.Wait()
+			gh.send(t, datagram)
+			gh.send(t, datagram)
+			synctest.Wait()
 		}
 		evs := gh.groupcastTestingEvents(uint64(mark + 1))
 		if len(evs) != 2*rounds {

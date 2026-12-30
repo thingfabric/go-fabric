@@ -11,13 +11,16 @@ import (
 	"time"
 )
 
+// barrierByte is the first byte of a test datagram of the barrier stream.
+const barrierByte = 0xFF
+
 // keyOf reads a test datagram's stream key from its first byte; a 0 byte
-// has no key.
-func keyOf(buf []byte) (uint32, bool) {
+// has no key, [barrierByte] is the barrier stream's.
+func keyOf(buf []byte) (key uint32, barrier, ok bool) {
 	if len(buf) == 0 || buf[0] == 0 {
-		return 0, false
+		return 0, false, false
 	}
-	return uint32(buf[0]), true
+	return uint32(buf[0]), buf[0] == barrierByte, true
 }
 
 // TestServeOrderedKeepsAStreamInOrder: a slow handler holds up the datagrams
@@ -121,10 +124,10 @@ func TestServeOrderedUnkeyedAndNil(t *testing.T) {
 // The backlog behind one key is bounded.
 func TestOrderedBacklogBound(t *testing.T) {
 	block := make(chan struct{})
-	o := &orderedDispatch{key: keyOf, queues: map[uint32]*orderedQueue{}, handler: func([]byte, *net.UDPAddr, func()) { <-block }}
+	o := newOrderedDispatch(keyOf, func([]byte, *net.UDPAddr, func()) { <-block })
 	l := &Listener{}
 	for range maxOrderedBacklog + 10 {
-		o.enqueue(l, 1, []byte{1}, nil)
+		o.enqueue(l, 1, false, []byte{1}, nil)
 	}
 	o.mu.Lock()
 	n := len(o.queues[1].items)
@@ -143,17 +146,17 @@ func TestOrderedDispatchSharesTheConcurrencyBudget(t *testing.T) {
 	block := make(chan struct{})
 	var mu sync.Mutex
 	started := 0
-	o := &orderedDispatch{key: keyOf, queues: map[uint32]*orderedQueue{}, handler: func([]byte, *net.UDPAddr, func()) {
+	o := newOrderedDispatch(keyOf, func([]byte, *net.UDPAddr, func()) {
 		mu.Lock()
 		started++
 		mu.Unlock()
 		<-block
-	}}
+	})
 	l := &Listener{}
 	const flood = maxConcurrentDispatch + 500
 	for i := range flood {
 		key := uint32(i + 1)
-		o.enqueue(l, key, []byte{1}, nil)
+		o.enqueue(l, key, false, []byte{1}, nil)
 	}
 	o.mu.Lock()
 	pending, queues := o.pending, len(o.queues)
@@ -180,9 +183,9 @@ func TestOrderedDispatchSharesTheConcurrencyBudget(t *testing.T) {
 // up with ctx.
 func TestWaitIdleWaitsForRunningHandlers(t *testing.T) {
 	block := make(chan struct{})
-	o := &orderedDispatch{key: keyOf, queues: map[uint32]*orderedQueue{}, handler: func([]byte, *net.UDPAddr, func()) { <-block }}
+	o := newOrderedDispatch(keyOf, func([]byte, *net.UDPAddr, func()) { <-block })
 	l := &Listener{}
-	o.enqueue(l, 7, []byte{7}, nil)
+	o.enqueue(l, 7, false, []byte{7}, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 	if err := l.WaitIdle(ctx); err == nil {
@@ -205,17 +208,17 @@ func TestWaitIdleWaitsForRunningHandlers(t *testing.T) {
 func TestOrderedBacklogLeavesRoomForAnotherSource(t *testing.T) {
 	block, started := make(chan struct{}), make(chan struct{})
 	var once sync.Once
-	o := &orderedDispatch{key: keyOf, queues: map[uint32]*orderedQueue{}, handler: func([]byte, *net.UDPAddr, func()) {
+	o := newOrderedDispatch(keyOf, func([]byte, *net.UDPAddr, func()) {
 		once.Do(func() { close(started) })
 		<-block
-	}}
+	})
 	l := &Listener{}
 	flooder := []*net.UDPAddr{{IP: net.ParseIP("fe80::bad"), Port: 5540}, {IP: net.ParseIP("fe80::bad"), Port: 5541}}
 	peer := &net.UDPAddr{IP: net.ParseIP("fe80::1"), Port: 5540}
-	o.enqueue(l, 1, []byte{1}, flooder[0])
+	o.enqueue(l, 1, false, []byte{1}, flooder[0])
 	<-started // the first one runs; the rest queue behind it
 	for i := range maxOrderedBacklog + 49 {
-		o.enqueue(l, 1, []byte{1}, flooder[i%2])
+		o.enqueue(l, 1, false, []byte{1}, flooder[i%2])
 	}
 	o.mu.Lock()
 	alone := len(o.queues[1].items)
@@ -225,8 +228,8 @@ func TestOrderedBacklogLeavesRoomForAnotherSource(t *testing.T) {
 	}
 	const peerSends = 3
 	for i := range peerSends {
-		o.enqueue(l, 1, []byte{1, 2}, peer)
-		o.enqueue(l, 1, []byte{1}, flooder[i%2])
+		o.enqueue(l, 1, false, []byte{1, 2}, peer)
+		o.enqueue(l, 1, false, []byte{1}, flooder[i%2])
 	}
 	o.mu.Lock()
 	var fromPeer, fromFlooder int

@@ -299,27 +299,45 @@ func (h Header) AAD() []byte {
 // same peer) sees its counters in arrival order, as in both references. The
 // two key spaces do not meet: a session id is below 1<<16, an unsecured key
 // at or above it; two initiators whose ids fold to one key share a queue,
-// which orders more than needed and loses nothing. Group messages, an
-// unsecured message that names no node id and a datagram too short for its
-// header have no key and are handled concurrently. A node and a controller
-// both key their receive path by it.
-func SessionOrderKey(datagram []byte) (uint32, bool) {
+// which orders more than needed and loses nothing. ok is false for an
+// unsecured message that names no node id and for a datagram too short for
+// its header, which are handled concurrently.
+//
+// barrier is true for a group message, whatever group or key it names: the
+// group messages are one stream, handled in arrival order, and a unicast
+// message read after one is handled after it (transport/udp ServeOrdered
+// says for how long it waits). So a controller that reads right behind a
+// group command reads the state the command left (connectedhomeip's
+// TC-CLCTRL-7.1 step 7b does). Both references have this order as an effect
+// of their one loop, neither states it as a guarantee: chip's
+// HandlePendingIO takes one datagram from the socket and hands it on
+// synchronously (src/inet/UDPEndPointImplSockets.cpp:642-682 at 043d5633),
+// and in matter.js the group branch around groupSessionFromPacket has no
+// await (packages/protocol/src/protocol/ExchangeManager.ts:364-381 at
+// 2fc8945be), in the one task #onMessage is per datagram (:663-670).
+//
+// A node and a controller both key their receive path by it.
+func SessionOrderKey(datagram []byte) (key uint32, barrier, ok bool) {
 	if len(datagram) < 4 {
-		return 0, false
+		return 0, false, false
 	}
-	if SessionType(datagram[3]&secFlagSessionTypeMask) != SessionUnicast {
-		return 0, false
+	switch SessionType(datagram[3] & secFlagSessionTypeMask) {
+	case SessionGroup:
+		return 0, true, true
+	case SessionUnicast:
+	default:
+		return 0, false, false
 	}
 	sid := binary.LittleEndian.Uint16(datagram[1:3])
 	if sid != 0 {
-		return uint32(sid), true
+		return uint32(sid), false, true
 	}
 	id, ok := unsecuredInitiatorID(datagram)
 	if !ok {
-		return 0, false
+		return 0, false, false
 	}
 	fold := binary.LittleEndian.Uint32(id[:4]) ^ binary.LittleEndian.Uint32(id[4:])
-	return unsecuredOrderKeyBase + fold%(math.MaxUint32-unsecuredOrderKeyBase+1), true
+	return unsecuredOrderKeyBase + fold%(math.MaxUint32-unsecuredOrderKeyBase+1), false, true
 }
 
 // unsecuredOrderKeyBase is the lowest order key of an unsecured message,

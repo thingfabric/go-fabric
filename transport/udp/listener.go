@@ -137,7 +137,8 @@ type Listener struct {
 	panicHook atomic.Pointer[func()]
 
 	// order, when set by [Listener.ServeOrdered], keeps the datagrams
-	// that share an order key in arrival order (ordered.go).
+	// that share an order key in arrival order, and those of every key
+	// behind the barrier datagrams read before them (ordered.go).
 	order *orderedDispatch
 
 	// handled is the socket as a [Handled], nil for a kernel
@@ -327,8 +328,8 @@ func (l *Listener) Serve(ctx context.Context, handler Handler) error {
 		datagram := make([]byte, n)
 		copy(datagram, buf[:n])
 		if l.order != nil {
-			if key, ok := l.order.key(datagram); ok {
-				l.order.enqueue(l, key, datagram, src)
+			if key, barrier, ok := l.order.key(datagram); ok {
+				l.order.enqueue(l, key, barrier, datagram, src)
 				continue
 			}
 		}
