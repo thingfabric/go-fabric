@@ -74,6 +74,12 @@ type ICDConfig struct {
 	// client that does not answer, whole seconds, at least
 	// IdleModeDuration.
 	MaximumCheckInBackoff time.Duration
+	// MaximumStayActiveDuration bounds how long one StayActiveRequest of a
+	// client keeps the device active, whole milliseconds, at least 30 s.
+	// Zero grants what is requested, as matter.js does; connectedhomeip
+	// grants at most 30 s
+	// ([mattercore.ICDManagementConfig].MaximumStayActiveDuration).
+	MaximumStayActiveDuration time.Duration
 	// ClientsSupportedPerFabric is the number of Check-In clients a
 	// fabric may register.
 	ClientsSupportedPerFabric uint16
@@ -132,10 +138,11 @@ func (c *ICDConfig) coreConfig(version *schema.VersionProfile) (mattercore.ICDMa
 	}
 	out := mattercore.ICDManagementConfig{
 		Version:                   version,
-		IdleModeDuration:          uint32(idle),                                                                            //nolint:gosec // G115: at most 64800
-		ActiveModeDuration:        uint32(whole("ActiveModeDuration", c.ActiveModeDuration, time.Millisecond, 0xFFFFFFFF)), //nolint:gosec // G115: at most 0xFFFFFFFF
-		ActiveModeThreshold:       uint16(whole("ActiveModeThreshold", c.ActiveModeThreshold, time.Millisecond, 0xFFFF)),   //nolint:gosec // G115: at most 0xFFFF
-		MaximumCheckInBackoff:     uint32(backoff),                                                                         //nolint:gosec // G115: at most 64800
+		IdleModeDuration:          uint32(idle),                                                                                          //nolint:gosec // G115: at most 64800
+		ActiveModeDuration:        uint32(whole("ActiveModeDuration", c.ActiveModeDuration, time.Millisecond, 0xFFFFFFFF)),               //nolint:gosec // G115: at most 0xFFFFFFFF
+		ActiveModeThreshold:       uint16(whole("ActiveModeThreshold", c.ActiveModeThreshold, time.Millisecond, 0xFFFF)),                 //nolint:gosec // G115: at most 0xFFFF
+		MaximumCheckInBackoff:     uint32(backoff),                                                                                       //nolint:gosec // G115: at most 64800
+		MaximumStayActiveDuration: uint32(whole("MaximumStayActiveDuration", c.MaximumStayActiveDuration, time.Millisecond, 0xFFFFFFFF)), //nolint:gosec // G115: at most 0xFFFFFFFF
 		ClientsSupportedPerFabric: c.ClientsSupportedPerFabric,
 		Features:                  icddef.FeatureCheckInProtocolSupport,
 	}
