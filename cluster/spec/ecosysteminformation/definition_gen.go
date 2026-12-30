@@ -62,7 +62,7 @@ var defDeviceTypeStruct = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.
 
 // DeviceTypeStructDef describes DeviceTypeStruct in the Matter version of p.
 func DeviceTypeStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDeviceTypeStruct)
+	return byVersion(p, defDeviceTypeStruct, defDeviceTypeStruct)
 }
 
 // EcosystemDeviceStruct is the EcosystemDeviceStruct struct.
@@ -170,7 +170,7 @@ var defEcosystemDeviceStruct = &spec.Struct{Name: "EcosystemDeviceStruct", Field
 
 // EcosystemDeviceStructDef describes EcosystemDeviceStruct in the Matter version of p.
 func EcosystemDeviceStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defEcosystemDeviceStruct)
+	return byVersion(p, defEcosystemDeviceStruct, defEcosystemDeviceStruct)
 }
 
 // EcosystemLocationStruct is the EcosystemLocationStruct struct.
@@ -210,7 +210,7 @@ var defEcosystemLocationStruct = &spec.Struct{Name: "EcosystemLocationStruct", F
 
 // EcosystemLocationStructDef describes EcosystemLocationStruct in the Matter version of p.
 func EcosystemLocationStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defEcosystemLocationStruct)
+	return byVersion(p, defEcosystemLocationStruct, defEcosystemLocationStruct)
 }
 
 // Locationdesc is the locationdesc struct.
@@ -245,7 +245,9 @@ var defLocationdesc = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
 }}
 
 // LocationdescDef describes locationdesc in the Matter version of p.
-func LocationdescDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defLocationdesc) }
+func LocationdescDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLocationdesc, defLocationdesc)
+}
 
 func decodeAttrDeviceDirectory(n spec.Node) (any, error) {
 	v, err := spec.DecodeList(spec.DecodeStruct[EcosystemDeviceStruct])(n)
@@ -281,13 +283,15 @@ var definition = &spec.Cluster{
 
 // Definition is the EcosystemInformation cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

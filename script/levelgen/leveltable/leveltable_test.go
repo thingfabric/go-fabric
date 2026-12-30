@@ -44,7 +44,7 @@ func TestLoadOrdersAndChecks(t *testing.T) {
 	if len(h) != 64 || h == Hash(files[:1]) {
 		t.Errorf("hash %s", h)
 	}
-	src, err := GoSource(files)
+	src, err := GoSource(files, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,5 +205,69 @@ func TestListOrNone(t *testing.T) {
 	}
 	if got := listOrNone([]string{"a", "b"}); got != "a, b" {
 		t.Errorf("listOrNone = %q", got)
+	}
+}
+
+// TestAPreviewHasTablesOfItsOwn: the level of a version in preview is read
+// from its snapshot, its bit follows those of the level files, and the tables
+// of those files are the ones without it.
+func TestAPreviewHasTablesOfItsOwn(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "1.4.json", levelA)
+	files, err := Load(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const next = `{"matter":{"revision":"1.5.0"},"globalAttributeOrder":[65533,65532],"deviceTypes":[{"id":257,"name":"D"}],
+"clusters":[{"id":7,"name":"C","revision":2,"features":[{"name":"F","bit":3}],"attributes":[{"id":4,"name":"A"}],
+"commands":[{"id":1,"name":"X","direction":"request"},{"id":2,"name":"Y","direction":"response"}],"events":[{"id":5,"name":"E"}]}]}`
+	f, err := FromSnapshot("preview", []byte(next))
+	if err != nil {
+		t.Fatal(err)
+	}
+	alone, err := GoSource(files, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	src, err := GoSource(files, []File{f})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(src)
+	i, j := strings.Index(text, "// levels are"), strings.Index(text, "// previewLevels are")
+	if i < 0 || j < 0 || !strings.Contains(string(alone), text[i:j]) {
+		t.Error("the tables of the level files differ beside a version in preview")
+	}
+	for _, want := range []string{
+		`"1.5.0", // preview`, "0x0101: 0x02", "revisions:        [MaxLevels]uint16{0, 2}", "map[uint8]LevelSet{3: 0x02}",
+		"map[datatype.AttributeID]LevelSet{0x0004: 0x02, 0xFFFC: 0x02, 0xFFFD: 0x02}",
+		"requestCommands:  map[datatype.CommandID]LevelSet{0x01: 0x02}", "responseCommands: map[datatype.CommandID]LevelSet{0x02: 0x02}",
+		"events:           map[datatype.EventID]LevelSet{0x05: 0x02}",
+	} {
+		if j < 0 || !strings.Contains(text[j:], want) {
+			t.Errorf("the tables of the preview lack %q", want)
+		}
+	}
+	for name, bad := range map[string]string{
+		"not JSON":              "{",
+		"no global order":       `{"matter":{"revision":"1.5.0"}}`,
+		"a mistyped order":      `{"matter":{"revision":"1.5.0"},"globalAttributeOrder":{}}`,
+		"an undirected command": strings.Replace(next, `,"direction":"request"`, "", 1),
+	} {
+		if _, err := FromSnapshot("preview", []byte(bad)); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	old := f
+	old.Matter.Revision = "1.4"
+	if _, err := GoSource(files, []File{old}); err == nil {
+		t.Error("a preview at a level the files have")
+	}
+	if _, err := GoSource(files, make([]File, MaxLevels)); err == nil {
+		t.Error("more levels than a set holds")
+	}
+	if _, err := Previews(dir); err == nil {
+		t.Error("previews of a directory without snapshots")
 	}
 }

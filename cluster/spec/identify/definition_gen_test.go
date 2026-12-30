@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,20 +35,22 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckEnum[EffectIdentifierEnum](t, EffectIdentifierEnumDef(p), EffectIdentifierBlink, EffectIdentifierBreathe, EffectIdentifierOkay, EffectIdentifierChannelChange, EffectIdentifierFinishEffect, EffectIdentifierStopEffect)
-	spectest.CheckEnum[EffectVariantEnum](t, EffectVariantEnumDef(p), EffectVariantDefault)
-	spectest.CheckEnum[IdentifyTypeEnum](t, IdentifyTypeEnumDef(p), IdentifyTypeNone, IdentifyTypeLightOutput, IdentifyTypeVisibleIndicator, IdentifyTypeAudibleBeep, IdentifyTypeDisplay, IdentifyTypeActuator)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[EffectIdentifierEnum](t, EffectIdentifierEnumDef(p), EffectIdentifierBlink, EffectIdentifierBreathe, EffectIdentifierOkay, EffectIdentifierChannelChange, EffectIdentifierFinishEffect, EffectIdentifierStopEffect)
+		spectest.CheckEnum[EffectVariantEnum](t, EffectVariantEnumDef(p), EffectVariantDefault)
+		spectest.CheckEnum[IdentifyTypeEnum](t, IdentifyTypeEnumDef(p), IdentifyTypeNone, IdentifyTypeLightOutput, IdentifyTypeVisibleIndicator, IdentifyTypeAudibleBeep, IdentifyTypeDisplay, IdentifyTypeActuator)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdIdentify, spec.Request, IdentifyRequest{IdentifyTime: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdTriggerEffect, spec.Request, TriggerEffectRequest{EffectIdentifier: EffectIdentifierEnum(0), EffectVariant: EffectVariantEnum(0)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdIdentify, spec.Request, IdentifyRequest{IdentifyTime: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdTriggerEffect, spec.Request, TriggerEffectRequest{EffectIdentifier: EffectIdentifierEnum(0), EffectVariant: EffectVariantEnum(0)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -107,7 +109,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

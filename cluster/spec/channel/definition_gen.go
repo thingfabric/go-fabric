@@ -155,7 +155,7 @@ var defChannelInfoStruct = &spec.Struct{Name: "ChannelInfoStruct", Fields: []spe
 
 // ChannelInfoStructDef describes ChannelInfoStruct in the Matter version of p.
 func ChannelInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defChannelInfoStruct)
+	return byVersion(p, defChannelInfoStruct, defChannelInfoStruct)
 }
 
 // ChannelTypeEnum is the ChannelTypeEnum enum8.
@@ -177,7 +177,9 @@ var defChannelTypeEnum = &spec.Enum{Name: "ChannelTypeEnum", Bits: 8, Values: []
 }}
 
 // ChannelTypeEnumDef describes ChannelTypeEnum in the Matter version of p.
-func ChannelTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defChannelTypeEnum) }
+func ChannelTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defChannelTypeEnum, defChannelTypeEnum)
+}
 
 // ChannelPagingStruct is the ChannelPagingStruct struct.
 type ChannelPagingStruct struct {
@@ -230,7 +232,7 @@ var defChannelPagingStruct = &spec.Struct{Name: "ChannelPagingStruct", Fields: [
 
 // ChannelPagingStructDef describes ChannelPagingStruct in the Matter version of p.
 func ChannelPagingStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defChannelPagingStruct)
+	return byVersion(p, defChannelPagingStruct, defChannelPagingStruct)
 }
 
 // PageTokenStruct is the PageTokenStruct struct.
@@ -295,7 +297,7 @@ var defPageTokenStruct = &spec.Struct{Name: "PageTokenStruct", Fields: []spec.Fi
 
 // PageTokenStructDef describes PageTokenStruct in the Matter version of p.
 func PageTokenStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defPageTokenStruct)
+	return byVersion(p, defPageTokenStruct, defPageTokenStruct)
 }
 
 // LineupInfoStruct is the LineupInfoStruct struct.
@@ -357,7 +359,7 @@ var defLineupInfoStruct = &spec.Struct{Name: "LineupInfoStruct", Fields: []spec.
 
 // LineupInfoStructDef describes LineupInfoStruct in the Matter version of p.
 func LineupInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defLineupInfoStruct)
+	return byVersion(p, defLineupInfoStruct, defLineupInfoStruct)
 }
 
 // LineupInfoTypeEnum is the LineupInfoTypeEnum enum8.
@@ -374,7 +376,7 @@ var defLineupInfoTypeEnum = &spec.Enum{Name: "LineupInfoTypeEnum", Bits: 8, Valu
 
 // LineupInfoTypeEnumDef describes LineupInfoTypeEnum in the Matter version of p.
 func LineupInfoTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defLineupInfoTypeEnum)
+	return byVersion(p, defLineupInfoTypeEnum, defLineupInfoTypeEnum)
 }
 
 // ProgramCastStruct is the ProgramCastStruct struct.
@@ -406,7 +408,7 @@ var defProgramCastStruct = &spec.Struct{Name: "ProgramCastStruct", Fields: []spe
 
 // ProgramCastStructDef describes ProgramCastStruct in the Matter version of p.
 func ProgramCastStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defProgramCastStruct)
+	return byVersion(p, defProgramCastStruct, defProgramCastStruct)
 }
 
 // ProgramCategoryStruct is the ProgramCategoryStruct struct.
@@ -453,7 +455,7 @@ var defProgramCategoryStruct = &spec.Struct{Name: "ProgramCategoryStruct", Field
 
 // ProgramCategoryStructDef describes ProgramCategoryStruct in the Matter version of p.
 func ProgramCategoryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defProgramCategoryStruct)
+	return byVersion(p, defProgramCategoryStruct, defProgramCategoryStruct)
 }
 
 // ProgramStruct is the ProgramStruct struct.
@@ -696,7 +698,9 @@ var defProgramStruct = &spec.Struct{Name: "ProgramStruct", Fields: []spec.Field{
 }}
 
 // ProgramStructDef describes ProgramStruct in the Matter version of p.
-func ProgramStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defProgramStruct) }
+func ProgramStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defProgramStruct, defProgramStruct)
+}
 
 // RecordingFlagBitmap is the RecordingFlagBitmap map8.
 type RecordingFlagBitmap uint8
@@ -716,7 +720,7 @@ var defRecordingFlagBitmap = &spec.Bitmap{Name: "RecordingFlagBitmap", Bits: 8, 
 
 // RecordingFlagBitmapDef describes RecordingFlagBitmap in the Matter version of p.
 func RecordingFlagBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defRecordingFlagBitmap)
+	return byVersion(p, defRecordingFlagBitmap, defRecordingFlagBitmap)
 }
 
 // SeriesInfoStruct is the SeriesInfoStruct struct.
@@ -748,7 +752,7 @@ var defSeriesInfoStruct = &spec.Struct{Name: "SeriesInfoStruct", Fields: []spec.
 
 // SeriesInfoStructDef describes SeriesInfoStruct in the Matter version of p.
 func SeriesInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defSeriesInfoStruct)
+	return byVersion(p, defSeriesInfoStruct, defSeriesInfoStruct)
 }
 
 // AdditionalInfoStruct is the AdditionalInfoStruct struct.
@@ -780,7 +784,7 @@ var defAdditionalInfoStruct = &spec.Struct{Name: "AdditionalInfoStruct", Fields:
 
 // AdditionalInfoStructDef describes AdditionalInfoStruct in the Matter version of p.
 func AdditionalInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAdditionalInfoStruct)
+	return byVersion(p, defAdditionalInfoStruct, defAdditionalInfoStruct)
 }
 
 // StatusEnum is the StatusEnum enum8.
@@ -800,7 +804,9 @@ var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 }}
 
 // StatusEnumDef describes StatusEnum in the Matter version of p.
-func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusEnum, defStatusEnum)
+}
 
 // ChangeChannelRequest is the ChangeChannel command payload.
 type ChangeChannelRequest struct {
@@ -1399,13 +1405,15 @@ var definition = &spec.Cluster{
 
 // Definition is the Channel cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

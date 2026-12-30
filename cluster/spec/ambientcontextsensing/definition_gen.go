@@ -116,7 +116,7 @@ var defAmbientContextTypeStruct = &spec.Struct{Name: "AmbientContextTypeStruct",
 
 // AmbientContextTypeStructDef describes AmbientContextTypeStruct in the Matter version of p.
 func AmbientContextTypeStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAmbientContextTypeStruct)
+	return byVersion(p, defAmbientContextTypeStruct, defAmbientContextTypeStruct)
 }
 
 // Semtag is the semtag struct.
@@ -170,7 +170,7 @@ var defSemtag = &spec.Struct{Name: "semtag", Fields: []spec.Field{
 }}
 
 // SemtagDef describes semtag in the Matter version of p.
-func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag) }
+func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag, defSemtag) }
 
 // Namespace is the namespace enum8.
 type Namespace uint8
@@ -239,7 +239,9 @@ var defNamespace = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumVal
 }}
 
 // NamespaceDef describes namespace in the Matter version of p.
-func NamespaceDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defNamespace) }
+func NamespaceDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNamespace, defNamespace)
+}
 
 // HoldTimeLimitsStruct is the HoldTimeLimitsStruct struct.
 type HoldTimeLimitsStruct struct {
@@ -303,7 +305,7 @@ var defHoldTimeLimitsStruct = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields:
 
 // HoldTimeLimitsStructDef describes HoldTimeLimitsStruct in the Matter version of p.
 func HoldTimeLimitsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defHoldTimeLimitsStruct)
+	return byVersion(p, defHoldTimeLimitsStruct, defHoldTimeLimitsStruct)
 }
 
 // ObjectCountConfigStruct is the ObjectCountConfigStruct struct.
@@ -357,7 +359,7 @@ var defObjectCountConfigStruct = &spec.Struct{Name: "ObjectCountConfigStruct", F
 
 // ObjectCountConfigStructDef describes ObjectCountConfigStruct in the Matter version of p.
 func ObjectCountConfigStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defObjectCountConfigStruct)
+	return byVersion(p, defObjectCountConfigStruct, defObjectCountConfigStruct)
 }
 
 // PredictedActivityStruct is the PredictedActivityStruct struct.
@@ -464,7 +466,7 @@ var defPredictedActivityStruct = &spec.Struct{Name: "PredictedActivityStruct", F
 
 // PredictedActivityStructDef describes PredictedActivityStruct in the Matter version of p.
 func PredictedActivityStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defPredictedActivityStruct)
+	return byVersion(p, defPredictedActivityStruct, defPredictedActivityStruct)
 }
 
 // AmbientContextDetectStartedEvent is the AmbientContextDetectStarted event payload.
@@ -722,13 +724,15 @@ var definition = &spec.Cluster{
 
 // Definition is the AmbientContextSensing cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -184,7 +184,7 @@ var defAudioCapabilitiesStruct = &spec.Struct{Name: "AudioCapabilitiesStruct", F
 
 // AudioCapabilitiesStructDef describes AudioCapabilitiesStruct in the Matter version of p.
 func AudioCapabilitiesStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAudioCapabilitiesStruct)
+	return byVersion(p, defAudioCapabilitiesStruct, defAudioCapabilitiesStruct)
 }
 
 // AudioCodecEnum is the AudioCodecEnum enum8.
@@ -202,7 +202,9 @@ var defAudioCodecEnum = &spec.Enum{Name: "AudioCodecEnum", Bits: 8, Values: []sp
 }}
 
 // AudioCodecEnumDef describes AudioCodecEnum in the Matter version of p.
-func AudioCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defAudioCodecEnum) }
+func AudioCodecEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAudioCodecEnum, defAudioCodecEnum)
+}
 
 // AudioStreamStruct is the AudioStreamStruct struct.
 type AudioStreamStruct struct {
@@ -257,7 +259,7 @@ var defAudioStreamStruct = &spec.Struct{Name: "AudioStreamStruct", Fields: []spe
 
 // AudioStreamStructDef describes AudioStreamStruct in the Matter version of p.
 func AudioStreamStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAudioStreamStruct)
+	return byVersion(p, defAudioStreamStruct, defAudioStreamStruct)
 }
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -279,7 +281,9 @@ var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []
 }}
 
 // StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
-func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStreamUsageEnum) }
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStreamUsageEnum, defStreamUsageEnum)
+}
 
 // AVMetadataStruct is the AVMetadataStruct struct.
 type AVMetadataStruct struct {
@@ -361,7 +365,7 @@ var defAVMetadataStruct = &spec.Struct{Name: "AVMetadataStruct", Fields: []spec.
 
 // AVMetadataStructDef describes AVMetadataStruct in the Matter version of p.
 func AVMetadataStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAVMetadataStruct)
+	return byVersion(p, defAVMetadataStruct, defAVMetadataStruct)
 }
 
 // ImageCodecEnum is the ImageCodecEnum enum8.
@@ -379,7 +383,9 @@ var defImageCodecEnum = &spec.Enum{Name: "ImageCodecEnum", Bits: 8, Values: []sp
 }}
 
 // ImageCodecEnumDef describes ImageCodecEnum in the Matter version of p.
-func ImageCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defImageCodecEnum) }
+func ImageCodecEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defImageCodecEnum, defImageCodecEnum)
+}
 
 // RateDistortionTradeOffPointsStruct is the RateDistortionTradeOffPointsStruct struct.
 type RateDistortionTradeOffPointsStruct struct {
@@ -414,7 +420,7 @@ var defRateDistortionTradeOffPointsStruct = &spec.Struct{Name: "RateDistortionTr
 
 // RateDistortionTradeOffPointsStructDef describes RateDistortionTradeOffPointsStruct in the Matter version of p.
 func RateDistortionTradeOffPointsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defRateDistortionTradeOffPointsStruct)
+	return byVersion(p, defRateDistortionTradeOffPointsStruct, defRateDistortionTradeOffPointsStruct)
 }
 
 // VideoCodecEnum is the VideoCodecEnum enum8.
@@ -436,7 +442,9 @@ var defVideoCodecEnum = &spec.Enum{Name: "VideoCodecEnum", Bits: 8, Values: []sp
 }}
 
 // VideoCodecEnumDef describes VideoCodecEnum in the Matter version of p.
-func VideoCodecEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defVideoCodecEnum) }
+func VideoCodecEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defVideoCodecEnum, defVideoCodecEnum)
+}
 
 // VideoResolutionStruct is the VideoResolutionStruct struct.
 type VideoResolutionStruct struct {
@@ -467,7 +475,7 @@ var defVideoResolutionStruct = &spec.Struct{Name: "VideoResolutionStruct", Field
 
 // VideoResolutionStructDef describes VideoResolutionStruct in the Matter version of p.
 func VideoResolutionStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defVideoResolutionStruct)
+	return byVersion(p, defVideoResolutionStruct, defVideoResolutionStruct)
 }
 
 // SnapshotCapabilitiesStruct is the SnapshotCapabilitiesStruct struct.
@@ -526,7 +534,7 @@ var defSnapshotCapabilitiesStruct = &spec.Struct{Name: "SnapshotCapabilitiesStru
 
 // SnapshotCapabilitiesStructDef describes SnapshotCapabilitiesStruct in the Matter version of p.
 func SnapshotCapabilitiesStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defSnapshotCapabilitiesStruct)
+	return byVersion(p, defSnapshotCapabilitiesStruct, defSnapshotCapabilitiesStruct)
 }
 
 // SnapshotStreamStruct is the SnapshotStreamStruct struct.
@@ -616,7 +624,7 @@ var defSnapshotStreamStruct = &spec.Struct{Name: "SnapshotStreamStruct", Fields:
 
 // SnapshotStreamStructDef describes SnapshotStreamStruct in the Matter version of p.
 func SnapshotStreamStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defSnapshotStreamStruct)
+	return byVersion(p, defSnapshotStreamStruct, defSnapshotStreamStruct)
 }
 
 // TriStateAutoEnum is the TriStateAutoEnum enum8.
@@ -637,7 +645,7 @@ var defTriStateAutoEnum = &spec.Enum{Name: "TriStateAutoEnum", Bits: 8, Values: 
 
 // TriStateAutoEnumDef describes TriStateAutoEnum in the Matter version of p.
 func TriStateAutoEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTriStateAutoEnum)
+	return byVersion(p, defTriStateAutoEnum, defTriStateAutoEnum)
 }
 
 // TwoWayTalkSupportTypeEnum is the TwoWayTalkSupportTypeEnum enum8.
@@ -658,7 +666,7 @@ var defTwoWayTalkSupportTypeEnum = &spec.Enum{Name: "TwoWayTalkSupportTypeEnum",
 
 // TwoWayTalkSupportTypeEnumDef describes TwoWayTalkSupportTypeEnum in the Matter version of p.
 func TwoWayTalkSupportTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTwoWayTalkSupportTypeEnum)
+	return byVersion(p, defTwoWayTalkSupportTypeEnum, defTwoWayTalkSupportTypeEnum)
 }
 
 // VideoSensorParamsStruct is the VideoSensorParamsStruct struct.
@@ -713,7 +721,7 @@ var defVideoSensorParamsStruct = &spec.Struct{Name: "VideoSensorParamsStruct", F
 
 // VideoSensorParamsStructDef describes VideoSensorParamsStruct in the Matter version of p.
 func VideoSensorParamsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defVideoSensorParamsStruct)
+	return byVersion(p, defVideoSensorParamsStruct, defVideoSensorParamsStruct)
 }
 
 // VideoStreamStruct is the VideoStreamStruct struct.
@@ -811,7 +819,7 @@ var defVideoStreamStruct = &spec.Struct{Name: "VideoStreamStruct", Fields: []spe
 
 // VideoStreamStructDef describes VideoStreamStruct in the Matter version of p.
 func VideoStreamStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defVideoStreamStruct)
+	return byVersion(p, defVideoStreamStruct, defVideoStreamStruct)
 }
 
 // ViewportStruct is the ViewportStruct struct.
@@ -850,7 +858,9 @@ var defViewportStruct = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Fiel
 }}
 
 // ViewportStructDef describes ViewportStruct in the Matter version of p.
-func ViewportStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defViewportStruct) }
+func ViewportStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defViewportStruct, defViewportStruct)
+}
 
 // ThreeLevelAutoEnum is the ThreeLevelAutoEnum enum8.
 type ThreeLevelAutoEnum uint8
@@ -872,7 +882,7 @@ var defThreeLevelAutoEnum = &spec.Enum{Name: "ThreeLevelAutoEnum", Bits: 8, Valu
 
 // ThreeLevelAutoEnumDef describes ThreeLevelAutoEnum in the Matter version of p.
 func ThreeLevelAutoEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defThreeLevelAutoEnum)
+	return byVersion(p, defThreeLevelAutoEnum, defThreeLevelAutoEnum)
 }
 
 // AudioStreamAllocateRequest is the AudioStreamAllocate command payload.
@@ -2015,13 +2025,15 @@ var definition = &spec.Cluster{
 
 // Definition is the CameraAvStreamManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

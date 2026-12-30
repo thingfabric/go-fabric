@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,26 +35,28 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureNameUpdates)
-	for _, f := range []spec.FeatureBit{FeatureNameUpdates} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureNameUpdates)
+		for _, f := range []spec.FeatureBit{FeatureNameUpdates} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[OutputInfoStruct](t, OutputInfoStructDef(p))
+		spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef(p), OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 	}
-	spectest.CheckStruct[OutputInfoStruct](t, OutputInfoStructDef(p))
-	spectest.CheckEnum[OutputTypeEnum](t, OutputTypeEnumDef(p), OutputTypeHdmi, OutputTypeBt, OutputTypeOptical, OutputTypeHeadphone, OutputTypeInternal, OutputTypeOther)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}, spec.DecodeStruct[OutputInfoStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdSelectOutput, spec.Request, SelectOutputRequest{Index: uint8(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdRenameOutput, spec.Request, RenameOutputRequest{Index: uint8(1), Name: "x"})
-	spectest.RoundTripAttribute(t, Definition(p), AttrOutputList, spec.List[OutputInfoStruct]([]OutputInfoStruct{OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}, spec.DecodeStruct[OutputInfoStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdSelectOutput, spec.Request, SelectOutputRequest{Index: uint8(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdRenameOutput, spec.Request, RenameOutputRequest{Index: uint8(1), Name: "x"})
+		spectest.RoundTripAttribute(t, Definition(p), AttrOutputList, spec.List[OutputInfoStruct]([]OutputInfoStruct{OutputInfoStruct{Index: uint8(1), OutputType: OutputTypeEnum(0), Name: "x"}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -113,7 +115,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

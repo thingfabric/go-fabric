@@ -113,7 +113,7 @@ var defDSTOffsetStruct = &spec.Struct{Name: "DSTOffsetStruct", Fields: []spec.Fi
 
 // DSTOffsetStructDef describes DSTOffsetStruct in the Matter version of p.
 func DSTOffsetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDSTOffsetStruct)
+	return byVersion(p, defDSTOffsetStruct, defDSTOffsetStruct)
 }
 
 // FabricScopedTrustedTimeSourceStruct is the FabricScopedTrustedTimeSourceStruct struct.
@@ -145,7 +145,7 @@ var defFabricScopedTrustedTimeSourceStruct = &spec.Struct{Name: "FabricScopedTru
 
 // FabricScopedTrustedTimeSourceStructDef describes FabricScopedTrustedTimeSourceStruct in the Matter version of p.
 func FabricScopedTrustedTimeSourceStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defFabricScopedTrustedTimeSourceStruct)
+	return byVersion(p, defFabricScopedTrustedTimeSourceStruct, defFabricScopedTrustedTimeSourceStruct)
 }
 
 // GranularityEnum is the GranularityEnum enum8.
@@ -169,7 +169,9 @@ var defGranularityEnum = &spec.Enum{Name: "GranularityEnum", Bits: 8, Values: []
 }}
 
 // GranularityEnumDef describes GranularityEnum in the Matter version of p.
-func GranularityEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defGranularityEnum) }
+func GranularityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defGranularityEnum, defGranularityEnum)
+}
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
 type StatusCodeEnum uint8
@@ -184,7 +186,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // TimeSourceEnum is the TimeSourceEnum enum8.
 type TimeSourceEnum uint8
@@ -231,7 +235,9 @@ var defTimeSourceEnum = &spec.Enum{Name: "TimeSourceEnum", Bits: 8, Values: []sp
 }}
 
 // TimeSourceEnumDef describes TimeSourceEnum in the Matter version of p.
-func TimeSourceEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTimeSourceEnum) }
+func TimeSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTimeSourceEnum, defTimeSourceEnum)
+}
 
 // TimeZoneDatabaseEnum is the TimeZoneDatabaseEnum enum8.
 type TimeZoneDatabaseEnum uint8
@@ -251,7 +257,7 @@ var defTimeZoneDatabaseEnum = &spec.Enum{Name: "TimeZoneDatabaseEnum", Bits: 8, 
 
 // TimeZoneDatabaseEnumDef describes TimeZoneDatabaseEnum in the Matter version of p.
 func TimeZoneDatabaseEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTimeZoneDatabaseEnum)
+	return byVersion(p, defTimeZoneDatabaseEnum, defTimeZoneDatabaseEnum)
 }
 
 // TimeZoneStruct is the TimeZoneStruct struct.
@@ -301,7 +307,9 @@ var defTimeZoneStruct = &spec.Struct{Name: "TimeZoneStruct", Fields: []spec.Fiel
 }}
 
 // TimeZoneStructDef describes TimeZoneStruct in the Matter version of p.
-func TimeZoneStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defTimeZoneStruct) }
+func TimeZoneStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTimeZoneStruct, defTimeZoneStruct)
+}
 
 // TrustedTimeSourceStruct is the TrustedTimeSourceStruct struct.
 type TrustedTimeSourceStruct struct {
@@ -336,7 +344,7 @@ var defTrustedTimeSourceStruct = &spec.Struct{Name: "TrustedTimeSourceStruct", F
 
 // TrustedTimeSourceStructDef describes TrustedTimeSourceStruct in the Matter version of p.
 func TrustedTimeSourceStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTrustedTimeSourceStruct)
+	return byVersion(p, defTrustedTimeSourceStruct, defTrustedTimeSourceStruct)
 }
 
 // SetUtcTimeRequest is the SetUtcTime command payload.
@@ -916,13 +924,15 @@ var definition = &spec.Cluster{
 
 // Definition is the TimeSynchronization cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

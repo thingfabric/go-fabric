@@ -25,6 +25,9 @@ var committed = []string{
 	"MicrowaveOvenMode",
 	"OvenMode",
 	"RefrigeratorAndTemperatureControlledCabinetMode",
+	// their definitions and servers alone: no kit server serves them yet
+	"ThermostatMode",
+	"SmokeConcentrationMeasurement",
 	// cluster/filter
 	"HepaFilterMonitoring",
 	"ActivatedCarbonFilterMonitoring",

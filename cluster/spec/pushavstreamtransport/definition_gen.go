@@ -95,7 +95,7 @@ var defAudioStreamStruct = &spec.Struct{Name: "AudioStreamStruct", Fields: []spe
 
 // AudioStreamStructDef describes AudioStreamStruct in the Matter version of p.
 func AudioStreamStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAudioStreamStruct)
+	return byVersion(p, defAudioStreamStruct, defAudioStreamStruct)
 }
 
 // CMAFContainerOptionsStruct is the CMAFContainerOptionsStruct struct.
@@ -172,7 +172,7 @@ var defCMAFContainerOptionsStruct = &spec.Struct{Name: "CMAFContainerOptionsStru
 
 // CMAFContainerOptionsStructDef describes CMAFContainerOptionsStruct in the Matter version of p.
 func CMAFContainerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defCMAFContainerOptionsStruct)
+	return byVersion(p, defCMAFContainerOptionsStruct, defCMAFContainerOptionsStruct)
 }
 
 // CMAFInterfaceEnum is the CMAFInterfaceEnum enum8.
@@ -193,7 +193,7 @@ var defCMAFInterfaceEnum = &spec.Enum{Name: "CMAFInterfaceEnum", Bits: 8, Values
 
 // CMAFInterfaceEnumDef describes CMAFInterfaceEnum in the Matter version of p.
 func CMAFInterfaceEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defCMAFInterfaceEnum)
+	return byVersion(p, defCMAFInterfaceEnum, defCMAFInterfaceEnum)
 }
 
 // ContainerFormatEnum is the ContainerFormatEnum enum8.
@@ -210,7 +210,7 @@ var defContainerFormatEnum = &spec.Enum{Name: "ContainerFormatEnum", Bits: 8, Va
 
 // ContainerFormatEnumDef describes ContainerFormatEnum in the Matter version of p.
 func ContainerFormatEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defContainerFormatEnum)
+	return byVersion(p, defContainerFormatEnum, defContainerFormatEnum)
 }
 
 // ContainerOptionsStruct is the ContainerOptionsStruct struct.
@@ -257,7 +257,7 @@ var defContainerOptionsStruct = &spec.Struct{Name: "ContainerOptionsStruct", Fie
 
 // ContainerOptionsStructDef describes ContainerOptionsStruct in the Matter version of p.
 func ContainerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defContainerOptionsStruct)
+	return byVersion(p, defContainerOptionsStruct, defContainerOptionsStruct)
 }
 
 // IngestMethodsEnum is the IngestMethodsEnum enum8.
@@ -274,7 +274,7 @@ var defIngestMethodsEnum = &spec.Enum{Name: "IngestMethodsEnum", Bits: 8, Values
 
 // IngestMethodsEnumDef describes IngestMethodsEnum in the Matter version of p.
 func IngestMethodsEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defIngestMethodsEnum)
+	return byVersion(p, defIngestMethodsEnum, defIngestMethodsEnum)
 }
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -312,7 +312,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // SupportedFormatStruct is the SupportedFormatStruct struct.
 type SupportedFormatStruct struct {
@@ -343,7 +345,7 @@ var defSupportedFormatStruct = &spec.Struct{Name: "SupportedFormatStruct", Field
 
 // SupportedFormatStructDef describes SupportedFormatStruct in the Matter version of p.
 func SupportedFormatStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defSupportedFormatStruct)
+	return byVersion(p, defSupportedFormatStruct, defSupportedFormatStruct)
 }
 
 // TransportConfigurationStruct is the TransportConfigurationStruct struct.
@@ -398,7 +400,7 @@ var defTransportConfigurationStruct = &spec.Struct{Name: "TransportConfiguration
 
 // TransportConfigurationStructDef describes TransportConfigurationStruct in the Matter version of p.
 func TransportConfigurationStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTransportConfigurationStruct)
+	return byVersion(p, defTransportConfigurationStruct, defTransportConfigurationStruct)
 }
 
 // TransportStatusEnum is the TransportStatusEnum enum8.
@@ -417,7 +419,7 @@ var defTransportStatusEnum = &spec.Enum{Name: "TransportStatusEnum", Bits: 8, Va
 
 // TransportStatusEnumDef describes TransportStatusEnum in the Matter version of p.
 func TransportStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTransportStatusEnum)
+	return byVersion(p, defTransportStatusEnum, defTransportStatusEnum)
 }
 
 // TransportOptionsStruct is the TransportOptionsStruct struct.
@@ -546,7 +548,7 @@ var defTransportOptionsStruct = &spec.Struct{Name: "TransportOptionsStruct", Fie
 
 // TransportOptionsStructDef describes TransportOptionsStruct in the Matter version of p.
 func TransportOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTransportOptionsStruct)
+	return byVersion(p, defTransportOptionsStruct, defTransportOptionsStruct)
 }
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -568,7 +570,9 @@ var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []
 }}
 
 // StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
-func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStreamUsageEnum) }
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStreamUsageEnum, defStreamUsageEnum)
+}
 
 // TransportTriggerOptionsStruct is the TransportTriggerOptionsStruct struct.
 type TransportTriggerOptionsStruct struct {
@@ -657,7 +661,7 @@ var defTransportTriggerOptionsStruct = &spec.Struct{Name: "TransportTriggerOptio
 
 // TransportTriggerOptionsStructDef describes TransportTriggerOptionsStruct in the Matter version of p.
 func TransportTriggerOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTransportTriggerOptionsStruct)
+	return byVersion(p, defTransportTriggerOptionsStruct, defTransportTriggerOptionsStruct)
 }
 
 // TransportTriggerTypeEnum is the TransportTriggerTypeEnum enum8.
@@ -678,7 +682,7 @@ var defTransportTriggerTypeEnum = &spec.Enum{Name: "TransportTriggerTypeEnum", B
 
 // TransportTriggerTypeEnumDef describes TransportTriggerTypeEnum in the Matter version of p.
 func TransportTriggerTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTransportTriggerTypeEnum)
+	return byVersion(p, defTransportTriggerTypeEnum, defTransportTriggerTypeEnum)
 }
 
 // TransportZoneOptionsStruct is the TransportZoneOptionsStruct struct.
@@ -725,7 +729,7 @@ var defTransportZoneOptionsStruct = &spec.Struct{Name: "TransportZoneOptionsStru
 
 // TransportZoneOptionsStructDef describes TransportZoneOptionsStruct in the Matter version of p.
 func TransportZoneOptionsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTransportZoneOptionsStruct)
+	return byVersion(p, defTransportZoneOptionsStruct, defTransportZoneOptionsStruct)
 }
 
 // TransportMotionTriggerTimeControlStruct is the TransportMotionTriggerTimeControlStruct struct.
@@ -765,7 +769,7 @@ var defTransportMotionTriggerTimeControlStruct = &spec.Struct{Name: "TransportMo
 
 // TransportMotionTriggerTimeControlStructDef describes TransportMotionTriggerTimeControlStruct in the Matter version of p.
 func TransportMotionTriggerTimeControlStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTransportMotionTriggerTimeControlStruct)
+	return byVersion(p, defTransportMotionTriggerTimeControlStruct, defTransportMotionTriggerTimeControlStruct)
 }
 
 // VideoStreamStruct is the VideoStreamStruct struct.
@@ -797,7 +801,7 @@ var defVideoStreamStruct = &spec.Struct{Name: "VideoStreamStruct", Fields: []spe
 
 // VideoStreamStructDef describes VideoStreamStruct in the Matter version of p.
 func VideoStreamStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defVideoStreamStruct)
+	return byVersion(p, defVideoStreamStruct, defVideoStreamStruct)
 }
 
 // TriggerActivationReasonEnum is the TriggerActivationReasonEnum enum8.
@@ -820,7 +824,7 @@ var defTriggerActivationReasonEnum = &spec.Enum{Name: "TriggerActivationReasonEn
 
 // TriggerActivationReasonEnumDef describes TriggerActivationReasonEnum in the Matter version of p.
 func TriggerActivationReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTriggerActivationReasonEnum)
+	return byVersion(p, defTriggerActivationReasonEnum, defTriggerActivationReasonEnum)
 }
 
 // AllocatePushTransportRequest is the AllocatePushTransport command payload.
@@ -1402,13 +1406,15 @@ var definition = &spec.Cluster{
 
 // Definition is the PushAvStreamTransport cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

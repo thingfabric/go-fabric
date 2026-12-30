@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
 // report is apidiff's module-mode output as it prints it.
@@ -289,5 +291,39 @@ func TestPackageNamesOfTheModule(t *testing.T) {
 	}
 	if !sharedNames(names)["onoff"] {
 		t.Error("onoff (cluster/onoff and cluster/spec/onoff) is not shared")
+	}
+}
+
+// TestWithoutPreview: what the release's lists name is no break, a member of
+// a named type and a removed package included; its like in another package
+// and an unnamed member are.
+func TestWithoutPreview(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	if got, err := previewIdentifiers(root); err != nil || len(got) != 0 {
+		t.Errorf("a tree without lists: %v, %v", got, err)
+	}
+	dir := filepath.Join(root, versioninput.PreviewAPIDir)
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	for file, text := range map[string]string{"clusters.txt": "# comment\ncluster/spec/onoff.T.Next\ncluster/spec/fresh\n", "schema.txt": "schema.ConditionNext\n"} {
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	preview, err := previewIdentifiers(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	root1 := target{Dir: ".", Path: module, Name: rootName}
+	changes := parse("- ./cluster/spec/onoff.T.Next: removed\n- ./cluster/spec/onoff.(*T).Next: removed\n- package "+module+"/cluster/spec/fresh: removed\n"+
+		"- ./schema.ConditionNext: value changed\n- ./cluster/spec/onoff.T.Kept: removed\n- ./cluster/onoff.T.Next: removed\n", root1)
+	left := make([]string, 0, len(changes))
+	for _, c := range withoutPreview(changes, preview) {
+		left = append(left, c.Path+"."+c.Bare)
+	}
+	if got := strings.Join(left, " "); len(changes) != 6 || got != "cluster/spec/onoff.T.Kept cluster/onoff.T.Next" {
+		t.Errorf("of %d changes these are left: %s", len(changes), got)
 	}
 }

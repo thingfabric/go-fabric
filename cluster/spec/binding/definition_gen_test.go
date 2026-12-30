@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,18 +35,20 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckStruct[TargetStruct](t, TargetStructDef(p))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckStruct[TargetStruct](t, TargetStructDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TargetStruct])
-	spectest.RoundTripAttribute(t, Definition(p), AttrBinding, spec.List[TargetStruct]([]TargetStruct{TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TargetStruct])
+		spectest.RoundTripAttribute(t, Definition(p), AttrBinding, spec.List[TargetStruct]([]TargetStruct{TargetStruct{Node: spectest.Ptr(datatype.NodeID(1)), Group: spectest.Ptr(datatype.GroupID(1)), Endpoint: spectest.Ptr(datatype.EndpointNumber(1)), Cluster: spectest.Ptr(datatype.ClusterID(1)), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:

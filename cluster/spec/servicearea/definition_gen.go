@@ -91,7 +91,9 @@ var defAreaInfoStruct = &spec.Struct{Name: "AreaInfoStruct", Fields: []spec.Fiel
 }}
 
 // AreaInfoStructDef describes AreaInfoStruct in the Matter version of p.
-func AreaInfoStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defAreaInfoStruct) }
+func AreaInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAreaInfoStruct, defAreaInfoStruct)
+}
 
 // Locationdesc is the locationdesc struct.
 type Locationdesc struct {
@@ -125,7 +127,9 @@ var defLocationdesc = &spec.Struct{Name: "locationdesc", Fields: []spec.Field{
 }}
 
 // LocationdescDef describes locationdesc in the Matter version of p.
-func LocationdescDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defLocationdesc) }
+func LocationdescDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defLocationdesc, defLocationdesc)
+}
 
 // LandmarkInfoStruct is the LandmarkInfoStruct struct.
 type LandmarkInfoStruct struct {
@@ -156,7 +160,7 @@ var defLandmarkInfoStruct = &spec.Struct{Name: "LandmarkInfoStruct", Fields: []s
 
 // LandmarkInfoStructDef describes LandmarkInfoStruct in the Matter version of p.
 func LandmarkInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defLandmarkInfoStruct)
+	return byVersion(p, defLandmarkInfoStruct, defLandmarkInfoStruct)
 }
 
 // AreaStruct is the AreaStruct struct.
@@ -191,7 +195,9 @@ var defAreaStruct = &spec.Struct{Name: "AreaStruct", Fields: []spec.Field{
 }}
 
 // AreaStructDef describes AreaStruct in the Matter version of p.
-func AreaStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defAreaStruct) }
+func AreaStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAreaStruct, defAreaStruct)
+}
 
 // MapStruct is the MapStruct struct.
 type MapStruct struct {
@@ -221,7 +227,9 @@ var defMapStruct = &spec.Struct{Name: "MapStruct", Fields: []spec.Field{
 }}
 
 // MapStructDef describes MapStruct in the Matter version of p.
-func MapStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defMapStruct) }
+func MapStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMapStruct, defMapStruct)
+}
 
 // OperationalStatusEnum is the OperationalStatusEnum enum8.
 type OperationalStatusEnum uint8
@@ -243,7 +251,7 @@ var defOperationalStatusEnum = &spec.Enum{Name: "OperationalStatusEnum", Bits: 8
 
 // OperationalStatusEnumDef describes OperationalStatusEnum in the Matter version of p.
 func OperationalStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defOperationalStatusEnum)
+	return byVersion(p, defOperationalStatusEnum, defOperationalStatusEnum)
 }
 
 // ProgressStruct is the ProgressStruct struct.
@@ -304,7 +312,9 @@ var defProgressStruct = &spec.Struct{Name: "ProgressStruct", Fields: []spec.Fiel
 }}
 
 // ProgressStructDef describes ProgressStruct in the Matter version of p.
-func ProgressStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defProgressStruct) }
+func ProgressStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defProgressStruct, defProgressStruct)
+}
 
 // SelectAreasStatus is the SelectAreasStatus enum8.
 type SelectAreasStatus uint8
@@ -326,7 +336,7 @@ var defSelectAreasStatus = &spec.Enum{Name: "SelectAreasStatus", Bits: 8, Values
 
 // SelectAreasStatusDef describes SelectAreasStatus in the Matter version of p.
 func SelectAreasStatusDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defSelectAreasStatus)
+	return byVersion(p, defSelectAreasStatus, defSelectAreasStatus)
 }
 
 // SkipAreaStatus is the SkipAreaStatus enum8.
@@ -348,7 +358,9 @@ var defSkipAreaStatus = &spec.Enum{Name: "SkipAreaStatus", Bits: 8, Values: []sp
 }}
 
 // SkipAreaStatusDef describes SkipAreaStatus in the Matter version of p.
-func SkipAreaStatusDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSkipAreaStatus) }
+func SkipAreaStatusDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSkipAreaStatus, defSkipAreaStatus)
+}
 
 // SelectAreasRequest is the SelectAreas command payload.
 type SelectAreasRequest struct {
@@ -601,13 +613,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ServiceArea cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

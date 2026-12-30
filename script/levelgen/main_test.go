@@ -92,6 +92,13 @@ func TestRunRestoresTheTableWhenTheDocFails(t *testing.T) {
 	for _, l := range levels {
 		copyFile(filepath.Join(levelsDir, filepath.Base(l)))
 	}
+	previews, err := filepath.Glob(filepath.Join(src, "parity", "preview", "*.json"))
+	if err != nil || len(previews) == 0 {
+		t.Fatalf("overlays: %v %v", previews, err)
+	}
+	for _, p := range previews {
+		copyFile(filepath.Join("parity", "preview", filepath.Base(p)))
+	}
 	copyFile(pinPath)
 	copyFile(docPath)
 	const stale = "// stale\n"

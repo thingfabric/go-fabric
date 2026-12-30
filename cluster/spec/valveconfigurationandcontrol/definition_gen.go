@@ -84,7 +84,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // ValveFaultBitmap is the ValveFaultBitmap map16.
 type ValveFaultBitmap uint16
@@ -110,7 +112,7 @@ var defValveFaultBitmap = &spec.Bitmap{Name: "ValveFaultBitmap", Bits: 16, Membe
 
 // ValveFaultBitmapDef describes ValveFaultBitmap in the Matter version of p.
 func ValveFaultBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defValveFaultBitmap)
+	return byVersion(p, defValveFaultBitmap, defValveFaultBitmap)
 }
 
 // ValveStateEnum is the ValveStateEnum enum8.
@@ -130,7 +132,9 @@ var defValveStateEnum = &spec.Enum{Name: "ValveStateEnum", Bits: 8, Values: []sp
 }}
 
 // ValveStateEnumDef describes ValveStateEnum in the Matter version of p.
-func ValveStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defValveStateEnum) }
+func ValveStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defValveStateEnum, defValveStateEnum)
+}
 
 // OpenRequest is the Open command payload.
 type OpenRequest struct {
@@ -403,13 +407,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ValveConfigurationAndControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

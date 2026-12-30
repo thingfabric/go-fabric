@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,22 +35,24 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckStruct[ThreadNetworkStruct](t, ThreadNetworkStructDef(p))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckStruct[ThreadNetworkStruct](t, ThreadNetworkStructDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, ThreadNetworkStruct{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NetworkName: "x", Channel: uint16(1), ActiveTimestamp: uint64(1)}, spec.DecodeStruct[ThreadNetworkStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdAddNetwork, spec.Request, AddNetworkRequest{OperationalDataset: []byte{1}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveNetwork, spec.Request, RemoveNetworkRequest{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetOperationalDataset, spec.Request, GetOperationalDatasetRequest{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripCommand(t, Definition(p), CmdOperationalDatasetResponse, spec.Response, OperationalDatasetResponse{OperationalDataset: []byte{1}})
-	spectest.RoundTripAttribute(t, Definition(p), AttrThreadNetworks, spec.List[ThreadNetworkStruct]([]ThreadNetworkStruct{ThreadNetworkStruct{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NetworkName: "x", Channel: uint16(1), ActiveTimestamp: uint64(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ThreadNetworkStruct{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NetworkName: "x", Channel: uint16(1), ActiveTimestamp: uint64(1)}, spec.DecodeStruct[ThreadNetworkStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdAddNetwork, spec.Request, AddNetworkRequest{OperationalDataset: []byte{1}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveNetwork, spec.Request, RemoveNetworkRequest{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}})
+		spectest.RoundTripCommand(t, Definition(p), CmdGetOperationalDataset, spec.Request, GetOperationalDatasetRequest{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}})
+		spectest.RoundTripCommand(t, Definition(p), CmdOperationalDatasetResponse, spec.Response, OperationalDatasetResponse{OperationalDataset: []byte{1}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrThreadNetworks, spec.List[ThreadNetworkStruct]([]ThreadNetworkStruct{ThreadNetworkStruct{ExtendedPanId: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NetworkName: "x", Channel: uint16(1), ActiveTimestamp: uint64(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -129,7 +131,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,43 +35,45 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X)
-	for _, f := range []spec.FeatureBit{FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X)
+		for _, f := range []spec.FeatureBit{FeatureChargingPreferences, FeatureSoCReporting, FeaturePlugAndCharge, FeatureRfid, FeatureV2X} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[ChargingTargetScheduleStruct](t, ChargingTargetScheduleStructDef(p))
+		spectest.CheckBitmap[TargetDayOfWeekBitmap](t, TargetDayOfWeekBitmapDef(p), TargetDayOfWeekSunday, TargetDayOfWeekMonday, TargetDayOfWeekTuesday, TargetDayOfWeekWednesday, TargetDayOfWeekThursday, TargetDayOfWeekFriday, TargetDayOfWeekSaturday)
+		spectest.CheckStruct[ChargingTargetStruct](t, ChargingTargetStructDef(p))
+		spectest.CheckEnum[EnergyTransferStoppedReasonEnum](t, EnergyTransferStoppedReasonEnumDef(p), EnergyTransferStoppedReasonEvStopped, EnergyTransferStoppedReasonEvseStopped, EnergyTransferStoppedReasonOther)
+		spectest.CheckEnum[FaultStateEnum](t, FaultStateEnumDef(p), FaultStateNoError, FaultStateMeterFailure, FaultStateOverVoltage, FaultStateUnderVoltage, FaultStateOverCurrent, FaultStateContactWetFailure, FaultStateContactDryFailure, FaultStateGroundFault, FaultStatePowerLoss, FaultStatePowerQuality, FaultStatePilotShortCircuit, FaultStateEmergencyStop, FaultStateEvDisconnected, FaultStateWrongPowerSupply, FaultStateLiveNeutralSwap, FaultStateOverTemperature, FaultStateOther)
+		spectest.CheckEnum[StateEnum](t, StateEnumDef(p), StateNotPluggedIn, StatePluggedInNoDemand, StatePluggedInDemand, StatePluggedInCharging, StatePluggedInDischarging, StateSessionEnding, StateFault)
+		spectest.CheckEnum[SupplyStateEnum](t, SupplyStateEnumDef(p), SupplyStateDisabled, SupplyStateChargingEnabled, SupplyStateDischargingEnabled, SupplyStateDisabledError, SupplyStateDisabledDiagnostics, SupplyStateEnabled)
 	}
-	spectest.CheckStruct[ChargingTargetScheduleStruct](t, ChargingTargetScheduleStructDef(p))
-	spectest.CheckBitmap[TargetDayOfWeekBitmap](t, TargetDayOfWeekBitmapDef(p), TargetDayOfWeekSunday, TargetDayOfWeekMonday, TargetDayOfWeekTuesday, TargetDayOfWeekWednesday, TargetDayOfWeekThursday, TargetDayOfWeekFriday, TargetDayOfWeekSaturday)
-	spectest.CheckStruct[ChargingTargetStruct](t, ChargingTargetStructDef(p))
-	spectest.CheckEnum[EnergyTransferStoppedReasonEnum](t, EnergyTransferStoppedReasonEnumDef(p), EnergyTransferStoppedReasonEvStopped, EnergyTransferStoppedReasonEvseStopped, EnergyTransferStoppedReasonOther)
-	spectest.CheckEnum[FaultStateEnum](t, FaultStateEnumDef(p), FaultStateNoError, FaultStateMeterFailure, FaultStateOverVoltage, FaultStateUnderVoltage, FaultStateOverCurrent, FaultStateContactWetFailure, FaultStateContactDryFailure, FaultStateGroundFault, FaultStatePowerLoss, FaultStatePowerQuality, FaultStatePilotShortCircuit, FaultStateEmergencyStop, FaultStateEvDisconnected, FaultStateWrongPowerSupply, FaultStateLiveNeutralSwap, FaultStateOverTemperature, FaultStateOther)
-	spectest.CheckEnum[StateEnum](t, StateEnumDef(p), StateNotPluggedIn, StatePluggedInNoDemand, StatePluggedInDemand, StatePluggedInCharging, StatePluggedInDischarging, StateSessionEnding, StateFault)
-	spectest.CheckEnum[SupplyStateEnum](t, SupplyStateEnumDef(p), SupplyStateDisabled, SupplyStateChargingEnabled, SupplyStateDischargingEnabled, SupplyStateDisabledError, SupplyStateDisabledDiagnostics, SupplyStateEnabled)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}, spec.DecodeStruct[ChargingTargetScheduleStruct])
-	spectest.RoundTrip(t, ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}, spec.DecodeStruct[ChargingTargetStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdGetTargetsResponse, spec.Response, GetTargetsResponse{ChargingTargetSchedules: []ChargingTargetScheduleStruct{ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdDisable, spec.Request, DisableRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdEnableCharging, spec.Request, EnableChargingRequest{ChargingEnabledUntil: spec.ValueOf(uint32(1)), MinimumChargeCurrent: int64(1), MaximumChargeCurrent: int64(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdEnableDischarging, spec.Request, EnableDischargingRequest{DischargingEnabledUntil: spec.ValueOf(uint32(1)), MaximumDischargeCurrent: int64(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdStartDiagnostics, spec.Request, StartDiagnosticsRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetTargets, spec.Request, SetTargetsRequest{ChargingTargetSchedules: []ChargingTargetScheduleStruct{ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdGetTargets, spec.Request, GetTargetsRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdClearTargets, spec.Request, ClearTargetsRequest{})
-	spectest.RoundTripEvent(t, Definition(p), EventEvConnected, EvConnectedEvent{SessionId: uint32(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventEvNotDetected, EvNotDetectedEvent{SessionId: uint32(1), State: StateEnum(0), SessionDuration: uint32(1), SessionEnergyCharged: int64(1), SessionEnergyDischarged: spectest.Ptr(int64(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventEnergyTransferStarted, EnergyTransferStartedEvent{SessionId: uint32(1), State: StateEnum(0), MaximumCurrent: int64(1), MaximumDischargeCurrent: spectest.Ptr(int64(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventEnergyTransferStopped, EnergyTransferStoppedEvent{SessionId: uint32(1), State: StateEnum(0), Reason: EnergyTransferStoppedReasonEnum(0), EnergyTransferred: int64(1), EnergyDischarged: spectest.Ptr(int64(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventFault, FaultEvent{SessionId: spec.ValueOf(uint32(1)), State: StateEnum(0), FaultStatePreviousState: FaultStateEnum(0), FaultStateCurrentState: FaultStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventRfid, RfidEvent{Uid: []byte{1}})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}, spec.DecodeStruct[ChargingTargetScheduleStruct])
+		spectest.RoundTrip(t, ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}, spec.DecodeStruct[ChargingTargetStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdGetTargetsResponse, spec.Response, GetTargetsResponse{ChargingTargetSchedules: []ChargingTargetScheduleStruct{ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdDisable, spec.Request, DisableRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnableCharging, spec.Request, EnableChargingRequest{ChargingEnabledUntil: spec.ValueOf(uint32(1)), MinimumChargeCurrent: int64(1), MaximumChargeCurrent: int64(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnableDischarging, spec.Request, EnableDischargingRequest{DischargingEnabledUntil: spec.ValueOf(uint32(1)), MaximumDischargeCurrent: int64(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdStartDiagnostics, spec.Request, StartDiagnosticsRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetTargets, spec.Request, SetTargetsRequest{ChargingTargetSchedules: []ChargingTargetScheduleStruct{ChargingTargetScheduleStruct{DayOfWeekForSequence: TargetDayOfWeekBitmap(1 << 0), ChargingTargets: []ChargingTargetStruct{ChargingTargetStruct{TargetTimeMinutesPastMidnight: uint16(1), TargetSoC: spectest.Ptr(uint8(1)), AddedEnergy: spectest.Ptr(int64(1))}}}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdGetTargets, spec.Request, GetTargetsRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdClearTargets, spec.Request, ClearTargetsRequest{})
+		spectest.RoundTripEvent(t, Definition(p), EventEvConnected, EvConnectedEvent{SessionId: uint32(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventEvNotDetected, EvNotDetectedEvent{SessionId: uint32(1), State: StateEnum(0), SessionDuration: uint32(1), SessionEnergyCharged: int64(1), SessionEnergyDischarged: spectest.Ptr(int64(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventEnergyTransferStarted, EnergyTransferStartedEvent{SessionId: uint32(1), State: StateEnum(0), MaximumCurrent: int64(1), MaximumDischargeCurrent: spectest.Ptr(int64(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventEnergyTransferStopped, EnergyTransferStoppedEvent{SessionId: uint32(1), State: StateEnum(0), Reason: EnergyTransferStoppedReasonEnum(0), EnergyTransferred: int64(1), EnergyDischarged: spectest.Ptr(int64(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventFault, FaultEvent{SessionId: spec.ValueOf(uint32(1)), State: StateEnum(0), FaultStatePreviousState: FaultStateEnum(0), FaultStateCurrentState: FaultStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventRfid, RfidEvent{Uid: []byte{1}})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -221,7 +223,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

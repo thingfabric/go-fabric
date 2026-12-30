@@ -75,7 +75,7 @@ var defNameSupportBitmap = &spec.Bitmap{Name: "NameSupportBitmap", Bits: 8, Memb
 
 // NameSupportBitmapDef describes NameSupportBitmap in the Matter version of p.
 func NameSupportBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defNameSupportBitmap)
+	return byVersion(p, defNameSupportBitmap, defNameSupportBitmap)
 }
 
 // AddGroupRequest is the AddGroup command payload.
@@ -525,13 +525,15 @@ var definition = &spec.Cluster{
 
 // Definition is the Groups cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -157,10 +157,36 @@ var testPreviews struct {
 	ascending []*VersionProfile // by SpecificationVersion, each above the served ones
 }
 
+// addTestPreview adds p, a version above the served ones.
+func addTestPreview(p *VersionProfile) {
+	testPreviews.mu.Lock()
+	defer testPreviews.mu.Unlock()
+	if testPreviews.byLine == nil {
+		testPreviews.byLine = map[string]*VersionProfile{}
+	}
+	if _, dup := testPreviews.byLine[p.line]; dup {
+		return
+	}
+	testPreviews.byLine[p.line] = p
+	if p.specificationVersion > versionProfiles[len(versionProfiles)-1].specificationVersion {
+		testPreviews.ascending = append(testPreviews.ascending, p)
+		slices.SortFunc(testPreviews.ascending, func(a, b *VersionProfile) int {
+			return cmp.Compare(a.specificationVersion, b.specificationVersion)
+		})
+	}
+}
+
 func init() {
+	versionseam.AddUnserved = func(line string) bool {
+		i := slices.IndexFunc(unservedProfiles, func(p *VersionProfile) bool { return p.line == line })
+		if i >= 0 {
+			addTestPreview(unservedProfiles[i])
+		}
+		return i >= 0
+	}
 	versionseam.AddPreview = func(v versionseam.Preview) {
-		if slices.ContainsFunc(versionProfiles, func(p *VersionProfile) bool { return p.line == v.Line }) {
-			panic(fmt.Sprintf("schema: the module serves %q: it is no test preview", v.Line))
+		if slices.ContainsFunc(slices.Concat(versionProfiles, unservedProfiles), func(p *VersionProfile) bool { return p.line == v.Line }) {
+			panic(fmt.Sprintf("schema: the module has a definition of %q: it is no test preview", v.Line))
 		}
 		base := versionProfiles[len(versionProfiles)-1]
 		facts := base.tables
@@ -173,27 +199,12 @@ func init() {
 			facts.deviceTypeDefinitions[id] = def
 			facts.deviceTypeRevisions[id] = 1
 		}
-		testPreviews.mu.Lock()
-		defer testPreviews.mu.Unlock()
-		if testPreviews.byLine == nil {
-			testPreviews.byLine = map[string]*VersionProfile{}
-		}
-		if _, dup := testPreviews.byLine[v.Line]; dup {
-			return
-		}
 		versionseam.SetDefinitionLine(v.Line, base.line)
-		preview := &VersionProfile{
+		addTestPreview(&VersionProfile{
 			line: v.Line, level: Level(v.Level), preview: true,
 			specificationVersion: v.SpecificationVersion, dataModelRevision: v.DataModelRevision,
 			interactionModelRevision: v.InteractionModelRevision,
 			tables:                   facts,
-		}
-		testPreviews.byLine[v.Line] = preview
-		if preview.specificationVersion > base.specificationVersion {
-			testPreviews.ascending = append(testPreviews.ascending, preview)
-			slices.SortFunc(testPreviews.ascending, func(a, b *VersionProfile) int {
-				return cmp.Compare(a.specificationVersion, b.specificationVersion)
-			})
-		}
+		})
 	}
 }

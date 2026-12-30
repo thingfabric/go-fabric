@@ -76,7 +76,7 @@ var defChangeIndicationEnum = &spec.Enum{Name: "ChangeIndicationEnum", Bits: 8, 
 
 // ChangeIndicationEnumDef describes ChangeIndicationEnum in the Matter version of p.
 func ChangeIndicationEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defChangeIndicationEnum)
+	return byVersion(p, defChangeIndicationEnum, defChangeIndicationEnum)
 }
 
 // DegradationDirectionEnum is the DegradationDirectionEnum enum8.
@@ -95,7 +95,7 @@ var defDegradationDirectionEnum = &spec.Enum{Name: "DegradationDirectionEnum", B
 
 // DegradationDirectionEnumDef describes DegradationDirectionEnum in the Matter version of p.
 func DegradationDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDegradationDirectionEnum)
+	return byVersion(p, defDegradationDirectionEnum, defDegradationDirectionEnum)
 }
 
 // ProductIdentifierTypeEnum is the ProductIdentifierTypeEnum enum8.
@@ -120,7 +120,7 @@ var defProductIdentifierTypeEnum = &spec.Enum{Name: "ProductIdentifierTypeEnum",
 
 // ProductIdentifierTypeEnumDef describes ProductIdentifierTypeEnum in the Matter version of p.
 func ProductIdentifierTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defProductIdentifierTypeEnum)
+	return byVersion(p, defProductIdentifierTypeEnum, defProductIdentifierTypeEnum)
 }
 
 // ReplacementProductStruct is the ReplacementProductStruct struct.
@@ -152,7 +152,7 @@ var defReplacementProductStruct = &spec.Struct{Name: "ReplacementProductStruct",
 
 // ReplacementProductStructDef describes ReplacementProductStruct in the Matter version of p.
 func ReplacementProductStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defReplacementProductStruct)
+	return byVersion(p, defReplacementProductStruct, defReplacementProductStruct)
 }
 
 // ResetConditionRequest is the ResetCondition command payload.
@@ -250,13 +250,15 @@ var definition = &spec.Cluster{
 
 // Definition is the WaterTankLevelMonitoring cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

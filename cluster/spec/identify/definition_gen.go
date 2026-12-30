@@ -65,7 +65,7 @@ var defEffectIdentifierEnum = &spec.Enum{Name: "EffectIdentifierEnum", Bits: 8, 
 
 // EffectIdentifierEnumDef describes EffectIdentifierEnum in the Matter version of p.
 func EffectIdentifierEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEffectIdentifierEnum)
+	return byVersion(p, defEffectIdentifierEnum, defEffectIdentifierEnum)
 }
 
 // EffectVariantEnum is the EffectVariantEnum enum8.
@@ -82,7 +82,7 @@ var defEffectVariantEnum = &spec.Enum{Name: "EffectVariantEnum", Bits: 8, Values
 
 // EffectVariantEnumDef describes EffectVariantEnum in the Matter version of p.
 func EffectVariantEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEffectVariantEnum)
+	return byVersion(p, defEffectVariantEnum, defEffectVariantEnum)
 }
 
 // IdentifyTypeEnum is the IdentifyTypeEnum enum8.
@@ -109,7 +109,7 @@ var defIdentifyTypeEnum = &spec.Enum{Name: "IdentifyTypeEnum", Bits: 8, Values: 
 
 // IdentifyTypeEnumDef describes IdentifyTypeEnum in the Matter version of p.
 func IdentifyTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defIdentifyTypeEnum)
+	return byVersion(p, defIdentifyTypeEnum, defIdentifyTypeEnum)
 }
 
 // IdentifyRequest is the Identify command payload.
@@ -217,13 +217,15 @@ var definition = &spec.Cluster{
 
 // Definition is the Identify cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

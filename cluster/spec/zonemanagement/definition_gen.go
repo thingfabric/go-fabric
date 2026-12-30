@@ -100,7 +100,7 @@ var defTwoDCartesianVertexStruct = &spec.Struct{Name: "TwoDCartesianVertexStruct
 
 // TwoDCartesianVertexStructDef describes TwoDCartesianVertexStruct in the Matter version of p.
 func TwoDCartesianVertexStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTwoDCartesianVertexStruct)
+	return byVersion(p, defTwoDCartesianVertexStruct, defTwoDCartesianVertexStruct)
 }
 
 // TwoDCartesianZoneStruct is the TwoDCartesianZoneStruct struct.
@@ -163,7 +163,7 @@ var defTwoDCartesianZoneStruct = &spec.Struct{Name: "TwoDCartesianZoneStruct", F
 
 // TwoDCartesianZoneStructDef describes TwoDCartesianZoneStruct in the Matter version of p.
 func TwoDCartesianZoneStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTwoDCartesianZoneStruct)
+	return byVersion(p, defTwoDCartesianZoneStruct, defTwoDCartesianZoneStruct)
 }
 
 // ZoneUseEnum is the ZoneUseEnum enum8.
@@ -183,7 +183,9 @@ var defZoneUseEnum = &spec.Enum{Name: "ZoneUseEnum", Bits: 8, Values: []spec.Enu
 }}
 
 // ZoneUseEnumDef describes ZoneUseEnum in the Matter version of p.
-func ZoneUseEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defZoneUseEnum) }
+func ZoneUseEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneUseEnum, defZoneUseEnum)
+}
 
 // ZoneEventStoppedReasonEnum is the ZoneEventStoppedReasonEnum enum8.
 type ZoneEventStoppedReasonEnum uint8
@@ -201,7 +203,7 @@ var defZoneEventStoppedReasonEnum = &spec.Enum{Name: "ZoneEventStoppedReasonEnum
 
 // ZoneEventStoppedReasonEnumDef describes ZoneEventStoppedReasonEnum in the Matter version of p.
 func ZoneEventStoppedReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defZoneEventStoppedReasonEnum)
+	return byVersion(p, defZoneEventStoppedReasonEnum, defZoneEventStoppedReasonEnum)
 }
 
 // ZoneEventTriggeredReasonEnum is the ZoneEventTriggeredReasonEnum enum8.
@@ -218,7 +220,7 @@ var defZoneEventTriggeredReasonEnum = &spec.Enum{Name: "ZoneEventTriggeredReason
 
 // ZoneEventTriggeredReasonEnumDef describes ZoneEventTriggeredReasonEnum in the Matter version of p.
 func ZoneEventTriggeredReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defZoneEventTriggeredReasonEnum)
+	return byVersion(p, defZoneEventTriggeredReasonEnum, defZoneEventTriggeredReasonEnum)
 }
 
 // ZoneInformationStruct is the ZoneInformationStruct struct.
@@ -273,7 +275,7 @@ var defZoneInformationStruct = &spec.Struct{Name: "ZoneInformationStruct", Field
 
 // ZoneInformationStructDef describes ZoneInformationStruct in the Matter version of p.
 func ZoneInformationStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defZoneInformationStruct)
+	return byVersion(p, defZoneInformationStruct, defZoneInformationStruct)
 }
 
 // ZoneTypeEnum is the ZoneTypeEnum enum8.
@@ -289,7 +291,9 @@ var defZoneTypeEnum = &spec.Enum{Name: "ZoneTypeEnum", Bits: 8, Values: []spec.E
 }}
 
 // ZoneTypeEnumDef describes ZoneTypeEnum in the Matter version of p.
-func ZoneTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defZoneTypeEnum) }
+func ZoneTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneTypeEnum, defZoneTypeEnum)
+}
 
 // ZoneSourceEnum is the ZoneSourceEnum enum8.
 type ZoneSourceEnum uint8
@@ -306,7 +310,9 @@ var defZoneSourceEnum = &spec.Enum{Name: "ZoneSourceEnum", Bits: 8, Values: []sp
 }}
 
 // ZoneSourceEnumDef describes ZoneSourceEnum in the Matter version of p.
-func ZoneSourceEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defZoneSourceEnum) }
+func ZoneSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defZoneSourceEnum, defZoneSourceEnum)
+}
 
 // ZoneTriggerControlStruct is the ZoneTriggerControlStruct struct.
 type ZoneTriggerControlStruct struct {
@@ -368,7 +374,7 @@ var defZoneTriggerControlStruct = &spec.Struct{Name: "ZoneTriggerControlStruct",
 
 // ZoneTriggerControlStructDef describes ZoneTriggerControlStruct in the Matter version of p.
 func ZoneTriggerControlStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defZoneTriggerControlStruct)
+	return byVersion(p, defZoneTriggerControlStruct, defZoneTriggerControlStruct)
 }
 
 // CreateTwoDCartesianZoneRequest is the CreateTwoDCartesianZone command payload.
@@ -789,13 +795,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ZoneManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

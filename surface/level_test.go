@@ -284,7 +284,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 	if got := schema.ClusterRequestCommandLevels(thermostat, cmd2); got != set("1.4", "1.4.1", "1.4.2") {
 		t.Errorf("request 2's levels = %v", got.Levels())
 	}
-	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); got != set("1.6.0", "1.6.1") {
+	if got := schema.ClusterResponseCommandLevels(thermostat, cmd2); !slices.Equal(got.Levels(), []schema.Level{"1.6.0", "1.6.1"}) {
 		t.Errorf("response 2's levels = %v", got.Levels())
 	}
 	generates := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Generated: []datatype.CommandID{cmd2}}}}
@@ -295,7 +295,7 @@ func TestServerInternalKeysACommandByDirection(t *testing.T) {
 			cmds = append(cmds, d)
 		}
 	}
-	if len(cmds) != 1 || cmds[0].ID != cmd2 || cmds[0].Levels != set("1.6.0", "1.6.1") {
+	if len(cmds) != 1 || cmds[0].ID != cmd2 || !slices.Equal(cmds[0].Levels.Levels(), []schema.Level{"1.6.0", "1.6.1"}) {
 		t.Errorf("generated 2 at 1.4: command decisions %+v, want one for 2 with the response's levels", cmds)
 	}
 	accepts := surface.Endpoint{Key: "t", Clusters: []surface.Cluster{{ID: thermostat, Accepted: []datatype.CommandID{cmd2}}}}

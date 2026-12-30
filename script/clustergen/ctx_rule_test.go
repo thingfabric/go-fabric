@@ -81,11 +81,11 @@ var ctxRuleExempt = map[string]string{
 // without a context fails here, so the rule cannot erode.
 func TestGeneratedSurfaceTakesAContext(t *testing.T) {
 	t.Parallel()
-	snap := testSnapshot(t)
+	union := testUnion(t)
 	used := map[string]bool{}
 	var bad []string
 	for _, name := range committed {
-		o, err := generate(snap, name)
+		o, err := generateVersions(union, name)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}

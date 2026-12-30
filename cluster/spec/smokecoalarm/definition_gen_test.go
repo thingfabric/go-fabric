@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,38 +35,40 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureSmokeAlarm, FeatureCoAlarm)
-	for _, f := range []spec.FeatureBit{FeatureSmokeAlarm, FeatureCoAlarm} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureSmokeAlarm, FeatureCoAlarm)
+		for _, f := range []spec.FeatureBit{FeatureSmokeAlarm, FeatureCoAlarm} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[AlarmStateEnum](t, AlarmStateEnumDef(p), AlarmStateNormal, AlarmStateWarning, AlarmStateCritical)
+		spectest.CheckEnum[ContaminationStateEnum](t, ContaminationStateEnumDef(p), ContaminationStateNormal, ContaminationStateLow, ContaminationStateWarning, ContaminationStateCritical)
+		spectest.CheckEnum[EndOfServiceEnum](t, EndOfServiceEnumDef(p), EndOfServiceNormal, EndOfServiceExpired)
+		spectest.CheckEnum[ExpressedStateEnum](t, ExpressedStateEnumDef(p), ExpressedStateNormal, ExpressedStateSmokeAlarm, ExpressedStateCoAlarm, ExpressedStateBatteryAlert, ExpressedStateTesting, ExpressedStateHardwareFault, ExpressedStateEndOfService, ExpressedStateInterconnectSmoke, ExpressedStateInterconnectCo, ExpressedStateInoperative)
+		spectest.CheckEnum[MuteStateEnum](t, MuteStateEnumDef(p), MuteStateNotMuted, MuteStateMuted)
+		spectest.CheckEnum[SensitivityEnum](t, SensitivityEnumDef(p), SensitivityHigh, SensitivityStandard, SensitivityLow)
 	}
-	spectest.CheckEnum[AlarmStateEnum](t, AlarmStateEnumDef(p), AlarmStateNormal, AlarmStateWarning, AlarmStateCritical)
-	spectest.CheckEnum[ContaminationStateEnum](t, ContaminationStateEnumDef(p), ContaminationStateNormal, ContaminationStateLow, ContaminationStateWarning, ContaminationStateCritical)
-	spectest.CheckEnum[EndOfServiceEnum](t, EndOfServiceEnumDef(p), EndOfServiceNormal, EndOfServiceExpired)
-	spectest.CheckEnum[ExpressedStateEnum](t, ExpressedStateEnumDef(p), ExpressedStateNormal, ExpressedStateSmokeAlarm, ExpressedStateCoAlarm, ExpressedStateBatteryAlert, ExpressedStateTesting, ExpressedStateHardwareFault, ExpressedStateEndOfService, ExpressedStateInterconnectSmoke, ExpressedStateInterconnectCo, ExpressedStateInoperative)
-	spectest.CheckEnum[MuteStateEnum](t, MuteStateEnumDef(p), MuteStateNotMuted, MuteStateMuted)
-	spectest.CheckEnum[SensitivityEnum](t, SensitivityEnumDef(p), SensitivityHigh, SensitivityStandard, SensitivityLow)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdSelfTestRequest, spec.Request, SelfTestRequestRequest{})
-	spectest.RoundTripEvent(t, Definition(p), EventSmokeAlarm, SmokeAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventCoAlarm, CoAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventLowBattery, LowBatteryEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventHardwareFault, HardwareFaultEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventEndOfService, EndOfServiceEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventSelfTestComplete, SelfTestCompleteEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventAlarmMuted, AlarmMutedEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventMuteEnded, MuteEndedEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventInterconnectSmokeAlarm, InterconnectSmokeAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventInterconnectCoAlarm, InterconnectCoAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventAllClear, AllClearEvent{})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdSelfTestRequest, spec.Request, SelfTestRequestRequest{})
+		spectest.RoundTripEvent(t, Definition(p), EventSmokeAlarm, SmokeAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventCoAlarm, CoAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventLowBattery, LowBatteryEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventHardwareFault, HardwareFaultEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventEndOfService, EndOfServiceEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventSelfTestComplete, SelfTestCompleteEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventAlarmMuted, AlarmMutedEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventMuteEnded, MuteEndedEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventInterconnectSmokeAlarm, InterconnectSmokeAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventInterconnectCoAlarm, InterconnectCoAlarmEvent{AlarmSeverityLevel: AlarmStateEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventAllClear, AllClearEvent{})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -152,7 +154,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

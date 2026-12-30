@@ -48,7 +48,9 @@ var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 }}
 
 // StatusEnumDef describes StatusEnum in the Matter version of p.
-func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusEnum, defStatusEnum)
+}
 
 // ContentAppMessageRequest is the ContentAppMessage command payload.
 type ContentAppMessageRequest struct {
@@ -182,13 +184,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ContentAppObserver cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

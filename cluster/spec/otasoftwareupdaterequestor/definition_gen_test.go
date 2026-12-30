@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,25 +35,27 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckEnum[AnnouncementReasonEnum](t, AnnouncementReasonEnumDef(p), AnnouncementReasonSimpleAnnouncement, AnnouncementReasonUpdateAvailable, AnnouncementReasonUrgentUpdateAvailable)
-	spectest.CheckEnum[ChangeReasonEnum](t, ChangeReasonEnumDef(p), ChangeReasonUnknown, ChangeReasonSuccess, ChangeReasonFailure, ChangeReasonTimeOut, ChangeReasonDelayByProvider)
-	spectest.CheckStruct[ProviderLocation](t, ProviderLocationDef(p))
-	spectest.CheckEnum[UpdateStateEnum](t, UpdateStateEnumDef(p), UpdateStateUnknown, UpdateStateIdle, UpdateStateQuerying, UpdateStateDelayedOnQuery, UpdateStateDownloading, UpdateStateApplying, UpdateStateDelayedOnApply, UpdateStateRollingBack, UpdateStateDelayedOnUserConsent)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[AnnouncementReasonEnum](t, AnnouncementReasonEnumDef(p), AnnouncementReasonSimpleAnnouncement, AnnouncementReasonUpdateAvailable, AnnouncementReasonUrgentUpdateAvailable)
+		spectest.CheckEnum[ChangeReasonEnum](t, ChangeReasonEnumDef(p), ChangeReasonUnknown, ChangeReasonSuccess, ChangeReasonFailure, ChangeReasonTimeOut, ChangeReasonDelayByProvider)
+		spectest.CheckStruct[ProviderLocation](t, ProviderLocationDef(p))
+		spectest.CheckEnum[UpdateStateEnum](t, UpdateStateEnumDef(p), UpdateStateUnknown, UpdateStateIdle, UpdateStateQuerying, UpdateStateDelayedOnQuery, UpdateStateDownloading, UpdateStateApplying, UpdateStateDelayedOnApply, UpdateStateRollingBack, UpdateStateDelayedOnUserConsent)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[ProviderLocation])
-	spectest.RoundTripCommand(t, Definition(p), CmdAnnounceOtaProvider, spec.Request, AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(1), VendorId: datatype.VendorID(1), AnnouncementReason: AnnouncementReasonEnum(0), MetadataForNode: spectest.Ptr([]byte{1}), Endpoint: datatype.EndpointNumber(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventStateTransition, StateTransitionEvent{PreviousState: UpdateStateEnum(0), NewState: UpdateStateEnum(0), Reason: ChangeReasonEnum(0), TargetSoftwareVersion: spec.ValueOf(uint32(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventVersionApplied, VersionAppliedEvent{SoftwareVersion: uint32(1), ProductId: uint16(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventDownloadError, DownloadErrorEvent{SoftwareVersion: uint32(1), BytesDownloaded: uint64(1), ProgressPercent: spec.ValueOf(uint8(1)), PlatformCode: spec.ValueOf(int64(1))})
-	spectest.RoundTripAttribute(t, Definition(p), AttrDefaultOtaProviders, spec.List[ProviderLocation]([]ProviderLocation{ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[ProviderLocation])
+		spectest.RoundTripCommand(t, Definition(p), CmdAnnounceOtaProvider, spec.Request, AnnounceOtaProviderRequest{ProviderNodeId: datatype.NodeID(1), VendorId: datatype.VendorID(1), AnnouncementReason: AnnouncementReasonEnum(0), MetadataForNode: spectest.Ptr([]byte{1}), Endpoint: datatype.EndpointNumber(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventStateTransition, StateTransitionEvent{PreviousState: UpdateStateEnum(0), NewState: UpdateStateEnum(0), Reason: ChangeReasonEnum(0), TargetSoftwareVersion: spec.ValueOf(uint32(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventVersionApplied, VersionAppliedEvent{SoftwareVersion: uint32(1), ProductId: uint16(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventDownloadError, DownloadErrorEvent{SoftwareVersion: uint32(1), BytesDownloaded: uint64(1), ProgressPercent: spec.ValueOf(uint8(1)), PlatformCode: spec.ValueOf(int64(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrDefaultOtaProviders, spec.List[ProviderLocation]([]ProviderLocation{ProviderLocation{ProviderNodeId: datatype.NodeID(1), Endpoint: datatype.EndpointNumber(1), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -125,7 +127,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

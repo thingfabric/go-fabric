@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,42 +35,44 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps)
-	for _, f := range []spec.FeatureBit{FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps)
+		for _, f := range []spec.FeatureBit{FeatureSelectWhileRunning, FeatureProgressReporting, FeatureMaps} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[AreaInfoStruct](t, AreaInfoStructDef(p))
+		spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
+		spectest.CheckStruct[LandmarkInfoStruct](t, LandmarkInfoStructDef(p))
+		spectest.CheckStruct[AreaStruct](t, AreaStructDef(p))
+		spectest.CheckStruct[MapStruct](t, MapStructDef(p))
+		spectest.CheckEnum[OperationalStatusEnum](t, OperationalStatusEnumDef(p), OperationalStatusPending, OperationalStatusOperating, OperationalStatusSkipped, OperationalStatusCompleted)
+		spectest.CheckStruct[ProgressStruct](t, ProgressStructDef(p))
+		spectest.CheckEnum[SelectAreasStatus](t, SelectAreasStatusDef(p), SelectAreasStatusSuccess, SelectAreasStatusUnsupportedArea, SelectAreasStatusInvalidInMode, SelectAreasStatusInvalidSet)
+		spectest.CheckEnum[SkipAreaStatus](t, SkipAreaStatusDef(p), SkipAreaStatusSuccess, SkipAreaStatusInvalidAreaList, SkipAreaStatusInvalidInMode, SkipAreaStatusInvalidSkippedArea)
 	}
-	spectest.CheckStruct[AreaInfoStruct](t, AreaInfoStructDef(p))
-	spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
-	spectest.CheckStruct[LandmarkInfoStruct](t, LandmarkInfoStructDef(p))
-	spectest.CheckStruct[AreaStruct](t, AreaStructDef(p))
-	spectest.CheckStruct[MapStruct](t, MapStructDef(p))
-	spectest.CheckEnum[OperationalStatusEnum](t, OperationalStatusEnumDef(p), OperationalStatusPending, OperationalStatusOperating, OperationalStatusSkipped, OperationalStatusCompleted)
-	spectest.CheckStruct[ProgressStruct](t, ProgressStructDef(p))
-	spectest.CheckEnum[SelectAreasStatus](t, SelectAreasStatusDef(p), SelectAreasStatusSuccess, SelectAreasStatusUnsupportedArea, SelectAreasStatusInvalidInMode, SelectAreasStatusInvalidSet)
-	spectest.CheckEnum[SkipAreaStatus](t, SkipAreaStatusDef(p), SkipAreaStatusSuccess, SkipAreaStatusInvalidAreaList, SkipAreaStatusInvalidInMode, SkipAreaStatusInvalidSkippedArea)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}, spec.DecodeStruct[AreaInfoStruct])
-	spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
-	spectest.RoundTrip(t, LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))}, spec.DecodeStruct[LandmarkInfoStruct])
-	spectest.RoundTrip(t, AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}, spec.DecodeStruct[AreaStruct])
-	spectest.RoundTrip(t, MapStruct{MapId: uint32(1), Name: "x"}, spec.DecodeStruct[MapStruct])
-	spectest.RoundTrip(t, ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}, spec.DecodeStruct[ProgressStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdSelectAreas, spec.Request, SelectAreasRequest{NewAreas: []uint32{uint32(1)}})
-	spectest.RoundTripCommand(t, Definition(p), CmdSelectAreasResponse, spec.Response, SelectAreasResponse{Status: SelectAreasStatus(0), StatusText: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdSkipArea, spec.Request, SkipAreaRequest{SkippedArea: uint32(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdSkipAreaResponse, spec.Response, SkipAreaResponse{Status: SkipAreaStatus(0), StatusText: "x"})
-	spectest.RoundTripAttribute(t, Definition(p), AttrSupportedAreas, spec.List[AreaStruct]([]AreaStruct{AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrSupportedMaps, spec.List[MapStruct]([]MapStruct{MapStruct{MapId: uint32(1), Name: "x"}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrProgress, spec.List[ProgressStruct]([]ProgressStruct{ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}, spec.DecodeStruct[AreaInfoStruct])
+		spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
+		spectest.RoundTrip(t, LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))}, spec.DecodeStruct[LandmarkInfoStruct])
+		spectest.RoundTrip(t, AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}, spec.DecodeStruct[AreaStruct])
+		spectest.RoundTrip(t, MapStruct{MapId: uint32(1), Name: "x"}, spec.DecodeStruct[MapStruct])
+		spectest.RoundTrip(t, ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}, spec.DecodeStruct[ProgressStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdSelectAreas, spec.Request, SelectAreasRequest{NewAreas: []uint32{uint32(1)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdSelectAreasResponse, spec.Response, SelectAreasResponse{Status: SelectAreasStatus(0), StatusText: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdSkipArea, spec.Request, SkipAreaRequest{SkippedArea: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSkipAreaResponse, spec.Response, SkipAreaResponse{Status: SkipAreaStatus(0), StatusText: "x"})
+		spectest.RoundTripAttribute(t, Definition(p), AttrSupportedAreas, spec.List[AreaStruct]([]AreaStruct{AreaStruct{AreaId: uint32(1), MapId: spec.ValueOf(uint32(1)), AreaInfo: AreaInfoStruct{LocationInfo: spec.ValueOf(Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}), LandmarkInfo: spec.ValueOf(LandmarkInfoStruct{LandmarkTag: uint8(1), RelativePositionTag: spec.ValueOf(uint8(1))})}}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrSupportedMaps, spec.List[MapStruct]([]MapStruct{MapStruct{MapId: uint32(1), Name: "x"}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrProgress, spec.List[ProgressStruct]([]ProgressStruct{ProgressStruct{AreaId: uint32(1), Status: OperationalStatusEnum(0), TotalOperationalTime: spectest.Ptr(spec.ValueOf(uint32(1))), EstimatedTime: spectest.Ptr(spec.ValueOf(uint32(1)))}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -154,7 +156,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

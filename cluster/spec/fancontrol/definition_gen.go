@@ -83,7 +83,7 @@ var defAirflowDirectionEnum = &spec.Enum{Name: "AirflowDirectionEnum", Bits: 8, 
 
 // AirflowDirectionEnumDef describes AirflowDirectionEnum in the Matter version of p.
 func AirflowDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAirflowDirectionEnum)
+	return byVersion(p, defAirflowDirectionEnum, defAirflowDirectionEnum)
 }
 
 // FanModeEnum is the FanModeEnum enum8.
@@ -111,7 +111,9 @@ var defFanModeEnum = &spec.Enum{Name: "FanModeEnum", Bits: 8, Values: []spec.Enu
 }}
 
 // FanModeEnumDef describes FanModeEnum in the Matter version of p.
-func FanModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defFanModeEnum) }
+func FanModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defFanModeEnum, defFanModeEnum)
+}
 
 // FanModeSequenceEnum is the FanModeSequenceEnum enum8.
 type FanModeSequenceEnum uint8
@@ -137,7 +139,7 @@ var defFanModeSequenceEnum = &spec.Enum{Name: "FanModeSequenceEnum", Bits: 8, Va
 
 // FanModeSequenceEnumDef describes FanModeSequenceEnum in the Matter version of p.
 func FanModeSequenceEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defFanModeSequenceEnum)
+	return byVersion(p, defFanModeSequenceEnum, defFanModeSequenceEnum)
 }
 
 // RockBitmap is the RockBitmap map8.
@@ -157,7 +159,9 @@ var defRockBitmap = &spec.Bitmap{Name: "RockBitmap", Bits: 8, Members: []spec.Bi
 }}
 
 // RockBitmapDef describes RockBitmap in the Matter version of p.
-func RockBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defRockBitmap) }
+func RockBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defRockBitmap, defRockBitmap)
+}
 
 // StepDirectionEnum is the StepDirectionEnum enum8.
 type StepDirectionEnum uint8
@@ -175,7 +179,7 @@ var defStepDirectionEnum = &spec.Enum{Name: "StepDirectionEnum", Bits: 8, Values
 
 // StepDirectionEnumDef describes StepDirectionEnum in the Matter version of p.
 func StepDirectionEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defStepDirectionEnum)
+	return byVersion(p, defStepDirectionEnum, defStepDirectionEnum)
 }
 
 // WindBitmap is the WindBitmap map8.
@@ -193,7 +197,9 @@ var defWindBitmap = &spec.Bitmap{Name: "WindBitmap", Bits: 8, Members: []spec.Bi
 }}
 
 // WindBitmapDef describes WindBitmap in the Matter version of p.
-func WindBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defWindBitmap) }
+func WindBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defWindBitmap, defWindBitmap)
+}
 
 // StepRequest is the Step command payload.
 type StepRequest struct {
@@ -368,13 +374,15 @@ var definition = &spec.Cluster{
 
 // Definition is the FanControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -105,7 +105,7 @@ var defHoldTimeLimitsStruct = &spec.Struct{Name: "HoldTimeLimitsStruct", Fields:
 
 // HoldTimeLimitsStructDef describes HoldTimeLimitsStruct in the Matter version of p.
 func HoldTimeLimitsStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defHoldTimeLimitsStruct)
+	return byVersion(p, defHoldTimeLimitsStruct, defHoldTimeLimitsStruct)
 }
 
 // OccupancyBitmap is the OccupancyBitmap map8.
@@ -122,7 +122,7 @@ var defOccupancyBitmap = &spec.Bitmap{Name: "OccupancyBitmap", Bits: 8, Members:
 
 // OccupancyBitmapDef describes OccupancyBitmap in the Matter version of p.
 func OccupancyBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defOccupancyBitmap)
+	return byVersion(p, defOccupancyBitmap, defOccupancyBitmap)
 }
 
 // OccupancySensorTypeBitmap is the OccupancySensorTypeBitmap map8.
@@ -143,7 +143,7 @@ var defOccupancySensorTypeBitmap = &spec.Bitmap{Name: "OccupancySensorTypeBitmap
 
 // OccupancySensorTypeBitmapDef describes OccupancySensorTypeBitmap in the Matter version of p.
 func OccupancySensorTypeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defOccupancySensorTypeBitmap)
+	return byVersion(p, defOccupancySensorTypeBitmap, defOccupancySensorTypeBitmap)
 }
 
 // OccupancySensorTypeEnum is the OccupancySensorTypeEnum enum8.
@@ -166,7 +166,7 @@ var defOccupancySensorTypeEnum = &spec.Enum{Name: "OccupancySensorTypeEnum", Bit
 
 // OccupancySensorTypeEnumDef describes OccupancySensorTypeEnum in the Matter version of p.
 func OccupancySensorTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defOccupancySensorTypeEnum)
+	return byVersion(p, defOccupancySensorTypeEnum, defOccupancySensorTypeEnum)
 }
 
 // OccupancyChangedEvent is the OccupancyChanged event payload.
@@ -340,13 +340,15 @@ var definition = &spec.Cluster{
 
 // Definition is the OccupancySensing cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

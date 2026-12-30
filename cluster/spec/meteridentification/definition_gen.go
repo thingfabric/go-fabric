@@ -67,7 +67,9 @@ var defMeterTypeEnum = &spec.Enum{Name: "MeterTypeEnum", Bits: 8, Values: []spec
 }}
 
 // MeterTypeEnumDef describes MeterTypeEnum in the Matter version of p.
-func MeterTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMeterTypeEnum) }
+func MeterTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMeterTypeEnum, defMeterTypeEnum)
+}
 
 // PowerThresholdStruct is the PowerThresholdStruct struct.
 type PowerThresholdStruct struct {
@@ -124,7 +126,7 @@ var defPowerThresholdStruct = &spec.Struct{Name: "PowerThresholdStruct", Fields:
 
 // PowerThresholdStructDef describes PowerThresholdStruct in the Matter version of p.
 func PowerThresholdStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defPowerThresholdStruct)
+	return byVersion(p, defPowerThresholdStruct, defPowerThresholdStruct)
 }
 
 // PowerThresholdSourceEnum is the PowerThresholdSourceEnum enum8.
@@ -145,7 +147,7 @@ var defPowerThresholdSourceEnum = &spec.Enum{Name: "PowerThresholdSourceEnum", B
 
 // PowerThresholdSourceEnumDef describes PowerThresholdSourceEnum in the Matter version of p.
 func PowerThresholdSourceEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defPowerThresholdSourceEnum)
+	return byVersion(p, defPowerThresholdSourceEnum, defPowerThresholdSourceEnum)
 }
 
 func decodeAttrPowerThreshold(n spec.Node) (any, error) {
@@ -205,13 +207,15 @@ var definition = &spec.Cluster{
 
 // Definition is the MeterIdentification cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

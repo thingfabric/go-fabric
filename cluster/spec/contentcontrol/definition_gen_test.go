@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,56 +35,58 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow)
-	for _, f := range []spec.FeatureBit{FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow)
+		for _, f := range []spec.FeatureBit{FeatureScreenTime, FeaturePinManagement, FeatureBlockUnrated, FeatureOnDemandContentRating, FeatureScheduledContentRating, FeatureBlockChannels, FeatureBlockApplications, FeatureBlockContentTimeWindow} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[AppInfoStruct](t, AppInfoStructDef(p))
+		spectest.CheckStruct[BlockChannelStruct](t, BlockChannelStructDef(p))
+		spectest.CheckBitmap[DayOfWeekBitmap](t, DayOfWeekBitmapDef(p), DayOfWeekSunday, DayOfWeekMonday, DayOfWeekTuesday, DayOfWeekWednesday, DayOfWeekThursday, DayOfWeekFriday, DayOfWeekSaturday)
+		spectest.CheckStruct[RatingNameStruct](t, RatingNameStructDef(p))
+		spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeInvalidPinCode, StatusCodeInvalidRating, StatusCodeInvalidChannel, StatusCodeChannelAlreadyExist, StatusCodeChannelNotExist, StatusCodeUnidentifiableApplication, StatusCodeApplicationAlreadyExist, StatusCodeApplicationNotExist, StatusCodeTimeWindowAlreadyExist, StatusCodeTimeWindowNotExist)
+		spectest.CheckStruct[TimePeriodStruct](t, TimePeriodStructDef(p))
+		spectest.CheckStruct[TimeWindowStruct](t, TimeWindowStructDef(p))
 	}
-	spectest.CheckStruct[AppInfoStruct](t, AppInfoStructDef(p))
-	spectest.CheckStruct[BlockChannelStruct](t, BlockChannelStructDef(p))
-	spectest.CheckBitmap[DayOfWeekBitmap](t, DayOfWeekBitmapDef(p), DayOfWeekSunday, DayOfWeekMonday, DayOfWeekTuesday, DayOfWeekWednesday, DayOfWeekThursday, DayOfWeekFriday, DayOfWeekSaturday)
-	spectest.CheckStruct[RatingNameStruct](t, RatingNameStructDef(p))
-	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeInvalidPinCode, StatusCodeInvalidRating, StatusCodeInvalidChannel, StatusCodeChannelAlreadyExist, StatusCodeChannelNotExist, StatusCodeUnidentifiableApplication, StatusCodeApplicationAlreadyExist, StatusCodeApplicationNotExist, StatusCodeTimeWindowAlreadyExist, StatusCodeTimeWindowNotExist)
-	spectest.CheckStruct[TimePeriodStruct](t, TimePeriodStructDef(p))
-	spectest.CheckStruct[TimeWindowStruct](t, TimeWindowStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, spec.DecodeStruct[AppInfoStruct])
-	spectest.RoundTrip(t, BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}, spec.DecodeStruct[BlockChannelStruct])
-	spectest.RoundTrip(t, RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}, spec.DecodeStruct[RatingNameStruct])
-	spectest.RoundTrip(t, TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}, spec.DecodeStruct[TimePeriodStruct])
-	spectest.RoundTrip(t, TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}, spec.DecodeStruct[TimeWindowStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdUpdatePin, spec.Request, UpdatePinRequest{OldPin: "x", NewPin: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdResetPin, spec.Request, ResetPinRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdResetPinResponse, spec.Response, ResetPinResponse{PinCode: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdEnable, spec.Request, EnableRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdDisable, spec.Request, DisableRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdAddBonusTime, spec.Request, AddBonusTimeRequest{PinCode: spectest.Ptr("x"), BonusTime: uint32(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetScreenDailyTime, spec.Request, SetScreenDailyTimeRequest{ScreenTime: uint32(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdBlockUnratedContent, spec.Request, BlockUnratedContentRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdUnblockUnratedContent, spec.Request, UnblockUnratedContentRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetOnDemandRatingThreshold, spec.Request, SetOnDemandRatingThresholdRequest{Rating: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetScheduledContentRatingThreshold, spec.Request, SetScheduledContentRatingThresholdRequest{Rating: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdAddBlockChannels, spec.Request, AddBlockChannelsRequest{Channels: []BlockChannelStruct{BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockChannels, spec.Request, RemoveBlockChannelsRequest{ChannelIndexes: []uint16{uint16(1)}})
-	spectest.RoundTripCommand(t, Definition(p), CmdAddBlockApplications, spec.Request, AddBlockApplicationsRequest{Applications: []AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockApplications, spec.Request, RemoveBlockApplicationsRequest{Applications: []AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetBlockContentTimeWindow, spec.Request, SetBlockContentTimeWindowRequest{TimeWindow: TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockContentTimeWindow, spec.Request, RemoveBlockContentTimeWindowRequest{TimeWindowIndexes: []uint16{uint16(1)}})
-	spectest.RoundTripEvent(t, Definition(p), EventRemainingScreenTimeExpired, RemainingScreenTimeExpiredEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventEnteringBlockContentTimeWindow, EnteringBlockContentTimeWindowEvent{})
-	spectest.RoundTripAttribute(t, Definition(p), AttrOnDemandRatings, spec.List[RatingNameStruct]([]RatingNameStruct{RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrScheduledContentRatings, spec.List[RatingNameStruct]([]RatingNameStruct{RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrBlockChannelList, spec.List[BlockChannelStruct]([]BlockChannelStruct{BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrBlockApplicationList, spec.List[AppInfoStruct]([]AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrBlockContentTimeWindow, spec.List[TimeWindowStruct]([]TimeWindowStruct{TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, spec.DecodeStruct[AppInfoStruct])
+		spectest.RoundTrip(t, BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}, spec.DecodeStruct[BlockChannelStruct])
+		spectest.RoundTrip(t, RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}, spec.DecodeStruct[RatingNameStruct])
+		spectest.RoundTrip(t, TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}, spec.DecodeStruct[TimePeriodStruct])
+		spectest.RoundTrip(t, TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}, spec.DecodeStruct[TimeWindowStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdUpdatePin, spec.Request, UpdatePinRequest{OldPin: "x", NewPin: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdResetPin, spec.Request, ResetPinRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdResetPinResponse, spec.Response, ResetPinResponse{PinCode: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnable, spec.Request, EnableRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdDisable, spec.Request, DisableRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdAddBonusTime, spec.Request, AddBonusTimeRequest{PinCode: spectest.Ptr("x"), BonusTime: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetScreenDailyTime, spec.Request, SetScreenDailyTimeRequest{ScreenTime: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdBlockUnratedContent, spec.Request, BlockUnratedContentRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdUnblockUnratedContent, spec.Request, UnblockUnratedContentRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetOnDemandRatingThreshold, spec.Request, SetOnDemandRatingThresholdRequest{Rating: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetScheduledContentRatingThreshold, spec.Request, SetScheduledContentRatingThresholdRequest{Rating: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdAddBlockChannels, spec.Request, AddBlockChannelsRequest{Channels: []BlockChannelStruct{BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockChannels, spec.Request, RemoveBlockChannelsRequest{ChannelIndexes: []uint16{uint16(1)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdAddBlockApplications, spec.Request, AddBlockApplicationsRequest{Applications: []AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockApplications, spec.Request, RemoveBlockApplicationsRequest{Applications: []AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetBlockContentTimeWindow, spec.Request, SetBlockContentTimeWindowRequest{TimeWindow: TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveBlockContentTimeWindow, spec.Request, RemoveBlockContentTimeWindowRequest{TimeWindowIndexes: []uint16{uint16(1)}})
+		spectest.RoundTripEvent(t, Definition(p), EventRemainingScreenTimeExpired, RemainingScreenTimeExpiredEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventEnteringBlockContentTimeWindow, EnteringBlockContentTimeWindowEvent{})
+		spectest.RoundTripAttribute(t, Definition(p), AttrOnDemandRatings, spec.List[RatingNameStruct]([]RatingNameStruct{RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrScheduledContentRatings, spec.List[RatingNameStruct]([]RatingNameStruct{RatingNameStruct{RatingName: "x", RatingNameDesc: spectest.Ptr("x")}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrBlockChannelList, spec.List[BlockChannelStruct]([]BlockChannelStruct{BlockChannelStruct{BlockChannelIndex: spec.ValueOf(uint16(1)), MajorNumber: uint16(1), MinorNumber: uint16(1), Identifier: spectest.Ptr("x")}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrBlockApplicationList, spec.List[AppInfoStruct]([]AppInfoStruct{AppInfoStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrBlockContentTimeWindow, spec.List[TimeWindowStruct]([]TimeWindowStruct{TimeWindowStruct{TimeWindowIndex: spec.ValueOf(uint16(1)), DayOfWeek: DayOfWeekBitmap(1 << 0), TimePeriod: []TimePeriodStruct{TimePeriodStruct{StartHour: uint8(1), StartMinute: uint8(1), EndHour: uint8(1), EndMinute: uint8(1)}}}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -171,7 +173,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

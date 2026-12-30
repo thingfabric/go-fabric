@@ -75,7 +75,9 @@ var defErrorStateEnum = &spec.Enum{Name: "ErrorStateEnum", Bits: 8, Values: []sp
 }}
 
 // ErrorStateEnumDef describes ErrorStateEnum in the Matter version of p.
-func ErrorStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defErrorStateEnum) }
+func ErrorStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defErrorStateEnum, defErrorStateEnum)
+}
 
 // ErrorStateStruct is the ErrorStateStruct struct.
 type ErrorStateStruct struct {
@@ -132,7 +134,7 @@ var defErrorStateStruct = &spec.Struct{Name: "ErrorStateStruct", Fields: []spec.
 
 // ErrorStateStructDef describes ErrorStateStruct in the Matter version of p.
 func ErrorStateStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defErrorStateStruct)
+	return byVersion(p, defErrorStateStruct, defErrorStateStruct)
 }
 
 // OperationalStateEnum is the OperationalStateEnum enum8.
@@ -157,7 +159,7 @@ var defOperationalStateEnum = &spec.Enum{Name: "OperationalStateEnum", Bits: 8, 
 
 // OperationalStateEnumDef describes OperationalStateEnum in the Matter version of p.
 func OperationalStateEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defOperationalStateEnum)
+	return byVersion(p, defOperationalStateEnum, defOperationalStateEnum)
 }
 
 // OperationalStateStruct is the OperationalStateStruct struct.
@@ -204,7 +206,7 @@ var defOperationalStateStruct = &spec.Struct{Name: "OperationalStateStruct", Fie
 
 // OperationalStateStructDef describes OperationalStateStruct in the Matter version of p.
 func OperationalStateStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defOperationalStateStruct)
+	return byVersion(p, defOperationalStateStruct, defOperationalStateStruct)
 }
 
 // PauseRequest is the Pause command payload.
@@ -530,13 +532,15 @@ var definition = &spec.Cluster{
 
 // Definition is the OperationalState cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

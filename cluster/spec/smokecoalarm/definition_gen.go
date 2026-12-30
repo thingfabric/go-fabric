@@ -97,7 +97,9 @@ var defAlarmStateEnum = &spec.Enum{Name: "AlarmStateEnum", Bits: 8, Values: []sp
 }}
 
 // AlarmStateEnumDef describes AlarmStateEnum in the Matter version of p.
-func AlarmStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defAlarmStateEnum) }
+func AlarmStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defAlarmStateEnum, defAlarmStateEnum)
+}
 
 // ContaminationStateEnum is the ContaminationStateEnum enum8.
 type ContaminationStateEnum uint8
@@ -119,7 +121,7 @@ var defContaminationStateEnum = &spec.Enum{Name: "ContaminationStateEnum", Bits:
 
 // ContaminationStateEnumDef describes ContaminationStateEnum in the Matter version of p.
 func ContaminationStateEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defContaminationStateEnum)
+	return byVersion(p, defContaminationStateEnum, defContaminationStateEnum)
 }
 
 // EndOfServiceEnum is the EndOfServiceEnum enum8.
@@ -138,7 +140,7 @@ var defEndOfServiceEnum = &spec.Enum{Name: "EndOfServiceEnum", Bits: 8, Values: 
 
 // EndOfServiceEnumDef describes EndOfServiceEnum in the Matter version of p.
 func EndOfServiceEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEndOfServiceEnum)
+	return byVersion(p, defEndOfServiceEnum, defEndOfServiceEnum)
 }
 
 // ExpressedStateEnum is the ExpressedStateEnum enum8.
@@ -173,7 +175,7 @@ var defExpressedStateEnum = &spec.Enum{Name: "ExpressedStateEnum", Bits: 8, Valu
 
 // ExpressedStateEnumDef describes ExpressedStateEnum in the Matter version of p.
 func ExpressedStateEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defExpressedStateEnum)
+	return byVersion(p, defExpressedStateEnum, defExpressedStateEnum)
 }
 
 // MuteStateEnum is the MuteStateEnum enum8.
@@ -191,7 +193,9 @@ var defMuteStateEnum = &spec.Enum{Name: "MuteStateEnum", Bits: 8, Values: []spec
 }}
 
 // MuteStateEnumDef describes MuteStateEnum in the Matter version of p.
-func MuteStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMuteStateEnum) }
+func MuteStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMuteStateEnum, defMuteStateEnum)
+}
 
 // SensitivityEnum is the SensitivityEnum enum8.
 type SensitivityEnum uint8
@@ -210,7 +214,9 @@ var defSensitivityEnum = &spec.Enum{Name: "SensitivityEnum", Bits: 8, Values: []
 }}
 
 // SensitivityEnumDef describes SensitivityEnum in the Matter version of p.
-func SensitivityEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSensitivityEnum) }
+func SensitivityEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSensitivityEnum, defSensitivityEnum)
+}
 
 // SelfTestRequestRequest is the SelfTestRequest command payload.
 type SelfTestRequestRequest struct{}
@@ -635,13 +641,15 @@ var definition = &spec.Cluster{
 
 // Definition is the SmokeCoAlarm cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

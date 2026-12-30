@@ -92,7 +92,7 @@ var defMeasurementAccuracyStruct = &spec.Struct{Name: "MeasurementAccuracyStruct
 
 // MeasurementAccuracyStructDef describes MeasurementAccuracyStruct in the Matter version of p.
 func MeasurementAccuracyStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defMeasurementAccuracyStruct)
+	return byVersion(p, defMeasurementAccuracyStruct, defMeasurementAccuracyStruct)
 }
 
 // MeasurementTypeEnum is the MeasurementTypeEnum enum16.
@@ -143,7 +143,7 @@ var defMeasurementTypeEnum = &spec.Enum{Name: "MeasurementTypeEnum", Bits: 16, V
 
 // MeasurementTypeEnumDef describes MeasurementTypeEnum in the Matter version of p.
 func MeasurementTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defMeasurementTypeEnum)
+	return byVersion(p, defMeasurementTypeEnum, defMeasurementTypeEnum)
 }
 
 // MeasurementAccuracyRangeStruct is the MeasurementAccuracyRangeStruct struct.
@@ -249,7 +249,7 @@ var defMeasurementAccuracyRangeStruct = &spec.Struct{Name: "MeasurementAccuracyR
 
 // MeasurementAccuracyRangeStructDef describes MeasurementAccuracyRangeStruct in the Matter version of p.
 func MeasurementAccuracyRangeStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defMeasurementAccuracyRangeStruct)
+	return byVersion(p, defMeasurementAccuracyRangeStruct, defMeasurementAccuracyRangeStruct)
 }
 
 func decodeAttrSoilMoistureMeasurementLimits(n spec.Node) (any, error) {
@@ -280,13 +280,15 @@ var definition = &spec.Cluster{
 
 // Definition is the SoilMeasurement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

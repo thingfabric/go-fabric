@@ -69,7 +69,7 @@ var defICACCSRResponseStatusCodeEnum = &spec.Enum{Name: "ICACCSRResponseStatusCo
 
 // ICACCSRResponseStatusCodeEnumDef describes ICACCSRResponseStatusCodeEnum in the Matter version of p.
 func ICACCSRResponseStatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defICACCSRResponseStatusCodeEnum)
+	return byVersion(p, defICACCSRResponseStatusCodeEnum, defICACCSRResponseStatusCodeEnum)
 }
 
 // ICACResponseStatusEnum is the ICACResponseStatusEnum enum8.
@@ -90,7 +90,7 @@ var defICACResponseStatusEnum = &spec.Enum{Name: "ICACResponseStatusEnum", Bits:
 
 // ICACResponseStatusEnumDef describes ICACResponseStatusEnum in the Matter version of p.
 func ICACResponseStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defICACResponseStatusEnum)
+	return byVersion(p, defICACResponseStatusEnum, defICACResponseStatusEnum)
 }
 
 // TransferAnchorResponseStatusEnum is the TransferAnchorResponseStatusEnum enum8.
@@ -111,7 +111,7 @@ var defTransferAnchorResponseStatusEnum = &spec.Enum{Name: "TransferAnchorRespon
 
 // TransferAnchorResponseStatusEnumDef describes TransferAnchorResponseStatusEnum in the Matter version of p.
 func TransferAnchorResponseStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTransferAnchorResponseStatusEnum)
+	return byVersion(p, defTransferAnchorResponseStatusEnum, defTransferAnchorResponseStatusEnum)
 }
 
 // IcaccsrRequestRequest is the IcaccsrRequest command payload.
@@ -523,13 +523,15 @@ var definition = &spec.Cluster{
 
 // Definition is the JointFabricAdministrator cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

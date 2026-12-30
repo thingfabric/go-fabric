@@ -79,7 +79,9 @@ var defBoostStateEnum = &spec.Enum{Name: "BoostStateEnum", Bits: 8, Values: []sp
 }}
 
 // BoostStateEnumDef describes BoostStateEnum in the Matter version of p.
-func BoostStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defBoostStateEnum) }
+func BoostStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBoostStateEnum, defBoostStateEnum)
+}
 
 // WaterHeaterBoostInfoStruct is the WaterHeaterBoostInfoStruct struct.
 type WaterHeaterBoostInfoStruct struct {
@@ -169,7 +171,7 @@ var defWaterHeaterBoostInfoStruct = &spec.Struct{Name: "WaterHeaterBoostInfoStru
 
 // WaterHeaterBoostInfoStructDef describes WaterHeaterBoostInfoStruct in the Matter version of p.
 func WaterHeaterBoostInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defWaterHeaterBoostInfoStruct)
+	return byVersion(p, defWaterHeaterBoostInfoStruct, defWaterHeaterBoostInfoStruct)
 }
 
 // WaterHeaterHeatSourceBitmap is the WaterHeaterHeatSourceBitmap map8.
@@ -194,7 +196,7 @@ var defWaterHeaterHeatSourceBitmap = &spec.Bitmap{Name: "WaterHeaterHeatSourceBi
 
 // WaterHeaterHeatSourceBitmapDef describes WaterHeaterHeatSourceBitmap in the Matter version of p.
 func WaterHeaterHeatSourceBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defWaterHeaterHeatSourceBitmap)
+	return byVersion(p, defWaterHeaterHeatSourceBitmap, defWaterHeaterHeatSourceBitmap)
 }
 
 // BoostRequest is the Boost command payload.
@@ -386,13 +388,15 @@ var definition = &spec.Cluster{
 
 // Definition is the WaterHeaterManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

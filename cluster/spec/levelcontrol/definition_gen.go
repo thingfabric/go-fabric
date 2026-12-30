@@ -91,7 +91,9 @@ var defMoveModeEnum = &spec.Enum{Name: "MoveModeEnum", Bits: 8, Values: []spec.E
 }}
 
 // MoveModeEnumDef describes MoveModeEnum in the Matter version of p.
-func MoveModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMoveModeEnum) }
+func MoveModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMoveModeEnum, defMoveModeEnum)
+}
 
 // OptionsBitmap is the OptionsBitmap map8.
 type OptionsBitmap uint8
@@ -108,7 +110,9 @@ var defOptionsBitmap = &spec.Bitmap{Name: "OptionsBitmap", Bits: 8, Members: []s
 }}
 
 // OptionsBitmapDef describes OptionsBitmap in the Matter version of p.
-func OptionsBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defOptionsBitmap) }
+func OptionsBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defOptionsBitmap, defOptionsBitmap)
+}
 
 // StepModeEnum is the StepModeEnum enum8.
 type StepModeEnum uint8
@@ -125,7 +129,9 @@ var defStepModeEnum = &spec.Enum{Name: "StepModeEnum", Bits: 8, Values: []spec.E
 }}
 
 // StepModeEnumDef describes StepModeEnum in the Matter version of p.
-func StepModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStepModeEnum) }
+func StepModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStepModeEnum, defStepModeEnum)
+}
 
 // MoveToLevelRequest is the MoveToLevel command payload.
 type MoveToLevelRequest struct {
@@ -677,13 +683,15 @@ var definition = &spec.Cluster{
 
 // Definition is the LevelControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

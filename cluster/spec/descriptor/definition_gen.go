@@ -80,7 +80,7 @@ var defDeviceTypeStruct = &spec.Struct{Name: "DeviceTypeStruct", Fields: []spec.
 
 // DeviceTypeStructDef describes DeviceTypeStruct in the Matter version of p.
 func DeviceTypeStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDeviceTypeStruct)
+	return byVersion(p, defDeviceTypeStruct, defDeviceTypeStruct)
 }
 
 // Semtag is the semtag struct.
@@ -134,7 +134,7 @@ var defSemtag = &spec.Struct{Name: "semtag", Fields: []spec.Field{
 }}
 
 // SemtagDef describes semtag in the Matter version of p.
-func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag) }
+func SemtagDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSemtag, defSemtag) }
 
 // Namespace is the namespace enum8.
 type Namespace uint8
@@ -203,7 +203,9 @@ var defNamespace = &spec.Enum{Name: "namespace", Bits: 8, Values: []spec.EnumVal
 }}
 
 // NamespaceDef describes namespace in the Matter version of p.
-func NamespaceDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defNamespace) }
+func NamespaceDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defNamespace, defNamespace)
+}
 
 func decodeAttrDeviceTypeList(n spec.Node) (any, error) {
 	v, err := spec.DecodeListIn(spec.DecodeStruct[DeviceTypeStruct], 1, 2147483647)(n)
@@ -275,13 +277,15 @@ var definition = &spec.Cluster{
 
 // Definition is the Descriptor cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

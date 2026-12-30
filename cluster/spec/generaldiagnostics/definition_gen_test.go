@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,40 +35,42 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureDataModelTest)
-	for _, f := range []spec.FeatureBit{FeatureDataModelTest} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureDataModelTest)
+		for _, f := range []spec.FeatureBit{FeatureDataModelTest} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[BootReasonEnum](t, BootReasonEnumDef(p), BootReasonUnspecified, BootReasonPowerOnReboot, BootReasonBrownOutReset, BootReasonSoftwareWatchdogReset, BootReasonHardwareWatchdogReset, BootReasonSoftwareUpdateCompleted, BootReasonSoftwareReset)
+		spectest.CheckStruct[DeviceLoadStruct](t, DeviceLoadStructDef(p))
+		spectest.CheckEnum[HardwareFaultEnum](t, HardwareFaultEnumDef(p), HardwareFaultUnspecified, HardwareFaultRadio, HardwareFaultSensor, HardwareFaultResettableOverTemp, HardwareFaultNonResettableOverTemp, HardwareFaultPowerSource, HardwareFaultVisualDisplayFault, HardwareFaultAudioOutputFault, HardwareFaultUserInterfaceFault, HardwareFaultNonVolatileMemoryError, HardwareFaultTamperDetected)
+		spectest.CheckEnum[InterfaceTypeEnum](t, InterfaceTypeEnumDef(p), InterfaceTypeUnspecified, InterfaceTypeWiFi, InterfaceTypeEthernet, InterfaceTypeCellular, InterfaceTypeThread)
+		spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef(p), NetworkFaultUnspecified, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed, NetworkFaultConnectionFailed)
+		spectest.CheckStruct[NetworkInterface](t, NetworkInterfaceDef(p))
+		spectest.CheckEnum[RadioFaultEnum](t, RadioFaultEnumDef(p), RadioFaultUnspecified, RadioFaultWiFiFault, RadioFaultCellularFault, RadioFaultThreadFault, RadioFaultNfcFault, RadioFaultBleFault, RadioFaultEthernetFault)
 	}
-	spectest.CheckEnum[BootReasonEnum](t, BootReasonEnumDef(p), BootReasonUnspecified, BootReasonPowerOnReboot, BootReasonBrownOutReset, BootReasonSoftwareWatchdogReset, BootReasonHardwareWatchdogReset, BootReasonSoftwareUpdateCompleted, BootReasonSoftwareReset)
-	spectest.CheckStruct[DeviceLoadStruct](t, DeviceLoadStructDef(p))
-	spectest.CheckEnum[HardwareFaultEnum](t, HardwareFaultEnumDef(p), HardwareFaultUnspecified, HardwareFaultRadio, HardwareFaultSensor, HardwareFaultResettableOverTemp, HardwareFaultNonResettableOverTemp, HardwareFaultPowerSource, HardwareFaultVisualDisplayFault, HardwareFaultAudioOutputFault, HardwareFaultUserInterfaceFault, HardwareFaultNonVolatileMemoryError, HardwareFaultTamperDetected)
-	spectest.CheckEnum[InterfaceTypeEnum](t, InterfaceTypeEnumDef(p), InterfaceTypeUnspecified, InterfaceTypeWiFi, InterfaceTypeEthernet, InterfaceTypeCellular, InterfaceTypeThread)
-	spectest.CheckEnum[NetworkFaultEnum](t, NetworkFaultEnumDef(p), NetworkFaultUnspecified, NetworkFaultHardwareFailure, NetworkFaultNetworkJammed, NetworkFaultConnectionFailed)
-	spectest.CheckStruct[NetworkInterface](t, NetworkInterfaceDef(p))
-	spectest.CheckEnum[RadioFaultEnum](t, RadioFaultEnumDef(p), RadioFaultUnspecified, RadioFaultWiFiFault, RadioFaultCellularFault, RadioFaultThreadFault, RadioFaultNfcFault, RadioFaultBleFault, RadioFaultEthernetFault)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, DeviceLoadStruct{CurrentSubscriptions: uint16(1), CurrentSubscriptionsForFabric: uint16(1), TotalSubscriptionsEstablished: uint32(1), TotalInteractionModelMessagesSent: uint32(1), TotalInteractionModelMessagesReceived: uint32(1)}, spec.DecodeStruct[DeviceLoadStruct])
-	spectest.RoundTrip(t, NetworkInterface{Name: "x", IsOperational: true, OffPremiseServicesReachableIPv4: spec.ValueOf(true), OffPremiseServicesReachableIPv6: spec.ValueOf(true), HardwareAddress: []byte{1}, IPv4Addresses: [][]byte{[]byte{1, 1, 1, 1}}, IPv6Addresses: [][]byte{[]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, Type: InterfaceTypeEnum(0)}, spec.DecodeStruct[NetworkInterface])
-	spectest.RoundTripCommand(t, Definition(p), CmdTestEventTrigger, spec.Request, TestEventTriggerRequest{EnableKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, EventTrigger: uint64(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdTimeSnapshot, spec.Request, TimeSnapshotRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdTimeSnapshotResponse, spec.Response, TimeSnapshotResponse{SystemTimeMs: uint64(1), PosixTimeMs: spec.ValueOf(uint64(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdPayloadTestRequest, spec.Request, PayloadTestRequestRequest{EnableKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Value: uint8(1), Count: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdPayloadTestResponse, spec.Response, PayloadTestResponse{Payload: []byte{1}})
-	spectest.RoundTripEvent(t, Definition(p), EventHardwareFaultChange, HardwareFaultChangeEvent{Current: []HardwareFaultEnum{HardwareFaultEnum(0)}, Previous: []HardwareFaultEnum{HardwareFaultEnum(0)}})
-	spectest.RoundTripEvent(t, Definition(p), EventRadioFaultChange, RadioFaultChangeEvent{Current: []RadioFaultEnum{RadioFaultEnum(0)}, Previous: []RadioFaultEnum{RadioFaultEnum(0)}})
-	spectest.RoundTripEvent(t, Definition(p), EventNetworkFaultChange, NetworkFaultChangeEvent{Current: []NetworkFaultEnum{NetworkFaultEnum(0)}, Previous: []NetworkFaultEnum{NetworkFaultEnum(0)}})
-	spectest.RoundTripEvent(t, Definition(p), EventBootReason, BootReasonEvent{BootReason: BootReasonEnum(0)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrNetworkInterfaces, spec.List[NetworkInterface]([]NetworkInterface{NetworkInterface{Name: "x", IsOperational: true, OffPremiseServicesReachableIPv4: spec.ValueOf(true), OffPremiseServicesReachableIPv6: spec.ValueOf(true), HardwareAddress: []byte{1}, IPv4Addresses: [][]byte{[]byte{1, 1, 1, 1}}, IPv6Addresses: [][]byte{[]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, Type: InterfaceTypeEnum(0)}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrDeviceLoadStatus, DeviceLoadStruct{CurrentSubscriptions: uint16(1), CurrentSubscriptionsForFabric: uint16(1), TotalSubscriptionsEstablished: uint32(1), TotalInteractionModelMessagesSent: uint32(1), TotalInteractionModelMessagesReceived: uint32(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, DeviceLoadStruct{CurrentSubscriptions: uint16(1), CurrentSubscriptionsForFabric: uint16(1), TotalSubscriptionsEstablished: uint32(1), TotalInteractionModelMessagesSent: uint32(1), TotalInteractionModelMessagesReceived: uint32(1)}, spec.DecodeStruct[DeviceLoadStruct])
+		spectest.RoundTrip(t, NetworkInterface{Name: "x", IsOperational: true, OffPremiseServicesReachableIPv4: spec.ValueOf(true), OffPremiseServicesReachableIPv6: spec.ValueOf(true), HardwareAddress: []byte{1}, IPv4Addresses: [][]byte{[]byte{1, 1, 1, 1}}, IPv6Addresses: [][]byte{[]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, Type: InterfaceTypeEnum(0)}, spec.DecodeStruct[NetworkInterface])
+		spectest.RoundTripCommand(t, Definition(p), CmdTestEventTrigger, spec.Request, TestEventTriggerRequest{EnableKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, EventTrigger: uint64(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdTimeSnapshot, spec.Request, TimeSnapshotRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdTimeSnapshotResponse, spec.Response, TimeSnapshotResponse{SystemTimeMs: uint64(1), PosixTimeMs: spec.ValueOf(uint64(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdPayloadTestRequest, spec.Request, PayloadTestRequestRequest{EnableKey: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Value: uint8(1), Count: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdPayloadTestResponse, spec.Response, PayloadTestResponse{Payload: []byte{1}})
+		spectest.RoundTripEvent(t, Definition(p), EventHardwareFaultChange, HardwareFaultChangeEvent{Current: []HardwareFaultEnum{HardwareFaultEnum(0)}, Previous: []HardwareFaultEnum{HardwareFaultEnum(0)}})
+		spectest.RoundTripEvent(t, Definition(p), EventRadioFaultChange, RadioFaultChangeEvent{Current: []RadioFaultEnum{RadioFaultEnum(0)}, Previous: []RadioFaultEnum{RadioFaultEnum(0)}})
+		spectest.RoundTripEvent(t, Definition(p), EventNetworkFaultChange, NetworkFaultChangeEvent{Current: []NetworkFaultEnum{NetworkFaultEnum(0)}, Previous: []NetworkFaultEnum{NetworkFaultEnum(0)}})
+		spectest.RoundTripEvent(t, Definition(p), EventBootReason, BootReasonEvent{BootReason: BootReasonEnum(0)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrNetworkInterfaces, spec.List[NetworkInterface]([]NetworkInterface{NetworkInterface{Name: "x", IsOperational: true, OffPremiseServicesReachableIPv4: spec.ValueOf(true), OffPremiseServicesReachableIPv6: spec.ValueOf(true), HardwareAddress: []byte{1}, IPv4Addresses: [][]byte{[]byte{1, 1, 1, 1}}, IPv6Addresses: [][]byte{[]byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}}, Type: InterfaceTypeEnum(0)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrDeviceLoadStatus, DeviceLoadStruct{CurrentSubscriptions: uint16(1), CurrentSubscriptionsForFabric: uint16(1), TotalSubscriptionsEstablished: uint32(1), TotalInteractionModelMessagesSent: uint32(1), TotalInteractionModelMessagesReceived: uint32(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -150,7 +152,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

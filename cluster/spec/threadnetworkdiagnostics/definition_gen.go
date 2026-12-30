@@ -140,7 +140,7 @@ var defConnectionStatusEnum = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, 
 
 // ConnectionStatusEnumDef describes ConnectionStatusEnum in the Matter version of p.
 func ConnectionStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defConnectionStatusEnum)
+	return byVersion(p, defConnectionStatusEnum, defConnectionStatusEnum)
 }
 
 // NeighborTableStruct is the NeighborTableStruct struct.
@@ -220,7 +220,7 @@ var defNeighborTableStruct = &spec.Struct{Name: "NeighborTableStruct", Fields: [
 
 // NeighborTableStructDef describes NeighborTableStruct in the Matter version of p.
 func NeighborTableStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defNeighborTableStruct)
+	return byVersion(p, defNeighborTableStruct, defNeighborTableStruct)
 }
 
 // NetworkFaultEnum is the NetworkFaultEnum enum8.
@@ -243,7 +243,7 @@ var defNetworkFaultEnum = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: 
 
 // NetworkFaultEnumDef describes NetworkFaultEnum in the Matter version of p.
 func NetworkFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defNetworkFaultEnum)
+	return byVersion(p, defNetworkFaultEnum, defNetworkFaultEnum)
 }
 
 // OperationalDatasetComponents is the OperationalDatasetComponents struct.
@@ -315,7 +315,7 @@ var defOperationalDatasetComponents = &spec.Struct{Name: "OperationalDatasetComp
 
 // OperationalDatasetComponentsDef describes OperationalDatasetComponents in the Matter version of p.
 func OperationalDatasetComponentsDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defOperationalDatasetComponents)
+	return byVersion(p, defOperationalDatasetComponents, defOperationalDatasetComponents)
 }
 
 // RouteTableStruct is the RouteTableStruct struct.
@@ -379,7 +379,7 @@ var defRouteTableStruct = &spec.Struct{Name: "RouteTableStruct", Fields: []spec.
 
 // RouteTableStructDef describes RouteTableStruct in the Matter version of p.
 func RouteTableStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defRouteTableStruct)
+	return byVersion(p, defRouteTableStruct, defRouteTableStruct)
 }
 
 // RoutingRoleEnum is the RoutingRoleEnum enum8.
@@ -407,7 +407,9 @@ var defRoutingRoleEnum = &spec.Enum{Name: "RoutingRoleEnum", Bits: 8, Values: []
 }}
 
 // RoutingRoleEnumDef describes RoutingRoleEnum in the Matter version of p.
-func RoutingRoleEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defRoutingRoleEnum) }
+func RoutingRoleEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defRoutingRoleEnum, defRoutingRoleEnum)
+}
 
 // SecurityPolicy is the SecurityPolicy struct.
 type SecurityPolicy struct {
@@ -437,7 +439,9 @@ var defSecurityPolicy = &spec.Struct{Name: "SecurityPolicy", Fields: []spec.Fiel
 }}
 
 // SecurityPolicyDef describes SecurityPolicy in the Matter version of p.
-func SecurityPolicyDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defSecurityPolicy) }
+func SecurityPolicyDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defSecurityPolicy, defSecurityPolicy)
+}
 
 // ResetCountsRequest is the ResetCounts command payload.
 type ResetCountsRequest struct{}
@@ -1113,13 +1117,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ThreadNetworkDiagnostics cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

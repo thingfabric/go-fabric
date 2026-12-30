@@ -121,7 +121,7 @@ var defCommodityPriceComponentStruct = &spec.Struct{Name: "CommodityPriceCompone
 
 // CommodityPriceComponentStructDef describes CommodityPriceComponentStruct in the Matter version of p.
 func CommodityPriceComponentStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defCommodityPriceComponentStruct)
+	return byVersion(p, defCommodityPriceComponentStruct, defCommodityPriceComponentStruct)
 }
 
 // TariffPriceTypeEnum is the TariffPriceTypeEnum enum8.
@@ -146,7 +146,7 @@ var defTariffPriceTypeEnum = &spec.Enum{Name: "TariffPriceTypeEnum", Bits: 8, Va
 
 // TariffPriceTypeEnumDef describes TariffPriceTypeEnum in the Matter version of p.
 func TariffPriceTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTariffPriceTypeEnum)
+	return byVersion(p, defTariffPriceTypeEnum, defTariffPriceTypeEnum)
 }
 
 // CommodityPriceDetailBitmap is the CommodityPriceDetailBitmap map16.
@@ -165,7 +165,7 @@ var defCommodityPriceDetailBitmap = &spec.Bitmap{Name: "CommodityPriceDetailBitm
 
 // CommodityPriceDetailBitmapDef describes CommodityPriceDetailBitmap in the Matter version of p.
 func CommodityPriceDetailBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defCommodityPriceDetailBitmap)
+	return byVersion(p, defCommodityPriceDetailBitmap, defCommodityPriceDetailBitmap)
 }
 
 // CommodityPriceStruct is the CommodityPriceStruct struct.
@@ -258,7 +258,7 @@ var defCommodityPriceStruct = &spec.Struct{Name: "CommodityPriceStruct", Fields:
 
 // CommodityPriceStructDef describes CommodityPriceStruct in the Matter version of p.
 func CommodityPriceStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defCommodityPriceStruct)
+	return byVersion(p, defCommodityPriceStruct, defCommodityPriceStruct)
 }
 
 // TariffUnitEnum is the TariffUnitEnum enum8.
@@ -276,7 +276,9 @@ var defTariffUnitEnum = &spec.Enum{Name: "TariffUnitEnum", Bits: 8, Values: []sp
 }}
 
 // TariffUnitEnumDef describes TariffUnitEnum in the Matter version of p.
-func TariffUnitEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTariffUnitEnum) }
+func TariffUnitEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTariffUnitEnum, defTariffUnitEnum)
+}
 
 // Currency is the currency struct.
 type Currency struct {
@@ -306,7 +308,9 @@ var defCurrency = &spec.Struct{Name: "currency", Fields: []spec.Field{
 }}
 
 // CurrencyDef describes currency in the Matter version of p.
-func CurrencyDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defCurrency) }
+func CurrencyDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defCurrency, defCurrency)
+}
 
 // GetDetailedPriceRequestRequest is the GetDetailedPriceRequest command payload.
 type GetDetailedPriceRequestRequest struct {
@@ -588,13 +592,15 @@ var definition = &spec.Cluster{
 
 // Definition is the CommodityPrice cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,23 +35,25 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckEnum[ApplyUpdateActionEnum](t, ApplyUpdateActionEnumDef(p), ApplyUpdateActionProceed, ApplyUpdateActionAwaitNextAction, ApplyUpdateActionDiscontinue)
-	spectest.CheckEnum[DownloadProtocolEnum](t, DownloadProtocolEnumDef(p), DownloadProtocolBdxSynchronous, DownloadProtocolBdxAsynchronous, DownloadProtocolHttps, DownloadProtocolVendorSpecific)
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusUpdateAvailable, StatusBusy, StatusNotAvailable, StatusDownloadProtocolNotSupported)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[ApplyUpdateActionEnum](t, ApplyUpdateActionEnumDef(p), ApplyUpdateActionProceed, ApplyUpdateActionAwaitNextAction, ApplyUpdateActionDiscontinue)
+		spectest.CheckEnum[DownloadProtocolEnum](t, DownloadProtocolEnumDef(p), DownloadProtocolBdxSynchronous, DownloadProtocolBdxAsynchronous, DownloadProtocolHttps, DownloadProtocolVendorSpecific)
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusUpdateAvailable, StatusBusy, StatusNotAvailable, StatusDownloadProtocolNotSupported)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdQueryImage, spec.Request, QueryImageRequest{VendorId: datatype.VendorID(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition(p), CmdQueryImageResponse, spec.Response, QueryImageResponse{Status: StatusEnum(0), DelayedActionTime: spectest.Ptr(uint32(1)), ImageUri: spectest.Ptr("x"), SoftwareVersion: spectest.Ptr(uint32(1)), SoftwareVersionString: spectest.Ptr("x"), UpdateToken: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}), UserConsentNeeded: spectest.Ptr(true), MetadataForRequestor: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateRequest, spec.Request, ApplyUpdateRequestRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NewVersion: uint32(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateResponse, spec.Response, ApplyUpdateResponse{Action: ApplyUpdateActionEnum(0), DelayedActionTime: uint32(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdNotifyUpdateApplied, spec.Request, NotifyUpdateAppliedRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, SoftwareVersion: uint32(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdQueryImage, spec.Request, QueryImageRequest{VendorId: datatype.VendorID(1), ProductId: uint16(1), SoftwareVersion: uint32(1), ProtocolsSupported: []DownloadProtocolEnum{DownloadProtocolEnum(0)}, HardwareVersion: spectest.Ptr(uint16(1)), Location: spectest.Ptr("xx"), RequestorCanConsent: spectest.Ptr(true), MetadataForProvider: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdQueryImageResponse, spec.Response, QueryImageResponse{Status: StatusEnum(0), DelayedActionTime: spectest.Ptr(uint32(1)), ImageUri: spectest.Ptr("x"), SoftwareVersion: spectest.Ptr(uint32(1)), SoftwareVersionString: spectest.Ptr("x"), UpdateToken: spectest.Ptr([]byte{1, 1, 1, 1, 1, 1, 1, 1}), UserConsentNeeded: spectest.Ptr(true), MetadataForRequestor: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateRequest, spec.Request, ApplyUpdateRequestRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, NewVersion: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdApplyUpdateResponse, spec.Response, ApplyUpdateResponse{Action: ApplyUpdateActionEnum(0), DelayedActionTime: uint32(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdNotifyUpdateApplied, spec.Request, NotifyUpdateAppliedRequest{UpdateToken: []byte{1, 1, 1, 1, 1, 1, 1, 1}, SoftwareVersion: uint32(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:

@@ -88,7 +88,7 @@ var defDatastoreAccessControlEntryAuthModeEnum = &spec.Enum{Name: "DatastoreAcce
 
 // DatastoreAccessControlEntryAuthModeEnumDef describes DatastoreAccessControlEntryAuthModeEnum in the Matter version of p.
 func DatastoreAccessControlEntryAuthModeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDatastoreAccessControlEntryAuthModeEnum)
+	return byVersion(p, defDatastoreAccessControlEntryAuthModeEnum, defDatastoreAccessControlEntryAuthModeEnum)
 }
 
 // DatastoreAccessControlEntryPrivilegeEnum is the DatastoreAccessControlEntryPrivilegeEnum enum8.
@@ -111,7 +111,7 @@ var defDatastoreAccessControlEntryPrivilegeEnum = &spec.Enum{Name: "DatastoreAcc
 
 // DatastoreAccessControlEntryPrivilegeEnumDef describes DatastoreAccessControlEntryPrivilegeEnum in the Matter version of p.
 func DatastoreAccessControlEntryPrivilegeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDatastoreAccessControlEntryPrivilegeEnum)
+	return byVersion(p, defDatastoreAccessControlEntryPrivilegeEnum, defDatastoreAccessControlEntryPrivilegeEnum)
 }
 
 // DatastoreAccessControlEntryStruct is the DatastoreAccessControlEntryStruct struct.
@@ -175,7 +175,7 @@ var defDatastoreAccessControlEntryStruct = &spec.Struct{Name: "DatastoreAccessCo
 
 // DatastoreAccessControlEntryStructDef describes DatastoreAccessControlEntryStruct in the Matter version of p.
 func DatastoreAccessControlEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreAccessControlEntryStruct)
+	return byVersion(p, defDatastoreAccessControlEntryStruct, defDatastoreAccessControlEntryStruct)
 }
 
 // DatastoreAccessControlTargetStruct is the DatastoreAccessControlTargetStruct struct.
@@ -211,7 +211,7 @@ var defDatastoreAccessControlTargetStruct = &spec.Struct{Name: "DatastoreAccessC
 
 // DatastoreAccessControlTargetStructDef describes DatastoreAccessControlTargetStruct in the Matter version of p.
 func DatastoreAccessControlTargetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreAccessControlTargetStruct)
+	return byVersion(p, defDatastoreAccessControlTargetStruct, defDatastoreAccessControlTargetStruct)
 }
 
 // DatastoreACLEntryStruct is the DatastoreACLEntryStruct struct.
@@ -260,7 +260,7 @@ var defDatastoreACLEntryStruct = &spec.Struct{Name: "DatastoreACLEntryStruct", F
 
 // DatastoreACLEntryStructDef describes DatastoreACLEntryStruct in the Matter version of p.
 func DatastoreACLEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreACLEntryStruct)
+	return byVersion(p, defDatastoreACLEntryStruct, defDatastoreACLEntryStruct)
 }
 
 // DatastoreStatusEntryStruct is the DatastoreStatusEntryStruct struct.
@@ -296,7 +296,7 @@ var defDatastoreStatusEntryStruct = &spec.Struct{Name: "DatastoreStatusEntryStru
 
 // DatastoreStatusEntryStructDef describes DatastoreStatusEntryStruct in the Matter version of p.
 func DatastoreStatusEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreStatusEntryStruct)
+	return byVersion(p, defDatastoreStatusEntryStruct, defDatastoreStatusEntryStruct)
 }
 
 // DatastoreStateEnum is the DatastoreStateEnum enum8.
@@ -319,7 +319,7 @@ var defDatastoreStateEnum = &spec.Enum{Name: "DatastoreStateEnum", Bits: 8, Valu
 
 // DatastoreStateEnumDef describes DatastoreStateEnum in the Matter version of p.
 func DatastoreStateEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDatastoreStateEnum)
+	return byVersion(p, defDatastoreStateEnum, defDatastoreStateEnum)
 }
 
 // DatastoreAdministratorInformationEntryStruct is the DatastoreAdministratorInformationEntryStruct struct.
@@ -375,7 +375,7 @@ var defDatastoreAdministratorInformationEntryStruct = &spec.Struct{Name: "Datast
 
 // DatastoreAdministratorInformationEntryStructDef describes DatastoreAdministratorInformationEntryStruct in the Matter version of p.
 func DatastoreAdministratorInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreAdministratorInformationEntryStruct)
+	return byVersion(p, defDatastoreAdministratorInformationEntryStruct, defDatastoreAdministratorInformationEntryStruct)
 }
 
 // DatastoreBindingTargetStruct is the DatastoreBindingTargetStruct struct.
@@ -451,7 +451,7 @@ var defDatastoreBindingTargetStruct = &spec.Struct{Name: "DatastoreBindingTarget
 
 // DatastoreBindingTargetStructDef describes DatastoreBindingTargetStruct in the Matter version of p.
 func DatastoreBindingTargetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreBindingTargetStruct)
+	return byVersion(p, defDatastoreBindingTargetStruct, defDatastoreBindingTargetStruct)
 }
 
 // DatastoreEndpointBindingEntryStruct is the DatastoreEndpointBindingEntryStruct struct.
@@ -504,7 +504,7 @@ var defDatastoreEndpointBindingEntryStruct = &spec.Struct{Name: "DatastoreEndpoi
 
 // DatastoreEndpointBindingEntryStructDef describes DatastoreEndpointBindingEntryStruct in the Matter version of p.
 func DatastoreEndpointBindingEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreEndpointBindingEntryStruct)
+	return byVersion(p, defDatastoreEndpointBindingEntryStruct, defDatastoreEndpointBindingEntryStruct)
 }
 
 // DatastoreEndpointEntryStruct is the DatastoreEndpointEntryStruct struct.
@@ -540,7 +540,7 @@ var defDatastoreEndpointEntryStruct = &spec.Struct{Name: "DatastoreEndpointEntry
 
 // DatastoreEndpointEntryStructDef describes DatastoreEndpointEntryStruct in the Matter version of p.
 func DatastoreEndpointEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreEndpointEntryStruct)
+	return byVersion(p, defDatastoreEndpointEntryStruct, defDatastoreEndpointEntryStruct)
 }
 
 // DatastoreEndpointGroupIDEntryStruct is the DatastoreEndpointGroupIDEntryStruct struct.
@@ -580,7 +580,7 @@ var defDatastoreEndpointGroupIDEntryStruct = &spec.Struct{Name: "DatastoreEndpoi
 
 // DatastoreEndpointGroupIDEntryStructDef describes DatastoreEndpointGroupIDEntryStruct in the Matter version of p.
 func DatastoreEndpointGroupIDEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreEndpointGroupIDEntryStruct)
+	return byVersion(p, defDatastoreEndpointGroupIDEntryStruct, defDatastoreEndpointGroupIDEntryStruct)
 }
 
 // DatastoreGroupInformationEntryStruct is the DatastoreGroupInformationEntryStruct struct.
@@ -628,7 +628,7 @@ var defDatastoreGroupInformationEntryStruct = &spec.Struct{Name: "DatastoreGroup
 
 // DatastoreGroupInformationEntryStructDef describes DatastoreGroupInformationEntryStruct in the Matter version of p.
 func DatastoreGroupInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreGroupInformationEntryStruct)
+	return byVersion(p, defDatastoreGroupInformationEntryStruct, defDatastoreGroupInformationEntryStruct)
 }
 
 // DatastoreGroupKeyMulticastPolicyEnum is the DatastoreGroupKeyMulticastPolicyEnum enum8.
@@ -647,7 +647,7 @@ var defDatastoreGroupKeyMulticastPolicyEnum = &spec.Enum{Name: "DatastoreGroupKe
 
 // DatastoreGroupKeyMulticastPolicyEnumDef describes DatastoreGroupKeyMulticastPolicyEnum in the Matter version of p.
 func DatastoreGroupKeyMulticastPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDatastoreGroupKeyMulticastPolicyEnum)
+	return byVersion(p, defDatastoreGroupKeyMulticastPolicyEnum, defDatastoreGroupKeyMulticastPolicyEnum)
 }
 
 // DatastoreGroupKeySecurityPolicyEnum is the DatastoreGroupKeySecurityPolicyEnum enum8.
@@ -664,7 +664,7 @@ var defDatastoreGroupKeySecurityPolicyEnum = &spec.Enum{Name: "DatastoreGroupKey
 
 // DatastoreGroupKeySecurityPolicyEnumDef describes DatastoreGroupKeySecurityPolicyEnum in the Matter version of p.
 func DatastoreGroupKeySecurityPolicyEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDatastoreGroupKeySecurityPolicyEnum)
+	return byVersion(p, defDatastoreGroupKeySecurityPolicyEnum, defDatastoreGroupKeySecurityPolicyEnum)
 }
 
 // DatastoreGroupKeySetStruct is the DatastoreGroupKeySetStruct struct.
@@ -763,7 +763,7 @@ var defDatastoreGroupKeySetStruct = &spec.Struct{Name: "DatastoreGroupKeySetStru
 
 // DatastoreGroupKeySetStructDef describes DatastoreGroupKeySetStruct in the Matter version of p.
 func DatastoreGroupKeySetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreGroupKeySetStruct)
+	return byVersion(p, defDatastoreGroupKeySetStruct, defDatastoreGroupKeySetStruct)
 }
 
 // DatastoreNodeInformationEntryStruct is the DatastoreNodeInformationEntryStruct struct.
@@ -799,7 +799,7 @@ var defDatastoreNodeInformationEntryStruct = &spec.Struct{Name: "DatastoreNodeIn
 
 // DatastoreNodeInformationEntryStructDef describes DatastoreNodeInformationEntryStruct in the Matter version of p.
 func DatastoreNodeInformationEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreNodeInformationEntryStruct)
+	return byVersion(p, defDatastoreNodeInformationEntryStruct, defDatastoreNodeInformationEntryStruct)
 }
 
 // DatastoreNodeKeySetEntryStruct is the DatastoreNodeKeySetEntryStruct struct.
@@ -835,7 +835,7 @@ var defDatastoreNodeKeySetEntryStruct = &spec.Struct{Name: "DatastoreNodeKeySetE
 
 // DatastoreNodeKeySetEntryStructDef describes DatastoreNodeKeySetEntryStruct in the Matter version of p.
 func DatastoreNodeKeySetEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDatastoreNodeKeySetEntryStruct)
+	return byVersion(p, defDatastoreNodeKeySetEntryStruct, defDatastoreNodeKeySetEntryStruct)
 }
 
 // AddKeySetRequest is the AddKeySet command payload.
@@ -1967,13 +1967,15 @@ var definition = &spec.Cluster{
 
 // Definition is the JointFabricDatastore cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

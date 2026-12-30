@@ -118,7 +118,9 @@ var defAppInfoStruct = &spec.Struct{Name: "AppInfoStruct", Fields: []spec.Field{
 }}
 
 // AppInfoStructDef describes AppInfoStruct in the Matter version of p.
-func AppInfoStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defAppInfoStruct) }
+func AppInfoStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defAppInfoStruct, defAppInfoStruct)
+}
 
 // BlockChannelStruct is the BlockChannelStruct struct.
 type BlockChannelStruct struct {
@@ -172,7 +174,7 @@ var defBlockChannelStruct = &spec.Struct{Name: "BlockChannelStruct", Fields: []s
 
 // BlockChannelStructDef describes BlockChannelStruct in the Matter version of p.
 func BlockChannelStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defBlockChannelStruct)
+	return byVersion(p, defBlockChannelStruct, defBlockChannelStruct)
 }
 
 // DayOfWeekBitmap is the DayOfWeekBitmap map8.
@@ -201,7 +203,7 @@ var defDayOfWeekBitmap = &spec.Bitmap{Name: "DayOfWeekBitmap", Bits: 8, Members:
 
 // DayOfWeekBitmapDef describes DayOfWeekBitmap in the Matter version of p.
 func DayOfWeekBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defDayOfWeekBitmap)
+	return byVersion(p, defDayOfWeekBitmap, defDayOfWeekBitmap)
 }
 
 // RatingNameStruct is the RatingNameStruct struct.
@@ -248,7 +250,7 @@ var defRatingNameStruct = &spec.Struct{Name: "RatingNameStruct", Fields: []spec.
 
 // RatingNameStructDef describes RatingNameStruct in the Matter version of p.
 func RatingNameStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defRatingNameStruct)
+	return byVersion(p, defRatingNameStruct, defRatingNameStruct)
 }
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -282,7 +284,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // TimePeriodStruct is the TimePeriodStruct struct.
 type TimePeriodStruct struct {
@@ -321,7 +325,7 @@ var defTimePeriodStruct = &spec.Struct{Name: "TimePeriodStruct", Fields: []spec.
 
 // TimePeriodStructDef describes TimePeriodStruct in the Matter version of p.
 func TimePeriodStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTimePeriodStruct)
+	return byVersion(p, defTimePeriodStruct, defTimePeriodStruct)
 }
 
 // TimeWindowStruct is the TimeWindowStruct struct.
@@ -373,7 +377,7 @@ var defTimeWindowStruct = &spec.Struct{Name: "TimeWindowStruct", Fields: []spec.
 
 // TimeWindowStructDef describes TimeWindowStruct in the Matter version of p.
 func TimeWindowStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTimeWindowStruct)
+	return byVersion(p, defTimeWindowStruct, defTimeWindowStruct)
 }
 
 // UpdatePinRequest is the UpdatePin command payload.
@@ -1250,13 +1254,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ContentControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

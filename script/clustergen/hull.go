@@ -122,6 +122,7 @@ func untyped(t typeInfo) bool {
 // hullCommand is one request command's typed handler.
 type hullCommand struct {
 	method, cmdID, request, response string
+	note                             string // as cluster.note
 }
 
 // hullCommands are the request commands with their typed request and
@@ -136,7 +137,7 @@ func (g *generator) hullCommands() []hullCommand {
 			continue
 		}
 		// The method name is unique as the Cmd constant source() claims is.
-		hc := hullCommand{method: "Handle" + exportName(cmd.Name), cmdID: "Cmd" + exportName(cmd.Name), request: g.payloads[i].goName, response: "struct{}"}
+		hc := hullCommand{method: "Handle" + exportName(cmd.Name), cmdID: "Cmd" + exportName(cmd.Name), request: g.payloads[i].goName, response: "struct{}", note: cmd.note}
 		if e.Response != "" && e.Response != "status" {
 			for _, p := range g.payloads {
 				if p.response != nil && p.response.Name == e.Response {
@@ -168,7 +169,7 @@ func (g *generator) server() ([]byte, error) {
 		return g.stateOnly(fields, omitted)
 	}
 	w := &writer{}
-	w.WriteString(serverHeader(ports[c.Name].chip))
+	w.WriteString(g.v.header(ports[c.Name].chip))
 	w.p("package %s", g.pkg)
 	w.p("")
 	w.p("import (")
@@ -273,6 +274,9 @@ func (g *generator) server() ([]byte, error) {
 		w.p("// the handler it was built with, a self-held one its own logic;")
 		w.p("// specserver.ErrNoHandlers for a server that takes none. Declare.%s is", hc.method)
 		w.p("// the handler at construction; this setter changes it at run time.")
+		if hc.note != "" {
+			w.p("// The command is of %s: a server of another version never calls fn.", hc.note)
+		}
 		w.p("func (s *Server) %s(fn func(ctx context.Context, req %s) (%s, error)) error {", hc.method, hc.request, hc.response)
 		w.p("\treturn specserver.Handle(s.Underlying(), %s, fn)", hc.cmdID)
 		w.p("}")
@@ -286,6 +290,10 @@ func (g *generator) server() ([]byte, error) {
 		w.p("// specserver.ErrNoEvents for a server without EmitEvent. ctx is the")
 		w.p("// host's, entered as Set enters it; the event log and the event's")
 		w.p("// observers see the entered context.")
+		if he.note != "" {
+			w.p("// The event is of %s: specserver.ErrNotEmitted on a server of another", he.note)
+			w.p("// version.")
+		}
 		w.p("func (s *Server) %s(ctx context.Context, data %s) error {", he.record, he.payload)
 		w.p("\treturn specserver.EmitEvent(ctx, s.Underlying(), %s, data)", he.eventID)
 		w.p("}")
@@ -328,7 +336,7 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 	}
 	w.p("type State struct {")
 	for _, f := range fields {
-		w.p("\t%s %s // attribute 0x%04X: %s", f.goName, f.goType, f.a.ID, describe(&f.a.Effective.value, confText(f.a.Effective.Conformance)))
+		w.p("\t%s %s // attribute 0x%04X: %s", f.goName, f.goType, f.a.ID, joined(describe(&f.a.Effective.value, confText(f.a.Effective.Conformance)), f.a.note))
 	}
 	w.p("}")
 	w.p("")
@@ -345,7 +353,7 @@ func (g *generator) stateTypes(w *writer, fields []hullField, omitted []hullOmit
 	}
 	w.p("type Patch struct {")
 	for _, f := range fields {
-		w.p("\t%s *%s // attribute 0x%04X", f.goName, f.patchType(), f.a.ID)
+		w.p("\t%s *%s // attribute %s", f.goName, f.patchType(), joined(fmt.Sprintf("0x%04X", f.a.ID), f.a.note))
 	}
 	w.p("}")
 	w.p("")
@@ -391,7 +399,7 @@ func (g *generator) stateOnly(fields []hullField, omitted []hullOmitted) ([]byte
 		return nil, fmt.Errorf("definition-only cluster %s has a Host", g.c.Name)
 	}
 	w := &writer{}
-	w.WriteString(header)
+	w.WriteString(g.v.header(""))
 	w.p("package %s", g.pkg)
 	w.p("")
 	w.p("import \"thingfabric.dev/go-fabric/cluster/spec\"")
@@ -536,6 +544,7 @@ func (g *generator) serverTest(w *writer) { //nolint:funlen // one generated tes
 // hullEvent is one event's typed emitter, Record<Event>.
 type hullEvent struct {
 	record, eventID, payload string
+	note                     string // as cluster.note
 }
 
 // hullEvents are the definition's events with their payload types (the
@@ -545,7 +554,7 @@ func (g *generator) hullEvents() []hullEvent {
 	for _, p := range g.payloads {
 		if p.event != nil {
 			n := exportName(p.event.Name)
-			out = append(out, hullEvent{record: "Record" + n, eventID: "Event" + n, payload: p.goName})
+			out = append(out, hullEvent{record: "Record" + n, eventID: "Event" + n, payload: p.goName, note: p.event.note})
 		}
 	}
 	return out

@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,25 +35,27 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckStruct[DeviceTypeStruct](t, DeviceTypeStructDef(p))
-	spectest.CheckStruct[EcosystemDeviceStruct](t, EcosystemDeviceStructDef(p))
-	spectest.CheckStruct[EcosystemLocationStruct](t, EcosystemLocationStructDef(p))
-	spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckStruct[DeviceTypeStruct](t, DeviceTypeStructDef(p))
+		spectest.CheckStruct[EcosystemDeviceStruct](t, EcosystemDeviceStructDef(p))
+		spectest.CheckStruct[EcosystemLocationStruct](t, EcosystemLocationStructDef(p))
+		spectest.CheckStruct[Locationdesc](t, LocationdescDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
-	spectest.RoundTrip(t, EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemDeviceStruct])
-	spectest.RoundTrip(t, EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemLocationStruct])
-	spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
-	spectest.RoundTripAttribute(t, Definition(p), AttrDeviceDirectory, spec.List[EcosystemDeviceStruct]([]EcosystemDeviceStruct{EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrLocationDirectory, spec.List[EcosystemLocationStruct]([]EcosystemLocationStruct{EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}, spec.DecodeStruct[DeviceTypeStruct])
+		spectest.RoundTrip(t, EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemDeviceStruct])
+		spectest.RoundTrip(t, EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[EcosystemLocationStruct])
+		spectest.RoundTrip(t, Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, spec.DecodeStruct[Locationdesc])
+		spectest.RoundTripAttribute(t, Definition(p), AttrDeviceDirectory, spec.List[EcosystemDeviceStruct]([]EcosystemDeviceStruct{EcosystemDeviceStruct{DeviceName: spectest.Ptr("x"), DeviceNameLastEdit: spectest.Ptr(uint64(1)), BridgedEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), OriginalEndpoint: spectest.Ptr(datatype.EndpointNumber(1)), DeviceTypes: []DeviceTypeStruct{DeviceTypeStruct{DeviceType: datatype.DeviceTypeID(1), Revision: uint16(1)}}, UniqueLocationIds: []string{"x"}, UniqueLocationIdsLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrLocationDirectory, spec.List[EcosystemLocationStruct]([]EcosystemLocationStruct{EcosystemLocationStruct{UniqueLocationId: "x", LocationDescriptor: Locationdesc{LocationName: "x", FloorNumber: spec.ValueOf(int16(1)), AreaType: spec.ValueOf(uint8(1))}, LocationDescriptorLastEdit: uint64(1), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:

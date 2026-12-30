@@ -100,7 +100,7 @@ var defBasicCommissioningInfo = &spec.Struct{Name: "BasicCommissioningInfo", Fie
 
 // BasicCommissioningInfoDef describes BasicCommissioningInfo in the Matter version of p.
 func BasicCommissioningInfoDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defBasicCommissioningInfo)
+	return byVersion(p, defBasicCommissioningInfo, defBasicCommissioningInfo)
 }
 
 // CommissioningErrorEnum is the CommissioningErrorEnum enum8.
@@ -131,7 +131,7 @@ var defCommissioningErrorEnum = &spec.Enum{Name: "CommissioningErrorEnum", Bits:
 
 // CommissioningErrorEnumDef describes CommissioningErrorEnum in the Matter version of p.
 func CommissioningErrorEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defCommissioningErrorEnum)
+	return byVersion(p, defCommissioningErrorEnum, defCommissioningErrorEnum)
 }
 
 // NetworkRecoveryReasonEnum is the NetworkRecoveryReasonEnum enum8.
@@ -152,7 +152,7 @@ var defNetworkRecoveryReasonEnum = &spec.Enum{Name: "NetworkRecoveryReasonEnum",
 
 // NetworkRecoveryReasonEnumDef describes NetworkRecoveryReasonEnum in the Matter version of p.
 func NetworkRecoveryReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defNetworkRecoveryReasonEnum)
+	return byVersion(p, defNetworkRecoveryReasonEnum, defNetworkRecoveryReasonEnum)
 }
 
 // RegulatoryLocationTypeEnum is the RegulatoryLocationTypeEnum enum8.
@@ -173,7 +173,7 @@ var defRegulatoryLocationTypeEnum = &spec.Enum{Name: "RegulatoryLocationTypeEnum
 
 // RegulatoryLocationTypeEnumDef describes RegulatoryLocationTypeEnum in the Matter version of p.
 func RegulatoryLocationTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defRegulatoryLocationTypeEnum)
+	return byVersion(p, defRegulatoryLocationTypeEnum, defRegulatoryLocationTypeEnum)
 }
 
 // ArmFailSafeRequest is the ArmFailSafe command payload.
@@ -614,13 +614,15 @@ var definition = &spec.Cluster{
 
 // Definition is the GeneralCommissioning cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

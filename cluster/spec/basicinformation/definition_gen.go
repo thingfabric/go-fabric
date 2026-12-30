@@ -144,7 +144,7 @@ var defCapabilityMinimaStruct = &spec.Struct{Name: "CapabilityMinimaStruct", Fie
 
 // CapabilityMinimaStructDef describes CapabilityMinimaStruct in the Matter version of p.
 func CapabilityMinimaStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defCapabilityMinimaStruct)
+	return byVersion(p, defCapabilityMinimaStruct, defCapabilityMinimaStruct)
 }
 
 // ColorEnum is the ColorEnum enum8.
@@ -200,7 +200,9 @@ var defColorEnum = &spec.Enum{Name: "ColorEnum", Bits: 8, Values: []spec.EnumVal
 }}
 
 // ColorEnumDef describes ColorEnum in the Matter version of p.
-func ColorEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defColorEnum) }
+func ColorEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defColorEnum, defColorEnum)
+}
 
 // ProductAppearanceStruct is the ProductAppearanceStruct struct.
 type ProductAppearanceStruct struct {
@@ -231,7 +233,7 @@ var defProductAppearanceStruct = &spec.Struct{Name: "ProductAppearanceStruct", F
 
 // ProductAppearanceStructDef describes ProductAppearanceStruct in the Matter version of p.
 func ProductAppearanceStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defProductAppearanceStruct)
+	return byVersion(p, defProductAppearanceStruct, defProductAppearanceStruct)
 }
 
 // ProductFinishEnum is the ProductFinishEnum enum8.
@@ -258,7 +260,7 @@ var defProductFinishEnum = &spec.Enum{Name: "ProductFinishEnum", Bits: 8, Values
 
 // ProductFinishEnumDef describes ProductFinishEnum in the Matter version of p.
 func ProductFinishEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defProductFinishEnum)
+	return byVersion(p, defProductFinishEnum, defProductFinishEnum)
 }
 
 // StartUpEvent is the StartUp event payload.
@@ -586,13 +588,15 @@ var definition = &spec.Cluster{
 
 // Definition is the BasicInformation cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

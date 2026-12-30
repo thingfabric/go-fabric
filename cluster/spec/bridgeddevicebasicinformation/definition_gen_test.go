@@ -27,7 +27,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -36,11 +36,12 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureBridgedIcdSupport)
-	for _, f := range []spec.FeatureBit{FeatureBridgedIcdSupport} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureBridgedIcdSupport)
+		for _, f := range []spec.FeatureBit{FeatureBridgedIcdSupport} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
 	}
 }
@@ -49,17 +50,18 @@ func TestConstantsMatchTheDefinition(t *testing.T) {
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}, spec.DecodeStruct[basicinformation.CapabilityMinimaStruct])
-	spectest.RoundTrip(t, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))}, spec.DecodeStruct[basicinformation.ProductAppearanceStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdKeepActive, spec.Request, KeepActiveRequest{StayActiveDuration: uint32(1), TimeoutMs: uint32(30000)})
-	spectest.RoundTripEvent(t, Definition(p), EventStartUp, StartUpEvent{SoftwareVersion: uint32(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventShutDown, ShutDownEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventLeave, LeaveEvent{FabricIndex: spectest.Ptr(datatype.FabricIndex(1))})
-	spectest.RoundTripEvent(t, Definition(p), EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
-	spectest.RoundTripEvent(t, Definition(p), EventActiveChanged, ActiveChangedEvent{PromisedActiveDuration: uint32(1)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrCapabilityMinima, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))})
-	spectest.RoundTripAttribute(t, Definition(p), AttrProductAppearance, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))}, spec.DecodeStruct[basicinformation.CapabilityMinimaStruct])
+		spectest.RoundTrip(t, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))}, spec.DecodeStruct[basicinformation.ProductAppearanceStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdKeepActive, spec.Request, KeepActiveRequest{StayActiveDuration: uint32(1), TimeoutMs: uint32(30000)})
+		spectest.RoundTripEvent(t, Definition(p), EventStartUp, StartUpEvent{SoftwareVersion: uint32(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventShutDown, ShutDownEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventLeave, LeaveEvent{FabricIndex: spectest.Ptr(datatype.FabricIndex(1))})
+		spectest.RoundTripEvent(t, Definition(p), EventReachableChanged, ReachableChangedEvent{ReachableNewValue: true})
+		spectest.RoundTripEvent(t, Definition(p), EventActiveChanged, ActiveChangedEvent{PromisedActiveDuration: uint32(1)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCapabilityMinima, basicinformation.CapabilityMinimaStruct{CaseSessionsPerFabric: uint16(3), SubscriptionsPerFabric: uint16(3), SimultaneousInvocationsSupported: spectest.Ptr(uint16(1)), SimultaneousWritesSupported: spectest.Ptr(uint16(1)), ReadPathsSupported: spectest.Ptr(uint16(9)), SubscribePathsSupported: spectest.Ptr(uint16(3))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrProductAppearance, basicinformation.ProductAppearanceStruct{Finish: basicinformation.ProductFinishEnum(0), PrimaryColor: spec.ValueOf(basicinformation.ColorEnum(0))})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -164,7 +166,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

@@ -144,7 +144,7 @@ func TestEveryClusterGeneratesAndCompiles(t *testing.T) {
 	if err := run([]string{"-all", "-out", dir}, &strings.Builder{}); err != nil {
 		t.Fatal(err)
 	}
-	snap := testSnapshot(t)
+	snap := testUnion(t).merged
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		t.Fatal(err)

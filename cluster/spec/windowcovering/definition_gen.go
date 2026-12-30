@@ -97,7 +97,7 @@ var defConfigStatusBitmap = &spec.Bitmap{Name: "ConfigStatusBitmap", Bits: 8, Me
 
 // ConfigStatusBitmapDef describes ConfigStatusBitmap in the Matter version of p.
 func ConfigStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defConfigStatusBitmap)
+	return byVersion(p, defConfigStatusBitmap, defConfigStatusBitmap)
 }
 
 // EndProductTypeEnum is the EndProductTypeEnum enum8.
@@ -162,7 +162,7 @@ var defEndProductTypeEnum = &spec.Enum{Name: "EndProductTypeEnum", Bits: 8, Valu
 
 // EndProductTypeEnumDef describes EndProductTypeEnum in the Matter version of p.
 func EndProductTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEndProductTypeEnum)
+	return byVersion(p, defEndProductTypeEnum, defEndProductTypeEnum)
 }
 
 // ModeBitmap is the ModeBitmap map8.
@@ -184,7 +184,9 @@ var defModeBitmap = &spec.Bitmap{Name: "ModeBitmap", Bits: 8, Members: []spec.Bi
 }}
 
 // ModeBitmapDef describes ModeBitmap in the Matter version of p.
-func ModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defModeBitmap) }
+func ModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defModeBitmap, defModeBitmap)
+}
 
 // MovementStatus is the MovementStatus enum8.
 type MovementStatus uint8
@@ -203,7 +205,9 @@ var defMovementStatus = &spec.Enum{Name: "MovementStatus", Bits: 8, Values: []sp
 }}
 
 // MovementStatusDef describes MovementStatus in the Matter version of p.
-func MovementStatusDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defMovementStatus) }
+func MovementStatusDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defMovementStatus, defMovementStatus)
+}
 
 // OperationalStatusBitmap is the OperationalStatusBitmap map8.
 type OperationalStatusBitmap uint8
@@ -223,7 +227,7 @@ var defOperationalStatusBitmap = &spec.Bitmap{Name: "OperationalStatusBitmap", B
 
 // OperationalStatusBitmapDef describes OperationalStatusBitmap in the Matter version of p.
 func OperationalStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defOperationalStatusBitmap)
+	return byVersion(p, defOperationalStatusBitmap, defOperationalStatusBitmap)
 }
 
 // SafetyStatusBitmap is the SafetyStatusBitmap map16.
@@ -262,7 +266,7 @@ var defSafetyStatusBitmap = &spec.Bitmap{Name: "SafetyStatusBitmap", Bits: 16, M
 
 // SafetyStatusBitmapDef describes SafetyStatusBitmap in the Matter version of p.
 func SafetyStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defSafetyStatusBitmap)
+	return byVersion(p, defSafetyStatusBitmap, defSafetyStatusBitmap)
 }
 
 // TypeEnum is the TypeEnum enum8.
@@ -298,7 +302,7 @@ var defTypeEnum = &spec.Enum{Name: "TypeEnum", Bits: 8, Values: []spec.EnumValue
 }}
 
 // TypeEnumDef describes TypeEnum in the Matter version of p.
-func TypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTypeEnum) }
+func TypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTypeEnum, defTypeEnum) }
 
 // UpOrOpenRequest is the UpOrOpen command payload.
 type UpOrOpenRequest struct{}
@@ -595,13 +599,15 @@ var definition = &spec.Cluster{
 
 // Definition is the WindowCovering cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

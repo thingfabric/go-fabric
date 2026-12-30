@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,20 +35,22 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckBitmap[SupportedDeviceCategoryBitmap](t, SupportedDeviceCategoryBitmapDef(p), SupportedDeviceCategoryFabricSynchronization)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckBitmap[SupportedDeviceCategoryBitmap](t, SupportedDeviceCategoryBitmapDef(p), SupportedDeviceCategoryFabricSynchronization)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdRequestCommissioningApproval, spec.Request, RequestCommissioningApprovalRequest{RequestId: uint64(1), VendorId: datatype.VendorID(1), ProductId: uint16(1), Label: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition(p), CmdCommissionNode, spec.Request, CommissionNodeRequest{RequestId: uint64(1), ResponseTimeoutSeconds: uint16(30)})
-	spectest.RoundTripCommand(t, Definition(p), CmdReverseOpenCommissioningWindow, spec.Response, ReverseOpenCommissioningWindowResponse{CommissioningTimeout: uint16(1), PakePasscodeVerifier: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Discriminator: uint16(1), Iterations: uint32(1000), Salt: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
-	spectest.RoundTripEvent(t, Definition(p), EventCommissioningRequestResult, CommissioningRequestResultEvent{RequestId: uint64(1), ClientNodeId: datatype.NodeID(1), StatusCode: contract.Status(0), FabricIndex: datatype.FabricIndex(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdRequestCommissioningApproval, spec.Request, RequestCommissioningApprovalRequest{RequestId: uint64(1), VendorId: datatype.VendorID(1), ProductId: uint16(1), Label: spectest.Ptr("x")})
+		spectest.RoundTripCommand(t, Definition(p), CmdCommissionNode, spec.Request, CommissionNodeRequest{RequestId: uint64(1), ResponseTimeoutSeconds: uint16(30)})
+		spectest.RoundTripCommand(t, Definition(p), CmdReverseOpenCommissioningWindow, spec.Response, ReverseOpenCommissioningWindowResponse{CommissioningTimeout: uint16(1), PakePasscodeVerifier: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}, Discriminator: uint16(1), Iterations: uint32(1000), Salt: []byte{1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1}})
+		spectest.RoundTripEvent(t, Definition(p), EventCommissioningRequestResult, CommissioningRequestResultEvent{RequestId: uint64(1), ClientNodeId: datatype.NodeID(1), StatusCode: contract.Status(0), FabricIndex: datatype.FabricIndex(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -107,7 +109,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

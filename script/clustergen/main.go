@@ -113,7 +113,46 @@ func run(args []string, stdout io.Writer) error {
 	if *all {
 		names = sortedClusterNames(snap.merged)
 	}
-	return emit(stdout, dir, snap, names)
+	if err := emit(stdout, dir, snap, names); err != nil || *out != "" {
+		return err
+	}
+	list, err := previewAPI(in, snap, names)
+	if err != nil {
+		return err
+	}
+	return writeAtomic(filepath.Join(root, previewList), list)
+}
+
+// previewList names the exported identifiers only a preview version has.
+const previewList = versioninput.PreviewAPIDir + "/clusters.txt"
+
+// previewAPI is the content of [previewList] for the named clusters of snap,
+// which is in's.
+func previewAPI(in []versioninput.Input, snap *unionSnapshot, names []string) ([]byte, error) {
+	versions, err := loadVersions(versioninput.WithoutPreviews(in))
+	if err != nil {
+		return nil, err
+	}
+	released, err := mergeSnapshots(versions)
+	if err != nil {
+		return nil, err
+	}
+	var files [2]map[string][]byte
+	for i, s := range []*unionSnapshot{snap, released} {
+		var outs []*output
+		for _, name := range names {
+			if s.merged.cluster(name) == nil {
+				continue // a cluster of the preview alone
+			}
+			o, err := generateVersions(s, name)
+			if err != nil {
+				return nil, err
+			}
+			outs = append(outs, o)
+		}
+		files[i] = contents(outDir, outs)
+	}
+	return versioninput.PreviewAPI("script/clustergen", files[0], files[1])
 }
 
 // emit generates the named clusters and writes their packages into dir.

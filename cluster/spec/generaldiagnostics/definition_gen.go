@@ -98,7 +98,9 @@ var defBootReasonEnum = &spec.Enum{Name: "BootReasonEnum", Bits: 8, Values: []sp
 }}
 
 // BootReasonEnumDef describes BootReasonEnum in the Matter version of p.
-func BootReasonEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defBootReasonEnum) }
+func BootReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defBootReasonEnum, defBootReasonEnum)
+}
 
 // DeviceLoadStruct is the DeviceLoadStruct struct.
 type DeviceLoadStruct struct {
@@ -141,7 +143,7 @@ var defDeviceLoadStruct = &spec.Struct{Name: "DeviceLoadStruct", Fields: []spec.
 
 // DeviceLoadStructDef describes DeviceLoadStruct in the Matter version of p.
 func DeviceLoadStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defDeviceLoadStruct)
+	return byVersion(p, defDeviceLoadStruct, defDeviceLoadStruct)
 }
 
 // HardwareFaultEnum is the HardwareFaultEnum enum8.
@@ -178,7 +180,7 @@ var defHardwareFaultEnum = &spec.Enum{Name: "HardwareFaultEnum", Bits: 8, Values
 
 // HardwareFaultEnumDef describes HardwareFaultEnum in the Matter version of p.
 func HardwareFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defHardwareFaultEnum)
+	return byVersion(p, defHardwareFaultEnum, defHardwareFaultEnum)
 }
 
 // InterfaceTypeEnum is the InterfaceTypeEnum enum8.
@@ -203,7 +205,7 @@ var defInterfaceTypeEnum = &spec.Enum{Name: "InterfaceTypeEnum", Bits: 8, Values
 
 // InterfaceTypeEnumDef describes InterfaceTypeEnum in the Matter version of p.
 func InterfaceTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defInterfaceTypeEnum)
+	return byVersion(p, defInterfaceTypeEnum, defInterfaceTypeEnum)
 }
 
 // NetworkFaultEnum is the NetworkFaultEnum enum8.
@@ -226,7 +228,7 @@ var defNetworkFaultEnum = &spec.Enum{Name: "NetworkFaultEnum", Bits: 8, Values: 
 
 // NetworkFaultEnumDef describes NetworkFaultEnum in the Matter version of p.
 func NetworkFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defNetworkFaultEnum)
+	return byVersion(p, defNetworkFaultEnum, defNetworkFaultEnum)
 }
 
 // NetworkInterface is the NetworkInterface struct.
@@ -332,7 +334,7 @@ var defNetworkInterface = &spec.Struct{Name: "NetworkInterface", Fields: []spec.
 
 // NetworkInterfaceDef describes NetworkInterface in the Matter version of p.
 func NetworkInterfaceDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defNetworkInterface)
+	return byVersion(p, defNetworkInterface, defNetworkInterface)
 }
 
 // RadioFaultEnum is the RadioFaultEnum enum8.
@@ -360,7 +362,9 @@ var defRadioFaultEnum = &spec.Enum{Name: "RadioFaultEnum", Bits: 8, Values: []sp
 }}
 
 // RadioFaultEnumDef describes RadioFaultEnum in the Matter version of p.
-func RadioFaultEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defRadioFaultEnum) }
+func RadioFaultEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defRadioFaultEnum, defRadioFaultEnum)
+}
 
 // TestEventTriggerRequest is the TestEventTrigger command payload.
 type TestEventTriggerRequest struct {
@@ -916,13 +920,15 @@ var definition = &spec.Cluster{
 
 // Definition is the GeneralDiagnostics cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

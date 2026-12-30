@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,44 +35,46 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones)
-	for _, f := range []spec.FeatureBit{FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones)
+		for _, f := range []spec.FeatureBit{FeatureTwoDimensionalCartesianZone, FeaturePerZoneSensitivity, FeatureUserDefined, FeatureFocusZones} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[TwoDCartesianVertexStruct](t, TwoDCartesianVertexStructDef(p))
+		spectest.CheckStruct[TwoDCartesianZoneStruct](t, TwoDCartesianZoneStructDef(p))
+		spectest.CheckEnum[ZoneUseEnum](t, ZoneUseEnumDef(p), ZoneUseMotion, ZoneUsePrivacy, ZoneUseFocus)
+		spectest.CheckEnum[ZoneEventStoppedReasonEnum](t, ZoneEventStoppedReasonEnumDef(p), ZoneEventStoppedReasonActionStopped, ZoneEventStoppedReasonTimeout)
+		spectest.CheckEnum[ZoneEventTriggeredReasonEnum](t, ZoneEventTriggeredReasonEnumDef(p), ZoneEventTriggeredReasonMotion)
+		spectest.CheckStruct[ZoneInformationStruct](t, ZoneInformationStructDef(p))
+		spectest.CheckEnum[ZoneTypeEnum](t, ZoneTypeEnumDef(p), ZoneTypeTwoDcartZone)
+		spectest.CheckEnum[ZoneSourceEnum](t, ZoneSourceEnumDef(p), ZoneSourceMfg, ZoneSourceUser)
+		spectest.CheckStruct[ZoneTriggerControlStruct](t, ZoneTriggerControlStructDef(p))
 	}
-	spectest.CheckStruct[TwoDCartesianVertexStruct](t, TwoDCartesianVertexStructDef(p))
-	spectest.CheckStruct[TwoDCartesianZoneStruct](t, TwoDCartesianZoneStructDef(p))
-	spectest.CheckEnum[ZoneUseEnum](t, ZoneUseEnumDef(p), ZoneUseMotion, ZoneUsePrivacy, ZoneUseFocus)
-	spectest.CheckEnum[ZoneEventStoppedReasonEnum](t, ZoneEventStoppedReasonEnumDef(p), ZoneEventStoppedReasonActionStopped, ZoneEventStoppedReasonTimeout)
-	spectest.CheckEnum[ZoneEventTriggeredReasonEnum](t, ZoneEventTriggeredReasonEnumDef(p), ZoneEventTriggeredReasonMotion)
-	spectest.CheckStruct[ZoneInformationStruct](t, ZoneInformationStructDef(p))
-	spectest.CheckEnum[ZoneTypeEnum](t, ZoneTypeEnumDef(p), ZoneTypeTwoDcartZone)
-	spectest.CheckEnum[ZoneSourceEnum](t, ZoneSourceEnumDef(p), ZoneSourceMfg, ZoneSourceUser)
-	spectest.CheckStruct[ZoneTriggerControlStruct](t, ZoneTriggerControlStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, spec.DecodeStruct[TwoDCartesianVertexStruct])
-	spectest.RoundTrip(t, TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}, spec.DecodeStruct[TwoDCartesianZoneStruct])
-	spectest.RoundTrip(t, ZoneInformationStruct{ZoneId: uint16(1), ZoneType: ZoneTypeEnum(0), ZoneSource: ZoneSourceEnum(0), TwoDCartesianZone: spectest.Ptr(TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")})}, spec.DecodeStruct[ZoneInformationStruct])
-	spectest.RoundTrip(t, ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}, spec.DecodeStruct[ZoneTriggerControlStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdCreateTwoDCartesianZone, spec.Request, CreateTwoDCartesianZoneRequest{Zone: TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}})
-	spectest.RoundTripCommand(t, Definition(p), CmdCreateTwoDCartesianZoneResponse, spec.Response, CreateTwoDCartesianZoneResponse{ZoneId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdUpdateTwoDCartesianZone, spec.Request, UpdateTwoDCartesianZoneRequest{ZoneId: uint16(1), Zone: TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveZone, spec.Request, RemoveZoneRequest{ZoneId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdCreateOrUpdateTrigger, spec.Request, CreateOrUpdateTriggerRequest{Trigger: ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveTrigger, spec.Request, RemoveTriggerRequest{ZoneId: uint16(1)})
-	spectest.RoundTripEvent(t, Definition(p), EventZoneTriggered, ZoneTriggeredEvent{Zone: uint16(1), Reason: ZoneEventTriggeredReasonEnum(0)})
-	spectest.RoundTripEvent(t, Definition(p), EventZoneStopped, ZoneStoppedEvent{Zone: uint16(1), Reason: ZoneEventStoppedReasonEnum(0)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrZones, spec.List[ZoneInformationStruct]([]ZoneInformationStruct{ZoneInformationStruct{ZoneId: uint16(1), ZoneType: ZoneTypeEnum(0), ZoneSource: ZoneSourceEnum(0), TwoDCartesianZone: spectest.Ptr(TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")})}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrTriggers, spec.List[ZoneTriggerControlStruct]([]ZoneTriggerControlStruct{ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrTwoDCartesianMax, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, spec.DecodeStruct[TwoDCartesianVertexStruct])
+		spectest.RoundTrip(t, TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}, spec.DecodeStruct[TwoDCartesianZoneStruct])
+		spectest.RoundTrip(t, ZoneInformationStruct{ZoneId: uint16(1), ZoneType: ZoneTypeEnum(0), ZoneSource: ZoneSourceEnum(0), TwoDCartesianZone: spectest.Ptr(TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")})}, spec.DecodeStruct[ZoneInformationStruct])
+		spectest.RoundTrip(t, ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}, spec.DecodeStruct[ZoneTriggerControlStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdCreateTwoDCartesianZone, spec.Request, CreateTwoDCartesianZoneRequest{Zone: TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}})
+		spectest.RoundTripCommand(t, Definition(p), CmdCreateTwoDCartesianZoneResponse, spec.Response, CreateTwoDCartesianZoneResponse{ZoneId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdUpdateTwoDCartesianZone, spec.Request, UpdateTwoDCartesianZoneRequest{ZoneId: uint16(1), Zone: TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveZone, spec.Request, RemoveZoneRequest{ZoneId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdCreateOrUpdateTrigger, spec.Request, CreateOrUpdateTriggerRequest{Trigger: ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveTrigger, spec.Request, RemoveTriggerRequest{ZoneId: uint16(1)})
+		spectest.RoundTripEvent(t, Definition(p), EventZoneTriggered, ZoneTriggeredEvent{Zone: uint16(1), Reason: ZoneEventTriggeredReasonEnum(0)})
+		spectest.RoundTripEvent(t, Definition(p), EventZoneStopped, ZoneStoppedEvent{Zone: uint16(1), Reason: ZoneEventStoppedReasonEnum(0)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrZones, spec.List[ZoneInformationStruct]([]ZoneInformationStruct{ZoneInformationStruct{ZoneId: uint16(1), ZoneType: ZoneTypeEnum(0), ZoneSource: ZoneSourceEnum(0), TwoDCartesianZone: spectest.Ptr(TwoDCartesianZoneStruct{Name: "x", Use: ZoneUseEnum(0), Vertices: []TwoDCartesianVertexStruct{TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)}}, Color: spectest.Ptr("x")})}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrTriggers, spec.List[ZoneTriggerControlStruct]([]ZoneTriggerControlStruct{ZoneTriggerControlStruct{ZoneId: uint16(1), InitialDuration: uint32(1), AugmentationDuration: uint32(1), MaxDuration: uint32(1), BlindDuration: uint32(1), Sensitivity: spectest.Ptr(uint8(1))}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrTwoDCartesianMax, TwoDCartesianVertexStruct{X: uint16(1), Y: uint16(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -150,7 +152,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

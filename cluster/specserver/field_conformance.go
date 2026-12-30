@@ -684,6 +684,9 @@ func (i *Elements) CheckConformance(attrID datatype.AttributeID, value any, peer
 // (packages/node/src/behaviors/door-lock/DoorLockServer.ts:441, at 2fc8945be). A
 // payload in neither the definition's generated form nor a declared one
 // ([payloadValue]) is not judged.
+//
+// A field at any depth that the definition does not state is refused: another
+// Matter version has it, and the encoder would write it.
 func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any, peers Siblings, write im.CommandFieldsWriter) error {
 	req := i.def.Command(cmdID, spec.Request)
 	if req == nil {
@@ -708,6 +711,11 @@ func (i *Elements) checkResponse(cmdID datatype.CommandID, request, response any
 	}}
 	if err := i.checkFieldConformance(i.def.Name+": "+resp.Name, &spec.Struct{Name: resp.Name, Fields: resp.Fields}, rv, scope); err != nil {
 		return spec.Errorf(contract.StatusFailure, "%s: response validation failed for %s: %w", i.def.Name, req.Name, err)
+	}
+	if rv.Kind() == reflect.Struct {
+		if lacked := lackedStruct(resp.Name, resp.Fields, rv, false); lacked != "" {
+			return spec.Errorf(contract.StatusFailure, "%s: response validation failed for %s: %s", i.def.Name, req.Name, lacked)
+		}
 	}
 	return nil
 }

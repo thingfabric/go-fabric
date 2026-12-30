@@ -119,7 +119,9 @@ var defControlModeEnum = &spec.Enum{Name: "ControlModeEnum", Bits: 8, Values: []
 }}
 
 // ControlModeEnumDef describes ControlModeEnum in the Matter version of p.
-func ControlModeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defControlModeEnum) }
+func ControlModeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defControlModeEnum, defControlModeEnum)
+}
 
 // OperationModeEnum is the OperationModeEnum enum8.
 type OperationModeEnum uint8
@@ -141,7 +143,7 @@ var defOperationModeEnum = &spec.Enum{Name: "OperationModeEnum", Bits: 8, Values
 
 // OperationModeEnumDef describes OperationModeEnum in the Matter version of p.
 func OperationModeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defOperationModeEnum)
+	return byVersion(p, defOperationModeEnum, defOperationModeEnum)
 }
 
 // PumpStatusBitmap is the PumpStatusBitmap map16.
@@ -174,7 +176,7 @@ var defPumpStatusBitmap = &spec.Bitmap{Name: "PumpStatusBitmap", Bits: 16, Membe
 
 // PumpStatusBitmapDef describes PumpStatusBitmap in the Matter version of p.
 func PumpStatusBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defPumpStatusBitmap)
+	return byVersion(p, defPumpStatusBitmap, defPumpStatusBitmap)
 }
 
 // SupplyVoltageLowEvent is the SupplyVoltageLow event payload.
@@ -782,13 +784,15 @@ var definition = &spec.Cluster{
 
 // Definition is the PumpConfigurationAndControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

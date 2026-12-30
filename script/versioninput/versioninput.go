@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+
+	"thingfabric.dev/go-fabric/parity/preview"
 )
 
 // Input is one version's snapshot, in the form of parity/schema.json.
@@ -26,16 +28,47 @@ type Input struct {
 	Line, Level string
 	// Snapshot is the snapshot's JSON.
 	Snapshot []byte
+	// Overlay is set when Name is an overlay (parity/preview) and the snapshot
+	// the matter.js one with it merged in: the version is a preview (ADR 0039
+	// decision 10), and what it changes has portions of connectedhomeip.
+	Overlay bool
+	// Unserved is set for a version whose definitions are generated and which
+	// no host can name yet: only the module's tests reach it
+	// (internal/versionseam).
+	Unserved bool
 }
 
 // sources are the versions' snapshots, ascending. An entry reads the bytes
 // of its snapshot below the module root; one made of several files merges
 // them there.
 var sources = []struct {
-	name string
-	read func(root string) ([]byte, error)
+	name     string
+	read     func(root string) ([]byte, error)
+	overlay  bool
+	unserved bool
 }{
-	{"parity/schema.json", file("parity/schema.json")},
+	{name: base, read: file(base)},
+	{name: overlay("1.7"), read: merged("1.7"), overlay: true, unserved: true},
+}
+
+// base is the matter.js snapshot.
+const base = "parity/schema.json"
+
+func overlay(line string) string { return "parity/preview/" + line + ".json" }
+
+// merged reads the base with the overlay and the fills of line merged into it.
+func merged(line string) func(string) ([]byte, error) {
+	return func(root string) ([]byte, error) {
+		var parts [3][]byte
+		for i, path := range []string{base, overlay(line), "parity/preview/" + line + ".fills.json"} {
+			raw, err := file(path)(root)
+			if err != nil {
+				return nil, err
+			}
+			parts[i] = raw
+		}
+		return preview.Merge(parts[0], parts[1], parts[2])
+	}
 }
 
 func file(path string) func(string) ([]byte, error) {
@@ -56,6 +89,7 @@ func Read(root string) ([]Input, error) {
 		if err != nil {
 			return nil, err
 		}
+		in.Overlay, in.Unserved = s.overlay, s.unserved
 		out = append(out, in)
 	}
 	return out, Check(out)

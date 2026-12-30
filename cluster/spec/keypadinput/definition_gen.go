@@ -230,7 +230,9 @@ var defCecKeyCodeEnum = &spec.Enum{Name: "CecKeyCodeEnum", Bits: 8, Values: []sp
 }}
 
 // CecKeyCodeEnumDef describes CecKeyCodeEnum in the Matter version of p.
-func CecKeyCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defCecKeyCodeEnum) }
+func CecKeyCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defCecKeyCodeEnum, defCecKeyCodeEnum)
+}
 
 // StatusEnum is the StatusEnum enum8.
 type StatusEnum uint8
@@ -249,7 +251,9 @@ var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 }}
 
 // StatusEnumDef describes StatusEnum in the Matter version of p.
-func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusEnum, defStatusEnum)
+}
 
 // SendKeyRequest is the SendKey command payload.
 type SendKeyRequest struct {
@@ -335,13 +339,15 @@ var definition = &spec.Cluster{
 
 // Definition is the KeypadInput cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

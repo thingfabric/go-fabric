@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,24 +35,26 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeEndpointAlreadyInstalled, StatusCodeRootCertificateNotFound, StatusCodeClientCertificateNotFound, StatusCodeEndpointInUse, StatusCodeInvalidTime)
-	spectest.CheckStruct[TLSEndpointStruct](t, TLSEndpointStructDef(p))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[StatusCodeEnum](t, StatusCodeEnumDef(p), StatusCodeEndpointAlreadyInstalled, StatusCodeRootCertificateNotFound, StatusCodeClientCertificateNotFound, StatusCodeEndpointInUse, StatusCodeInvalidTime)
+		spectest.CheckStruct[TLSEndpointStruct](t, TLSEndpointStructDef(p))
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TLSEndpointStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdProvisionEndpoint, spec.Request, ProvisionEndpointRequest{Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), EndpointId: spec.ValueOf(uint16(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdProvisionEndpointResponse, spec.Response, ProvisionEndpointResponse{EndpointId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdFindEndpoint, spec.Request, FindEndpointRequest{EndpointId: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdFindEndpointResponse, spec.Response, FindEndpointResponse{Endpoint: TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}})
-	spectest.RoundTripCommand(t, Definition(p), CmdRemoveEndpoint, spec.Request, RemoveEndpointRequest{EndpointId: uint16(1)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrProvisionedEndpoints, spec.List[TLSEndpointStruct]([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[TLSEndpointStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdProvisionEndpoint, spec.Request, ProvisionEndpointRequest{Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), EndpointId: spec.ValueOf(uint16(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdProvisionEndpointResponse, spec.Response, ProvisionEndpointResponse{EndpointId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdFindEndpoint, spec.Request, FindEndpointRequest{EndpointId: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdFindEndpointResponse, spec.Response, FindEndpointResponse{Endpoint: TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdRemoveEndpoint, spec.Request, RemoveEndpointRequest{EndpointId: uint16(1)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrProvisionedEndpoints, spec.List[TLSEndpointStruct]([]TLSEndpointStruct{TLSEndpointStruct{EndpointId: uint16(1), Hostname: []byte{1, 1, 1, 1}, Port: uint16(1), Caid: uint16(1), Ccdid: spec.ValueOf(uint16(1)), ReferenceCount: uint8(1), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -117,7 +119,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

@@ -151,7 +151,7 @@ var defWebRTCSessionStruct = &spec.Struct{Name: "WebRTCSessionStruct", Fields: [
 
 // WebRTCSessionStructDef describes WebRTCSessionStruct in the Matter version of p.
 func WebRTCSessionStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defWebRTCSessionStruct)
+	return byVersion(p, defWebRTCSessionStruct, defWebRTCSessionStruct)
 }
 
 // StreamUsageEnum is the StreamUsageEnum enum8.
@@ -173,7 +173,9 @@ var defStreamUsageEnum = &spec.Enum{Name: "StreamUsageEnum", Bits: 8, Values: []
 }}
 
 // StreamUsageEnumDef describes StreamUsageEnum in the Matter version of p.
-func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStreamUsageEnum) }
+func StreamUsageEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStreamUsageEnum, defStreamUsageEnum)
+}
 
 // ICEServerStruct is the ICEServerStruct struct.
 type ICEServerStruct struct {
@@ -249,7 +251,7 @@ var defICEServerStruct = &spec.Struct{Name: "ICEServerStruct", Fields: []spec.Fi
 
 // ICEServerStructDef describes ICEServerStruct in the Matter version of p.
 func ICEServerStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defICEServerStruct)
+	return byVersion(p, defICEServerStruct, defICEServerStruct)
 }
 
 // ICECandidateStruct is the ICECandidateStruct struct.
@@ -285,7 +287,7 @@ var defICECandidateStruct = &spec.Struct{Name: "ICECandidateStruct", Fields: []s
 
 // ICECandidateStructDef describes ICECandidateStruct in the Matter version of p.
 func ICECandidateStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defICECandidateStruct)
+	return byVersion(p, defICECandidateStruct, defICECandidateStruct)
 }
 
 // WebRTCEndReasonEnum is the WebRTCEndReasonEnum enum8.
@@ -326,7 +328,7 @@ var defWebRTCEndReasonEnum = &spec.Enum{Name: "WebRTCEndReasonEnum", Bits: 8, Va
 
 // WebRTCEndReasonEnumDef describes WebRTCEndReasonEnum in the Matter version of p.
 func WebRTCEndReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defWebRTCEndReasonEnum)
+	return byVersion(p, defWebRTCEndReasonEnum, defWebRTCEndReasonEnum)
 }
 
 // OfferRequest is the Offer command payload.
@@ -568,13 +570,15 @@ var definition = &spec.Cluster{
 
 // Definition is the WebRtcTransportRequestor cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -20,7 +20,7 @@ import (
 
 var update = flag.Bool("update", false, "rewrite the golden files")
 
-var loadOnce = sync.OnceValues(func() (*snapshot, error) {
+var loadOnce = sync.OnceValues(func() (*unionSnapshot, error) {
 	root, err := moduleRoot()
 	if err != nil {
 		return nil, err
@@ -33,16 +33,23 @@ var loadOnce = sync.OnceValues(func() (*snapshot, error) {
 	if err != nil {
 		return nil, err
 	}
-	return versions[0].snap, nil
+	return mergeSnapshots(versions)
 })
 
-func testSnapshot(t *testing.T) *snapshot {
+// testUnion are the versions the committed packages are generated from.
+func testUnion(t *testing.T) *unionSnapshot {
 	t.Helper()
-	s, err := loadOnce()
+	u, err := loadOnce()
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s
+	return u
+}
+
+// testSnapshot is the first of them.
+func testSnapshot(t *testing.T) *snapshot {
+	t.Helper()
+	return testUnion(t).versions[0].snap
 }
 
 // TestGolden pins the generator's output for representative clusters: a
@@ -82,18 +89,17 @@ func TestGolden(t *testing.T) {
 }
 
 // TestCommittedPackagesAreCurrent fails when a committed generated package
-// under cluster/spec/ is not what the generator makes of parity/schema.json
-// now — a snapshot refreshed, or the generator changed, without
+// under cluster/spec/ is not what the generator makes of the snapshots now — a snapshot refreshed, or the generator changed, without
 // regenerating (make generate-matter-schema, or go run ./script/clustergen).
 func TestCommittedPackagesAreCurrent(t *testing.T) {
 	t.Parallel()
-	snap := testSnapshot(t)
+	union := testUnion(t)
 	root, err := moduleRoot()
 	if err != nil {
 		t.Fatal(err)
 	}
 	for _, name := range slices.Concat(committed, definitionOnly) {
-		o, err := generate(snap, name)
+		o, err := generateVersions(union, name)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
@@ -107,18 +113,39 @@ func TestCommittedPackagesAreCurrent(t *testing.T) {
 	}
 }
 
+// TestPreviewListIsCurrent fails when the committed list of the identifiers
+// only a preview version has is not the generator's.
+func TestPreviewListIsCurrent(t *testing.T) {
+	t.Parallel()
+	root, err := moduleRoot()
+	if err != nil {
+		t.Fatal(err)
+	}
+	in, err := versioninput.Read(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, err := previewAPI(in, testUnion(t), slices.Concat(committed, definitionOnly))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(root, previewList)); err != nil || !bytes.Equal(got, want) {
+		t.Errorf("%s is stale: run go run ./script/clustergen", previewList)
+	}
+}
+
 // TestEverySnapshotClusterIsCommitted fails when a snapshot cluster is in
 // neither committed nor definitionOnly, or in both: every cluster has a
 // committed definition (ADR 0013), and a
 // definition-only cluster has no generated server.
 func TestEverySnapshotClusterIsCommitted(t *testing.T) {
 	t.Parallel()
-	snap := testSnapshot(t)
+	union := testUnion(t)
 	listed := map[string]int{}
 	for _, n := range slices.Concat(committed, definitionOnly) {
 		listed[n]++
 	}
-	for _, n := range sortedClusterNames(snap) {
+	for _, n := range sortedClusterNames(union.merged) {
 		switch listed[n] {
 		case 0:
 			t.Errorf("%s is in neither committed nor definitionOnly (script/clustergen/clusters.go)", n)
@@ -132,7 +159,7 @@ func TestEverySnapshotClusterIsCommitted(t *testing.T) {
 		t.Errorf("%s is listed but not a snapshot cluster", n)
 	}
 	for _, n := range definitionOnly {
-		o, err := generate(snap, n)
+		o, err := generateVersions(union, n)
 		if err != nil {
 			t.Fatal(err)
 		}

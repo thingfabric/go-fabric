@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,28 +35,30 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckStruct[WebRTCSessionStruct](t, WebRTCSessionStructDef(p))
-	spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
-	spectest.CheckStruct[ICEServerStruct](t, ICEServerStructDef(p))
-	spectest.CheckStruct[ICECandidateStruct](t, ICECandidateStructDef(p))
-	spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef(p), WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckStruct[WebRTCSessionStruct](t, WebRTCSessionStructDef(p))
+		spectest.CheckEnum[StreamUsageEnum](t, StreamUsageEnumDef(p), StreamUsageInternal, StreamUsageRecording, StreamUsageAnalysis, StreamUsageLiveView)
+		spectest.CheckStruct[ICEServerStruct](t, ICEServerStructDef(p))
+		spectest.CheckStruct[ICECandidateStruct](t, ICECandidateStructDef(p))
+		spectest.CheckEnum[WebRTCEndReasonEnum](t, WebRTCEndReasonEnumDef(p), WebRTCEndReasonIceFailed, WebRTCEndReasonIceTimeout, WebRTCEndReasonUserHangup, WebRTCEndReasonUserBusy, WebRTCEndReasonReplaced, WebRTCEndReasonNoUserMedia, WebRTCEndReasonInviteTimeout, WebRTCEndReasonAnsweredElsewhere, WebRTCEndReasonOutOfResources, WebRTCEndReasonMediaTimeout, WebRTCEndReasonLowPower, WebRTCEndReasonPrivacyMode, WebRTCEndReasonUnknownReason)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[WebRTCSessionStruct])
-	spectest.RoundTrip(t, ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ICEServerStruct])
-	spectest.RoundTrip(t, ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}, spec.DecodeStruct[ICECandidateStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdOffer, spec.Request, OfferRequest{WebRtcSessionId: uint16(1), Sdp: "x", IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition(p), CmdAnswer, spec.Request, AnswerRequest{WebRtcSessionId: uint16(1), Sdp: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdIceCandidates, spec.Request, IceCandidatesRequest{WebRtcSessionId: uint16(1), IceCandidates: []ICECandidateStruct{ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}}})
-	spectest.RoundTripCommand(t, Definition(p), CmdEnd, spec.Request, EndRequest{WebRtcSessionId: uint16(1), Reason: uint8(1)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}, spec.DecodeStruct[WebRTCSessionStruct])
+		spectest.RoundTrip(t, ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}, spec.DecodeStruct[ICEServerStruct])
+		spectest.RoundTrip(t, ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}, spec.DecodeStruct[ICECandidateStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdOffer, spec.Request, OfferRequest{WebRtcSessionId: uint16(1), Sdp: "x", IceServers: spectest.Ptr([]ICEServerStruct{ICEServerStruct{Urls: []string{"x"}, Username: spectest.Ptr("x"), Credential: spectest.Ptr("x"), Caid: spectest.Ptr(uint16(1))}}), IceTransportPolicy: spectest.Ptr("x")})
+		spectest.RoundTripCommand(t, Definition(p), CmdAnswer, spec.Request, AnswerRequest{WebRtcSessionId: uint16(1), Sdp: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdIceCandidates, spec.Request, IceCandidatesRequest{WebRtcSessionId: uint16(1), IceCandidates: []ICECandidateStruct{ICECandidateStruct{Candidate: "x", SdpMid: spec.ValueOf("x"), SdpmLineIndex: spec.ValueOf(uint16(1))}}})
+		spectest.RoundTripCommand(t, Definition(p), CmdEnd, spec.Request, EndRequest{WebRtcSessionId: uint16(1), Reason: uint8(1)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCurrentSessions, spec.List[WebRTCSessionStruct]([]WebRTCSessionStruct{WebRTCSessionStruct{Id: uint16(1), PeerNodeId: datatype.NodeID(1), PeerEndpointId: datatype.EndpointNumber(1), StreamUsage: StreamUsageEnum(0), VideoStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), AudioStreamId: spectest.Ptr(spec.ValueOf(uint16(1))), MetadataEnabled: true, VideoStreams: spectest.Ptr([]uint16{uint16(1)}), AudioStreams: spectest.Ptr([]uint16{uint16(1)}), FabricIndex: datatype.FabricIndex(1)}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -120,7 +122,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

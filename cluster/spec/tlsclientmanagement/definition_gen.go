@@ -63,7 +63,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // TLSEndpointStruct is the TLSEndpointStruct struct.
 type TLSEndpointStruct struct {
@@ -130,7 +132,7 @@ var defTLSEndpointStruct = &spec.Struct{Name: "TLSEndpointStruct", Fields: []spe
 
 // TLSEndpointStructDef describes TLSEndpointStruct in the Matter version of p.
 func TLSEndpointStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTLSEndpointStruct)
+	return byVersion(p, defTLSEndpointStruct, defTLSEndpointStruct)
 }
 
 // ProvisionEndpointRequest is the ProvisionEndpoint command payload.
@@ -393,13 +395,15 @@ var definition = &spec.Cluster{
 
 // Definition is the TlsClientManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

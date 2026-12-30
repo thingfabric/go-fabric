@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,30 +35,32 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureApplicationPlatform)
-	for _, f := range []spec.FeatureBit{FeatureApplicationPlatform} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureApplicationPlatform)
+		for _, f := range []spec.FeatureBit{FeatureApplicationPlatform} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[ApplicationEPStruct](t, ApplicationEPStructDef(p))
+		spectest.CheckStruct[ApplicationStruct](t, ApplicationStructDef(p))
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusAppNotAvailable, StatusSystemBusy, StatusPendingUserApproval, StatusDownloading, StatusInstalling)
 	}
-	spectest.CheckStruct[ApplicationEPStruct](t, ApplicationEPStructDef(p))
-	spectest.CheckStruct[ApplicationStruct](t, ApplicationStructDef(p))
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusAppNotAvailable, StatusSystemBusy, StatusPendingUserApproval, StatusDownloading, StatusInstalling)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))}, spec.DecodeStruct[ApplicationEPStruct])
-	spectest.RoundTrip(t, ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, spec.DecodeStruct[ApplicationStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdLaunchApp, spec.Request, LaunchAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripCommand(t, Definition(p), CmdStopApp, spec.Request, StopAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
-	spectest.RoundTripCommand(t, Definition(p), CmdHideApp, spec.Request, HideAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
-	spectest.RoundTripCommand(t, Definition(p), CmdLauncherResponse, spec.Response, LauncherResponse{Status: StatusEnum(0), Data: spectest.Ptr([]byte{1})})
-	spectest.RoundTripAttribute(t, Definition(p), AttrCurrentApp, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))}, spec.DecodeStruct[ApplicationEPStruct])
+		spectest.RoundTrip(t, ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, spec.DecodeStruct[ApplicationStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdLaunchApp, spec.Request, LaunchAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}), Data: spectest.Ptr([]byte{1})})
+		spectest.RoundTripCommand(t, Definition(p), CmdStopApp, spec.Request, StopAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
+		spectest.RoundTripCommand(t, Definition(p), CmdHideApp, spec.Request, HideAppRequest{Application: spectest.Ptr(ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"})})
+		spectest.RoundTripCommand(t, Definition(p), CmdLauncherResponse, spec.Response, LauncherResponse{Status: StatusEnum(0), Data: spectest.Ptr([]byte{1})})
+		spectest.RoundTripAttribute(t, Definition(p), AttrCurrentApp, ApplicationEPStruct{Application: ApplicationStruct{CatalogVendorId: uint16(1), ApplicationId: "x"}, Endpoint: spectest.Ptr(datatype.EndpointNumber(1))})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -132,7 +134,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

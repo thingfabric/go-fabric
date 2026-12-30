@@ -73,7 +73,7 @@ var defCommissioningWindowStatusEnum = &spec.Enum{Name: "CommissioningWindowStat
 
 // CommissioningWindowStatusEnumDef describes CommissioningWindowStatusEnum in the Matter version of p.
 func CommissioningWindowStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defCommissioningWindowStatusEnum)
+	return byVersion(p, defCommissioningWindowStatusEnum, defCommissioningWindowStatusEnum)
 }
 
 // StatusCodeEnum is the StatusCodeEnum enum8.
@@ -93,7 +93,9 @@ var defStatusCodeEnum = &spec.Enum{Name: "StatusCodeEnum", Bits: 8, Values: []sp
 }}
 
 // StatusCodeEnumDef describes StatusCodeEnum in the Matter version of p.
-func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusCodeEnum) }
+func StatusCodeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusCodeEnum, defStatusCodeEnum)
+}
 
 // OpenCommissioningWindowRequest is the OpenCommissioningWindow command payload.
 type OpenCommissioningWindowRequest struct {
@@ -278,13 +280,15 @@ var definition = &spec.Cluster{
 
 // Definition is the AdministratorCommissioning cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

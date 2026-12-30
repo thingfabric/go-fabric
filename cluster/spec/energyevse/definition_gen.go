@@ -144,7 +144,7 @@ var defChargingTargetScheduleStruct = &spec.Struct{Name: "ChargingTargetSchedule
 
 // ChargingTargetScheduleStructDef describes ChargingTargetScheduleStruct in the Matter version of p.
 func ChargingTargetScheduleStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defChargingTargetScheduleStruct)
+	return byVersion(p, defChargingTargetScheduleStruct, defChargingTargetScheduleStruct)
 }
 
 // TargetDayOfWeekBitmap is the TargetDayOfWeekBitmap map8.
@@ -173,7 +173,7 @@ var defTargetDayOfWeekBitmap = &spec.Bitmap{Name: "TargetDayOfWeekBitmap", Bits:
 
 // TargetDayOfWeekBitmapDef describes TargetDayOfWeekBitmap in the Matter version of p.
 func TargetDayOfWeekBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defTargetDayOfWeekBitmap)
+	return byVersion(p, defTargetDayOfWeekBitmap, defTargetDayOfWeekBitmap)
 }
 
 // ChargingTargetStruct is the ChargingTargetStruct struct.
@@ -231,7 +231,7 @@ var defChargingTargetStruct = &spec.Struct{Name: "ChargingTargetStruct", Fields:
 
 // ChargingTargetStructDef describes ChargingTargetStruct in the Matter version of p.
 func ChargingTargetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defChargingTargetStruct)
+	return byVersion(p, defChargingTargetStruct, defChargingTargetStruct)
 }
 
 // EnergyTransferStoppedReasonEnum is the EnergyTransferStoppedReasonEnum enum8.
@@ -252,7 +252,7 @@ var defEnergyTransferStoppedReasonEnum = &spec.Enum{Name: "EnergyTransferStopped
 
 // EnergyTransferStoppedReasonEnumDef describes EnergyTransferStoppedReasonEnum in the Matter version of p.
 func EnergyTransferStoppedReasonEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEnergyTransferStoppedReasonEnum)
+	return byVersion(p, defEnergyTransferStoppedReasonEnum, defEnergyTransferStoppedReasonEnum)
 }
 
 // FaultStateEnum is the FaultStateEnum enum8.
@@ -300,7 +300,9 @@ var defFaultStateEnum = &spec.Enum{Name: "FaultStateEnum", Bits: 8, Values: []sp
 }}
 
 // FaultStateEnumDef describes FaultStateEnum in the Matter version of p.
-func FaultStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defFaultStateEnum) }
+func FaultStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defFaultStateEnum, defFaultStateEnum)
+}
 
 // StateEnum is the StateEnum enum8.
 type StateEnum uint8
@@ -327,7 +329,9 @@ var defStateEnum = &spec.Enum{Name: "StateEnum", Bits: 8, Values: []spec.EnumVal
 }}
 
 // StateEnumDef describes StateEnum in the Matter version of p.
-func StateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStateEnum) }
+func StateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStateEnum, defStateEnum)
+}
 
 // SupplyStateEnum is the SupplyStateEnum enum8.
 type SupplyStateEnum uint8
@@ -352,7 +356,9 @@ var defSupplyStateEnum = &spec.Enum{Name: "SupplyStateEnum", Bits: 8, Values: []
 }}
 
 // SupplyStateEnumDef describes SupplyStateEnum in the Matter version of p.
-func SupplyStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defSupplyStateEnum) }
+func SupplyStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defSupplyStateEnum, defSupplyStateEnum)
+}
 
 // GetTargetsResponse is the GetTargetsResponse command payload.
 type GetTargetsResponse struct {
@@ -1168,13 +1174,15 @@ var definition = &spec.Cluster{
 
 // Definition is the EnergyEvse cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

@@ -30,6 +30,8 @@ import (
 type version struct {
 	line string
 	snap *snapshot
+	// overlay is set for the matter.js snapshot with an overlay merged in.
+	overlay bool
 }
 
 // loadVersions parses the inputs.
@@ -41,7 +43,7 @@ func loadVersions(in []versioninput.Input) ([]version, error) {
 			return nil, fmt.Errorf("%s: %w", i.Name, err)
 		}
 		s.name = i.Name
-		out = append(out, version{line: i.Line, snap: s})
+		out = append(out, version{line: i.Line, snap: s, overlay: i.Overlay})
 	}
 	return out, nil
 }
@@ -55,6 +57,10 @@ type versioned struct {
 	gens map[string]*generator
 	// union generates the package's Go types.
 	union *generator
+	// sources are the names of the snapshots the package's definitions are
+	// from; overlaid is set when an overlay is one of them.
+	sources  []string
+	overlaid bool
 	// descriptors are the descriptor literals by their variable.
 	descriptors map[string]string
 }
@@ -79,13 +85,26 @@ func mergeSnapshots(vs []version) (*unionSnapshot, error) {
 	for _, v := range vs {
 		m.lines = append(m.lines, v.line)
 	}
-	last := vs[len(vs)-1].snap
-	out := &snapshot{name: vs[0].snap.name, Matter: last.Matter}
+	out := &snapshot{name: vs[0].snap.name, Matter: vs[0].snap.Matter}
 	out.Clusters = m.clusters(vs, func(s *snapshot) []*cluster { return s.Clusters })
 	out.Definitions = m.clusters(vs, func(s *snapshot) []*cluster { return s.Definitions })
 	out.GlobalDatatypes = m.datatypes("globalDatatypes", present(vs, func(v version) ([]*datatype, bool) { return v.snap.GlobalDatatypes, true }))
 	u.merged = out
 	return u, errors.Join(m.errs...)
+}
+
+// sourcesOf are the names of the snapshots that state the cluster, those left
+// out that state it as an earlier one does, and whether an overlay is one.
+func (u *unionSnapshot) sourcesOf(name string) (names []string, overlaid bool) {
+	var stated []*cluster
+	for _, v := range u.versions {
+		c := v.snap.cluster(name)
+		if c == nil || slices.ContainsFunc(stated, func(s *cluster) bool { return sameJSON(s.raw, c.raw) }) {
+			continue
+		}
+		stated, names, overlaid = append(stated, c), append(names, v.snap.name), overlaid || v.overlay
+	}
+	return names, overlaid
 }
 
 // lines are the versions' lines.
@@ -178,7 +197,10 @@ func (m *merger) clusters(vs []version, get func(*snapshot) []*cluster) []*clust
 func (m *merger) cluster(of []at[*cluster]) *cluster {
 	first := of[0].v
 	out := *first
-	out.note = m.note(linesOf(of))
+	// The package's doc states the versions of the cluster; an element's note
+	// is one among those.
+	defer func(all []string) { m.lines = all }(m.lines)
+	m.lines = linesOf(of)
 	for _, v := range of[1:] {
 		if v.v.ID != first.ID {
 			m.fail("cluster %s: Matter %s gives it the id 0x%04X, Matter %s 0x%04X", first.Name, of[0].line, first.ID, v.line, v.v.ID)
@@ -578,8 +600,9 @@ func (v *versioned) accessor(w *writer, name, typ string, doc []string, vars map
 // revisions are the cluster's revisions, by version where there are several.
 func (v *versioned) revisions() string {
 	have := v.have()
-	if len(v.lines) == 1 {
-		return fmt.Sprintf("revision %d", v.gens[have[0]].c.Revision)
+	first := v.gens[have[0]].c.Revision
+	if len(have) == len(v.lines) && !slices.ContainsFunc(have, func(l string) bool { return v.gens[l].c.Revision != first }) {
+		return fmt.Sprintf("revision %d", first)
 	}
 	parts := make([]string, 0, len(have))
 	for _, l := range have {

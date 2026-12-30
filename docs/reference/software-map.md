@@ -111,7 +111,7 @@ flowchart TD
   L6["roles (30)"]
   L5["endpoints (6)"]
   L4["servers (36)"]
-  L3["model-and-protocol (173)"]
+  L3["model-and-protocol (175)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
   L0["foundation (37)"]
@@ -122,7 +122,7 @@ flowchart TD
   L8 -->|189| L3
   L8 -->|17| L2
   L8 -->|17| L1
-  L8 -->|51| L0
+  L8 -->|53| L0
   L7 -->|4| L6
   L7 -->|4| L5
   L7 -->|8| L4
@@ -132,20 +132,20 @@ flowchart TD
   L7 -->|15| L0
   L6 -->|6| L5
   L6 -->|12| L4
-  L6 -->|285| L3
+  L6 -->|287| L3
   L6 -->|40| L2
   L6 -->|22| L1
   L6 -->|96| L0
   L5 -->|33| L4
-  L5 -->|155| L3
+  L5 -->|157| L3
   L5 -->|1| L1
-  L5 -->|18| L0
+  L5 -->|19| L0
   L4 -->|293| L3
   L4 -->|14| L2
   L4 -->|191| L0
   L3 -->|26| L2
   L3 -->|13| L1
-  L3 -->|626| L0
+  L3 -->|635| L0
   L2 -->|5| L1
   L2 -->|40| L0
   L1 -->|15| L0
@@ -186,7 +186,7 @@ flowchart TD
 | `internal/paritytest` | Package paritytest is the shared support of the cluster packages' \*\_parity\_matterjs\_test.go files: the cluster entries of parity/schema.json, the matter.js HEAD pin, and one evaluator for the matter.js conformance expressions those tests check a server's attribute, command and event lists against. |
 | `internal/storeimage` | Package storeimage is test support: databases that begin with their schema. |
 | `internal/tracing/tracetest` | Package tracetest is a test's \[contract.Tracer\]: a \[Recorder\] that keeps every span with its parent, links, attributes, events and outcome, and fails the test on anything the port forbids — a span name, an event name or an attribute key outside contract's named sets, a span ended twice, an attribute after the end, a nil failure. |
-| `internal/versiontest` | Package versiontest names the Matter versions the module's tests build with: the profile of the current version, and a preview no release serves, whose revisions differ from every served version's. |
+| `internal/versiontest` | Package versiontest names the Matter versions the module's tests build with: the profile of the current version, the next one, which the module does not serve yet, and a preview no release has, whose revisions differ from every served version's. |
 | `script/aheadcheck` | Package main implements the Ahead-of-matter.js marker check (issue #274, \`make ahead-check\`). |
 | `script/apidiff` | Command apidiff is the API-break guard (ADR 0025 principle 9): it compares the public packages of the module with the last release tag and prints the incompatible changes; with -check it fails when one of them is not named under \[Unreleased\] in CHANGELOG.md — in its Changed, Removed or Deprecated section — the README's rule "a break that is not in the changelog does not ship". |
 | `script/archcheck` | Package archcheck holds the module's layering as a test. |
@@ -336,7 +336,7 @@ flowchart TD
 
 ### model-and-protocol
 
-173 packages.
+175 packages.
 
 | Package | Synopsis |
 | --- | --- |
@@ -349,7 +349,7 @@ flowchart TD
 | `cluster` | Package cluster contains Matter cluster server implementations that the bridge attaches to assembled endpoints. |
 | `cluster/spec` | Package spec is the model vocabulary of the generated cluster definitions: the types a generated definition is made of, their conformance (package schema's), the TLV and JSON codecs built from them, the value forms and the status a server spells a wire status with. |
 | `cluster/spec/accesscontrol` | Package accesscontrol is the generated definition of the Matter AccessControl cluster (0x001F, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/accountlogin` | Package accountlogin is the generated definition of the Matter AccountLogin cluster (0x050E, revision 2 in Matter 1.6, 3 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/actions` | Package actions is the generated definition of the Matter Actions cluster (0x0025, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/activatedcarbonfiltermonitoring` | Package activatedcarbonfiltermonitoring is the generated definition of the Matter ActivatedCarbonFilterMonitoring cluster (0x0072, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/administratorcommissioning` | Package administratorcommissioning is the generated definition of the Matter AdministratorCommissioning cluster (0x003C, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
@@ -365,43 +365,43 @@ flowchart TD
 | `cluster/spec/bridgeddevicebasicinformation` | Package bridgeddevicebasicinformation is the generated definition of the Matter BridgedDeviceBasicInformation cluster (0x0039, revision 6, derived from BasicInformation), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/cameraavsettingsuserlevelmanagement` | Package cameraavsettingsuserlevelmanagement is the generated definition of the Matter CameraAvSettingsUserLevelManagement cluster (0x0552, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/cameraavstreammanagement` | Package cameraavstreammanagement is the generated definition of the Matter CameraAvStreamManagement cluster (0x0551, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/carbondioxideconcentrationmeasurement` | Package carbondioxideconcentrationmeasurement is the generated definition of the Matter CarbonDioxideConcentrationMeasurement cluster (0x040D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/carbonmonoxideconcentrationmeasurement` | Package carbonmonoxideconcentrationmeasurement is the generated definition of the Matter CarbonMonoxideConcentrationMeasurement cluster (0x040C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/carbondioxideconcentrationmeasurement` | Package carbondioxideconcentrationmeasurement is the generated definition of the Matter CarbonDioxideConcentrationMeasurement cluster (0x040D, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/carbonmonoxideconcentrationmeasurement` | Package carbonmonoxideconcentrationmeasurement is the generated definition of the Matter CarbonMonoxideConcentrationMeasurement cluster (0x040C, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/channel` | Package channel is the generated definition of the Matter Channel cluster (0x0504, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/chime` | Package chime is the generated definition of the Matter Chime cluster (0x0556, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/closurecontrol` | Package closurecontrol is the generated definition of the Matter ClosureControl cluster (0x0104, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/closuredimension` | Package closuredimension is the generated definition of the Matter ClosureDimension cluster (0x0105, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/colorcontrol` | Package colorcontrol is the generated definition of the Matter ColorControl cluster (0x0300, revision 9), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/closurecontrol` | Package closurecontrol is the generated definition of the Matter ClosureControl cluster (0x0104, revision 1 in Matter 1.6, 2 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/closuredimension` | Package closuredimension is the generated definition of the Matter ClosureDimension cluster (0x0105, revision 1 in Matter 1.6, 2 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/colorcontrol` | Package colorcontrol is the generated definition of the Matter ColorControl cluster (0x0300, revision 9 in Matter 1.6, 10 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/commissionercontrol` | Package commissionercontrol is the generated definition of the Matter CommissionerControl cluster (0x0751, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/commoditymetering` | Package commoditymetering is the generated definition of the Matter CommodityMetering cluster (0x0B07, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/commodityprice` | Package commodityprice is the generated definition of the Matter CommodityPrice cluster (0x0095, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/commoditytariff` | Package commoditytariff is the generated definition of the Matter CommodityTariff cluster (0x0700, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/commoditytariff` | Package commoditytariff is the generated definition of the Matter CommodityTariff cluster (0x0700, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/contentappobserver` | Package contentappobserver is the generated definition of the Matter ContentAppObserver cluster (0x0510, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/contentcontrol` | Package contentcontrol is the generated definition of the Matter ContentControl cluster (0x050F, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/contentlauncher` | Package contentlauncher is the generated definition of the Matter ContentLauncher cluster (0x050A, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/contentlauncher` | Package contentlauncher is the generated definition of the Matter ContentLauncher cluster (0x050A, revision 2 in Matter 1.6, 3 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/descriptor` | Package descriptor is the generated definition of the Matter Descriptor cluster (0x001D, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/deviceenergymanagement` | Package deviceenergymanagement is the generated definition of the Matter DeviceEnergyManagement cluster (0x0098, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/deviceenergymanagementmode` | Package deviceenergymanagementmode is the generated definition of the Matter DeviceEnergyManagementMode cluster (0x009F, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/deviceenergymanagement` | Package deviceenergymanagement is the generated definition of the Matter DeviceEnergyManagement cluster (0x0098, revision 4 in Matter 1.6, 5 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/deviceenergymanagementmode` | Package deviceenergymanagementmode is the generated definition of the Matter DeviceEnergyManagementMode cluster (0x009F, revision 2 in Matter 1.6, 3 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/diagnosticlogs` | Package diagnosticlogs is the generated definition of the Matter DiagnosticLogs cluster (0x0032, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/dishwasheralarm` | Package dishwasheralarm is the generated definition of the Matter DishwasherAlarm cluster (0x005D, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/dishwashermode` | Package dishwashermode is the generated definition of the Matter DishwasherMode cluster (0x0059, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/doorlock` | Package doorlock is the generated definition of the Matter DoorLock cluster (0x0101, revision 10), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/dishwashermode` | Package dishwashermode is the generated definition of the Matter DishwasherMode cluster (0x0059, revision 3 in Matter 1.6, 4 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/doorlock` | Package doorlock is the generated definition of the Matter DoorLock cluster (0x0101, revision 10), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/ecosysteminformation` | Package ecosysteminformation is the generated definition of the Matter EcosystemInformation cluster (0x0750, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/electricalenergymeasurement` | Package electricalenergymeasurement is the generated definition of the Matter ElectricalEnergyMeasurement cluster (0x0091, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/electricalgridconditions` | Package electricalgridconditions is the generated definition of the Matter ElectricalGridConditions cluster (0x00A0, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/electricalpowermeasurement` | Package electricalpowermeasurement is the generated definition of the Matter ElectricalPowerMeasurement cluster (0x0090, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/energyevse` | Package energyevse is the generated definition of the Matter EnergyEvse cluster (0x0099, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/energyevsemode` | Package energyevsemode is the generated definition of the Matter EnergyEvseMode cluster (0x009D, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/energypreference` | Package energypreference is the generated definition of the Matter EnergyPreference cluster (0x009B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/energyevsemode` | Package energyevsemode is the generated definition of the Matter EnergyEvseMode cluster (0x009D, revision 2 in Matter 1.6, 3 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/energypreference` | Package energypreference is the generated definition of the Matter EnergyPreference cluster (0x009B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/ethernetnetworkdiagnostics` | Package ethernetnetworkdiagnostics is the generated definition of the Matter EthernetNetworkDiagnostics cluster (0x0037, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/fancontrol` | Package fancontrol is the generated definition of the Matter FanControl cluster (0x0202, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/fixedlabel` | Package fixedlabel is the generated definition of the Matter FixedLabel cluster (0x0040, revision 1, derived from Label), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/flowmeasurement` | Package flowmeasurement is the generated definition of the Matter FlowMeasurement cluster (0x0404, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/formaldehydeconcentrationmeasurement` | Package formaldehydeconcentrationmeasurement is the generated definition of the Matter FormaldehydeConcentrationMeasurement cluster (0x042B, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/formaldehydeconcentrationmeasurement` | Package formaldehydeconcentrationmeasurement is the generated definition of the Matter FormaldehydeConcentrationMeasurement cluster (0x042B, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/generalcommissioning` | Package generalcommissioning is the generated definition of the Matter GeneralCommissioning cluster (0x0030, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/generaldiagnostics` | Package generaldiagnostics is the generated definition of the Matter GeneralDiagnostics cluster (0x0033, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/groupcast` | Package groupcast is the generated definition of the Matter Groupcast cluster (0x0065, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/groupkeymanagement` | Package groupkeymanagement is the generated definition of the Matter GroupKeyManagement cluster (0x003F, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/groupcast` | Package groupcast is the generated definition of the Matter Groupcast cluster (0x0065, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/groupkeymanagement` | Package groupkeymanagement is the generated definition of the Matter GroupKeyManagement cluster (0x003F, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/groups` | Package groups is the generated definition of the Matter Groups cluster (0x0004, revision 4), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/hepafiltermonitoring` | Package hepafiltermonitoring is the generated definition of the Matter HepaFilterMonitoring cluster (0x0071, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/icdmanagement` | Package icdmanagement is the generated definition of the Matter IcdManagement cluster (0x0046, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
@@ -412,47 +412,48 @@ flowchart TD
 | `cluster/spec/keypadinput` | Package keypadinput is the generated definition of the Matter KeypadInput cluster (0x0509, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/laundrydryercontrols` | Package laundrydryercontrols is the generated definition of the Matter LaundryDryerControls cluster (0x004A, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/laundrywashercontrols` | Package laundrywashercontrols is the generated definition of the Matter LaundryWasherControls cluster (0x0053, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/laundrywashermode` | Package laundrywashermode is the generated definition of the Matter LaundryWasherMode cluster (0x0051, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/laundrywashermode` | Package laundrywashermode is the generated definition of the Matter LaundryWasherMode cluster (0x0051, revision 3 in Matter 1.6, 4 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/levelcontrol` | Package levelcontrol is the generated definition of the Matter LevelControl cluster (0x0008, revision 7), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/localizationconfiguration` | Package localizationconfiguration is the generated definition of the Matter LocalizationConfiguration cluster (0x002B, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/lowpower` | Package lowpower is the generated definition of the Matter LowPower cluster (0x0508, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/mediainput` | Package mediainput is the generated definition of the Matter MediaInput cluster (0x0507, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/messages` | Package messages is the generated definition of the Matter Messages cluster (0x0097, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/mediaplayback` | Package mediaplayback is the generated definition of the Matter MediaPlayback cluster (0x0506, revision 2 in Matter 1.6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/messages` | Package messages is the generated definition of the Matter Messages cluster (0x0097, revision 3 in Matter 1.6, 4 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/meteridentification` | Package meteridentification is the generated definition of the Matter MeterIdentification cluster (0x0B06, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/microwaveovencontrol` | Package microwaveovencontrol is the generated definition of the Matter MicrowaveOvenControl cluster (0x005F, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/microwaveovenmode` | Package microwaveovenmode is the generated definition of the Matter MicrowaveOvenMode cluster (0x005E, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/modeselect` | Package modeselect is the generated definition of the Matter ModeSelect cluster (0x0050, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/networkcommissioning` | Package networkcommissioning is the generated definition of the Matter NetworkCommissioning cluster (0x0031, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/nitrogendioxideconcentrationmeasurement` | Package nitrogendioxideconcentrationmeasurement is the generated definition of the Matter NitrogenDioxideConcentrationMeasurement cluster (0x0413, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/microwaveovenmode` | Package microwaveovenmode is the generated definition of the Matter MicrowaveOvenMode cluster (0x005E, revision 2 in Matter 1.6, 3 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/modeselect` | Package modeselect is the generated definition of the Matter ModeSelect cluster (0x0050, revision 2 in Matter 1.6, 3 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/networkcommissioning` | Package networkcommissioning is the generated definition of the Matter NetworkCommissioning cluster (0x0031, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/nitrogendioxideconcentrationmeasurement` | Package nitrogendioxideconcentrationmeasurement is the generated definition of the Matter NitrogenDioxideConcentrationMeasurement cluster (0x0413, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/occupancysensing` | Package occupancysensing is the generated definition of the Matter OccupancySensing cluster (0x0406, revision 7), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/onoff` | Package onoff is the generated definition of the Matter OnOff cluster (0x0006, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/operationalcredentials` | Package operationalcredentials is the generated definition of the Matter OperationalCredentials cluster (0x003E, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/onoff` | Package onoff is the generated definition of the Matter OnOff cluster (0x0006, revision 6 in Matter 1.6, 7 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/operationalcredentials` | Package operationalcredentials is the generated definition of the Matter OperationalCredentials cluster (0x003E, revision 2 in Matter 1.6, 3 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/operationalstate` | Package operationalstate is the generated definition of the Matter OperationalState cluster (0x0060, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/otasoftwareupdateprovider` | Package otasoftwareupdateprovider is the generated definition of the Matter OtaSoftwareUpdateProvider cluster (0x0029, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/otasoftwareupdaterequestor` | Package otasoftwareupdaterequestor is the generated definition of the Matter OtaSoftwareUpdateRequestor cluster (0x002A, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/ovencavityoperationalstate` | Package ovencavityoperationalstate is the generated definition of the Matter OvenCavityOperationalState cluster (0x0048, revision 2, derived from OperationalState), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/ovenmode` | Package ovenmode is the generated definition of the Matter OvenMode cluster (0x0049, revision 2, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/ozoneconcentrationmeasurement` | Package ozoneconcentrationmeasurement is the generated definition of the Matter OzoneConcentrationMeasurement cluster (0x0415, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/pm10concentrationmeasurement` | Package pm10concentrationmeasurement is the generated definition of the Matter Pm10ConcentrationMeasurement cluster (0x042D, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/pm1concentrationmeasurement` | Package pm1concentrationmeasurement is the generated definition of the Matter Pm1ConcentrationMeasurement cluster (0x042C, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/pm25concentrationmeasurement` | Package pm25concentrationmeasurement is the generated definition of the Matter Pm25ConcentrationMeasurement cluster (0x042A, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/powersource` | Package powersource is the generated definition of the Matter PowerSource cluster (0x002F, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/powersourceconfiguration` | Package powersourceconfiguration is the generated definition of the Matter PowerSourceConfiguration cluster (0x002E, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/powertopology` | Package powertopology is the generated definition of the Matter PowerTopology cluster (0x009C, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/ovenmode` | Package ovenmode is the generated definition of the Matter OvenMode cluster (0x0049, revision 2 in Matter 1.6, 3 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/ozoneconcentrationmeasurement` | Package ozoneconcentrationmeasurement is the generated definition of the Matter OzoneConcentrationMeasurement cluster (0x0415, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/pm10concentrationmeasurement` | Package pm10concentrationmeasurement is the generated definition of the Matter Pm10ConcentrationMeasurement cluster (0x042D, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/pm1concentrationmeasurement` | Package pm1concentrationmeasurement is the generated definition of the Matter Pm1ConcentrationMeasurement cluster (0x042C, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/pm25concentrationmeasurement` | Package pm25concentrationmeasurement is the generated definition of the Matter Pm25ConcentrationMeasurement cluster (0x042A, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/powersource` | Package powersource is the generated definition of the Matter PowerSource cluster (0x002F, revision 3 in Matter 1.6, 4 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/powersourceconfiguration` | Package powersourceconfiguration is the generated definition of the Matter PowerSourceConfiguration cluster (0x002E, revision 1 in Matter 1.6, 2 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/powertopology` | Package powertopology is the generated definition of the Matter PowerTopology cluster (0x009C, revision 1 in Matter 1.6, 2 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/pressuremeasurement` | Package pressuremeasurement is the generated definition of the Matter PressureMeasurement cluster (0x0403, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/pumpconfigurationandcontrol` | Package pumpconfigurationandcontrol is the generated definition of the Matter PumpConfigurationAndControl cluster (0x0200, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/pushavstreamtransport` | Package pushavstreamtransport is the generated definition of the Matter PushAvStreamTransport cluster (0x0555, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/radonconcentrationmeasurement` | Package radonconcentrationmeasurement is the generated definition of the Matter RadonConcentrationMeasurement cluster (0x042F, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/radonconcentrationmeasurement` | Package radonconcentrationmeasurement is the generated definition of the Matter RadonConcentrationMeasurement cluster (0x042F, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/refrigeratoralarm` | Package refrigeratoralarm is the generated definition of the Matter RefrigeratorAlarm cluster (0x0057, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode` | Package refrigeratorandtemperaturecontrolledcabinetmode is the generated definition of the Matter RefrigeratorAndTemperatureControlledCabinetMode cluster (0x0052, revision 3, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/refrigeratorandtemperaturecontrolledcabinetmode` | Package refrigeratorandtemperaturecontrolledcabinetmode is the generated definition of the Matter RefrigeratorAndTemperatureControlledCabinetMode cluster (0x0052, revision 3 in Matter 1.6, 4 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/relativehumiditymeasurement` | Package relativehumiditymeasurement is the generated definition of the Matter RelativeHumidityMeasurement cluster (0x0405, revision 5), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/rvccleanmode` | Package rvccleanmode is the generated definition of the Matter RvcCleanMode cluster (0x0055, revision 5, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/rvccleanmode` | Package rvccleanmode is the generated definition of the Matter RvcCleanMode cluster (0x0055, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/rvcoperationalstate` | Package rvcoperationalstate is the generated definition of the Matter RvcOperationalState cluster (0x0061, revision 3, derived from OperationalState), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/rvcrunmode` | Package rvcrunmode is the generated definition of the Matter RvcRunMode cluster (0x0054, revision 4, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/scenesmanagement` | Package scenesmanagement is the generated definition of the Matter ScenesManagement cluster (0x0062, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/rvcrunmode` | Package rvcrunmode is the generated definition of the Matter RvcRunMode cluster (0x0054, revision 4 in Matter 1.6, 5 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/scenesmanagement` | Package scenesmanagement is the generated definition of the Matter ScenesManagement cluster (0x0062, revision 1 in Matter 1.6, 2 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/servicearea` | Package servicearea is the generated definition of the Matter ServiceArea cluster (0x0150, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/smokecoalarm` | Package smokecoalarm is the generated definition of the Matter SmokeCoAlarm cluster (0x005C, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/smokeconcentrationmeasurement` | Package smokeconcentrationmeasurement is the generated definition of the Matter SmokeConcentrationMeasurement cluster (0x0434, revision 6 in Matter 1.7, derived from ConcentrationMeasurement), from parity/preview/1.7.json. |
 | `cluster/spec/softwarediagnostics` | Package softwarediagnostics is the generated definition of the Matter SoftwareDiagnostics cluster (0x0034, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/soilmeasurement` | Package soilmeasurement is the generated definition of the Matter SoilMeasurement cluster (0x0430, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/specjson` | Package specjson is the JSON form of a value of the generated cluster definitions (cluster/spec/&lt;cluster&gt;): a request or response command's payload, a struct, an event's data or an attribute's value, driven by the \[spec.Field\] the definition gives it — spec.CommandField, spec.AttributeField, spec.EventField — so that the snapshot's qualities, not the Go types, decide nullable and optional members: |
@@ -461,7 +462,8 @@ flowchart TD
 | `cluster/spec/temperaturealarm` | Package temperaturealarm is the generated definition of the Matter TemperatureAlarm cluster (0x0064, revision 1, derived from AlarmBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/temperaturecontrol` | Package temperaturecontrol is the generated definition of the Matter TemperatureControl cluster (0x0056, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/temperaturemeasurement` | Package temperaturemeasurement is the generated definition of the Matter TemperatureMeasurement cluster (0x0402, revision 6), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/thermostat` | Package thermostat is the generated definition of the Matter Thermostat cluster (0x0201, revision 11), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/thermostat` | Package thermostat is the generated definition of the Matter Thermostat cluster (0x0201, revision 11 in Matter 1.6, 12 in Matter 1.7), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
+| `cluster/spec/thermostatmode` | Package thermostatmode is the generated definition of the Matter ThermostatMode cluster (0x0063, revision 1 in Matter 1.7, derived from ModeBase), from parity/preview/1.7.json. |
 | `cluster/spec/thermostatuserinterfaceconfiguration` | Package thermostatuserinterfaceconfiguration is the generated definition of the Matter ThermostatUserInterfaceConfiguration cluster (0x0204, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/threadborderroutermanagement` | Package threadborderroutermanagement is the generated definition of the Matter ThreadBorderRouterManagement cluster (0x0452, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/threadnetworkdiagnostics` | Package threadnetworkdiagnostics is the generated definition of the Matter ThreadNetworkDiagnostics cluster (0x0035, revision 3), from the matter.js model at 2fc8945 (Matter 1.6.1). |
@@ -470,13 +472,13 @@ flowchart TD
 | `cluster/spec/timesynchronization` | Package timesynchronization is the generated definition of the Matter TimeSynchronization cluster (0x0038, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/tlscertificatemanagement` | Package tlscertificatemanagement is the generated definition of the Matter TlsCertificateManagement cluster (0x0801, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/tlsclientmanagement` | Package tlsclientmanagement is the generated definition of the Matter TlsClientManagement cluster (0x0802, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement` | Package totalvolatileorganiccompoundsconcentrationmeasurement is the generated definition of the Matter TotalVolatileOrganicCompoundsConcentrationMeasurement cluster (0x042E, revision 5, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement` | Package totalvolatileorganiccompoundsconcentrationmeasurement is the generated definition of the Matter TotalVolatileOrganicCompoundsConcentrationMeasurement cluster (0x042E, revision 5 in Matter 1.6, 6 in Matter 1.7, derived from ConcentrationMeasurement), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/unitlocalization` | Package unitlocalization is the generated definition of the Matter UnitLocalization cluster (0x002D, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/userlabel` | Package userlabel is the generated definition of the Matter UserLabel cluster (0x0041, revision 1, derived from Label), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/valveconfigurationandcontrol` | Package valveconfigurationandcontrol is the generated definition of the Matter ValveConfigurationAndControl cluster (0x0081, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/wakeonlan` | Package wakeonlan is the generated definition of the Matter WakeOnLan cluster (0x0503, revision 1), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/waterheatermanagement` | Package waterheatermanagement is the generated definition of the Matter WaterHeaterManagement cluster (0x0094, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
-| `cluster/spec/waterheatermode` | Package waterheatermode is the generated definition of the Matter WaterHeaterMode cluster (0x009E, revision 1, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1). |
+| `cluster/spec/waterheatermode` | Package waterheatermode is the generated definition of the Matter WaterHeaterMode cluster (0x009E, revision 1 in Matter 1.6, 2 in Matter 1.7, derived from ModeBase), from the matter.js model at 2fc8945 (Matter 1.6.1) and parity/preview/1.7.json. |
 | `cluster/spec/watertanklevelmonitoring` | Package watertanklevelmonitoring is the generated definition of the Matter WaterTankLevelMonitoring cluster (0x0079, revision 1, derived from ResourceMonitoring), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/webrtctransportprovider` | Package webrtctransportprovider is the generated definition of the Matter WebRtcTransportProvider cluster (0x0553, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
 | `cluster/spec/webrtctransportrequestor` | Package webrtctransportrequestor is the generated definition of the Matter WebRtcTransportRequestor cluster (0x0554, revision 2), from the matter.js model at 2fc8945 (Matter 1.6.1). |
@@ -596,7 +598,7 @@ flowchart TD
 | `internal/specbase` | Package specbase holds the helpers the cluster vocabulary (cluster/spec) and the server runtime (cluster/specserver) share that name no cluster/spec type: plain functions and a constant both packages import, so the runtime reads them without the vocabulary's seam (internal/vocabseam), which keeps only the helpers whose signature or body needs a cluster/spec type (ADR 0033 decision 6). |
 | `internal/valueenc` | Package valueenc runs one value encoder in isolation: on an encoder of its own, under a recover, and judged by what it wrote. |
 | `internal/versiondef` | Package versiondef resolves what the module keeps by Matter version (ADR 0039): the generated packages choose their definition with \[Line\], and a server takes what it is built from at the profile its configuration names (\[Check\], \[Derive\]), never from a package variable. |
-| `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve: a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile (ADR 0039). |
+| `internal/versionseam` | Package versionseam carries the one-way seam through which the module's tests add a Matter version the module does not serve (ADR 0039): a preview whose revisions differ from every served version's, so a test sees a value that did not come from the version's profile, and the version the module holds the definitions of and does not serve yet. |
 | `logring` | Package logring keeps the newest log records of a process in memory so a host can show them, for example in a diagnostics page of its own UI. |
 | `parity` | Package parity provides the matter.js HEAD schema snapshot to all matter-side parity tests in one embed location. |
 | `parity/preview` | Package preview holds the definitions of a Matter version matter.js does not model yet, as an overlay on the matter.js snapshot (ADR 0039 decisions 7 and 8), and merges the two: \[Snapshot\] returns a snapshot of the preview version in the form of parity/schema.json, which the generators and the cross-check read like the base. |

@@ -70,7 +70,7 @@ func runGenerator(t *testing.T, snap string) (root, out string, err error) {
 	if err := os.WriteFile(filepath.Join(root, "parity", "schema.json"), []byte(snap), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	b, err := exec.Command(schemaGenerator(t), "-root", root).CombinedOutput() //nolint:gosec // G204: the generator built above
+	b, err := exec.Command(schemaGenerator(t), "-root", root, "-inputs", "parity/schema.json").CombinedOutput() //nolint:gosec // G204: the generator built above
 	return root, string(b), err
 }
 
@@ -189,7 +189,7 @@ func TestGeneratorWritesNothingWhenItFails(t *testing.T) {
 			}
 		}
 	}
-	out, err := exec.Command(schemaGenerator(t), "-root", root).CombinedOutput() //nolint:gosec // G204: the generator built above
+	out, err := exec.Command(schemaGenerator(t), "-root", root, "-inputs", "parity/schema.json").CombinedOutput() //nolint:gosec // G204: the generator built above
 	if err == nil || !strings.Contains(string(out), "globalAttributeOrder") {
 		t.Fatalf("generator: %v, want the attribute order's refusal\n%s", err, out)
 	}

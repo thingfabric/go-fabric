@@ -59,7 +59,7 @@ var defApplicationStatusEnum = &spec.Enum{Name: "ApplicationStatusEnum", Bits: 8
 
 // ApplicationStatusEnumDef describes ApplicationStatusEnum in the Matter version of p.
 func ApplicationStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defApplicationStatusEnum)
+	return byVersion(p, defApplicationStatusEnum, defApplicationStatusEnum)
 }
 
 // ApplicationStruct is the ApplicationStruct struct.
@@ -91,7 +91,7 @@ var defApplicationStruct = &spec.Struct{Name: "ApplicationStruct", Fields: []spe
 
 // ApplicationStructDef describes ApplicationStruct in the Matter version of p.
 func ApplicationStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defApplicationStruct)
+	return byVersion(p, defApplicationStruct, defApplicationStruct)
 }
 
 func decodeAttrApplication(n spec.Node) (any, error) {
@@ -167,13 +167,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ApplicationBasic cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

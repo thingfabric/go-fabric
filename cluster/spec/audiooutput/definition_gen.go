@@ -86,7 +86,7 @@ var defOutputInfoStruct = &spec.Struct{Name: "OutputInfoStruct", Fields: []spec.
 
 // OutputInfoStructDef describes OutputInfoStruct in the Matter version of p.
 func OutputInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defOutputInfoStruct)
+	return byVersion(p, defOutputInfoStruct, defOutputInfoStruct)
 }
 
 // OutputTypeEnum is the OutputTypeEnum enum8.
@@ -112,7 +112,9 @@ var defOutputTypeEnum = &spec.Enum{Name: "OutputTypeEnum", Bits: 8, Values: []sp
 }}
 
 // OutputTypeEnumDef describes OutputTypeEnum in the Matter version of p.
-func OutputTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defOutputTypeEnum) }
+func OutputTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defOutputTypeEnum, defOutputTypeEnum)
+}
 
 // SelectOutputRequest is the SelectOutput command payload.
 type SelectOutputRequest struct {
@@ -225,13 +227,15 @@ var definition = &spec.Cluster{
 
 // Definition is the AudioOutput cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

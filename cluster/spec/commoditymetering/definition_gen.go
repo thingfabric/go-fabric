@@ -80,7 +80,7 @@ var defMeteredQuantityStruct = &spec.Struct{Name: "MeteredQuantityStruct", Field
 
 // MeteredQuantityStructDef describes MeteredQuantityStruct in the Matter version of p.
 func MeteredQuantityStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defMeteredQuantityStruct)
+	return byVersion(p, defMeteredQuantityStruct, defMeteredQuantityStruct)
 }
 
 // TariffUnitEnum is the TariffUnitEnum enum8.
@@ -98,7 +98,9 @@ var defTariffUnitEnum = &spec.Enum{Name: "TariffUnitEnum", Bits: 8, Values: []sp
 }}
 
 // TariffUnitEnumDef describes TariffUnitEnum in the Matter version of p.
-func TariffUnitEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defTariffUnitEnum) }
+func TariffUnitEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defTariffUnitEnum, defTariffUnitEnum)
+}
 
 func decodeAttrMeteredQuantity(n spec.Node) (any, error) {
 	if n.El.Type == tlv.TypeNull {
@@ -147,13 +149,15 @@ var definition = &spec.Cluster{
 
 // Definition is the CommodityMetering cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

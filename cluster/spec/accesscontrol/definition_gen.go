@@ -85,7 +85,7 @@ var defAccessControlAuxiliaryTypeEnum = &spec.Enum{Name: "AccessControlAuxiliary
 
 // AccessControlAuxiliaryTypeEnumDef describes AccessControlAuxiliaryTypeEnum in the Matter version of p.
 func AccessControlAuxiliaryTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAccessControlAuxiliaryTypeEnum)
+	return byVersion(p, defAccessControlAuxiliaryTypeEnum, defAccessControlAuxiliaryTypeEnum)
 }
 
 // AccessControlEntryAuthModeEnum is the AccessControlEntryAuthModeEnum enum8.
@@ -106,7 +106,7 @@ var defAccessControlEntryAuthModeEnum = &spec.Enum{Name: "AccessControlEntryAuth
 
 // AccessControlEntryAuthModeEnumDef describes AccessControlEntryAuthModeEnum in the Matter version of p.
 func AccessControlEntryAuthModeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAccessControlEntryAuthModeEnum)
+	return byVersion(p, defAccessControlEntryAuthModeEnum, defAccessControlEntryAuthModeEnum)
 }
 
 // AccessControlEntryPrivilegeEnum is the AccessControlEntryPrivilegeEnum enum8.
@@ -131,7 +131,7 @@ var defAccessControlEntryPrivilegeEnum = &spec.Enum{Name: "AccessControlEntryPri
 
 // AccessControlEntryPrivilegeEnumDef describes AccessControlEntryPrivilegeEnum in the Matter version of p.
 func AccessControlEntryPrivilegeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAccessControlEntryPrivilegeEnum)
+	return byVersion(p, defAccessControlEntryPrivilegeEnum, defAccessControlEntryPrivilegeEnum)
 }
 
 // AccessControlEntryStruct is the AccessControlEntryStruct struct.
@@ -210,7 +210,7 @@ var defAccessControlEntryStruct = &spec.Struct{Name: "AccessControlEntryStruct",
 
 // AccessControlEntryStructDef describes AccessControlEntryStruct in the Matter version of p.
 func AccessControlEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAccessControlEntryStruct)
+	return byVersion(p, defAccessControlEntryStruct, defAccessControlEntryStruct)
 }
 
 // AccessControlTargetStruct is the AccessControlTargetStruct struct.
@@ -246,7 +246,7 @@ var defAccessControlTargetStruct = &spec.Struct{Name: "AccessControlTargetStruct
 
 // AccessControlTargetStructDef describes AccessControlTargetStruct in the Matter version of p.
 func AccessControlTargetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAccessControlTargetStruct)
+	return byVersion(p, defAccessControlTargetStruct, defAccessControlTargetStruct)
 }
 
 // AccessControlExtensionStruct is the AccessControlExtensionStruct struct.
@@ -294,7 +294,7 @@ var defAccessControlExtensionStruct = &spec.Struct{Name: "AccessControlExtension
 
 // AccessControlExtensionStructDef describes AccessControlExtensionStruct in the Matter version of p.
 func AccessControlExtensionStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAccessControlExtensionStruct)
+	return byVersion(p, defAccessControlExtensionStruct, defAccessControlExtensionStruct)
 }
 
 // AccessRestrictionEntryStruct is the AccessRestrictionEntryStruct struct.
@@ -350,7 +350,7 @@ var defAccessRestrictionEntryStruct = &spec.Struct{Name: "AccessRestrictionEntry
 
 // AccessRestrictionEntryStructDef describes AccessRestrictionEntryStruct in the Matter version of p.
 func AccessRestrictionEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAccessRestrictionEntryStruct)
+	return byVersion(p, defAccessRestrictionEntryStruct, defAccessRestrictionEntryStruct)
 }
 
 // AccessRestrictionStruct is the AccessRestrictionStruct struct.
@@ -382,7 +382,7 @@ var defAccessRestrictionStruct = &spec.Struct{Name: "AccessRestrictionStruct", F
 
 // AccessRestrictionStructDef describes AccessRestrictionStruct in the Matter version of p.
 func AccessRestrictionStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defAccessRestrictionStruct)
+	return byVersion(p, defAccessRestrictionStruct, defAccessRestrictionStruct)
 }
 
 // AccessRestrictionTypeEnum is the AccessRestrictionTypeEnum enum8.
@@ -405,7 +405,7 @@ var defAccessRestrictionTypeEnum = &spec.Enum{Name: "AccessRestrictionTypeEnum",
 
 // AccessRestrictionTypeEnumDef describes AccessRestrictionTypeEnum in the Matter version of p.
 func AccessRestrictionTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAccessRestrictionTypeEnum)
+	return byVersion(p, defAccessRestrictionTypeEnum, defAccessRestrictionTypeEnum)
 }
 
 // ChangeTypeEnum is the ChangeTypeEnum enum8.
@@ -425,7 +425,9 @@ var defChangeTypeEnum = &spec.Enum{Name: "ChangeTypeEnum", Bits: 8, Values: []sp
 }}
 
 // ChangeTypeEnumDef describes ChangeTypeEnum in the Matter version of p.
-func ChangeTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defChangeTypeEnum) }
+func ChangeTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defChangeTypeEnum, defChangeTypeEnum)
+}
 
 // CommissioningAccessRestrictionEntryStruct is the CommissioningAccessRestrictionEntryStruct struct.
 type CommissioningAccessRestrictionEntryStruct struct {
@@ -476,7 +478,7 @@ var defCommissioningAccessRestrictionEntryStruct = &spec.Struct{Name: "Commissio
 
 // CommissioningAccessRestrictionEntryStructDef describes CommissioningAccessRestrictionEntryStruct in the Matter version of p.
 func CommissioningAccessRestrictionEntryStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defCommissioningAccessRestrictionEntryStruct)
+	return byVersion(p, defCommissioningAccessRestrictionEntryStruct, defCommissioningAccessRestrictionEntryStruct)
 }
 
 // ReviewFabricRestrictionsRequest is the ReviewFabricRestrictions command payload.
@@ -912,13 +914,15 @@ var definition = &spec.Cluster{
 
 // Definition is the AccessControl cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

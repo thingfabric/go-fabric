@@ -7,25 +7,38 @@ import (
 	"path/filepath"
 	"testing"
 
+	"thingfabric.dev/go-fabric/internal/versiontest"
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/script/versioninput"
 )
 
-// TestReadHasTheServedVersions: the generators read one snapshot of each
-// version the module serves, in its order.
-func TestReadHasTheServedVersions(t *testing.T) {
+// TestReadHasTheVersions: the generators read one snapshot of each version the
+// module serves, in its order, and then of those it holds the definitions of
+// and does not serve, whose profile only the seam makes resolve.
+func TestReadHasTheVersions(t *testing.T) {
 	t.Parallel()
 	in, err := versioninput.Read(filepath.Join("..", ".."))
 	if err != nil {
 		t.Fatal(err)
 	}
 	served := schema.VersionProfiles()
+	for _, i := range in {
+		if i.Unserved {
+			if _, ok := schema.VersionProfileOf(i.Line); ok {
+				t.Errorf("Matter %s resolves without the seam", i.Line)
+			}
+			served = append(served, versiontest.Of(i.Line))
+		}
+	}
 	if len(in) != len(served) {
-		t.Fatalf("%d inputs for %d served versions", len(in), len(served))
+		t.Fatalf("%d inputs for %d versions", len(in), len(served))
 	}
 	for i, p := range served {
 		if in[i].Line != p.Line() || in[i].Level != string(p.Level()) || len(in[i].Snapshot) == 0 {
 			t.Errorf("input %d is Matter %s (%s), want %s (%s)", i, in[i].Line, in[i].Level, p.Line(), p.Level())
+		}
+		if in[i].Overlay != p.Preview() {
+			t.Errorf("Matter %s: from an overlay %t, a preview %t", p.Line(), in[i].Overlay, p.Preview())
 		}
 	}
 	if _, err := versioninput.Read(t.TempDir()); err == nil {

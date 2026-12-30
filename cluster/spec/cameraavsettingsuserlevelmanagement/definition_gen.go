@@ -98,7 +98,9 @@ var defDPTZStruct = &spec.Struct{Name: "DPTZStruct", Fields: []spec.Field{
 }}
 
 // DPTZStructDef describes DPTZStruct in the Matter version of p.
-func DPTZStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defDPTZStruct) }
+func DPTZStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defDPTZStruct, defDPTZStruct)
+}
 
 // ViewportStruct is the ViewportStruct struct.
 type ViewportStruct struct {
@@ -136,7 +138,9 @@ var defViewportStruct = &spec.Struct{Name: "ViewportStruct", Fields: []spec.Fiel
 }}
 
 // ViewportStructDef describes ViewportStruct in the Matter version of p.
-func ViewportStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defViewportStruct) }
+func ViewportStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defViewportStruct, defViewportStruct)
+}
 
 // MPTZPresetStruct is the MPTZPresetStruct struct.
 type MPTZPresetStruct struct {
@@ -180,7 +184,7 @@ var defMPTZPresetStruct = &spec.Struct{Name: "MPTZPresetStruct", Fields: []spec.
 
 // MPTZPresetStructDef describes MPTZPresetStruct in the Matter version of p.
 func MPTZPresetStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defMPTZPresetStruct)
+	return byVersion(p, defMPTZPresetStruct, defMPTZPresetStruct)
 }
 
 // MPTZStruct is the MPTZStruct struct.
@@ -244,7 +248,9 @@ var defMPTZStruct = &spec.Struct{Name: "MPTZStruct", Fields: []spec.Field{
 }}
 
 // MPTZStructDef describes MPTZStruct in the Matter version of p.
-func MPTZStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defMPTZStruct) }
+func MPTZStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defMPTZStruct, defMPTZStruct)
+}
 
 // PhysicalMovementEnum is the PhysicalMovementEnum enum8.
 type PhysicalMovementEnum uint8
@@ -262,7 +268,7 @@ var defPhysicalMovementEnum = &spec.Enum{Name: "PhysicalMovementEnum", Bits: 8, 
 
 // PhysicalMovementEnumDef describes PhysicalMovementEnum in the Matter version of p.
 func PhysicalMovementEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defPhysicalMovementEnum)
+	return byVersion(p, defPhysicalMovementEnum, defPhysicalMovementEnum)
 }
 
 // MptzSetPositionRequest is the MptzSetPosition command payload.
@@ -773,13 +779,15 @@ var definition = &spec.Cluster{
 
 // Definition is the CameraAvSettingsUserLevelManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

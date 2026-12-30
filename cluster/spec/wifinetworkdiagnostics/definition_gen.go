@@ -91,7 +91,7 @@ var defAssociationFailureCauseEnum = &spec.Enum{Name: "AssociationFailureCauseEn
 
 // AssociationFailureCauseEnumDef describes AssociationFailureCauseEnum in the Matter version of p.
 func AssociationFailureCauseEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defAssociationFailureCauseEnum)
+	return byVersion(p, defAssociationFailureCauseEnum, defAssociationFailureCauseEnum)
 }
 
 // ConnectionStatusEnum is the ConnectionStatusEnum enum8.
@@ -110,7 +110,7 @@ var defConnectionStatusEnum = &spec.Enum{Name: "ConnectionStatusEnum", Bits: 8, 
 
 // ConnectionStatusEnumDef describes ConnectionStatusEnum in the Matter version of p.
 func ConnectionStatusEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defConnectionStatusEnum)
+	return byVersion(p, defConnectionStatusEnum, defConnectionStatusEnum)
 }
 
 // SecurityTypeEnum is the SecurityTypeEnum enum8.
@@ -137,7 +137,7 @@ var defSecurityTypeEnum = &spec.Enum{Name: "SecurityTypeEnum", Bits: 8, Values: 
 
 // SecurityTypeEnumDef describes SecurityTypeEnum in the Matter version of p.
 func SecurityTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defSecurityTypeEnum)
+	return byVersion(p, defSecurityTypeEnum, defSecurityTypeEnum)
 }
 
 // WiFiVersionEnum is the WiFiVersionEnum enum8.
@@ -165,7 +165,9 @@ var defWiFiVersionEnum = &spec.Enum{Name: "WiFiVersionEnum", Bits: 8, Values: []
 }}
 
 // WiFiVersionEnumDef describes WiFiVersionEnum in the Matter version of p.
-func WiFiVersionEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defWiFiVersionEnum) }
+func WiFiVersionEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defWiFiVersionEnum, defWiFiVersionEnum)
+}
 
 // ResetCountsRequest is the ResetCounts command payload.
 type ResetCountsRequest struct{}
@@ -417,13 +419,15 @@ var definition = &spec.Cluster{
 
 // Definition is the WiFiNetworkDiagnostics cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

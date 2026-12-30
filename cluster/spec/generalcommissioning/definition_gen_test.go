@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,34 +35,36 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureTermsAndConditions, FeatureNetworkRecovery)
-	for _, f := range []spec.FeatureBit{FeatureTermsAndConditions, FeatureNetworkRecovery} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureTermsAndConditions, FeatureNetworkRecovery)
+		for _, f := range []spec.FeatureBit{FeatureTermsAndConditions, FeatureNetworkRecovery} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[BasicCommissioningInfo](t, BasicCommissioningInfoDef(p))
+		spectest.CheckEnum[CommissioningErrorEnum](t, CommissioningErrorEnumDef(p), CommissioningErrorOk, CommissioningErrorValueOutsideRange, CommissioningErrorInvalidAuthentication, CommissioningErrorNoFailSafe, CommissioningErrorBusyWithOtherAdmin, CommissioningErrorRequiredTcNotAccepted, CommissioningErrorTcAcknowledgementsNotReceived, CommissioningErrorTcMinVersionNotMet)
+		spectest.CheckEnum[NetworkRecoveryReasonEnum](t, NetworkRecoveryReasonEnumDef(p), NetworkRecoveryReasonUnspecified, NetworkRecoveryReasonAuth, NetworkRecoveryReasonVisibility)
+		spectest.CheckEnum[RegulatoryLocationTypeEnum](t, RegulatoryLocationTypeEnumDef(p), RegulatoryLocationTypeIndoor, RegulatoryLocationTypeOutdoor, RegulatoryLocationTypeIndoorOutdoor)
 	}
-	spectest.CheckStruct[BasicCommissioningInfo](t, BasicCommissioningInfoDef(p))
-	spectest.CheckEnum[CommissioningErrorEnum](t, CommissioningErrorEnumDef(p), CommissioningErrorOk, CommissioningErrorValueOutsideRange, CommissioningErrorInvalidAuthentication, CommissioningErrorNoFailSafe, CommissioningErrorBusyWithOtherAdmin, CommissioningErrorRequiredTcNotAccepted, CommissioningErrorTcAcknowledgementsNotReceived, CommissioningErrorTcMinVersionNotMet)
-	spectest.CheckEnum[NetworkRecoveryReasonEnum](t, NetworkRecoveryReasonEnumDef(p), NetworkRecoveryReasonUnspecified, NetworkRecoveryReasonAuth, NetworkRecoveryReasonVisibility)
-	spectest.CheckEnum[RegulatoryLocationTypeEnum](t, RegulatoryLocationTypeEnumDef(p), RegulatoryLocationTypeIndoor, RegulatoryLocationTypeOutdoor, RegulatoryLocationTypeIndoorOutdoor)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, BasicCommissioningInfo{FailSafeExpiryLengthSeconds: uint16(1), MaxCumulativeFailsafeSeconds: uint16(1)}, spec.DecodeStruct[BasicCommissioningInfo])
-	spectest.RoundTripCommand(t, Definition(p), CmdArmFailSafe, spec.Request, ArmFailSafeRequest{ExpiryLengthSeconds: uint16(1), Breadcrumb: uint64(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdArmFailSafeResponse, spec.Response, ArmFailSafeResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetRegulatoryConfig, spec.Request, SetRegulatoryConfigRequest{NewRegulatoryConfig: RegulatoryLocationTypeEnum(0), CountryCode: "xx", Breadcrumb: uint64(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetRegulatoryConfigResponse, spec.Response, SetRegulatoryConfigResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdCommissioningComplete, spec.Request, CommissioningCompleteRequest{})
-	spectest.RoundTripCommand(t, Definition(p), CmdCommissioningCompleteResponse, spec.Response, CommissioningCompleteResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetTcAcknowledgements, spec.Request, SetTcAcknowledgementsRequest{TcVersion: uint16(1), TcUserResponse: uint16(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdSetTcAcknowledgementsResponse, spec.Response, SetTcAcknowledgementsResponse{ErrorCode: CommissioningErrorEnum(0)})
-	spectest.RoundTripAttribute(t, Definition(p), AttrBasicCommissioningInfo, BasicCommissioningInfo{FailSafeExpiryLengthSeconds: uint16(1), MaxCumulativeFailsafeSeconds: uint16(1)})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, BasicCommissioningInfo{FailSafeExpiryLengthSeconds: uint16(1), MaxCumulativeFailsafeSeconds: uint16(1)}, spec.DecodeStruct[BasicCommissioningInfo])
+		spectest.RoundTripCommand(t, Definition(p), CmdArmFailSafe, spec.Request, ArmFailSafeRequest{ExpiryLengthSeconds: uint16(1), Breadcrumb: uint64(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdArmFailSafeResponse, spec.Response, ArmFailSafeResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetRegulatoryConfig, spec.Request, SetRegulatoryConfigRequest{NewRegulatoryConfig: RegulatoryLocationTypeEnum(0), CountryCode: "xx", Breadcrumb: uint64(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetRegulatoryConfigResponse, spec.Response, SetRegulatoryConfigResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdCommissioningComplete, spec.Request, CommissioningCompleteRequest{})
+		spectest.RoundTripCommand(t, Definition(p), CmdCommissioningCompleteResponse, spec.Response, CommissioningCompleteResponse{ErrorCode: CommissioningErrorEnum(0), DebugText: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetTcAcknowledgements, spec.Request, SetTcAcknowledgementsRequest{TcVersion: uint16(1), TcUserResponse: uint16(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdSetTcAcknowledgementsResponse, spec.Response, SetTcAcknowledgementsResponse{ErrorCode: CommissioningErrorEnum(0)})
+		spectest.RoundTripAttribute(t, Definition(p), AttrBasicCommissioningInfo, BasicCommissioningInfo{FailSafeExpiryLengthSeconds: uint16(1), MaxCumulativeFailsafeSeconds: uint16(1)})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -155,7 +157,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

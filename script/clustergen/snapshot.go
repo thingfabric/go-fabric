@@ -45,9 +45,9 @@ type cluster struct {
 	// Extension is set for an entry of a host's "extensions": the
 	// elements a source adds to the standard cluster of this id and name.
 	Extension bool `json:"-"`
-	// note is the version note of a cluster of a union that not every
-	// version has ([versioninput.Note]).
-	note string
+	// raw is the cluster's whole JSON object, by which two versions'
+	// statements are compared.
+	raw json.RawMessage
 }
 
 type element struct {
@@ -146,6 +146,16 @@ type datatype struct {
 	// base's ([generator.sameAsBase]) reads it, not the decoded subset.
 	raw  json.RawMessage
 	note string // as cluster.note
+}
+
+// UnmarshalJSON decodes a cluster and keeps its raw JSON.
+func (c *cluster) UnmarshalJSON(b []byte) error {
+	type plain cluster
+	if err := json.Unmarshal(b, (*plain)(c)); err != nil {
+		return err
+	}
+	c.raw = append(json.RawMessage(nil), b...)
+	return nil
 }
 
 // UnmarshalJSON decodes a datatype and keeps its raw JSON.

@@ -71,7 +71,9 @@ var defActionErrorEnum = &spec.Enum{Name: "ActionErrorEnum", Bits: 8, Values: []
 }}
 
 // ActionErrorEnumDef describes ActionErrorEnum in the Matter version of p.
-func ActionErrorEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionErrorEnum) }
+func ActionErrorEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defActionErrorEnum, defActionErrorEnum)
+}
 
 // ActionStateEnum is the ActionStateEnum enum8.
 type ActionStateEnum uint8
@@ -92,7 +94,9 @@ var defActionStateEnum = &spec.Enum{Name: "ActionStateEnum", Bits: 8, Values: []
 }}
 
 // ActionStateEnumDef describes ActionStateEnum in the Matter version of p.
-func ActionStateEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionStateEnum) }
+func ActionStateEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defActionStateEnum, defActionStateEnum)
+}
 
 // ActionStruct is the ActionStruct struct.
 type ActionStruct struct {
@@ -138,7 +142,9 @@ var defActionStruct = &spec.Struct{Name: "ActionStruct", Fields: []spec.Field{
 }}
 
 // ActionStructDef describes ActionStruct in the Matter version of p.
-func ActionStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defActionStruct) }
+func ActionStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defActionStruct, defActionStruct)
+}
 
 // ActionTypeEnum is the ActionTypeEnum enum8.
 type ActionTypeEnum uint8
@@ -165,7 +171,9 @@ var defActionTypeEnum = &spec.Enum{Name: "ActionTypeEnum", Bits: 8, Values: []sp
 }}
 
 // ActionTypeEnumDef describes ActionTypeEnum in the Matter version of p.
-func ActionTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defActionTypeEnum) }
+func ActionTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defActionTypeEnum, defActionTypeEnum)
+}
 
 // CommandBits is the CommandBits map16.
 type CommandBits uint16
@@ -202,7 +210,9 @@ var defCommandBits = &spec.Bitmap{Name: "CommandBits", Bits: 16, Members: []spec
 }}
 
 // CommandBitsDef describes CommandBits in the Matter version of p.
-func CommandBitsDef(p *schema.VersionProfile) *spec.Bitmap { return byVersion(p, defCommandBits) }
+func CommandBitsDef(p *schema.VersionProfile) *spec.Bitmap {
+	return byVersion(p, defCommandBits, defCommandBits)
+}
 
 // EndpointListStruct is the EndpointListStruct struct.
 type EndpointListStruct struct {
@@ -257,7 +267,7 @@ var defEndpointListStruct = &spec.Struct{Name: "EndpointListStruct", Fields: []s
 
 // EndpointListStructDef describes EndpointListStruct in the Matter version of p.
 func EndpointListStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defEndpointListStruct)
+	return byVersion(p, defEndpointListStruct, defEndpointListStruct)
 }
 
 // EndpointListTypeEnum is the EndpointListTypeEnum enum8.
@@ -278,7 +288,7 @@ var defEndpointListTypeEnum = &spec.Enum{Name: "EndpointListTypeEnum", Bits: 8, 
 
 // EndpointListTypeEnumDef describes EndpointListTypeEnum in the Matter version of p.
 func EndpointListTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defEndpointListTypeEnum)
+	return byVersion(p, defEndpointListTypeEnum, defEndpointListTypeEnum)
 }
 
 // InstantActionRequest is the InstantAction command payload.
@@ -1116,13 +1126,15 @@ var definition = &spec.Cluster{
 
 // Definition is the Actions cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

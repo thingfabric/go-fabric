@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,35 +35,37 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureDirectCurrent, FeatureAlternatingCurrent, FeaturePolyphasePower, FeatureHarmonics, FeaturePowerQuality)
-	for _, f := range []spec.FeatureBit{FeatureDirectCurrent, FeatureAlternatingCurrent, FeaturePolyphasePower, FeatureHarmonics, FeaturePowerQuality} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureDirectCurrent, FeatureAlternatingCurrent, FeaturePolyphasePower, FeatureHarmonics, FeaturePowerQuality)
+		for _, f := range []spec.FeatureBit{FeatureDirectCurrent, FeatureAlternatingCurrent, FeaturePolyphasePower, FeatureHarmonics, FeaturePowerQuality} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[HarmonicMeasurementStruct](t, HarmonicMeasurementStructDef(p))
+		spectest.CheckStruct[MeasurementRangeStruct](t, MeasurementRangeStructDef(p))
+		spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef(p), MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
+		spectest.CheckEnum[PowerModeEnum](t, PowerModeEnumDef(p), PowerModeUnknown, PowerModeDc, PowerModeAc)
+		spectest.CheckStruct[MeasurementAccuracyStruct](t, MeasurementAccuracyStructDef(p))
+		spectest.CheckStruct[MeasurementAccuracyRangeStruct](t, MeasurementAccuracyRangeStructDef(p))
 	}
-	spectest.CheckStruct[HarmonicMeasurementStruct](t, HarmonicMeasurementStructDef(p))
-	spectest.CheckStruct[MeasurementRangeStruct](t, MeasurementRangeStructDef(p))
-	spectest.CheckEnum[MeasurementTypeEnum](t, MeasurementTypeEnumDef(p), MeasurementTypeUnspecified, MeasurementTypeVoltage, MeasurementTypeActiveCurrent, MeasurementTypeReactiveCurrent, MeasurementTypeApparentCurrent, MeasurementTypeActivePower, MeasurementTypeReactivePower, MeasurementTypeApparentPower, MeasurementTypeRmsVoltage, MeasurementTypeRmsCurrent, MeasurementTypeRmsPower, MeasurementTypeFrequency, MeasurementTypePowerFactor, MeasurementTypeNeutralCurrent, MeasurementTypeElectricalEnergy, MeasurementTypeReactiveEnergy, MeasurementTypeApparentEnergy)
-	spectest.CheckEnum[PowerModeEnum](t, PowerModeEnumDef(p), PowerModeUnknown, PowerModeDc, PowerModeAc)
-	spectest.CheckStruct[MeasurementAccuracyStruct](t, MeasurementAccuracyStructDef(p))
-	spectest.CheckStruct[MeasurementAccuracyRangeStruct](t, MeasurementAccuracyRangeStructDef(p))
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}, spec.DecodeStruct[HarmonicMeasurementStruct])
-	spectest.RoundTrip(t, MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementRangeStruct])
-	spectest.RoundTrip(t, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}, spec.DecodeStruct[MeasurementAccuracyStruct])
-	spectest.RoundTrip(t, MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementAccuracyRangeStruct])
-	spectest.RoundTripEvent(t, Definition(p), EventMeasurementPeriodRanges, MeasurementPeriodRangesEvent{Ranges: []MeasurementRangeStruct{MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}}})
-	spectest.RoundTripAttribute(t, Definition(p), AttrAccuracy, spec.List[MeasurementAccuracyStruct]([]MeasurementAccuracyStruct{MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrRanges, spec.List[MeasurementRangeStruct]([]MeasurementRangeStruct{MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrHarmonicCurrents, spec.List[HarmonicMeasurementStruct]([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrHarmonicPhases, spec.List[HarmonicMeasurementStruct]([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}, spec.DecodeStruct[HarmonicMeasurementStruct])
+		spectest.RoundTrip(t, MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementRangeStruct])
+		spectest.RoundTrip(t, MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}, spec.DecodeStruct[MeasurementAccuracyStruct])
+		spectest.RoundTrip(t, MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}, spec.DecodeStruct[MeasurementAccuracyRangeStruct])
+		spectest.RoundTripEvent(t, Definition(p), EventMeasurementPeriodRanges, MeasurementPeriodRangesEvent{Ranges: []MeasurementRangeStruct{MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}}})
+		spectest.RoundTripAttribute(t, Definition(p), AttrAccuracy, spec.List[MeasurementAccuracyStruct]([]MeasurementAccuracyStruct{MeasurementAccuracyStruct{MeasurementType: MeasurementTypeEnum(0), Measured: true, MinMeasuredValue: int64(1), MaxMeasuredValue: int64(1), AccuracyRanges: []MeasurementAccuracyRangeStruct{MeasurementAccuracyRangeStruct{RangeMin: int64(1), RangeMax: int64(1), PercentMax: spectest.Ptr(uint16(1)), PercentMin: spectest.Ptr(uint16(1)), PercentTypical: spectest.Ptr(uint16(1)), FixedMax: spectest.Ptr(uint64(1)), FixedMin: spectest.Ptr(uint64(1)), FixedTypical: spectest.Ptr(uint64(1))}}}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrRanges, spec.List[MeasurementRangeStruct]([]MeasurementRangeStruct{MeasurementRangeStruct{MeasurementType: MeasurementTypeEnum(0), Min: int64(1), Max: int64(1), StartTimestamp: spectest.Ptr(uint32(1)), EndTimestamp: spectest.Ptr(uint32(1)), MinTimestamp: spectest.Ptr(uint32(1)), MaxTimestamp: spectest.Ptr(uint32(1)), StartSystime: spectest.Ptr(uint64(1)), EndSystime: spectest.Ptr(uint64(1)), MinSystime: spectest.Ptr(uint64(1)), MaxSystime: spectest.Ptr(uint64(1))}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrHarmonicCurrents, spec.List[HarmonicMeasurementStruct]([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrHarmonicPhases, spec.List[HarmonicMeasurementStruct]([]HarmonicMeasurementStruct{HarmonicMeasurementStruct{Order: uint8(1), Measurement: spec.ValueOf(int64(1))}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -198,7 +200,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

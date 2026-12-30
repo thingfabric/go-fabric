@@ -57,7 +57,7 @@ var defKeypadLockoutEnum = &spec.Enum{Name: "KeypadLockoutEnum", Bits: 8, Values
 
 // KeypadLockoutEnumDef describes KeypadLockoutEnum in the Matter version of p.
 func KeypadLockoutEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defKeypadLockoutEnum)
+	return byVersion(p, defKeypadLockoutEnum, defKeypadLockoutEnum)
 }
 
 // ScheduleProgrammingVisibilityEnum is the ScheduleProgrammingVisibilityEnum enum8.
@@ -76,7 +76,7 @@ var defScheduleProgrammingVisibilityEnum = &spec.Enum{Name: "ScheduleProgramming
 
 // ScheduleProgrammingVisibilityEnumDef describes ScheduleProgrammingVisibilityEnum in the Matter version of p.
 func ScheduleProgrammingVisibilityEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defScheduleProgrammingVisibilityEnum)
+	return byVersion(p, defScheduleProgrammingVisibilityEnum, defScheduleProgrammingVisibilityEnum)
 }
 
 // TemperatureDisplayModeEnum is the TemperatureDisplayModeEnum enum8.
@@ -95,7 +95,7 @@ var defTemperatureDisplayModeEnum = &spec.Enum{Name: "TemperatureDisplayModeEnum
 
 // TemperatureDisplayModeEnumDef describes TemperatureDisplayModeEnum in the Matter version of p.
 func TemperatureDisplayModeEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defTemperatureDisplayModeEnum)
+	return byVersion(p, defTemperatureDisplayModeEnum, defTemperatureDisplayModeEnum)
 }
 
 var definition = &spec.Cluster{
@@ -125,13 +125,15 @@ var definition = &spec.Cluster{
 
 // Definition is the ThermostatUserInterfaceConfiguration cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

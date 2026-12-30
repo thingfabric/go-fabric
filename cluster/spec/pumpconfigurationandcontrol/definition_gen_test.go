@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,40 +35,42 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation)
-	for _, f := range []spec.FeatureBit{FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation)
+		for _, f := range []spec.FeatureBit{FeatureConstantPressure, FeatureCompensatedPressure, FeatureConstantFlow, FeatureConstantSpeed, FeatureConstantTemperature, FeatureAutomatic, FeatureLocalOperation} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckEnum[ControlModeEnum](t, ControlModeEnumDef(p), ControlModeConstantSpeed, ControlModeConstantPressure, ControlModeProportionalPressure, ControlModeConstantFlow, ControlModeConstantTemperature, ControlModeAutomatic)
+		spectest.CheckEnum[OperationModeEnum](t, OperationModeEnumDef(p), OperationModeNormal, OperationModeMinimum, OperationModeMaximum, OperationModeLocal)
+		spectest.CheckBitmap[PumpStatusBitmap](t, PumpStatusBitmapDef(p), PumpStatusDeviceFault, PumpStatusSupplyFault, PumpStatusSpeedLow, PumpStatusSpeedHigh, PumpStatusLocalOverride, PumpStatusRunning, PumpStatusRemotePressure, PumpStatusRemoteFlow, PumpStatusRemoteTemperature)
 	}
-	spectest.CheckEnum[ControlModeEnum](t, ControlModeEnumDef(p), ControlModeConstantSpeed, ControlModeConstantPressure, ControlModeProportionalPressure, ControlModeConstantFlow, ControlModeConstantTemperature, ControlModeAutomatic)
-	spectest.CheckEnum[OperationModeEnum](t, OperationModeEnumDef(p), OperationModeNormal, OperationModeMinimum, OperationModeMaximum, OperationModeLocal)
-	spectest.CheckBitmap[PumpStatusBitmap](t, PumpStatusBitmapDef(p), PumpStatusDeviceFault, PumpStatusSupplyFault, PumpStatusSpeedLow, PumpStatusSpeedHigh, PumpStatusLocalOverride, PumpStatusRunning, PumpStatusRemotePressure, PumpStatusRemoteFlow, PumpStatusRemoteTemperature)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripEvent(t, Definition(p), EventSupplyVoltageLow, SupplyVoltageLowEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventSupplyVoltageHigh, SupplyVoltageHighEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventPowerMissingPhase, PowerMissingPhaseEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventSystemPressureLow, SystemPressureLowEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventSystemPressureHigh, SystemPressureHighEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventDryRunning, DryRunningEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventMotorTemperatureHigh, MotorTemperatureHighEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventPumpMotorFatalFailure, PumpMotorFatalFailureEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventElectronicTemperatureHigh, ElectronicTemperatureHighEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventPumpBlocked, PumpBlockedEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventSensorFailure, SensorFailureEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventElectronicNonFatalFailure, ElectronicNonFatalFailureEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventElectronicFatalFailure, ElectronicFatalFailureEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventGeneralFault, GeneralFaultEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventLeakage, LeakageEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventAirDetection, AirDetectionEvent{})
-	spectest.RoundTripEvent(t, Definition(p), EventTurbineOperation, TurbineOperationEvent{})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripEvent(t, Definition(p), EventSupplyVoltageLow, SupplyVoltageLowEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventSupplyVoltageHigh, SupplyVoltageHighEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventPowerMissingPhase, PowerMissingPhaseEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventSystemPressureLow, SystemPressureLowEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventSystemPressureHigh, SystemPressureHighEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventDryRunning, DryRunningEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventMotorTemperatureHigh, MotorTemperatureHighEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventPumpMotorFatalFailure, PumpMotorFatalFailureEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventElectronicTemperatureHigh, ElectronicTemperatureHighEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventPumpBlocked, PumpBlockedEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventSensorFailure, SensorFailureEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventElectronicNonFatalFailure, ElectronicNonFatalFailureEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventElectronicFatalFailure, ElectronicFatalFailureEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventGeneralFault, GeneralFaultEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventLeakage, LeakageEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventAirDetection, AirDetectionEvent{})
+		spectest.RoundTripEvent(t, Definition(p), EventTurbineOperation, TurbineOperationEvent{})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -215,7 +217,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

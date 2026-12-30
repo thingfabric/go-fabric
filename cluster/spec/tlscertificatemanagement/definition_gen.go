@@ -108,7 +108,9 @@ var defTLSCertStruct = &spec.Struct{Name: "TLSCertStruct", Fields: []spec.Field{
 }}
 
 // TLSCertStructDef describes TLSCertStruct in the Matter version of p.
-func TLSCertStructDef(p *schema.VersionProfile) *spec.Struct { return byVersion(p, defTLSCertStruct) }
+func TLSCertStructDef(p *schema.VersionProfile) *spec.Struct {
+	return byVersion(p, defTLSCertStruct, defTLSCertStruct)
+}
 
 // TLSClientCertificateDetailStruct is the TLSClientCertificateDetailStruct struct.
 type TLSClientCertificateDetailStruct struct {
@@ -192,7 +194,7 @@ var defTLSClientCertificateDetailStruct = &spec.Struct{Name: "TLSClientCertifica
 
 // TLSClientCertificateDetailStructDef describes TLSClientCertificateDetailStruct in the Matter version of p.
 func TLSClientCertificateDetailStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defTLSClientCertificateDetailStruct)
+	return byVersion(p, defTLSClientCertificateDetailStruct, defTLSClientCertificateDetailStruct)
 }
 
 // ProvisionRootCertificateRequest is the ProvisionRootCertificate command payload.
@@ -992,13 +994,15 @@ var definition = &spec.Cluster{
 
 // Definition is the TlsCertificateManagement cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

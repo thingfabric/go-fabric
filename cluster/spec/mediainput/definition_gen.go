@@ -92,7 +92,7 @@ var defInputInfoStruct = &spec.Struct{Name: "InputInfoStruct", Fields: []spec.Fi
 
 // InputInfoStructDef describes InputInfoStruct in the Matter version of p.
 func InputInfoStructDef(p *schema.VersionProfile) *spec.Struct {
-	return byVersion(p, defInputInfoStruct)
+	return byVersion(p, defInputInfoStruct, defInputInfoStruct)
 }
 
 // InputTypeEnum is the InputTypeEnum enum8.
@@ -130,7 +130,9 @@ var defInputTypeEnum = &spec.Enum{Name: "InputTypeEnum", Bits: 8, Values: []spec
 }}
 
 // InputTypeEnumDef describes InputTypeEnum in the Matter version of p.
-func InputTypeEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defInputTypeEnum) }
+func InputTypeEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defInputTypeEnum, defInputTypeEnum)
+}
 
 // SelectInputRequest is the SelectInput command payload.
 type SelectInputRequest struct {
@@ -303,13 +305,15 @@ var definition = &spec.Cluster{
 
 // Definition is the MediaInput cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

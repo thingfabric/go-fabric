@@ -41,6 +41,11 @@ const (
 	FromMatterJS = "// " + SPDX + "\n// " + Copyright + portions + matterJSClaim + ".\n"
 )
 
+// OverlayNotice is the notice of the connectedhomeip files the overlays on the
+// matter.js snapshot (parity/preview) are made from, the "*" row of
+// [NoticesFile].
+const OverlayNotice = "2020-2026 Project CHIP Authors"
+
 // FromMatterJSAndCHIP opens a file generated from the matter.js model extract
 // that also has portions of a connectedhomeip file with this notice.
 func FromMatterJSAndCHIP(notice string) string {

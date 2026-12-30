@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,39 +35,41 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[Feature](t, Definition(p), FeatureDigitalPtz, FeatureMechanicalPan, FeatureMechanicalTilt, FeatureMechanicalZoom, FeatureMechanicalPresets)
-	for _, f := range []spec.FeatureBit{FeatureDigitalPtz, FeatureMechanicalPan, FeatureMechanicalTilt, FeatureMechanicalZoom, FeatureMechanicalPresets} {
-		if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
-			t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[Feature](t, Definition(p), FeatureDigitalPtz, FeatureMechanicalPan, FeatureMechanicalTilt, FeatureMechanicalZoom, FeatureMechanicalPresets)
+		for _, f := range []spec.FeatureBit{FeatureDigitalPtz, FeatureMechanicalPan, FeatureMechanicalTilt, FeatureMechanicalZoom, FeatureMechanicalPresets} {
+			if f.FeatureCluster() != ClusterID || f.FeatureMask() != uint32(f.(Feature)) {
+				t.Errorf("feature 0x%X: mask 0x%X, cluster 0x%X", uint32(f.(Feature)), f.FeatureMask(), f.FeatureCluster())
+			}
 		}
+		spectest.CheckStruct[DPTZStruct](t, DPTZStructDef(p))
+		spectest.CheckStruct[ViewportStruct](t, ViewportStructDef(p))
+		spectest.CheckStruct[MPTZPresetStruct](t, MPTZPresetStructDef(p))
+		spectest.CheckStruct[MPTZStruct](t, MPTZStructDef(p))
+		spectest.CheckEnum[PhysicalMovementEnum](t, PhysicalMovementEnumDef(p), PhysicalMovementIdle, PhysicalMovementMoving)
 	}
-	spectest.CheckStruct[DPTZStruct](t, DPTZStructDef(p))
-	spectest.CheckStruct[ViewportStruct](t, ViewportStructDef(p))
-	spectest.CheckStruct[MPTZPresetStruct](t, MPTZPresetStructDef(p))
-	spectest.CheckStruct[MPTZStruct](t, MPTZStructDef(p))
-	spectest.CheckEnum[PhysicalMovementEnum](t, PhysicalMovementEnumDef(p), PhysicalMovementIdle, PhysicalMovementMoving)
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTrip(t, DPTZStruct{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}}, spec.DecodeStruct[DPTZStruct])
-	spectest.RoundTrip(t, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}, spec.DecodeStruct[ViewportStruct])
-	spectest.RoundTrip(t, MPTZPresetStruct{PresetId: uint8(1), Name: "x", Settings: MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}}, spec.DecodeStruct[MPTZPresetStruct])
-	spectest.RoundTrip(t, MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}, spec.DecodeStruct[MPTZStruct])
-	spectest.RoundTripCommand(t, Definition(p), CmdMptzSetPosition, spec.Request, MptzSetPositionRequest{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdMptzRelativeMove, spec.Request, MptzRelativeMoveRequest{PanDelta: spectest.Ptr(int16(1)), TiltDelta: spectest.Ptr(int16(1)), ZoomDelta: spectest.Ptr(int8(1))})
-	spectest.RoundTripCommand(t, Definition(p), CmdMptzMoveToPreset, spec.Request, MptzMoveToPresetRequest{PresetId: uint8(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdMptzSavePreset, spec.Request, MptzSavePresetRequest{PresetId: spectest.Ptr(uint8(1)), Name: "x"})
-	spectest.RoundTripCommand(t, Definition(p), CmdMptzRemovePreset, spec.Request, MptzRemovePresetRequest{PresetId: uint8(1)})
-	spectest.RoundTripCommand(t, Definition(p), CmdDptzSetViewport, spec.Request, DptzSetViewportRequest{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}})
-	spectest.RoundTripCommand(t, Definition(p), CmdDptzRelativeMove, spec.Request, DptzRelativeMoveRequest{VideoStreamId: uint16(1), DeltaX: spectest.Ptr(int16(1)), DeltaY: spectest.Ptr(int16(1)), ZoomDelta: spectest.Ptr(int8(1))})
-	spectest.RoundTripAttribute(t, Definition(p), AttrMptzPosition, MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))})
-	spectest.RoundTripAttribute(t, Definition(p), AttrMptzPresets, spec.List[MPTZPresetStruct]([]MPTZPresetStruct{MPTZPresetStruct{PresetId: uint8(1), Name: "x", Settings: MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}}}))
-	spectest.RoundTripAttribute(t, Definition(p), AttrDptzStreams, spec.List[DPTZStruct]([]DPTZStruct{DPTZStruct{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}}}))
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTrip(t, DPTZStruct{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}}, spec.DecodeStruct[DPTZStruct])
+		spectest.RoundTrip(t, ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}, spec.DecodeStruct[ViewportStruct])
+		spectest.RoundTrip(t, MPTZPresetStruct{PresetId: uint8(1), Name: "x", Settings: MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}}, spec.DecodeStruct[MPTZPresetStruct])
+		spectest.RoundTrip(t, MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}, spec.DecodeStruct[MPTZStruct])
+		spectest.RoundTripCommand(t, Definition(p), CmdMptzSetPosition, spec.Request, MptzSetPositionRequest{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdMptzRelativeMove, spec.Request, MptzRelativeMoveRequest{PanDelta: spectest.Ptr(int16(1)), TiltDelta: spectest.Ptr(int16(1)), ZoomDelta: spectest.Ptr(int8(1))})
+		spectest.RoundTripCommand(t, Definition(p), CmdMptzMoveToPreset, spec.Request, MptzMoveToPresetRequest{PresetId: uint8(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdMptzSavePreset, spec.Request, MptzSavePresetRequest{PresetId: spectest.Ptr(uint8(1)), Name: "x"})
+		spectest.RoundTripCommand(t, Definition(p), CmdMptzRemovePreset, spec.Request, MptzRemovePresetRequest{PresetId: uint8(1)})
+		spectest.RoundTripCommand(t, Definition(p), CmdDptzSetViewport, spec.Request, DptzSetViewportRequest{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}})
+		spectest.RoundTripCommand(t, Definition(p), CmdDptzRelativeMove, spec.Request, DptzRelativeMoveRequest{VideoStreamId: uint16(1), DeltaX: spectest.Ptr(int16(1)), DeltaY: spectest.Ptr(int16(1)), ZoomDelta: spectest.Ptr(int8(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrMptzPosition, MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))})
+		spectest.RoundTripAttribute(t, Definition(p), AttrMptzPresets, spec.List[MPTZPresetStruct]([]MPTZPresetStruct{MPTZPresetStruct{PresetId: uint8(1), Name: "x", Settings: MPTZStruct{Pan: spectest.Ptr(int16(1)), Tilt: spectest.Ptr(int16(1)), Zoom: spectest.Ptr(uint8(1))}}}))
+		spectest.RoundTripAttribute(t, Definition(p), AttrDptzStreams, spec.List[DPTZStruct]([]DPTZStruct{DPTZStruct{VideoStreamId: uint16(1), Viewport: ViewportStruct{X1: uint16(1), Y1: uint16(1), X2: uint16(1), Y2: uint16(1)}}}))
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
@@ -151,7 +153,7 @@ func TestTypedServer(t *testing.T) {
 	stored := sample.AttributeValues()
 	var device State
 	device.FromAttributeValues(func(id datatype.AttributeID) (any, bool) { v, ok := stored[id]; return v, ok })
-	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.6")), stored))
+	peer, absent := StateFrom(spectest.WireValues(t, Definition(versiontest.Of("1.7")), stored))
 	spectest.EqualState(t, peer, device)
 	// Each State holds the patch it was read from, so a value
 	// FromAttributeValues reads but does not store fails here.

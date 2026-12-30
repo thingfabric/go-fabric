@@ -54,7 +54,7 @@ var defApplyUpdateActionEnum = &spec.Enum{Name: "ApplyUpdateActionEnum", Bits: 8
 
 // ApplyUpdateActionEnumDef describes ApplyUpdateActionEnum in the Matter version of p.
 func ApplyUpdateActionEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defApplyUpdateActionEnum)
+	return byVersion(p, defApplyUpdateActionEnum, defApplyUpdateActionEnum)
 }
 
 // DownloadProtocolEnum is the DownloadProtocolEnum enum8.
@@ -77,7 +77,7 @@ var defDownloadProtocolEnum = &spec.Enum{Name: "DownloadProtocolEnum", Bits: 8, 
 
 // DownloadProtocolEnumDef describes DownloadProtocolEnum in the Matter version of p.
 func DownloadProtocolEnumDef(p *schema.VersionProfile) *spec.Enum {
-	return byVersion(p, defDownloadProtocolEnum)
+	return byVersion(p, defDownloadProtocolEnum, defDownloadProtocolEnum)
 }
 
 // StatusEnum is the StatusEnum enum8.
@@ -99,7 +99,9 @@ var defStatusEnum = &spec.Enum{Name: "StatusEnum", Bits: 8, Values: []spec.EnumV
 }}
 
 // StatusEnumDef describes StatusEnum in the Matter version of p.
-func StatusEnumDef(p *schema.VersionProfile) *spec.Enum { return byVersion(p, defStatusEnum) }
+func StatusEnumDef(p *schema.VersionProfile) *spec.Enum {
+	return byVersion(p, defStatusEnum, defStatusEnum)
+}
 
 // QueryImageRequest is the QueryImage command payload.
 type QueryImageRequest struct {
@@ -519,13 +521,15 @@ var definition = &spec.Cluster{
 
 // Definition is the OtaSoftwareUpdateProvider cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

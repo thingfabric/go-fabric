@@ -85,7 +85,7 @@ var defAlarmModeBitmap = &spec.Bitmap{Name: "AlarmModeBitmap", Bits: 8, Members:
 
 // AlarmModeBitmapDef describes AlarmModeBitmap in the Matter version of p.
 func AlarmModeBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defAlarmModeBitmap)
+	return byVersion(p, defAlarmModeBitmap, defAlarmModeBitmap)
 }
 
 // SensorFaultBitmap is the SensorFaultBitmap map16.
@@ -102,7 +102,7 @@ var defSensorFaultBitmap = &spec.Bitmap{Name: "SensorFaultBitmap", Bits: 16, Mem
 
 // SensorFaultBitmapDef describes SensorFaultBitmap in the Matter version of p.
 func SensorFaultBitmapDef(p *schema.VersionProfile) *spec.Bitmap {
-	return byVersion(p, defSensorFaultBitmap)
+	return byVersion(p, defSensorFaultBitmap, defSensorFaultBitmap)
 }
 
 // SuppressAlarmRequest is the SuppressAlarm command payload.
@@ -338,13 +338,15 @@ var definition = &spec.Cluster{
 
 // Definition is the BooleanStateConfiguration cluster in the Matter version of p, nil for a
 // version without the cluster. It panics without p.
-func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition) }
+func Definition(p *schema.VersionProfile) *spec.Cluster { return byVersion(p, definition, definition) }
 
 // byVersion is the value of p's Matter version, nil for one that has none.
-func byVersion[T any](p *schema.VersionProfile, atV1_6 *T) (at *T) {
+func byVersion[T any](p *schema.VersionProfile, atV1_6, atV1_7 *T) (at *T) {
 	switch versiondef.Line(p, "the definition of "+Name) {
 	case "1.6":
 		at = atV1_6
+	case "1.7":
+		at = atV1_7
 	}
 	return at
 }

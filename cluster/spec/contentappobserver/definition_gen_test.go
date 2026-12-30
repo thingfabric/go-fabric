@@ -26,7 +26,7 @@ var _ = spec.Register
 // the matter.js snapshot it was generated from.
 func TestDefinitionMatchesSnapshot(t *testing.T) {
 	t.Parallel()
-	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6")} {
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
 		spectest.CheckDefinition(t, p, Definition(p))
 	}
 }
@@ -35,18 +35,20 @@ func TestDefinitionMatchesSnapshot(t *testing.T) {
 // against the definition and the datatype descriptors.
 func TestConstantsMatchTheDefinition(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.CheckFeatures[uint32](t, Definition(p))
-	spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusUnexpectedData)
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.CheckFeatures[uint32](t, Definition(p))
+		spectest.CheckEnum[StatusEnum](t, StatusEnumDef(p), StatusSuccess, StatusUnexpectedData)
+	}
 }
 
 // TestCodecsRoundTrip encodes a populated value of every generated
 // struct and payload and decodes it back.
 func TestCodecsRoundTrip(t *testing.T) {
 	t.Parallel()
-	p := versiontest.Of("1.6")
-	spectest.RoundTripCommand(t, Definition(p), CmdContentAppMessage, spec.Request, ContentAppMessageRequest{Data: "x", EncodingHint: spectest.Ptr("x")})
-	spectest.RoundTripCommand(t, Definition(p), CmdContentAppMessageResponse, spec.Response, ContentAppMessageResponse{Status: StatusEnum(0), Data: spectest.Ptr("x"), EncodingHint: spectest.Ptr("x")})
+	for _, p := range []*schema.VersionProfile{versiontest.Of("1.6"), versiontest.Of("1.7")} {
+		spectest.RoundTripCommand(t, Definition(p), CmdContentAppMessage, spec.Request, ContentAppMessageRequest{Data: "x", EncodingHint: spectest.Ptr("x")})
+		spectest.RoundTripCommand(t, Definition(p), CmdContentAppMessageResponse, spec.Response, ContentAppMessageResponse{Status: StatusEnum(0), Data: spectest.Ptr("x"), EncodingHint: spectest.Ptr("x")})
+	}
 }
 
 // TestCloneIsDeep holds every generated Clone to a deep copy:
