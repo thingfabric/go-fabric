@@ -693,7 +693,7 @@
     {
       "file": "cluster/spec/cameraavstreammanagement/definition_gen.go",
       "tree": "connectedhomeip",
-      "line": 1987,
+      "line": 1997,
       "citation": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp:2689-2697",
       "resolved": "src/app/clusters/camera-av-stream-management-server/CameraAVStreamManagementCluster.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",
@@ -704,7 +704,7 @@
     {
       "file": "cluster/spec/pushavstreamtransport/definition_gen.go",
       "tree": "connectedhomeip",
-      "line": 653,
+      "line": 657,
       "citation": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp:755-761",
       "resolved": "src/app/clusters/push-av-stream-transport-server/PushAVStreamTransportLogic.cpp",
       "at": "043d5633caf595cf69465d9fe9ae69d58b729ab9",

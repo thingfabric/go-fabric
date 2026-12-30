@@ -19,6 +19,7 @@ import (
 	"testing"
 
 	"thingfabric.dev/go-fabric/parity"
+	"thingfabric.dev/go-fabric/parity/preview"
 )
 
 // fixtureRepo is a git repository with three commits: the markers present
@@ -510,5 +511,42 @@ func TestGitShowTellsAbsentFromUnreadable(t *testing.T) {
 	}
 	if _, err := (gitRepo{dir: t.TempDir()}).show(sha, "a.ts"); err == nil || errors.Is(err, errNoFile) {
 		t.Errorf("show outside a repository: %v, want an error that is not errNoFile", err)
+	}
+}
+
+// TestEveryPartOfThePreviewIsARow holds the register to the overlays of the
+// preview versions in both directions: each cluster and device type an
+// overlay changes is a row "BD-Matter-Preview<nn>-<Name>", and no such row
+// stands for anything else (ADR 0039 decision 11).
+func TestEveryPartOfThePreviewIsARow(t *testing.T) {
+	t.Parallel()
+	rows := map[string]bool{}
+	for _, r := range committedRegister(t) {
+		if strings.HasPrefix(r.entry, "BD-Matter-Preview") {
+			rows[r.entry] = true
+		}
+	}
+	for _, version := range preview.Versions() {
+		o, err := preview.LoadOverlay(version)
+		if err != nil {
+			t.Fatal(err)
+		}
+		prefix := "BD-Matter-Preview" + strings.ReplaceAll(version, ".", "") + "-"
+		want := make([]string, 0, len(o.Clusters)+len(o.DeviceTypes))
+		for _, c := range o.Clusters {
+			want = append(want, prefix+c.Name)
+		}
+		for _, d := range o.DeviceTypes {
+			want = append(want, prefix+"DeviceType-"+d.Name)
+		}
+		for _, entry := range want {
+			if !rows[entry] {
+				t.Errorf("the overlay of %s changes what has no row %s", version, entry)
+			}
+			delete(rows, entry)
+		}
+	}
+	for entry := range rows {
+		t.Errorf("the row %s is of nothing an overlay changes", entry)
 	}
 }

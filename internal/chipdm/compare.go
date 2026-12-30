@@ -712,7 +712,8 @@ func (c *comparer) quality(path []string, chip, ours *Element, ctx elemCtx) {
 	}
 	// Not a rule of compare.ts: the snapshot's side is matter.js
 	// packages/model/src/standard/elements/thermostat-cluster.element.ts:146-169,
-	// where the deprecated setback attributes have their qualities.
+	// where the deprecated setback attributes, OccupiedSetback to
+	// UnoccupiedSetbackMax, have their qualities.
 	if chip.Quality == nil && chip.Undescribed {
 		c.normalize("quality-undescribed")
 		return

@@ -38,7 +38,8 @@ matter.js is the reference implementation this module follows
 - **Extracted:** the Matter data model (cluster and device-type definitions,
   ids, revisions, conformance, constraints, defaults, access), embedded as
   `parity/schema.json`; `schema/`, `cluster/spec/` and `device/` are
-  generated from it.
+  generated from it, for Matter 1.7 with what connectedhomeip states of it
+  (below).
 - **Mirrored:** behaviour, defaults, status codes and wire shape; the Go
   files cite the matter.js `path:function` they mirror.
 - **Ported:** matter.js's tests, by meaning, in the `*parity_matterjs_test.go`
@@ -322,7 +323,9 @@ matter.js leaves a behaviour open. Derived from it:
   `src/app/SpecificationDefinedRevisions.h`, embedded as
   `parity/preview/1.7.json`; the values of `parity/preview/1.7.fills.json` come
   from the files each entry names. Descriptions are not taken over. They reach
-  a build that imports `parity/preview`. No value comes from
+  a build that imports `parity/preview`, and every build through the files of
+  `schema/`, `cluster/spec/` and `device/` generated from them, whose header
+  names connectedhomeip beside matter.js. No value comes from
   `data_model/`; at generation time it decides which values of the XML are
   taken.
 - **Mirrored:** the behaviour of cluster servers matter.js serves without

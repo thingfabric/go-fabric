@@ -176,7 +176,13 @@ Matter version the module defines (`script/versioninput`): a package has one
 set of Go types for all of them and one complete definition for each, and what
 two versions state alike is written once. The versions may not contradict each
 other in what a Go type can hold only once — an element of one name with two
-ids, a type of two shapes: the generator stops and names both. The values of
+ids, a type of two shapes: the generator stops and names both. A payload the
+versions read differently has a decoder for each (`decode…AtV1_6`). The snapshot
+of 1.7 is `parity/schema.json` with the overlay of `parity/preview` merged in
+([the version in preview](chip-datamodel-crosscheck.md#the-version-in-preview)),
+and no host can name 1.7 yet. The generators write the identifiers only it has
+to `script/apidiff/preview`, where `make apidiff-check` finds what is no break
+(ADR 0039 decision 10). The values of
 1.6 are held to digests taken before the definitions were split by version
 (`cluster/spec/testdata`, `schema/testdata`, `device/testdata`).
 
@@ -197,6 +203,23 @@ new snapshot.
 is stale, and generates and compiles every cluster of the new snapshot;
 `go test ./script/devicegen/...` fails when a committed device file is stale
 or a new snapshot device type is in neither of its lists.
+
+What holds the two versions apart:
+
+- `cluster/spec`: a definition of 1.7 differs from that of 1.6 where the
+  overlay, a fill or a removal names the element, and nowhere else
+  (`TestTheNextVersionDiffersWhereItsOverlaySays`); a payload with a decoder for
+  each version is read by the presence and the bounds of its own
+  (`TestAPayloadOfTwoVersions`).
+- `endpoint`: no attribute, command or event that only another version has is
+  reachable, whatever server a host brings
+  (`TestAForeignElementIsNotReachable`).
+- `device` and `fabrictest`: every device type is built at 1.7 and serves that
+  version's definitions, and nodes and controllers of both versions are paired
+  in all four combinations (`TestTheNextVersionServesItsDefinitions`,
+  `TestTheNextVersionOnTheWire`).
+- `script/aheadcheck`: each cluster and device type the overlay changes is a row
+  of the *Ahead of matter.js* register (`TestEveryPartOfThePreviewIsARow`).
 
 `make chipdm-check` ([ADR 0015](adr/0015-chip-data-model-read-at-run-time.md))
 compares the whole snapshot with connectedhomeip's `data_model/<version>`

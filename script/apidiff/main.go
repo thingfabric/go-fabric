@@ -291,15 +291,8 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 	}
 	if len(moves) > 0 {
 		fmt.Printf("apidiff: %s: %d change(s) against %s only move the module path %s → %s\n", t.Path, len(moves), base, oldRoot, module)
-		if check {
-			text, err := unreleased(changelog, base)
-			if err != nil {
-				return false, err
-			}
-			if !word(module).MatchString(text) {
-				fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
-				return false, nil
-			}
+		if ok, err := moveAnnounced(t, base, check, changelog); err != nil || !ok {
+			return false, err
 		}
 	}
 	if t.Dir == "." {
@@ -333,6 +326,23 @@ func compare(t target, base, head, tmp, tool string, check bool, changelog strin
 		fmt.Printf("  %s (name %q)\n", c.Line, c.Symbol)
 	}
 	return false, nil
+}
+
+// moveAnnounced reports whether the CHANGELOG names the module's path, which a
+// move demands with check.
+func moveAnnounced(t target, base string, check bool, changelog string) (bool, error) {
+	if !check {
+		return true, nil
+	}
+	text, err := unreleased(changelog, base)
+	if err != nil {
+		return false, err
+	}
+	if !word(module).MatchString(text) {
+		fmt.Printf("apidiff: %s: the move to %s is not named under [Unreleased] or a release newer than %s (### Changed, ### Removed or ### Deprecated) in CHANGELOG.md\n", t.Path, module, base)
+		return false, nil
+	}
+	return true, nil
 }
 
 // released leaves out of changes those of the identifiers only a preview

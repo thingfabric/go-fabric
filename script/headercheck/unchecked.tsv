@@ -55,6 +55,7 @@ mkdocs.yml	header	own	tool configuration; its comments are measured
 notes/parity/matter/	header	own	fixture generators without a header line, which run inside the matter.js tree; their comments are measured
 schema/testdata/tables-1.6.tsv	header,overlap	data	test data: the digests a test compares with
 script/aheadcheck/caught-up.txt	header,overlap	own	a list a check reads
+script/apidiff/preview/	header,overlap	generated	lists of identifiers, written by the generators and read by script/apidiff
 script/citecheck/chip.json	header	generated	a list its guard writes from the tree
 script/citecheck/drift.json	header	generated	a list its guard writes from the tree
 script/citecheck/registers.json	header	generated	a list its guard writes from the tree

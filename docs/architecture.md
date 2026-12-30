@@ -148,7 +148,12 @@ before. The second built-in policy composes at a specification level
 (`surface.Policies.Level`, the daemon's `--spec-level`): a Matter revision
 matter.js has shipped, whose table (`schema.Levels`, `schema/levels_gen.go`)
 is generated from matter.js's release tags (`parity/levels/`), never from
-connectedhomeip's XML ([spec levels](reference/spec-levels.md)). The
+connectedhomeip's XML ([spec levels](reference/spec-levels.md)). The level of
+a version in preview comes from its overlay and is not listed until the version
+is served. Before any policy the version itself decides: what only another
+Matter version has is not served, whether a device declares it or a host's own
+server brings it (`schema.VersionProfile.Foreign`), and the report has a
+decision for each (`surface.ReasonAbsentAtVersion`). The
 third axis is the controller profile (`surface.Policies.Profiles`, the
 daemon's `--profile`), generated from the evidence register
 [`notes/parity/controller_profiles.md`](https://github.com/thingfabric/go-fabric/blob/main/notes/parity/controller_profiles.md):
