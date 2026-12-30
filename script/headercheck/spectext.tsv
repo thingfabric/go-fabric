@@ -2005,10 +2005,10 @@ cluster/modebase/modebase_server_test.go	735a6d26a2a6	0
 cluster/modebase/modebase_tranche_parity_matterjs_test.go	acf2312a6d43	0
 cluster/modebase/modebase_tranche_test.go	eebb5f8fcd3f	0
 cluster/modebase/set_one_commit_test.go	134d56c34c5a	0
-cluster/modebase/thermostat_mode_test.go	f4aa56581768	0
+cluster/modebase/thermostat_mode_test.go	3aa67cf5f274	0
 cluster/modebase/typed.go	4cf855fb85e0	0
 cluster/modebase/typed_test.go	7b603c950bad	0
-cluster/modebase/version_required_test.go	45d120efb3d4	0
+cluster/modebase/version_required_test.go	c1a7f0817e48	0
 cluster/modeselect/held_internal_test.go	c5c537a86aed	0
 cluster/modeselect/modeselect_parity_matterjs_test.go	a097378c2722	0
 cluster/modeselect/modeselect_server.go	e1ed893b15e2	0
@@ -2019,7 +2019,7 @@ cluster/modeselect/must_server_test.go	e71fda5bb1b2	0
 cluster/modeselect/origin_test.go	732f4b0d885d	0
 cluster/modeselect/refusal_test.go	83dac820dcd1	0
 cluster/modeselect/scenes.go	9972137e5c99	0
-cluster/modeselect/scenes_test.go	79cfb0952d11	0
+cluster/modeselect/scenes_test.go	6d4594fd2308	0
 cluster/modeselect/testdata/modeselect-wire-fixtures.json	5e89abd6560b	0
 cluster/modeselect/typed_coverage_test.go	78382926c55a	0
 cluster/modeselect/version_required_test.go	04fb54e2f2c7	0
@@ -5806,7 +5806,7 @@ script/clustergen/testdata/rvcrunmode_server.go.golden	de1175f49f08	0
 script/clustergen/testdata/rvcrunmode_test.go.golden	d8737496f0c5	0
 script/clustergen/versions.go	1a45f725a8a6	0
 script/clustergen/versions_test.go	380bbd5e25c1	0
-script/coverfloor/floors.go	64c809197dc7	0
+script/coverfloor/floors.go	658477130274	0
 script/coverfloor/main.go	ca51b0d6b22f	0
 script/coverfloor/main_test.go	7478f4bf288c	0
 script/dclsnapshot/main.go	5a2cb133b32a	0
@@ -5997,7 +5997,7 @@ script/surfacecheck/summary-1.7.md	109aa3bbe55e	0
 script/surfacecheck/summary.md	4116d2b06fae	0
 script/surfacecheck/surface-1.7.json	18c2810368c2	0
 script/surfacecheck/surface.json	af7c6385942c	0
-script/surfacecheck/surface_test.go	4639a6f014a2	0
+script/surfacecheck/surface_test.go	7ae3349ff538	0
 script/testparity/main.go	27c1cd168bbb	0
 script/testparity/matterjs_tests.json	66b0c9c5420a	0
 script/testparity/matterjsserver_register.json	5b1b7b1409f5	0

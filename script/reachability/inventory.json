@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13710,
+  "entry_points": 13715,
   "initializers": 457,
   "entry_packages": [
     ".",
@@ -42744,14 +42744,14 @@
       "identifier": "TestFamilyRowsAt",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/version_test.go",
-      "line": 282
+      "line": 285
     },
     {
       "package": "internal/chiptool",
       "identifier": "TestFixturesOfAVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/version_test.go",
-      "line": 322
+      "line": 325
     },
     {
       "package": "internal/chiptool",
@@ -42828,7 +42828,7 @@
       "identifier": "TestRenderResults",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/chiptool/version_test.go",
-      "line": 246
+      "line": 249
     },
     {
       "package": "internal/chiptool",
