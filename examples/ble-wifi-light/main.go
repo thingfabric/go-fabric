@@ -18,6 +18,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -29,6 +30,7 @@ import (
 	"os/signal"
 	"slices"
 	"strconv"
+	"strings"
 	"syscall"
 
 	"thingfabric.dev/go-fabric/ble/bluez"
@@ -50,6 +52,29 @@ type options struct {
 	logLevel      slog.Level
 }
 
+// passcodeEnv is the environment variable the setup passcode comes from when
+// --passcode is not given, as in the reference bridge.
+const passcodeEnv = "GOFABRIC_PASSCODE" //nolint:gosec // G101: the variable's name, not a credential
+
+// testPasscode is the passcode without any other: the one every copy of the
+// examples shares.
+const testPasscode = "20202021"
+
+// passcodeText is the passcode of --passcode arg: from the file it names when
+// it starts with "@", from the environment without one.
+func passcodeText(arg string) (string, error) {
+	if arg == "" {
+		arg = cmp.Or(os.Getenv(passcodeEnv), testPasscode)
+	} else if path, ok := strings.CutPrefix(arg, "@"); ok {
+		b, err := os.ReadFile(path) //nolint:gosec // the operator names the file
+		if err != nil {
+			return "", fmt.Errorf("--passcode: %w", err)
+		}
+		arg = string(b)
+	}
+	return strings.TrimSpace(arg), nil
+}
+
 func parseFlags(args []string) (options, error) {
 	var o options
 	fs := flag.NewFlagSet("ble-wifi-light", flag.ContinueOnError)
@@ -60,7 +85,7 @@ func parseFlags(args []string) (options, error) {
 	// The passcode is parsed as text and converted below: package flag
 	// reports a value its own parser refuses as `invalid value "<value>"`,
 	// the passcode in the text that reaches a log.
-	passcode := fs.String("passcode", "20202021", "the setup passcode")
+	passcode := fs.String("passcode", "", "the setup passcode, or @file holding it (a value on the command line is visible to the machine's other users); default $"+passcodeEnv+", else the test passcode "+testPasscode)
 	fs.UintVar(&o.discriminator, "discriminator", 3840, "the 12-bit discriminator")
 	level := fs.String("log-level", "info", "debug, info, warn or error")
 	if err := fs.Parse(args); err != nil {
@@ -69,7 +94,11 @@ func parseFlags(args []string) (options, error) {
 	if err := o.logLevel.UnmarshalText([]byte(*level)); err != nil {
 		return options{}, fmt.Errorf("--log-level: %w", err)
 	}
-	n, err := strconv.ParseUint(*passcode, 10, 32)
+	text, err := passcodeText(*passcode)
+	if err != nil {
+		return options{}, err
+	}
+	n, err := strconv.ParseUint(text, 10, 32)
 	if err != nil {
 		// The value is not echoed: it is the passcode, and the text
 		// reaches a log.

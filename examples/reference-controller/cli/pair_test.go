@@ -71,3 +71,70 @@ func TestPairMalformedPasscodeIsNotEchoed(t *testing.T) {
 		t.Fatalf("pair --passcode %s = %v, stderr %q: want a refusal that names the flag and not the value", secret, err, log.String())
 	}
 }
+
+// TestSetupSecretSources: the setup code, the passcode, the proxies' API keys
+// and the group key come from a file or the environment as the network secrets
+// do; a flag counts before a variable.
+//
+//nolint:paralleltest // sets the environment
+func TestSetupSecretSources(t *testing.T) {
+	dir := t.TempDir()
+	file := func(name, text string) string {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, []byte(text+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return "@" + path
+	}
+	codeFile, passcodeFile, keyFile := file("code", "34970112332"), file("passcode", "20202021"), file("key", "S0VZ=")
+	for _, c := range []struct {
+		name, code, passcode, codeEnv, passcodeEnv string
+		wantCode                                   string
+		wantPasscode                               uint
+	}{
+		{name: "code file", code: codeFile, passcodeEnv: "20202024", wantCode: "34970112332"},
+		{name: "code variable", codeEnv: "MT:X", passcodeEnv: "20202024", wantCode: "MT:X"},
+		{name: "passcode file", passcode: passcodeFile, codeEnv: "MT:X", wantPasscode: 20202021},
+		{name: "passcode variable", passcodeEnv: "20202024", wantPasscode: 20202024},
+		{name: "none"},
+	} {
+		t.Setenv(pairingCodeEnv, c.codeEnv)
+		t.Setenv(passcodeEnv, c.passcodeEnv)
+		if code, passcode, err := setupSecrets(c.code, c.passcode); err != nil || code != c.wantCode || passcode != c.wantPasscode {
+			t.Errorf("%s: %q, %d, %v", c.name, code, passcode, err)
+		}
+	}
+
+	t.Setenv(proxyKeysEnv, "kitchen=K1  hall="+keyFile)
+	pf, err := ProxyFlags{Discover: true, Proxies: []string{"a.local", "b.local:6054,K2", "c.local," + keyFile}}.withKeys()
+	if err != nil || strings.Join(pf.Proxies, " ") != "a.local b.local:6054,K2 c.local,S0VZ=" || strings.Join(pf.Keys, " ") != "kitchen=K1 hall=S0VZ=" {
+		t.Errorf("proxies %q, keys %q, %v", pf.Proxies, pf.Keys, err)
+	}
+	if pf, err = (ProxyFlags{Discover: true, Keys: []string{"hall=K3"}}).withKeys(); err != nil || strings.Join(pf.Keys, " ") != "hall=K3" {
+		t.Errorf("a key flag beside the variable: %q, %v", pf.Keys, err)
+	}
+	if pf, err = (ProxyFlags{Proxies: []string{"a.local"}}).withKeys(); err != nil || len(pf.Keys) != 0 {
+		t.Errorf("the variable without discovery: %q, %v", pf.Keys, err)
+	}
+	if _, err := (ProxyFlags{Proxies: []string{"a.local,@" + dir + "/missing"}}).withKeys(); err == nil || !strings.Contains(err.Error(), "--bluetooth-proxy") {
+		t.Errorf("a missing key file: %v", err)
+	}
+
+	const hexKey = "000102030405060708090a0b0c0d0e0f"
+	t.Setenv(groupKeyEnv, hexKey)
+	for _, arg := range []string{"", hexKey, "hex:" + hexKey, file("group", hexKey)} {
+		if key, err := epochKey(arg); err != nil || !bytes.Equal(key, []byte{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}) {
+			t.Errorf("--key %q: %x, %v", arg, key, err)
+		}
+	}
+	if key, err := epochKey("random"); err != nil || len(key) != 16 || key[0] == 0 && key[1] == 1 && key[2] == 2 {
+		t.Errorf("--key random beside the variable: %x, %v", key, err)
+	}
+	t.Setenv(groupKeyEnv, "")
+	if key, err := epochKey(""); err != nil || len(key) != 16 {
+		t.Errorf("no key: %x, %v", key, err)
+	}
+	if _, err := epochKey("0badkey"); err == nil || strings.Contains(err.Error(), "0badkey") {
+		t.Errorf("a malformed key: %v, want a refusal without the value", err)
+	}
+}

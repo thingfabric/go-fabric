@@ -23,7 +23,7 @@ func cmdDiscover(e *env, args []string) error {
 	discriminator := -1
 	var first bool
 	pos, err := parseArgs(e, "discover", args, func(fs *flag.FlagSet) {
-		fs.StringVar(&code, "code", "", "the QR code (MT:…) or the manual code whose discriminator selects the device")
+		fs.StringVar(&code, "code", "", "the QR code (MT:…) or the manual code whose discriminator selects the device, or @file"+argumentsAreVisible)
 		fs.IntVar(&discriminator, "discriminator", -1, "the 12-bit long discriminator")
 		fs.BoolVar(&first, "first", false, "stop at the first device that answers")
 	})
@@ -33,6 +33,10 @@ func cmdDiscover(e *env, args []string) error {
 	if err := wantArgs("discover", pos, 0, 0); err != nil {
 		return err
 	}
+	if code, err = secret("--code", code, ""); err != nil {
+		return err
+	}
+	code = strings.TrimSpace(code)
 	id := discovery.AnyCommissionable()
 	switch {
 	case code != "" && discriminator >= 0:

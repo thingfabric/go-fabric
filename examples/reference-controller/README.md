@@ -53,7 +53,7 @@ its error on stderr.
 
 ## Commands
 
-- `pair --code <MT:… | 11 or 21 digits> | --passcode N --discriminator N [--node-id N] [--label L] [--wifi-ssid S --wifi-credentials C | --thread-dataset HEX] [--ble [--ble-adapter hci0]]`
+- `pair --code <MT:… | 11 or 21 digits | @file> | --passcode <N | @file> --discriminator N [--node-id N] [--label L] [--wifi-ssid S --wifi-credentials C | --thread-dataset HEX] [--ble [--ble-adapter hci0]]`
   Finds the device over DNS-SD by its discriminator (long from a QR code or
   `--discriminator`, short from a manual code), runs PASE, checks its
   attestation, installs the NOC, keeps the node in the registry and prints
@@ -64,10 +64,13 @@ its error on stderr.
   (`AddOrUpdateWiFiNetwork` / `AddOrUpdateThreadNetwork`, `ConnectNetwork`),
   which matter.js runs only on a BLE channel; here they also run over IP
   when the credentials are given (`BD-Controller-NetworkStepsOverIP`).
-  The passphrase and the dataset need not be on the command line, where
-  `ps` and the shell history show them: `--wifi-credentials @file` and
-  `--thread-dataset @file` read the file, and without the flag they come
-  from `GOFABRIC_WIFI_CREDENTIALS` and `GOFABRIC_THREAD_DATASET`.
+  No secret need be on the command line, where `ps` shows it to the machine's
+  other users and the shell history keeps it. `@file` in its place reads the
+  file, and without the flag it comes from the environment: `--code` from
+  `GOFABRIC_PAIRING_CODE`, `--passcode` from `GOFABRIC_PASSCODE`,
+  `--wifi-credentials` from `GOFABRIC_WIFI_CREDENTIALS` and
+  `--thread-dataset` from `GOFABRIC_THREAD_DATASET`. A flag counts before a
+  variable, and the code before the passcode.
 
   ```sh
   reference-controller pair --code 34970112332 --node-id 0x4321 --label kitchen
@@ -85,7 +88,7 @@ its error on stderr.
   reference-controller pair --ble --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
   ```
 
-- `discover [--code <MT:… | 11 or 21 digits> | --discriminator N] [--first]`
+- `discover [--code <MT:… | 11 or 21 digits | @file> | --discriminator N] [--first]`
   — searches DNS-SD for the commissionable devices the code's or the long
   discriminator selects (every one with neither) until `--timeout` passes,
   and prints each with its discriminator, vendor and product, commissioning
@@ -145,7 +148,7 @@ its error on stderr.
   reference-controller events 0x4321 0/BasicInformation/StartUp
   ```
 
-- `group create <id> --key <hex|random> --nodes <n,n…> --endpoints <e,e…> [--keyset N] [--address auto|group|iana]`
+- `group create <id> [--key <hex|@file|random>] --nodes <n,n…> --endpoints <e,e…> [--keyset N] [--address auto|group|iana]`
   — writes the key set (GroupKeyManagement KeySetWrite) on each node and
   joins the group on its endpoints with Groupcast JoinGroup and the
   auxiliary ACL entry; the controller keeps the key set and the address in its
@@ -270,8 +273,8 @@ speaks BlueZ over the D-Bus system bus, without cgo, on Linux only.
 
 ```sh
 cd ble/esphome && go build -o reference-controller ./cmd/reference-controller
-reference-controller pair --bluetooth-proxy proxy-office.local,$KEY --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
-reference-controller pair --bluetooth-proxy-discover --bluetooth-proxy-key kitchen-proxy=$KEY --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
+reference-controller pair --bluetooth-proxy proxy-office.local,@office.key --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
+reference-controller pair --bluetooth-proxy-discover --bluetooth-proxy-key kitchen-proxy=@kitchen.key --code MT:-24J0AFN00KA0648G00 --wifi-ssid lab --wifi-credentials secret12
 ```
 
 `ble/esphome` is the other BLE module: its `cmd/reference-controller` is this
@@ -281,7 +284,10 @@ key as the device's `api: encryption: key:` holds it) names an ESPHome
 Bluetooth proxy with `active: true`, and implies `--ble`.
 `--bluetooth-proxy-discover` finds the proxies over DNS-SD as well, and
 `--bluetooth-proxy-key name=key` (repeatable) gives a discovered device's key
-by its name or MAC. A discovered device without a key is skipped (logged as
+by its name or MAC. Either key may be `@file`
+(`--bluetooth-proxy proxy-office.local,@office.key`), and without
+`--bluetooth-proxy-key` the discovered devices' keys come from
+`GOFABRIC_BLUETOOTH_PROXY_KEYS`, `name=key` separated by spaces. A discovered device without a key is skipped (logged as
 `ble.esphome.proxy_skipped`): the plaintext API authenticates neither side,
 so any host announcing `_esphomelib._tcp` would carry the pairing.
 `--bluetooth-proxy-allow-plaintext` dials such a device anyway, over the
