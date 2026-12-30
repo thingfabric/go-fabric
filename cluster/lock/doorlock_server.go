@@ -254,13 +254,13 @@ type DoorLockServer struct {
 
 	*specserver.Server
 
-	src      lockdef.StateSource
-	hardware LockOperationHandler
-	clock    clock.Clock
-	loc      *time.Location
-	auth     lockdef.AuthStore
-	authKey  string
-	cipher   Cipher
+	src        lockdef.StateSource
+	hardware   LockOperationHandler
+	clock      clock.Clock
+	loc        *time.Location
+	auth       lockdef.AuthStore
+	recordsKey string
+	cipher     Cipher
 
 	usr, pin, rid, fgp, cota, wdsch, ydsch, hdsch, dps bool
 
@@ -414,7 +414,7 @@ func New(ctx context.Context, cfg Config) (*DoorLockServer, error) {
 		clock:        clock.Or(cfg.Clock),
 		loc:          cfg.Location,
 		auth:         cfg.Auth,
-		authKey:      cfg.AuthKey,
+		recordsKey:   cfg.AuthKey,
 		cipher:       cfg.Cipher,
 		usr:          features&lockdef.FeatureUser != 0,
 		pin:          features&lockdef.FeaturePinCredential != 0,
@@ -608,7 +608,7 @@ func (s *DoorLockServer) takeRecords(ctx context.Context, initial store.DoorLock
 	}
 	s.initial, s.stored = data, false
 	if s.auth != nil {
-		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.authKey)
+		saved, ok, err := s.auth.LoadDoorLockAuth(ctx, s.recordsKey)
 		if err != nil {
 			return fmt.Errorf("lock: load records: %w", err)
 		}
@@ -643,7 +643,7 @@ func (s *DoorLockServer) renewRecords(ctx context.Context) error {
 	if !check {
 		return nil
 	}
-	if _, saved, err := s.auth.LoadDoorLockAuth(ctx, s.authKey); err != nil {
+	if _, saved, err := s.auth.LoadDoorLockAuth(ctx, s.recordsKey); err != nil {
 		return fmt.Errorf("lock: load records: %w", err)
 	} else if saved {
 		return nil
@@ -1482,7 +1482,7 @@ func (s *DoorLockServer) commit(ctx context.Context, fn func() error) error {
 	events := s.takeQueueLocked()
 	s.mu.Unlock()
 	if save && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
+		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
 			s.mu.Lock()
 			if own {
 				s.data = before
@@ -1533,7 +1533,7 @@ func (s *DoorLockServer) commitMoved(ctx context.Context, fn func()) error {
 	s.mu.Unlock()
 	var err error
 	if dirty && s.auth != nil {
-		if perr := s.auth.SaveDoorLockAuth(ctx, s.authKey, snapshot); perr != nil {
+		if perr := s.auth.SaveDoorLockAuth(ctx, s.recordsKey, snapshot); perr != nil {
 			s.logger().WarnContext(ctx, "matter.doorlock.records_not_saved", slog.String("reason", perr.Error()))
 			err = spec.Errorf(contract.StatusFailure, "%w: %w", errRecordsNotSaved, perr)
 			// The records stay dirty, so the next commit saves them: a
