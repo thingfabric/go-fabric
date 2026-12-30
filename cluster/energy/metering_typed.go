@@ -78,7 +78,7 @@ func (s *CommodityMeteringServer) SetAttributes(ctx context.Context, patch specs
 			for i, q := range quantities {
 				out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, q.TariffComponentIds...), Quantity: q.Quantity}
 			}
-			checked[id] = out
+			checked[id] = wireList(out)
 		case commtr.AttrTariffUnit:
 			if u, ok := v.(uint8); ok && commtr.TariffUnitEnum(u) > commtr.TariffUnitKVAh {
 				return spec.Errorf(contract.StatusConstraintError, "energy: CommodityMetering: TariffUnit outside the enum")

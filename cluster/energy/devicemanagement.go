@@ -1369,6 +1369,9 @@ func (s *DeviceEnergyManagementServer) OnAttributeChange(cb func(ctx context.Con
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *DeviceEnergyManagementServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // OnAttributeReport implements [contract.AttributeReportNotifier]: the
 // changes that go on the wire, a quieter attribute's by its throttle. cb gets the change's context without its
 // cancellation.

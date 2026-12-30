@@ -128,7 +128,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: nil})
 	}
 	stored, _ := s.Value(commtr.AttrMeteredQuantity)
-	if old, ok := stored.([]commtr.MeteredQuantityStruct); ok && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
+	if old, ok := listOf[commtr.MeteredQuantityStruct](stored); ok && old != nil && slices.EqualFunc(old, quantities, equalMeteredQuantity) {
 		return nil
 	}
 	v, _ := s.Value(commtr.AttrMaximumMeteredQuantities)
@@ -147,7 +147,7 @@ func (s *CommodityMeteringServer) SetMeteredQuantity(ctx context.Context, quanti
 		}
 		out[i] = commtr.MeteredQuantityStruct{TariffComponentIds: append([]uint32{}, ids...), Quantity: q.Quantity}
 	}
-	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: out})
+	return tx.SetAttributes(contract.OriginHostSet, specbase.Values{commtr.AttrMeteredQuantity: wireList(out)})
 }
 
 func equalMeteredQuantity(a, b commtr.MeteredQuantityStruct) bool {
@@ -194,9 +194,10 @@ func (s *CommodityMeteringServer) MaximumMeteredQuantities() *uint16 {
 }
 
 // MatterRead resolves an attribute; MeteredQuantity as its generated
-// list (commodityWireValue).
+// list also when the host stored a plain slice with the embedded Server's Set.
 func (s *CommodityMeteringServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.Server.MatterRead(ctx, attrID))
+	v, ok := s.Server.MatterRead(ctx, attrID)
+	return commodityWireValue(v), ok
 }
 
 // MeteredQuantity returns MeteredQuantity; nil while null. It is a deep

@@ -1634,6 +1634,9 @@ func (s *EvseServer) OnAttributeChange(cb func(ctx context.Context, change contr
 	return s.srv.OnAttributeChange(cb)
 }
 
+// SettleChanges implements [contract.ChangeSettler].
+func (s *EvseServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
 // OnAttributeReport implements [contract.AttributeReportNotifier]: the
 // changes that go on the wire, a quieter attribute's (SessionDuration,
 // SessionEnergyCharged, SessionEnergyDischarged) by its throttle. cb gets

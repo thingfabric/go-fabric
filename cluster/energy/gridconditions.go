@@ -77,7 +77,7 @@ func NewElectricalGridConditions(cfg GridConditionsConfig) (*GridConditionsServe
 		egc.AttrCurrentConditions:        nil,
 	}
 	if cfg.Features&egc.FeatureForecasting != 0 {
-		initial[egc.AttrForecastConditions] = []egc.ElectricalGridConditionsStruct{}
+		initial[egc.AttrForecastConditions] = spec.List[egc.ElectricalGridConditionsStruct]{}
 	}
 	srv, err := specserver.New(egc.Definition(cfg.Version),
 		specserver.Selection{Features: uint32(cfg.Features), Events: []datatype.EventID{egc.EventCurrentConditionsChanged}},
@@ -216,10 +216,12 @@ func (s *GridConditionsServer) OnAttributeChange(cb func(ctx context.Context, ch
 	return s.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute; a list as its generated list
-// (commodityWireValue).
+// SettleChanges implements [contract.ChangeSettler].
+func (s *GridConditionsServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
+// MatterRead resolves an attribute.
 func (s *GridConditionsServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(ctx, attrID))
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite stores a LocalGenerationAvailable write the definition
@@ -238,7 +240,7 @@ func (s *GridConditionsServer) MatterInvoke(ctx context.Context, cmdID datatype.
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects; nil outside one.
 func (s *GridConditionsServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
-	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, wireValues(map[datatype.AttributeID]any{attrID: v}))
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the

@@ -120,7 +120,7 @@ func NewCommodityPrice(cfg CommodityPriceConfig) (*CommodityPriceServer, error) 
 		cp.AttrCurrentPrice: nil,
 	}
 	if cfg.Features&cp.FeatureForecasting != 0 {
-		initial[cp.AttrPriceForecast] = []cp.CommodityPriceStruct{}
+		initial[cp.AttrPriceForecast] = spec.List[cp.CommodityPriceStruct]{}
 	}
 	s := &CommodityPriceServer{}
 	handlers := map[datatype.CommandID]specserver.CommandHandler{
@@ -421,10 +421,12 @@ func (s *CommodityPriceServer) OnAttributeChange(cb func(ctx context.Context, ch
 	return s.srv.OnAttributeChange(cb)
 }
 
-// MatterRead resolves an attribute; a list as its generated list
-// (commodityWireValue).
+// SettleChanges implements [contract.ChangeSettler].
+func (s *CommodityPriceServer) SettleChanges(ctx context.Context) { s.srv.SettleChanges(ctx) }
+
+// MatterRead resolves an attribute.
 func (s *CommodityPriceServer) MatterRead(ctx context.Context, attrID datatype.AttributeID) (any, bool) {
-	return commodityRead(s.srv.MatterRead(ctx, attrID))
+	return s.srv.MatterRead(ctx, attrID)
 }
 
 // MatterWrite answers every write: the cluster has no writable attribute.
@@ -442,7 +444,7 @@ func (s *CommodityPriceServer) MatterInvoke(ctx context.Context, cmdID datatype.
 // set stores v for attrID as the host's, as a part of the host set tx
 // collects; nil outside one.
 func (s *CommodityPriceServer) set(ctx context.Context, tx *specserver.Tx, attrID datatype.AttributeID, v any) error {
-	return setIn(ctx, s.srv, tx, contract.OriginHostSet, attrs(map[datatype.AttributeID]any{attrID: v}))
+	return setIn(ctx, s.srv, tx, contract.OriginHostSet, wireValues(map[datatype.AttributeID]any{attrID: v}))
 }
 
 // MatterStart implements [contract.Lifecycle]: it starts the
