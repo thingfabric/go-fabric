@@ -231,36 +231,40 @@ func TestStoresHandTheirTellingOver(t *testing.T) {
 			t.Error(err)
 		}
 	}
-	host := contract.Change{Attributes: []datatype.AttributeID{hepa.AttrCondition}, Origin: contract.OriginHostSet}
-	controller := contract.Change{Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}, Origin: contract.OriginControllerWrite}
+	host := func(old any, now uint8) contract.Change {
+		return contract.Change{Attributes: []datatype.AttributeID{hepa.AttrCondition}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{{ID: hepa.AttrCondition, New: now, Old: old, HasOld: old != nil}}}
+	}
+	controller := func(old any, now uint32) contract.Change {
+		return contract.Change{Attributes: []datatype.AttributeID{hepa.AttrLastChangedTime}, Origin: contract.OriginControllerWrite, Values: []contract.AttributeValue{{ID: hepa.AttrLastChangedTime, New: now, Old: old, HasOld: true}}}
+	}
 	to := changetx.Telling{Lock: lock, Add: add}
 
 	condition(20)
-	expect("a Set", host)
+	expect("a Set", host(nil, 20))
 	condition(20)
 	expect("the same Set")
 	if changed, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(9), to); err != nil || len(changed) != 1 {
 		t.Errorf("a write: %v, %v", changed, err)
 	}
-	expect("a write", controller)
+	expect("a write", controller(nil, 9))
 
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(21); return nil })
 	if changed, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(10), to); err != nil || len(changed) != 2 {
 		t.Errorf("a write with a Set in its veto: %v, %v", changed, err)
 	}
-	expect("a write with a Set in its veto", host, controller)
+	expect("a write with a Set in its veto", host(uint8(20), 21), controller(uint32(9), 10))
 
 	refused := errors.New("no")
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(22); return refused })
 	if _, err := write(srv, ctx, hepa.AttrLastChangedTime, uint32(11), to); !errors.Is(err, refused) {
 		t.Errorf("a refused write: %v", err)
 	}
-	expect("a refused write with a Set in its veto", host)
+	expect("a refused write with a Set in its veto", host(uint8(21), 22))
 
 	srv.SetBeforeWrite(func(context.Context, datatype.AttributeID, any) error { condition(23); panic("veto") })
 	func() {
 		defer func() { _ = recover() }()
 		_, _ = write(srv, ctx, hepa.AttrLastChangedTime, uint32(12), to)
 	}()
-	expect("a panicking veto's Set", host)
+	expect("a panicking veto's Set", host(uint8(22), 23))
 }

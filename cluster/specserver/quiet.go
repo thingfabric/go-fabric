@@ -82,7 +82,9 @@ func (s *Server) quietReport(ctx context.Context, attrID datatype.AttributeID, q
 // ([ErrNotReportable]: [Server.MarkChanged] reports it).
 //
 // ctx is the host's, entered as [Server.Set] enters it: the Source is read
-// under it, and the change's listeners and its deferred report see it.
+// under it, and the change's listeners and its deferred report see it. The
+// change states no value ([contract.Change].Values), as with
+// [Server.MarkChanged].
 func (s *Server) MarkQuietChanged(ctx context.Context, attrID datatype.AttributeID) error {
 	return s.markQuietChanged(hostcall.Enter(ctx), nil, attrID)
 }
@@ -105,7 +107,7 @@ func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID d
 	wasNull := qa.null
 	qa.null, qa.origin, qa.computed = v == nil, contract.OriginHostSet, true
 	notify := func() {
-		s.changes.ChangedFrom(ctx, contract.OriginHostSet, attrID)
+		s.changes.ChangedValues(ctx, contract.OriginHostSet, nil, attrID)
 		qa.q.Changed(ctx, wasNull, v == nil)
 	}
 	// Inside an open commit the change listeners learn of it once the
@@ -118,7 +120,7 @@ func (s *Server) markQuietChanged(ctx context.Context, tx *changetx.Tx, attrID d
 	}
 	s.mu.Unlock()
 	if tx.Collects(&s.changes) {
-		tx.ChangedFrom(ctx, contract.OriginHostSet, attrID)
+		tx.ChangedValues(ctx, contract.OriginHostSet, nil, attrID)
 		tx.After(func() { qa.q.Changed(ctx, wasNull, v == nil) })
 		return nil
 	}

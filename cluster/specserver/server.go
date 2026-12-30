@@ -4,6 +4,7 @@
 package specserver
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -1200,6 +1201,11 @@ func (s *Server) told(notify func()) {
 // ([Server.quietReport]), or at once or not at all where the server decides
 // it itself ([changetx.Quiet]); every other change is reported at once.
 //
+// The change states the values it was from and to, taken in the hold of s.mu
+// that stores them ([contract.Change].Values). A server with a [Source] states
+// no old value: the Source may be what answered the attribute until now, and
+// the stored value then is not the one replaced.
+//
 // notify tells the change; nil when nothing changed, or when a commit is
 // open: then the notification joins that commit's, in the same hold of
 // s.mu that adds the change to it, and is told once the write left its
@@ -1207,7 +1213,7 @@ func (s *Server) told(notify func()) {
 // between the store and the notification would let a notification out
 // before the advance the commit makes for this change.
 //
-// With at, values were judged against the state of that generation
+// With at, stores were judged against the state of that generation
 // ([Server.gen]): when a change was stored since, nothing is stored and
 // stale is true, and the caller judges them again. nil stores
 // unconditionally.
@@ -1230,13 +1236,14 @@ func (s *Server) told(notify func()) {
 // entered — and the listeners are told under it, wherever notify runs (an
 // open commit tells it from the write's goroutine); a quieter attribute's
 // deferred report goes out under it too.
-func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract.Origin, values map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, keep func()) (all []datatype.AttributeID, notify func(), stale bool) {
+func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract.Origin, stores map[datatype.AttributeID]any, earlier []datatype.AttributeID, at *uint64, keep func()) (all []datatype.AttributeID, notify func(), stale bool) {
 	type quietChange struct {
 		qa              *quietAttr
 		wasNull, isNull bool
 	}
 	var (
 		changed, plain []datatype.AttributeID
+		values         []contract.AttributeValue
 		quiets         = map[datatype.AttributeID]quietChange{}
 	)
 	s.mu.Lock()
@@ -1244,13 +1251,14 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 		s.mu.Unlock()
 		return nil, nil, true
 	}
-	for id, v := range values {
+	for id, v := range stores {
 		old, ok := s.values[id]
 		if ok && reflect.DeepEqual(old, v) {
 			continue
 		}
 		s.values[id] = v
 		changed = append(changed, id)
+		values = append(values, s.changeOf(id, v, old, ok))
 		if qa := s.quiet[id]; qa != nil && s.reportsQuiet != nil {
 			if s.reportsQuiet(origin, id, old, v) {
 				plain = append(plain, id)
@@ -1268,6 +1276,7 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 	}
 	slices.Sort(changed)
 	slices.Sort(plain)
+	slices.SortFunc(values, func(a, b contract.AttributeValue) int { return cmp.Compare(a.ID, b.ID) })
 	open := s.commit
 	collect := open == nil && tx.Collects(&s.changes)
 	if len(changed) > 0 {
@@ -1279,10 +1288,10 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 		}
 		notify = func() {
 			if len(plain) == len(changed) {
-				sink.NotifyFrom(ctx, origin, changed...)
+				sink.NotifyValues(ctx, origin, values)
 				return
 			}
-			sink.ChangedFrom(ctx, origin, changed...)
+			sink.ChangedValues(ctx, origin, values)
 			if len(plain) > 0 {
 				sink.ReportFrom(ctx, origin, plain...)
 			}
@@ -1316,6 +1325,16 @@ func (s *Server) storeWith(ctx context.Context, tx *changetx.Tx, origin contract
 		s.bump()
 	}
 	return all, notify, false
+}
+
+// changeOf is the change of the attribute id to v as the server states it,
+// old and held what it stored before: without the old value when a [Source]
+// may have answered the attribute.
+func (s *Server) changeOf(id datatype.AttributeID, v, old any, held bool) contract.AttributeValue {
+	if !held || s.source != nil {
+		return contract.AttributeValue{ID: id, New: v}
+	}
+	return contract.AttributeValue{ID: id, New: v, Old: old, HasOld: true}
 }
 
 // Handle implements [CommandRegistrar]: fn handles the request command

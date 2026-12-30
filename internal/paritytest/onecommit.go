@@ -51,6 +51,10 @@ type OneCommitSetter interface {
 //     attributes are quieter is read from the cluster's registered
 //     definition ([spec.Lookup] of the description's ID), and a second report
 //     the definition cannot classify fails as not measurable;
+//   - the change states the values it was from and to ([contract.Change].Values):
+//     for every attribute of values an entry whose New a local actor reads
+//     while the listener runs and whose Old is what it read before the set,
+//     but for the attributes notStated lists;
 //   - when srv keeps a data version of its own (MatterDataVersion), the
 //     set advanced it at most once.
 //
@@ -66,9 +70,9 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		tb.Fatalf("%s: SetIsOneCommit needs a set of one attribute or more", name)
 	}
 	ids := slices.Sorted(maps.Keys(values))
-	before := map[datatype.AttributeID]any{}
+	before, had := map[datatype.AttributeID]any{}, map[datatype.AttributeID]bool{}
 	for _, id := range ids {
-		before[id], _ = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
+		before[id], had[id] = srv.MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), id)
 	}
 	versioned, ownVersion := srv.(contract.ClusterDataVersion)
 	var v0 datatype.DataVersion
@@ -81,7 +85,8 @@ func SetIsOneCommit(tb testing.TB, name string, srv OneCommitSetter, values map[
 		reports []contract.Change
 		early   bool // a report came before the first change
 	)
-	unsubscribe := srv.OnAttributeChange(func(_ context.Context, c contract.Change) {
+	unsubscribe := srv.OnAttributeChange(func(ctx context.Context, c contract.Change) {
+		checkStated(ctx, tb, name, srv, c, before, had)
 		mu.Lock()
 		changes = append(changes, c)
 		mu.Unlock()
