@@ -1,6 +1,6 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13649,
+  "entry_points": 13654,
   "initializers": 457,
   "entry_packages": [
     ".",
@@ -368,9 +368,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 31067,
+    "total_exported": 31072,
     "reachable": 23460,
-    "whitelisted": 7591,
+    "whitelisted": 7596,
     "unreachable": 16
   },
   "by_package": [
@@ -930,6 +930,13 @@
     },
     {
       "package": "bridge",
+      "identifier": "TestAChangeOfAForeignAttributeIsNotReported",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_change_test.go",
+      "line": 53
+    },
+    {
+      "package": "bridge",
       "identifier": "TestAChangeThatNamesNoAttributeAdvancesOnce",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/change_paths_test.go",
@@ -962,6 +969,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "bridge/report_state_ends_test.go",
       "line": 319
+    },
+    {
+      "package": "bridge",
+      "identifier": "TestAForeignEventInTheLogIsNotServed",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "bridge/foreign_change_test.go",
+      "line": 100
     },
     {
       "package": "bridge",
@@ -15294,6 +15308,13 @@
     },
     {
       "package": "cluster/core",
+      "identifier": "TestAddOrUpdateWiFiNetworkWithAnIdentity",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/core/network_commissioning_wifi_test.go",
+      "line": 326
+    },
+    {
+      "package": "cluster/core",
       "identifier": "TestAdmCommBusyIsTheClusterSpecificStatus",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/administrator_commissioning_busy_status_test.go",
@@ -17264,21 +17285,21 @@
       "identifier": "TestWiFiInterfaceEnabledDataVersionAdvancesOnlyOnAChange",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 165
+      "line": 167
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledSwitchesTheInterface",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 269
+      "line": 271
     },
     {
       "package": "cluster/core",
       "identifier": "TestWiFiInterfaceEnabledWithoutASwitch",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 236
+      "line": 238
     },
     {
       "package": "cluster/core",
@@ -17299,7 +17320,7 @@
       "identifier": "TestWiFiNetworkCommissioningAttributes",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 94
+      "line": 96
     },
     {
       "package": "cluster/core",
@@ -17313,7 +17334,7 @@
       "identifier": "TestWiFiNetworkCommissioningCommands",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 320
+      "line": 371
     },
     {
       "package": "cluster/core",
@@ -17327,7 +17348,7 @@
       "identifier": "TestWiFiNetworkCommissioningFailSafeOfAnotherFabric",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 500
+      "line": 551
     },
     {
       "package": "cluster/core",
@@ -17348,7 +17369,7 @@
       "identifier": "TestWiFiNetworkCommissioningScan",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/core/network_commissioning_wifi_test.go",
-      "line": 444
+      "line": 495
     },
     {
       "package": "cluster/core",
@@ -35314,6 +35335,13 @@
     },
     {
       "package": "endpoint",
+      "identifier": "TestAForeignElementAnswersAsAnUnknownOne",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "endpoint/read_access_test.go",
+      "line": 82
+    },
+    {
+      "package": "endpoint",
       "identifier": "TestAForeignElementIsNotReachable",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/version_elements_test.go",
@@ -36339,7 +36367,7 @@
       "identifier": "TestReadAccessDeclarerIsAskedBeforeTheRead",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "endpoint/read_access_test.go",
-      "line": 57
+      "line": 142
     },
     {
       "package": "endpoint",
@@ -39692,56 +39720,63 @@
       "identifier": "TestAuthorizeEventReports_AdoptedPASESessionKeepsAdminister",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 209
+      "line": 228
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_FabricSensitiveCrossFabricDropped",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 97
+      "line": 98
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_FabricSensitiveOwningFabricKept",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 80
+      "line": 81
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_FabricSensitiveUnknownFabricFailsClosed",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 184
+      "line": 203
+    },
+    {
+      "package": "im",
+      "identifier": "TestAuthorizeEventReports_ForeignEventDropped",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "im/event_authorization_test.go",
+      "line": 147
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_NilCheckerDenies",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 170
+      "line": 189
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_NonAdministerSubjectDenied",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 114
+      "line": 115
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_PASEBypass",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 149
+      "line": 168
     },
     {
       "package": "im",
       "identifier": "TestAuthorizeEventReports_PlainEventReturnedToAuthorized",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "im/event_authorization_test.go",
-      "line": 130
+      "line": 131
     },
     {
       "package": "im",

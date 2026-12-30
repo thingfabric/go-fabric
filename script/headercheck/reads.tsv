@@ -2230,6 +2230,7 @@ script/testparity/main.go	e35f72e1adc3	own	-	-	whole	-
 script/testparity/register.go	8cc043fbb906	own	-	-	whole	-
 script/testparity/register_test.go	9bddf47981db	own	-	-	passages	a test of the source is named or registered for it, so the notice stays; the read found the behaviour and no ported case
 script/testparity/render.go	809636a1fec6	own	-	-	whole	-
+script/zapextract/zap/conformance.go	edfe5fe2f1d5	own	-	-	whole	the grammar of the XML and the snapshot's tree divide the matter so; read beside internal/chipdm/chipxml.go, which follows support/codegen/src/chipdm/translate-conformance.ts: one switch over the elements where that has tables of flags and operators, the choice only below an optional element and with other refusals, the revision among the operators and not before them
 secure/aesccm/aesccm.go	fd36fb474ad5	own	-	-	whole	-
 secure/aesccm/ccm_parity_matterjs_test.go	7c3d16ed2c9b	ported test	matter.js	packages/general/test/crypto/aes/CcmTest.ts	passages	-
 secure/aesccm/doc.go	7c24a9de1fc9	own	-	-	whole	-

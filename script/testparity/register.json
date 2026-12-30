@@ -7703,7 +7703,7 @@
       "go": [
         "controller/client:TestPeersCommissionedParity"
       ],
-      "reason": "Registry.Commissioned holds the commissioned node and an operational node a peer address created (ForAddress), never one of a group node id (fix: Peers.ts:410-413, nodeType \"client\"). The Go registry holds no commissionable discoveries (client/discovery reports them without registering a node), so that exclusion has nothing to exclude; a group address makes no group node type either, only an excluded entry.",
+      "reason": "Registry.Commissioned holds the commissioned node and an operational node a peer address created (ForAddress), never one of a group node id (fix: Peers.ts:416-419, nodeType \"client\"). The Go registry holds no commissionable discoveries (client/discovery reports them without registering a node), so that exclusion has nothing to exclude; a group address makes no group node type either, only an excluded entry.",
       "snapshotSha": "aa2b783cf0406787a80b300f04c989826c6f4c44"
     },
     {
@@ -7717,7 +7717,7 @@
         "creates a new node for a device whose node is being deleted",
         "creates a new node for a device whose node has begun deletion"
       ],
-      "reason": "Two concurrent sightings of one device find one node (fix: Registry.ForDevice finds or creates under the registry's operation mutex, Peers.ts:371-389) and a node is matched by its current device identifier (controller/client:TestPeersForDescriptorParity); a sighting waits out a decommission (TestForDevice). Missing: the lookups while the matched node is being deleted (matter.js's construction Inactive and destroying signals; a Go node is deleted through Registry.Decommission with no hook inside it — a closing node is skipped by find).",
+      "reason": "Two concurrent sightings of one device find one node (fix: Registry.ForDevice finds or creates under the registry's operation mutex, Peers.ts:377-396) and a node is matched by its current device identifier (controller/client:TestPeersForDescriptorParity); a sighting waits out a decommission (TestForDevice). Missing: the lookups while the matched node is being deleted (matter.js's construction Inactive and destroying signals; a Go node is deleted through Registry.Decommission with no hook inside it — a closing node is skipped by find).",
       "snapshotSha": "01d584ca2af6df2232d3833c70518cc5a7610889"
     },
     {
