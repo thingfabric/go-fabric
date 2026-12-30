@@ -194,6 +194,18 @@ The answer is the one all of them get.
 | How often a node is given the time | a day (`resyncInterval`, `reconnectCooldown`) and `failureCooldown = time.Minute` in [`controller/internal/timekeeper/timekeeper.go`](https://github.com/thingfabric/go-fabric/blob/main/controller/internal/timekeeper/timekeeper.go) | matterjs-server's (`TimeSyncManager.ts:41-68` at `9df552b`). | A node that reconnects or reports time failures more often is given none in between. | constant; `Controller.Time().Sync` is not held to them |
 | How often attributes are read again | `MinInterval = 60 * time.Second`, `MinFirst = 30 * time.Second` in [`controller/refresh/refresh.go`](https://github.com/thingfabric/go-fabric/blob/main/controller/refresh/refresh.go) | matterjs-server's (`CustomClusterPoller.ts:41-63` at `9df552b`). | A shorter `Rule.Interval` or `Rule.First` is this one. | `refresh.Rule`, upwards |
 
+## Joint Fabric datastore
+
+A member node fills these lists itself: a `RefreshNode` takes over what the
+node reports.
+
+| Limit | Value | Reference | At the limit | Host sets |
+| --- | --- | --- | --- | --- |
+| Endpoints of one node | `maxEndpointsPerNode = 256` in [`cluster/jointfabric/datastore.go`](https://github.com/thingfabric/go-fabric/blob/main/cluster/jointfabric/datastore.go) | Module's own; connectedhomeip bounds none | `RefreshNode` ends with `ErrNoMemory` and takes nothing of the list | constant |
+| Group memberships of one node | `maxMembershipsPerNode = maxEndpointsPerNode` (256) in [`cluster/jointfabric/datastore.go`](https://github.com/thingfabric/go-fabric/blob/main/cluster/jointfabric/datastore.go) | Module's own. connectedhomeip holds a command to 16 for all nodes together (`JointFabricDatastore.cpp:2387` at `043d5633`) and a refresh to nothing | The command answers FAILURE, `RefreshNode` ends with `ErrNoMemory`; the other nodes' places are untouched | constant |
+| Bindings of one node | `maxBindingsPerNode = listIDCount / MaxNodes - MaxACLs` (192) in [`cluster/jointfabric/datastore.go`](https://github.com/thingfabric/go-fabric/blob/main/cluster/jointfabric/datastore.go) | Module's own: the node's equal share of the 65536 list ids, which the bindings and ACL entries of all nodes have in common, so there is an id for every entry of 256 nodes. connectedhomeip as in the row above (`:2648`) | as the row above | constant |
+| ACL entries of one node | `MaxACLs = 64` in [`cluster/jointfabric/datastore.go`](https://github.com/thingfabric/go-fabric/blob/main/cluster/jointfabric/datastore.go) | connectedhomeip `kMaxACLs` (`JointFabricDatastore.h:688` at `043d5633`), there for all nodes together | AddACLToNode answers FAILURE, UpdateGroup RESOURCE_EXHAUSTED; `RefreshNode` ends before it writes a list | constant |
+
 ## How the values stay true
 
 `TestLimitsPage` in

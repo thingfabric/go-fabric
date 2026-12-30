@@ -99,7 +99,15 @@ not put on the node is taken over, what the node lacks is sent. A list the
 node refuses does not stop the later steps; the node then stays `Pending`
 and the error names what failed. A fetch that fails ends the refresh, except
 of an endpoint's groups or bindings. A node with a sync under way answers
-`BUSY`.
+`BUSY`. What the registry had of an endpoint the node no longer lists leaves
+with the endpoint.
+
+**What one node may have.** 256 endpoints, 256 group memberships, 192
+bindings and 64 ACL entries ([Limits](limits.md#joint-fabric-datastore)). The
+bounds are each node's own, so a node that lists more than it may is refused
+and takes no place from another. `RemoveNode` removes the node with all its
+entries, its key set entries included: a group key set changed later does not
+reach it. chip removes the NodeList entry alone.
 
 The tables persist as one settings record under the device's StableKey
 when the declaration carries a `DatastoreStore`. The node's store is one.

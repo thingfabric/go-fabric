@@ -59,10 +59,12 @@ type refresh struct {
 //
 // A store that refuses a step's save ends the refresh with its error
 // (ErrStore); a wipe of the datastore while the refresh runs ends it
-// before its next step commits; a node that lists more entries in one list
-// than a command lets that list hold ends it with ErrNoMemory before
-// anything of the list is changed, as does one that lists more than
-// maxEndpointsPerNode endpoints.
+// before its next step commits, as a removal of the node does. A node that
+// would have more memberships, bindings or ACL entries than one node may,
+// all endpoints together, ends it with ErrNoMemory before anything of the
+// list is changed, as does one that lists more than maxEndpointsPerNode
+// endpoints. What the datastore had of an endpoint the node no longer lists
+// leaves with the endpoint.
 func (d *Datastore) RefreshNode(ctx context.Context, nodeID datatype.NodeID) error {
 	rf, rctx, err := d.beginRefresh(ctx, nodeID)
 	if err != nil {
@@ -123,7 +125,10 @@ func (d *Datastore) refreshNode(ctx context.Context, rf *refresh) error {
 		return fmt.Errorf("%w: node %d lists %d endpoints", ErrNoMemory, rf.node, len(endpoints))
 	}
 	var ids []datatype.EndpointNumber
-	if err := d.commit(ctx, func() { ids = d.refreshEndpointsLocked(rf.node, endpoints) }); err != nil {
+	if err := d.commitMerge(ctx, rf.node, func() error {
+		ids = d.refreshEndpointsLocked(rf.node, endpoints)
+		return nil
+	}); err != nil {
 		return err
 	}
 	if err := d.refreshGroups(ctx, rf, ids); err != nil {
@@ -139,10 +144,17 @@ func (d *Datastore) refreshNode(ctx context.Context, rf *refresh) error {
 }
 
 // commitMerge commits a merge that refuses before it changes anything;
-// the merge's error, else the commit's.
-func (d *Datastore) commitMerge(ctx context.Context, merge func() error) error {
+// the merge's error, else the commit's. A node removed meanwhile gets no
+// entry any more: ErrNotFound.
+func (d *Datastore) commitMerge(ctx context.Context, node datatype.NodeID, merge func() error) error {
 	var merr error
-	if err := d.commit(ctx, func() { merr = merge() }); err != nil {
+	if err := d.commit(ctx, func() {
+		if d.nodeIndexLocked(node) < 0 {
+			merr = ErrNotFound
+			return
+		}
+		merr = merge()
+	}); err != nil {
 		return err
 	}
 	return merr
@@ -204,7 +216,9 @@ func gone[E any, P synced[E]](e P) bool {
 
 // refreshEndpointsLocked takes over the node's endpoints and returns the
 // ones to fetch groups and bindings of, the root endpoint added when the
-// node did not list it (JointFabricDatastore.cpp:610-664).
+// node did not list it (JointFabricDatastore.cpp:610-664). The memberships
+// and bindings of an endpoint the node no longer lists leave with it;
+// connectedhomeip keeps them, and nothing visits them again.
 func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []dsdef.DatastoreEndpointEntryStruct) []datatype.EndpointNumber {
 	ids := make([]datatype.EndpointNumber, 0, len(endpoints)+1)
 	for _, ep := range endpoints {
@@ -220,6 +234,9 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 	if !slices.Contains(ids, rootEndpoint) {
 		ids = append(ids, rootEndpoint)
 	}
+	d.dropEndpointsLocked(func(node datatype.NodeID, ep datatype.EndpointNumber) bool {
+		return node == nodeID && !slices.Contains(ids, ep)
+	})
 	return ids
 }
 
@@ -229,6 +246,7 @@ func (d *Datastore) refreshEndpointsLocked(nodeID datatype.NodeID, endpoints []d
 // for good, and the next refresh would drop the membership. connectedhomeip
 // sends it here, before the key set (:768-845, :1181-1370).
 func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
+	var fetched []fetchedList[dsdef.DatastoreGroupInformationEntryStruct]
 	for _, ep := range endpoints {
 		groups, err := d.sync.FetchEndpointGroupList(ctx, rf.node, ep)
 		if err != nil {
@@ -237,9 +255,12 @@ func (d *Datastore) refreshGroups(ctx context.Context, rf *refresh, endpoints []
 			}
 			continue // an endpoint without Groups fails too: its memberships stay
 		}
-		if err := d.commitMerge(ctx, func() error { return d.mergeGroupsLocked(rf.node, ep, groups) }); err != nil {
+		if fetched, err = appendFetched(fetched, rf.node, ep, groups, maxMembershipsPerNode); err != nil {
 			return err
 		}
+	}
+	if err := d.commitMerge(ctx, rf.node, func() error { return d.mergeGroupsLocked(rf.node, fetched) }); err != nil {
+		return err
 	}
 	var syncs []nodeSync
 	if err := d.commit(ctx, func() {
@@ -279,32 +300,77 @@ func (d *Datastore) owedKeySetLocked(e *groupEntry) *uint16 {
 	return &ks
 }
 
-// mergeGroupsLocked merges the endpoint's fetched groups into its
-// memberships (JointFabricDatastore.cpp:681-744). A fetched list longer than MaxGroups, the most
-// one list holds through AddGroupIDToEndpointForNode, is ErrNoMemory before
-// anything changes; the table's total is not bounded, as connectedhomeip's
-// merge appends without one (the module's per-list bound).
-func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, groups []dsdef.DatastoreGroupInformationEntryStruct) error {
-	if len(groups) > MaxGroups {
-		return fmt.Errorf("%w: node %d endpoint %d lists %d groups", ErrNoMemory, nodeID, ep, len(groups))
+// fetchedList is what the node has in a list of one of its endpoints.
+type fetchedList[E any] struct {
+	endpoint datatype.EndpointNumber
+	entries  []E
+}
+
+// appendFetched adds an endpoint's list to those of the node; more entries
+// than bound, the most one node has in all, are ErrNoMemory.
+func appendFetched[E any](lists []fetchedList[E], node datatype.NodeID, ep datatype.EndpointNumber, entries []E, bound int) ([]fetchedList[E], error) {
+	n := len(entries)
+	for _, l := range lists {
+		n += len(l.entries)
 	}
-	for _, g := range groups {
-		at := groupAt(nodeID, ep, datatype.GroupID(g.GroupId)) //nolint:gosec // a group id
-		if find(d.t.EndpointGroupIDs, at) != nil {
-			continue
-		}
-		var e groupEntry
-		e.NodeId, e.EndpointId, e.GroupId, e.StatusEntry.State = nodeID, ep, datatype.GroupID(g.GroupId), stateCommitted //nolint:gosec // a group id
-		if drop(&d.t.GroupTombstones, at) {
-			requestRemoval(&e)
-		}
-		d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, e)
+	if n > bound {
+		return nil, fmt.Errorf("%w: node 0x%016X lists more than %d entries", ErrNoMemory, node, bound)
 	}
-	here := func(e *groupEntry) bool { return e.NodeId == nodeID && e.EndpointId == ep }
-	drop(&d.t.EndpointGroupIDs, func(e *groupEntry) bool {
-		return here(e) && gone(e) && !slices.ContainsFunc(groups, func(g dsdef.DatastoreGroupInformationEntryStruct) bool { return uint64(e.GroupId) == g.GroupId })
-	})
-	drop(&d.t.GroupTombstones, here)
+	return append(lists, fetchedList[E]{ep, entries}), nil
+}
+
+// staying counts the node's entries a merge keeps: not those that leave with
+// it, nor those the refresh drops next.
+func staying[E any, P synced[E]](list []E, node datatype.NodeID, leaves func(*E) bool) int {
+	n := 0
+	for i := range list {
+		if e := P(&list[i]); e.node() == node && !leaves(&list[i]) && !permanent(*e.status()) {
+			n++
+		}
+	}
+	return n
+}
+
+// mergeGroupsLocked merges the groups fetched of the node's endpoints into its
+// memberships (JointFabricDatastore.cpp:681-744). A merge that would leave the
+// node with more than maxMembershipsPerNode is ErrNoMemory and changes
+// nothing; connectedhomeip appends without a bound.
+func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, fetched []fetchedList[dsdef.DatastoreGroupInformationEntryStruct]) error {
+	type key struct {
+		endpoint datatype.EndpointNumber
+		group    datatype.GroupID
+	}
+	visited, there := map[datatype.EndpointNumber]bool{}, map[key]bool{}
+	var added []groupEntry
+	for _, l := range fetched {
+		visited[l.endpoint] = true
+		for _, g := range l.entries {
+			k := key{l.endpoint, datatype.GroupID(g.GroupId)} //nolint:gosec // a group id
+			if there[k] {
+				continue
+			}
+			there[k] = true
+			at := groupAt(nodeID, k.endpoint, k.group)
+			if find(d.t.EndpointGroupIDs, at) != nil {
+				continue
+			}
+			var e groupEntry
+			e.NodeId, e.EndpointId, e.GroupId, e.StatusEntry.State = nodeID, k.endpoint, k.group, stateCommitted
+			if find(d.t.GroupTombstones, at) != nil {
+				requestRemoval(&e)
+			}
+			added = append(added, e)
+		}
+	}
+	leaves := func(e *groupEntry) bool {
+		return e.NodeId == nodeID && visited[e.EndpointId] && gone(e) && !there[key{e.EndpointId, e.GroupId}]
+	}
+	if n := staying(d.t.EndpointGroupIDs, nodeID, leaves) + len(added); n > maxMembershipsPerNode {
+		return fmt.Errorf("%w: node 0x%016X would have %d memberships", ErrNoMemory, nodeID, n)
+	}
+	drop(&d.t.EndpointGroupIDs, leaves)
+	d.t.EndpointGroupIDs = append(d.t.EndpointGroupIDs, added...)
+	drop(&d.t.GroupTombstones, func(e *groupEntry) bool { return e.NodeId == nodeID && visited[e.EndpointId] })
 	d.markLocked(dsdef.AttrEndpointGroupIdList)
 	return nil
 }
@@ -314,6 +380,7 @@ func (d *Datastore) mergeGroupsLocked(nodeID datatype.NodeID, ep datatype.Endpoi
 // write. With nothing to have and nothing to remove there is no write — the
 // node may not serve Binding at all (JointFabricDatastore.cpp:860-1069).
 func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints []datatype.EndpointNumber) error {
+	var fetched []fetchedList[dsdef.DatastoreEndpointBindingEntryStruct]
 	for _, ep := range endpoints {
 		bindings, err := d.sync.FetchEndpointBindingList(ctx, rf.node, ep)
 		if err != nil {
@@ -322,9 +389,12 @@ func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints 
 			}
 			continue
 		}
-		if err := d.commitMerge(ctx, func() error { return d.mergeBindingsLocked(rf.node, ep, bindings) }); err != nil {
+		if fetched, err = appendFetched(fetched, rf.node, ep, bindings, maxBindingsPerNode); err != nil {
 			return err
 		}
+	}
+	if err := d.commitMerge(ctx, rf.node, func() error { return d.mergeBindingsLocked(rf.node, fetched) }); err != nil {
+		return err
 	}
 	type key struct {
 		endpoint datatype.EndpointNumber
@@ -379,36 +449,49 @@ func (d *Datastore) refreshBindings(ctx context.Context, rf *refresh, endpoints 
 	})
 }
 
-// mergeBindingsLocked merges the endpoint's fetched bindings, by target,
-// into its bindings; a new one gets a list id (JointFabricDatastore.cpp:872-944). A fetched list
-// longer than MaxGroups, the most one list holds through
-// AddBindingToEndpointForNode, is ErrNoMemory before anything changes — the
-// refresh then writes no truncated list to the node; the table's total is
-// not bounded, as connectedhomeip's merge appends without one
-// (the module's per-list bound).
-func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, ep datatype.EndpointNumber, bindings []dsdef.DatastoreEndpointBindingEntryStruct) error {
-	if len(bindings) > MaxGroups {
-		return fmt.Errorf("%w: node %d endpoint %d lists %d bindings", ErrNoMemory, nodeID, ep, len(bindings))
-	}
-	for _, b := range bindings {
-		with := bindingWith(nodeID, b.EndpointId, b.Binding)
-		if find(d.t.Bindings, with) != nil {
-			continue
+// mergeBindingsLocked merges the bindings fetched of the node's endpoints, by
+// target, into its bindings; a new one gets a list id
+// (JointFabricDatastore.cpp:872-944). A merge that would leave the node with
+// more than maxBindingsPerNode, or finds no list id, is ErrNoMemory and
+// changes nothing — the refresh then writes no truncated list to the node;
+// connectedhomeip appends without a bound.
+func (d *Datastore) mergeBindingsLocked(nodeID datatype.NodeID, fetched []fetchedList[dsdef.DatastoreEndpointBindingEntryStruct]) error {
+	visited := map[datatype.EndpointNumber]bool{}
+	var there []func(*bindingEntry) bool
+	var added []bindingEntry
+	for _, l := range fetched {
+		visited[l.endpoint] = true
+		for _, b := range l.entries {
+			with := bindingWith(nodeID, b.EndpointId, b.Binding)
+			there = append(there, with)
+			if find(d.t.Bindings, with) != nil || find(added, with) != nil {
+				continue
+			}
+			var e bindingEntry
+			e.NodeId, e.EndpointId, e.Binding, e.StatusEntry.State = nodeID, b.EndpointId, b.Binding.Clone(), stateCommitted
+			if find(d.t.BindingTombstones, with) != nil {
+				requestRemoval(&e)
+			}
+			added = append(added, e)
 		}
-		var e bindingEntry
-		e.NodeId, e.EndpointId, e.Binding, e.ListId, e.StatusEntry.State = nodeID, b.EndpointId, b.Binding.Clone(), d.nextListIDLocked(), stateCommitted
-		if drop(&d.t.BindingTombstones, with) {
-			requestRemoval(&e)
-		}
-		d.t.Bindings = append(d.t.Bindings, e)
 	}
-	here := func(e *bindingEntry) bool { return e.NodeId == nodeID && e.EndpointId == ep }
-	drop(&d.t.Bindings, func(e *bindingEntry) bool {
-		return here(e) && gone(e) && !slices.ContainsFunc(bindings, func(b dsdef.DatastoreEndpointBindingEntryStruct) bool {
-			return e.EndpointId == b.EndpointId && bindingMatches(e.Binding, b.Binding)
-		})
-	})
-	drop(&d.t.BindingTombstones, here)
+	leaves := func(e *bindingEntry) bool {
+		return e.NodeId == nodeID && visited[e.EndpointId] && gone(e) && !slices.ContainsFunc(there, func(with func(*bindingEntry) bool) bool { return with(e) })
+	}
+	if n := staying(d.t.Bindings, nodeID, leaves) + len(added); n > maxBindingsPerNode {
+		return fmt.Errorf("%w: node 0x%016X would have %d bindings", ErrNoMemory, nodeID, n)
+	}
+	ids := d.listIDsLocked()
+	for i := range added {
+		id, err := ids.take()
+		if err != nil {
+			return err
+		}
+		added[i].ListId = id
+	}
+	drop(&d.t.Bindings, leaves)
+	d.t.Bindings = append(d.t.Bindings, added...)
+	drop(&d.t.BindingTombstones, func(e *bindingEntry) bool { return e.NodeId == nodeID && visited[e.EndpointId] })
 	d.markLocked(dsdef.AttrEndpointBindingList)
 	return nil
 }
@@ -585,7 +668,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 	if err != nil {
 		return fmt.Errorf("%w: FetchACLList: %w", ErrSync, err)
 	}
-	if err := d.commitMerge(ctx, func() error { return d.mergeACLsLocked(rf.node, acls) }); err != nil {
+	if err := d.commitMerge(ctx, rf.node, func() error { return d.mergeACLsLocked(rf.node, acls) }); err != nil {
 		return err
 	}
 	var list []dsdef.DatastoreACLEntryStruct
@@ -618,7 +701,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 		}))
 	}
 	now, timed := d.epochS()
-	return d.commitMerge(ctx, func() error {
+	return d.commitMerge(ctx, rf.node, func() error {
 		for i := range d.t.ACLs {
 			e := &d.t.ACLs[i]
 			v, ok := written[e.ListID]
@@ -652,7 +735,7 @@ func (d *Datastore) refreshACLs(ctx context.Context, rf *refresh) error {
 //   - any other: added on the node, taken over as Committed.
 //
 // The write replaces the node's list, so an entry that does not fit
-// NodeACLList would be lost with it: the refresh ends with
+// the node's MaxACLs would be lost with it: the refresh ends with
 // RESOURCE_EXHAUSTED before the write. A tombstoned value that does not fit
 // is meant to go, and the write takes it. A fetched list longer than
 // MaxACLs is ErrNoMemory before anything changes.
@@ -665,18 +748,24 @@ func (d *Datastore) mergeACLsLocked(node datatype.NodeID, acls []dsdef.Datastore
 		fetched[i] = aclValueOf(a.AclEntry)
 	}
 	// What the refresh drops next leaves room already.
-	leaving := 0
+	room := MaxACLs - entriesOf(d.t.ACLs, node)
 	for i := range d.t.ACLs {
 		if e := &d.t.ACLs[i]; e.NodeID == node && permanent(e.StatusEntry) && !e.restorable(fetched) {
-			leaving++
+			room++
 		}
 	}
+	ids := d.listIDsLocked()
 	seen := map[uint16]bool{}
 	take := func(v aclValue) *aclEntry {
-		if len(d.t.ACLs)-leaving >= MaxACLs {
+		if room <= 0 {
 			return nil
 		}
-		e := aclEntry{NodeID: node, ListID: d.nextListIDLocked(), aclValue: v, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}}
+		id, err := ids.take()
+		if err != nil {
+			return nil
+		}
+		room--
+		e := aclEntry{NodeID: node, ListID: id, aclValue: v, StatusEntry: dsdef.DatastoreStatusEntryStruct{State: stateCommitted}}
 		seen[e.ListID] = true
 		d.t.ACLs = append(d.t.ACLs, e)
 		return &d.t.ACLs[len(d.t.ACLs)-1]
