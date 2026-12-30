@@ -196,6 +196,23 @@ func TestMatchDataVersionFilter(t *testing.T) {
 	}
 }
 
+// TestMatchDataVersionFilter_LastOfOneClusterCounts — of two filters that
+// name one cluster the later one holds, as matter.js indexes them by
+// endpoint and cluster and the later assignment replaces the earlier
+// (packages/protocol/src/action/server/AttributeReadResponse.ts:70-84 at
+// 2fc8945be).
+func TestMatchDataVersionFilter_LastOfOneClusterCounts(t *testing.T) {
+	t.Parallel()
+	filters := []DataVersionFilter{
+		{Endpoint: 1, Cluster: 0x0006, DataVersion: 12},
+		{Endpoint: 1, Cluster: 0x0008, DataVersion: 5},
+		{Endpoint: 1, Cluster: 0x0006, DataVersion: 13},
+	}
+	if v, ok := MatchDataVersionFilter(filters, 1, 0x0006); !ok || v != 13 {
+		t.Fatalf("MatchDataVersionFilter = %d, %v; want 13, true", v, ok)
+	}
+}
+
 // verifyAttributeDataIBDataVersion walks a TLV-encoded ReportDataMessage
 // and asserts that every AttributeDataIB carries a context-tag-0 uint
 // with the expected DataVersion value.
