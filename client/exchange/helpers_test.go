@@ -291,4 +291,10 @@ func waitErr(t *testing.T, ch <-chan error) error {
 	}
 }
 
+// lastActivityOf is when x last sent or received (matter.js lastActive).
+func lastActivityOf(x *Exchange) time.Time {
+	at, _ := x.holdsPlace()
+	return at
+}
+
 func counterPtr(v datatype.MessageCounter) *datatype.MessageCounter { return &v }

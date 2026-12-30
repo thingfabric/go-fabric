@@ -39,7 +39,8 @@ import (
 // one. Mirrors matter.js packages/protocol/src/protocol/ExchangeManager.ts:62
 // (MAXIMUM_CONCURRENT_OUTGOING_EXCHANGES_PER_SESSION = 30) and the
 // eviction of :560-575, :587-605 at 2fc8945be; the unsecured session is
-// exempt (:588-591).
+// exempt (:588-591). It holds for the exchanges the peer opens too
+// ([Exchange.evict]).
 const MaxConcurrentExchangesPerSession = 30
 
 // initiatedExchangeFlag sets an initiated exchange's table index apart
@@ -1022,30 +1023,39 @@ func (m *Manager) removeExchange(x *Exchange) {
 
 // cleanupSessionExchanges closes the least recently active exchange of s
 // once it has more than [MaxConcurrentExchangesPerSession] open ones —
-// matter.js ExchangeManager.ts:587-605 at 2fc8945be.
+// matter.js ExchangeManager.ts:587-605 at 2fc8945be. An exchange evicted
+// already counts no more and is not picked again, and one the peer opened
+// ends at once ([Exchange.evict]), so the bound holds whoever opened them:
+// notes/parity/by_design.md BD-Matter-Controller-PeerOpenedExchangesBounded.
 func (m *Manager) cleanupSessionExchanges(s *Session) {
 	if s.secure == nil {
 		return
 	}
-	var open []*Exchange
-	for _, x := range s.liveExchanges() {
-		if !x.considerClosed() {
-			open = append(open, x)
+	var lru *Exchange
+	for lru == nil {
+		open := 0
+		var last time.Time
+		for _, x := range s.liveExchanges() {
+			active, counts := x.holdsPlace()
+			if !counts {
+				continue
+			}
+			open++
+			if lru == nil || active.Before(last) {
+				lru, last = x, active
+			}
 		}
-	}
-	if len(open) <= MaxConcurrentExchangesPerSession {
-		return
-	}
-	lru := open[0]
-	for _, x := range open[1:] {
-		if x.lastActivity().Before(lru.lastActivity()) {
-			lru = x
+		if open <= MaxConcurrentExchangesPerSession {
+			return
+		}
+		if !lru.takePlace() {
+			lru = nil // another message evicted it meanwhile
 		}
 	}
 	m.log.Debug("matter.controller.exchange_evicted", slog.Int("session_id", int(s.id)), slog.Int("exchange_id", int(lru.id)))
 	// On a goroutine of the manager: the caller is the receive path or an
 	// Initiate. A closed manager closed the session's exchanges already.
-	m.goWork(lru.Close)
+	m.goWork(lru.evict)
 }
 
 // HandleMessage processes one message received on the route src — the
