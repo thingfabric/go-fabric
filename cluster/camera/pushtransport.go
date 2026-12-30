@@ -22,6 +22,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/deepcopy"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/specbase"
 	"thingfabric.dev/go-fabric/internal/versiondef"
 
@@ -927,7 +928,7 @@ func (p *PushTransport) scheduleLocked(ctx context.Context, id uint16, after tim
 		// and SetEndpoint arms it for the time left.
 		return
 	}
-	e.timer = p.clock.AfterFunc(after, func() { p.expire(e.ctx, id, e) })
+	e.timer = p.clock.AfterFunc(after, observe.Contained(nil, "matter.camera.panic", "expiry", func() { p.expire(e.ctx, id, e) }))
 }
 
 // restoreExpiriesLocked gives each restored connection with an ExpiryTime its

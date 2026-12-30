@@ -26,6 +26,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/internal/changetx"
 	"thingfabric.dev/go-fabric/internal/hostcall"
+	"thingfabric.dev/go-fabric/internal/observe"
 	"thingfabric.dev/go-fabric/internal/onoffseam"
 	"thingfabric.dev/go-fabric/internal/opqueue"
 	"thingfabric.dev/go-fabric/internal/outbox"
@@ -1015,9 +1016,9 @@ func (s *Server) applySceneValues(ctx context.Context, st *state, values map[dat
 	// (OnOffServer.ts:285-289); it keeps the arming call's values
 	// ([timerContext]).
 	armed := timerContext(ctx)
-	s.sceneApply.stop = s.clock.AfterFunc(time.Duration(transitionMs)*time.Millisecond, func() {
+	s.sceneApply.stop = s.clock.AfterFunc(time.Duration(transitionMs)*time.Millisecond, observe.Contained(nil, "matter.onoff.panic", "scene", func() {
 		s.applyDelayedSceneOnOffValue(armed, gen)
-	})
+	}))
 	return false, nil
 }
 
@@ -1426,8 +1427,10 @@ func (s *Server) setTimer(ctx context.Context, t *ticker, run bool, tick func(ct
 
 // arm runs t's next tick under ctx, the values of the operation that started
 // the timer. tick is told how many periods have passed since the one before.
+// A tick whose host port panics stops the timer, as one the sink refuses
+// does.
 func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx context.Context, passed int)) {
-	t.stop = s.clock.AfterFunc(max(t.due-s.clock.Monotonic(), 0), func() {
+	t.stop = s.clock.AfterFunc(max(t.due-s.clock.Monotonic(), 0), observe.Contained(nil, "matter.onoff.panic", "timer", func() {
 		_ = s.queued(ctx, false, func() error { // fn returns no error, and ctx does not end
 			if !t.running || t.gen != gen {
 				return nil
@@ -1435,12 +1438,14 @@ func (s *Server) arm(ctx context.Context, t *ticker, gen uint64, tick func(ctx c
 			if late := s.clock.Monotonic() - t.due; late >= 0 {
 				passed := 1 + int(late/tickPeriod)
 				t.due += time.Duration(passed) * tickPeriod
-				tick(ctx, passed)
+				if observe.Contain(nil, "matter.onoff.panic", "tick", func() { tick(ctx, passed) }) {
+					s.setTimer(ctx, t, false, nil)
+				}
 			}
 			if t.running && t.gen == gen {
 				s.arm(ctx, t, gen, tick)
 			}
 			return nil
 		})
-	})
+	}))
 }
