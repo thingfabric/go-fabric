@@ -1,7 +1,7 @@
 {
   "root_set": "test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)",
-  "entry_points": 13504,
-  "initializers": 449,
+  "entry_points": 13539,
+  "initializers": 450,
   "entry_packages": [
     ".",
     "bdx",
@@ -362,9 +362,9 @@
     "transport/udp"
   ],
   "summary": {
-    "total_exported": 30570,
+    "total_exported": 30576,
     "reachable": 23046,
-    "whitelisted": 7508,
+    "whitelisted": 7514,
     "unreachable": 16
   },
   "by_package": [
@@ -18490,14 +18490,21 @@
       "identifier": "SourcedBooleanState",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/export_test.go",
-      "line": 21
+      "line": 24
     },
     {
       "package": "cluster/measurement",
       "identifier": "SourcedOccupancy",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/export_test.go",
-      "line": 22
+      "line": 25
+    },
+    {
+      "package": "cluster/measurement",
+      "identifier": "TestAVersionWithoutTheClusterIsAnError",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/measurement/derived_internal_test.go",
+      "line": 19
     },
     {
       "package": "cluster/measurement",
@@ -18690,10 +18697,17 @@
     },
     {
       "package": "cluster/measurement",
-      "identifier": "WhToMilliWattHours",
+      "identifier": "VersionOf",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/measurement/export_test.go",
       "line": 16
+    },
+    {
+      "package": "cluster/measurement",
+      "identifier": "WhToMilliWattHours",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/measurement/export_test.go",
+      "line": 19
     },
     {
       "package": "cluster/media",
@@ -18778,6 +18792,13 @@
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/onoff/export_test.go",
       "line": 10
+    },
+    {
+      "package": "cluster/opstate",
+      "identifier": "TestAVersionWithoutTheClusterIsAnError",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/opstate/version_internal_test.go",
+      "line": 18
     },
     {
       "package": "cluster/opstate",
@@ -18882,14 +18903,21 @@
       "identifier": "TestDecodeRequestRefusal",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 108
+      "line": 145
+    },
+    {
+      "package": "cluster/spec",
+      "identifier": "TestDefinitionIDsAndResponses",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "cluster/spec/vocabulary_internal_test.go",
+      "line": 72
     },
     {
       "package": "cluster/spec",
       "identifier": "TestElementIDChecks",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 70
+      "line": 107
     },
     {
       "package": "cluster/spec",
@@ -18924,14 +18952,14 @@
       "identifier": "TestVocabSeamInstalled",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 129
+      "line": 166
     },
     {
       "package": "cluster/spec",
       "identifier": "TestVocabularyHelpers",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "cluster/spec/vocabulary_internal_test.go",
-      "line": 19
+      "line": 20
     },
     {
       "package": "cluster/spec/accesscontrol",
@@ -42857,42 +42885,49 @@
       "identifier": "TestClusterSnapshot",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 58
+      "line": 60
+    },
+    {
+      "package": "internal/paritytest",
+      "identifier": "TestClusterSnapshotAt",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/paritytest/paritytest_test.go",
+      "line": 157
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestConformance",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 13
+      "line": 15
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestConformanceChoiceAndRevisionForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 121
+      "line": 123
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestConformanceFailsOnUnmodelledForms",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 106
+      "line": 108
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestCustomSnapshots",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 47
+      "line": 49
     },
     {
       "package": "internal/paritytest",
       "identifier": "TestLookupsFailOnUnknownNames",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 87
+      "line": 89
     },
     {
       "package": "internal/paritytest",
@@ -42913,7 +42948,7 @@
       "identifier": "TestUint32s",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/paritytest/paritytest_test.go",
-      "line": 143
+      "line": 145
     },
     {
       "package": "internal/portbind",
@@ -43053,14 +43088,21 @@
       "identifier": "TestAtIsTheCurrentRevision",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/versiontest/versiontest_test.go",
-      "line": 38
+      "line": 39
+    },
+    {
+      "package": "internal/versiontest",
+      "identifier": "TestOf",
+      "reason": "auto-whitelist:pattern=test-file",
+      "file": "internal/versiontest/versiontest_test.go",
+      "line": 49
     },
     {
       "package": "internal/versiontest",
       "identifier": "TestThePreviewIsNoServedVersion",
       "reason": "auto-whitelist:pattern=test-file",
       "file": "internal/versiontest/versiontest_test.go",
-      "line": 17
+      "line": 18
     },
     {
       "package": "logring",

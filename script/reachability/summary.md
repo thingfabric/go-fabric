@@ -1,15 +1,15 @@
 # Exported-API reachability summary
 
 Root set: test-seeded: Test*/Benchmark*/Fuzz*/Example* functions of every test package and the package initializer of each such package (this module is a library; its example programs are one host's composition, not a production root set)
-Entry points: 13504 across 357 test packages, and 449 package initializers.
+Entry points: 13539 across 357 test packages, and 450 package initializers.
 
 ## Overview
 
 | Metric | Count |
 |---|---|
-| Total exported | 30570 |
+| Total exported | 30576 |
 | Reached by a test | 23046 |
-| Whitelisted | 7508 |
+| Whitelisted | 7514 |
 | **Unreached** | **16** |
 
 ## Top-20 packages by unreached exported identifiers

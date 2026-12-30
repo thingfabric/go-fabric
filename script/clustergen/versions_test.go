@@ -130,7 +130,7 @@ func TestTwoVersionsOfACluster(t *testing.T) {
 		`Constraint: spec.Constraint{Text: "max 100"`, `Constraint: spec.Constraint{Text: "max 200"`,
 		"Enum: defModeEnumV1_7}", "Struct: defSlotStructV1_7}",
 		"return byVersion(p, definition, definitionV1_7)",
-		`case "1.6": return atV1_6 case "1.7": return atV1_7`,
+		`case "1.6": at = atV1_6 case "1.7": at = atV1_7`,
 		// Decoders: the struct, and the payload and the list that hold it.
 		"func decodeSlotStructAtV1_6(", "func decodeFillRequestAtV1_6(",
 	}, []string{

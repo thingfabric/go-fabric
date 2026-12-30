@@ -161,7 +161,8 @@ func TestClusterSnapshotAt(t *testing.T) {
 		t.Errorf("the snapshot of Matter %s states %+v, want %+v", versiontest.Current, got, want)
 	}
 	rec := &fatalRecorder{TB: t}
-	if clusterSnapshotAt(rec, "0.1", onOff); !rec.failed {
+	clusterSnapshotAt(rec, "0.1", onOff)
+	if !rec.failed {
 		t.Error("a line without a snapshot did not fail")
 	}
 }
