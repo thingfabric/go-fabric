@@ -37,6 +37,8 @@ import (
 // Notifier is the listener set a [Tx] tells: the server's
 // cluster.AttributeChanges.
 type Notifier interface {
+	NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID)
+	ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID)
 	NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 	ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
 	ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID)
@@ -95,11 +97,12 @@ type Tx struct {
 	after  []func()
 }
 
-// group is what a Tx collected of one origin: the ids for the change
-// listeners and those for the report listeners.
+// group is what a Tx collected of one origin: the changes for the change
+// listeners and the ids for the report listeners.
 type group struct {
-	origin            contract.Origin
-	changed, reported []datatype.AttributeID
+	origin   contract.Origin
+	changed  Values
+	reported []datatype.AttributeID
 }
 
 // Begin is a Tx that collects what it is told until [Tx.Close], for the
@@ -132,39 +135,56 @@ func (t *Tx) Collects(n Notifier) bool {
 	return t.open && t.n == n
 }
 
-// NotifyFrom tells the change and the report listeners that attrIDs
-// changed, from origin: collected while t is open — told under the set's
-// context at [Tx.Close] —, at once under ctx otherwise.
+// NotifyValues tells the change and the report listeners of the changes in
+// values and of the attributes unstated names, from origin
+// (cluster.AttributeChanges.NotifyValues): collected while t is open — told
+// under the set's context at [Tx.Close] —, at once under ctx otherwise.
+func (t *Tx) NotifyValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
+	if !t.collect(origin, values, unstated, true, true) {
+		t.n.NotifyValues(ctx, origin, values, unstated...)
+	}
+}
+
+// ChangedValues is [Tx.NotifyValues] for the change listeners alone — a
+// quieter attribute's change, whose report waits for its throttle.
+func (t *Tx) ChangedValues(ctx context.Context, origin contract.Origin, values []contract.AttributeValue, unstated ...datatype.AttributeID) {
+	if !t.collect(origin, values, unstated, true, false) {
+		t.n.ChangedValues(ctx, origin, values, unstated...)
+	}
+}
+
+// NotifyFrom is [Tx.NotifyValues] without a value, for a server that does not
+// state its values yet.
 func (t *Tx) NotifyFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, attrIDs, true, true) {
+	if !t.collect(origin, nil, attrIDs, true, true) {
 		t.n.NotifyFrom(ctx, origin, attrIDs...)
 	}
 }
 
-// ChangedFrom tells the change listeners alone that attrIDs changed — a
-// quieter attribute's change, whose report waits for its throttle.
+// ChangedFrom is [Tx.ChangedValues] without a value, for a server that does
+// not state its values yet.
 func (t *Tx) ChangedFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, attrIDs, true, false) {
+	if !t.collect(origin, nil, attrIDs, true, false) {
 		t.n.ChangedFrom(ctx, origin, attrIDs...)
 	}
 }
 
 // ReportFrom tells the report listeners alone that attrIDs changed.
 func (t *Tx) ReportFrom(ctx context.Context, origin contract.Origin, attrIDs ...datatype.AttributeID) {
-	if !t.collect(origin, attrIDs, false, true) {
+	if !t.collect(origin, nil, attrIDs, false, true) {
 		t.n.ReportFrom(ctx, origin, attrIDs...)
 	}
 }
 
-// collect adds attrIDs to t's group of origin and reports true while t
-// is open; false, collecting nothing, otherwise.
-func (t *Tx) collect(origin contract.Origin, attrIDs []datatype.AttributeID, changes, reports bool) bool {
+// collect adds values and unstated to t's group of origin and reports true
+// while t is open; false, collecting nothing, otherwise.
+func (t *Tx) collect(origin contract.Origin, values []contract.AttributeValue, unstated []datatype.AttributeID, changes, reports bool) bool {
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	if !t.open {
 		return false
 	}
-	if len(attrIDs) == 0 {
+	if len(values)+len(unstated) == 0 {
 		return true
 	}
 	i := slices.IndexFunc(t.groups, func(g group) bool { return g.origin == origin })
@@ -173,10 +193,13 @@ func (t *Tx) collect(origin contract.Origin, attrIDs []datatype.AttributeID, cha
 		i = len(t.groups) - 1
 	}
 	if changes {
-		t.groups[i].changed = append(t.groups[i].changed, attrIDs...)
+		t.groups[i].changed.Add(values, unstated)
 	}
 	if reports {
-		t.groups[i].reported = append(t.groups[i].reported, attrIDs...)
+		for j := range values {
+			t.groups[i].reported = append(t.groups[i].reported, values[j].ID)
+		}
+		t.groups[i].reported = append(t.groups[i].reported, unstated...)
 	}
 	return true
 }
@@ -217,8 +240,9 @@ func (t *Tx) After(fn func()) {
 
 // Close tells what t collected, once, under the context of the set
 // ([Begin]): the [Tx.Before] functions, then
-// every origin's change listeners one [contract.Change] of the ids
-// collected for them — ascending, each once — in the order the origins
+// every origin's change listeners one [contract.Change] of the attributes
+// collected for them — ascending, each once, from the first value replaced to
+// the last one stored ([Values]) — in the order the origins
 // first came, then every origin's report listeners one of theirs, then
 // the [Tx.After] functions. Nothing collected tells nobody. A second
 // Close, or one on a [Now] Tx, does nothing.
@@ -239,8 +263,8 @@ func (t *Tx) Close() {
 
 	steps := slices.Clone(before)
 	for _, g := range groups {
-		if ids := sorted(g.changed); len(ids) > 0 {
-			steps = append(steps, func() { t.n.ChangedFrom(t.ctx, g.origin, ids...) })
+		if values, unstated := g.changed.Lists(); len(values)+len(unstated) > 0 {
+			steps = append(steps, func() { t.n.ChangedValues(t.ctx, g.origin, values, unstated...) })
 		}
 	}
 	for _, g := range groups {
