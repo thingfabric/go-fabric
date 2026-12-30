@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -29,23 +30,30 @@ import (
 )
 
 // TestR2P6Sec3320Replay: a Sigma1 replayed after its resume was accepted
-// takes the full path. Node a resumes with node b after a restart; the
+// never resumes again. Node a resumes with node b after a restart; the
 // genuine resuming Sigma1 is held back from b and sent to it from another
 // address instead, then sent again on another exchange with another
-// initiator session id (a field the resume MIC does not cover): the first
-// is answered with Sigma2_Resume, the second with Sigma2.
+// initiator session id (a field the resume MIC does not cover). The first is
+// answered with Sigma2_Resume. A copy sent while b holds that handshake's
+// record is acknowledged and not answered: it has the same initiator random.
+// A copy sent after the initiator's Success ended the record is answered with
+// Sigma2, the full path.
 func TestR2P6Sec3320Replay(t *testing.T) {
 	rig := newResumeReplayRig(t)
 	rig.send(rig.copyOn(0x7001, 1000, 0, 0))
 	rig.await(0x7001, mrp.SCOpcodeSigma2Resume)
 	rig.send(rig.copyOn(0x7002, 1001, 0x5002, 0))
-	rig.await(0x7002, mrp.SCOpcodeSigma2)
+	rig.acknowledged(0x7002)
+	rig.succeed(0x7001, 1002, 0)
+	rig.fullPath(0x7200, 1003, 0)
+	rig.unanswered(0x7002)
 }
 
 // TestR2P6Sec3320Concurrent: copies of one resuming Sigma1 sent at
 // once, each on its own exchange with its own initiator session id and
 // source node id (fields the resume MIC does not cover), resume exactly
-// once; every other copy takes the full path.
+// once; every other copy is acknowledged and not answered, and a copy sent
+// after the resumed handshake ended takes the full path.
 func TestR2P6Sec3320Concurrent(t *testing.T) {
 	rig := newResumeReplayRig(t)
 	const copies = 16
@@ -60,14 +68,28 @@ func TestR2P6Sec3320Concurrent(t *testing.T) {
 	}
 	close(start)
 	wg.Wait()
-	resumed := 0
-	for i := range uint16(copies) {
-		if rig.answer(datatype.ExchangeID(0x7100+i)) == mrp.SCOpcodeSigma2Resume {
-			resumed++
+	resumed := -1
+	if err := rig.site.Eventually(context.Background(), "a resumption and an acknowledgement of every other copy", func() bool {
+		heard := 0
+		for i := range uint16(copies) {
+			ops := rig.opcodes(datatype.ExchangeID(0x7100 + i))
+			if len(ops) > 0 {
+				heard++
+			}
+			if slices.Contains(ops, mrp.SCOpcodeSigma2Resume) {
+				resumed = int(i)
+			}
 		}
+		return resumed >= 0 && heard == copies
+	}); err != nil {
+		t.Fatal(err)
 	}
-	if resumed != 1 {
-		t.Fatalf("%d of %d concurrent copies resumed, want exactly 1", resumed, copies)
+	rig.succeed(datatype.ExchangeID(0x7100+resumed), 3000, uint64(resumed)+1)
+	rig.fullPath(0x7200, 3001, copies+1)
+	for i := range copies {
+		if i != resumed {
+			rig.unanswered(datatype.ExchangeID(0x7100 + i))
+		}
 	}
 }
 
@@ -84,6 +106,9 @@ type resumeReplayRig struct {
 	n       int
 	mu      *sync.Mutex
 	answers map[uint16][]mrp.SCOpcode
+	// resumes holds the message counter of the Sigma2_Resume b sent, per
+	// exchange.
+	resumes map[uint16]datatype.MessageCounter
 }
 
 func newResumeReplayRig(t *testing.T) *resumeReplayRig {
@@ -145,6 +170,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 		mu       sync.Mutex
 		captured []byte
 		answers  = map[uint16][]mrp.SCOpcode{} // exchange id → opcodes b sent to other
+		resumes  = map[uint16]datatype.MessageCounter{}
 	)
 	bAddr := b.Addr().String()
 	site.Net().Filter(func(d Datagram) bool {
@@ -164,6 +190,9 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 		if d.To.String() == other.String() {
 			x := binary.LittleEndian.Uint16(d.Payload[n+2 : n+4])
 			answers[x] = append(answers[x], op)
+			if op == mrp.SCOpcodeSigma2Resume {
+				resumes[x] = h.MessageCounter
+			}
 			return false
 		}
 		return true
@@ -181,7 +210,7 @@ func newResumeReplayRig(t *testing.T) *resumeReplayRig {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &resumeReplayRig{t: t, site: site, b: b, other: other, genuine: genuine, hdr: hdr, n: n, mu: &mu, answers: answers}
+	return &resumeReplayRig{t: t, site: site, b: b, other: other, genuine: genuine, hdr: hdr, n: n, mu: &mu, answers: answers, resumes: resumes}
 }
 
 // copyOn is the genuine Sigma1 on exchange with a later counter, and —
@@ -213,6 +242,86 @@ func (r *resumeReplayRig) copyOn(xid datatype.ExchangeID, counter datatype.Messa
 
 // send hands datagram to b from the other address.
 func (r *resumeReplayRig) send(datagram []byte) { r.site.net.send(r.other, r.b.Addr(), datagram) }
+
+// succeed sends b the initiator's Success for the Sigma2_Resume b sent on
+// exchange, which it acknowledges too: the resumed handshake ends, and b's
+// record of its Sigma1 with it. sourceDelta is that of the exchange's copy
+// ([resumeReplayRig.copyOn]).
+func (r *resumeReplayRig) succeed(xid datatype.ExchangeID, counter datatype.MessageCounter, sourceDelta uint64) {
+	r.t.Helper()
+	r.mu.Lock()
+	acked, ok := r.resumes[uint16(xid)]
+	r.mu.Unlock()
+	if !ok {
+		r.t.Fatalf("exchange %#x has no Sigma2_Resume to succeed", xid)
+	}
+	ph, err := message.ProtocolHeader{Initiator: true, HasAck: true, AckCounter: acked, ExchangeID: xid, Opcode: uint8(mrp.SCOpcodeStatusReport)}.MarshalPayload()
+	if err != nil {
+		r.t.Fatal(err)
+	}
+	// The message header is that of the exchange's copy of the Sigma1.
+	header := r.copyOn(xid, counter, 0, sourceDelta)[:r.n]
+	r.send(slices.Concat(header, ph, mrp.StatusReport{}.Encode()))
+}
+
+// fullPath sends copies of the genuine Sigma1, one after another on
+// exchanges from xid on with counters from counter on, until b answers one
+// with Sigma2, and fails when it answers one with anything else or none of
+// them. More than one, since b takes the Success before them on another
+// exchange, in no order with them: a copy that overtakes it is acknowledged
+// alone.
+func (r *resumeReplayRig) fullPath(xid datatype.ExchangeID, counter datatype.MessageCounter, sourceDelta uint64) {
+	r.t.Helper()
+	const attempts = 50
+	for i := range uint16(attempts) {
+		x := xid + datatype.ExchangeID(i)
+		r.send(r.copyOn(x, counter+datatype.MessageCounter(i), datatype.SessionID(x), sourceDelta))
+		if err := r.site.Eventually(context.Background(), fmt.Sprintf("a message on exchange %#x", x), func() bool {
+			return len(r.opcodes(x)) > 0
+		}); err != nil {
+			r.t.Fatal(err)
+		}
+		for _, op := range r.opcodes(x) {
+			switch op {
+			case mrp.SCOpcodeSigma2:
+				return
+			case mrp.StandaloneAckOpcode:
+			default:
+				r.t.Fatalf("exchange %#x answered with opcode %#x, want Sigma2", x, op)
+			}
+		}
+	}
+	r.t.Fatalf("none of %d copies after the resumed handshake was answered with Sigma2", attempts)
+}
+
+// opcodes returns the opcodes b sent on exchange so far.
+func (r *resumeReplayRig) opcodes(xid datatype.ExchangeID) []mrp.SCOpcode {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return slices.Clone(r.answers[uint16(xid)])
+}
+
+// acknowledged waits until b sent something on exchange, and fails unless
+// it was acknowledgements alone.
+func (r *resumeReplayRig) acknowledged(xid datatype.ExchangeID) {
+	r.t.Helper()
+	if err := r.site.Eventually(context.Background(), fmt.Sprintf("an acknowledgement on exchange %#x", xid), func() bool {
+		return len(r.opcodes(xid)) > 0
+	}); err != nil {
+		r.t.Fatal(err)
+	}
+	r.unanswered(xid)
+}
+
+// unanswered fails when b sent anything but acknowledgements on exchange.
+func (r *resumeReplayRig) unanswered(xid datatype.ExchangeID) {
+	r.t.Helper()
+	for _, op := range r.opcodes(xid) {
+		if op != mrp.StandaloneAckOpcode {
+			r.t.Fatalf("exchange %#x answered with opcode %#x, want an acknowledgement alone", xid, op)
+		}
+	}
+}
 
 // answer is the first opcode other than an acknowledgement b answered on
 // exchange, waited for under the site's quiet protocol ([Site.Eventually],
