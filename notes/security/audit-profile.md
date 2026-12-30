@@ -63,13 +63,14 @@ result is written down, `notes/parity/by_design.md` is searched for it.
 | mDNS packets: responder and browser | on | message size, bounded waiting queries and sources | `ParseDNSMessage` in `mdns/`, `client/discovery/` |
 | BLE peripheral | off, `node.Network.GATT`; only without a fabric | BTP bounds, disconnect without PASE | `transport/btp/`, `bridge/ble.go` |
 | BLE advertisements and links of a commissioner | off, `controller.PairOptions.BLE` | the same BTP bounds | `controller/ble/`, `ble/bluez/`, `ble/esphome/` |
-| Reports and answers of commissioned nodes | on in a controller | report bytes per session, a quota per node image | `client/interaction/`, `controller/client/` |
+| Reports and answers of commissioned nodes | on in a controller | report bytes per session, a quota per node image, waiting reports and the event history weighed in bytes | `client/interaction/`, `controller/client/` |
 | Attestation answers and certificates during commissioning | on in a controller | trust store, revocations when configured; the zero policy rejects | `controller/commissioner/`, `controller/attestation/` |
 | WebRTC offers, answers and candidates | off | session and signal bounds | `cluster/camera/`, `controller/camera/` |
 | BDX transfers and OTA images | off | transfer and header size; the payload digest is checked by the controller's image store and, on a node, by the host's applier | `bdx/`, `bdx/otaimage/`, `cluster/core/ota_*.go`, `controller/softwareupdate/` |
 | TestEventTrigger | off without `EnableKey` | 16-byte key | `cluster/core/test_event_triggers.go`, `cluster/core/general_diagnostics.go` |
 | Onboarding codes typed or scanned | on call | format and check digit | `DecodeQRCodes`, `DecodeManualCode` in `secure/setup/` |
 | Database file | on | with a sealer: each secret bound to its row | `store/seal.go`, `controller/client/sqlstore/`, `endpoint/sqlitestore/` |
+| Key and certificate files the host names | off | the file system's permissions; the form is checked when read | `controller/ca/keyfile/`, `secure/attestation/files.go` |
 | `/debug/vars` of the reference bridge | off | loopback only unless asked otherwise | `serveMetrics` in `examples/reference-bridge/metrics.go` |
 
 ## Outbound connections
@@ -77,8 +78,8 @@ result is written down, `notes/parity/by_design.md` is searched for it.
 | To | Trust | Code |
 | --- | --- | --- |
 | Nodes named by DNS-SD, a Binding or a stored address | the address is not believed; CASE decides who answers | `client/peer/`, `binding/` |
-| Compliance Ledger, its GitHub mirror, CRLs | HTTPS; a URL a ledger names is fetched from public addresses only, by the module's own client | `dcl/client.go`, `internal/dclguard/`, `controller/dcl/` |
-| OTA image over HTTPS, requestor | opt-in; the provider names the URL | `cluster/core/ota_requestor_query.go` |
+| Compliance Ledger, its GitHub mirror, CRLs | HTTPS, no redirect to HTTP; a URL a ledger names is fetched by the module's own client, which refuses loopback, private, link-local, unspecified and multicast addresses (shared address space, 6to4 and NAT64 are not judged) | `dcl/client.go`, `internal/destguard/`, `controller/dcl/` |
+| OTA image over HTTPS, requestor | opt-in; the provider names the URL, and the module's own client has the same guard | `cluster/core/ota_requestor_query.go`, `internal/destguard/` |
 | Border router REST API | plain HTTP; for the diagnostics only addresses on the host's own networks | `thread/otbr/client.go`, `OnLink` in `thread/otbr/transport.go` |
 | ESPHome proxies | Noise with a key per proxy; plaintext on request | `ble/esphome/` |
 | BlueZ, wpa_supplicant | the system D-Bus | `ble/bluez/`, `wifi/wpasupplicant/` |
@@ -117,7 +118,7 @@ added when they have one.
 
 | Check | Covers | Does not cover |
 | --- | --- | --- |
-| Fuzzing, nightly (`make fuzz`) | the decoders of TLV, message headers, BTP, MRP status, PASE and Sigma requests, certificates, Interaction Model requests, reports, BDX, mDNS, TXT records, onboarding codes, attestation, CRLs, SDP offers | pull requests; TCP framing, Thread datasets, border router JSON, most command fields of the application clusters; memory per input byte |
+| Fuzzing, nightly (`make fuzz`) | the decoders of TLV, message headers, BTP, MRP status, PASE and Sigma requests, certificates, Interaction Model requests, reports, BDX, mDNS and the responder behind it, TXT records, onboarding codes, attestation, CRLs, SDP offers | pull requests; TCP framing, Thread datasets, border router JSON, most command fields of the application clusters; memory per input byte |
 | `make race`, stress runs at night | data races the tests reach | races between a check and its effect |
 | gosec (`make lint`), nested modules included | known patterns | tests; G104 |
 | CodeQL, Go | data flow in Go | protocol logic |
@@ -144,11 +145,16 @@ count as well; these are the ones an audit meets first.
 | A chunked list write is authorized once, against the ACL it began with | BD-Matter-ChunkedWriteAuthorizedOnce |
 | A trust store without a revocation check revokes nothing | BD-Matter-Attestation-RevocationsOptional |
 | Access control can be switched off, but only by naming it | `endpoint.UnenforcedACL` |
-| A host's own `HTTPClient` replaces the destination guard of ledger downloads | `Client.HTTPClient` in `dcl/client.go` |
+| A host's own `HTTPClient` replaces the destination guard of ledger downloads and of OTA images | `Client.HTTPClient` in `dcl/client.go`, `OTAConfig.HTTPClient` in `node/config.go` |
 | The border router link is plain HTTP and carries the Thread dataset | `docs/security.md`, "Not provided"; ADR 0027 |
 | Whether an OTA image is installed is the host's decision (`OTAConfig.Applier`) | BD-Matter-OTARequestor-OnSpecInstance |
 | Kept onboarding codes are off by default and stored in clear without a sealer | `controller.Config.KeepOnboardingCodes` |
 | The full diagnostic report contains identifiers; only the public variant is meant to be shared | `docs/guides/diagnostic-reports.md` |
+| The own window of a node without a fabric opens again when a lockout ends; the lockout keeps doubling | BD-Matter-PASE-TimedLockout |
+| Of two Sigma1s with one initiator random only the first to arrive is judged | BD-Matter-CASE-HandshakeStateBounded |
+| The intervals of an authenticated session are taken as stated; what waits on them has an end of its own | BD-Matter-UnauthenticatedIntervalsClamped |
+| A database restored from a copy may repeat group counters; the host rotates the group key sets | `docs/guides/persistence.md`, "Backup" |
+| No operational certificate is revoked; a device that is not trusted any more is shut out by the access control lists or a new fabric | `docs/security.md`, "A device that is no longer trusted" |
 | Not certified; no Thread radio | ADR 0011, `docs/security.md` |
 
 ## Slices
