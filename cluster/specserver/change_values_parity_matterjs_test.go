@@ -63,7 +63,7 @@ func TestChangeStatesTheCommittedValuesParityMatterJS(t *testing.T) {
 		{Attributes: []datatype.AttributeID{hepa.AttrCondition, hepa.AttrLastChangedTime}, Origin: contract.OriginHostSet, Values: []contract.AttributeValue{
 			from(hepa.AttrCondition, uint8(70), uint8(60)), from(hepa.AttrLastChangedTime, uint32(9), nil),
 		}},
-		// Reported, not stored: no `$Changed` there (internal/ServerBehaviorBacking.ts:178-210).
+		// Reported, not stored: markChanged (internal/ServerBehaviorBacking.ts:178-210) emits no value.
 		{Attributes: []datatype.AttributeID{hepa.AttrChangeIndication}, Origin: contract.OriginHostSet},
 	}
 	if !reflect.DeepEqual(*told, want) {

@@ -38,7 +38,8 @@ func BenchmarkLevelTransition(b *testing.B) {
 	n := 0
 	b.ReportAllocs()
 	for b.Loop() {
-		req := lvldef.MoveToLevelRequest{Level: targets[n%2], TransitionTime: spec.ValueOf(uint16(10)), OptionsMask: lvldef.OptionsExecuteIfOff, OptionsOverride: lvldef.OptionsExecuteIfOff}
+		req := lvldef.MoveToLevelRequest{TransitionTime: spec.ValueOf(uint16(10)), Level: targets[n%2]}
+		req.OptionsOverride, req.OptionsMask = lvldef.OptionsExecuteIfOff, lvldef.OptionsExecuteIfOff
 		if _, err := srv.MatterInvoke(context.Background(), lvldef.CmdMoveToLevel, req); err != nil {
 			b.Fatal(err)
 		}
