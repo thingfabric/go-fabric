@@ -90,7 +90,7 @@ func (s *DoorLockServer) setAgainLocked(fabric datatype.FabricIndex, ref store.D
 func (s *DoorLockServer) countGuessLocked(ctx context.Context, fabric datatype.FabricIndex, ref store.DoorLockCredentialRef, hit bool) {
 	log := s.logger().With(
 		slog.Int("fabric_index", int(fabric)), slog.Uint64("node_id", uint64(contract.SubjectOf(ctx).NodeID)),
-		slog.Uint64("credential_type", uint64(ref.Type)),
+		slog.Uint64("type", uint64(ref.Type)),
 	)
 	if hit {
 		log.WarnContext(ctx, "matter.doorlock.credential_of_another_fabric_repeated")
@@ -105,7 +105,7 @@ func (s *DoorLockServer) countGuessLocked(ctx context.Context, fabric datatype.F
 		return
 	}
 	g.spent, g.since = true, clock.MonotonicOf(s.clock)
-	log.WarnContext(ctx, "matter.doorlock.set_credential_disabled", slog.Duration("for", disable))
+	log.WarnContext(ctx, "matter.doorlock.set_credential_disabled", slog.Duration("lockout", disable))
 }
 
 // holdsForeignCredential reports a credential of the type that another fabric

@@ -227,6 +227,12 @@ A host names the Matter version of its nodes and controllers (ADR 0039). The mod
 - **An OTA download takes at most 24 hours**, all its attempts together, over BDX as over HTTPS. Then it fails: a DownloadError, Idle with TimeOut, and the next query goes to the provider asked longest ago (`BD-Matter-OTARequestor-HTTPS`).
 - **An update holds the controller's update queue for two hours at most.** After that the next node is announced to and the slow update goes on beside it, so two updates can run at once (`BD-Matter-OTAManager-ActiveTimeBounded`).
 - **The OTA image store gives up ledger images nobody needs beyond its total size.** After a download and after a check the update manager removes ledger images of products no known node reports, the largest first, until the store holds `MaxTotalSize` or nothing more may go. Images of the nodes' products and those the host stored stay (`BD-Matter-OtaImages-TotalSizeBounded`).
+- **Breaking:** `cluster/transition`: `Engine.Close` takes a context and returns an error, that of the context when it ends before the running operation did. Migration: `err := e.Close(ctx)`.
+- `MatterClose` of the OnOff, LevelControl, ColorControl and DoorLock servers returns with an error when its context ends while a host's call still runs; the server then stops with that call. A command that waits behind another one gives up with its request.
+- OnWithRecallGlobalScene recalls the scene outside the OnOff server's queue. A command that switches the device while the recall runs came later and stands (`BD-Matter-OnOff-RecallOutsideTheQueue`).
+- DoorLock: the answers of `SetCredential` that tell a fabric something about the codes of another one are limited. A fabric that reached `WrongCodeEntryLimit` with them gets `FAILURE` for `UserCodeTemporaryDisableTime`; lock, unlock and the other fabrics are not affected, and the first setting of each index in that time does not count. `Duplicate` itself is answered as before (`BD-Matter-DoorLock-SetCredentialAttemptsLimited`).
+- WebRTCTransportProvider: a `ProvideOffer` for a running session passes the checks of a first offer: the privacy modes, StreamUsagePriorities, the stream ids, whether the camera can provide the usage, and a `turns:` or `stuns:` server against UTCTime.
+- JointFabricDatastore: the memberships, bindings and ACL entries are bounded per node (256, 192 and 64; before, the ACL bound held for the whole list) for commands and refreshes alike, and an endpoint a node no longer lists takes its entries with it. A refresh beyond a bound changes nothing. A stored datastore beyond the bounds loads and is cut to them.
 
 ### Preview
 
@@ -263,6 +269,7 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - Reference controller: `pair --code`, `--passcode`, the API key in `--bluetooth-proxy` and `--bluetooth-proxy-key`, `group create --key` and `discover --code` take `@file`. Without the flag the values come from `GOFABRIC_PAIRING_CODE`, `GOFABRIC_PASSCODE`, `GOFABRIC_BLUETOOTH_PROXY_KEYS` (`name=key`, separated by spaces) and `GOFABRIC_GROUP_KEY`. `examples/ble-wifi-light` takes `--passcode @file` and `GOFABRIC_PASSCODE`.
 - `diagreport`: `Finding.Identifiers` (JSON `identifiers`), the identifiers a probe's evidence names, each an `Identifier` with its `IdentifierKind`: `IdentifierInstance`, `IdentifierHost`, `IdentifierInterface`, `IdentifierAddress`, `IdentifierNode`. The public variant hashes them, and with them every text that names them.
 - `softwareupdate.ImagesConfig.MaxTotalSize` (0: `softwareupdate.DefaultMaxTotalSize`, 1 GiB; negative: no bound) and `softwareupdate.Images.Trim`: the total size of the stored OTA images.
+- `thermo.ErrInCommand`: the refusal of `SetPresets`, `SetActivePresetHandle`, `ActivatePreset`, `SetAbsoluteSetpointLimit`, a `Set` with one of the two preset attributes, a write and a command that a host sends a thermostat from inside the call the server makes to its `Sink`, `SchedulePort`, `PresetStore` or `SuggestionStore`. They wait for the write or command that waits for that call; before, neither returned.
 
 ### Fixed
 
@@ -293,6 +300,10 @@ Matter 1.7. A node at 1.6 is not affected by any of it.
 - A server or a fail-safe participant that panics while a fabric is removed or a fail-safe ends no longer keeps the others' state, the rollback or the closing of the fabric's sessions from running.
 - A command that a cluster server's own description names as timed no longer runs from a group message.
 - The certificate store wrote its index for changes made at once in no fixed order, so an older state could be the stored one and a deleted certificate came back at the next start. One save runs at a time, each of the state at its start.
+- A light no longer stops answering when an OnWithRecallGlobalScene meets a LevelControl or ColorControl command, or the last step of a transition, on the same endpoint.
+- JointFabricDatastore: `RemoveNode` removes every entry of the node, its key set entries included, so a group key set changed later is not sent to it.
+- PushAVStreamTransport: a transport allocated with an `ExpiryTime` is deallocated after a restart too, that many seconds after it.
+- The ports `ProviderPort` and `PushTransportPort` say what a camera's host ends when a privacy mode goes on, and `ContentControlScreenTime` that the port judges the PIN of `AddBonusTime`, and how it learns whether the caller has Manage.
 
 ### Documentation
 

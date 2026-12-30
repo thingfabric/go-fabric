@@ -114,7 +114,7 @@ flowchart TD
   L3["model-and-protocol (176)"]
   L2["security-and-storage (23)"]
   L1["transport (9)"]
-  L0["foundation (39)"]
+  L0["foundation (40)"]
   L8 -->|7| L7
   L8 -->|36| L6
   L8 -->|10| L5
@@ -142,7 +142,7 @@ flowchart TD
   L5 -->|19| L0
   L4 -->|294| L3
   L4 -->|14| L2
-  L4 -->|193| L0
+  L4 -->|197| L0
   L3 -->|27| L2
   L3 -->|13| L1
   L3 -->|636| L0
@@ -565,7 +565,7 @@ flowchart TD
 
 ### foundation
 
-39 packages.
+40 packages.
 
 | Package | Synopsis |
 | --- | --- |
