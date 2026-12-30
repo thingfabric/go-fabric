@@ -164,13 +164,12 @@ func (m *demoMedia) newPlayer(ctx context.Context) (*device.CastingVideoPlayer, 
 	// the daemon has no radio, so a locally administered address.
 	mac := "02005E102002"
 
-	messages, err := newTVMessages(m.logger)
+	messages, err := newTVMessages(m.surface.Version, m.logger)
 	if err != nil {
 		return nil, err
 	}
 
-	opts := bridged("player", "Living Room TV")
-	opts.Surface = m.surface
+	opts := bridged(m.surface, "player", "Living Room TV")
 	opts.Conditions = []string{"ContentAppPlatform", "PhysicalInputs"}
 	decls := []device.Declaration{
 		mpdef.Declare{
@@ -241,8 +240,7 @@ func (m *demoMedia) newApp(ctx context.Context) (*device.ContentApp, error) {
 	vendorID, productID := mediaAppVendorID, mediaAppProductID
 	stopped := basicdef.ApplicationStatusStopped
 	allowed := []datatype.VendorID{mediaAppVendorID}
-	opts := bridged("contentapp", "Example App")
-	opts.Surface = m.surface
+	opts := bridged(m.surface, "contentapp", "Example App")
 	return device.NewContentApp(ctx, opts,
 		basicdef.Declare{Initial: basicdef.Patch{
 			VendorName: &vendor, VendorId: &vendorID, ApplicationName: &name, ProductId: &productID,

@@ -181,7 +181,7 @@ func TestWaterHeaterStaleBoostExpiryLeavesTheNewBoost(t *testing.T) {
 // Stop's null.
 func TestWasherStaleCountdownTickWritesNothing(t *testing.T) {
 	w := newDemoWasher("washer")
-	if _, err := w.device(t.Context(), bridged("washer", w.name)); err != nil {
+	if _, err := w.device(t.Context(), bridged(at16, "washer", w.name)); err != nil {
 		t.Fatal(err)
 	}
 	w.mu.Lock()

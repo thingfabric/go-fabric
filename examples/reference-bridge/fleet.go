@@ -1131,11 +1131,13 @@ type fleet struct {
 	openWindow func(context.Context) error
 }
 
-func newFleet() *fleet {
+// newFleet is the fleet under the daemon's surface policies p: every device
+// carries them, or the node refuses it (node.ErrPolicyMismatch).
+func newFleet(p surface.Policies) *fleet {
 	vacuum := newDemoVacuum("Robot Vacuum")
 	light := newDemoLight("Desk Lamp")
 	return &fleet{
-		surface:    surface.Policies{Version: daemonVersion},
+		surface:    p,
 		wifi:       newDemoWiFi(),
 		light:      light,
 		valve:      newDemoValve("Garden Tap", 600),
@@ -1166,7 +1168,7 @@ func newFleet() *fleet {
 		oven:       newDemoOven("Oven"),
 		microwave:  newDemoMicrowave("Microwave"),
 		dryer:      newDemoDryer("Tumble Dryer"),
-		evse:       newDemoEvse("EV Charger"),
+		evse:       newDemoEvse(p.Version, "EV Charger"),
 		vacuumArea: newVacuumArea(vacuum),
 		panel:      newDemoPanel("Patio Door Panel"),
 		soil:       newDemoSoilSensor("Garden Soil"),
@@ -1186,41 +1188,35 @@ func newFleet() *fleet {
 // the load-bearing field, which decides the endpoint number the device gets
 // back after a restart and so must render byte-for-byte identically across
 // releases.
-func bridged(key, name string) device.Options {
+func bridged(p surface.Policies, key, name string) device.Options {
 	return device.Options{
 		StableKey: device.StringKey("demo:" + key + ":1"),
 		Name:      name,
-		Surface:   surface.Policies{Version: daemonVersion},
+		Surface:   p,
 	}
 }
 
 // part are the Options of a part: its own StableKey and the conditions it
 // states.
-func part(key string, conditions ...string) device.Options {
-	return device.Options{StableKey: device.StringKey(key), Conditions: conditions, Surface: surface.Policies{Version: daemonVersion}}
+func part(p surface.Policies, key string, conditions ...string) device.Options {
+	return device.Options{StableKey: device.StringKey(key), Conditions: conditions, Surface: p}
 }
 
 // bridged and part are the daemon's [bridged] and [part] Options under its
 // surface policies (surface.go): every device the node takes carries the
 // node's policies, or Add refuses it (node.ErrPolicyMismatch).
 func (f *fleet) bridged(key, name string) device.Options {
-	o := bridged(key, name)
-	o.Surface = f.surface
-	return o
+	return bridged(f.surface, key, name)
 }
 
 func (f *fleet) part(key string, conditions ...string) device.Options {
-	o := part(key, conditions...)
-	o.Surface = f.surface
-	return o
+	return part(f.surface, key, conditions...)
 }
 
 // partOf are the Options of a part of the device built with parent: its
 // own StableKey and conditions under the parent's surface policies.
 func partOf(parent device.Options, key string, conditions ...string) device.Options {
-	o := part(key, conditions...)
-	o.Surface = parent.Surface
-	return o
+	return part(parent.Surface, key, conditions...)
 }
 
 // smokeDevice is the smoke alarm with its battery: SmokeCoAlarm requires a
@@ -1322,7 +1318,7 @@ func (f *fleet) endpoints(ctx context.Context) ([]node.Endpoint, error) { //noli
 	add(device.NewDoorLock(ctx, f.bridged("lock", f.lock.name), f.lock.declaration()))
 	add(f.humidity.humiditySensor(ctx, f.bridged("humidity", f.humidity.name)))
 	// The hall motion sensor also senses ambient context (fleet_acs.go).
-	if ambient, err := newDemoAmbient(); err != nil { //nolint:contextcheck // the server is built before any request: no caller's context applies
+	if ambient, err := newDemoAmbient(f.surface.Version); err != nil { //nolint:contextcheck // the server is built before any request: no caller's context applies
 		errs = append(errs, err)
 	} else {
 		f.ambient = ambient

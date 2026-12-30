@@ -40,6 +40,7 @@ import (
 	tmdef "thingfabric.dev/go-fabric/cluster/spec/temperaturemeasurement"
 	tvocdef "thingfabric.dev/go-fabric/cluster/spec/totalvolatileorganiccompoundsconcentrationmeasurement"
 	"thingfabric.dev/go-fabric/device"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // Sensors declare their measurement cluster like any other cluster: the
@@ -438,8 +439,8 @@ const (
 // declarations declare the sensor's clusters: AirQuality, the ten
 // concentrations, and EcosystemInformation (BridgedNode: optional) with
 // the demo directory that names this sensor (fleet_node.go).
-func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
-	eco, err := node.NewEcosystemInformation(daemonVersion, demoEcosystem{name: a.name})
+func (a *demoAirQualitySensor) declarations(version surface.Version) ([]device.Declaration, error) {
+	eco, err := node.NewEcosystemInformation(version, demoEcosystem{version: version, name: a.name})
 	if err != nil {
 		return nil, err
 	}
@@ -505,7 +506,7 @@ func (a *demoAirQualitySensor) declarations() ([]device.Declaration, error) {
 
 // device builds the air quality sensor with its declarations.
 func (a *demoAirQualitySensor) device(ctx context.Context, opts device.Options) (*device.AirQualitySensor, error) {
-	decls, err := a.declarations()
+	decls, err := a.declarations(opts.Surface.Version)
 	if err != nil {
 		return nil, err
 	}

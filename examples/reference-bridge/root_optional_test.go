@@ -54,7 +54,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 		t.Fatal("no UserLabel")
 		return nil
 	}
-	first := testNode(t, newFleet(), path)
+	first := testNode(t, newFleet(at16), path)
 	want := spec.List[userlabeldef.LabelStruct]{{Label: "room", Value: "office"}}
 	if _, err := userLabel(first).MatterWrite(ctx, userlabeldef.AttrLabelList, want); err != nil {
 		t.Fatal(err)
@@ -62,7 +62,7 @@ func TestRootMountsLabelsLocalizationAndDiagnostics(t *testing.T) {
 	if err := first.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	second := testNode(t, newFleet(), path)
+	second := testNode(t, newFleet(at16), path)
 	if v, _ := userLabel(second).MatterRead(contract.WithSubject(context.Background(), contract.InternalSubject()), userlabeldef.AttrLabelList); !slices.Equal(v.(spec.List[userlabeldef.LabelStruct]), want) {
 		t.Errorf("after restart LabelList %v, want %v", v, want)
 	}

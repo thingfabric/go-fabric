@@ -28,7 +28,7 @@ type heaterStep struct {
 func builtHeater(t *testing.T) *demoWaterHeater {
 	t.Helper()
 	w := newDemoWaterHeater("test heater")
-	if _, err := w.device(t.Context(), bridged("waterheater", w.name)); err != nil {
+	if _, err := w.device(t.Context(), bridged(at16, "waterheater", w.name)); err != nil {
 		t.Fatal(err)
 	}
 	return w

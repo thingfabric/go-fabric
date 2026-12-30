@@ -37,7 +37,7 @@ var bridgeSimCommands = []string{
 // names (:205-261), add and remove are no-ops when already done, and every
 // command is refused without the flag.
 func TestBridgeSimFlag(t *testing.T) {
-	plain := newFleet()
+	plain := newFleet(at16)
 	for _, name := range bridgeSimCommands {
 		err := plain.applyPipeCommand(t.Context(), pipeCommand{Name: name})
 		if err == nil || !strings.Contains(err.Error(), "--bridge-sim") {
@@ -45,7 +45,7 @@ func TestBridgeSimFlag(t *testing.T) {
 		}
 	}
 
-	f := newFleet()
+	f := newFleet(at16)
 	sim, err := newDemoBridgeSim(t.Context(), f)
 	if err != nil {
 		t.Fatal(err)

@@ -35,6 +35,7 @@ import (
 	"thingfabric.dev/go-fabric/schema"
 	"thingfabric.dev/go-fabric/secure/setup"
 	"thingfabric.dev/go-fabric/secure/spake2"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // --fabric-sync-sim (TESTING ONLY): the daemon as a fabric-synchronizing
@@ -84,7 +85,9 @@ type bridgedEndpoints interface {
 // demoFabricSync is the simulated administrator. Its commands come one after
 // the other, as the app pipe reads them (readPipe).
 type demoFabricSync struct {
-	logger  *slog.Logger
+	logger *slog.Logger
+	// version is the daemon's, the bridged nodes' with it.
+	version surface.Version
 	options func(key, name string) device.Options
 	// requests are the approval requests waiting for the operator.
 	requests chan approvalRequest
@@ -113,7 +116,7 @@ type approvalRequest struct {
 }
 
 func newDemoFabricSync(f *fleet, logger *slog.Logger) *demoFabricSync {
-	return &demoFabricSync{logger: logger, options: f.bridged, requests: make(chan approvalRequest)}
+	return &demoFabricSync{logger: logger, version: f.surface.Version, options: f.bridged, requests: make(chan approvalRequest)}
 }
 
 // applyFabricSync adds the simulation with --fabric-sync-sim.
@@ -143,15 +146,15 @@ func openFabricSyncDB() (*sql.DB, error) {
 	return db, nil
 }
 
-// openFabricSyncController is the controller of the simulation: a fabric of
-// its own in memory, on a port of its own.
-func openFabricSyncController(ctx context.Context, logger *slog.Logger) (*controller.Controller, func(), error) {
+// openFabricSyncController is the controller of the simulation, at the
+// daemon's version v: a fabric of its own in memory, on a port of its own.
+func openFabricSyncController(ctx context.Context, v surface.Version, logger *slog.Logger) (*controller.Controller, func(), error) {
 	db, err := openFabricSyncDB()
 	if err != nil {
 		return nil, nil, err
 	}
 	c, err := controller.New(ctx, controller.Config{
-		Version: controller.Matter16,
+		Version: v,
 		DB:      db, Attestation: attestation.TestStore(), Listen: "[::]:0", Label: "fabric-sync-sim", Logger: logger,
 	})
 	if err != nil {
@@ -483,7 +486,7 @@ func (s *demoFabricSync) bridge(ctx context.Context, sn *syncedNode, uniqueID st
 	if sn.name == "" {
 		sn.name = info.ProductName
 	}
-	eco, err := node.NewEcosystemInformation(daemonVersion, sn)
+	eco, err := node.NewEcosystemInformation(s.version, sn)
 	if err != nil {
 		return err
 	}

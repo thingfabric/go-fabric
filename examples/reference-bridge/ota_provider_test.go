@@ -25,7 +25,7 @@ func TestOTAProviderFlag(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 
-	plain := newFleet()
+	plain := newFleet(at16)
 	n := testNode(t, plain, filepath.Join(t.TempDir(), "plain.db"))
 	if n.OTAProvider() != nil {
 		t.Fatal("an OTA provider without --ota-provider")
@@ -38,7 +38,7 @@ func TestOTAProviderFlag(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	f := newFleet()
+	f := newFleet(at16)
 	f.otaImages = images
 	n = testNodeWith(t, f, filepath.Join(t.TempDir(), "provider.db"), func(cfg *node.Config) {
 		cfg.OTAProvider = &node.OTAProviderConfig{ImageSource: images, Consent: images}

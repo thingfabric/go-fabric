@@ -30,7 +30,7 @@ func TestSealKeySealsTheNodeStore(t *testing.T) {
 	}
 	var sealer store.Sealer
 	path := filepath.Join(dir, "daemon.db")
-	testNodeWith(t, newFleet(), path, func(cfg *node.Config) {
+	testNodeWith(t, newFleet(at16), path, func(cfg *node.Config) {
 		if err := applySealKey(cfg, flags{sealKey: "file:" + keyPath}, nil); err != nil {
 			t.Fatal(err)
 		}

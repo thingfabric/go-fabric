@@ -39,7 +39,7 @@ func TestCustomFlowFlag(t *testing.T) {
 		if _, _, err := checkFlags(f); err != nil {
 			t.Fatalf("--custom-flow %d: checkFlags = %v", v, err)
 		}
-		cm := nodeConfig(f, 20202021, 3840, node.TCPConfig{}, &otaApplier{}, nil, slog.New(slog.DiscardHandler)).Commissioning
+		cm := nodeConfig(f, at16, 20202021, 3840, node.TCPConfig{}, &otaApplier{}, nil, slog.New(slog.DiscardHandler)).Commissioning
 		if cm.Flow != want || cm.WindowOnDemand != (want == node.FlowUserIntent) {
 			t.Errorf("--custom-flow %d: Flow %d, WindowOnDemand %v; want Flow %d, WindowOnDemand %v",
 				v, cm.Flow, cm.WindowOnDemand, want, want == node.FlowUserIntent)
@@ -52,8 +52,8 @@ func TestCustomFlowFlag(t *testing.T) {
 // wiring.
 func flowNode(t *testing.T, v uint) (*node.Node, *fleet, *mdns.Noop) {
 	t.Helper()
-	cm := nodeConfig(flowFlags(v), 20202021, 3840, node.TCPConfig{}, &otaApplier{}, nil, slog.New(slog.DiscardHandler)).Commissioning
-	devices, adv := newFleet(), mdns.NewNoop()
+	cm := nodeConfig(flowFlags(v), at16, 20202021, 3840, node.TCPConfig{}, &otaApplier{}, nil, slog.New(slog.DiscardHandler)).Commissioning
+	devices, adv := newFleet(at16), mdns.NewNoop()
 	n := testNodeWith(t, devices, filepath.Join(t.TempDir(), "flow.db"), func(cfg *node.Config) {
 		cfg.Network.MDNS = nil
 		cfg.Network.MDNS = node.MDNSAdvertiser{Advertiser: adv}
@@ -170,7 +170,7 @@ func TestUserIntentCommissioningStartReportsTheNodesError(t *testing.T) {
 	if _, ok := commissionableMode(adv); ok {
 		t.Fatal("a refused UserIntentCommissioningStart published a commissionable record")
 	}
-	if err := newFleet().applyPipeCommand(t.Context(), pipeCommand{Name: "UserIntentCommissioningStart"}); err == nil {
+	if err := newFleet(at16).applyPipeCommand(t.Context(), pipeCommand{Name: "UserIntentCommissioningStart"}); err == nil {
 		t.Fatal("UserIntentCommissioningStart without a node: nil, want an error")
 	}
 }

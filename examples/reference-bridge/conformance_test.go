@@ -173,7 +173,7 @@ const onOffTick = 100 * time.Millisecond
 func testLight(t *testing.T, name string) (*demoLight, *onoffdef.Server) {
 	t.Helper()
 	light := newDemoLight(name)
-	dev, err := light.device(t.Context(), bridged(name, name))
+	dev, err := light.device(t.Context(), bridged(at16, name, name))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestDelayedOffReportsItsCountdown(t *testing.T) {
 func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 	t.Parallel()
 	light := newDemoCeilingLight("ceiling")
-	dev, err := light.device(t.Context(), bridged("ceiling", "ceiling"))
+	dev, err := light.device(t.Context(), bridged(at16, "ceiling", "ceiling"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +318,7 @@ func TestCeilingLightOnDoesNotDeadlockItsNotifier(t *testing.T) {
 func TestLightKeepsItsOnOffStateAcrossDispatches(t *testing.T) {
 	t.Parallel()
 	light := newDemoLight("kept")
-	dev, err := light.device(t.Context(), bridged("kept", "kept"))
+	dev, err := light.device(t.Context(), bridged(at16, "kept", "kept"))
 	if err != nil {
 		t.Fatal(err)
 	}

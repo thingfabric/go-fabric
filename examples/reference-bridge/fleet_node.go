@@ -16,6 +16,7 @@ import (
 	"thingfabric.dev/go-fabric/datatype"
 	"thingfabric.dev/go-fabric/device"
 	"thingfabric.dev/go-fabric/node"
+	"thingfabric.dev/go-fabric/surface"
 )
 
 // The node-level clusters of the reference daemon: Actions on the
@@ -174,7 +175,10 @@ var demoEcosystemEdited = matterMicros(time.Date(2026, 1, 1, 0, 0, 0, 0, time.UT
 
 // demoEcosystem is a static [node.EcosystemDirectory]: the air
 // quality sensor as the ecosystem behind the bridge knows it, in one room.
-type demoEcosystem struct{ name string }
+type demoEcosystem struct {
+	version surface.Version
+	name    string
+}
 
 var _ node.EcosystemDirectory = demoEcosystem{}
 
@@ -189,7 +193,7 @@ func (e demoEcosystem) EcosystemDevices(context.Context) []ecodef.EcosystemDevic
 		OriginalEndpoint:   &original,
 		DeviceTypes: []ecodef.DeviceTypeStruct{{
 			DeviceType: airQuality,
-			Revision:   deviceTypeRevision(airQuality),
+			Revision:   deviceTypeRevision(e.version, airQuality),
 		}},
 		UniqueLocationIds:         []string{"living-room"},
 		UniqueLocationIdsLastEdit: demoEcosystemEdited,

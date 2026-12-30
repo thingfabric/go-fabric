@@ -100,7 +100,7 @@ func fire(t *testing.T, e *demoEvse, trigger uint64) {
 func TestEvseTriggerSession(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
-		e := newDemoEvse("test charger")
+		e := newDemoEvse(defaultVersion, "test charger")
 		e.build()
 		s := e.evse
 		fire(t, e, triggerEvseBasicFunctionality)
@@ -147,7 +147,7 @@ func TestEvseTriggerSession(t *testing.T) {
 // reports no SoC (TC_EEVSE_2_3.py steps 11-11d).
 func TestEvseChargingSchedule(t *testing.T) {
 	t.Parallel()
-	e := newDemoEvse("test charger")
+	e := newDemoEvse(defaultVersion, "test charger")
 	e.now = func() time.Time { return time.Date(2026, 10, 12, 10, 0, 0, 0, time.Local) }
 	e.build()
 	s := e.evse
@@ -204,8 +204,8 @@ func TestEvseChargingSchedule(t *testing.T) {
 // them.
 func TestDemTriggers(t *testing.T) {
 	t.Parallel()
-	e := newDemoEvse("test charger")
-	if _, err := e.device(t.Context(), bridged("evse", e.name)); err != nil {
+	e := newDemoEvse(defaultVersion, "test charger")
+	if _, err := e.device(t.Context(), bridged(at16, "evse", e.name)); err != nil {
 		t.Fatal(err)
 	}
 	d := e.dem.server()

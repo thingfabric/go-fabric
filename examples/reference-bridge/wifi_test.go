@@ -33,7 +33,7 @@ func (l *wifiEventLog) MatterEmitEvent(_ context.Context, _ datatype.EndpointNum
 func TestWiFiFlag(t *testing.T) {
 	t.Parallel()
 	ctx := contract.WithSubject(context.Background(), contract.InternalSubject())
-	plain := newFleet()
+	plain := newFleet(at16)
 	n := testNode(t, plain, filepath.Join(t.TempDir(), "plain.db"))
 	if n.Root().WiFiNetworkDiagnostics != nil {
 		t.Fatal("WiFiNetworkDiagnostics mounted without --wifi")
@@ -45,7 +45,7 @@ func TestWiFiFlag(t *testing.T) {
 		t.Error("a Wi-Fi trigger was accepted without --wifi")
 	}
 
-	f := newFleet()
+	f := newFleet(at16)
 	n = testNodeWith(t, f, filepath.Join(t.TempDir(), "wifi.db"), func(cfg *node.Config) { cfg.Network.WiFi = f.wifi.nodeConfig() })
 	srv := n.Root().WiFiNetworkDiagnostics
 	if srv == nil {
