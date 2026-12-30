@@ -493,15 +493,34 @@ func (s *DimensionServer) MatterInvoke(ctx context.Context, cmdID datatype.Comma
 
 // invoke is the server's own SetTarget and Step, which [specserver.InvokeHeld]
 // runs when the host registered no handler.
+//
+// GroupedSetTarget and GroupedStep, which a version that has them demands
+// without Access, are SetTarget and Step under another id, a host's handler of
+// those included. Mirrors connectedhomeip
+// src/app/clusters/closure-dimension-server/ClosureDimensionCluster.cpp:202-211
+// (InvokeCommand) at 043d5633.
 func (s *DimensionServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (any, error) {
-	if cmdID == cd.CmdSetTarget {
+	switch cmdID {
+	case cd.CmdSetTarget:
 		req, ok := dimRequest[cd.SetTargetRequest](fields)
 		if !ok {
 			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: SetTarget fields %T", fields)
 		}
 		return nil, s.setTarget(ctx, req)
+	case cd.CmdGroupedSetTarget:
+		req, ok := dimRequest[cd.GroupedSetTargetRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedSetTarget fields %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, cd.CmdSetTarget, cd.SetTargetRequest(req))
+	case cd.CmdGroupedStep:
+		req, ok := dimRequest[cd.GroupedStepRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedStep fields %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, cd.CmdStep, cd.StepRequest(req))
 	}
-	// Step, the other command Accepts admits.
+	// Step, the last command Accepts admits.
 	req, ok := dimRequest[cd.StepRequest](fields)
 	if !ok {
 		return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: Step fields %T", fields)

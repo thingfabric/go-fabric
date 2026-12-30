@@ -68,14 +68,16 @@ const PositioningVentilationFeatures = closuredef.FeaturePositioning |
 // Protection only MainState Protected, and Instantaneous withdraws Stop,
 // MovementCompleted and CountdownTime — so a host may select them for a
 // drive that has them (closure-control.element.ts, conformance of every
-// element). The capability features ([capabilityFeatures]) are served on
+// element). Access, which Matter 1.7 has first, only withdraws GroupedMoveTo.
+// The capability features ([capabilityFeatures]) are served on
 // a mover that implements their interface.
 const servedFeatures = closuredef.FeaturePositioning |
 	closuredef.FeatureVentilation |
 	closuredef.FeaturePedestrian |
 	closuredef.FeatureProtection |
 	closuredef.FeatureManuallyOperable |
-	closuredef.FeatureInstantaneous
+	closuredef.FeatureInstantaneous |
+	closuredef.FeatureAccess
 
 // capabilityFeatures are the features served on a mover that implements
 // the optional interface each needs: MotionLatching (LatchControlModes,
@@ -95,10 +97,14 @@ var capabilityFeatures = []struct {
 	{closuredef.FeatureCalibration, "Calibration", "closurecontrol.Calibrator", func(m closuredef.Mover) bool { _, ok := m.(closuredef.Calibrator); return ok }},
 }
 
-// servable is the feature set the server serves on m: [servedFeatures]
-// and each capability feature whose interface m implements.
-func servable(m closuredef.Mover) closuredef.Feature {
+// servable is the feature set the server serves at p on m: [servedFeatures]
+// but Access where p does not have it, and each capability feature whose
+// interface m implements.
+func servable(p *schema.VersionProfile, m closuredef.Mover) closuredef.Feature {
 	fm := servedFeatures
+	if p == nil || closuredef.Definition(p).FeatureMask()&uint32(closuredef.FeatureAccess) == 0 {
+		fm &^= closuredef.FeatureAccess
+	}
 	for _, c := range capabilityFeatures {
 		if m != nil && c.has(m) {
 			fm |= c.bit
@@ -119,8 +125,8 @@ type ControlConfig struct {
 	// Features is the advertised feature set (the FeatureMap). Zero
 	// selects [PositioningVentilationFeatures]. Any other value must be the
 	// one [DerivedFeatures] derives from it — Positioning plus a choice of
-	// Ventilation, Pedestrian, Protection, ManuallyOperable and
-	// Instantaneous, and MotionLatching, Speed and Calibration where the
+	// Ventilation, Pedestrian, Protection, ManuallyOperable, Instantaneous
+	// and, from Matter 1.7 on, Access, and MotionLatching, Speed and Calibration where the
 	// Mover implements their interface — or [NewControl] refuses it. The
 	// conformance between them (Speed "[PS & !IS]") is the definition's.
 	Features closuredef.Feature
@@ -214,7 +220,7 @@ func DerivedFeatures(cfg ControlConfig) closuredef.Feature {
 	if cfg.Features == 0 {
 		return PositioningVentilationFeatures
 	}
-	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Mover)
+	return closuredef.FeaturePositioning | cfg.Features&servable(cfg.Version, cfg.Mover)
 }
 
 // NewControl constructs a [ControlServer] from cfg. A cfg.Features other than
@@ -362,11 +368,24 @@ func (s *ControlServer) MatterInvoke(
 	return specserver.InvokeHeld(ctx, &s.held, cmdID, fields)
 }
 
-// invoke is the server's own MoveTo, Stop and Calibrate, which
+// invoke is the server's own MoveTo, GroupedMoveTo, Stop and Calibrate, which
 // [specserver.InvokeHeld] runs when the host registered no handler with
 // [ControlServer.Handle]; the commands run one at a time (op); the
 // request's model check is the endpoint dispatcher's ([specserver.CheckRequest]).
+//
+// GroupedMoveTo, which a version that has it demands without Access, is MoveTo
+// under another id, a host's handler of MoveTo included. Mirrors
+// connectedhomeip
+// src/app/clusters/closure-control-server/ClosureControlCluster.cpp:176-180
+// (InvokeCommand) at 043d5633.
 func (s *ControlServer) invoke(ctx context.Context, cmdID datatype.CommandID, fields any) (response any, err error) {
+	if cmdID == closuredef.CmdGroupedMoveTo {
+		req, ok := specserver.RequestOf[closuredef.GroupedMoveToRequest](fields)
+		if !ok {
+			return nil, spec.Errorf(contract.StatusInvalidCommand, "closure: GroupedMoveTo expected closurecontrol.GroupedMoveToRequest, got %T", fields)
+		}
+		return specserver.InvokeHeld(ctx, &s.held, closuredef.CmdMoveTo, closuredef.MoveToRequest(req))
+	}
 	s.op <- struct{}{}
 	defer func() { <-s.op }()
 	// [specserver.InvokeHeld] hands over an accepted command only: MoveTo,
