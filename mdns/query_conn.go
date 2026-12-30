@@ -27,7 +27,9 @@ import (
 // interface, send to the groups. The relevance pre-filter and the
 // query/answer splitting of MdnsSocket are not part of it.
 type QueryConn interface {
-	// Send multicasts one DNS message.
+	// Send multicasts one DNS message. The connections of this package return
+	// an error that wraps [ErrReceiveStopped], and send nothing, once they
+	// hear no answer any more.
 	Send(msg []byte) error
 	// Responses delivers received DNS messages with the index of the
 	// interface they arrived on (0 when unknown). A full queue drops a
@@ -52,7 +54,7 @@ type QueryResponse struct {
 // IPv4 and IPv6, and returns the connection. It fails only when neither
 // family could join.
 func OpenQueryConn() (QueryConn, error) {
-	return openMulticastQueryConn()
+	return OpenQueryConnOn(nil, nil)
 }
 
 // OpenQueryConnOn is OpenQueryConn held to the host's interfaces of the given
@@ -67,11 +69,11 @@ func OpenQueryConn() (QueryConn, error) {
 // address, is used from when it is ready: every message sent and an interface
 // check each minute join the groups on what came up. Every named interface is
 // used, a container bridge as well: [DefaultInterfaceFilter] is about what an
-// advertiser publishes. logger has which of the interfaces are in use; nil is
-// slog.Default().
+// advertiser publishes. logger has which of the interfaces are in use and
+// the read errors of the sockets; nil is slog.Default().
 func OpenQueryConnOn(interfaces []string, logger *slog.Logger) (QueryConn, error) {
 	if len(interfaces) == 0 {
-		return openMulticastQueryConn()
+		return openMulticastQueryConn(logger)
 	}
 	return openNamedQueryConn(interfaces, logger)
 }

@@ -19,6 +19,7 @@ import (
 	"thingfabric.dev/go-fabric/clock"
 	"thingfabric.dev/go-fabric/internal/clockvar"
 	"thingfabric.dev/go-fabric/internal/netiface"
+	"thingfabric.dev/go-fabric/internal/udperr"
 )
 
 // The responder's sockets: one IPv4 and one IPv6 UDP socket on port 5353,
@@ -45,6 +46,10 @@ var (
 // sockets is the production [wire].
 type sockets struct {
 	log *slog.Logger
+	// querier, when set, makes them a querier's sockets, whose read errors it
+	// has: they take a message whose interface is not known too, since nothing
+	// is answered on it.
+	querier *slog.Logger
 	// clk paces the read-error backoff (the responder's clock).
 	clk     *clockvar.Var
 	exclude func(string) bool
@@ -67,6 +72,7 @@ type sockets struct {
 	// control messages, or on Windows the source address and the
 	// multicast-interface option (socket_iface_*.go, #744).
 	iface ifaceIO
+	table ifaceTable
 	// joined4 and joined6 are the interfaces (by index) whose group
 	// membership each socket holds; links joins the ones that came up
 	// since (joinNew).
@@ -74,12 +80,25 @@ type sockets struct {
 	// stopped is the terminal read error of each receive loop that gave
 	// up, wrapped in [ErrReceiveStopped] ([Responder.Err]).
 	stopped []error
+	// loops is how many receive loops were started.
+	loops int
 }
 
 // err is the joined terminal error of the receive loops that gave up.
 func (s *sockets) err() error {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
+	return errors.Join(s.stopped...)
+}
+
+// deaf is the error of the receive loops once every one gave up, nil while one
+// reads.
+func (s *sockets) deaf() error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if len(s.stopped) < s.loops {
+		return nil
+	}
 	return errors.Join(s.stopped...)
 }
 
@@ -126,16 +145,23 @@ func (s *sockets) open(ifaces []net.Interface) error {
 	if s.pc4 == nil && s.pc6 == nil {
 		return fmt.Errorf("bind udp4 and udp6 port 5353: %w / %w", err4, err6)
 	}
+	s.start()
+	log.Info("mdns.responder.started", slog.Bool("ipv4", s.pc4 != nil), slog.Bool("ipv6", s.pc6 != nil))
+	return nil
+}
+
+// start begins a receive loop on each socket there is.
+func (s *sockets) start() {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel = cancel
 	if s.pc4 != nil {
+		s.loops++
 		s.wg.Go(func() { s.serve(ctx, "v4", s.read4) })
 	}
 	if s.pc6 != nil {
+		s.loops++
 		s.wg.Go(func() { s.serve(ctx, "v6", s.read6) })
 	}
-	log.Info("mdns.responder.started", slog.Bool("ipv4", s.pc4 != nil), slog.Bool("ipv6", s.pc6 != nil))
-	return nil
 }
 
 // close ends the receive loops and releases both sockets. Idempotent.
@@ -181,7 +207,7 @@ func (s *sockets) read4(buf []byte) (n, ifIndex int, src net.Addr, err error) {
 		ifIndex = cm.IfIndex
 	}
 	if err == nil {
-		ifIndex = s.iface.receivedOn(ifIndex, src, s.clk.Load())
+		ifIndex = s.iface.receivedOn(ifIndex, src, &s.table, s.clk.Load())
 	}
 	return n, ifIndex, src, err
 }
@@ -193,20 +219,23 @@ func (s *sockets) read6(buf []byte) (n, ifIndex int, src net.Addr, err error) {
 		ifIndex = cm.IfIndex
 	}
 	if err == nil {
-		ifIndex = s.iface.receivedOn(ifIndex, src, s.clk.Load())
+		ifIndex = s.iface.receivedOn(ifIndex, src, &s.table, s.clk.Load())
 	}
 	return n, ifIndex, src, err
 }
 
-// serve is one receive loop. A packet without an interface is dropped: the
-// answer could not be scoped to the link it came from.
+// serve is one receive loop. A packet without an interface is dropped on a
+// responder: the answer could not be scoped to the link it came from. A
+// datagram longer than the buffer is dropped, on every system: where the read
+// reports it ([udperr.Oversized]) the socket is well, so it neither counts as a
+// read error nor pauses the loop.
 func (s *sockets) serve(ctx context.Context, family string, read func([]byte) (int, int, net.Addr, error)) {
 	buf := make([]byte, 9000)
 	consecutive := 0
 	for ctx.Err() == nil {
 		n, ifIndex, src, err := read(buf)
 		if err != nil {
-			if isTimeout(err) {
+			if isTimeout(err) || udperr.Oversized(err) {
 				continue
 			}
 			if !s.survivesReadError(ctx, family, err, &consecutive) {
@@ -216,7 +245,10 @@ func (s *sockets) serve(ctx context.Context, family string, read func([]byte) (i
 		}
 		consecutive = 0
 		from, _ := src.(*net.UDPAddr)
-		if ifIndex <= 0 || from == nil {
+		if from == nil {
+			continue
+		}
+		if ifIndex <= 0 && s.querier == nil {
 			continue
 		}
 		s.handle(buf[:n], ifIndex, from)
@@ -231,21 +263,25 @@ func (s *sockets) survivesReadError(ctx context.Context, family string, err erro
 		return false
 	}
 	*consecutive++
+	attrs := []any{slog.String("family", family), slog.Any("err", err), slog.Int("consecutive_errors", *consecutive)}
 	if *consecutive >= maxConsecutiveReadErrors {
-		s.log.Error("mdns.responder.read_giving_up",
-			slog.String("family", family),
-			slog.Any("err", err),
-			slog.Int("consecutive_errors", *consecutive),
-			slog.String("hint", "mDNS answering stopped; commissioners will not discover this node until it restarts"))
+		if s.querier != nil {
+			s.querier.Error("mdns.querier.receive_stopped", append(attrs,
+				slog.String("hint", "mDNS answers over this address family are not heard until the querier is opened again"))...)
+		} else {
+			s.log.Error("mdns.responder.read_giving_up", append(attrs,
+				slog.String("hint", "mDNS answering stopped; commissioners will not discover this node until it restarts"))...)
+		}
 		s.mu.Lock()
 		s.stopped = append(s.stopped, fmt.Errorf("%w (%s): %w", ErrReceiveStopped, family, err))
 		s.mu.Unlock()
 		return false
 	}
-	s.log.Warn("mdns.responder.read_err",
-		slog.String("family", family),
-		slog.Any("err", err),
-		slog.Int("consecutive_errors", *consecutive))
+	if s.querier != nil {
+		s.querier.Warn("mdns.querier.read_err", attrs...)
+	} else {
+		s.log.Warn("mdns.responder.read_err", attrs...)
+	}
 	select {
 	case <-ctx.Done():
 		return false
@@ -399,6 +435,30 @@ func (s *sockets) multicast(pkt []byte, l link) (Reach, error) {
 	return reachOf(tried, ok), errors.Join(errs...)
 }
 
+// multicastByDefault sends pkt once per address family, on the interface the
+// socket's multicast goes out on.
+func (s *sockets) multicastByDefault(pkt []byte) error {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if s.closed {
+		return net.ErrClosed
+	}
+	var errs []error
+	sent := false
+	if s.pc4 != nil {
+		_, err := s.pc4.WriteTo(pkt, nil, mdnsGroup4)
+		sent, errs = sent || err == nil, append(errs, err)
+	}
+	if s.pc6 != nil {
+		_, err := s.pc6.WriteTo(pkt, nil, mdnsGroup6)
+		sent, errs = sent || err == nil, append(errs, err)
+	}
+	if sent {
+		return nil
+	}
+	return errors.Join(errs...)
+}
+
 // unicast implements [wire]: the packet goes to dst, the query's source
 // address and port. The responder answers by unicast only questions that
 // carry the QU bit (answer.go); it does not branch on the
@@ -443,7 +503,7 @@ func isTimeout(err error) bool {
 // maxConsecutiveReadErrors bounds how many back-to-back non-timeout read
 // errors a receive loop tolerates before it gives up. A transient socket
 // error must not end answering — the node would drop out of every
-// commissioner's browse — but a socket that fails on every read would
+// commissioner's browse, a querier would find nothing more — but a socket that fails on every read would
 // otherwise spin.
 const maxConsecutiveReadErrors = 20
 

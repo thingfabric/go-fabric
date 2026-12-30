@@ -6,16 +6,55 @@ package mdns
 import (
 	"net"
 	"strconv"
+	"sync"
+	"time"
+
+	"thingfabric.dev/go-fabric/clock"
 )
 
 // ifaceNets is one interface of the host's table as the receive side
-// needs it where no control message names the receiving interface
-// (Windows, socket_iface_windows.go): its index, its name and the
-// networks of its addresses.
+// judges a source by it: its index, its name and the networks of its
+// addresses.
 type ifaceNets struct {
 	index int
 	name  string
 	nets  []*net.IPNet
+}
+
+// ifaceTable is the host's interface table, read at most once per
+// [ifaceTableTTL]: listing the interfaces and their addresses costs system
+// calls for each of them, too much for every datagram on a busy link.
+// matter.js caches its answer per source for five minutes (NodeJsNetwork.ts:
+// 131-136 at 2fc8945be). The zero value is ready for use.
+type ifaceTable struct {
+	mu    sync.Mutex
+	table []ifaceNets
+	taken time.Time
+	read  bool
+}
+
+// ifaceTableTTL bounds how long an interface's new address or a new
+// interface goes unseen by the receive side.
+const ifaceTableTTL = 5 * time.Second
+
+// interfaces is the table, read again once it is older than [ifaceTableTTL].
+// A failed read keeps the last table and is tried again on the next datagram.
+func (t *ifaceTable) interfaces(clk clock.Clock) []ifaceNets {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.read && clock.Since(clk, t.taken) < ifaceTableTTL {
+		return t.table
+	}
+	ifaces, err := net.Interfaces()
+	if err != nil {
+		return t.table
+	}
+	table := make([]ifaceNets, 0, len(ifaces))
+	for _, ifi := range ifaces {
+		table = append(table, ifaceNets{index: ifi.Index, name: ifi.Name, nets: hostIfaceOf(ifi).nets})
+	}
+	t.table, t.taken, t.read = table, clk.Now(), true
+	return table
 }
 
 // interfaceOfSource is the index of the interface a datagram from src
@@ -31,7 +70,8 @@ type ifaceNets struct {
 // the zone by the interface's name, or by its index in decimal when the
 // name is unknown (net/interface.go ipv6ZoneCache.name). matter.js's last
 // case — an unmatched ULA source taken as the "default interface", the
-// empty name (:158-163) — needs no counterpart on the responder: the empty
+// empty name (:158-163) — needs no
+// counterpart on the responder: the empty
 // name passes UdpMulticastServer's undefined check
 // (packages/general/src/net/udp/UdpMulticastServer.ts:143-156), but its
 // InterfaceResponder finds no interface details under it

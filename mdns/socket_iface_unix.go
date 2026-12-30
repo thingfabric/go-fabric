@@ -33,7 +33,7 @@ func reportInterface6(pc *ipv6.PacketConn) error {
 
 // receivedOn is the interface a datagram arrived on: the control
 // message's, 0 when there was none.
-func (*ifaceIO) receivedOn(cmIndex int, _ net.Addr, _ clock.Clock) int { return cmIndex }
+func (*ifaceIO) receivedOn(cmIndex int, _ net.Addr, _ *ifaceTable, _ clock.Clock) int { return cmIndex }
 
 // multicast4 / multicast6 send pkt to the mDNS group on the interface
 // ifIndex.

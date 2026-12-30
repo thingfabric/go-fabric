@@ -261,14 +261,10 @@ type namesConfig struct {
 	interfaceName func(int) string
 }
 
-// Open joins the mDNS groups ([mdns.OpenQueryConn]) and returns a cache
-// receiving on them. Close it to leave the groups.
+// Open joins the mDNS groups on every multicast interface
+// ([mdns.OpenQueryConnOn]) and returns a cache receiving on them. Close it to leave the groups.
 func Open(logger *slog.Logger) (*Names, error) {
-	conn, err := mdns.OpenQueryConn()
-	if err != nil {
-		return nil, fmt.Errorf("discovery: open: %w", err)
-	}
-	return NewNames(conn, logger), nil
+	return OpenOn(nil, logger)
 }
 
 // OpenOn is Open held to the host's interfaces of the given names

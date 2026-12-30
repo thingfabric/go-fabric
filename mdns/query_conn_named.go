@@ -34,10 +34,9 @@ type namedQueryConn struct {
 	// message is judged by.
 	used atomic.Pointer[map[int]bool]
 
-	// mu guards inUse and stopped, what the log said last.
-	mu      sync.Mutex
-	inUse   string
-	stopped bool
+	// mu guards inUse, what the log said last.
+	mu    sync.Mutex
+	inUse string
 }
 
 func openNamedQueryConn(names []string, logger *slog.Logger) (QueryConn, error) {
@@ -55,9 +54,9 @@ func openNamedQueryConn(names []string, logger *slog.Logger) (QueryConn, error) 
 // newNamedQueryConn is the connection without its sockets open.
 func newNamedQueryConn(names []string, logger *slog.Logger) *namedQueryConn {
 	c := &namedQueryConn{names: slices.Clone(names), log: cmp.Or(logger, slog.Default()), out: make(chan QueryResponse, 16)}
-	// The sockets' own log lines speak of a responder; links says what
-	// concerns a querier.
-	c.wire = &sockets{log: slog.New(slog.DiscardHandler), clk: &c.clk, interfaces: c.names, handle: c.receive}
+	// The sockets' other log lines speak of a responder; links says which
+	// interfaces are in use.
+	c.wire = &sockets{log: slog.New(slog.DiscardHandler), querier: c.log, clk: &c.clk, interfaces: c.names, handle: c.receive}
 	c.watch = netwatch.New(c.clk.Load, c.describe, func([]string) {})
 	return c
 }
@@ -76,15 +75,9 @@ func (c *namedQueryConn) links() []link {
 	c.mu.Lock()
 	changed := c.inUse != inUse
 	c.inUse = inUse
-	err := c.wire.err()
-	stopped := err != nil && !c.stopped
-	c.stopped = c.stopped || stopped
 	c.mu.Unlock()
 	if changed {
 		c.log.Info("mdns.querier.interfaces", slog.Any("interfaces", c.names), slog.Any("up", names))
-	}
-	if stopped {
-		c.log.Error("mdns.querier.receive_stopped", slog.Any("err", err))
 	}
 	return ls
 }
@@ -104,14 +97,14 @@ func (c *namedQueryConn) receive(buf []byte, ifIndex int, _ *net.UDPAddr) {
 	if used := c.used.Load(); used == nil || !(*used)[ifIndex] {
 		return
 	}
-	select {
-	case c.out <- QueryResponse{Msg: slices.Clone(buf), IfIndex: ifIndex}:
-	default: // a full queue drops; the next retry asks again
-	}
+	offer(c.out, buf, ifIndex)
 }
 
 // Send multicasts msg on each named interface that is up.
 func (c *namedQueryConn) Send(msg []byte) error {
+	if err := c.wire.deaf(); err != nil {
+		return err
+	}
 	links := c.links()
 	errs := make([]error, 0, len(links))
 	sent := false
